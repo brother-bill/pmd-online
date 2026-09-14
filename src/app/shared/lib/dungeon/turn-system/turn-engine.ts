@@ -14,7 +14,7 @@ import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../kecleon-shop';
 import { dungeonBuyPrice, dungeonSellPrice } from '../../../config/kecleon-shop.config';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { ALL_OFFSETS, deltaToDir, DIRECTION_OFFSETS, manhattan } from '../grid-util';
+import { ALL_OFFSETS, deltaToDir, dirToDelta, DIRECTION_OFFSETS, manhattan } from '../grid-util';
 import { isEnemy } from './entity-queries';
 import type {
     ConfusionRedirect,
@@ -22,13 +22,14 @@ import type {
     DungeonEntity,
     DungeonEntitySnapshot,
     EntityAction,
+    EntityStatus,
     GridPosition,
     MoveSlotSnapshot,
     StatusType,
     TurnEngineContext,
     TurnPhase,
 } from './entity-types';
-import { StatusEngine, hasStatus } from './status-engine';
+import { StatusEngine, encoredMove, hasStatus, tauntBlocksMove } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../rng';
 import { getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../pokemon-data';
 import { abilitySpeedBoostInterval } from './ability-engine';
@@ -70,7 +71,7 @@ import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { BALANCE } from '../../../config/balance.config';
-import { DUNGEON_ACTOR_ANIMATIONS } from '../../../config/sprite-animation-sets';
+import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../config/sprite-animation-sets';
 import { getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
@@ -84,6 +85,8 @@ import { PPTracker } from './pp-tracker';
 import { TileInteractionHandler } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
 import { ItemUseHandler } from './item-use-handler';
+import { DecoyEntity } from './decoy-entity';
+import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 
 const STRUGGLE_POWER = 1;
 const BELLY_WARNING_THRESHOLD_HIGH = 20;
@@ -839,6 +842,9 @@ export class TurnEngine implements TurnEngineContext {
                 }
             } else if (playerAction.type === 'attack') {
                 // === Attack branch ===
+                // Encore rewrites the swing before it is spent — the leader
+                // picked a move, the lock decides which one actually goes.
+                playerAction = this.applyEncore(this.playerAdapter, playerAction);
                 await this.executeAttackStrike(playerAction, true);
 
                 // Extra/Quick Striker IQ: a bonus regular attack this turn. The
@@ -937,10 +943,13 @@ export class TurnEngine implements TurnEngineContext {
 
             // Decide all enemy actions with position claiming to prevent overlap
             const enemyActions = await this.decideEnemyActions(activeEnemies);
-            // Charging enemies auto-fire their stored move instead
+            // Charging enemies auto-fire their stored move instead; an
+            // Encored one is rewritten into its lock (a charged release is
+            // exempt — its PP was paid last turn and it is already committed).
             for (const ea of enemyActions) {
                 const release = this.chargedRelease(ea.enemy);
                 if (release) ea.action = release;
+                ea.action = this.applyEncore(ea.enemy, ea.action);
             }
 
             // Batch 1: Execute movers/waiters — include player animation for simultaneous movement
@@ -1039,7 +1048,7 @@ export class TurnEngine implements TurnEngineContext {
                     );
                     await this.playDamageFlashes(results);
                     await this.handleDefeatedEntities(results, enemy);
-                } else if (!this.ppTracker.hasAnyUsableMove(enemy.id)) {
+                } else if (this.mustStruggle(enemy, action)) {
                     const struggleResults = this.applyStruggleDamage(enemy, action);
                     // Replicate AFTER resolution so the event carries the
                     // authoritative outcome (doc 10 §2) — puppets apply
@@ -1310,7 +1319,7 @@ export class TurnEngine implements TurnEngineContext {
         // must not re-faint off a stale tick.
         const playerTick =
             this.playerAdapter.stats.hp > 0
-                ? this.statusEngine.tick(this.playerAdapter, m => this.addMessage(m))
+                ? this.statusEngine.tick(this.playerAdapter, m => this.addMessage(m), this)
                 : { damage: 0 };
         if (playerTick.damage > 0) {
             this.playerAdapter.stats.hp -= playerTick.damage;
@@ -1340,7 +1349,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.isPuppet()) {
             for (const enemy of [...this.enemies]) {
                 if (enemy.stats.hp <= 0) continue;
-                const enemyTick = this.statusEngine.tick(enemy, m => this.addMessage(m));
+                const enemyTick = this.statusEngine.tick(enemy, m => this.addMessage(m), this);
                 if (enemyTick.damage > 0) {
                     enemy.stats.hp -= enemyTick.damage;
                     if (enemy.stats.hp <= 0) {
@@ -1690,7 +1699,13 @@ export class TurnEngine implements TurnEngineContext {
             const moveName = playerAction.moveName!;
             if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
                 this.addMessage(`${moveName} is sealed and can't be used!`);
-            } else if (!playerAction.chargedRelease && !this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
+            } else if (this.isMoveTaunted(this.playerAdapter.id, moveName)) {
+                // Taunt refuses the cast by name, the way the seal does —
+                // the leader has to be told WHICH rule ate the turn.
+                this.addMessage(
+                    `${this.playerAdapter.speciesName} is taunted! It can't use ${moveName}!`,
+                );
+            } else if (this.mustStruggle(this.playerAdapter, playerAction)) {
                 this.addMessage(
                     `${this.playerAdapter.speciesName} has no PP left! It used Struggle!`,
                 );
@@ -1967,8 +1982,10 @@ export class TurnEngine implements TurnEngineContext {
             console.error(`[TurnEngine] ${entity.speciesName} AI failed`, error);
             return;
         }
-        const action =
-            this.chargedRelease(entity) ?? this.redirectIfConfused(entity, decided);
+        const action = this.applyEncore(
+            entity,
+            this.chargedRelease(entity) ?? this.redirectIfConfused(entity, decided),
+        );
         const oldPos = { ...entity.position };
 
         if (action.type === 'attack' && opts?.deferAttack) {
@@ -2510,6 +2527,7 @@ export class TurnEngine implements TurnEngineContext {
 
     canEntityUseMove(entityId: string, moveName: string): boolean {
         if (this.isMoveSealed(entityId, moveName)) return false;
+        if (this.isMoveTaunted(entityId, moveName)) return false;
         return this.ppTracker.canUseMove(entityId, moveName);
     }
 
@@ -2517,6 +2535,129 @@ export class TurnEngine implements TurnEngineContext {
     private isMoveSealed(entityId: string, moveName: string): boolean {
         const entity = this.getEntitiesById(entityId);
         return entity?.stats.sealedMoves?.includes(moveName) === true;
+    }
+
+    /**
+     * Shut by a Taunt (doc 30 §1.1, G4b): damaging moves only. Folded into
+     * `canEntityUseMove` rather than checked at the cast sites, because that
+     * one gate is already what the AI's move scoring, the ranged and setup
+     * pickers, the menu's greying and the player's own cast all ask — so
+     * Taunt reaches every one of them without a single Taunt branch in any
+     * of them. The regular attack carries no move name and is never shut.
+     */
+    private isMoveTaunted(entityId: string, moveName: string): boolean {
+        const entity = this.getEntitiesById(entityId);
+        if (!entity) return false;
+        try {
+            return tauntBlocksMove(entity, getPMDMove(moveName).category);
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * Encore (doc 30 §1.1, G4b): rewrite a decided action into the move the
+     * holder is locked into. Applied to the DECIDED action rather than at
+     * decision time, so it catches the AI, the player's menu and an ally
+     * alike through the one call each of them already makes.
+     *
+     * The REGULAR attack is deliberately exempt: Encore takes your choice of
+     * move away, it never takes the swing away. That is the same rule as
+     * `lastMoveUsed` not recording a regular attack, and the two halves have
+     * to agree — otherwise an Encore could lock a Pokémon into "spacebar",
+     * which is not a move it has.
+     *
+     * Out of PP on the locked move is NOT handled here: it is Struggle, and
+     * `mustStruggle` is where the engine already decides that.
+     */
+    private applyEncore(entity: DungeonEntity, action: EntityAction): EntityAction {
+        if (action.type !== 'attack' || action.chargedRelease || !action.moveName) return action;
+        const locked = encoredMove(entity);
+        if (!locked || action.moveName === locked) return action;
+        if (!this.canEntityUseMove(entity.id, locked)) return action;
+        this.addMessage(`${entity.speciesName} must use ${locked} again!`);
+        return { ...action, moveName: locked };
+    }
+
+    /**
+     * Has this entity run out of options and have to Struggle?
+     *
+     * Normally that is "no slot has PP left". Under an Encore it is both
+     * narrower and stricter: the lock IS the only move available, so a lock
+     * with nothing behind it is no move at all — a full bag of other options
+     * doesn't help, because the Encore won't let go of them. Mainline says
+     * Struggle there, and so does this.
+     */
+    private mustStruggle(entity: DungeonEntity, action: EntityAction): boolean {
+        if (action.chargedRelease) return false;
+        const locked = encoredMove(entity);
+        if (locked) return !this.canEntityUseMove(entity.id, locked);
+        return !this.ppTracker.hasAnyUsableMove(entity.id);
+    }
+
+    /**
+     * Stand a decoy next to `owner` (Substitute / Decoy Maker, doc 30 §1.1).
+     * Synchronous by necessity — combat resolution can't await — so the body
+     * takes the grid immediately and the sprite is attached when the atlas
+     * arrives. Returns null when there is no free adjacent tile or the owner
+     * already has one up; the resolver turns that into "...but it failed!".
+     */
+    spawnDecoy(owner: DungeonEntity): DungeonEntity | null {
+        const ownerIsTeam = owner.isPlayer || owner.isAlly;
+        const spot = this.findAdjacentFreeTileFor(owner);
+        if (!spot) return null;
+        const decoy = new DecoyEntity(
+            `decoy-${owner.id}-${this.store.turnNumber()}`,
+            ownerIsTeam,
+            spot,
+            owner.stats.level,
+        );
+        if (!this.entityGrid.add(decoy)) {
+            decoy.destroy();
+            return null;
+        }
+        void this.attachDecoySprite(decoy);
+        this.store.syncEntities(this.snapshotEntities());
+        return decoy;
+    }
+
+    /** A free walkable neighbour of `entity`, preferring the tile it faces. */
+    private findAdjacentFreeTileFor(entity: DungeonEntity): GridPosition | null {
+        const facing = dirToDelta(entity.direction);
+        const offsets = [
+            facing,
+            ...Object.values(DIRECTION_OFFSETS as Record<string, GridPosition>),
+        ];
+        for (const offset of offsets) {
+            const pos = { x: entity.position.x + offset.x, y: entity.position.y + offset.y };
+            if (!this.isWalkable(pos)) continue;
+            if (this.entityGrid.getAt(pos)) continue;
+            return pos;
+        }
+        return null;
+    }
+
+    /**
+     * Give a standing decoy the Substitute doll. Fire-and-forget: the decoy
+     * is already functional, so a slow or failed CDN costs the art and
+     * nothing else. Needs the spawner context (scene + loader), which a
+     * headless spec never has — there the decoy is simply invisible.
+     */
+    private async attachDecoySprite(decoy: DecoyEntity): Promise<void> {
+        const scene = this.spawnerScene;
+        const loader = this.spawnerLoader;
+        if (!scene || !loader) return;
+        try {
+            const manager = await loader.loadPokemon(
+                scene,
+                DecoyEntity.SPRITE_ID,
+                DecoyEntity.SPECIES,
+                { animations: DECOY_ANIMATIONS },
+            );
+            if (manager) decoy.attachSprite(new PMDAnimationDriver(scene, manager));
+        } catch {
+            /* no art; the decoy still stands and still soaks hits */
+        }
     }
 
     getWeather(): string | null {
@@ -2651,8 +2792,19 @@ export class TurnEngine implements TurnEngineContext {
         this.store.addDamageTrace(trace);
     }
 
-    applyStatusToEntity(target: DungeonEntity, status: StatusType): boolean {
-        const applied = this.statusEngine.apply(target, status, m => this.addMessage(m));
+    applyStatusToEntity(
+        target: DungeonEntity,
+        status: StatusType,
+        source?: DungeonEntity,
+        data?: EntityStatus['data'],
+    ): boolean {
+        const applied = this.statusEngine.apply(
+            target,
+            status,
+            m => this.addMessage(m),
+            source,
+            data,
+        );
         if (applied) {
             this.applySynchronize(target, status);
             this.store.syncEntities(this.snapshotEntities());
@@ -3265,7 +3417,13 @@ export class TurnEngine implements TurnEngineContext {
             this.enemies.find(e => e.id === id) ??
             // Allies too — else a KO'd partner is never found by
             // handleDefeatedEntities and haunts the floor as a ghost
-            this.entityGrid.getAllAllies().find(a => a.id === id)
+            this.entityGrid.getAllAllies().find(a => a.id === id) ??
+            // ...and the grid for everything that is on the board without
+            // being on either roster: decoys. Without this a felled decoy is
+            // never resolved by handleDefeatedEntities and stands at 0 HP
+            // forever, soaking every swing aimed at it — a permanent wall
+            // rather than the one-fight bait it is meant to be.
+            this.entityGrid.getById(id)
         );
     }
 
@@ -3523,7 +3681,9 @@ export class TurnEngine implements TurnEngineContext {
             getDungeonLevel: () => this.getDungeonLevel(),
             getAllyTactic: () => this.getAllyTactic(),
             addDamageTrace: trace => this.addDamageTrace(trace),
-            applyStatusToEntity: (target, status) => this.applyStatusToEntity(target, status),
+            applyStatusToEntity: (target, status, source, data) =>
+                this.applyStatusToEntity(target, status, source, data),
+            spawnDecoy: owner => this.spawnDecoy(owner),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
             getAllEnemies: () => this.getAllEnemies(),
             warpEntity: entity => this.warpEntity(entity),
@@ -3649,6 +3809,16 @@ export class TurnEngine implements TurnEngineContext {
         // Remote-peer mirrors never die locally — the owning client is
         // authoritative for its own faint (doc 10 §5)
         if (defeated.isRemotePeer) return;
+
+        // A knocked-down decoy just leaves: no XP (it was never alive), no
+        // Reviver Seed prompt (it is not an ally), no recruit roll (nothing
+        // to recruit), no Aftermath. Ahead of every one of those on purpose
+        // — a decoy that paid out EXP would make Substitute a farm.
+        if (defeated.isDecoy) {
+            this.addMessage(`${defeated.speciesName} was destroyed!`);
+            this.removeEntity(defeated);
+            return;
+        }
 
         // Ally faint + a Reviver Seed in the bag: ASK before spending it
         // (the leader's own faint still auto-consumes, sync path). Solo-only

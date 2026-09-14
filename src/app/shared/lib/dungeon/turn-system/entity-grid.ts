@@ -108,10 +108,22 @@ export class EntityGrid {
         this.grid.set(posKey(posA), b);
     }
 
+    /**
+     * The living combatants on each side.
+     *
+     * Decoys are excluded from BOTH (doc 30 §1.1, G4b). A decoy stands on
+     * the grid and can be hit, so `getAt` / `getEntitiesInRange` — the
+     * targeting queries — still find it, which is the entire point. But it
+     * is not a party member and not an enemy: these two accessors are what
+     * the engine means by "who takes a turn", "who heals on the walk clock",
+     * "who is left to beat for the annihilation victory" and "who shows in
+     * the HUD", and a decoy belongs in none of them. One exclusion here
+     * beats a decoy branch in every one of those ~20 loops.
+     */
     getAllEnemies(): DungeonEntity[] {
         const enemies: DungeonEntity[] = [];
         for (const entity of this.entities.values()) {
-            if (isEnemy(entity)) {
+            if (isEnemy(entity) && !entity.isDecoy) {
                 enemies.push(entity);
             }
         }
@@ -121,11 +133,16 @@ export class EntityGrid {
     getAllAllies(): DungeonEntity[] {
         const allies: DungeonEntity[] = [];
         for (const entity of this.entities.values()) {
-            if (entity.isAlly && !entity.isPlayer) {
+            if (entity.isAlly && !entity.isPlayer && !entity.isDecoy) {
                 allies.push(entity);
             }
         }
         return allies;
+    }
+
+    /** Every decoy currently standing (floor teardown, and the one-at-a-time rule). */
+    getAllDecoys(): DungeonEntity[] {
+        return [...this.entities.values()].filter(e => e.isDecoy);
     }
 
     getEntitiesInRange(center: GridPosition, range: number): DungeonEntity[] {

@@ -16,18 +16,23 @@ the next audit can diff against it rather than re-read the tree.
 Status key: **done** · **partial** · **missing**. Evidence is a file, and a
 line where it helps.
 
-### 1.1 Status conditions (12 of ~35)
+### 1.1 Status conditions (22 of ~35)
+
+_The count is `StatusType` rows: the 12 the launch engine had, plus G4a's
+five defensive states and G4b's five utility ones._
 
 | Condition | Status | Evidence |
 |---|---|---|
 | Sleep, Yawning, Burn, Poison, Bad Poison, Paralysis, Frozen, Confusion, Cringe, Petrified, Recharging | done | `turn-system/status-engine.ts:31-148`; `entity-types.ts:12-25` |
-| Wrap / Bound (`immobilized`) | partial | generic bind, no per-turn constriction damage, no free-on-move |
+| Wrap / Bound (`immobilized`) | done | G4b, 2026-09-14: the top-level volatile now carries its BINDER (`EntityStatus.data.sourceId`), so `StatusEngine.tick` squeezes for `BALANCE.bindDamage` while it stays adjacent and frees the victim the moment it walks off. A source-less `immobilized` is still the ability version (Arena Trap) and still just times out |
 | Counter / Mirror Coat | done | `entity-types.ts:141` `lastDamageTaken`; resolver 2× |
 | Stat stages 0–20, speed stages (extra turns) | done | `pmd-types.ts`; `turn-engine.ts:505,740` sub-rounds |
 | Belly: deplete, warnings, starvation | done | `turn-engine.ts:1063-1100` |
 | Mega | done | `entity-types.ts:170`; 47 stones |
 | Protect, Reflect, Light Screen, Safeguard, Mist | done | G4a, 2026-09-14: `STATUS_META` rows + `DEFENSIVE_STATUS_MOVES` (`move-support.ts`) as the one source of truth; guard/halving hooks in `combat-resolver.ts`, Safeguard gate in `StatusEngine.apply`, Mist in `applyStatStages`; boss caps + `beneficial` flag; `defensive-statuses.spec.ts` |
-| Leech Seed, Ingrain, Curse, Infatuation, Decoy/Substitute, Taunt, Encore, Perish Song | **missing** | the blocklist half G4b still owns; `move-support.spec.ts` |
+| Leech Seed, Curse, Infatuation, Decoy/Substitute, Taunt, Encore | done | G4b, 2026-09-14: four of the six unhid themselves through `mapDexStatus` (the volatile map IS the whitelist); Curse and Substitute are branched in `combat-resolver.ts` because the dex can't describe them (`CURSE_MOVE` / `DECOY_MOVE` in `move-support.ts`). Drains/bleeds in `StatusEngine.tick` behind a `StatusTickEnv`, Taunt through the ONE `canEntityUseMove` gate, Encore through `applyEncore` + `mustStruggle`, gender in `turn-system/gender.ts`, the decoy body in `decoy-entity.ts`; `utility-statuses.spec.ts`, `utility-moves-offered.spec.ts` |
+| Ingrain, Perish Song | **missing** | still blocked by `move-support.ts`; `move-support.spec.ts` pins them |
+| Torment, Disable | **missing** | their dex volatiles look exactly like Taunt's and Encore's, which is why `mapDexStatus` is a whitelist and not a passthrough |
 | Nightmare, Napping, Blinker, Cross-Eyed, Terrified, Invisible, Exposed, Muzzled, Magnet Rise, Transformed | **missing** | not in `StatusType` |
 | **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts` |
 
@@ -37,8 +42,27 @@ play wrong until the mechanic lands, at which point the move is unhidden in
 the same change. G4a did that for the five defensive states above (the whole
 Protect family collapses onto one `protect` state, as it does in PMD);
 `defensive-moves-offered.spec.ts` is the guard that they are genuinely back
-in learnsets. The utility half — Leech Seed, Taunt, Encore, Curse,
-Infatuation, Decoy — is still hidden, and is G4b's.
+in learnsets. G4b did the same for the utility half — Leech Seed, Taunt,
+Encore, Curse, Infatuation, Decoy — with `utility-moves-offered.spec.ts` as
+its guard. Bulbasaur gets Leech Seed back, Absol gets Taunt, Clefairy gets
+Encore, Dusclops gets Curse.
+
+**What G4b deliberately did not do.**
+
+- **Allies still do not tick statuses.** `processSharedWorldPhase` ticks the
+  leader and the enemies, never the party — so an ally's poison has never
+  ticked either, and an enemy's Leech Seed on your partner is inert for the
+  same pre-existing reason. Fixing it is a one-line loop and a balance
+  change to every DoT in the game at once, which is not G4b's to make.
+- **Rivalry is still `kind: 'none'`.** Entities carry a gender now, but the
+  damage path has no gender term to thread it into (@smogon/calc defaults
+  both sides genderless, and our explicit PMD modifiers don't ask).
+- **A decoy does not replicate in MP.** It is spawned locally by whoever
+  cast it; a peer sees nothing standing there. Everything else about it is
+  authoritative on the caster's client, which is where its foes resolve.
+- **The move menu does not grey a Taunted status move.** The engine refuses
+  it with a message; `MoveSlotSnapshot.sealed` means "Seal Trap", and
+  overloading it would lie about which rule shut the move.
 
 ### 1.2 Traps (20 of ~25, plus the Wonder Tile)
 
@@ -50,7 +74,7 @@ replaced read "5 of ~25, one invented"._
 | Trip, Warp, Spin, Poison | done | `trap-effect-handler.ts` |
 | Hunger | **removed** (non-canon) | replaced by Grimy, per EoS |
 | Mud, Grimy, Summon, Pitfall, Gust, Slumber, Slow, Seal, Self-Destruct, Explosion, PP-Zero, Chestnut, Pokémon, Random, Trigger, Sticky | done | `trap-table.ts` (20 traps + the tile); effects in `trap-effect-handler.ts`, damage/count knobs in `balance.config.ts` |
-| Grudge | still missing | the one canon trap left out: it needs the death/curse bookkeeping G4b brings |
+| Grudge | still missing | the one canon trap left out. G4b landed the `curse` state it was waiting on, so it is now a trap-table entry plus the on-death PP wipe, not a mechanics ticket |
 | Wonder Tile | done | `kind: 'tile'` in the table — always visible, never consumed, wipes stat stages |
 | Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts` `trapIdentityAt`; the pool is now DL-weighted by repetition, so the hash stays the only roll |
 | Trap-Seer reveal draws the sprite | done | `TRAP_REVEALED` → `dungeon.scene.ts` `drawTrap` |
@@ -159,9 +183,10 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
    `bg/` (doc 17) are still unread: five weathers tick invisibly.
 2. ~~Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.~~ **Done (G1, 2026-09-14).**
 3. ~~In-dungeon Kecleon shops + thievery.~~ **Done (G3, 2026-09-14.)**
-4. ~~Protect, the screens, Safeguard, Mist.~~ **Done (G4a, 2026-09-14.)** The
-   **utility half** (Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy) is
-   what's left, and is G4b — it also unblocks the Grudge trap in §1.2.
+4. ~~Protect, the screens, Safeguard, Mist.~~ **Done (G4a, 2026-09-14.)**
+   ~~The utility half (Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy).~~
+   **Done (G4b, 2026-09-14.)** The `curse` state it adds is the bookkeeping
+   the Grudge trap in §1.2 was waiting on.
 5. ~~Floor turn limit + wind.~~ **Done (G6, 2026-09-14.)** The counter rides
    the shared floor clock, so a party reaches the wind on the same round with
    nothing replicated but the host's verdict. Quicksave carries it (run-state
@@ -338,9 +363,13 @@ Gap track (pure code, can run now):
   the run), the wares are the green counter's catalogue only (no TM stall
   in a dungeon), and a sold ware goes back on the shelf at his asking price
   rather than being carried off the floor by him.
-- **G4a** Protect / Reflect / Light Screen / Safeguard / Mist as entity state;
-  unhide those moves. **G4b** Leech Seed, Curse, Taunt, Encore, Infatuation,
-  Decoy. G4b after G4a.
+- ~~**G4a** Protect / Reflect / Light Screen / Safeguard / Mist as entity
+  state; unhide those moves.~~ Done 2026-09-14.
+- ~~**G4b** Leech Seed, Curse, Taunt, Encore, Infatuation, Decoy, and the
+  Bind/Wrap constriction.~~ Done 2026-09-14. What it does NOT do,
+  deliberately: allies still tick no statuses at all (a pre-existing gap that
+  predates Leech Seed — see §1.1), decoys do not replicate to peers, Rivalry
+  stays unmodelled, and the move menu does not grey a Taunted move.
 - **G5** stacking cap 99, non-stackable enforcement, sticky items + Cleanse Orb.
 - **G6** floor turn limit with the three wind warnings and the eject.
 - **G7** VFX fallback burst by type, screen shake, floor-entry card, Monster

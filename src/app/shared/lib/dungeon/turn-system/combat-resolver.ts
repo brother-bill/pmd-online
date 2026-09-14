@@ -51,7 +51,13 @@ import {
 import { chance, gameplayRng, randInt } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
-import { DEFENSIVE_STATUS_MOVES, WEATHER_SETTING_MOVES } from './move-support';
+import {
+    CURSE_MOVE,
+    DECOY_MOVE,
+    DEFENSIVE_STATUS_MOVES,
+    NON_GHOST_CURSE_BOOSTS,
+    WEATHER_SETTING_MOVES,
+} from './move-support';
 
 
 /**
@@ -157,6 +163,14 @@ export class CombatResolver {
         const isRegularAttack = !action.moveName;
         const moveName = action.moveName ?? REGULAR_ATTACK_MOVE;
 
+        // Encore's memory (doc 30 §1.1, G4b). Recorded at the TOP of resolve
+        // so every cast counts — a miss, a Protect, a move that hit nothing.
+        // Encore repeats what you last reached for, not what last worked.
+        // The regular attack is deliberately not a move and never recorded:
+        // an Encore that locked a Pokémon into spacebar would be a silence,
+        // not a lock.
+        if (!isRegularAttack) attacker.stats.lastMoveUsed = moveName;
+
         // Look up move data for logging & messages
         let moveData: PMDMove | null = null;
         try {
@@ -236,6 +250,18 @@ export class CombatResolver {
             return [
                 this.resolveDefensiveState(attacker, moveName, defensiveState, moveData, context),
             ];
+        }
+
+        // The two G4b moves the dex can't route on its own (move-support.ts).
+        // Both are branched HERE, before range resolution, because both
+        // disagree with the range table: Curse is filed 'self' but a Ghost's
+        // Curse is aimed at the foe in front, and Substitute is filed
+        // 'front-1' but hits nobody — it stands a body up instead.
+        if (moveName === CURSE_MOVE) {
+            return [this.resolveCurse(attacker, action, moveData, context)];
+        }
+        if (moveName === DECOY_MOVE) {
+            return [this.resolveDecoy(attacker, moveData, context)];
         }
 
         // Self-targeting moves (Recover, Swords Dance…) never enter range
@@ -509,6 +535,131 @@ export class CombatResolver {
             attackerPosition: { ...attacker.position },
             targetPosition: { ...attacker.position },
             statusApplied,
+        };
+    }
+
+    /**
+     * Curse — the move that is two moves (doc 30 §1.1, G4b).
+     *
+     * A GHOST user pays `BALANCE.curseUserHpFraction` of its own max HP to
+     * lay a timed bleed on whatever stands in front of it. Everyone else
+     * casts the stat trade (`NON_GHOST_CURSE_BOOSTS`) on itself, which is
+     * what the mainline `onModifyMove` would have produced and what the
+     * ticket means by "already handled" — it goes through the ordinary stage
+     * path, Mist and Clear Body included.
+     *
+     * The HP price is paid whether or not the curse lands, exactly as in the
+     * mainline: it is the cost of the attempt. It can't kill the user (a
+     * floor of 1 HP), because a self-KO here would fire the faint pipeline
+     * mid-resolution with no killer to credit.
+     */
+    private static resolveCurse(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        context.addMessage(`Lv${attacker.stats.level} ${attacker.speciesName} used Curse!`);
+        const base: CombatResult = {
+            hit: true,
+            damage: 0,
+            messages: [],
+            targetDefeated: false,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+        };
+
+        if (!attacker.stats.types.includes('Ghost')) {
+            const messages: string[] = [];
+            const boostDeltas = this.applyStatStages(
+                attacker,
+                NON_GHOST_CURSE_BOOSTS,
+                messages,
+                attacker,
+            );
+            for (const msg of messages) context.addMessage(msg);
+            return { ...base, messages, targetId: attacker.id, boostDeltas };
+        }
+
+        const delta = dirToDelta(action.direction ?? attacker.direction);
+        const target = context.getEntityAt({
+            x: attacker.position.x + delta.x,
+            y: attacker.position.y + delta.y,
+        });
+
+        const cost = Math.min(
+            attacker.stats.hp - 1,
+            Math.max(1, Math.floor(attacker.stats.maxHp * BALANCE.curseUserHpFraction)),
+        );
+        const messages: string[] = [];
+        if (cost > 0) {
+            attacker.stats.hp -= cost;
+            const paid = `${attacker.speciesName} cut its own HP to lay the curse! (−${cost} HP)`;
+            context.addMessage(paid);
+            messages.push(paid);
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: attacker.id,
+                damage: cost,
+                remainingHp: attacker.stats.hp,
+                visualDelayMs: 0,
+            });
+        }
+
+        const statusApplied: string[] = [];
+        if (target && context.applyStatusToEntity?.(target, 'curse', attacker)) {
+            statusApplied.push('curse');
+        } else if (!target) {
+            context.addMessage('...but it failed!');
+            messages.push('...but it failed!');
+        }
+
+        return {
+            ...base,
+            messages,
+            targetId: target?.id,
+            targetPosition: target ? { ...target.position } : undefined,
+            statusApplied,
+        };
+    }
+
+    /**
+     * Decoy (Substitute, PMD's Decoy Maker — doc 30 §1.1, G4b): stand a bait
+     * body on a free adjacent tile. Foes aggro onto it (`EnemyAI.findTarget`
+     * prefers a decoy over anything else it can see), it has fixed HP, and
+     * that is the whole of it — it never acts and never scores.
+     *
+     * The spawn itself belongs to the turn engine (it owns the grid and the
+     * sprite loader), so this asks for one and reports the answer. No free
+     * tile, or a decoy already standing, is an ordinary failure.
+     */
+    private static resolveDecoy(
+        attacker: DungeonEntity,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        context.addMessage(
+            `Lv${attacker.stats.level} ${attacker.speciesName} used ${DECOY_MOVE}!`,
+        );
+        const messages: string[] = [];
+        const decoy = context.spawnDecoy?.(attacker) ?? null;
+        if (decoy) {
+            const msg = `${attacker.speciesName} put up a decoy!`;
+            context.addMessage(msg);
+            messages.push(msg);
+        } else {
+            const failed = '...but it failed!';
+            context.addMessage(failed);
+            messages.push(failed);
+        }
+        return {
+            hit: true,
+            damage: 0,
+            messages,
+            targetDefeated: false,
+            targetId: attacker.id,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...attacker.position },
         };
     }
 
@@ -1132,13 +1283,19 @@ export class CombatResolver {
             // — 100% on hit, never inside `secondaries` so the loop above
             // can't see it. Skip when a secondary already landed the same
             // status this resolve (no double-apply).
+            //
+            // The attacker goes in as the SOURCE, which is what finishes the
+            // half-built Bind (doc 30 §1.1): the `immobilized` it lays now
+            // remembers its binder, so the status tick can squeeze for it
+            // and free the victim the moment the binder walks off. An
+            // `immobilized` with no source is still the ability version.
             const topVolatile = dexMove?.volatileStatus
                 ? mapDexStatus(String(dexMove.volatileStatus))
                 : null;
             if (
                 topVolatile &&
                 !secondaries.statusApplied.includes(topVolatile) &&
-                context.applyStatusToEntity?.(target, topVolatile)
+                this.applyVolatile(attacker, target, topVolatile, m => context.addMessage(m), context)
             ) {
                 secondaries.statusApplied.push(topVolatile);
             }
@@ -1231,7 +1388,7 @@ export class CombatResolver {
         if (moveData?.status) {
             attempted = true;
             const status = mapDexStatus(moveData.status);
-            if (status && context.applyStatusToEntity?.(target, status)) {
+            if (status && context.applyStatusToEntity?.(target, status, attacker)) {
                 statusApplied.push(status);
             }
         }
@@ -1239,7 +1396,10 @@ export class CombatResolver {
         if (moveData?.volatileStatus) {
             attempted = true;
             const status = mapDexStatus(String(moveData.volatileStatus));
-            if (status && context.applyStatusToEntity?.(target, status)) {
+            if (
+                status &&
+                this.applyVolatile(attacker, target, status, m => messages.push(m), context)
+            ) {
                 statusApplied.push(status);
             }
         }
@@ -1286,6 +1446,43 @@ export class CombatResolver {
     }
 
     /**
+     * Apply a move's volatile onto its target, carrying the two things a G4b
+     * state needs and a plain volatile doesn't: who cast it, and what it
+     * locked. The ONE place that knows Encore needs a move name, so the
+     * secondary-effect path and the top-level-volatile path both come here
+     * rather than each learning the rule.
+     *
+     * Encore against a target that has not cast a move this floor fails out
+     * loud — that is the mainline `failencore` rule, and silently laying a
+     * lock with nothing in it would freeze the victim on `undefined`.
+     *
+     * `onFail` rather than a `messages` array because the two callers flush
+     * at different times: the status path collects and prints at the end,
+     * the damaging path has already printed by the time secondaries run, so
+     * a pushed string there would never be seen.
+     */
+    private static applyVolatile(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        status: StatusType,
+        onFail: (msg: string) => void,
+        context: TurnEngineContext,
+    ): boolean {
+        if (status === 'encore') {
+            const locked = target.stats.lastMoveUsed;
+            if (!locked) {
+                onFail('...but it failed!');
+                return false;
+            }
+            return (
+                context.applyStatusToEntity?.(target, status, attacker, { moveName: locked }) ===
+                true
+            );
+        }
+        return context.applyStatusToEntity?.(target, status, attacker) === true;
+    }
+
+    /**
      * Roll dex secondary effects for a damaging hit (status procs, stat drops,
      * self boosts). Thunderbolt gets its 10% paralysis for free from dex data.
      * Returns what actually landed on the TARGET so the host can replicate
@@ -1311,13 +1508,16 @@ export class CombatResolver {
 
             if (secondary.status) {
                 const status = mapDexStatus(secondary.status);
-                if (status && context.applyStatusToEntity?.(target, status)) {
+                if (status && context.applyStatusToEntity?.(target, status, attacker)) {
                     applied.statusApplied.push(status);
                 }
             }
             if (secondary.volatileStatus) {
                 const status = mapDexStatus(String(secondary.volatileStatus));
-                if (status && context.applyStatusToEntity?.(target, status)) {
+                if (
+                    status &&
+                    this.applyVolatile(attacker, target, status, m => messages.push(m), context)
+                ) {
                     applied.statusApplied.push(status);
                 }
             }
