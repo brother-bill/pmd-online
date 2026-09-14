@@ -341,6 +341,14 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 border: max(2px, 0.06em) solid var(--pmd-gold, #ffd76a);
                 background: rgba(10, 10, 18, 0.92);
                 color: #fff;
+                /* Stated, not inherited: a <button> carries a UA 'font'
+                   shorthand (13.3333px in Blink) that overrides inheritance,
+                   so leaving this out pins the pill — and the .pill-text and
+                   badge that inherit from it — at the UA size while the panel
+                   around it magnifies. Measured exactly that at 1440p.
+                   (The panel's buttons escape it through .pmd-button's
+                   'font: inherit'; this one is not a .pmd-button.) */
+                font-size: 1em;
                 cursor: pointer;
             }
 
@@ -398,7 +406,14 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 padding: 0.5em;
                 border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
                 border-radius: 0.3em;
-                background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
+                /* Its own fill rather than the shared --hud-panel-bg (0.8
+                   black): this panel floats over an arbitrary tileset, and at
+                   0.8 a near-white tile under it lifts the box to ~0.2
+                   luminance, which puts the body copy at ~4.2:1 — under
+                   1.4.3. It now carries the reason Team Talk is unavailable,
+                   so it gets the same 0.92 dark fill the pill already uses
+                   for the same reason (~8:1 in the worst case). */
+                background: rgba(10, 10, 18, 0.92);
                 color: #fff;
                 /* The Quick Chat wheel is a themed lib component whose own
                    token is 'calc(24px * var(--ui-font-scale, 1))' — the same
@@ -587,7 +602,10 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
 
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 /* Top-right corner: the virtual diamond + R shoulder own the
-                   bottom-right. Panel is translucent over the canvas. */
+                   bottom-right. The panel stays MORE translucent here than on
+                   desktop (it covers gameplay on a small screen) — but 0.72
+                   put its text at ~3.2:1 over a pale tile, so it is 0.88: you
+                   can still read the square through it, and 1.4.3 holds. */
                 .chat-pill {
                     top: calc(12px + env(safe-area-inset-top));
                     bottom: auto;
@@ -598,7 +616,7 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                     top: calc(12px + env(safe-area-inset-top));
                     bottom: auto;
                     right: calc(12px + env(safe-area-inset-right));
-                    background: rgba(10, 10, 18, 0.72);
+                    background: rgba(10, 10, 18, 0.88);
                     max-height: 70dvh;
                 }
             }

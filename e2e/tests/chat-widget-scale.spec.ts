@@ -256,20 +256,47 @@ async function measurePass(
             await expect(liveInput, 'a party means a real field').toBeEnabled();
 
             // ── a sent line: log entry + the bubble over your Pokemon ──
-            await liveInput.fill('meet me by the gate');
-            await liveInput.press('Enter');
-            const entry = live.locator('.chat-log .line').last();
-            await expect(entry).toContainText('meet me by the gate');
-            measured.logEntry = (await fontPx(live, MEASURED.logEntry))!;
-
-            // doc 23: the line also floats over your own Pokemon in the
-            // square. Unchanged by this work — confirmed, not re-specified.
+            // The square's own setup is long and asynchronous, and the bubble
+            // manager is built near the END of it — `chatBubbleCount()` reads
+            // null until then, and the scene's CHAT_BUBBLE handler drops
+            // anything sent before it exists (measured: ~1.5s after the panel
+            // is usable, on a 1440p run). Waiting for the manager rather than
+            // for a timeout is the difference between this probe testing the
+            // bubble and testing the machine's speed.
             await expect
                 .poll(
                     () => live.evaluate(() => (window as any).__pmdTestApi.chatBubbleCount()),
-                    { message: 'a sent line must bubble over your own Pokemon', timeout: 10_000 },
+                    { message: 'the square never built its bubble layer', timeout: 30_000 },
+                )
+                .not.toBeNull();
+
+            await liveInput.fill('meet me by the gate');
+            await liveInput.press('Enter');
+
+            // doc 23: the line also floats over your own Pokemon in the
+            // square (hub-world.scene.ts's CHAT_BUBBLE handler). Unchanged by
+            // this work — confirmed, not re-specified.
+            //
+            // Read FIRST, and on a tight interval: the bubble is deliberately
+            // short-lived (BALANCE.chatBubbleMinMs 2500 + 40ms/char, so ~3.3s
+            // for this string), and it expires on the SCENE's clock. Put any
+            // other assertion in front of it — even one auto-retrying DOM
+            // check — and the measurement becomes a race that loses on a busy
+            // 1440p box, which is exactly how this first ran red.
+            await expect
+                .poll(
+                    () => live.evaluate(() => (window as any).__pmdTestApi.chatBubbleCount()),
+                    {
+                        message: 'a sent line must bubble over your own Pokemon',
+                        intervals: [50, 50, 100, 100, 250],
+                        timeout: 5_000,
+                    },
                 )
                 .toBeGreaterThan(0);
+
+            const entry = live.locator('.chat-log .line').last();
+            await expect(entry).toContainText('meet me by the gate');
+            measured.logEntry = (await fontPx(live, MEASURED.logEntry))!;
 
             return measured;
         } finally {
