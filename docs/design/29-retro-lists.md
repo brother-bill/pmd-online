@@ -572,6 +572,33 @@ specificity to every pane control and audited per-declaration by
 `dialog-focus-indicator.spec.ts`. It flagged 50 rules across 26 components
 on the first run.
 
+**What the floor costs, measured** (`scripts/probe-dialog-rows.cjs`, same
+build, rows VISIBLE inside the clip chain, before → after):
+
+|                    | desktop | landscape 844×390 | portrait 390×844 |
+|--------------------|---------|-------------------|------------------|
+| dungeon gate       | 5 → 5   | 3 → 3             | 11 → 11          |
+| gate, pit+raid open| 3 → 3   | 1 → 1             | 9 → 9            |
+| Kangaskhan bag     | 2 → **1** | 2 → **1**       | 4 → **3**        |
+| Kangaskhan vault   | 4 → **3** | 2 → **1**       | 6 → 6            |
+| Kecleon stock      | 6 → **5** | 4 → **3**       | 6 → 6            |
+| team roster        | 4 → **3** | 3 → 3           | 5 → 5            |
+
+The gate is unaffected — its rows hold no buttons, and the row arithmetic
+above kept the 44px stride. Every other list pays ~6 authored px per row,
+because its rows *contain* a control and a control now reserves 5px on
+each side for the cursor. That is the trade the fix is: a row you can read
+with the cursor on it, against a row of list. It is worth saying out loud
+that Kangaskhan's bag is back to one visible row on a desktop, which is the
+symptom #63 was filed for.
+
+The lever, if that has to be bought back, is NOT the clearance: it is that
+these action buttons still leave `line-height: normal` to a font size that
+`zoom` varies (see CLAUDE.md, "Line boxes in screen space"), which costs
+each of them 2-3px of line box for nothing. Stating those boxes is a
+separate ticket over ~20 dialogs, with the fallback-glyph caveat in
+`UI_FONT_LINE_HEIGHT`'s doc comment attached to it.
+
 ---
 
 ## §7 Migration: the remaining scrollers
