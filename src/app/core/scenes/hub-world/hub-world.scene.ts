@@ -62,6 +62,7 @@ import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/p
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
+import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
@@ -258,6 +259,7 @@ export class HubWorldScene extends BaseScene {
     private readonly portraits = inject(PortraitLoaderService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
+    private readonly sheetLoader = inject(SheetLoaderService);
     private readonly musicService = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
     private readonly guildRegistry = inject(RegistryService);
@@ -476,6 +478,9 @@ export class HubWorldScene extends BaseScene {
 
         // Move-flourish particles (doc 08): same rig as the dungeon
         this.particleLoader.preloadManifest(this);
+        // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the hub
+        // gallery (A4) and the animated props (A6) read them from here.
+        this.sheetLoader.preloadManifests(this);
 
         // Forgotten-place prop (doc 19): the same object-sprite family the
         // dungeon loads (Stairs_Down.None, Trap_*.None)
@@ -626,6 +631,7 @@ export class HubWorldScene extends BaseScene {
         // move picks flourish here and replicate to the party as an emote
         this.hubMenu.canOpen = () => !this.cutsceneActive && !this.dialogBusy;
         this.particleLoader.initFromCache(this);
+        this.sheetLoader.initFromCache(this);
         this.hubMenu.onUseMove = moveName => {
             const sprite = this.player?.sprite;
             if (sprite) {

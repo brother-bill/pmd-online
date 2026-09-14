@@ -122,7 +122,14 @@ export class TestApiService {
         const { EventBus } = await import('../../../shared/events/event-bus');
         const { AppEvents } = await import('../../../shared/events/event-types');
         EventBus.on(AppEvents.PLAY_PARTICLE, data => {
-            this.particleEvents.push({ at: Date.now(), ...data });
+            this.particleEvents.push({ at: Date.now(), event: 'particle', ...data });
+            if (this.particleEvents.length > 100) this.particleEvents.shift();
+        });
+        // Beams share the particle log: probes assert "this client rendered
+        // the VFX", and which registry the art came from is not the point.
+        // `event` tells the two apart for a probe that does care.
+        EventBus.on(AppEvents.PLAY_BEAM, data => {
+            this.particleEvents.push({ at: Date.now(), event: 'beam', ...data });
             if (this.particleEvents.length > 100) this.particleEvents.shift();
         });
         EventBus.on(AppEvents.ENTITY_DAMAGED, data => {
@@ -715,9 +722,10 @@ export class TestApiService {
                 this.store.addToInventory(itemKey, count),
 
             /**
-             * Rolling log of PLAY_PARTICLE payloads this client received —
-             * MP VFX-parity probes assert an OBSERVER really renders a
-             * teammate's move effects (not just the attacker's own client).
+             * Rolling log of PLAY_PARTICLE / PLAY_BEAM payloads this client
+             * received (tagged `event: 'particle' | 'beam'`) — MP VFX-parity
+             * probes assert an OBSERVER really renders a teammate's move
+             * effects (not just the attacker's own client).
              */
             particleLog: () => [...this.particleEvents],
             clearParticleLog: () => void (this.particleEvents.length = 0),

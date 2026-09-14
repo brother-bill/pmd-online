@@ -29,6 +29,8 @@ import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player
 import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
+import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
     EntityGrid,
     PlayerEntityAdapter,
@@ -222,6 +224,8 @@ export class DungeonScene extends BaseScene {
     private currentPokemonId = '0001'; // Bulbasaur
 
     private particleLoader = inject(ParticleLoaderService);
+    private sheetLoader = inject(SheetLoaderService);
+    private beamRenderer = inject(BeamRenderer);
     private readonly dungeonTurnStore = inject(DungeonTurnStore);
     private readonly dungeonActionService = inject(DungeonActionService);
     private readonly run = inject(DungeonRunService);
@@ -418,6 +422,10 @@ export class DungeonScene extends BaseScene {
         this.itemManager = this.injectableService.createInjectableClass(DungeonItemManager, [this]);
         this.itemManager.preloadItemTextures();
         this.particleLoader.preloadManifest(this);
+        // icon/objects/bg/beam registries (doc 30 §3) — the seam every other
+        // asset ticket loads from; 404-tolerant, so an un-uploaded category
+        // just stays empty.
+        this.sheetLoader.preloadManifests(this);
         this.load.image(
             'Stairs_Down.None',
             this.assetService.getAssetUrl('objects/Stairs_Down.None.png'),
@@ -548,6 +556,7 @@ export class DungeonScene extends BaseScene {
             await activeManager.loadAnimations(this.leaderAnimations());
         }
         this.particleLoader.initFromCache(this);
+        this.sheetLoader.initFromCache(this);
 
         // Spawn player at the generated spawn — in MP, offset by party rank
         // so teammates never stack on one tile (they're solid to each other,
@@ -3229,6 +3238,16 @@ export class DungeonScene extends BaseScene {
                 await Promise.all(keys.map(k => playLayer(k)));
             },
         );
+
+        // Beams (doc 30 §3.3). Tile geometry only, exactly like the peer VFX
+        // replay — an observer renders a teammate's beam from the event
+        // alone, with no dependency on our sprites existing on their client.
+        this.onBus(AppEvents.PLAY_BEAM, data => {
+            void this.beamRenderer.play(this, data.from, data.to, data.key, {
+                fps: data.fps,
+                holdMs: data.holdMs,
+            });
+        });
     }
 
     private getTileSize(): number {
