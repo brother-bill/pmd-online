@@ -38,6 +38,7 @@ import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import { HomeService } from '../home/home.service';
 import { HomeVisitStore } from '../home/home-visit.store';
+import { HomeEditorStore } from '../home/home-editor.store';
 import { InputBindingsService } from '../input/input-bindings.service';
 import { ALL_INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../shared/config/input-bindings.config';
@@ -82,12 +83,16 @@ function sceneObjectKeys(object: unknown): string[] {
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    'bank' | 'board' | 'coin' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond' | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'yard',
+    | 'bank' | 'board' | 'coin' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
+    | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'wareshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
     tmshop: { component: KecleonShopDialogComponent, data: { kind: 'tms' } },
     megashop: { component: KecleonShopDialogComponent, data: { kind: 'megas' } },
+    // The cousin's counter (doc 22 §5.2 / doc 31 §4 D1) — ten category
+    // shelves, so a probe opens it to assert the tab strip, not just a buy.
+    wareshop: { component: KecleonShopDialogComponent, data: { kind: 'wares' } },
     storage: { component: StorageDialogComponent },
     team: { component: TeamManagementDialogComponent },
     board: { component: BulletinBoardDialogComponent },
@@ -131,6 +136,7 @@ export class TestApiService {
     private readonly dialogs = inject(DialogService);
     private readonly homes = inject(HomeService);
     private readonly homeVisits = inject(HomeVisitStore);
+    private readonly homeEditor = inject(HomeEditorStore);
     private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly actionService = inject(DungeonActionService);
@@ -646,6 +652,52 @@ export class TestApiService {
             leaveHomeVisit: () => {
                 this.homeVisits.end();
                 return true;
+            },
+
+            /**
+             * Stamp the home tier Persian's deed ladder would have sold
+             * (doc 22 §1.1). A probe that needs a ROOM cannot start at tier
+             * 0 — a tent has no grid — and buying the cabin for real costs
+             * 3,500 banked Poké and a story beat, neither of which is what
+             * such a probe is testing.
+             */
+            setHomeTier: async (tier: number) => {
+                await this.save.updateHome({ tier });
+                return tier;
+            },
+
+            /**
+             * The home editor (doc 22 §5.4), driven through its own store
+             * rather than through canvas input — the overlay's keyboard and
+             * pad walks have their own specs, and a probe that wants to
+             * assert a PLACED PROP should not have to re-drive them.
+             *
+             * `place()` returns the store's own verdict, so a refusal (a
+             * blocked door, a yard-only piece indoors, an empty storeroom)
+             * reads as false here instead of as a missing sprite later.
+             *
+             *   await __pmdTestApi.homeEditor.open()
+             *   __pmdTestApi.homeEditor.select('stump_chair')
+             *   __pmdTestApi.homeEditor.cursor(2, 3)
+             *   await __pmdTestApi.homeEditor.place()   // → true
+             */
+            homeEditor: {
+                open: () => this.homeEditor.openEditor(),
+                inside: (inside = true) => this.homeEditor.setInsideHouse(inside),
+                room: (index: number) => this.homeEditor.selectRoom(index),
+                select: (furnitureId: string | null) => this.homeEditor.select(furnitureId),
+                cursor: (x: number, y: number) => this.homeEditor.setCursor({ x, y }),
+                rotate: () => this.homeEditor.rotate(),
+                place: () => this.homeEditor.place(),
+                pickUp: () => this.homeEditor.pickUp(),
+                close: () => this.homeEditor.close(),
+                state: () => ({
+                    open: this.homeEditor.open(),
+                    roomId: this.homeEditor.room()?.id ?? null,
+                    placed: (this.homeEditor.room()?.placed ?? []).map(p => ({ ...p })),
+                    held: this.homeEditor.heldDef()?.id ?? null,
+                    announcement: this.homeEditor.announcement()?.key ?? null,
+                }),
             },
 
             /**
