@@ -15,6 +15,13 @@ export interface BeamOptions {
      * 0) to play exactly one cycle and remove.
      */
     holdMs?: number;
+    /**
+     * Reduced motion (A5): draw THIS frame of every layer, still, for
+     * `holdMs`, instead of running the strip. A 14-frame column becomes the
+     * single flash SC 2.3.3 asks for, and — unlike a slowed-down cycle —
+     * nothing on screen moves. Out-of-range indices clamp to the strip.
+     */
+    flashFrame?: number;
 }
 
 export interface BeamInstance {
@@ -87,19 +94,23 @@ export class BeamRenderer {
             head: geometryOf('Head'),
         });
 
-        const repeat = (opts.holdMs ?? 0) > 0 ? -1 : 0;
+        // A still flash never loops, so it never needs the repeat form —
+        // it is torn down by the hold timer below like a held beam is.
+        const flash = opts.flashFrame != null;
+        const repeat = !flash && (opts.holdMs ?? 0) > 0 ? -1 : 0;
         const sprites: Phaser.GameObjects.Sprite[] = [];
 
         const spawn = (sheetKey: string, x: number, y: number, scaleY = 1) => {
-            const anim = this.sheets.resolveAnim(scene, 'beam', sheetKey, 'down', fps);
-            if (!anim) return;
+            const anim = flash ? null : this.sheets.resolveAnim(scene, 'beam', sheetKey, 'down', fps);
+            if (!flash && !anim) return;
             const sprite = scene.add
                 .sprite(x, y, this.sheets.textureKey('beam', sheetKey))
                 .setOrigin(0.5, 0.5)
                 .setDepth(EFFECT_DEPTH_OVER);
             sprite.setRotation(layout.rotation);
             sprite.setScale(1, scaleY);
-            sprite.anims.play({ key: anim, repeat, frameRate: fps });
+            if (anim) sprite.anims.play({ key: anim, repeat, frameRate: fps });
+            else sprite.setFrame(this.flashFrameName(sheetKey, opts.flashFrame ?? 0));
             sprites.push(sprite);
         };
 
@@ -137,7 +148,10 @@ export class BeamRenderer {
             resolve();
         };
 
-        if (repeat === -1) {
+        // A still flash has no animation to complete, so the timer is the
+        // ONLY thing that can tear it down — waiting on ANIMATION_COMPLETE
+        // there would leave the frame painted on the floor forever.
+        if (repeat === -1 || flash) {
             timer = scene.time.addEvent({
                 delay: Math.max(0, opts.holdMs ?? 0),
                 callback: finish,
@@ -148,6 +162,20 @@ export class BeamRenderer {
         }
 
         return { sprites, layout, stop: finish, whenComplete };
+    }
+
+    /**
+     * The atlas frame name for a still flash. The generator emits
+     * `<key>_<row:03d>_<col:03d>.png` and every beam layer is one row, so
+     * the index is clamped into that row rather than trusted — a caller's
+     * frame constant outliving a re-rip must degrade to the last frame, not
+     * to a missing-texture box.
+     */
+    private flashFrameName(sheetKey: string, frame: number): string {
+        const sheet = this.sheets.get('beam', sheetKey);
+        const last = Math.max(0, (sheet?.frames_per_row ?? 1) - 1);
+        const index = Math.min(Math.max(0, Math.round(frame)), last);
+        return `${sheetKey}_000_${index.toString().padStart(3, '0')}.png`;
     }
 }
 

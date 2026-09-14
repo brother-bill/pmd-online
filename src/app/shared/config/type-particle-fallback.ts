@@ -58,6 +58,29 @@ export const TYPE_PARTICLE_FALLBACK: Readonly<Record<string, string>> = {
 export const DEFAULT_PARTICLE_FALLBACK = TYPE_PARTICLE_FALLBACK['Normal'];
 
 /**
+ * Types whose fallback is a BEAM, not a burst (doc 30 §3.3, ticket A5).
+ *
+ * `beam/manifest.json` has exactly one entry that reads as an element:
+ * `Lightning`, a 128-tall bolt. So Electric is the one type whose
+ * unauthored moves are better served by a line of light from the attacker
+ * than by the `Spark.None` puff above — Thunderbolt has no sheet of its own
+ * (nor do Thunder, Thunder Shock, Volt Tackle or Zap Cannon) and a puff at
+ * the target is the reading "something electric happened somewhere".
+ *
+ * A row here REPLACES that type's `TYPE_PARTICLE_FALLBACK` burst rather than
+ * layering over it; `Spark.None` stays in the table because moves that
+ * NAME it (pmd-move-overrides) still resolve it as their own key.
+ */
+export const TYPE_BEAM_FALLBACK: Readonly<Record<string, string>> = {
+    Electric: 'Lightning',
+};
+
+/** The beam that stands in for this type's burst, or undefined for none. */
+export function fallbackBeamKeyForType(type?: string): string | undefined {
+    return type ? TYPE_BEAM_FALLBACK[type] : undefined;
+}
+
+/**
  * The fallback sheet for a move's type. Unknown/typeless (`???`, Stellar,
  * a mod type) lands on Normal rather than on nothing — an unrecognised type
  * is precisely the case this table exists for.

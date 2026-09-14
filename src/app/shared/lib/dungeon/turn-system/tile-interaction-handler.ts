@@ -3,6 +3,7 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { POKE_MONEY_ITEM_ID } from '../../../config/item-registry';
 import type { DungeonStateManager } from '../dungeon-state';
 import { commitShopTheft } from '../kecleon-shop';
+import { emitColumn } from '../sheets/column-vfx';
 import { chance } from '../rng';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
@@ -119,6 +120,10 @@ export class TileInteractionHandler {
             commitShopTheft(this.store, m => context.addMessage(m));
             const floor = this.store.floorNumber() + 1;
             context.addMessage('You found stairs! Moving to the next floor...');
+            // The departure column (doc 30 §3.3) goes out BEFORE the advance:
+            // the floor the party is leaving is the one it has to play on,
+            // and FLOOR_ADVANCED tears that floor down.
+            emitColumn('stairs-departure', { at: pos });
             EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });
             return { type: 'stairs', haltTurnLoop: true };
         }

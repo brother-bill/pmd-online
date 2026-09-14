@@ -7,6 +7,7 @@ import { getCanonMoveRange } from './pmd-canon-ranges';
 import { pmdGenerations as gens } from './pmd-generations';
 import {
     DEFAULT_PARTICLE_FALLBACK,
+    fallbackBeamKeyForType,
     fallbackParticleKeyForType,
 } from '../../config/type-particle-fallback';
 
@@ -202,6 +203,13 @@ function adaptMove(move: Move): PMDMove {
         // Carried even when the key is hand-authored: an authored key can
         // rot (a renamed sheet) and the cost of the extra string is nil.
         particleFallbackKey: fallbackParticleKeyForType(type),
+        // Beams (doc 30 §3.3, A5). `beamKey` always draws; `beamFallbackKey`
+        // only stands in for the type BURST when the move's own particle key
+        // resolves to nothing — which is why the type table is the floor
+        // under the hand-authored row rather than the other way round.
+        beamKey: override?.beamKey,
+        beamFallbackKey: override?.beamFallbackKey ?? fallbackBeamKeyForType(type),
+        beamShape: override?.beamShape,
 
         isLinked: false,
         isSealable: true,

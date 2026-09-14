@@ -7,7 +7,7 @@ import {
     stageToMultiplier,
     pmdGenerations,
 } from '../../pokemon-data';
-import type { PMDDamageResult, PMDMove } from '../../pokemon-data';
+import type { PMDBeamShape, PMDDamageResult, PMDMove } from '../../pokemon-data';
 import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
@@ -96,21 +96,36 @@ export function resultImpactDelayMs(result: {
 export const REGULAR_ATTACK_MOVE = 'Tackle';
 
 /**
- * The three VFX fields every CombatResult carries off its move, in one
- * place — they travel together (a key is useless to the renderer without
- * its fallback and its animation shape) and are spread at nine sites.
+ * The VFX fields every CombatResult carries off its move, in one place —
+ * they travel together (a key is useless to the renderer without its
+ * fallback and its animation shape) and are spread at nine sites. A5 added
+ * the three beam fields to the same bundle for the same reason.
  */
 function moveVfx(
     move?: {
         particleKey?: string;
         particleFallbackKey?: string;
         animationType?: string;
+        beamKey?: string;
+        beamFallbackKey?: string;
+        beamShape?: PMDBeamShape;
     } | null,
-): Pick<CombatResult, 'particleKey' | 'particleFallbackKey' | 'animationType'> {
+): Pick<
+    CombatResult,
+    | 'particleKey'
+    | 'particleFallbackKey'
+    | 'animationType'
+    | 'beamKey'
+    | 'beamFallbackKey'
+    | 'beamShape'
+> {
     return {
         particleKey: move?.particleKey,
         particleFallbackKey: move?.particleFallbackKey,
         animationType: move?.animationType,
+        beamKey: move?.beamKey,
+        beamFallbackKey: move?.beamFallbackKey,
+        beamShape: move?.beamShape,
     };
 }
 
@@ -126,6 +141,12 @@ export interface CombatResult {
      *  attack of the right element instead of rendering nothing. */
     particleFallbackKey?: string;
     animationType?: string;
+    /** Beam drawn along the hit line under the particle (doc 30 §3.3). */
+    beamKey?: string;
+    /** Beam drawn in place of the type burst when `particleKey` has no sheet. */
+    beamFallbackKey?: string;
+    /** `column` = a strike from above rather than a cast along the line. */
+    beamShape?: PMDBeamShape;
     attackerPosition?: { x: number; y: number };
     targetPosition?: { x: number; y: number };
     /** Multiplayer replication (doc 10 §2): what this resolution actually

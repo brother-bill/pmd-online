@@ -1,13 +1,26 @@
 import { EventBus, AppEvents } from '../../../events';
 import { tileToWorld } from '../../../config/dungeon.config';
-import { dirToDelta } from '../grid-util';
+import { chebyshev, dirToDelta } from '../grid-util';
+import { columnSource } from '../sheets/column-vfx';
+import { BEAM_HOLD_MS, BEAM_WHIFF_TILES } from '../../../config/beam-vfx.config';
 import type { CombatResult } from './combat-resolver';
+import type { PMDBeamShape } from '../../pokemon-data';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 
 /** The tile one step from `from` along `dir`. */
 function aheadOf(from: { x: number; y: number }, dir: Direction8): { x: number; y: number } {
     const delta = dirToDelta(dir);
     return { x: from.x + delta.x, y: from.y + delta.y };
+}
+
+/** The tile `tiles` steps from `from` along `dir`. */
+function alongFrom(
+    from: { x: number; y: number },
+    dir: Direction8,
+    tiles: number,
+): { x: number; y: number } {
+    const delta = dirToDelta(dir);
+    return { x: from.x + delta.x * tiles, y: from.y + delta.y * tiles };
 }
 
 /**
@@ -24,6 +37,14 @@ export interface MoveVfxHit {
      *  made once on the attacker's client. */
     fallbackKey?: string;
     animationType?: string;
+    /** Beam drawn along the hit line under the particle (doc 30 §3.3, A5). */
+    beamKey?: string;
+    /** Beam drawn in place of the type BURST when `particleKey` has no
+     *  sheet. Rides the wire for the same per-client reason `fallbackKey`
+     *  does — the manifest a peer holds is theirs, not ours. */
+    beamFallbackKey?: string;
+    /** `column` = a strike from above rather than a cast along the line. */
+    beamShape?: PMDBeamShape;
     attacker?: { x: number; y: number };
     target?: { x: number; y: number };
 }
@@ -31,29 +52,151 @@ export interface MoveVfxHit {
 /** Extract the replayable VFX geometry from resolved combat results. */
 export function vfxHitsFromResults(results: CombatResult[]): MoveVfxHit[] {
     return results
-        .filter(r => r.particleKey)
+        .filter(r => r.particleKey || r.beamKey)
         .map(r => ({
             particleKey: r.particleKey,
             fallbackKey: r.particleFallbackKey,
             animationType: r.animationType,
+            beamKey: r.beamKey,
+            beamFallbackKey: r.beamFallbackKey,
+            beamShape: r.beamShape,
             attacker: r.attackerPosition ? { ...r.attackerPosition } : undefined,
             target: r.targetPosition ? { ...r.targetPosition } : undefined,
         }));
 }
 
 /**
+ * Where a hit's beam is drawn, in grid tiles, or null when there is nothing
+ * to aim at. A `column` shape ignores the attacker entirely — Thunder falls
+ * on the victim from above — while a `line` runs attacker → impact, and
+ * whiffs out along the facing so a missed beam still reads as one.
+ */
+export function beamGeometryFor(
+    hit: Pick<MoveVfxHit, 'attacker' | 'target' | 'beamShape'>,
+    attackerDir?: Direction8,
+): { from: { x: number; y: number }; to: { x: number; y: number }; column: boolean } | null {
+    const landing = hit.target ?? (hit.attacker && attackerDir ? aheadOf(hit.attacker, attackerDir) : null);
+    if (hit.beamShape === 'column') {
+        if (!landing) return null;
+        return { from: columnSource(landing), to: landing, column: true };
+    }
+    if (!hit.attacker) return null;
+    const to =
+        hit.target ??
+        (attackerDir ? alongFrom(hit.attacker, attackerDir, BEAM_WHIFF_TILES) : null);
+    if (!to) return null;
+    return { from: { ...hit.attacker }, to: { ...to }, column: false };
+}
+
+/** Fire one beam for a hit, if it declares one. */
+function emitHitBeam(hit: MoveVfxHit, attackerDir?: Direction8): void {
+    if (!hit.beamKey) return;
+    const geometry = beamGeometryFor(hit, attackerDir);
+    if (!geometry) return;
+    EventBus.emit(AppEvents.PLAY_BEAM, { key: hit.beamKey, ...geometry, holdMs: BEAM_HOLD_MS });
+}
+
+/** The `beamFallback` rider for a hit's PLAY_PARTICLE, if it declares one. */
+function beamFallbackFor(
+    hit: MoveVfxHit,
+    attackerDir?: Direction8,
+): { key: string; from: { x: number; y: number }; to: { x: number; y: number }; column: boolean } | undefined {
+    if (!hit.beamFallbackKey) return undefined;
+    const geometry = beamGeometryFor(hit, attackerDir);
+    return geometry ? { key: hit.beamFallbackKey, ...geometry } : undefined;
+}
+
+/**
+ * The `beam` animation type (doc 30 §3.3, A5).
+ *
+ * One cast, however many targets: the shaft is drawn ONCE, from the attacker
+ * to the FURTHEST tile the move reached — the far end of the range
+ * resolver's hit line — and every nearer tile that was actually struck gets
+ * its own Head held on it. Drawing a full beam per target instead would
+ * stack three Bodies down the same corridor and read as three casts.
+ *
+ * The normal hit feedback still follows: each struck tile plays the move's
+ * particle, so a move with both a sheet and a beam (Signal Beam, Flash
+ * Cannon) shows the impact on top of the shot that carried it.
+ */
+function emitBeamVolley(hits: MoveVfxHit[], attackerDir?: Direction8): void {
+    const lead = hits[0];
+    const attacker = hits.find(h => h.attacker)?.attacker;
+    const struck = hits.map(h => h.target).filter((t): t is { x: number; y: number } => !!t);
+
+    if (lead.beamKey && attacker) {
+        // A whiffed beam has no struck tile at all — cast it down the facing
+        // rather than rendering nothing (the lesson melee and projectile
+        // both had to learn separately).
+        const furthest =
+            struck.length > 0
+                ? struck.reduce((far, tile) =>
+                      chebyshev(attacker, tile) > chebyshev(attacker, far) ? tile : far,
+                  )
+                : null;
+        const shaft = beamGeometryFor(
+            { attacker, target: furthest ?? undefined, beamShape: lead.beamShape },
+            attackerDir,
+        );
+        if (shaft) {
+            EventBus.emit(AppEvents.PLAY_BEAM, {
+                key: lead.beamKey,
+                ...shaft,
+                holdMs: BEAM_HOLD_MS,
+            });
+        }
+        // Every nearer victim keeps a Head on its tile. `from === to` gives
+        // the layout a zero-length line: no Body, just the impact frame.
+        for (const tile of struck) {
+            if (furthest && tile.x === furthest.x && tile.y === furthest.y) continue;
+            EventBus.emit(AppEvents.PLAY_BEAM, {
+                key: lead.beamKey,
+                from: { ...tile },
+                to: { ...tile },
+                holdMs: BEAM_HOLD_MS,
+            });
+        }
+    }
+
+    for (const hit of hits) {
+        if (!hit.particleKey) continue;
+        const pos = hit.target ?? hit.attacker;
+        if (!pos) continue;
+        EventBus.emit(AppEvents.PLAY_PARTICLE, {
+            key: hit.particleKey,
+            fallbackKey: hit.fallbackKey,
+            beamFallback: beamFallbackFor(hit, attackerDir),
+            mode: 'once' as const,
+            worldX: tileToWorld(pos.x),
+            worldY: tileToWorld(pos.y),
+        });
+    }
+}
+
+/**
  * Emit PLAY_PARTICLE events for resolved move VFX. The ONE implementation
  * of the animation-type branching (melee at target / projectile travelling
  * attacker→target with a 3-tile whiff / special at attacker / status at
- * target-or-attacker) — the local combat path and the peer replay both go
- * through here, so observers see the same class of effect the attacker
- * does, with real geometry and no dependency on ghost sprites existing.
+ * target-or-attacker / beam down the hit line) — the local combat path and
+ * the peer replay both go through here, so observers see the same class of
+ * effect the attacker does, with real geometry and no dependency on ghost
+ * sprites existing.
  */
 export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void {
+    // A beam is ONE cast across every target it reached, so its hits are
+    // handled as a group rather than one at a time (emitBeamVolley).
+    const beamHits = hits.filter(hit => hit.animationType === 'beam');
+    if (beamHits.length > 0) emitBeamVolley(beamHits, attackerDir);
+
     for (const hit of hits) {
+        if (hit.animationType === 'beam') continue;
+        // A beam can ride any animation type — Thunder is a projectile that
+        // also drops a bolt on its victim (doc 30 §3.3).
+        emitHitBeam(hit, attackerDir);
         if (!hit.particleKey) continue;
         const atkPos = hit.attacker;
         const tgtPos = hit.target;
+        const beamFallback = beamFallbackFor(hit, attackerDir);
 
         switch (hit.animationType) {
             case 'melee': {
@@ -67,6 +210,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
+                    beamFallback,
                     mode: 'once' as const,
                     worldX: tileToWorld(pos.x),
                     worldY: tileToWorld(pos.y),
@@ -84,6 +228,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                     EventBus.emit(AppEvents.PLAY_PARTICLE, {
                         key: hit.particleKey,
                         fallbackKey: hit.fallbackKey,
+                        beamFallback,
                         mode: 'to' as const,
                         worldX: tileToWorld(atkPos.x),
                         worldY: tileToWorld(atkPos.y),
@@ -96,6 +241,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
+                    beamFallback,
                     mode: 'to' as const,
                     worldX: tileToWorld(atkPos.x),
                     worldY: tileToWorld(atkPos.y),
@@ -111,6 +257,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
+                    beamFallback,
                     mode: 'once' as const,
                     worldX: tileToWorld(atkPos.x),
                     worldY: tileToWorld(atkPos.y),
@@ -125,6 +272,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
+                    beamFallback,
                     mode: 'once' as const,
                     worldX: tileToWorld(pos.x),
                     worldY: tileToWorld(pos.y),
@@ -141,6 +289,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
+                    beamFallback,
                     mode: 'once' as const,
                     worldX: tileToWorld(pos.x),
                     worldY: tileToWorld(pos.y),

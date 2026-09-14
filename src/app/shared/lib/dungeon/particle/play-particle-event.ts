@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { dirToDelta } from '../grid-util';
-import type { AppEvents, EventMap } from '../../../events';
+import { AppEvents, EventBus, type EventMap } from '../../../events';
+import { BEAM_HOLD_MS } from '../../../config/beam-vfx.config';
 import type { ParticleLoaderService } from './particle-loader.service';
 
 /** The `AppEvents.PLAY_PARTICLE` payload, named so handlers can spell it. */
@@ -54,6 +55,30 @@ export async function playParticleEvent(
     // if the manifest has neither, the move's TYPE burst, so no swing is
     // invisible (doc 30 §1.7). One resolution path for every scene.
     const { keys, usedFallback } = loader.resolveKeysWithFallback(data.key, data.fallbackKey);
+
+    // A type whose fallback is a BEAM, not a burst (doc 30 §3.3, A5):
+    // Electric's unauthored half is a `Lightning` bolt. This is decided HERE,
+    // at render time, because "did this client's manifest have that sheet"
+    // is a per-client question — which is also why the beam rides the
+    // particle payload instead of being emitted back at the combat layer.
+    // It is a plain `PLAY_BEAM`, so the scene's existing subscription draws
+    // it and nothing here needs a BeamRenderer.
+    // `usedFallback || keys.length === 0` — NOT `usedFallback` alone: the
+    // resolver reports `usedFallback: false` when even the type burst is
+    // missing, and that is precisely the case where a beam is all the move
+    // has left. Gating on the flag alone left the worst case invisible.
+    if (data.beamFallback && (usedFallback || keys.length === 0)) {
+        opts.onResolved?.(data.key, [data.beamFallback.key], true);
+        EventBus.emit(AppEvents.PLAY_BEAM, {
+            key: data.beamFallback.key,
+            from: data.beamFallback.from,
+            to: data.beamFallback.to,
+            column: data.beamFallback.column,
+            holdMs: BEAM_HOLD_MS,
+        });
+        return;
+    }
+
     opts.onResolved?.(data.key, keys, usedFallback);
     if (keys.length === 0) return;
 
