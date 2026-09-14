@@ -1,0 +1,83 @@
+/**
+ * Pokémon Square's ambient props (design doc 30 §3.2, ticket A6).
+ *
+ * Flowers around the stations, a shimmer on the pond, a gust at the dungeon
+ * gate and the assembly signpost by the Play Together post — scenery with no
+ * behaviour: nothing here collides, blocks, or can be walked up to. That is
+ * the whole reason it is a data table and not scene code.
+ *
+ * COORDINATES are read off the live map the same way every station's are
+ * (the `?debug` click logger), and then held to the shipped obstacle layer by
+ * `hub-ambient-props.spec.ts`: a ground prop may not stand inside a collider
+ * (a flower growing through a roof), a water prop must, and none of them may
+ * sit close enough to a station to cover its NPC or its label. Re-run
+ * `pnpm emit:hub-obstacles` when the map is re-cut and that spec re-judges
+ * every one of them.
+ *
+ * `sheet` is the `objects/manifest.json` key; its rate lives in
+ * ANIMATED_OBJECTS and its frame count in the manifest.
+ */
+
+export interface HubAmbientProp {
+    /** `objects/manifest.json` key — must be an ANIMATED strip. */
+    sheet: string;
+    x: number;
+    y: number;
+    /**
+     * `water` props are meant to sit on the river/pond, which IS a collider;
+     * `ground` props must be clear of every collider. The spec judges them
+     * by this, so it can never be a silent exemption.
+     */
+    over: 'ground' | 'water';
+    /** Render depth. Below the station labels (50) and the NPCs (40). */
+    depth?: number;
+    alpha?: number;
+    /**
+     * This prop deliberately stands ON a station rather than beside it (the
+     * gate's updraft is the gate). Scenery is otherwise kept clear of the
+     * stations so it cannot cover an NPC or a label, and this is the one
+     * exemption — written down, per prop, so it can never be a silent one.
+     */
+    marks?: string;
+}
+
+/** Default depth: above the map, below the props and NPCs already staged. */
+export const AMBIENT_DEPTH = 25;
+
+/**
+ * The beds, one strip per spot so the square is not five copies of the same
+ * flower. Each prop's index in this list is its animation PHASE, so the beds
+ * are out of step with each other without a random draw anywhere.
+ */
+export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
+    // The Kecleon counters (shop/tm/mega/wares, x 269–320 at y 237)
+    { sheet: 'Flowers_Town_1.Flip', x: 294, y: 272, over: 'ground' },
+    { sheet: 'Flowers_Town_2.Flip', x: 333, y: 267, over: 'ground' },
+    { sheet: 'Flowers_Town_3.Flip', x: 240, y: 245, over: 'ground' },
+    // The bulletin board and the guild
+    { sheet: 'Flowers_Town_4.Flip', x: 460, y: 400, over: 'ground' },
+    { sheet: 'Flowers_Town_5.Flip', x: 506, y: 356, over: 'ground' },
+    // Meowth's coin toss and Persian's bank
+    { sheet: 'Flowers_Town_1.Flip', x: 611, y: 305, over: 'ground' },
+    { sheet: 'Flowers_Town_2.Flip', x: 683, y: 289, over: 'ground' },
+    // Chansey's team counter, Kangaskhan storage, the quiz tent
+    { sheet: 'Flowers_Town_3.Flip', x: 815, y: 260, over: 'ground' },
+    { sheet: 'Flowers_Town_4.Flip', x: 354, y: 484, over: 'ground' },
+    { sheet: 'Flowers_Town_5.Flip', x: 670, y: 505, over: 'ground' },
+    // Luminous Spring, on the west bank
+    { sheet: 'Flowers_Town_1.Flip', x: 90, y: 370, over: 'ground' },
+
+    // Whiscash Pond (doc 27): the shimmer ring ON the water, west of the
+    // station point and inside the river collider — a cradle floating on the
+    // bank would be the bug this spec's `over` field exists to catch.
+    { sheet: 'Sea_Cradle.None', x: 152, y: 396, over: 'water' },
+
+    // The dungeon gate: the updraft that carries a team out of the square.
+    // Under the gate's own label and its "Start your adventure!" line, so it
+    // is drawn at the ambient depth and left a little transparent.
+    { sheet: 'Updraft.None', x: 881, y: 330, over: 'ground', alpha: 0.75, marks: 'gate' },
+
+    // The assembly signpost, by the Play Together post — the square's
+    // gathering point, which is exactly what the art is.
+    { sheet: 'Assembly.Flip', x: 388, y: 300, over: 'ground' },
+];

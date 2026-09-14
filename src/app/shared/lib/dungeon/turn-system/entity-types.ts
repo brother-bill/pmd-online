@@ -8,7 +8,15 @@ export interface GridPosition {
     y: number;
 }
 
-/** The 10 launch status conditions (design doc 07 §1). */
+/**
+ * The status conditions the engine models (design doc 07 §1, doc 30 §1.1).
+ *
+ * The first block is the AFFLICTION half — things done TO an entity. The
+ * second is the DEFENSIVE half (G4a): states an entity puts on ITSELF, which
+ * is why `STATUS_META[...].beneficial` exists — "is this Pokémon statused?"
+ * means the afflictions only, and asking it of the whole array would make a
+ * Reflect read as a debuff to the AI and the HUD.
+ */
 export type StatusType =
     | 'sleep'
     | 'poison'
@@ -22,7 +30,17 @@ export type StatusType =
     | 'recharging'
     | 'petrified'
     /** Arena Trap / Shadow Tag / Magnet Pull: briefly can't act (doc 16). */
-    | 'immobilized';
+    | 'immobilized'
+    /** Protect family: no damage and no move-inflicted status, 1-2 turns. */
+    | 'protect'
+    /** Physical damage taken is halved. */
+    | 'reflect'
+    /** Special damage taken is halved. */
+    | 'lightScreen'
+    /** No NEW major status may be applied. */
+    | 'safeguard'
+    /** Foes cannot lower the holder's stat stages. */
+    | 'mist';
 
 export interface EntityStatus {
     type: StatusType;
@@ -60,6 +78,8 @@ export type EntityActionType =
     | 'useItem'
     | 'throwItem'
     | 'giveItem'
+    /** Lay a bag item on a Kecleon shop's carpet and take his offer (doc 30 §1.3). */
+    | 'sellItem'
     | 'wait'
     | 'megaEvolve'
     | 'useMove';
@@ -149,6 +169,21 @@ export interface EntityStats {
     practiceSwinger?: { atk: number; spAtk: number; turns: number };
     /** Wary Fighter IQ: set on a miss so the AI backs off on its next turn. */
     waryRetreat?: boolean;
+    /**
+     * Moves a Seal Trap has shut (doc 30 §1.2) — a set by contract, an array
+     * by type: stats cross the MP wire and survive a quicksave, and a `Set`
+     * serialises to `{}`. Cleared with the rest of the floor state on the
+     * stairs. `canEntityUseMove` is the one gate that reads it.
+     */
+    sealedMoves?: string[];
+    /**
+     * Protect-family consecutive-use decay (EoS): the first use always works,
+     * each immediate repeat is halved (BALANCE.protect*). `lastTurn` is the
+     * engine turn the last ATTEMPT happened on, so walking away for a couple
+     * of turns resets the streak rather than the guard staying cheap forever.
+     * Plain data by contract — stats cross the MP wire and survive a save.
+     */
+    protectGuard?: { streak: number; lastTurn: number };
 }
 
 export interface DungeonEntity {
@@ -184,6 +219,13 @@ export interface DungeonEntity {
     statuses?: EntityStatus[];
     /** Held item id (doc 06 §3.5) — stat/immunity/recruit hooks read this. */
     heldItem?: string | null;
+    /**
+     * Stands where it is and takes no turn (doc 30 §1.3): the Kecleon
+     * shopkeeper minding his carpet. Still solid (the grid holds it), still
+     * targetable — hitting one is what makes the brothers hostile, and the
+     * flag comes off the moment it does.
+     */
+    isPassive?: boolean;
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
@@ -299,6 +341,8 @@ export interface MoveSlotSnapshot {
      * room flood-fill) so the UI can just confirm before casting.
      */
     alliesInBlast?: number;
+    /** Shut by a Seal Trap — the menu greys it out, the engine refuses it. */
+    sealed?: boolean;
 }
 
 export interface DungeonEntitySnapshot {

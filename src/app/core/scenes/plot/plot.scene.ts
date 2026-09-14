@@ -25,6 +25,11 @@ import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home
 import type { HomeVisitResult } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../../../shared/lib/home/home-snapshot';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import {
+    animatedPropHandle,
+    ensureAnimatedProp,
+} from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -115,6 +120,7 @@ export class PlotScene extends BaseScene {
     private readonly visits = inject(HomeVisitStore);
     private readonly bindings = inject(InputBindingsService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
+    private readonly sheetLoader = inject(SheetLoaderService);
     private readonly injector = inject(Injector);
 
     private player!: HubWorldPlayer;
@@ -186,6 +192,9 @@ export class PlotScene extends BaseScene {
     }
 
     override onPreload(): void {
+        // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the
+        // animated plot props (A6) read their geometry from here.
+        this.sheetLoader.preloadManifests(this);
         // The plot reuses the hub's image-as-tileset; the texture normally
         // already exists because the plot is only reachable through the hub.
         if (!this.textures.exists('tiles')) {
@@ -202,8 +211,13 @@ export class PlotScene extends BaseScene {
         // Furniture props with real CDN art (doc 22 §8). Every other
         // catalogue row is a labelled primitive and needs no load at all,
         // which is exactly why placeholders are cheap to ship.
+        //
+        // Animated rows are NOT loaded here: their PNG is a strip of up to
+        // ten frames side by side, so `load.image` would paint the whole
+        // strip squashed into one cell. They come from the sheet atlas
+        // instead, lazily, once a room that actually uses one is opened.
         for (const def of Object.values(FURNITURE_REGISTRY)) {
-            if (!def.baseTexture) continue;
+            if (!def.baseTexture || def.animated) continue;
             const key = propKey(def);
             if (this.textures.exists(key)) continue;
             this.load.image(key, this.assetService.getAssetUrl(`objects/${def.baseTexture}.png`));
@@ -211,6 +225,7 @@ export class PlotScene extends BaseScene {
     }
 
     override async onCreate(): Promise<void> {
+        this.sheetLoader.initFromCache(this);
         // Scene instances are reused across transitions (remove: false) —
         // reset per-visit state or a second visit arrives pre-departed
         this.departing = false;
@@ -726,6 +741,10 @@ export class PlotScene extends BaseScene {
         if (!this.visits.readOnly()) await this.editor.loadForView();
         const room = this.viewRoom();
         if (room) {
+            // Atlases first: the set draws synchronously, so a flower whose
+            // sheet has not landed would be drawn as a labelled box and only
+            // become a flower on the next commit.
+            await this.loadAnimatedProps(room);
             this.buildHouse(room);
             // Never while visiting: `insideHouse` is what offers "Decorate"
             // on a touch device, and a visitor has nothing to decorate.
@@ -803,6 +822,9 @@ export class PlotScene extends BaseScene {
             debug: this.debugMarkers,
             text: (x, y, text, size, overrides) => this.addPlotText(x, y, text, size, overrides),
             nameOf: (def: FurnitureDef) => this.storyText(def.nameKey),
+            animatedProp: (def: FurnitureDef) =>
+                animatedPropHandle(this, this.sheetLoader, def.baseTexture),
+            reducedMotion: this.prefersReducedMotion,
         });
 
         // The cells you are placing ON, drawn only while the editor is open.
@@ -842,11 +864,61 @@ export class PlotScene extends BaseScene {
                 const visited = this.visits.snapshot();
                 const next = visited ? visited.rooms[0] : this.editor.room();
                 untracked(() => {
-                    if (next && this.houseSet) this.houseSet.refresh(next);
+                    if (!next || !this.houseSet) return;
+                    // Draw what we have NOW — the room must never lag a
+                    // commit behind — then, if this commit introduced a
+                    // flower whose atlas is not in yet, draw again once it
+                    // lands. The second pass re-reads the current room
+                    // rather than closing over `next`, so a burst of
+                    // commits cannot repaint a stale one.
+                    this.houseSet.refresh(next);
+                    void this.loadAnimatedProps(next).then(loaded => {
+                        const current = this.viewRoom();
+                        if (loaded && current && this.houseSet) this.houseSet.refresh(current);
+                    });
                 });
             },
             { injector: this.injector },
         );
+    }
+
+    /**
+     * Step through the door without the walk (`__pmdTestApi.openPlotHouse`,
+     * doc 11) — the plot's `placeDebugTrap`. Runs the REAL `enterInterior`,
+     * fade and all, so what a probe then reads is the room a player sees.
+     *
+     * Returns true only when a real ROOM is on screen: at tier 0 the door
+     * opens onto a tent, which has no furniture in it and would make an
+     * assertion about a placed piece fail for the wrong reason.
+     */
+    async openDebugInterior(): Promise<boolean> {
+        await this.enterInterior();
+        return this.houseOpen;
+    }
+
+    /**
+     * Fetch the sheet atlas for every animated piece standing in this room
+     * (doc 30 §3.2, A6) and report whether any of them were NEW.
+     *
+     * Only what is placed: the catalogue has ten flower strips and a room
+     * usually holds one or two, so loading the whole family on entry would
+     * cost ten atlases to draw one flower. Each sheet is paid for once per
+     * session, and a 404 is remembered by the loader, so the repeat calls
+     * from the commit watcher are free.
+     */
+    private async loadAnimatedProps(room: RoomLayout): Promise<boolean> {
+        const keys = new Set(
+            room.placed
+                .map(item => getFurnitureDef(item.furnitureId))
+                .filter(def => def?.animated)
+                .map(def => def!.baseTexture),
+        );
+        let loadedAny = false;
+        for (const key of keys) {
+            if (this.sheetLoader.isLoaded('objects', key)) continue;
+            loadedAny = (await ensureAnimatedProp(this, this.sheetLoader, key)) || loadedAny;
+        }
+        return loadedAny;
     }
 
     /**

@@ -10,6 +10,7 @@ import { TestBed } from '@angular/core/testing';
 import { ItemUseHandler } from './item-use-handler';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { getItemDef } from '../../../config/item-registry';
+import { resetGameplayRng, setGameplayRng } from '../rng';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 
 /**
@@ -71,11 +72,16 @@ describe('Cleanse Orb (doc 30 §1.4)', () => {
         store.addToInventory('cleanse_orb', 1);
         // Pinned to the first CLEAN pile each time, so the two traps hit the
         // berries and the seed and leave the orb usable — a random pair
-        // could stick the orb itself, which is its own test below
-        const roll = vi.spyOn(Math, 'random').mockReturnValue(0);
+        // could stick the orb itself, which is its own test below.
+        //
+        // The stream, not `Math.random`: the trap draws through `randInt`,
+        // and the gameplay stream is a MODULE singleton that another spec in
+        // this worker may have seeded (CLAUDE.md). Injecting it is the only
+        // stub that holds whatever ran first.
+        setGameplayRng(() => 0);
         store.makeRandomItemSticky();
         store.makeRandomItemSticky();
-        roll.mockRestore();
+        resetGameplayRng();
         expect(store.inventory().filter(i => i.sticky)).toHaveLength(2);
 
         const used = await handler.useItem('cleanse_orb', makeEntity(), context);

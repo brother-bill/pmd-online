@@ -32,21 +32,47 @@ export interface FakeSprite {
     displayHeight: number;
     alpha: number;
     depth: number;
+    rotation: number;
+    scaleX: number;
+    scaleY: number;
+    /** Texture key passed to `add.sprite` (beams namespace theirs). */
+    texture: string;
+    /** Atlas frame — `add.sprite`'s 4th argument, then `setFrame`. */
+    frame: string;
+    destroyed: boolean;
     /** Every animation key handed to `play()`, in order. */
     readonly played: string[];
+    /**
+     * The last config `play()` was given, verbatim. An ambient prop's phase
+     * offset lives in `delay`, which the key alone cannot show.
+     */
+    playConfig: { key: string; delay?: number; startFrame?: number } | null;
     anims: {
         currentAnim: { key: string } | null;
         isPlaying: boolean;
         timeScale: number;
+        repeat: number;
+        frameRate: number;
         stop(): void;
+        play(config: string | { key: string; repeat?: number; frameRate?: number }): FakeSprite;
     };
-    play(config: string | { key: string }, ignoreIfPlaying?: boolean): FakeSprite;
+    play(
+        config: string | { key: string; delay?: number; startFrame?: number },
+        ignoreIfPlaying?: boolean,
+    ): FakeSprite;
+    setFrame(frame: string): FakeSprite;
     setDepth(depth: number): FakeSprite;
     setAlpha(alpha: number): FakeSprite;
     setOrigin(): FakeSprite;
-    setScale(): FakeSprite;
+    setRotation(rotation: number): FakeSprite;
+    setScale(x?: number, y?: number): FakeSprite;
     setTint(): FakeSprite;
     clearTint(): FakeSprite;
+    on(event: string, fn: () => void): FakeSprite;
+    once(event: string, fn: () => void): FakeSprite;
+    off(event: string, fn: () => void): FakeSprite;
+    /** Fire the sprite's listeners for `event` (animation completion). */
+    emit(event: string): void;
     destroy(): void;
 }
 
@@ -58,10 +84,28 @@ export interface FakePhaserScene {
     readonly createdAnims: string[];
     /** Sprites handed out by `add.sprite`, in order. */
     readonly sprites: FakeSprite[];
+    /** Timers queued through `time.addEvent`, in order. */
+    readonly timers: { delay: number; callback: () => void }[];
     /** Number of times `load.start()` ran. */
     startCount(): number;
     /** Hold loads in flight until `flush()` (default: complete on start). */
     deferLoads(defer: boolean): void;
+    /**
+     * Put a value in the JSON cache directly — the shape `scene.load.json`
+     * leaves behind once a manifest has landed. Takes priority over the
+     * `*_manifest` sprite-manifest shortcut, so a spec can serve its own
+     * fixture manifest under any key.
+     */
+    seedJson(key: string, value: unknown): void;
+    /**
+     * Make these load keys 404: the next `flush()`/`start()` fires
+     * `loaderror` for them (with the file's key) instead of adding a
+     * texture, and `complete` still follows. That asymmetry is real Phaser
+     * — one missing file does not fail the batch.
+     */
+    failLoads(...keys: string[]): void;
+    /** Run every queued `time.addEvent` callback, in order. */
+    fireTimers(): void;
     /** Complete everything queued, firing every `complete` listener. */
     flush(): void;
     /** Animation names whose Anim atlas has finished loading. */
@@ -146,27 +190,49 @@ export function makeAnimDataXml(animNames: readonly string[]): Document {
     );
 }
 
-function makeSprite(x: number, y: number): FakeSprite {
+function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite {
+    const listeners = new Map<string, (() => void)[]>();
     const sprite: FakeSprite = {
         x,
         y,
         displayHeight: 24,
         alpha: 1,
         depth: 0,
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+        texture,
+        frame,
+        destroyed: false,
         played: [],
+        playConfig: null,
         anims: {
             currentAnim: null,
             isPlaying: false,
             timeScale: 1,
+            repeat: 0,
+            frameRate: 0,
             stop() {
                 sprite.anims.isPlaying = false;
+            },
+            play(config) {
+                if (typeof config !== 'string') {
+                    sprite.anims.repeat = config.repeat ?? 0;
+                    sprite.anims.frameRate = config.frameRate ?? 0;
+                }
+                return sprite.play(config);
             },
         },
         play(config) {
             const key = typeof config === 'string' ? config : config.key;
             sprite.played.push(key);
+            sprite.playConfig = typeof config === 'string' ? { key } : { ...config };
             sprite.anims.currentAnim = { key };
             sprite.anims.isPlaying = true;
+            return sprite;
+        },
+        setFrame(frame) {
+            sprite.frame = frame;
             return sprite;
         },
         setDepth(depth) {
@@ -178,10 +244,35 @@ function makeSprite(x: number, y: number): FakeSprite {
             return sprite;
         },
         setOrigin: () => sprite,
-        setScale: () => sprite,
+        setRotation(rotation) {
+            sprite.rotation = rotation;
+            return sprite;
+        },
+        setScale(sx = 1, sy) {
+            sprite.scaleX = sx;
+            sprite.scaleY = sy ?? sx;
+            return sprite;
+        },
         setTint: () => sprite,
         clearTint: () => sprite,
-        destroy: () => undefined,
+        on(event, fn) {
+            listeners.set(event, [...(listeners.get(event) ?? []), fn]);
+            return sprite;
+        },
+        once(event, fn) {
+            return sprite.on(event, fn);
+        },
+        off(event, fn) {
+            const rest = (listeners.get(event) ?? []).filter(entry => entry !== fn);
+            listeners.set(event, rest);
+            return sprite;
+        },
+        emit(event) {
+            for (const fn of [...(listeners.get(event) ?? [])]) fn();
+        },
+        destroy() {
+            sprite.destroyed = true;
+        },
     };
     return sprite;
 }
@@ -199,19 +290,33 @@ export function fakePhaserScene(
     const loads: LoadCall[] = [];
     const createdAnims: string[] = [];
     const sprites: FakeSprite[] = [];
+    const timers: { delay: number; callback: () => void }[] = [];
     const textures = new Set<string>();
     const anims = new Set<string>();
     const jsonCache = new Map<string, unknown>();
+    const seededJson = new Map<string, unknown>();
     const xmlCache = new Set<string>();
+    const failing = new Set<string>();
 
     let pendingTextures: string[] = [];
     let completeListeners: (() => void)[] = [];
+    let errorListeners: ((file: { key: string }) => void)[] = [];
     let deferred = false;
     let starts = 0;
 
     const drain = () => {
-        for (const key of pendingTextures) textures.add(key);
+        const failed = pendingTextures.filter(key => failing.has(key));
+        for (const key of pendingTextures) {
+            if (!failing.has(key)) textures.add(key);
+        }
         pendingTextures = [];
+
+        const onError = errorListeners;
+        errorListeners = [];
+        for (const key of failed) {
+            for (const listener of onError) listener({ key });
+        }
+
         const listeners = completeListeners;
         completeListeners = [];
         for (const listener of listeners) listener();
@@ -231,8 +336,9 @@ export function fakePhaserScene(
                 loads.push({ kind: 'xml', key, urls: [url] });
                 xmlCache.add(key);
             },
-            once: (event: string, cb: () => void) => {
-                if (event === 'complete') completeListeners.push(cb);
+            once: (event: string, cb: (file: { key: string }) => void) => {
+                if (event === 'complete') completeListeners.push(cb as () => void);
+                if (event === 'loaderror') errorListeners.push(cb);
             },
             start: () => {
                 starts++;
@@ -241,8 +347,18 @@ export function fakePhaserScene(
         },
         cache: {
             json: {
+                // The sprite manifest is served under the manager's own key
+                // (`pokemon_<id>_manifest`) without a spec having to seed it.
+                // That shortcut used to match ANY `*_manifest` key, which
+                // silently handed the Pokémon manifest to every other loader
+                // that keys a manifest the same way (the sheet categories do)
+                // — and a truthy cache hit there reads as "already loaded".
                 get: (key: string) =>
-                    key.endsWith('_manifest') ? manifest : jsonCache.get(key),
+                    seededJson.has(key)
+                        ? seededJson.get(key)
+                        : /^pokemon_.+_manifest$/.test(key)
+                          ? manifest
+                          : jsonCache.get(key),
                 remove: (key: string) => jsonCache.delete(key),
             },
             xml: {
@@ -280,8 +396,8 @@ export function fakePhaserScene(
                 })),
         },
         add: {
-            sprite: (x: number, y: number) => {
-                const sprite = makeSprite(x, y);
+            sprite: (x: number, y: number, texture?: string, frame?: string) => {
+                const sprite = makeSprite(x, y, texture, frame);
                 sprites.push(sprite);
                 return sprite;
             },
@@ -305,6 +421,20 @@ export function fakePhaserScene(
                 cb();
                 return { remove: vi.fn() };
             },
+            // Unlike delayedCall this does NOT fire inline: the callers that
+            // use it (a beam's hold, a looping particle's duration) tear the
+            // visual down in it, so firing on creation would leave nothing
+            // for a spec to look at. Drive it with `fireTimers()`.
+            addEvent: (config: { delay: number; callback: () => void }) => {
+                const entry = { delay: config.delay, callback: config.callback };
+                timers.push(entry);
+                return {
+                    remove: () => {
+                        const at = timers.indexOf(entry);
+                        if (at >= 0) timers.splice(at, 1);
+                    },
+                };
+            },
         },
     } as unknown as Scene;
 
@@ -313,9 +443,19 @@ export function fakePhaserScene(
         loads,
         createdAnims,
         sprites,
+        timers,
         startCount: () => starts,
         deferLoads: (defer: boolean) => {
             deferred = defer;
+        },
+        seedJson: (key: string, value: unknown) => {
+            seededJson.set(key, value);
+        },
+        failLoads: (...keys: string[]) => {
+            for (const key of keys) failing.add(key);
+        },
+        fireTimers: () => {
+            for (const timer of [...timers]) timer.callback();
         },
         flush: drain,
         loadedAnimNames: () =>

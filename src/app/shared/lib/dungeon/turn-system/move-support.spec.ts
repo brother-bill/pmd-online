@@ -41,8 +41,42 @@ describe('move support classifier', () => {
         expect(isMoveImplemented('Chilly Reception')).toBe(false);
     });
 
+    it('allows the defensive states the engine now models (G4a)', () => {
+        for (const m of [
+            'Protect',
+            'Detect',
+            "King's Shield",
+            'Spiky Shield',
+            'Baneful Bunker',
+            'Reflect',
+            'Light Screen',
+            'Safeguard',
+            'Mist',
+        ]) {
+            expect(isMoveImplemented(m), m).toBe(true);
+        }
+    });
+
     it('blocks status moves with unmodelled mechanics', () => {
-        for (const m of ['Protect', 'Stealth Rock', 'Heal Bell', 'Substitute', 'Splash', 'Teleport', 'Tailwind']) {
+        // G4b's half is still blocked: Leech Seed, Taunt, Encore, Curse,
+        // Infatuation and Decoy/Substitute are not modelled yet, and neither
+        // are hazards, cures or side-wide buffs.
+        for (const m of [
+            'Stealth Rock',
+            'Heal Bell',
+            'Substitute',
+            'Splash',
+            'Teleport',
+            'Tailwind',
+            'Leech Seed',
+            'Taunt',
+            'Encore',
+            // The guard-the-SIDE family is deliberately not folded into
+            // Protect: PMD has no side to guard (DEFENSIVE_STATUS_MOVES).
+            'Wide Guard',
+            'Quick Guard',
+            'Crafty Shield',
+        ]) {
             expect(isMoveImplemented(m), m).toBe(false);
         }
     });
@@ -52,7 +86,7 @@ describe('move support classifier', () => {
     });
 
     it('filterImplementedMoves preserves order and drops the rest', () => {
-        expect(filterImplementedMoves(['Growl', 'Protect', 'Tackle', 'Fissure'])).toEqual([
+        expect(filterImplementedMoves(['Growl', 'Taunt', 'Tackle', 'Fissure'])).toEqual([
             'Growl',
             'Tackle',
         ]);

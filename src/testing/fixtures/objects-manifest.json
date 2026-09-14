@@ -1,0 +1,1610 @@
+{
+    "version": "1.0",
+    "category": "object",
+    "count": 89,
+    "frame_ms": null,
+    "sheets": [
+        {
+            "key": "Assembly.Flip",
+            "name": "Assembly",
+            "suffix": "Flip",
+            "image": "Assembly.Flip.png",
+            "json": "Assembly.Flip.json",
+            "width": 128,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Assembly_Snow.Flip",
+            "name": "Assembly_Snow",
+            "suffix": "Flip",
+            "image": "Assembly_Snow.Flip.png",
+            "json": "Assembly_Snow.Flip.json",
+            "width": 128,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Berry_Basket_Blue.None",
+            "name": "Berry_Basket_Blue",
+            "suffix": "None",
+            "image": "Berry_Basket_Blue.None.png",
+            "json": "Berry_Basket_Blue.None.json",
+            "width": 20,
+            "height": 20,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 20,
+            "frame_height": 20,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Berry_Basket_Red.None",
+            "name": "Berry_Basket_Red",
+            "suffix": "None",
+            "image": "Berry_Basket_Red.None.png",
+            "json": "Berry_Basket_Red.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Block_Blank.None",
+            "name": "Block_Blank",
+            "suffix": "None",
+            "image": "Block_Blank.None.png",
+            "json": "Block_Blank.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Block_Guild.None",
+            "name": "Block_Guild",
+            "suffix": "None",
+            "image": "Block_Guild.None.png",
+            "json": "Block_Guild.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Block_Vault.None",
+            "name": "Block_Vault",
+            "suffix": "None",
+            "image": "Block_Vault.None.png",
+            "json": "Block_Vault.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Campfire.Flip",
+            "name": "Campfire",
+            "suffix": "Flip",
+            "image": "Campfire.Flip.png",
+            "json": "Campfire.Flip.json",
+            "width": 32,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Chest.None",
+            "name": "Chest",
+            "suffix": "None",
+            "image": "Chest.None.png",
+            "json": "Chest.None.json",
+            "width": 40,
+            "height": 40,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 40,
+            "frame_height": 40,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Chest_Open.None",
+            "name": "Chest_Open",
+            "suffix": "None",
+            "image": "Chest_Open.None.png",
+            "json": "Chest_Open.None.json",
+            "width": 72,
+            "height": 72,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 72,
+            "frame_height": 72,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Diary_Green_Closing.Flip",
+            "name": "Diary_Green_Closing",
+            "suffix": "Flip",
+            "image": "Diary_Green_Closing.Flip.png",
+            "json": "Diary_Green_Closing.Flip.json",
+            "width": 96,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Diary_Green_Opening.Flip",
+            "name": "Diary_Green_Opening",
+            "suffix": "Flip",
+            "image": "Diary_Green_Opening.Flip.png",
+            "json": "Diary_Green_Opening.Flip.json",
+            "width": 96,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Diary_Purple_Closing.Flip",
+            "name": "Diary_Purple_Closing",
+            "suffix": "Flip",
+            "image": "Diary_Purple_Closing.Flip.png",
+            "json": "Diary_Purple_Closing.Flip.json",
+            "width": 96,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Diary_Purple_Opening.Flip",
+            "name": "Diary_Purple_Opening",
+            "suffix": "Flip",
+            "image": "Diary_Purple_Opening.Flip.png",
+            "json": "Diary_Purple_Opening.Flip.json",
+            "width": 96,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Evolution.None",
+            "name": "Evolution",
+            "suffix": "None",
+            "image": "Evolution.None.png",
+            "json": "Evolution.None.json",
+            "width": 72,
+            "height": 72,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 72,
+            "frame_height": 72,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Fairy_Ring.None",
+            "name": "Fairy_Ring",
+            "suffix": "None",
+            "image": "Fairy_Ring.None.png",
+            "json": "Fairy_Ring.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Fence.Flip",
+            "name": "Fence",
+            "suffix": "Flip",
+            "image": "Fence.Flip.png",
+            "json": "Fence.Flip.json",
+            "width": 48,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 48,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowerpot_Pink.Flip",
+            "name": "Flowerpot_Pink",
+            "suffix": "Flip",
+            "image": "Flowerpot_Pink.Flip.png",
+            "json": "Flowerpot_Pink.Flip.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowerpot_White.Flip",
+            "name": "Flowerpot_White",
+            "suffix": "Flip",
+            "image": "Flowerpot_White.Flip.png",
+            "json": "Flowerpot_White.Flip.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowers_Town_1.Flip",
+            "name": "Flowers_Town_1",
+            "suffix": "Flip",
+            "image": "Flowers_Town_1.Flip.png",
+            "json": "Flowers_Town_1.Flip.json",
+            "width": 320,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowers_Town_2.Flip",
+            "name": "Flowers_Town_2",
+            "suffix": "Flip",
+            "image": "Flowers_Town_2.Flip.png",
+            "json": "Flowers_Town_2.Flip.json",
+            "width": 320,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowers_Town_3.Flip",
+            "name": "Flowers_Town_3",
+            "suffix": "Flip",
+            "image": "Flowers_Town_3.Flip.png",
+            "json": "Flowers_Town_3.Flip.json",
+            "width": 96,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowers_Town_4.Flip",
+            "name": "Flowers_Town_4",
+            "suffix": "Flip",
+            "image": "Flowers_Town_4.Flip.png",
+            "json": "Flowers_Town_4.Flip.json",
+            "width": 64,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowers_Town_5.Flip",
+            "name": "Flowers_Town_5",
+            "suffix": "Flip",
+            "image": "Flowers_Town_5.Flip.png",
+            "json": "Flowers_Town_5.Flip.json",
+            "width": 64,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowers_Tropical_1.Flip",
+            "name": "Flowers_Tropical_1",
+            "suffix": "Flip",
+            "image": "Flowers_Tropical_1.Flip.png",
+            "json": "Flowers_Tropical_1.Flip.json",
+            "width": 96,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowers_Tropical_2.Flip",
+            "name": "Flowers_Tropical_2",
+            "suffix": "Flip",
+            "image": "Flowers_Tropical_2.Flip.png",
+            "json": "Flowers_Tropical_2.Flip.json",
+            "width": 128,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowers_Tropical_3.Flip",
+            "name": "Flowers_Tropical_3",
+            "suffix": "Flip",
+            "image": "Flowers_Tropical_3.Flip.png",
+            "json": "Flowers_Tropical_3.Flip.json",
+            "width": 96,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowers_Tropical_4.Flip",
+            "name": "Flowers_Tropical_4",
+            "suffix": "Flip",
+            "image": "Flowers_Tropical_4.Flip.png",
+            "json": "Flowers_Tropical_4.Flip.json",
+            "width": 160,
+            "height": 40,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 40,
+            "frame_height": 40,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Flowers_Tropical_5.Flip",
+            "name": "Flowers_Tropical_5",
+            "suffix": "Flip",
+            "image": "Flowers_Tropical_5.Flip.png",
+            "json": "Flowers_Tropical_5.Flip.json",
+            "width": 128,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Hedge.Flip",
+            "name": "Hedge",
+            "suffix": "Flip",
+            "image": "Hedge.Flip.png",
+            "json": "Hedge.Flip.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "House_Normal.None",
+            "name": "House_Normal",
+            "suffix": "None",
+            "image": "House_Normal.None.png",
+            "json": "House_Normal.None.json",
+            "width": 112,
+            "height": 112,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 112,
+            "frame_height": 112,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Locked_Stairs.None",
+            "name": "Locked_Stairs",
+            "suffix": "None",
+            "image": "Locked_Stairs.None.png",
+            "json": "Locked_Stairs.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Logs_Large.Flip",
+            "name": "Logs_Large",
+            "suffix": "Flip",
+            "image": "Logs_Large.Flip.png",
+            "json": "Logs_Large.Flip.json",
+            "width": 40,
+            "height": 40,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 40,
+            "frame_height": 40,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Logs_Small.Flip",
+            "name": "Logs_Small",
+            "suffix": "Flip",
+            "image": "Logs_Small.Flip.png",
+            "json": "Logs_Small.Flip.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Logs_Stacked.Flip",
+            "name": "Logs_Stacked",
+            "suffix": "Flip",
+            "image": "Logs_Stacked.Flip.png",
+            "json": "Logs_Stacked.Flip.json",
+            "width": 48,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 48,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Mission_Board.None",
+            "name": "Mission_Board",
+            "suffix": "None",
+            "image": "Mission_Board.None.png",
+            "json": "Mission_Board.None.json",
+            "width": 72,
+            "height": 72,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 72,
+            "frame_height": 72,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Portal.6",
+            "name": "Portal",
+            "suffix": "6",
+            "image": "Portal.6.png",
+            "json": "Portal.6.json",
+            "width": 384,
+            "height": 96,
+            "rows": 1,
+            "frames_per_row": 6,
+            "frame_width": 64,
+            "frame_height": 96,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Portal_Small.None",
+            "name": "Portal_Small",
+            "suffix": "None",
+            "image": "Portal_Small.None.png",
+            "json": "Portal_Small.None.json",
+            "width": 384,
+            "height": 64,
+            "rows": 1,
+            "frames_per_row": 6,
+            "frame_width": 64,
+            "frame_height": 64,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Pot.Flip",
+            "name": "Pot",
+            "suffix": "Flip",
+            "image": "Pot.Flip.png",
+            "json": "Pot.Flip.json",
+            "width": 16,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Sea_Cradle.None",
+            "name": "Sea_Cradle",
+            "suffix": "None",
+            "image": "Sea_Cradle.None.png",
+            "json": "Sea_Cradle.None.json",
+            "width": 384,
+            "height": 64,
+            "rows": 1,
+            "frames_per_row": 6,
+            "frame_width": 64,
+            "frame_height": 64,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sign.None",
+            "name": "Sign",
+            "suffix": "None",
+            "image": "Sign.None.png",
+            "json": "Sign.None.json",
+            "width": 40,
+            "height": 40,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 40,
+            "frame_height": 40,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sign_Crossroads.Flip",
+            "name": "Sign_Crossroads",
+            "suffix": "Flip",
+            "image": "Sign_Crossroads.Flip.png",
+            "json": "Sign_Crossroads.Flip.json",
+            "width": 64,
+            "height": 64,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 64,
+            "frame_height": 64,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Stairs_Down.None",
+            "name": "Stairs_Down",
+            "suffix": "None",
+            "image": "Stairs_Down.None.png",
+            "json": "Stairs_Down.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Stairs_Up.None",
+            "name": "Stairs_Up",
+            "suffix": "None",
+            "image": "Stairs_Up.None.png",
+            "json": "Stairs_Up.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Storage.Flip",
+            "name": "Storage",
+            "suffix": "Flip",
+            "image": "Storage.Flip.png",
+            "json": "Storage.Flip.json",
+            "width": 32,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Stump_Chair.None",
+            "name": "Stump_Chair",
+            "suffix": "None",
+            "image": "Stump_Chair.None.png",
+            "json": "Stump_Chair.None.json",
+            "width": 16,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Stump_Chair_Indoors.None",
+            "name": "Stump_Chair_Indoors",
+            "suffix": "None",
+            "image": "Stump_Chair_Indoors.None.png",
+            "json": "Stump_Chair_Indoors.None.json",
+            "width": 16,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Stump_Table.None",
+            "name": "Stump_Table",
+            "suffix": "None",
+            "image": "Stump_Table.None.png",
+            "json": "Stump_Table.None.json",
+            "width": 48,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 48,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Stump_Table_Indoors.None",
+            "name": "Stump_Table_Indoors",
+            "suffix": "None",
+            "image": "Stump_Table_Indoors.None.png",
+            "json": "Stump_Table_Indoors.None.json",
+            "width": 48,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 48,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tent.Flip",
+            "name": "Tent",
+            "suffix": "Flip",
+            "image": "Tent.Flip.png",
+            "json": "Tent.Flip.json",
+            "width": 80,
+            "height": 80,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 80,
+            "frame_height": 80,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Tent_Plain.Flip",
+            "name": "Tent_Plain",
+            "suffix": "Flip",
+            "image": "Tent_Plain.Flip.png",
+            "json": "Tent_Plain.Flip.json",
+            "width": 96,
+            "height": 96,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 96,
+            "frame_height": 96,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Tile_Compass.None",
+            "name": "Tile_Compass",
+            "suffix": "None",
+            "image": "Tile_Compass.None.png",
+            "json": "Tile_Compass.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tile_Rescue.None",
+            "name": "Tile_Rescue",
+            "suffix": "None",
+            "image": "Tile_Rescue.None.png",
+            "json": "Tile_Rescue.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tile_Reset.None",
+            "name": "Tile_Reset",
+            "suffix": "None",
+            "image": "Tile_Reset.None.png",
+            "json": "Tile_Reset.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tile_Shop.None",
+            "name": "Tile_Shop",
+            "suffix": "None",
+            "image": "Tile_Shop.None.png",
+            "json": "Tile_Shop.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tile_Signal.None",
+            "name": "Tile_Signal",
+            "suffix": "None",
+            "image": "Tile_Signal.None.png",
+            "json": "Tile_Signal.None.json",
+            "width": 192,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 8,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tile_Switch.None",
+            "name": "Tile_Switch",
+            "suffix": "None",
+            "image": "Tile_Switch.None.png",
+            "json": "Tile_Switch.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tile_Wonder.None",
+            "name": "Tile_Wonder",
+            "suffix": "None",
+            "image": "Tile_Wonder.None.png",
+            "json": "Tile_Wonder.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Apple.None",
+            "name": "Trap_Apple",
+            "suffix": "None",
+            "image": "Trap_Apple.None.png",
+            "json": "Trap_Apple.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Chestnut.None",
+            "name": "Trap_Chestnut",
+            "suffix": "None",
+            "image": "Trap_Chestnut.None.png",
+            "json": "Trap_Chestnut.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Explosion.None",
+            "name": "Trap_Explosion",
+            "suffix": "None",
+            "image": "Trap_Explosion.None.png",
+            "json": "Trap_Explosion.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Grimy.None",
+            "name": "Trap_Grimy",
+            "suffix": "None",
+            "image": "Trap_Grimy.None.png",
+            "json": "Trap_Grimy.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Grudge.None",
+            "name": "Trap_Grudge",
+            "suffix": "None",
+            "image": "Trap_Grudge.None.png",
+            "json": "Trap_Grudge.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Gust.None",
+            "name": "Trap_Gust",
+            "suffix": "None",
+            "image": "Trap_Gust.None.png",
+            "json": "Trap_Gust.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Hidden.None",
+            "name": "Trap_Hidden",
+            "suffix": "None",
+            "image": "Trap_Hidden.None.png",
+            "json": "Trap_Hidden.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Hunger.None",
+            "name": "Trap_Hunger",
+            "suffix": "None",
+            "image": "Trap_Hunger.None.png",
+            "json": "Trap_Hunger.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Mud.None",
+            "name": "Trap_Mud",
+            "suffix": "None",
+            "image": "Trap_Mud.None.png",
+            "json": "Trap_Mud.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Pitfall.None",
+            "name": "Trap_Pitfall",
+            "suffix": "None",
+            "image": "Trap_Pitfall.None.png",
+            "json": "Trap_Pitfall.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Pitfall_Open.None",
+            "name": "Trap_Pitfall_Open",
+            "suffix": "None",
+            "image": "Trap_Pitfall_Open.None.png",
+            "json": "Trap_Pitfall_Open.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Poison.None",
+            "name": "Trap_Poison",
+            "suffix": "None",
+            "image": "Trap_Poison.None.png",
+            "json": "Trap_Poison.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Pokemon.None",
+            "name": "Trap_Pokemon",
+            "suffix": "None",
+            "image": "Trap_Pokemon.None.png",
+            "json": "Trap_Pokemon.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_PP_Zero.None",
+            "name": "Trap_PP_Zero",
+            "suffix": "None",
+            "image": "Trap_PP_Zero.None.png",
+            "json": "Trap_PP_Zero.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Random.None",
+            "name": "Trap_Random",
+            "suffix": "None",
+            "image": "Trap_Random.None.png",
+            "json": "Trap_Random.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Seal.None",
+            "name": "Trap_Seal",
+            "suffix": "None",
+            "image": "Trap_Seal.None.png",
+            "json": "Trap_Seal.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Self_Destruct.None",
+            "name": "Trap_Self_Destruct",
+            "suffix": "None",
+            "image": "Trap_Self_Destruct.None.png",
+            "json": "Trap_Self_Destruct.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Slow.None",
+            "name": "Trap_Slow",
+            "suffix": "None",
+            "image": "Trap_Slow.None.png",
+            "json": "Trap_Slow.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Slumber.None",
+            "name": "Trap_Slumber",
+            "suffix": "None",
+            "image": "Trap_Slumber.None.png",
+            "json": "Trap_Slumber.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Spikes.None",
+            "name": "Trap_Spikes",
+            "suffix": "None",
+            "image": "Trap_Spikes.None.png",
+            "json": "Trap_Spikes.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Spin.None",
+            "name": "Trap_Spin",
+            "suffix": "None",
+            "image": "Trap_Spin.None.png",
+            "json": "Trap_Spin.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Stealth_Rock.None",
+            "name": "Trap_Stealth_Rock",
+            "suffix": "None",
+            "image": "Trap_Stealth_Rock.None.png",
+            "json": "Trap_Stealth_Rock.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Sticky.None",
+            "name": "Trap_Sticky",
+            "suffix": "None",
+            "image": "Trap_Sticky.None.png",
+            "json": "Trap_Sticky.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Summon.None",
+            "name": "Trap_Summon",
+            "suffix": "None",
+            "image": "Trap_Summon.None.png",
+            "json": "Trap_Summon.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Toxic_Spikes.None",
+            "name": "Trap_Toxic_Spikes",
+            "suffix": "None",
+            "image": "Trap_Toxic_Spikes.None.png",
+            "json": "Trap_Toxic_Spikes.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Trip.None",
+            "name": "Trap_Trip",
+            "suffix": "None",
+            "image": "Trap_Trip.None.png",
+            "json": "Trap_Trip.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trap_Warp.None",
+            "name": "Trap_Warp",
+            "suffix": "None",
+            "image": "Trap_Warp.None.png",
+            "json": "Trap_Warp.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tree_Town.Flip",
+            "name": "Tree_Town",
+            "suffix": "Flip",
+            "image": "Tree_Town.Flip.png",
+            "json": "Tree_Town.Flip.json",
+            "width": 80,
+            "height": 80,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 80,
+            "frame_height": 80,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": true,
+            "notes": []
+        },
+        {
+            "key": "Trunk_Large.None",
+            "name": "Trunk_Large",
+            "suffix": "None",
+            "image": "Trunk_Large.None.png",
+            "json": "Trunk_Large.None.json",
+            "width": 40,
+            "height": 40,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 40,
+            "frame_height": 40,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trunk_Small.None",
+            "name": "Trunk_Small",
+            "suffix": "None",
+            "image": "Trunk_Small.None.png",
+            "json": "Trunk_Small.None.json",
+            "width": 32,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Updraft.None",
+            "name": "Updraft",
+            "suffix": "None",
+            "image": "Updraft.None.png",
+            "json": "Updraft.None.json",
+            "width": 1600,
+            "height": 64,
+            "rows": 1,
+            "frames_per_row": 25,
+            "frame_width": 64,
+            "frame_height": 64,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        }
+    ]
+}

@@ -122,7 +122,14 @@ export class TestApiService {
         const { EventBus } = await import('../../../shared/events/event-bus');
         const { AppEvents } = await import('../../../shared/events/event-types');
         EventBus.on(AppEvents.PLAY_PARTICLE, data => {
-            this.particleEvents.push({ at: Date.now(), ...data });
+            this.particleEvents.push({ at: Date.now(), event: 'particle', ...data });
+            if (this.particleEvents.length > 100) this.particleEvents.shift();
+        });
+        // Beams share the particle log: probes assert "this client rendered
+        // the VFX", and which registry the art came from is not the point.
+        // `event` tells the two apart for a probe that does care.
+        EventBus.on(AppEvents.PLAY_BEAM, data => {
+            this.particleEvents.push({ at: Date.now(), event: 'beam', ...data });
             if (this.particleEvents.length > 100) this.particleEvents.shift();
         });
         EventBus.on(AppEvents.ENTITY_DAMAGED, data => {
@@ -185,6 +192,37 @@ export class TestApiService {
              * Null when no run is live.
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
+            /**
+             * The live floor tile at (x, y): its DmaType, which secondary
+             * terrain this dungeon runs, and whether the LEADER may stand
+             * there (doc 30 §1.3). Reads the engine's own predicate, so a
+             * probe asserts the shipped rule rather than a copy of it.
+             * Null outside a run, or off the grid.
+             */
+            tileAt: (x: number, y: number) =>
+                this.turnEngine?.describeTile({ x, y }) ?? null,
+            /** Same, for wherever the leader is standing right now. */
+            tileUnderPlayer: () => {
+                const player = this.store.playerEntity();
+                if (!player) return null;
+                return this.turnEngine?.describeTile(player.position) ?? null;
+            },
+            /** This floor's staircases, incl. the hidden one and whether it's been seen. */
+            stairs: () => this.store.minimapStairs(),
+            /**
+             * The floor's own clock (doc 30 §1.3): turns spent on this floor
+             * and the limit in force (0 = none — a boss arena or a dojo mat).
+             * `setTurnsOnFloor` winds it forward so a probe can reach the
+             * wind in one step instead of a thousand. Null outside a run.
+             */
+            floorClock: () =>
+                this.turnEngine
+                    ? {
+                          turnsOnFloor: this.turnEngine.getTurnsOnFloor(),
+                          limit: this.turnEngine.getFloorTurnLimit(),
+                      }
+                    : null,
+            setTurnsOnFloor: (turns: number) => this.turnEngine?.setTurnsOnFloor(turns),
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),
@@ -485,6 +523,32 @@ export class TestApiService {
                 this.homeVisits.end();
                 return true;
             },
+
+            /**
+             * Take the west road to the plot (doc 22 §2) without walking it.
+             * Fires the hub's own transition, so the scene comes up exactly
+             * as it does in play; poll `currentScene()` for 'PlotScene'.
+             */
+            openPlot: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugPlot?: () => void;
+                };
+                if (!scene?.openDebugPlot) return false;
+                scene.openDebugPlot();
+                return true;
+            },
+
+            /**
+             * Step into the house on the plot. Resolves true only when a real
+             * ROOM is on screen — at tier 0 the door opens onto an empty
+             * tent, and a probe asserting on furniture needs to know that.
+             */
+            openPlotHouse: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugInterior?: () => Promise<boolean>;
+                };
+                return (await scene?.openDebugInterior?.()) ?? false;
+            },
             /**
              * Apply a status to the live player through the real
              * StatusEngine (doc 07) — message + HUD chip flow untouched.
@@ -496,6 +560,59 @@ export class TestApiService {
                 if (!engine || !playerId) return false;
                 const player = engine.getEntitiesById(playerId);
                 return player ? engine.applyStatusToEntity(player, status) : false;
+            },
+
+            /**
+             * Lay a known trap relative to the leader (doc 30 §1.2) and
+             * report the tile. `dx`/`dy` default to the leader's own tile;
+             * pass a neighbour to walk onto it. Hidden, so stepping on it
+             * springs it for real through the tile handler.
+             */
+            placeTrap: (trapType: string, dx = 0, dy = 0) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    placeDebugTrap?: (
+                        type: string,
+                        dx: number,
+                        dy: number,
+                    ) => { x: number; y: number } | null;
+                };
+                return scene?.placeDebugTrap?.(trapType, dx, dy) ?? null;
+            },
+
+            /**
+             * Force a Kecleon shop around the leader (doc 30 §1.3) instead
+             * of waiting for the generator's 20% roll: marks a carpet, lays
+             * the seeded stock on it, draws it, and stands the shopkeeper in
+             * the doorway. Returns the carpet tiles and what is on them, so
+             * a probe can walk onto a priced ware it can name.
+             */
+            forceKecleonShop: async (radius = 1) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    forceKecleonShop?: (radius: number) => Promise<{
+                        tiles: { x: number; y: number }[];
+                        wares: { x: number; y: number; itemKey: string; price: number }[];
+                        keeper: { x: number; y: number } | null;
+                    } | null>;
+                };
+                return (await scene?.forceKecleonShop?.(radius)) ?? null;
+            },
+
+            /** Shop ledger: what is held, what it costs, who is angry. */
+            shopState: () => ({
+                unpaid: this.store.unpaidItems(),
+                debt: this.store.shopDebt(),
+                hostile: this.store.shopHostile(),
+                onCarpet: this.store.onShopCarpet(),
+                stolenValue: this.store.shopTheftValue(),
+                runMoney: this.store.runMoney(),
+            }),
+
+            /** Is a trap sprite drawn on that tile? (the reveal/draw assert). */
+            trapSpriteAt: (x: number, y: number) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    trapSpriteAt?: (x: number, y: number) => boolean;
+                };
+                return scene?.trapSpriteAt?.(x, y) ?? false;
             },
 
             /**
@@ -690,9 +807,10 @@ export class TestApiService {
                 this.store.addToInventory(itemKey, count),
 
             /**
-             * Rolling log of PLAY_PARTICLE payloads this client received —
-             * MP VFX-parity probes assert an OBSERVER really renders a
-             * teammate's move effects (not just the attacker's own client).
+             * Rolling log of PLAY_PARTICLE / PLAY_BEAM payloads this client
+             * received (tagged `event: 'particle' | 'beam'`) — MP VFX-parity
+             * probes assert an OBSERVER really renders a teammate's move
+             * effects (not just the attacker's own client).
              */
             particleLog: () => [...this.particleEvents],
             clearParticleLog: () => void (this.particleEvents.length = 0),

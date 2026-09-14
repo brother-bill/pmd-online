@@ -4,6 +4,7 @@ import { AppEvents, EventBus } from '../../../shared/events';
 import {
     DungeonGenerator,
     floorGenerationProps,
+    floorHasHiddenStairs,
 } from '../../../shared/lib/dungeon/dungeon-generator/dungeon-generator';
 import { DungeonDebugger } from '../../../shared/lib/dungeon/dungeon-debugger';
 import { DungeonConfig } from '../../../shared/config/dungeon.config';
@@ -29,6 +30,8 @@ import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player
 import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
+import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
     EntityGrid,
     PlayerEntityAdapter,
@@ -118,6 +121,9 @@ import { DOJO_TRAP_POOL, dojoHeadCount, getDojoRuleset } from '../../../shared/c
 import type { DojoBout } from '../../../shared/config/dojo.config';
 import { buildDojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
 import type { DojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
+import { buildSecretRoom } from '../../../shared/lib/dungeon/secret-room/secret-room-builder';
+import type { SecretRoom } from '../../../shared/lib/dungeon/secret-room/secret-room-builder';
+import { secondaryTerrainFor } from '../../../shared/config/secondary-terrain.config';
 import { applyLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoResultsDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
@@ -135,6 +141,28 @@ import { ChatService } from '../../services/chat/chat.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
+import {
+    KECLEON_SPECIES,
+    KECLEON_SPRITE_ID,
+    SHOP_CARPET_TEXTURE,
+    SHOP_CARPET_TINT,
+    dungeonShopPlacement,
+    dungeonShopStock,
+    isPurpleStall,
+} from '../../../shared/config/kecleon-shop.config';
+import { commitShopTheft, putBackShopItems } from '../../../shared/lib/dungeon/kecleon-shop';
+import type { ShopCheckoutChoice } from '../../../shared/lib/dungeon/kecleon-shop';
+import {
+    KecleonCheckoutDialogComponent,
+    KecleonSellDialogComponent,
+} from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
+import type { KecleonSellOffer } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
+import {
+    TRAP_TEXTURE_LOADS,
+    trapBandForDl,
+    trapObjectKey,
+    trapPoolForBand,
+} from '../../../shared/config/trap-table';
 import {
     CUTSCENE_WALK_ANIMATIONS,
     DUNGEON_ACTOR_ANIMATIONS,
@@ -192,6 +220,13 @@ const STORY_DIALOG_BACKDROP = {
     backdropClass: 'cdk-overlay-transparent-backdrop',
 } as const;
 
+/**
+ * Gold wash over the ordinary Stairs_Down sprite for a revealed hidden
+ * staircase (doc 30 §1.3) — the same gold the minimap marks it with, and
+ * the reason this needs no second texture off the CDN.
+ */
+const HIDDEN_STAIRS_TINT = 0xffcc33;
+
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly assetService = inject(AssetService);
@@ -217,6 +252,8 @@ export class DungeonScene extends BaseScene {
     private currentPokemonId = '0001'; // Bulbasaur
 
     private particleLoader = inject(ParticleLoaderService);
+    private sheetLoader = inject(SheetLoaderService);
+    private beamRenderer = inject(BeamRenderer);
     private readonly dungeonTurnStore = inject(DungeonTurnStore);
     private readonly dungeonActionService = inject(DungeonActionService);
     private readonly run = inject(DungeonRunService);
@@ -337,6 +374,17 @@ export class DungeonScene extends BaseScene {
     private bossArena?: BossArena;
     /** The Marowak Dojo's symmetric mat while a bout plays (dojo-config). */
     private dojoArena?: DojoArena;
+    /**
+     * The secret room while the hidden-staircase detour plays (doc 30 §1.3).
+     * Set on the build, cleared when its exit staircase advances the run.
+     */
+    private secretRoom?: SecretRoom;
+    /**
+     * The next floor build is the secret room. Latched between accepting the
+     * offer (or a teammate's vote proposal carrying it) and `advanceFloor`,
+     * so the party enters the detour together or not at all.
+     */
+    private secretRoomPending = false;
     /** Remaining HP-fraction triggers for the current bossScript (doc 03 §1). */
     private bossScriptThresholds: number[] = [];
     /**
@@ -365,6 +413,13 @@ export class DungeonScene extends BaseScene {
     >();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
     private carryOver?: { stats: EntityStats; moves: string[]; pp?: number[] };
+    /**
+     * Turns already spent on THIS floor, waiting for the engine being built
+     * (doc 30 §1.3). Set by a mid-floor rebuild and by a quicksave resume —
+     * the two cases where the engine restarts but the floor does not.
+     * Undefined on a floor advance, which is how the clock resets.
+     */
+    private turnsOnFloorCarry?: number;
 
     currentMapName = 'DeepDuskForest1';
     private dungeonState!: DungeonStateManager;
@@ -413,6 +468,10 @@ export class DungeonScene extends BaseScene {
         this.itemManager = this.injectableService.createInjectableClass(DungeonItemManager, [this]);
         this.itemManager.preloadItemTextures();
         this.particleLoader.preloadManifest(this);
+        // icon/objects/bg/beam registries (doc 30 §3) — the seam every other
+        // asset ticket loads from; 404-tolerant, so an un-uploaded category
+        // just stays empty.
+        this.sheetLoader.preloadManifests(this);
         this.load.image(
             'Stairs_Down.None',
             this.assetService.getAssetUrl('objects/Stairs_Down.None.png'),
@@ -426,11 +485,27 @@ export class DungeonScene extends BaseScene {
             },
         );
 
-        // Trap textures
-        const trapTypes = ['Warp', 'Spin', 'Poison', 'Trip', 'Hunger'];
-        for (const trap of trapTypes) {
-            const key = `Trap_${trap}.None`;
-            this.load.image(key, this.assetService.getAssetUrl(`objects/${key}.png`));
+        // Kecleon's carpet marker (doc 30 §1.3). 404-tolerant like every
+        // other object texture: the tinted wash under it is what guarantees
+        // the room reads as a shop even if the tile never resolves.
+        this.load.image(
+            SHOP_CARPET_TEXTURE,
+            this.assetService.getAssetUrl(`objects/${SHOP_CARPET_TEXTURE}.png`),
+        );
+
+        // Trap/tile textures, derived from the trap table (doc 30 §1.2) —
+        // never a literal list again: the five hand-written names here were
+        // exactly why a sixth trap could not be laid.
+        for (const load of TRAP_TEXTURE_LOADS) {
+            const url = this.assetService.getAssetUrl(load.file);
+            if (load.sheet) {
+                this.load.spritesheet(load.key, url, {
+                    frameWidth: load.sheet.frameWidth,
+                    frameHeight: load.sheet.frameHeight,
+                });
+            } else {
+                this.load.image(load.key, url);
+            }
         }
 
         // 2) queue pokemon manifests (optional – also fine to load here).
@@ -535,6 +610,7 @@ export class DungeonScene extends BaseScene {
             await activeManager.loadAnimations(this.leaderAnimations());
         }
         this.particleLoader.initFromCache(this);
+        this.sheetLoader.initFromCache(this);
 
         // Spawn player at the generated spawn — in MP, offset by party rank
         // so teammates never stack on one tile (they're solid to each other,
@@ -1440,6 +1516,11 @@ export class DungeonScene extends BaseScene {
                     resume.turnCount ?? 0,
                     resume.money ?? 0,
                 );
+                // The floor's clock is part of the floor, so a resume picks
+                // it back up where the park left it (doc 30 §1.3) — resting
+                // at turn 990 and coming back to a fresh 1000 would make the
+                // expedition board the way out of the wind.
+                this.turnsOnFloorCarry = resume.turnsOnFloor;
                 this.pendingVitalsRestore = resume.party ?? null;
                 // The rebuilt floor rolled its items from the seed again —
                 // re-mark what this run already looted so nothing respawns
@@ -1628,10 +1709,12 @@ export class DungeonScene extends BaseScene {
         await this.spawnPartyAllies(freshEntry);
 
         // Tiles: boss floors use the fixed arena, dojo bouts the symmetric
-        // mat, everything else the PIGO output
+        // mat, the hidden-stairs detour its treasure room, everything else
+        // the PIGO output
         const tiles = bossFloor
             ? this.bossArena!.tiles
             : (this.dojoArena?.tiles ??
+              this.secretRoom?.tiles ??
               this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data.list_tiles);
 
         // Registry-driven pool + per-floor level; debug pool in free-roam mode
@@ -1649,6 +1732,9 @@ export class DungeonScene extends BaseScene {
                   dungeonLevel: this.run.dl(),
                   floorNumber: this.dungeonTurnStore.floorNumber(),
                   totalFloors: this.run.totalFloors(),
+                  // A share of the floor's mobs live in its river/lava/chasm,
+                  // drawn only from species that can (doc 30 §1.3)
+                  secondaryTerrain: secondaryTerrainFor(this.run.dungeon()?.themeTags),
               }
             : undefined;
 
@@ -1671,6 +1757,12 @@ export class DungeonScene extends BaseScene {
         }
         // e2e status/state hooks reach the live engine through the test api
         this.testApi.registerTurnEngine(this.turnEngine);
+        // Keyed lines the engine raises by itself (the floor-clock warnings)
+        // resolve here — `shared/` has no DI to reach the packs with.
+        this.turnEngine.translate = key => {
+            const value = this.trans.instant(key);
+            return typeof value === 'string' ? value : key;
+        };
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
         // action routes here; the transform costs the turn (engine handles it)
         this.turnEngine.onMegaEvolve = () => this.megaEvolveLeader();
@@ -1678,14 +1770,13 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.setDungeonLevel(this.run.dl());
         }
 
-        // Type-based terrain (PMD rules): fire-themed dungeons run lava
-        // secondary tiles, everything else water. One policy drives the
-        // engine (enemies/allies) and the player's own move validation.
-        const secondaryKind: SecondaryTerrainKind = this.run
-            .dungeon()
-            ?.themeTags?.includes('fire')
-            ? 'lava'
-            : 'water';
+        // Type-based terrain (PMD rules): which liquid — or hole — a
+        // dungeon's secondary tiles are is a property of its theme tags
+        // (secondary-terrain.config). One policy drives the engine
+        // (enemies/allies) and the player's own move validation.
+        const secondaryKind: SecondaryTerrainKind = secondaryTerrainFor(
+            this.run.dungeon()?.themeTags,
+        );
         this.turnEngine.setSecondaryTerrain(secondaryKind);
         this.player.setTerrainPolicy(tileType =>
             canEnterTile(tileType, traversalOf(this.playerAdapter!.stats), secondaryKind),
@@ -1718,6 +1809,13 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.setXpDisabled(true);
             this.turnEngine.setBellyDisabled(true);
             this.enemies = await this.spawnDojoOpponents(dojoBout);
+        } else if (this.secretRoom) {
+            // The secret room is the one safe room in the game (doc 30
+            // §1.3): nothing is spawned and no spawner context is set, so
+            // reinforcements never arrive either.
+            this.enemies = [];
+            this.enemyCarry = null;
+            this.dungeonTurnStore.addMessage('A quiet room, and nobody else in it…');
         } else if (this.enemyCarry) {
             // Same floor, rebuilt mid-run: restore, never re-roll (a fresh
             // spawnEnemies would put every enemy back at full HP on its
@@ -1758,6 +1856,27 @@ export class DungeonScene extends BaseScene {
         }
         this.turnEngine.setEnemies(this.enemies);
 
+        // The floor's own clock (doc 30 §1.3). A boss arena and a dojo mat
+        // get no clock at all: the arena ends by annihilation and has no
+        // stairs to run for, and a bout is already bounded by its ruleset's
+        // turnLimit — the wind on top of that would be a second way to lose
+        // a fight that already has one. Everywhere else it is EoS's 1000,
+        // and the Pit's shorter sprint.
+        //
+        // Set AFTER the spawn branch on purpose: setSpawnerContext restarts
+        // the clock, so a carried count has to land on the far side of it.
+        this.turnEngine.setFloorTurnLimit(
+            bossFloor || dojoBout
+                ? 0
+                : this.run.isPit()
+                  ? BALANCE.pitFloorTurnLimit
+                  : BALANCE.floorTurnLimit,
+        );
+        if (this.turnsOnFloorCarry !== undefined) {
+            this.turnEngine.setTurnsOnFloor(this.turnsOnFloorCarry);
+            this.turnsOnFloorCarry = undefined;
+        }
+
         // A1-5 first-graypatch (doc 15): d3 f3, once per profile
         await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
 
@@ -1793,6 +1912,20 @@ export class DungeonScene extends BaseScene {
                 })
                 .map(e => ({ x: e.position.x, y: e.position.y }));
         };
+
+        // Hidden staircase (doc 30 §1.3): stepping on it OFFERS the detour,
+        // it never takes it. Declining costs nothing and leaves the (now
+        // visible) staircase where it stands.
+        this.turnEngine.onHiddenStairs = async () =>
+            this.dialogService.confirm(
+                {
+                    title: 'A hidden staircase!',
+                    body: 'A staircase that was not on any map leads somewhere else. Go down?',
+                    confirmLabel: 'Go down',
+                    cancelLabel: 'Stay on this floor',
+                },
+                STORY_DIALOG_BACKDROP,
+            );
 
         // Reviver Seed on a fainted ALLY: the player decides — an auto-spent
         // seed on a sacrificial Bidoof was a real economy grief
@@ -1918,6 +2051,11 @@ export class DungeonScene extends BaseScene {
                 }
                 await this.spawnMissionObjectives();
             }
+            // Kecleon behind his counter (doc 30 §1.3) — after the missions,
+            // so he never takes the tile a client was placed on, and before
+            // the weather roll, which draws from the seeded stream (he does
+            // not: his tile is the sorted door list's first free entry).
+            await this.spawnShopkeeper();
             this.rollFloorWeather();
         }
 
@@ -1987,6 +2125,30 @@ export class DungeonScene extends BaseScene {
             return swapped ?? null;
         };
 
+        // Kecleon's pay-up sheet (doc 30 §1.3). Dismissing the dialog is a
+        // put-back, never a free walk-out: theft has to be chosen.
+        this.turnEngine.onShopCheckoutPrompt = async sheet => {
+            const ref = this.dialogService.open<KecleonCheckoutDialogComponent, typeof sheet>(
+                KecleonCheckoutDialogComponent,
+                { data: sheet, role: 'alertdialog', disableClose: true },
+            );
+            const choice = (await firstValueFrom(ref.closed)) as unknown as
+                | ShopCheckoutChoice
+                | undefined;
+            return choice ?? 'put-back';
+        };
+
+        // Kecleon's offer for a bag item laid on the carpet.
+        this.turnEngine.onShopSellPrompt = async offer => {
+            const ref = this.dialogService.open<KecleonSellDialogComponent, KecleonSellOffer>(
+                KecleonSellDialogComponent,
+                { data: offer, role: 'alertdialog', disableClose: true },
+            );
+            const accepted = (await firstValueFrom(ref.closed)) as unknown as boolean | undefined;
+            return accepted === true;
+        };
+        this.turnEngine.setShopDungeonLevel(this.run.isActive() ? this.run.dl() : 1);
+
         // Multiplayer floor sync (doc 10 §2): arbitration + combat lock
         if (this.session.isActive()) {
             this.floorSync.startFloor(this.dungeonTurnStore.floorNumber());
@@ -2017,6 +2179,12 @@ export class DungeonScene extends BaseScene {
                 maxHp: this.playerAdapter?.stats.maxHp ?? 0,
             });
             this.floorSync.onMatchEnded = result => void this.showSparResult(result);
+            // A teammate robbed the stall (or we did, and the host ordered
+            // it): every client agrees the brothers are hostile from here
+            this.floorSync.onShopTurnedHostile = () => {
+                if (this.dungeonTurnStore.shopHostile()) return;
+                void this.turnShopHostile();
+            };
             this.floorSync.onClaimRejected = (at, itemKey, count) => {
                 // Poké piles were banked into run money on pickup — refund
                 // the money, not the bag, or racing a pile duplicates it
@@ -2024,6 +2192,10 @@ export class DungeonScene extends BaseScene {
                     this.dungeonTurnStore.earnRunMoney(-count);
                     this.dungeonTurnStore.addMessage('A teammate grabbed the Poké first!');
                 } else {
+                    // A lost race on a SHOP ware also drops the hold, or the
+                    // party would owe Kecleon for an item it never got
+                    // (doc 30 §1.3).
+                    this.dungeonTurnStore.releaseUnpaid(itemKey, { x: at.x, y: at.y });
                     this.dungeonTurnStore.removeFromInventory(itemKey, count);
                     this.dungeonTurnStore.addMessage('A teammate snatched that item first!');
                 }
@@ -2087,6 +2259,12 @@ export class DungeonScene extends BaseScene {
                     enemy.isShiny === true,
                 );
             this.floorSync.onEnemyDefeated = enemyId => this.removeReplicatedEnemy(enemyId);
+            // Floor turn limit (doc 30 §1.3): the counter is the shared floor
+            // clock, so every client reaches the limit on the same round —
+            // but only the host ORDERS the eject, and the rest settle their
+            // own collapse when that ordered event arrives.
+            this.turnEngine.onFloorWindEject = () => this.floorSync.hostAnnounceWindEject();
+            this.floorSync.onWindEjected = () => this.turnEngine?.applyWindEject();
             // Per-step tile triggers for teammates (doc 10 §2): ordered and
             // gap-free, so a Monster House can't be walked over unnoticed
             this.floorSync.onPeerStepped = (_peerId, to) =>
@@ -2208,9 +2386,14 @@ export class DungeonScene extends BaseScene {
                     this.markStairsReady(fromPeerId);
                     return;
                 }
+                // A teammate took the hidden staircase (doc 30 §1.3): the
+                // whole party detours, so latch the destination here too.
+                if (payload.secret) this.secretRoomPending = true;
                 this.stairsVote = { floor, ready: new Set([fromPeerId]) };
                 this.dungeonTurnStore.addMessage(
-                    'A teammate found the stairs! Gather up — leaving in 30s.',
+                    payload.secret
+                        ? 'A teammate found a hidden staircase! Gather up — leaving in 30s.'
+                        : 'A teammate found the stairs! Gather up — leaving in 30s.',
                 );
                 this.stairsVote.timer = setTimeout(
                     () => void this.resolveStairsVote(),
@@ -2472,6 +2655,14 @@ export class DungeonScene extends BaseScene {
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
     private async performFloorAdvance(): Promise<void> {
+        // The hidden staircase does not advance the expedition — it steps
+        // sideways into the secret room and comes back out onto the floor
+        // the run was always going to reach next (doc 30 §1.3). So the boss
+        // hand-off is deferred until the detour is over.
+        if (this.secretRoomPending) {
+            await this.advanceFloor();
+            return;
+        }
         if (
             this.run.isActive() &&
             !this.run.onBossFloor() &&
@@ -2490,8 +2681,10 @@ export class DungeonScene extends BaseScene {
      * vote instead of advancing at once. Returns true when the vote owns the
      * advance; false = single-player / alone, advance immediately.
      */
-    private maybeStartStairsVote(): boolean {
-        if (!this.session.isActive() || !this.run.isActive()) return false;
+    private maybeStartStairsVote(secret = false): boolean {
+        if (!this.session.isActive() || !this.run.isActive()) {
+            return false;
+        }
         const floor = this.dungeonTurnStore.floorNumber();
         if (this.session.peersOnFloor(floor).length === 0) return false;
 
@@ -2504,7 +2697,7 @@ export class DungeonScene extends BaseScene {
             return true;
         }
         this.stairsVote = { floor, ready: new Set([this.session.selfId]) };
-        this.session.proposeStairsVote(floor);
+        this.session.proposeStairsVote(floor, secret);
         this.dungeonTurnStore.addMessage(
             'You wait on the stairs for your party — safe from harm. (30s)',
         );
@@ -2595,6 +2788,8 @@ export class DungeonScene extends BaseScene {
             enemy.destroy();
         }
         this.enemies = [];
+        this.shopkeeper = undefined;
+        this.clearShopCarpet();
         this.entityGrid?.clear();
         this.entityGrid = undefined;
     }
@@ -2751,13 +2946,46 @@ export class DungeonScene extends BaseScene {
         });
 
         this.onBus(AppEvents.TRAP_TRIGGERED, data => {
-            const trapKey = `trap_${data.trapType.toLowerCase()}`;
-            this.objectManager?.createObjectFromConfig(data.x, data.y, trapKey);
+            this.drawTrap(data.x, data.y, data.trapType);
+        });
+
+        // A trap SEEN but not sprung (Trap Seer, Trap Avoider, a floater)
+        // draws exactly like a sprung one. Until 2026-09-14 only the sprung
+        // ones drew, so the skill revealed an invisible, inert tile.
+        this.onBus(AppEvents.TRAP_REVEALED, data => {
+            this.drawTrap(data.x, data.y, data.trapType);
+        });
+
+        // Floor items eaten by the Pokémon trap: re-render, and in a party
+        // claim the tiles so the stack vanishes for everyone (doc 10 §2).
+        this.onBus(AppEvents.FLOOR_ITEMS_CONSUMED, data => {
+            this.itemManager?.clear();
+            this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+            if (this.session.isActive()) {
+                for (const tile of data.tiles) {
+                    this.floorSync.claimItem({ x: tile.x, y: tile.y }, tile.itemKey, tile.count);
+                }
+            }
         });
 
         this.onBus(AppEvents.FLOOR_ADVANCED, async () => {
             // In a party, stairs open a wait-for-party window first (doc 10 §3)
             if (this.maybeStartStairsVote()) return;
+            await this.performFloorAdvance();
+        });
+
+        // A hidden staircase came into view — draw it (gold), in place.
+        this.onBus(AppEvents.HIDDEN_STAIRS_REVEALED, data => {
+            const sprite = this.objectManager?.placeStairs(data.x, data.y, 'down');
+            sprite?.setTint(HIDDEN_STAIRS_TINT);
+        });
+
+        // The player took it: the NEXT build is the secret room. Rides the
+        // same stairs vote as the real staircase so a party detours as one
+        // (the proposal carries the flag — see maybeStartStairsVote).
+        this.onBus(AppEvents.HIDDEN_STAIRS_TAKEN, async () => {
+            this.secretRoomPending = true;
+            if (this.maybeStartStairsVote(true)) return;
             await this.performFloorAdvance();
         });
 
@@ -2778,6 +3006,17 @@ export class DungeonScene extends BaseScene {
                 this.dungeonTurnStore.setEndReason('defeat');
                 this.turnEngine?.stop();
                 return;
+            }
+            // Kecleon collects his wares before you park the run (doc 30
+            // §1.3): the quicksave carries the bag but not the unpaid
+            // ledger, so a Rest with held goods would hand them over free.
+            // He takes them back rather than calling it theft — you never
+            // left the floor.
+            if (this.dungeonTurnStore.unpaidItems().length > 0) {
+                putBackShopItems(this.dungeonTurnStore, this.dungeonState);
+                this.dungeonTurnStore.addMessage(
+                    'Kecleon: “I’ll be taking those back, friend.”',
+                );
             }
             void this.persistLeader();
             await this.quicksaveRun();
@@ -2963,6 +3202,23 @@ export class DungeonScene extends BaseScene {
             this.reportRunEnd(
                 endReason === 'clear' ? 'clear' : endReason === 'defeat' ? 'collapse' : 'escape',
             );
+            // Thievery settles here (doc 30 §1.3). Anything still held when
+            // the run ends left the dungeon with the party, so it counts as
+            // stolen — the on-floor paths (stairs, Escape Orb, warp, the
+            // "run for it" button) have usually committed it already, and
+            // this is the catch-all for a run that ended some other way.
+            commitShopTheft(this.dungeonTurnStore, m => this.dungeonTurnStore.addMessage(m));
+            const stolenValue = this.dungeonTurnStore.shopTheftValue();
+            // A collapse is its own punishment: the haul is gone with the
+            // team, so there is nothing to have got away with.
+            if (stolenValue > 0 && !runFrozen && endReason !== 'defeat') {
+                results.stolenValue = stolenValue;
+                const penalty = Math.min(
+                    BALANCE.kecleonTheftRpPenaltyCap,
+                    Math.ceil((stolenValue / 100) * BALANCE.kecleonTheftRpPenaltyPer100),
+                );
+                results.rpLost = await this.saveService.penalizeRp(penalty);
+            }
             // Run-locked money settles with the run: credited on a live
             // exit, LOST with the collapse (it was carried), frozen runs
             // keep it in the quicksave for the rescue
@@ -3038,6 +3294,16 @@ export class DungeonScene extends BaseScene {
         // the host to apply to the authoritative copy.
         this.onBus(AppEvents.ENTITY_DAMAGED, data => {
             this.showDamageNumber(data.entityId, data.damage, data.visualDelayMs ?? 0);
+            // Swinging at the shopkeeper is its own kind of robbery (EoS):
+            // he stops minding the counter and the brothers come running.
+            if (
+                data.damage > 0 &&
+                this.shopkeeper?.isPassive &&
+                data.entityId === this.shopkeeper.id
+            ) {
+                this.dungeonTurnStore.addMessage('Kecleon: “Thief! Thief!”');
+                void this.turnShopHostile();
+            }
             if (
                 this.session.isActive() &&
                 !this.floorSync.isHosting() &&
@@ -3100,6 +3366,32 @@ export class DungeonScene extends BaseScene {
                 this.dungeonTurnStore.addMessage('The fallen team is safe! Rescue complete!');
                 void this.rescue.complete(rescueJobId);
             }
+        });
+
+        // Unpaid wares left the shop (doc 30 §1.3). Our own client turns the
+        // brothers hostile immediately — the thief should never get a quiet
+        // floor while an intent round-trips — and in a party the intent goes
+        // out so the HOST spawns one authoritative posse for everyone.
+        this.onBus(AppEvents.KECLEON_THEFT, () => {
+            // A theft committed as the run ENDS (Escape Orb, the run-end
+            // catch-all) is bookkeeping, not a fight: the rank penalty still
+            // lands, but there is nobody left on the floor to hunt and the
+            // hub's own BGM is two frames away.
+            if (this.dungeonTurnStore.endReason() !== null) {
+                this.dungeonTurnStore.setShopHostile(true);
+                return;
+            }
+            if (this.session.isActive()) {
+                this.floorSync.reportKecleonTheft();
+                // The host's own theft is ordered back to it through
+                // shopTurnedHostile, so only a puppet acts locally here.
+                if (this.floorSync.isHosting()) return;
+                this.dungeonTurnStore.setShopHostile(true);
+                if (this.shopkeeper) this.shopkeeper.isPassive = false;
+                this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
+                return;
+            }
+            void this.turnShopHostile();
         });
 
         this.onBus(AppEvents.MONSTER_HOUSE_TRIGGERED, () => {
@@ -3272,6 +3564,16 @@ export class DungeonScene extends BaseScene {
                 await Promise.all(keys.map(k => playLayer(k)));
             },
         );
+
+        // Beams (doc 30 §3.3). Tile geometry only, exactly like the peer VFX
+        // replay — an observer renders a teammate's beam from the event
+        // alone, with no dependency on our sprites existing on their client.
+        this.onBus(AppEvents.PLAY_BEAM, data => {
+            void this.beamRenderer.play(this, data.from, data.to, data.key, {
+                fps: data.fps,
+                holdMs: data.holdMs,
+            });
+        });
     }
 
     private getTileSize(): number {
@@ -3332,6 +3634,11 @@ export class DungeonScene extends BaseScene {
         // startDungeon() wipes floor/belly/inventory back to a B1F fresh entry
         const midRun = this.dungeonTurnStore.dungeonActive();
         if (midRun) this.captureCarryOver();
+
+        // Same reason the enemies are carried below: the floor did not
+        // change, so its clock must not restart (doc 30 §1.3). Without this
+        // a leader swap was a free 1000 turns.
+        if (midRun) this.turnsOnFloorCarry = this.turnEngine?.getTurnsOnFloor();
 
         // Mid-fight swap: carry the surviving enemies so the rebuild doesn't
         // reset the floor. Bosses keep their own carry (they respawn from the
@@ -3416,6 +3723,16 @@ export class DungeonScene extends BaseScene {
         // over from the last bout would otherwise be handed to the next
         // expedition's turn system (which reads `dojoArena?.tiles` first).
         this.dojoArena = undefined;
+        this.secretRoom = undefined;
+
+        // The hidden-staircase detour (doc 30 §1.3): one safe treasure room
+        // between this floor and the next. Consumes the latch so a second
+        // build on the same floor number is an ordinary floor again.
+        if (this.secretRoomPending) {
+            this.secretRoomPending = false;
+            await this.buildSecretRoomFloor(mapName, floorNumber);
+            return;
+        }
 
         // Seeded runs are fully deterministic per floor (doc 10 §2):
         // layout AND every gameplay roll replay from the same run seed
@@ -3427,18 +3744,38 @@ export class DungeonScene extends BaseScene {
             resetGameplayRng();
         }
         // Trap identities derive from (salt, tile) so every client reveals
-        // identical traps; unseeded free-roam keeps them unpredictable
+        // identical traps; unseeded free-roam keeps them unpredictable. The
+        // pool is weighted by dungeon level (doc 30 §1.2 / doc 02): early
+        // floors lay nuisances, deep ones lay the traps that end runs. Boss
+        // arenas and the Pit are untouched by this — the arena builder never
+        // sets a salt, and the Pit rides its own DL like any other run.
         this.dungeonState.setTrapSalt(
             floorSeed ?? Math.floor(Math.random() * 0x7fffffff),
+            trapPoolForBand(
+                trapBandForDl(
+                    this.run.isActive() ? this.run.dl() : 1,
+                    BALANCE.trapBandMidDl,
+                    BALANCE.trapBandLateDl,
+                ),
+            ),
         );
 
         // (Re)generate dungeon data — registry runs scale the floor footprint
         // to the dungeon level (small early maps); free-roam keeps full size.
         // Reachability-guarded: layouts whose stairs a grounded leader can't
         // walk to (split by water/lava) regenerate deterministically.
+        // Hidden staircase (doc 30 §1.3): a seeded per-floor roll, so every
+        // peer's copy of the floor has one in the same place or none at all.
+        // Never on a floor whose stairs already lead somewhere special — the
+        // boss run-in is the floor's own event.
+        const hiddenStairs =
+            seeded &&
+            !this.run.stairsLeadToBoss(floorNumber) &&
+            floorHasHiddenStairs(floorSeed);
         const generated = DungeonGenerator.generateReachableFloor({
             storeAllSteps: false,
             seed: floorSeed,
+            hiddenStairs,
             ...(seeded ? { floorProperties: floorGenerationProps(this.run.dl()) } : {}),
         });
         if (generated.attempts > 1 || generated.carved) {
@@ -3464,9 +3801,23 @@ export class DungeonScene extends BaseScene {
 
         this.dungeonRenderer.renderTiles(lastStep.dungeon_data.list_tiles);
 
-        // Rebuild state + objects
+        // Rebuild state + objects. The hidden staircase can only be told
+        // from the real one by the generation info (both tiles carry
+        // f_stairs), so it is passed in rather than sniffed off the tile.
         this.dungeonState.setMoneyLevel(this.run.isActive() ? this.run.dl() : 1);
-        this.dungeonState.processGenerationResult(lastStep.dungeon_data.list_tiles);
+        const hiddenAt = lastStep.dungeon_generation_info;
+        this.dungeonState.processGenerationResult(
+            lastStep.dungeon_data.list_tiles,
+            hiddenStairs && hiddenAt.hidden_stairs_spawn_x >= 0
+                ? { x: hiddenAt.hidden_stairs_spawn_x, y: hiddenAt.hidden_stairs_spawn_y }
+                : undefined,
+        );
+
+        // Kecleon's stall (doc 30 §1.3): the generator has been marking the
+        // room all along — this is where the floor finally reads the flag.
+        // Before the item manager renders, so the wares are drawn with the
+        // rest of the floor's items rather than in a second pass.
+        this.stockKecleonShop(floorNumber);
 
         if (this.itemManager) {
             await this.itemManager.ensureItemTexturesLoaded();
@@ -3481,16 +3832,345 @@ export class DungeonScene extends BaseScene {
             this.itemManager.renderItems(this.dungeonState.getItemLocations());
         }
 
-        if (this.objectManager) {
-            this.objectManager.clear();
-            this.dungeonState
-                .getStairLocations()
-                .forEach(s => this.objectManager.placeStairs(s.x, s.y, s.direction));
-        }
+        // placeStairSprites clears the object manager first, so the trap
+        // redraw has to follow it — not the other way round.
+        this.placeStairSprites();
+        this.drawVisibleTraps();
 
         this.currentMapName = mapName;
         // Optionally free memory from other tilesets
         this.dungeonLoader.unloadAllExcept(this, this.currentMapName);
+    }
+
+    /**
+     * Draw the floor's staircases. A hidden one is drawn ONLY once it has
+     * been seen (doc 30 §1.3) and in gold, so it never reads as the exit —
+     * the tint is the whole distinction, which is why it reuses
+     * Stairs_Down rather than asking the CDN for a second texture.
+     */
+    private placeStairSprites(): void {
+        if (!this.objectManager) return;
+        this.objectManager.clear();
+        for (const stair of this.dungeonState.getStairLocations()) {
+            if (stair.hidden && !stair.seen) continue;
+            const sprite = this.objectManager.placeStairs(stair.x, stair.y, stair.direction);
+            if (stair.hidden) sprite?.setTint(HIDDEN_STAIRS_TINT);
+        }
+    }
+
+    /**
+     * Build the secret room the hidden staircase leads to (doc 30 §1.3).
+     * Mirrors `buildDojoFloor`: a hand-built room replaces PIGO output
+     * outright, and the builder OWNS the rng stream while it runs, so the
+     * floor's own gameplay stream is seeded AFTER it.
+     */
+    private async buildSecretRoomFloor(mapName: string, floorNumber: number): Promise<void> {
+        this.dojoArena = undefined;
+        this.secretRoom = buildSecretRoom(this.run.floorSeed(floorNumber));
+
+        const floorSeed = this.run.floorSeed(floorNumber) ^ 0x53c7e7;
+        seedGameplayRng(floorSeed ^ 0x9e3779b9);
+        this.dungeonState.setTrapSalt(floorSeed);
+
+        if (this.dungeonRenderer) this.dungeonRenderer.destroy();
+        this.dungeonRenderer = new SimpleDungeonRenderer(
+            this,
+            DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
+            DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y,
+            mapName,
+            this.dungeonLoader.atlasKey(mapName),
+        );
+        this.dungeonRenderer.renderTiles(this.secretRoom.tiles);
+        this.dungeonState.setMoneyLevel(this.run.isActive() ? this.run.dl() : 1);
+        this.dungeonState.processGenerationResult(this.secretRoom.tiles);
+
+        if (this.itemManager) {
+            await this.itemManager.ensureItemTexturesLoaded();
+            this.itemManager.clear();
+            this.itemManager.renderItems(this.dungeonState.getItemLocations());
+        }
+        this.placeStairSprites();
+
+        this.currentMapName = mapName;
+        this.dungeonLoader.unloadAllExcept(this, this.currentMapName);
+    }
+
+    /**
+     * Lay a known trap relative to the leader (`__pmdTestApi.placeTrap`,
+     * doc 11) so a probe can walk onto a trap of its choosing instead of
+     * wandering a floor hoping to find one. Returns the tile it landed on.
+     */
+    placeDebugTrap(trapType: string, dx = 0, dy = 0): { x: number; y: number } | null {
+        const at = this.player?.currentGridPosition;
+        if (!at) return null;
+        const pos = { x: at.x + dx, y: at.y + dy };
+        this.dungeonState.setTrapAt(pos.x, pos.y, trapType);
+        return pos;
+    }
+
+    /** Is a trap/object sprite drawn on this tile? (probe assert). */
+    trapSpriteAt(x: number, y: number): boolean {
+        return this.objectManager?.hasObjectAt(x, y) ?? false;
+    }
+
+    /**
+     * Draw one trap/tile sprite. The ONE place a trap becomes visible —
+     * sprung, sensed, or laid as permanent scenery (a Wonder Tile).
+     */
+    private drawTrap(x: number, y: number, trapType: string): void {
+        this.objectManager?.createObjectFromConfig(x, y, trapObjectKey(trapType));
+    }
+
+    /**
+     * Tiles that are visible from the moment the floor is built: the Wonder
+     * Tile is scenery, not an ambush, and a resumed floor also re-draws the
+     * traps this run already found.
+     */
+    private drawVisibleTraps(): void {
+        for (const trap of this.dungeonState.getTrapLocations()) {
+            if (!trap.revealed) continue;
+            this.drawTrap(trap.x, trap.y, trap.trapType);
+        }
+    }
+
+    // ─── Kecleon shop (doc 30 §1.3) ───
+
+    /** Carpet wash + marker tiles, torn down with the floor. */
+    private shopCarpetSprites: Phaser.GameObjects.GameObject[] = [];
+    /** The shopkeeper while he is still minding the counter. */
+    private shopkeeper?: EnemyEntity;
+    /** This floor's stall is the purple brother's (seeded). */
+    private shopIsPurple = false;
+
+    /**
+     * Stock the floor's shop, if it has one: clear the free loot the
+     * generator dropped on the carpet, lay 4–8 priced wares on it, and draw
+     * the carpet. Stock, prices and placement are pure functions of the
+     * floor seed (`kecleon-shop.config.ts`) — no rng draws here, so a party
+     * whose clients rebuild the floor at different moments still reads one
+     * shelf, and a mid-floor rebuild doesn't reroll the shop.
+     */
+    private stockKecleonShop(floorNumber: number): void {
+        this.clearShopCarpet();
+        this.shopIsPurple = false;
+        if (!this.dungeonState.hasKecleonShop()) return;
+        // No stalls on a boss floor or a dojo mat: neither is a place with a
+        // shopkeeper in it, and both build their own arena anyway.
+        if (this.run.onBossFloor() || this.run.isDojo()) return;
+
+        // Free-roam has no run seed to speak of — the floor number is a
+        // stable enough shelf for a debug floor nobody replays.
+        const floorSeed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
+        this.shopIsPurple = isPurpleStall(floorSeed);
+
+        const stock = dungeonShopStock(floorSeed, dungeonLevel);
+        this.dungeonState.clearShopFloorItems();
+        const tiles = dungeonShopPlacement(
+            this.dungeonState.getShopTiles(),
+            floorSeed,
+            stock.length,
+        );
+        stock.slice(0, tiles.length).forEach((entry, i) => {
+            this.dungeonState.setShopItemAt(
+                tiles[i].x,
+                tiles[i].y,
+                entry.itemKey,
+                entry.count,
+                entry.buyPrice,
+            );
+        });
+        this.drawShopCarpet();
+        this.dungeonTurnStore.addMessage('There is a Kecleon shop on this floor!');
+    }
+
+    /**
+     * The carpet: a tinted wash per tile with the `Tile_Shop` marker on top
+     * when the texture resolved. The wash is not decoration — it is what
+     * makes the pay-up boundary legible, and it cannot 404.
+     */
+    private drawShopCarpet(): void {
+        const size = DungeonConfig.TILE.TILE_SIZE;
+        const hasMarker = this.textures.exists(SHOP_CARPET_TEXTURE);
+        for (const tile of this.dungeonState.getShopTiles()) {
+            const x = (tile.x + 0.5) * size;
+            const y = (tile.y + 0.5) * size;
+            const wash = this.add
+                .rectangle(x, y, size, size, SHOP_CARPET_TINT, 0.22)
+                .setDepth(0);
+            this.shopCarpetSprites.push(wash);
+            if (hasMarker) {
+                const marker = this.add
+                    .sprite(x, y, SHOP_CARPET_TEXTURE)
+                    .setOrigin(0.5)
+                    .setAlpha(0.85)
+                    .setDepth(0);
+                this.shopCarpetSprites.push(marker);
+            }
+        }
+    }
+
+    private clearShopCarpet(): void {
+        for (const sprite of this.shopCarpetSprites) sprite.destroy();
+        this.shopCarpetSprites = [];
+    }
+
+    /**
+     * Kecleon himself, in the doorway of his own shop (EoS): a passive
+     * entity — solid, targetable, and taking no turn — until the brothers
+     * turn (`isPassive`, turn-engine). Loaded with the full combatant
+     * animation set for his own moveset, because he may well end up using it.
+     */
+    private async spawnShopkeeper(): Promise<void> {
+        if (this.shopkeeper) return;
+        if (!this.entityGrid || !this.turnEngine) return;
+        if (!this.dungeonState.hasKecleonShop()) return;
+
+        const door = this.dungeonState
+            .getShopDoorTiles()
+            .find(tile => !this.entityGrid?.getAt(tile));
+        if (!door) return;
+
+        const level = Math.max(1, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()));
+        try {
+            const moves = await getDefaultMoveset(KECLEON_SPECIES, level);
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                KECLEON_SPRITE_ID,
+                KECLEON_SPECIES,
+                { shiny: this.shopIsPurple, animations: animationsForMoves(moves) },
+            );
+            if (!manager) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const shopkeeper = new EnemyEntity(
+                'kecleon-shopkeeper',
+                KECLEON_SPECIES,
+                KECLEON_SPRITE_ID,
+                { ...door },
+                this,
+                driver,
+                createEntityStats(KECLEON_SPECIES, level),
+                moves,
+            );
+            shopkeeper.isPassive = true;
+            if (!this.turnEngine.addEnemy(shopkeeper)) return;
+            this.shopkeeper = shopkeeper;
+            this.enemies = this.turnEngine.getAllEnemies() as EnemyEntity[];
+        } catch {
+            /* sprite hiccup — the carpet and its prices still work */
+        }
+    }
+
+    /**
+     * Stand a shop around the leader (`__pmdTestApi.forceKecleonShop`, doc
+     * 11): the generator lays one on ~20% of floors, and a probe needs one
+     * on floor 1. Same code path as a generated stall from `markShopRoom`
+     * on — seeded stock, priced wares, carpet, shopkeeper.
+     */
+    async forceKecleonShop(radius = 1): Promise<{
+        tiles: { x: number; y: number }[];
+        wares: { x: number; y: number; itemKey: string; price: number }[];
+        keeper: { x: number; y: number } | null;
+    } | null> {
+        const at = this.player?.currentGridPosition;
+        const listTiles = this.last(this.dungeonGenerationResult?.generationSteps)?.dungeon_data
+            .list_tiles;
+        if (!at || !listTiles) return null;
+
+        // Walkable tiles around the leader, minus the tile they stand on —
+        // the carpet has to be somewhere they can step ONTO (and off).
+        const carpet: { x: number; y: number }[] = [];
+        for (let dx = -radius; dx <= radius; dx++) {
+            for (let dy = -radius; dy <= radius; dy++) {
+                const x = at.x + dx;
+                const y = at.y + dy;
+                if (x === at.x && y === at.y) continue;
+                if (listTiles[x]?.[y]?.terrain_flags.terrain_type !== 1) continue;
+                if (this.dungeonState.getTileStateAt(x, y)?.hasStairs) continue;
+                carpet.push({ x, y });
+            }
+        }
+        if (carpet.length === 0) return null;
+
+        this.dungeonState.markShopRoom(carpet, listTiles);
+        this.stockKecleonShop(this.dungeonTurnStore.floorNumber());
+        this.itemManager?.clear();
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        await this.spawnShopkeeper();
+
+        const wares = this.dungeonState
+            .getShopTiles()
+            .map(tile => ({ tile, state: this.dungeonState.getTileStateAt(tile.x, tile.y) }))
+            .filter(entry => entry.state?.hasItem && !entry.state.hasItem.pickedUp)
+            .map(entry => ({
+                x: entry.tile.x,
+                y: entry.tile.y,
+                itemKey: entry.state!.hasItem!.itemKey,
+                price: entry.state!.hasItem!.shopPrice ?? 0,
+            }));
+        return {
+            tiles: this.dungeonState.getShopTiles(),
+            wares,
+            keeper: this.shopkeeper ? { ...this.shopkeeper.position } : null,
+        };
+    }
+
+    /**
+     * Theft (doc 30 §1.3): every Kecleon on the floor turns, 3–6 more arrive
+     * at the floor's level curve +10 with an extra speed stage, the BGM
+     * switches to the boss track, and the log has already said "Thief!".
+     *
+     * Host/solo pours the wave; a puppet's theft rides the `kecleonTheft`
+     * intent so the HOST spawns it and every client sees the same Kecleons
+     * (the same authority split as a Monster House).
+     */
+    private async turnShopHostile(): Promise<void> {
+        this.dungeonTurnStore.setShopHostile(true);
+        if (this.shopkeeper) this.shopkeeper.isPassive = false;
+        this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
+        if (this.session.isActive() && !this.floorSync.isHosting()) return;
+        await this.spawnKecleonPosse();
+    }
+
+    /** The pursuit: extra Kecleons, levelled and quickened (BALANCE knobs). */
+    private async spawnKecleonPosse(): Promise<void> {
+        const engine = this.turnEngine;
+        if (!engine || !this.entityGrid) return;
+        const { min, max } = BALANCE.kecleonTheftWave;
+        const count = min + randInt(max - min + 1);
+        const level =
+            this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) +
+            BALANCE.kecleonTheftLevelBonus;
+        const moves = await getDefaultMoveset(KECLEON_SPECIES, level);
+        const manager = await this.pokemonLoader.loadPokemon(
+            this,
+            KECLEON_SPRITE_ID,
+            KECLEON_SPECIES,
+            { shiny: this.shopIsPurple, animations: animationsForMoves(moves) },
+        );
+        if (!manager) return;
+
+        for (let i = 0; i < count; i++) {
+            const at = this.findFreeMissionTile();
+            if (!at) break;
+            const stats = createEntityStats(KECLEON_SPECIES, level);
+            // One extra speed stage: the shop brothers are FAST when robbed.
+            stats.travelSpeed = (stats.travelSpeed ?? 1) + 1;
+            const kecleon = new EnemyEntity(
+                `kecleon-thief-hunter-${i}-${this.dungeonTurnStore.turnNumber()}`,
+                KECLEON_SPECIES,
+                KECLEON_SPRITE_ID,
+                at,
+                this,
+                new PMDAnimationDriver(this, manager),
+                stats,
+                [...moves],
+            );
+            if (!engine.addEnemy(kecleon)) continue;
+            // Same replication path as any other late spawn (doc 10 §2)
+            this.turnEngine?.onReinforcementSpawned?.(kecleon);
+        }
+        this.enemies = engine.getAllEnemies() as EnemyEntity[];
     }
 
     /**
@@ -3500,6 +4180,7 @@ export class DungeonScene extends BaseScene {
      * floor's own gameplay stream is seeded AFTER it, never before.
      */
     private buildDojoFloor(mapName: string, bout: DojoBout): void {
+        this.secretRoom = undefined;
         const ruleset = getDojoRuleset(bout.ruleset);
         this.dojoArena = buildDojoArena(this.run.runSeed(), dojoHeadCount(bout), ruleset);
 
@@ -4224,6 +4905,9 @@ export class DungeonScene extends BaseScene {
                 .map(i => ({ itemKey: i.itemKey, count: i.count, sticky: i.sticky === true })),
             party: this.snapshotPartyVitals(),
             turnCount: this.dungeonTurnStore.turnNumber(),
+            // The floor's own clock (doc 30 §1.3) — Rest parks mid-floor, so
+            // without this the wind would be resettable from the hub
+            turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
             status: 'active',
             rescueJobId: null,
             // Resume rebuilds this floor from the seed — without the looted
@@ -4336,6 +5020,7 @@ export class DungeonScene extends BaseScene {
             inventory,
             party: this.snapshotPartyVitals(),
             turnCount: this.dungeonTurnStore.turnNumber(),
+            turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
             status: 'awaiting-rescue',
             rescueJobId: job.id,
             rescueRewardItem: offer?.itemKey ?? null,
@@ -4950,10 +5635,16 @@ export class DungeonScene extends BaseScene {
 
         this.player?.destroy();
 
+        // The secret-room detour keeps the floor NUMBER (the treasure room
+        // sits between floor N and floor N+1, it is not floor N+1), so the
+        // store is not advanced for it and the exit staircase then makes
+        // the ordinary N → N+1 step the run was owed. Latched before the
+        // build, which consumes `secretRoomPending`.
+        const toSecretRoom = this.secretRoomPending;
         // Pit: the next floor may cross into a new 5-floor segment — the
         // run re-skins (tileset + spawn table) via pitAdvanceTo
-        const nextFloor = this.dungeonTurnStore.floorNumber() + 1;
-        if (this.run.isPit()) {
+        const nextFloor = this.dungeonTurnStore.floorNumber() + (toSecretRoom ? 0 : 1);
+        if (this.run.isPit() && !toSecretRoom) {
             this.run.pitAdvanceTo(nextFloor);
             const segmentMap = this.run.dungeon()?.tileset;
             if (segmentMap && segmentMap !== this.currentMapName) {
@@ -4967,8 +5658,8 @@ export class DungeonScene extends BaseScene {
         // Rebuild dungeon with same tileset (seeded by the NEXT floor number)
         await this.buildDungeon(this.currentMapName, nextFloor);
 
-        // Advance floor in store
-        this.dungeonTurnStore.advanceFloor();
+        // Advance floor in store — not for the detour (see `toSecretRoom`)
+        if (!toSecretRoom) this.dungeonTurnStore.advanceFloor();
         this.dungeonTurnStore.resetForNewFloor();
 
         // New spawn from new generation — refresh the MP ring around THIS
@@ -4976,10 +5667,12 @@ export class DungeonScene extends BaseScene {
         // one tile and same-tile arbitration teleported the loser)
         const steps = this.dungeonGenerationResult.generationSteps;
         const lastStep = this.last(steps)!;
-        const seededSpawn = {
-            x: lastStep.dungeon_generation_info.player_spawn_x,
-            y: lastStep.dungeon_generation_info.player_spawn_y,
-        };
+        const seededSpawn = this.secretRoom
+            ? { ...this.secretRoom.spawn }
+            : {
+                  x: lastStep.dungeon_generation_info.player_spawn_x,
+                  y: lastStep.dungeon_generation_info.player_spawn_y,
+              };
         this.mpSeededSpawn = seededSpawn;
         const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 
@@ -5050,6 +5743,7 @@ export class DungeonScene extends BaseScene {
         this.player?.destroy();
 
         // Fixed arena replaces PIGO generation for this floor
+        this.secretRoom = undefined;
         this.bossArena = buildBossArena(def.boss.count ?? 1);
         if (this.dungeonRenderer) this.dungeonRenderer.destroy();
         this.dungeonRenderer = new SimpleDungeonRenderer(

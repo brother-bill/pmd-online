@@ -1407,6 +1407,25 @@ export class SaveService {
         return { oldRp, newRp, crossed };
     }
 
+    /**
+     * Dock rank points (doc 30 §1.3 thievery). Deliberately NOT `awardRp`
+     * with a negative — that path pays tier rewards on the way up and its
+     * `Math.max(0, amount)` ignores negatives outright. A penalty only ever
+     * subtracts, clamps at zero, and never un-earns a tier's prizes: the
+     * guild's opinion of you drops, your badge does not get taken away.
+     *
+     * Returns the points actually lost (0 when the team had none).
+     */
+    async penalizeRp(amount: number): Promise<number> {
+        if (amount <= 0) return 0;
+        return this.mutateProfile(current => {
+            const lost = Math.min(current.rankPoints, Math.floor(amount));
+            return lost > 0
+                ? { patch: { rankPoints: current.rankPoints - lost }, result: lost }
+                : { patch: {}, result: 0 };
+        });
+    }
+
     // ─── snapshot sync extras (doc 21 §3.6) ───
 
     /**

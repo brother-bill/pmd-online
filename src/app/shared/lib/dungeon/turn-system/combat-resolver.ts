@@ -12,7 +12,14 @@ import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
-import { hasStatus, mapDexStatus } from './status-engine';
+import {
+    hasAfflictingStatus,
+    hasStatus,
+    isMoveProof,
+    mapDexStatus,
+    mistBlocksStatDrop,
+    screenScalarFor,
+} from './status-engine';
 import {
     resolveDefenderOnHit,
     abilityAbsorbs,
@@ -44,7 +51,7 @@ import {
 import { chance, gameplayRng, randInt } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
-import { WEATHER_SETTING_MOVES } from './move-support';
+import { DEFENSIVE_STATUS_MOVES, WEATHER_SETTING_MOVES } from './move-support';
 
 
 /**
@@ -189,6 +196,23 @@ export class CombatResolver {
                     animationType: moveData?.animationType,
                     attackerPosition: { ...attacker.position },
                 },
+            ];
+        }
+
+        // Defensive states (doc 30 §1.1, G4a): Protect and friends are cast
+        // ON the user and never resolved against anybody, so they skip range
+        // resolution the way the weather setters do.
+        //
+        // Safeguard's canon PMD range is "all team members in the room"
+        // (pmd-canon-ranges ROOM_PARTY) and this grants it per-entity
+        // instead: a CombatResult replicates ONE target's status to puppets
+        // (doc 10 §2), so a room-wide grant would land on the caster's
+        // screen only. Per-entity is also what the ticket's EoS rules for
+        // Reflect/Light Screen/Mist already say.
+        const defensiveState = DEFENSIVE_STATUS_MOVES[moveName];
+        if (defensiveState) {
+            return [
+                this.resolveDefensiveState(attacker, moveName, defensiveState, moveData, context),
             ];
         }
 
@@ -423,6 +447,79 @@ export class CombatResolver {
     }
 
     /**
+     * Grant the user one of the G4a defensive states. No targeting, no
+     * accuracy roll (every one of these is sure-hit in EoS) — the move either
+     * puts the state up or says out loud that it failed.
+     */
+    private static resolveDefensiveState(
+        attacker: DungeonEntity,
+        moveName: string,
+        state: StatusType,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        context.addMessage(
+            `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}!`,
+        );
+
+        const messages: string[] = [];
+        const statusApplied: string[] = [];
+        // Protect decays on consecutive use; every other state just fails
+        // when it is already up (StatusEngine.apply refuses a duplicate).
+        const guarded = state !== 'protect' || this.rollProtectGuard(attacker, context);
+        if (guarded && context.applyStatusToEntity?.(attacker, state)) {
+            statusApplied.push(state);
+        } else {
+            const failed = '...but it failed!';
+            context.addMessage(failed);
+            messages.push(failed);
+        }
+
+        return {
+            hit: true,
+            damage: 0,
+            messages,
+            targetDefeated: false,
+            targetId: attacker.id,
+            particleKey: moveData?.particleKey,
+            animationType: moveData?.animationType,
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...attacker.position },
+            statusApplied,
+        };
+    }
+
+    /**
+     * EoS Protect decay: the first guard of a streak always works, each
+     * IMMEDIATE repeat multiplies the odds by BALANCE.protectConsecutiveDecay,
+     * and a failure resets the streak (mainline rule) so spam self-corrects.
+     * Letting `protectStreakResetTurns` elapse without attempting one forgets
+     * the streak — walking away is how you get your free guard back.
+     *
+     * Always draws exactly one roll, including the guaranteed first use
+     * (`chance(1)` can't fail — gameplayRng is [0,1)): the seeded stream must
+     * not fork on per-entity state, or a replay diverges the first time
+     * somebody guards.
+     */
+    private static rollProtectGuard(
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+    ): boolean {
+        const turn = context.getTurnNumber();
+        const guard = attacker.stats.protectGuard;
+        // `elapsed < 0` is the clock having gone backwards — a new run, or a
+        // quicksave restored onto stats that outlived their turn counter. A
+        // stale streak must not follow a Pokémon into a floor it never
+        // guarded on, so anything but a real 0..reset gap starts fresh.
+        const elapsed = guard ? turn - guard.lastTurn : Infinity;
+        const streak =
+            guard && elapsed >= 0 && elapsed <= BALANCE.protectStreakResetTurns ? guard.streak : 0;
+        const success = chance(Math.pow(BALANCE.protectConsecutiveDecay, streak));
+        attacker.stats.protectGuard = { streak: success ? streak + 1 : 0, lastTurn: turn };
+        return success;
+    }
+
+    /**
      * Move an entity one speed LEVEL (the turn engine's actions-per-turn
      * scale: 0.5 slowed / 1 / 2 / 3 / 4). The ONE implementation — both
      * local resolution and MP replication step through here, otherwise a
@@ -587,6 +684,28 @@ export class CombatResolver {
             move = null;
         }
 
+        // Protect (doc 30 §1.1): no damage and no status FROM MOVES. Checked
+        // BEFORE the accuracy roll — a guard is not a dodge, so it holds
+        // against sure-hit moves too, and the attacker's Practice Swinger
+        // must not read a blocked swing as a whiff it can profit from.
+        // One chokepoint for damage and status alike: status moves resolve
+        // through here as well, and the secondaries never get reached.
+        if (target.id !== attacker.id && isMoveProof(target)) {
+            const blocked = `${target.speciesName} protected itself!`;
+            context.addMessage(blocked);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [blocked],
+                targetDefeated: false,
+                targetId: target.id,
+                particleKey: move?.particleKey,
+                animationType: move?.animationType,
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+            };
+        }
+
         const moveAccuracy = move?.accuracy ?? 100;
         if (!this.checkAccuracy(moveAccuracy, attacker, target)) {
             const missMsg = typeless
@@ -681,8 +800,11 @@ export class CombatResolver {
                     attacker.stats.maxHp > 0 ? attacker.stats.hp / attacker.stats.maxHp : 1,
                 defenderHpFraction:
                     target.stats.maxHp > 0 ? target.stats.hp / target.stats.maxHp : 1,
-                attackerHasStatus: (attacker.statuses?.length ?? 0) > 0,
-                defenderHasStatus: (target.statuses?.length ?? 0) > 0,
+                // Guts / Marvel Scale want "is something WRONG with it" —
+                // the defensive half lives in the same array, and a Reflect
+                // is not a burn to profit from.
+                attackerHasStatus: hasAfflictingStatus(attacker),
+                defenderHasStatus: hasAfflictingStatus(target),
                 isCritical,
                 isTeamMember: attacker.isPlayer || attacker.isAlly,
                 weather: context.getWeather?.() ?? undefined,
@@ -751,6 +873,15 @@ export class CombatResolver {
                   })
                 : rawDamage;
 
+        // Reflect / Light Screen (doc 30 §1.1): the TARGET's own screen
+        // halves the matching category. Applied after the enemy tuning
+        // layer, so a screen halves what would really have landed rather
+        // than a pre-tuning number the player never sees. Floored, with a
+        // 1-damage minimum — halving is a halving, never an immunity.
+        const screenScalar = screenScalarFor(target, move?.category);
+        const screenedDamage =
+            screenScalar === 1 ? damage : Math.max(1, Math.floor(damage * screenScalar));
+
         // Type-absorbing abilities (Volt/Water Absorb, Flash Fire, Lightning
         // Rod, Storm Drain): a matching-type hit is negated; the holder heals
         // by the would-be damage and/or gains Sp. Atk stages.
@@ -758,7 +889,7 @@ export class CombatResolver {
         if (absorb) {
             const ability = target.stats.ability;
             if (absorb.heal) {
-                const healed = Math.min(damage, target.stats.maxHp - target.stats.hp);
+                const healed = Math.min(screenedDamage, target.stats.maxHp - target.stats.hp);
                 target.stats.hp += healed;
                 messages.push(
                     healed > 0
@@ -788,7 +919,7 @@ export class CombatResolver {
         }
 
         console.debug(
-            `[Combat]   ${moveName} → ${target.speciesName}: raw=${rawDamage} tuned=${damage} (range ${damageResult.damage[0]}-${damageResult.damage[1]}) eff=${damageResult.typeEffectiveness} crit=${damageResult.isCritical} STAB=${damageResult.isSTAB}`,
+            `[Combat]   ${moveName} → ${target.speciesName}: raw=${rawDamage} tuned=${screenedDamage} (range ${damageResult.damage[0]}-${damageResult.damage[1]}) eff=${damageResult.typeEffectiveness} crit=${damageResult.isCritical} STAB=${damageResult.isSTAB}`,
         );
 
         // Generate effectiveness messages
@@ -815,8 +946,16 @@ export class CombatResolver {
             messages.push('A critical hit!');
         }
 
+        if (screenScalar !== 1) {
+            messages.push(
+                `${target.speciesName}'s ${
+                    move?.category === 'Physical' ? 'Reflect' : 'Light Screen'
+                } softened the blow!`,
+            );
+        }
+
         // Sturdy: a full-HP holder survives an otherwise-lethal hit at 1 HP.
-        let finalDamage = damage;
+        let finalDamage = screenedDamage;
         const sturdyGuard =
             abilitySurvivesOHKO(target) &&
             target.stats.hp === target.stats.maxHp &&
@@ -1236,6 +1375,15 @@ export class CombatResolver {
                 continue;
             }
 
+            // Mist (doc 30 §1.1): a FOE can't lower these stages. Checked
+            // AFTER the speed branch on purpose — EoS Mist lists Attack,
+            // Defense, Sp. Atk, Sp. Def, accuracy and evasiveness, so a
+            // String Shot still costs the holder movement.
+            if (change < 0 && mistBlocksStatDrop(target, source)) {
+                messages.push(`${target.speciesName} is protected by Mist!`);
+                continue;
+            }
+
             const pmdChange = change * BALANCE.pmdStagesPerMainlineStage;
             const oldStage = target.stats.statStages[stageKey];
             const newStage = Math.max(0, Math.min(20, oldStage + pmdChange));
@@ -1296,6 +1444,12 @@ export class CombatResolver {
         if (!stored || !target) {
             context.addMessage('...but it failed!');
             return base;
+        }
+        // Counter bypasses resolveSingleTarget entirely, so Protect has to be
+        // asked here too — payback is still damage from a move.
+        if (isMoveProof(target)) {
+            context.addMessage(`${target.speciesName} protected itself!`);
+            return { ...base, targetId: target.id };
         }
         const immuneType = isPhysical ? 'Ghost' : 'Dark';
         if (target.stats.types.includes(immuneType)) {

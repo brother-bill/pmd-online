@@ -1,5 +1,6 @@
 import { computed } from '@angular/core';
 import { isEnemy } from './entity-queries';
+import { randInt } from '../rng';
 import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
 import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
 import { addStacked, slotsUsed, stackCapFor } from '../../items/item-stacking';
@@ -16,13 +17,28 @@ export interface InventoryItem {
     itemKey: string;
     count: number;
     /**
-     * Sticky (Sticky Trap, doc 30 §1.4): the pile is glued to the bag. It
-     * cannot be used, thrown, given, dropped or sold — a Cleanse Orb (or a
-     * trip home to Kangaskhan's, once storage takes it) is the only way out.
-     * Absent means clean; never write `sticky: false` into a slot, or two
-     * halves of the same clean pile stop merging.
+     * Sticky: the pile is glued to the bag. The Sticky Trap sets it (doc 30
+     * §1.2) and this owns what it MEANS (doc 30 §1.4) — the pile cannot be
+     * used, thrown, given, dropped or sold, and a Cleanse Orb is the only
+     * way out. Absent means clean; never write `sticky: false` into a slot,
+     * or two halves of the same clean pile stop merging.
      */
     sticky?: boolean;
+}
+
+/**
+ * A ware carried off Kecleon's carpet but not yet paid for (doc 30 §1.3).
+ * It IS in the bag — that is how you carry it to the counter — but it is not
+ * yours: stepping off the carpet with one opens the pay-up sheet, and
+ * leaving the floor with one makes every Kecleon on it hostile.
+ */
+export interface UnpaidItem {
+    itemKey: string;
+    count: number;
+    /** Kecleon's price for this whole stack. */
+    price: number;
+    /** The carpet tile it came off, so a put-back goes back where it was. */
+    from: { x: number; y: number };
 }
 
 export interface StatusEffect {
@@ -40,6 +56,13 @@ export interface WeatherState {
     remainingTurns: number;
 }
 
+/** A stairs marker on the minimap; `hidden` draws the secret-room one. */
+export interface MinimapStair {
+    x: number;
+    y: number;
+    hidden: boolean;
+}
+
 export interface DungeonTurnState {
     turnNumber: number;
     phase: TurnPhase;
@@ -54,8 +77,10 @@ export interface DungeonTurnState {
     weather: WeatherState | null;
     endReason: DungeonEndReason | null;
     exploredTiles: string[];
-    /** Minimap POIs (engine-synced): stairs + uncollected floor items. */
-    minimapStairs: { x: number; y: number }[];
+    /** Minimap POIs (engine-synced): stairs + uncollected floor items.
+     *  `hidden` marks the secret-room staircase (doc 30 §1.3), which only
+     *  reaches this list once the player has actually seen it. */
+    minimapStairs: MinimapStair[];
     minimapItems: { x: number; y: number }[];
     terrainData: number[][] | null;
     /** Dev-only damage tuning traces (doc 01 tuning workflow). */
@@ -79,6 +104,24 @@ export interface DungeonTurnState {
      * lost with the collapse.
      */
     runMoney: number;
+    /** Wares held for purchase from this floor's Kecleon shop (doc 30 §1.3). */
+    unpaidItems: UnpaidItem[];
+    /** The shop brothers have turned on the party (theft, this floor). */
+    shopHostile: boolean;
+    /** The leader is standing on shop carpet — the ground menu's Sell entry. */
+    onShopCarpet: boolean;
+    /**
+     * Total Poké value of goods stolen THIS RUN. Survives the floor the
+     * theft happened on, because the rank penalty is settled at run end.
+     */
+    shopTheftValue: number;
+    /**
+     * Transient HUD banner (doc 30 §1.3 wind warnings): the i18n KEY, not
+     * prose — the overlay owns the lookup, so the banner speaks the player's
+     * language while the message log keeps the engine's own copy. `seq`
+     * bumps on every push so two identical warnings still re-show.
+     */
+    floorBanner: { key: string; seq: number } | null;
 }
 
 const initialState: DungeonTurnState = {
@@ -95,7 +138,7 @@ const initialState: DungeonTurnState = {
     weather: null,
     endReason: null,
     exploredTiles: [],
-    minimapStairs: [] as { x: number; y: number }[],
+    minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
     terrainData: null,
     damageTraces: [],
@@ -106,6 +149,11 @@ const initialState: DungeonTurnState = {
     moveWheelOpen: false,
     missionObjectives: [],
     runMoney: 0,
+    unpaidItems: [],
+    shopHostile: false,
+    onShopCarpet: false,
+    shopTheftValue: 0,
+    floorBanner: null,
 };
 
 /** Keep only the most recent traces on screen. */
@@ -127,6 +175,8 @@ export const DungeonTurnStore = signalStore(
                 (store.entities().find(e => e.isPlayer)?.stats.hp ?? 1) > 0,
         ),
         latestMessages: computed(() => store.messages().slice(-5)),
+        /** What the party owes Kecleon right now (0 = nothing held). */
+        shopDebt: computed(() => store.unpaidItems().reduce((sum, i) => sum + i.price, 0)),
         isBellyEmpty: computed(() => store.belly() <= 0),
         bellyPercent: computed(() => Math.round((store.belly() / store.maxBelly()) * 100)),
         inventoryCount: computed(() =>
@@ -158,12 +208,17 @@ export const DungeonTurnStore = signalStore(
                 weather: null,
                 endReason: null,
                 exploredTiles: [],
-    minimapStairs: [] as { x: number; y: number }[],
+    minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
                 terrainData: null,
                 damageTraces: [],
                 missionObjectives: [],
                 runMoney: 0,
+                unpaidItems: [],
+                shopHostile: false,
+                onShopCarpet: false,
+                shopTheftValue: 0,
+                floorBanner: null,
             });
         },
         setMissionObjectives(missionObjectives: { label: string; done: boolean }[]) {
@@ -243,7 +298,7 @@ export const DungeonTurnStore = signalStore(
         setMoveWheelOpen(open: boolean) {
             patchState(store, { moveWheelOpen: open });
         },
-        setMinimapPois(stairs: { x: number; y: number }[], items: { x: number; y: number }[]) {
+        setMinimapPois(stairs: MinimapStair[], items: { x: number; y: number }[]) {
             patchState(store, { minimapStairs: stairs, minimapItems: items });
         },
         setGroundMenuOpen(open: boolean) {
@@ -293,12 +348,27 @@ export const DungeonTurnStore = signalStore(
             return true;
         },
         /**
+         * How many of this item are actually SPENDABLE — sticky piles don't
+         * count. Callers that must not half-complete (putting Kecleon's
+         * wares back on the carpet) check this before they commit.
+         */
+        looseCount(itemKey: string): number {
+            return store
+                .inventory()
+                .reduce((n, i) => (i.itemKey === itemKey && !i.sticky ? n + i.count : n), 0);
+        },
+        /**
          * Spend `count` of an item, walking stacks in order. Sticky piles are
          * skipped — they cannot be used, thrown or given, so a Reviver Seed
          * stuck to your paws must not quietly satisfy the seed you meant to
          * spend. Emptied stacks free their slot.
+         *
+         * Returns how many it actually removed, which is less than `count`
+         * when the loose piles ran out. Most callers have already checked
+         * and ignore it; the ones that can't afford to guess don't.
          */
-        removeFromInventory(itemKey: string, count = 1) {
+        removeFromInventory(itemKey: string, count = 1): number {
+            let removed = 0;
             patchState(store, s => {
                 let left = count;
                 const updated: InventoryItem[] = [];
@@ -309,10 +379,12 @@ export const DungeonTurnStore = signalStore(
                     }
                     const take = Math.min(slot.count, left);
                     left -= take;
+                    removed += take;
                     if (slot.count > take) updated.push({ ...slot, count: slot.count - take });
                 }
                 return { inventory: updated };
             });
+            return removed;
         },
         /**
          * Remove from ONE slot by index — the bag UI's own verb, since an
@@ -332,22 +404,30 @@ export const DungeonTurnStore = signalStore(
             return { ...slot, count: take };
         },
         /**
-         * Glue one random pile to the bag (Sticky Trap, doc 30 §1.4 — G1
-         * wires the trap itself). Returns the item that stuck, or null when
-         * there was nothing left to ruin. Picks among CLEAN piles so a
-         * second trap can't "miss" by re-sticking what is already stuck.
+         * Sticky Trap (doc 30 §1.2): glue one random pile to the bag, and
+         * report what it ruined — null when there was nothing left to ruin.
+         * Picks among CLEAN piles, so a second trap can't "miss" by
+         * re-sticking what is already stuck.
          *
-         * A stuck pile that shares an item with a clean one stays its own
-         * slot; the split can push the bag one slot over its cap, which is
-         * deliberate — the trap is supposed to cost you room.
+         * One SLOT, not every pile of that item (doc 30 §1.4): with a stack
+         * of 99 Oran Berries and an overflow stack of 21, the trap takes one
+         * of them. A stuck pile that shares an item with a clean one stays
+         * its own slot, so the split can push the bag one slot over its cap
+         * — deliberate: the trap is supposed to cost you room.
+         *
+         * `randInt`, not `Math.random` — every gameplay roll rides the
+         * seeded stream (doc 10 §2), and the trap rolls are drained at one
+         * fixed point per round so the stream advances identically on every
+         * peer. An unseeded draw here would desync a party the moment
+         * someone stepped on one.
          */
         makeRandomItemSticky(): string | null {
             const clean = store
                 .inventory()
                 .map((slot, index) => ({ slot, index }))
-                .filter(e => !e.slot.sticky);
+                .filter(e => !e.slot.sticky && e.slot.count > 0);
             if (clean.length === 0) return null;
-            const pick = clean[Math.floor(Math.random() * clean.length)];
+            const pick = clean[randInt(clean.length)];
             patchState(store, s => ({
                 inventory: s.inventory.map((i, idx) =>
                     idx === pick.index ? { ...i, sticky: true } : i,
@@ -383,6 +463,55 @@ export const DungeonTurnStore = signalStore(
                 return { inventory: merged };
             });
             return stuck;
+        },
+
+        // ─── Kecleon shop (doc 30 §1.3) ───
+
+        /**
+         * Carry a ware off the carpet without owning it. The item is already
+         * in the bag (the caller added it) — this is the ledger that says it
+         * still belongs to Kecleon.
+         */
+        holdForPurchase(entry: UnpaidItem) {
+            patchState(store, s => ({ unpaidItems: [...s.unpaidItems, entry] }));
+        },
+        /** Drop one held ware from the ledger (paid, put back, or rolled back). */
+        releaseUnpaid(itemKey: string, from?: { x: number; y: number }) {
+            patchState(store, s => {
+                const index = s.unpaidItems.findIndex(
+                    i =>
+                        i.itemKey === itemKey &&
+                        (!from || (i.from.x === from.x && i.from.y === from.y)),
+                );
+                if (index < 0) return {};
+                return { unpaidItems: s.unpaidItems.filter((_, i) => i !== index) };
+            });
+        },
+        /** Settle up (paid in full, or the wares went back on the carpet). */
+        clearUnpaid() {
+            patchState(store, { unpaidItems: [] });
+        },
+        /**
+         * The theft is committed: the ledger empties, its value is remembered
+         * for the run-end rank penalty, and the brothers turn hostile. Idempotent
+         * in the sense that a second theft on the same floor just adds value.
+         */
+        commitShopTheft(): number {
+            const value = store.unpaidItems().reduce((sum, i) => sum + i.price, 0);
+            patchState(store, s => ({
+                unpaidItems: [],
+                shopHostile: true,
+                shopTheftValue: s.shopTheftValue + value,
+            }));
+            return value;
+        },
+        /** Mark the shop hostile without a theft (a peer's theft, a struck shopkeeper). */
+        setShopHostile(hostile: boolean) {
+            patchState(store, { shopHostile: hostile });
+        },
+        /** Leader stepped onto (or off) the carpet — drives the Sell entry. */
+        setOnShopCarpet(on: boolean) {
+            if (store.onShopCarpet() !== on) patchState(store, { onShopCarpet: on });
         },
         addStatusEffect(effect: StatusEffect) {
             patchState(store, s => ({
@@ -423,8 +552,84 @@ export const DungeonTurnStore = signalStore(
             });
             return dropped.itemKey;
         },
+        /**
+         * Grimy Trap (doc 30 §1.2): swap one unit of a random bag stack for
+         * one unit of `toItemKey`, and report what was spoiled. Seeded RNG,
+         * like every other gameplay roll — the bag is the leader's own, but
+         * a replayed run must spoil the same Apple.
+         *
+         * Picks a SLOT, not an item id (doc 30 §1.4): with two stacks of
+         * Apples, spoiling "the Apples" used to take one off BOTH.
+         *
+         * A stuck pile is fair game, and what it spoils into is stuck too —
+         * stickiness means you can't get the item OUT of the bag, and
+         * nothing leaves here. Letting Grimy skip stuck piles would make a
+         * Sticky Trap into armour against the next trap.
+         */
+        convertRandomItem(toItemKey: string): string | null {
+            const candidates = store
+                .inventory()
+                .map((slot, index) => ({ slot, index }))
+                .filter(e => e.slot.itemKey !== toItemKey && e.slot.count > 0);
+            if (candidates.length === 0) return null;
+            const victim = candidates[randInt(candidates.length)];
+            patchState(store, s => {
+                const updated = s.inventory
+                    .map((i, idx) => (idx === victim.index ? { ...i, count: i.count - 1 } : i))
+                    .filter(i => i.count > 0);
+                // Merge into a pile of matching stickiness with room, else
+                // open a new one. Slot-cap-exempt: a trap's consequence must
+                // not be voided by a full bag, and at worst this is +1 slot.
+                const sticky = victim.slot.sticky === true;
+                const cap = stackCapFor(toItemKey);
+                const target = updated.find(
+                    i => i.itemKey === toItemKey && i.sticky === true === sticky && i.count < cap,
+                );
+                if (target) {
+                    return {
+                        inventory: updated.map(i =>
+                            i === target ? { ...i, count: i.count + 1 } : i,
+                        ),
+                    };
+                }
+                return {
+                    inventory: [
+                        ...updated,
+                        sticky
+                            ? { itemKey: toItemKey, count: 1, sticky: true }
+                            : { itemKey: toItemKey, count: 1 },
+                    ],
+                };
+            });
+            return victim.slot.itemKey;
+        },
         resetForNewFloor() {
-            patchState(store, { statusEffects: [], weather: null, exploredTiles: [] });
+            // A new floor is a new (or no) stall: the ledger and the
+            // brothers' mood are floor-scoped. `shopTheftValue` is NOT —
+            // the rank penalty is settled once, at run end. Every path that
+            // leaves a floor commits the theft BEFORE this runs (the stairs
+            // branch in tile-interaction-handler, the escape/warp paths in
+            // the engine), so this can never launder unpaid goods.
+            patchState(store, {
+                statusEffects: [],
+                weather: null,
+                exploredTiles: [],
+                unpaidItems: [],
+                shopHostile: false,
+                onShopCarpet: false,
+                // The new floor's clock starts at zero, so the old floor's
+                // last wind warning must not still be on screen
+                floorBanner: null,
+            });
+        },
+        /**
+         * Flash an i18n-keyed line across the HUD (doc 30 §1.3 wind
+         * warnings). The overlay translates it and clears itself.
+         */
+        showFloorBanner(key: string) {
+            patchState(store, s => ({
+                floorBanner: { key, seq: (s.floorBanner?.seq ?? 0) + 1 },
+            }));
         },
         setWeather(type: WeatherType, turns: number) {
             patchState(store, { weather: { type, remainingTurns: turns } });
