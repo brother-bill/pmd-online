@@ -8,6 +8,8 @@ import { DungeonResultOverlayComponent } from './dungeon-result-overlay.componen
 import { DungeonDamageTraceComponent } from './dungeon-damage-trace.component';
 import { PartySidebarComponent } from './party-sidebar.component';
 import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.component';
+import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
+import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
 
 @Component({
     selector: 'app-dungeon-hud-overlay',
@@ -21,6 +23,8 @@ import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.compon
         DungeonDamageTraceComponent,
         PartySidebarComponent,
         DungeonMissionTrackerComponent,
+        DungeonFloorCardComponent,
+        DungeonFloorBannerComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
@@ -29,6 +33,9 @@ import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.compon
             <app-dungeon-status-panel />
             <app-dungeon-minimap />
         </div>
+        <!-- Floor-clock warnings (doc 30 §1.3): centred between the status
+             panel and the right rail, same chrome as the floor label -->
+        <app-dungeon-floor-banner />
         <app-dungeon-message-log />
         <app-dungeon-ground-menu />
         <app-dungeon-damage-trace />
@@ -41,6 +48,12 @@ import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.compon
         } @if (!store.dungeonActive() && store.endReason()) {
         <app-dungeon-result-overlay />
         }
+        <!-- Floor-entry card: centred over everything, for ~1.2s. Mounted
+             UNCONDITIONALLY — the scene emits FLOOR_CARD while it stages the
+             first floor, which is before dungeonActive() flips, and a
+             component inside that @if would not exist yet to hear it. It
+             renders nothing until a card is showing. -->
+        <app-dungeon-floor-card />
     `,
     styles: [
         `

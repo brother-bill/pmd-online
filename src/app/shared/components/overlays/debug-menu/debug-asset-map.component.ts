@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AssetService } from '../../../../core/services/asset.service';
+import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { ITEM_REGISTRY, describeItem } from '../../../config/item-registry';
 import { STATUS_META } from '../../../lib/dungeon/turn-system/status-engine';
 import type { StatusType } from '../../../lib/dungeon/turn-system/entity-types';
@@ -300,6 +301,7 @@ const MOODS_STORAGE_KEY = 'pmd-debug-music-moods';
 })
 export class DebugAssetMapComponent {
     private readonly assets = inject(AssetService);
+    private readonly gallery = inject(AssetGalleryService);
 
     @Output() readonly closed = new EventEmitter<void>();
 
@@ -398,13 +400,24 @@ export class DebugAssetMapComponent {
                 ...item,
                 imageUrl: this.itemUrl(item.texture),
                 imageMissing: this.missing().has(item.texture),
+                verdict: this.gallery.verdictOf('items', item.texture),
             })),
             statuses: this.statuses,
             trapsAndObjects: this.objects.map(o => ({
                 ...o,
                 imageUrl: this.objectUrl(o.texture),
                 imageMissing: this.missing().has(o.texture),
+                verdict: this.gallery.verdictOf('objects', o.texture),
             })),
+            /**
+             * Every verdict the owner has set in the Asset GALLERY (doc 30
+             * §4), keyed `<kind>/<key>` — particles and icons and beams
+             * included, which this table has no rows for. The per-row
+             * `verdict` above is the same data joined onto the rows that do
+             * exist here; this is the whole map, so an LLM pass gets the
+             * judgement on assets the map never showed.
+             */
+            assetVerdicts: this.gallery.allVerdicts(),
             music: {
                 tracks: this.tracks().map(t => ({ ...t, mood: this.moods()[t.path] ?? null })),
                 themeAssignments: THEME_BGM,

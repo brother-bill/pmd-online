@@ -21,7 +21,7 @@ import type { PokemonManifest } from '../app/shared/lib/dungeon/dungeon-player/p
  */
 
 export interface LoadCall {
-    kind: 'atlas' | 'json' | 'xml';
+    kind: 'atlas' | 'image' | 'json' | 'xml';
     key: string;
     urls: string[];
 }
@@ -37,9 +37,24 @@ export interface FakeSprite {
     scaleY: number;
     /** Texture key passed to `add.sprite` (beams namespace theirs). */
     texture: string;
+    /** Atlas frame — `add.sprite`'s 4th argument, then `setFrame`. */
+    frame: string;
+    /**
+     * The scene that made it, cleared on `destroy()` — real Phaser does both.
+     * Production code tests `sprite.scene` to mean "still alive and mounted"
+     * (the badge rig will not build against a sprite without one), so a fake
+     * that left it undefined made every such guard silently take the bail-out
+     * branch and the spec pass while asserting nothing.
+     */
+    scene?: Scene;
     destroyed: boolean;
     /** Every animation key handed to `play()`, in order. */
     readonly played: string[];
+    /**
+     * The last config `play()` was given, verbatim. An ambient prop's phase
+     * offset lives in `delay`, which the key alone cannot show.
+     */
+    playConfig: { key: string; delay?: number; startFrame?: number } | null;
     anims: {
         currentAnim: { key: string } | null;
         isPlaying: boolean;
@@ -49,7 +64,12 @@ export interface FakeSprite {
         stop(): void;
         play(config: string | { key: string; repeat?: number; frameRate?: number }): FakeSprite;
     };
-    play(config: string | { key: string }, ignoreIfPlaying?: boolean): FakeSprite;
+    play(
+        config: string | { key: string; delay?: number; startFrame?: number },
+        ignoreIfPlaying?: boolean,
+    ): FakeSprite;
+    setFrame(frame: string): FakeSprite;
+    setPosition(x: number, y: number): FakeSprite;
     setDepth(depth: number): FakeSprite;
     setAlpha(alpha: number): FakeSprite;
     setOrigin(): FakeSprite;
@@ -75,6 +95,13 @@ export interface FakePhaserScene {
     readonly sprites: FakeSprite[];
     /** Timers queued through `time.addEvent`, in order. */
     readonly timers: { delay: number; callback: () => void }[];
+    /**
+     * Every `tweens.add` config, in order. The fake applies a tween's end
+     * state and completes it inline, so this is the only place a spec can
+     * read what was ASKED for — "fades out over 200ms" and "jumps to alpha 0"
+     * are otherwise the same observation.
+     */
+    readonly tweenCalls: Record<string, unknown>[];
     /** Number of times `load.start()` ran. */
     startCount(): number;
     /** Hold loads in flight until `flush()` (default: complete on start). */
@@ -95,6 +122,12 @@ export interface FakePhaserScene {
     failLoads(...keys: string[]): void;
     /** Run every queued `time.addEvent` callback, in order. */
     fireTimers(): void;
+    /**
+     * Fire a scene-level event (`update`, `postupdate`) at whatever
+     * registered through `scene.events.on`. The glue that keeps a badge row
+     * or a chat bubble on a moving sprite lives in one of those listeners.
+     */
+    fireSceneEvent(event: string): void;
     /** Complete everything queued, firing every `complete` listener. */
     flush(): void;
     /** Animation names whose Anim atlas has finished loading. */
@@ -179,7 +212,7 @@ export function makeAnimDataXml(animNames: readonly string[]): Document {
     );
 }
 
-function makeSprite(x: number, y: number, texture = ''): FakeSprite {
+function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite {
     const listeners = new Map<string, (() => void)[]>();
     const sprite: FakeSprite = {
         x,
@@ -191,8 +224,10 @@ function makeSprite(x: number, y: number, texture = ''): FakeSprite {
         scaleX: 1,
         scaleY: 1,
         texture,
+        frame,
         destroyed: false,
         played: [],
+        playConfig: null,
         anims: {
             currentAnim: null,
             isPlaying: false,
@@ -213,8 +248,18 @@ function makeSprite(x: number, y: number, texture = ''): FakeSprite {
         play(config) {
             const key = typeof config === 'string' ? config : config.key;
             sprite.played.push(key);
+            sprite.playConfig = typeof config === 'string' ? { key } : { ...config };
             sprite.anims.currentAnim = { key };
             sprite.anims.isPlaying = true;
+            return sprite;
+        },
+        setFrame(frame) {
+            sprite.frame = frame;
+            return sprite;
+        },
+        setPosition(x, y) {
+            sprite.x = x;
+            sprite.y = y;
             return sprite;
         },
         setDepth(depth) {
@@ -254,6 +299,7 @@ function makeSprite(x: number, y: number, texture = ''): FakeSprite {
         },
         destroy() {
             sprite.destroyed = true;
+            sprite.scene = undefined;
         },
     };
     return sprite;
@@ -273,6 +319,8 @@ export function fakePhaserScene(
     const createdAnims: string[] = [];
     const sprites: FakeSprite[] = [];
     const timers: { delay: number; callback: () => void }[] = [];
+    const tweenCalls: Record<string, unknown>[] = [];
+    const sceneEvents = new Map<string, (() => void)[]>();
     const textures = new Set<string>();
     const anims = new Set<string>();
     const jsonCache = new Map<string, unknown>();
@@ -283,6 +331,10 @@ export function fakePhaserScene(
     let pendingTextures: string[] = [];
     let completeListeners: (() => void)[] = [];
     let errorListeners: ((file: { key: string }) => void)[] = [];
+    // `on` listeners survive a drain; `once` listeners do not. A caller that
+    // has to tell ITS file's failure from someone else's needs the sticky
+    // kind — one `once('loaderror')` is spent on whichever file fails first.
+    let stickyErrorListeners: ((file: { key: string }) => void)[] = [];
     let deferred = false;
     let starts = 0;
 
@@ -296,7 +348,7 @@ export function fakePhaserScene(
         const onError = errorListeners;
         errorListeners = [];
         for (const key of failed) {
-            for (const listener of onError) listener({ key });
+            for (const listener of [...onError, ...stickyErrorListeners]) listener({ key });
         }
 
         const listeners = completeListeners;
@@ -310,6 +362,10 @@ export function fakePhaserScene(
                 loads.push({ kind: 'atlas', key, urls: [image, json] });
                 pendingTextures.push(key);
             },
+            image: (key: string, url: string) => {
+                loads.push({ kind: 'image', key, urls: [url] });
+                pendingTextures.push(key);
+            },
             json: (key: string, url: string) => {
                 loads.push({ kind: 'json', key, urls: [url] });
                 jsonCache.set(key, {});
@@ -321,6 +377,14 @@ export function fakePhaserScene(
             once: (event: string, cb: (file: { key: string }) => void) => {
                 if (event === 'complete') completeListeners.push(cb as () => void);
                 if (event === 'loaderror') errorListeners.push(cb);
+            },
+            on: (event: string, cb: (file: { key: string }) => void) => {
+                if (event === 'loaderror') stickyErrorListeners.push(cb);
+            },
+            off: (event: string, cb: (file: { key: string }) => void) => {
+                if (event === 'loaderror') {
+                    stickyErrorListeners = stickyErrorListeners.filter(entry => entry !== cb);
+                }
             },
             start: () => {
                 starts++;
@@ -378,14 +442,27 @@ export function fakePhaserScene(
                 })),
         },
         add: {
-            sprite: (x: number, y: number, texture?: string) => {
-                const sprite = makeSprite(x, y, texture);
+            sprite: (x: number, y: number, texture?: string, frame?: string) => {
+                const sprite = makeSprite(x, y, texture, frame);
+                sprite.scene = scene;
                 sprites.push(sprite);
                 return sprite;
             },
         },
+        events: {
+            on: (event: string, fn: () => void) => {
+                sceneEvents.set(event, [...(sceneEvents.get(event) ?? []), fn]);
+            },
+            off: (event: string, fn: () => void) => {
+                sceneEvents.set(
+                    event,
+                    (sceneEvents.get(event) ?? []).filter(entry => entry !== fn),
+                );
+            },
+        },
         tweens: {
             add: (config: Record<string, unknown> & { onComplete?: () => void }) => {
+                tweenCalls.push(config);
                 const targets = ([] as unknown[]).concat(config['targets'] ?? []);
                 for (const target of targets) {
                     for (const prop of ['x', 'y', 'alpha', 'scale'] as const) {
@@ -426,6 +503,7 @@ export function fakePhaserScene(
         createdAnims,
         sprites,
         timers,
+        tweenCalls,
         startCount: () => starts,
         deferLoads: (defer: boolean) => {
             deferred = defer;
@@ -438,6 +516,9 @@ export function fakePhaserScene(
         },
         fireTimers: () => {
             for (const timer of [...timers]) timer.callback();
+        },
+        fireSceneEvent: (event: string) => {
+            for (const listener of [...(sceneEvents.get(event) ?? [])]) listener();
         },
         flush: drain,
         loadedAnimNames: () =>

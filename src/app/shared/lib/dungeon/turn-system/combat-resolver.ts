@@ -12,7 +12,14 @@ import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
-import { hasStatus, mapDexStatus } from './status-engine';
+import {
+    hasAfflictingStatus,
+    hasStatus,
+    isMoveProof,
+    mapDexStatus,
+    mistBlocksStatDrop,
+    screenScalarFor,
+} from './status-engine';
 import {
     resolveDefenderOnHit,
     abilityAbsorbs,
@@ -44,7 +51,13 @@ import {
 import { chance, gameplayRng, randInt } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
-import { WEATHER_SETTING_MOVES } from './move-support';
+import {
+    CURSE_MOVE,
+    DECOY_MOVE,
+    DEFENSIVE_STATUS_MOVES,
+    NON_GHOST_CURSE_BOOSTS,
+    WEATHER_SETTING_MOVES,
+} from './move-support';
 
 
 /**
@@ -82,6 +95,25 @@ export function resultImpactDelayMs(result: {
  */
 export const REGULAR_ATTACK_MOVE = 'Tackle';
 
+/**
+ * The three VFX fields every CombatResult carries off its move, in one
+ * place — they travel together (a key is useless to the renderer without
+ * its fallback and its animation shape) and are spread at nine sites.
+ */
+function moveVfx(
+    move?: {
+        particleKey?: string;
+        particleFallbackKey?: string;
+        animationType?: string;
+    } | null,
+): Pick<CombatResult, 'particleKey' | 'particleFallbackKey' | 'animationType'> {
+    return {
+        particleKey: move?.particleKey,
+        particleFallbackKey: move?.particleFallbackKey,
+        animationType: move?.animationType,
+    };
+}
+
 export interface CombatResult {
     hit: boolean;
     damage: number;
@@ -89,6 +121,10 @@ export interface CombatResult {
     targetDefeated: boolean;
     targetId?: string;
     particleKey?: string;
+    /** Played when `particleKey` has no sheet (doc 30 §1.7) — the move's
+     *  TYPE burst, so a move the manifest never shipped still reads as an
+     *  attack of the right element instead of rendering nothing. */
+    particleFallbackKey?: string;
     animationType?: string;
     attackerPosition?: { x: number; y: number };
     targetPosition?: { x: number; y: number };
@@ -126,6 +162,14 @@ export class CombatResolver {
         // resistance, and — unlike Tackle the move — Ghosts are not immune.
         const isRegularAttack = !action.moveName;
         const moveName = action.moveName ?? REGULAR_ATTACK_MOVE;
+
+        // Encore's memory (doc 30 §1.1, G4b). Recorded at the TOP of resolve
+        // so every cast counts — a miss, a Protect, a move that hit nothing.
+        // Encore repeats what you last reached for, not what last worked.
+        // The regular attack is deliberately not a move and never recorded:
+        // an Encore that locked a Pokémon into spacebar would be a silence,
+        // not a lock.
+        if (!isRegularAttack) attacker.stats.lastMoveUsed = moveName;
 
         // Look up move data for logging & messages
         let moveData: PMDMove | null = null;
@@ -185,11 +229,39 @@ export class CombatResolver {
                     damage: 0,
                     messages: [],
                     targetDefeated: false,
-                    particleKey: moveData?.particleKey,
-                    animationType: moveData?.animationType,
+                    ...moveVfx(moveData),
                     attackerPosition: { ...attacker.position },
                 },
             ];
+        }
+
+        // Defensive states (doc 30 §1.1, G4a): Protect and friends are cast
+        // ON the user and never resolved against anybody, so they skip range
+        // resolution the way the weather setters do.
+        //
+        // Safeguard's canon PMD range is "all team members in the room"
+        // (pmd-canon-ranges ROOM_PARTY) and this grants it per-entity
+        // instead: a CombatResult replicates ONE target's status to puppets
+        // (doc 10 §2), so a room-wide grant would land on the caster's
+        // screen only. Per-entity is also what the ticket's EoS rules for
+        // Reflect/Light Screen/Mist already say.
+        const defensiveState = DEFENSIVE_STATUS_MOVES[moveName];
+        if (defensiveState) {
+            return [
+                this.resolveDefensiveState(attacker, moveName, defensiveState, moveData, context),
+            ];
+        }
+
+        // The two G4b moves the dex can't route on its own (move-support.ts).
+        // Both are branched HERE, before range resolution, because both
+        // disagree with the range table: Curse is filed 'self' but a Ghost's
+        // Curse is aimed at the foe in front, and Substitute is filed
+        // 'front-1' but hits nobody — it stands a body up instead.
+        if (moveName === CURSE_MOVE) {
+            return [this.resolveCurse(attacker, action, moveData, context)];
+        }
+        if (moveName === DECOY_MOVE) {
+            return [this.resolveDecoy(attacker, moveData, context)];
         }
 
         // Self-targeting moves (Recover, Swords Dance…) never enter range
@@ -229,8 +301,7 @@ export class CombatResolver {
                     damage: 0,
                     messages: [],
                     targetDefeated: false,
-                    particleKey: moveData?.particleKey,
-                    animationType: moveData?.animationType,
+                    ...moveVfx(moveData),
                     attackerPosition: { ...attacker.position },
                 },
             ];
@@ -276,6 +347,9 @@ export class CombatResolver {
         // rule) — same body-cleanup path as a recoil self-KO (dead-sweep /
         // handlePlayerDown pick it up from 0 HP)
         if (dexEarly?.selfdestruct === 'always' && attacker.stats.hp > 0) {
+            // The move IS the spectacle (doc 30 §1.7) — shake before the
+            // faint bookkeeping, so the blast and the camera land together.
+            EventBus.emit(AppEvents.SCREEN_SHAKE, { preset: 'explosion' });
             attacker.stats.hp = 0;
             context.addMessage(`${attacker.speciesName} blew itself up!`);
             context.addMessage(`${attacker.speciesName} fainted!`);
@@ -330,8 +404,7 @@ export class CombatResolver {
             messages: [],
             targetDefeated: false,
             targetId: target?.id,
-            particleKey: move?.particleKey,
-            animationType: move?.animationType,
+            ...moveVfx(move),
             attackerPosition: { ...attacker.position },
             targetPosition: target ? { ...target.position } : undefined,
         };
@@ -423,6 +496,204 @@ export class CombatResolver {
     }
 
     /**
+     * Grant the user one of the G4a defensive states. No targeting, no
+     * accuracy roll (every one of these is sure-hit in EoS) — the move either
+     * puts the state up or says out loud that it failed.
+     */
+    private static resolveDefensiveState(
+        attacker: DungeonEntity,
+        moveName: string,
+        state: StatusType,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        context.addMessage(
+            `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}!`,
+        );
+
+        const messages: string[] = [];
+        const statusApplied: string[] = [];
+        // Protect decays on consecutive use; every other state just fails
+        // when it is already up (StatusEngine.apply refuses a duplicate).
+        const guarded = state !== 'protect' || this.rollProtectGuard(attacker, context);
+        if (guarded && context.applyStatusToEntity?.(attacker, state)) {
+            statusApplied.push(state);
+        } else {
+            const failed = '...but it failed!';
+            context.addMessage(failed);
+            messages.push(failed);
+        }
+
+        return {
+            hit: true,
+            damage: 0,
+            messages,
+            targetDefeated: false,
+            targetId: attacker.id,
+            particleKey: moveData?.particleKey,
+            animationType: moveData?.animationType,
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...attacker.position },
+            statusApplied,
+        };
+    }
+
+    /**
+     * Curse — the move that is two moves (doc 30 §1.1, G4b).
+     *
+     * A GHOST user pays `BALANCE.curseUserHpFraction` of its own max HP to
+     * lay a timed bleed on whatever stands in front of it. Everyone else
+     * casts the stat trade (`NON_GHOST_CURSE_BOOSTS`) on itself, which is
+     * what the mainline `onModifyMove` would have produced and what the
+     * ticket means by "already handled" — it goes through the ordinary stage
+     * path, Mist and Clear Body included.
+     *
+     * The HP price is paid whether or not the curse lands, exactly as in the
+     * mainline: it is the cost of the attempt. It can't kill the user (a
+     * floor of 1 HP), because a self-KO here would fire the faint pipeline
+     * mid-resolution with no killer to credit.
+     */
+    private static resolveCurse(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        context.addMessage(`Lv${attacker.stats.level} ${attacker.speciesName} used Curse!`);
+        const base: CombatResult = {
+            hit: true,
+            damage: 0,
+            messages: [],
+            targetDefeated: false,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+        };
+
+        if (!attacker.stats.types.includes('Ghost')) {
+            const messages: string[] = [];
+            const boostDeltas = this.applyStatStages(
+                attacker,
+                NON_GHOST_CURSE_BOOSTS,
+                messages,
+                attacker,
+            );
+            for (const msg of messages) context.addMessage(msg);
+            return { ...base, messages, targetId: attacker.id, boostDeltas };
+        }
+
+        const delta = dirToDelta(action.direction ?? attacker.direction);
+        const target = context.getEntityAt({
+            x: attacker.position.x + delta.x,
+            y: attacker.position.y + delta.y,
+        });
+
+        const cost = Math.min(
+            attacker.stats.hp - 1,
+            Math.max(1, Math.floor(attacker.stats.maxHp * BALANCE.curseUserHpFraction)),
+        );
+        const messages: string[] = [];
+        if (cost > 0) {
+            attacker.stats.hp -= cost;
+            const paid = `${attacker.speciesName} cut its own HP to lay the curse! (−${cost} HP)`;
+            context.addMessage(paid);
+            messages.push(paid);
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: attacker.id,
+                damage: cost,
+                remainingHp: attacker.stats.hp,
+                visualDelayMs: 0,
+            });
+        }
+
+        const statusApplied: string[] = [];
+        if (target && context.applyStatusToEntity?.(target, 'curse', attacker)) {
+            statusApplied.push('curse');
+        } else if (!target) {
+            context.addMessage('...but it failed!');
+            messages.push('...but it failed!');
+        }
+
+        return {
+            ...base,
+            messages,
+            targetId: target?.id,
+            targetPosition: target ? { ...target.position } : undefined,
+            statusApplied,
+        };
+    }
+
+    /**
+     * Decoy (Substitute, PMD's Decoy Maker — doc 30 §1.1, G4b): stand a bait
+     * body on a free adjacent tile. Foes aggro onto it (`EnemyAI.findTarget`
+     * prefers a decoy over anything else it can see), it has fixed HP, and
+     * that is the whole of it — it never acts and never scores.
+     *
+     * The spawn itself belongs to the turn engine (it owns the grid and the
+     * sprite loader), so this asks for one and reports the answer. No free
+     * tile, or a decoy already standing, is an ordinary failure.
+     */
+    private static resolveDecoy(
+        attacker: DungeonEntity,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        context.addMessage(
+            `Lv${attacker.stats.level} ${attacker.speciesName} used ${DECOY_MOVE}!`,
+        );
+        const messages: string[] = [];
+        const decoy = context.spawnDecoy?.(attacker) ?? null;
+        if (decoy) {
+            const msg = `${attacker.speciesName} put up a decoy!`;
+            context.addMessage(msg);
+            messages.push(msg);
+        } else {
+            const failed = '...but it failed!';
+            context.addMessage(failed);
+            messages.push(failed);
+        }
+        return {
+            hit: true,
+            damage: 0,
+            messages,
+            targetDefeated: false,
+            targetId: attacker.id,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...attacker.position },
+        };
+    }
+
+    /**
+     * EoS Protect decay: the first guard of a streak always works, each
+     * IMMEDIATE repeat multiplies the odds by BALANCE.protectConsecutiveDecay,
+     * and a failure resets the streak (mainline rule) so spam self-corrects.
+     * Letting `protectStreakResetTurns` elapse without attempting one forgets
+     * the streak — walking away is how you get your free guard back.
+     *
+     * Always draws exactly one roll, including the guaranteed first use
+     * (`chance(1)` can't fail — gameplayRng is [0,1)): the seeded stream must
+     * not fork on per-entity state, or a replay diverges the first time
+     * somebody guards.
+     */
+    private static rollProtectGuard(
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+    ): boolean {
+        const turn = context.getTurnNumber();
+        const guard = attacker.stats.protectGuard;
+        // `elapsed < 0` is the clock having gone backwards — a new run, or a
+        // quicksave restored onto stats that outlived their turn counter. A
+        // stale streak must not follow a Pokémon into a floor it never
+        // guarded on, so anything but a real 0..reset gap starts fresh.
+        const elapsed = guard ? turn - guard.lastTurn : Infinity;
+        const streak =
+            guard && elapsed >= 0 && elapsed <= BALANCE.protectStreakResetTurns ? guard.streak : 0;
+        const success = chance(Math.pow(BALANCE.protectConsecutiveDecay, streak));
+        attacker.stats.protectGuard = { streak: success ? streak + 1 : 0, lastTurn: turn };
+        return success;
+    }
+
+    /**
      * Move an entity one speed LEVEL (the turn engine's actions-per-turn
      * scale: 0.5 slowed / 1 / 2 / 3 / 4). The ONE implementation — both
      * local resolution and MP replication step through here, otherwise a
@@ -470,24 +741,31 @@ export class CombatResolver {
         deltas: Record<string, number>,
         messages: string[],
     ): void {
+        const applied: Record<string, number> = {};
         for (const [key, delta] of Object.entries(deltas)) {
             // Speed replicates as a LEVEL step, not a 0–20 stage (see
             // stepTravelSpeed) — the old stage write here was exactly the
             // "slows work on my screen only" MP bug.
             if (key === 'speed') {
-                this.stepTravelSpeed(target, delta < 0 ? -1 : 1, messages);
+                const step = this.stepTravelSpeed(target, delta < 0 ? -1 : 1, messages);
+                if (step !== 0) applied['speed'] = step;
                 continue;
             }
             const stageKey = key as keyof DungeonEntity['stats']['statStages'];
             const oldStage = target.stats.statStages[stageKey];
             if (oldStage === undefined) continue;
-            target.stats.statStages[stageKey] = Math.max(0, Math.min(20, oldStage + delta));
+            const newStage = Math.max(0, Math.min(20, oldStage + delta));
+            target.stats.statStages[stageKey] = newStage;
+            if (newStage !== oldStage) applied[stageKey] = newStage - oldStage;
             messages.push(
                 delta > 0
                     ? `${target.speciesName}'s ${key} rose!`
                     : `${target.speciesName}'s ${key} fell!`,
             );
         }
+        // A replicated change is still a change the player should SEE — the
+        // arrows pop on a peer's screen too (doc 30 §3.1).
+        if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
     }
 
     /**
@@ -587,6 +865,28 @@ export class CombatResolver {
             move = null;
         }
 
+        // Protect (doc 30 §1.1): no damage and no status FROM MOVES. Checked
+        // BEFORE the accuracy roll — a guard is not a dodge, so it holds
+        // against sure-hit moves too, and the attacker's Practice Swinger
+        // must not read a blocked swing as a whiff it can profit from.
+        // One chokepoint for damage and status alike: status moves resolve
+        // through here as well, and the secondaries never get reached.
+        if (target.id !== attacker.id && isMoveProof(target)) {
+            const blocked = `${target.speciesName} protected itself!`;
+            context.addMessage(blocked);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [blocked],
+                targetDefeated: false,
+                targetId: target.id,
+                particleKey: move?.particleKey,
+                animationType: move?.animationType,
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+            };
+        }
+
         const moveAccuracy = move?.accuracy ?? 100;
         if (!this.checkAccuracy(moveAccuracy, attacker, target)) {
             const missMsg = typeless
@@ -603,8 +903,7 @@ export class CombatResolver {
                 messages: [missMsg],
                 targetDefeated: false,
                 targetId: target.id,
-                particleKey: move?.particleKey,
-                animationType: move?.animationType,
+                ...moveVfx(move),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -631,8 +930,7 @@ export class CombatResolver {
                 messages: [blockMsg],
                 targetDefeated: false,
                 targetId: target.id,
-                particleKey: move?.particleKey,
-                animationType: move?.animationType,
+                ...moveVfx(move),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -681,8 +979,11 @@ export class CombatResolver {
                     attacker.stats.maxHp > 0 ? attacker.stats.hp / attacker.stats.maxHp : 1,
                 defenderHpFraction:
                     target.stats.maxHp > 0 ? target.stats.hp / target.stats.maxHp : 1,
-                attackerHasStatus: (attacker.statuses?.length ?? 0) > 0,
-                defenderHasStatus: (target.statuses?.length ?? 0) > 0,
+                // Guts / Marvel Scale want "is something WRONG with it" —
+                // the defensive half lives in the same array, and a Reflect
+                // is not a burn to profit from.
+                attackerHasStatus: hasAfflictingStatus(attacker),
+                defenderHasStatus: hasAfflictingStatus(target),
                 isCritical,
                 isTeamMember: attacker.isPlayer || attacker.isAlly,
                 weather: context.getWeather?.() ?? undefined,
@@ -751,6 +1052,15 @@ export class CombatResolver {
                   })
                 : rawDamage;
 
+        // Reflect / Light Screen (doc 30 §1.1): the TARGET's own screen
+        // halves the matching category. Applied after the enemy tuning
+        // layer, so a screen halves what would really have landed rather
+        // than a pre-tuning number the player never sees. Floored, with a
+        // 1-damage minimum — halving is a halving, never an immunity.
+        const screenScalar = screenScalarFor(target, move?.category);
+        const screenedDamage =
+            screenScalar === 1 ? damage : Math.max(1, Math.floor(damage * screenScalar));
+
         // Type-absorbing abilities (Volt/Water Absorb, Flash Fire, Lightning
         // Rod, Storm Drain): a matching-type hit is negated; the holder heals
         // by the would-be damage and/or gains Sp. Atk stages.
@@ -758,7 +1068,7 @@ export class CombatResolver {
         if (absorb) {
             const ability = target.stats.ability;
             if (absorb.heal) {
-                const healed = Math.min(damage, target.stats.maxHp - target.stats.hp);
+                const healed = Math.min(screenedDamage, target.stats.maxHp - target.stats.hp);
                 target.stats.hp += healed;
                 messages.push(
                     healed > 0
@@ -779,8 +1089,7 @@ export class CombatResolver {
                 messages,
                 targetDefeated: false,
                 targetId: target.id,
-                particleKey: move?.particleKey,
-                animationType: move?.animationType,
+                ...moveVfx(move),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
                 boostDeltas,
@@ -788,7 +1097,7 @@ export class CombatResolver {
         }
 
         console.debug(
-            `[Combat]   ${moveName} → ${target.speciesName}: raw=${rawDamage} tuned=${damage} (range ${damageResult.damage[0]}-${damageResult.damage[1]}) eff=${damageResult.typeEffectiveness} crit=${damageResult.isCritical} STAB=${damageResult.isSTAB}`,
+            `[Combat]   ${moveName} → ${target.speciesName}: raw=${rawDamage} tuned=${screenedDamage} (range ${damageResult.damage[0]}-${damageResult.damage[1]}) eff=${damageResult.typeEffectiveness} crit=${damageResult.isCritical} STAB=${damageResult.isSTAB}`,
         );
 
         // Generate effectiveness messages
@@ -804,8 +1113,7 @@ export class CombatResolver {
                 damage: 0,
                 messages,
                 targetDefeated: false,
-                particleKey: move?.particleKey,
-                animationType: move?.animationType,
+                ...moveVfx(move),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -815,8 +1123,16 @@ export class CombatResolver {
             messages.push('A critical hit!');
         }
 
+        if (screenScalar !== 1) {
+            messages.push(
+                `${target.speciesName}'s ${
+                    move?.category === 'Physical' ? 'Reflect' : 'Light Screen'
+                } softened the blow!`,
+            );
+        }
+
         // Sturdy: a full-HP holder survives an otherwise-lethal hit at 1 HP.
-        let finalDamage = damage;
+        let finalDamage = screenedDamage;
         const sturdyGuard =
             abilitySurvivesOHKO(target) &&
             target.stats.hp === target.stats.maxHp &&
@@ -967,13 +1283,19 @@ export class CombatResolver {
             // — 100% on hit, never inside `secondaries` so the loop above
             // can't see it. Skip when a secondary already landed the same
             // status this resolve (no double-apply).
+            //
+            // The attacker goes in as the SOURCE, which is what finishes the
+            // half-built Bind (doc 30 §1.1): the `immobilized` it lays now
+            // remembers its binder, so the status tick can squeeze for it
+            // and free the victim the moment the binder walks off. An
+            // `immobilized` with no source is still the ability version.
             const topVolatile = dexMove?.volatileStatus
                 ? mapDexStatus(String(dexMove.volatileStatus))
                 : null;
             if (
                 topVolatile &&
                 !secondaries.statusApplied.includes(topVolatile) &&
-                context.applyStatusToEntity?.(target, topVolatile)
+                this.applyVolatile(attacker, target, topVolatile, m => context.addMessage(m), context)
             ) {
                 secondaries.statusApplied.push(topVolatile);
             }
@@ -1024,8 +1346,7 @@ export class CombatResolver {
             messages,
             targetDefeated,
             targetId: target.id,
-            particleKey: move?.particleKey,
-            animationType: move?.animationType,
+            ...moveVfx(move),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
             isCritical: damageResult.isCritical,
@@ -1067,7 +1388,7 @@ export class CombatResolver {
         if (moveData?.status) {
             attempted = true;
             const status = mapDexStatus(moveData.status);
-            if (status && context.applyStatusToEntity?.(target, status)) {
+            if (status && context.applyStatusToEntity?.(target, status, attacker)) {
                 statusApplied.push(status);
             }
         }
@@ -1075,7 +1396,10 @@ export class CombatResolver {
         if (moveData?.volatileStatus) {
             attempted = true;
             const status = mapDexStatus(String(moveData.volatileStatus));
-            if (status && context.applyStatusToEntity?.(target, status)) {
+            if (
+                status &&
+                this.applyVolatile(attacker, target, status, m => messages.push(m), context)
+            ) {
                 statusApplied.push(status);
             }
         }
@@ -1112,14 +1436,50 @@ export class CombatResolver {
             messages,
             targetDefeated: false,
             targetId: target.id,
-            particleKey: move.particleKey,
-            animationType: move.animationType,
+            ...moveVfx(move),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
             statusApplied,
             boostDeltas,
             healed,
         };
+    }
+
+    /**
+     * Apply a move's volatile onto its target, carrying the two things a G4b
+     * state needs and a plain volatile doesn't: who cast it, and what it
+     * locked. The ONE place that knows Encore needs a move name, so the
+     * secondary-effect path and the top-level-volatile path both come here
+     * rather than each learning the rule.
+     *
+     * Encore against a target that has not cast a move this floor fails out
+     * loud — that is the mainline `failencore` rule, and silently laying a
+     * lock with nothing in it would freeze the victim on `undefined`.
+     *
+     * `onFail` rather than a `messages` array because the two callers flush
+     * at different times: the status path collects and prints at the end,
+     * the damaging path has already printed by the time secondaries run, so
+     * a pushed string there would never be seen.
+     */
+    private static applyVolatile(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        status: StatusType,
+        onFail: (msg: string) => void,
+        context: TurnEngineContext,
+    ): boolean {
+        if (status === 'encore') {
+            const locked = target.stats.lastMoveUsed;
+            if (!locked) {
+                onFail('...but it failed!');
+                return false;
+            }
+            return (
+                context.applyStatusToEntity?.(target, status, attacker, { moveName: locked }) ===
+                true
+            );
+        }
+        return context.applyStatusToEntity?.(target, status, attacker) === true;
     }
 
     /**
@@ -1148,13 +1508,16 @@ export class CombatResolver {
 
             if (secondary.status) {
                 const status = mapDexStatus(secondary.status);
-                if (status && context.applyStatusToEntity?.(target, status)) {
+                if (status && context.applyStatusToEntity?.(target, status, attacker)) {
                     applied.statusApplied.push(status);
                 }
             }
             if (secondary.volatileStatus) {
                 const status = mapDexStatus(String(secondary.volatileStatus));
-                if (status && context.applyStatusToEntity?.(target, status)) {
+                if (
+                    status &&
+                    this.applyVolatile(attacker, target, status, m => messages.push(m), context)
+                ) {
                     applied.statusApplied.push(status);
                 }
             }
@@ -1236,6 +1599,15 @@ export class CombatResolver {
                 continue;
             }
 
+            // Mist (doc 30 §1.1): a FOE can't lower these stages. Checked
+            // AFTER the speed branch on purpose — EoS Mist lists Attack,
+            // Defense, Sp. Atk, Sp. Def, accuracy and evasiveness, so a
+            // String Shot still costs the holder movement.
+            if (change < 0 && mistBlocksStatDrop(target, source)) {
+                messages.push(`${target.speciesName} is protected by Mist!`);
+                continue;
+            }
+
             const pmdChange = change * BALANCE.pmdStagesPerMainlineStage;
             const oldStage = target.stats.statStages[stageKey];
             const newStage = Math.max(0, Math.min(20, oldStage + pmdChange));
@@ -1257,6 +1629,10 @@ export class CombatResolver {
                 );
             }
         }
+        // One rising arrow per stage that actually moved (doc 30 §3.1) — the
+        // clamped "won't go higher!" cases are in `messages`, not in `applied`,
+        // so they say so without drawing anything.
+        if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
         return applied;
     }
 
@@ -1296,6 +1672,12 @@ export class CombatResolver {
         if (!stored || !target) {
             context.addMessage('...but it failed!');
             return base;
+        }
+        // Counter bypasses resolveSingleTarget entirely, so Protect has to be
+        // asked here too — payback is still damage from a move.
+        if (isMoveProof(target)) {
+            context.addMessage(`${target.speciesName} protected itself!`);
+            return { ...base, targetId: target.id };
         }
         const immuneType = isPhysical ? 'Ghost' : 'Dark';
         if (target.stats.types.includes(immuneType)) {

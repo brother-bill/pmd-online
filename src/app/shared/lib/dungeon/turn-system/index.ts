@@ -14,7 +14,23 @@ export type {
     DamageTrace,
 } from './entity-types';
 export { REPLICATED_ENEMY_ID_PREFIXES, isReplicatedEnemyId } from './entity-types';
-export { StatusEngine, STATUS_META, hasStatus, hasAnyStatus, mapDexStatus } from './status-engine';
+export {
+    StatusEngine,
+    STATUS_META,
+    hasStatus,
+    hasAnyStatus,
+    hasAfflictingStatus,
+    isMoveProof,
+    screenScalarFor,
+    mistBlocksStatDrop,
+    statusData,
+    tauntBlocksMove,
+    encoredMove,
+    mapDexStatus,
+} from './status-engine';
+export type { StatusTickEnv } from './status-engine';
+export { genderOf, isOppositeGender } from './gender';
+export { DecoyEntity } from './decoy-entity';
 export {
     abilityBlocksStatus,
     abilityAbsorbs,
@@ -41,6 +57,7 @@ export type {
     WeatherType,
     WeatherState,
     DungeonEndReason,
+    MinimapStair,
 } from './dungeon-turn.store';
 export { TurnEngine } from './turn-engine';
 export { CombatResolver } from './combat-resolver';
@@ -54,6 +71,12 @@ export {
     getBossMoveset,
     addCombatBonus,
 } from './entity-stats-factory';
+export {
+    DAMAGING_WEATHER,
+    isDamagingWeather,
+    weatherChipImmune,
+    weatherSightRange,
+} from './weather-rules';
 export { canEnterTile, traversalFor, traversalOf, burnsOnTile } from './terrain-traversal';
 export type { SecondaryTerrainKind, TerrainTraversal } from './terrain-traversal';
 export { TileInteractionHandler, TrapType, TRAP_POOL } from './tile-interaction-handler';

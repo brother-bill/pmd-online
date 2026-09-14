@@ -62,7 +62,17 @@ import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/p
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
+import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
+import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
+import { HubGalleryStage } from './hub-gallery-stage';
+import {
+    animatedPropHandle,
+    ensureAnimatedProp,
+    playAnimatedProp,
+} from '../../../shared/lib/dungeon/sheets/animated-prop';
+import { AMBIENT_DEPTH, HUB_AMBIENT_PROPS } from './hub-ambient-props';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
@@ -155,6 +165,7 @@ import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
+import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 
 /**
  * Slow path to the Marowak Dojo (doc 19 §3.1 row 5): Silver rank, for a
@@ -260,6 +271,11 @@ export class HubWorldScene extends BaseScene {
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
+    private readonly beamRenderer = inject(BeamRenderer);
+    private readonly gallery = inject(AssetGalleryService);
+
+    /** The F3 gallery's preview stage while this visit is live (doc 30 §4). */
+    private galleryStage: HubGalleryStage | null = null;
     private readonly musicService = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
     private readonly guildRegistry = inject(RegistryService);
@@ -625,13 +641,22 @@ export class HubWorldScene extends BaseScene {
             this.dialogService.hasOpenDialogs() ||
             this.hubMenu.open() ||
             this.chat.inputCaptured() ||
-            this.fishing.active();
+            this.fishing.active() ||
+            // The asset gallery has a filter box: a typed 'd' must not also
+            // walk the leader out from under the preview stage (doc 30 §4).
+            this.gallery.open();
 
         // Hub Tab menu hooks (doc 08): the Angular overlay owns the menu;
         // move picks flourish here and replicate to the party as an emote
         this.hubMenu.canOpen = () => !this.cutsceneActive && !this.dialogBusy;
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
+        this.installVfxChannels();
+        // Ambient props (doc 30 §3.2, A6). Deliberately NOT awaited, like the
+        // daily visitor: the square is scenery-complete without them and each
+        // one is a separate atlas fetch, so holding the fade-in on them would
+        // trade a visible delay for a flower.
+        void this.createAmbientProps();
         this.hubMenu.onUseMove = moveName => {
             const sprite = this.player?.sprite;
             if (sprite) {
@@ -665,7 +690,9 @@ export class HubWorldScene extends BaseScene {
                 // short grace after blur so the SAME keypress can't fall
                 // through here and open audio settings (doc 23 §4)
                 this.chat.inputCaptured() ||
-                this.chat.panelOpen()
+                this.chat.panelOpen() ||
+                // ESC is closing the asset gallery (doc 30 §4)
+                this.gallery.open()
             ) {
                 return;
             }
@@ -690,9 +717,7 @@ export class HubWorldScene extends BaseScene {
 
         // Chat bubbles (doc 23 §2): one per speaker, above where the ghost
         // name label sits, glued on postupdate like the interact prompt.
-        const reducedMotion =
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reducedMotion = prefersReducedMotion();
         this.chatBubbles = new ChatBubbleManager(this, text =>
             createSpeechBubble(this, text, {
                 // Hub text rule (addHubText): size 8 → HUB_ZOOM × 8/16 integer
@@ -1472,6 +1497,48 @@ export class HubWorldScene extends BaseScene {
     }
 
     /**
+     * Subscribe the square to the app's two VFX channels, and stand up the
+     * asset gallery's preview stage (design doc 30 §4, ticket A4).
+     *
+     * The hub had neither subscription: its only effect path was
+     * `playMoveVfx`, which calls the particle loader directly, so nothing
+     * emitted from outside the scene could paint here. That is fine for the
+     * flourish and wrong for everything else — the gallery plays through
+     * these events precisely so a preview exercises the same code a move
+     * does, and A5's `Column_*` on dungeon entry/exit will arrive on the
+     * beam channel too.
+     *
+     * Both handlers anchor on the leader when the payload names no position,
+     * which is the hub's equivalent of the dungeon's player anchor.
+     */
+    private installVfxChannels(): void {
+        this.onBus(AppEvents.PLAY_PARTICLE, data => {
+            const sprite = this.player?.sprite;
+            if (!sprite) return;
+            const center = sprite.getCenter();
+            void playParticleEvent(this, this.particleLoader, data, {
+                x: center.x,
+                y: center.y,
+            });
+        });
+        this.onBus(AppEvents.PLAY_BEAM, data => {
+            void this.beamRenderer.play(this, data.from, data.to, data.key, {
+                fps: data.fps,
+                holdMs: data.holdMs,
+            });
+        });
+
+        this.galleryStage = new HubGalleryStage(this, {
+            particles: this.particleLoader,
+            sheets: this.sheetLoader,
+            pokemon: this.pokemonLoader,
+            assets: this.assetService,
+            leader: () => this.player?.sprite,
+        });
+        this.gallery.registerStage(this.galleryStage);
+    }
+
+    /**
      * Combat-free move VFX (doc 08 flourish): the move's particle layers +
      * use-SFX at a square position, shaped by animationType the same way the
      * dungeon's emitParticleForCombat shapes real combat.
@@ -1694,6 +1761,7 @@ export class HubWorldScene extends BaseScene {
             inventory: state.inventory,
             party: state.party,
             turnCount: state.turnCount,
+            turnsOnFloor: state.turnsOnFloor,
             pitParty: state.pitParty,
             lootedTiles: state.lootedTiles,
         });
@@ -1745,6 +1813,7 @@ export class HubWorldScene extends BaseScene {
             inventory: state.inventory,
             party: state.party,
             turnCount: state.turnCount,
+            turnsOnFloor: state.turnsOnFloor,
             lootedTiles: state.lootedTiles,
         });
         if (this.session.isActive()) {
@@ -1901,6 +1970,18 @@ export class HubWorldScene extends BaseScene {
         this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
             void this.transitionTo(Scenes.Plot, PlotScene, { from: 'hub' });
         });
+    }
+
+    /**
+     * Take the west road without walking it (`__pmdTestApi.openPlot`, doc 11).
+     *
+     * The plot is the one scene an e2e cannot otherwise reach: getting there
+     * means pressing left against an exit zone for as long as the fade takes,
+     * on a canvas, at whatever frame rate the runner manages. This is the
+     * same transition the exit fires — `openHubStation`'s sibling.
+     */
+    openDebugPlot(): void {
+        void this.transitionTo(Scenes.Plot, PlotScene, { from: 'hub' });
     }
 
     /** Persian's grant just played — the road opens without a scene reload. */
@@ -2095,6 +2176,39 @@ export class HubWorldScene extends BaseScene {
      * doc 21 §6's third fallback — content that is genuinely optional does
      * not happen, silently.
      */
+    /**
+     * The square's animated scenery (doc 30 §3.2, A6): flower beds around the
+     * stations, the pond's shimmer, the gate's updraft, the assembly post.
+     *
+     * Each sheet is one atlas, fetched once per session and mounted wherever
+     * the table asks for it. Every failure is silent by design — a prop that
+     * does not load is a square with one less flower in it.
+     *
+     * The phase is the prop's INDEX in the table, so two beds of the same
+     * flower are visibly out of step and every player sees the same square.
+     * Under the reduced-motion opt-out every one of them holds frame 0.
+     */
+    private async createAmbientProps(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const reducedMotion = prefersReducedMotion();
+
+        for (const [index, prop] of HUB_AMBIENT_PROPS.entries()) {
+            const ok = await ensureAnimatedProp(this, this.sheetLoader, prop.sheet);
+            // The scene instance is reused across transitions: a load that
+            // lands after the player has walked into a dungeon must not add
+            // a sprite to the square they already left.
+            if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+            if (!ok) continue;
+            const handle = animatedPropHandle(this, this.sheetLoader, prop.sheet);
+            if (!handle) continue;
+            const sprite = this.add
+                .sprite(prop.x, prop.y, handle.texture, handle.stillFrame)
+                .setDepth(prop.depth ?? AMBIENT_DEPTH)
+                .setAlpha(prop.alpha ?? 1);
+            playAnimatedProp(sprite, handle, { phase: index, reducedMotion });
+        }
+    }
+
     private async createDailyVisitor(): Promise<void> {
         const visitId = this.hubVisitId;
         // The scene instance is reused across transitions, so last visit's
@@ -2420,6 +2534,8 @@ export class HubWorldScene extends BaseScene {
         // cutsceneActive: Space/Enter advance dialogue, not stations
         if (!this.nearestStation || this.dialogBusy || this.cutsceneActive) return;
         if (this.dialogService.hasOpenDialogs() || this.hubMenu.open()) return;
+        // Typing 'e'/space into the gallery's filter box, same as the chat field
+        if (this.gallery.open()) return;
         // Space/E belong to the minigame while a line is in the water
         if (this.fishing.active()) return;
         // Typing 'e'/space into the chat field must not open a station
@@ -3089,6 +3205,11 @@ export class HubWorldScene extends BaseScene {
         this.session.onEmote = undefined;
         this.hubMenu.canOpen = undefined;
         this.hubMenu.onUseMove = undefined;
+        if (this.galleryStage) {
+            this.galleryStage.clear();
+            this.gallery.unregisterStage(this.galleryStage);
+            this.galleryStage = null;
+        }
         this.stationNpcSprites.clear();
         this.destroyHubGhosts();
         this.player?.destroy();
@@ -3104,7 +3225,8 @@ export class HubWorldScene extends BaseScene {
             this.dialogService.hasOpenDialogs() ||
             this.hubMenu.open() ||
             // Enter in the chat input SENDS — it must never open the gate
-            this.chat.inputCaptured()
+            this.chat.inputCaptured() ||
+            this.gallery.open()
         ) {
             return;
         }

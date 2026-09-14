@@ -20,9 +20,13 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    scroll without owning it elsewhere. A new dialog that adds an
  *    `overflow-y: auto` region without `scroll="child"` (the exact recipe
  *    for double scrollbars) fails here.
- * 3. A dialog whose list is an `appPmdCursorList` (docs/design/29-retro-lists.md)
- *    replaces scrolling rather than owning it: it must declare
- *    `scroll="none"` and must not keep a scroller of its own.
+ * 3. A dialog that WINDOWS its rows (docs/design/29-retro-lists.md) replaces
+ *    scrolling rather than owning it: it must declare `scroll="none"` and
+ *    must not keep a scroller of its own. Two directives window rows — the
+ *    cursor list for one-control rows and the Aria-grid window for rows with
+ *    several (doc 29 §7a) — and this branch has to know both names, or the
+ *    register's `[scroll]=` binding falls into the "no scroller ⇒ must not
+ *    declare" branch below and fails for exactly the wrong reason.
  */
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
@@ -50,8 +54,8 @@ const VERTICAL_SCROLLER = /overflow(?:-y)?\s*:\s*auto/;
 const DECLARES_CHILD_SCROLL = /(?:\sscroll="child"|\[scroll\]=)/;
 /** The frame is told nobody scrolls (static or bound form). */
 const DECLARES_NO_SCROLL = /(?:\sscroll="none"|\[scroll\]=)/;
-/** The dialog windows its rows with a cursor list instead of scrolling. */
-const USES_CURSOR_LIST = /appPmdCursorList/;
+/** The dialog windows its rows instead of scrolling them — either pattern. */
+const WINDOWS_ITS_ROWS = /appPmdCursorList|appPmdGridWindow/;
 
 describe('dialog scroll ownership', () => {
     describe('frame enforcement', () => {
@@ -149,12 +153,12 @@ describe('dialog scroll ownership', () => {
             const hasOwnScroller = VERTICAL_SCROLLER.test(source);
             const declaresChild = DECLARES_CHILD_SCROLL.test(source);
 
-            // Checked FIRST: a cursor-list dialog has no scroller, and the
+            // Checked FIRST: a windowed dialog has no scroller, and the
             // "no scroller ⇒ must not declare" branch below would otherwise
             // fire on its `[scroll]=` binding (DECLARES_CHILD_SCROLL matches
             // the bound form too, since the bound value isn't readable here).
-            if (USES_CURSOR_LIST.test(source)) {
-                it(`${name}: a cursor list replaces scrolling, so nothing in the dialog may scroll`, () => {
+            if (WINDOWS_ITS_ROWS.test(source)) {
+                it(`${name}: a windowed list replaces scrolling, so nothing in the dialog may scroll`, () => {
                     expect(hasOwnScroller).toBe(false);
                     expect(DECLARES_NO_SCROLL.test(source)).toBe(true);
                 });

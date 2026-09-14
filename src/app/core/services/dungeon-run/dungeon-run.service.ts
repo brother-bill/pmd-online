@@ -41,10 +41,13 @@ import {
 export interface RunResume {
     floor: number;
     belly: number;
-    inventory: { itemKey: string; count: number }[];
+    /** One entry per bag STACK, sticky flag included (doc 30 §1.4). */
+    inventory: { itemKey: string; count: number; sticky?: boolean }[];
     /** Party vitals at the quicksave (doc 09 §1 runState). */
     party?: { rosterId: string; hp: number; maxHp: number; pp: number[] }[];
     turnCount?: number;
+    /** Turns already spent on the saved FLOOR (doc 30 §1.3 floor clock). */
+    turnsOnFloor?: number;
     /** Looted "x,y" tiles on the saved floor — no respawn on resume. */
     lootedTiles?: string[];
     /** Run-locked money found before the park. */

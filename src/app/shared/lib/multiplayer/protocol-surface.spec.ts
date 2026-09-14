@@ -40,6 +40,11 @@ const PROTOCOL_KINDS = [
     // no amount — the single fact the floor has to agree on is that the
     // brothers are hostile now, which the host orders for everyone.
     'kecleonTheft', 'shopTurnedHostile',
+    // Floor turn limit + wind (G6, doc 30 §1.3): one event, no intent. The
+    // counter is the shared floor clock and is already identical on every
+    // client, so nothing about the COUNT travels — only the host's verdict
+    // that the run ends now, ordered once so the party collapses together.
+    'windEjected',
 ].sort();
 
 describe('multiplayer surface (T3: presence only, no protocol growth)', () => {

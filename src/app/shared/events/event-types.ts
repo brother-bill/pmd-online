@@ -1,4 +1,5 @@
 import type { DungeonGenerationResult } from '../types/dungeon-generation';
+import type { ScreenShakePreset } from '../lib/dungeon/screen-shake';
 
 export const AppEvents = {
     DUNGEON_GENERATED: 'dungeon-generated',
@@ -32,6 +33,14 @@ export const AppEvents = {
      *  claim the tiles so they vanish for everyone. */
     FLOOR_ITEMS_CONSUMED: 'floor-items-consumed',
     FLOOR_ADVANCED: 'floor-advanced',
+    /** A floor is staged and fading in — the HUD's title card (doc 30 §1.7). */
+    FLOOR_CARD: 'floor-card',
+    /** Impact feedback: the HUD-free camera shake presets (doc 30 §1.7). */
+    SCREEN_SHAKE: 'screen-shake',
+    /** A hidden staircase came into view (doc 30 §1.3) — draw it. */
+    HIDDEN_STAIRS_REVEALED: 'hidden-stairs-revealed',
+    /** The player accepted the hidden staircase: detour to the secret room. */
+    HIDDEN_STAIRS_TAKEN: 'hidden-stairs-taken',
     RETURN_TO_HUB: 'return-to-hub',
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
@@ -55,6 +64,8 @@ export interface EventMap {
     [AppEvents.PLAY_ANIMATION]: { animationName: string; direction: string };
     [AppEvents.PLAY_PARTICLE]: {
         key: string;
+        /** Played when `key` resolves to no sheet (doc 30 §1.7). */
+        fallbackKey?: string;
         direction?:
             | 'down'
             | 'down-right'
@@ -165,6 +176,17 @@ export interface EventMap {
         tiles: { x: number; y: number; itemKey: string; count: number }[];
     };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
+    /** Arrival on a floor: the name and depth the card announces. */
+    [AppEvents.FLOOR_CARD]: { dungeonName: string; floor: number };
+    /**
+     * Shake (and optionally flash) the dungeon camera. An event rather than
+     * a direct `cameras.main.shake` call so that the turn system — which
+     * owns no camera and must stay Phaser-free — can ask for one, and so
+     * that the reduced-motion veto is applied in exactly one place.
+     */
+    [AppEvents.SCREEN_SHAKE]: { preset: ScreenShakePreset };
+    [AppEvents.HIDDEN_STAIRS_REVEALED]: { x: number; y: number };
+    [AppEvents.HIDDEN_STAIRS_TAKEN]: { floor: number };
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
     /** Rest: park the run (quicksave) and return home; resume from the board. */

@@ -4,7 +4,13 @@ import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config
 import { chance, gameplayRng, randInt } from '../rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent } from '../grid-util';
 import { areHostile, isEnemy } from './entity-queries';
-import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
+import type {
+    DungeonEntity,
+    EntityAction,
+    GridPosition,
+    StatusType,
+    TurnEngineContext,
+} from './entity-types';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { RangeResolver } from './range-resolver';
 import {
@@ -17,7 +23,15 @@ import {
     iqHouseAvoider,
     iqDedicatedTraveler,
 } from './iq-skills';
-import { WEATHER_SETTING_MOVES } from './move-support';
+import {
+    CURSE_MOVE,
+    DECOY_MOVE,
+    DEFENSIVE_STATUS_MOVES,
+    WEATHER_SETTING_MOVES,
+} from './move-support';
+import { hasAfflictingStatus, hasStatus, mapDexStatus } from './status-engine';
+import { isOppositeGender } from './gender';
+import { weatherSightRange } from './weather-rules';
 import { allyTacticRules, type AllyTacticRules } from './ally-tactics';
 
 /**
@@ -42,6 +56,170 @@ const ALL_DIRS: Direction8[] = [
     'left',
     'down-left',
 ];
+
+/** What the AI is looking at when it scores a status move. */
+interface StatusMoveSituation {
+    /** The foes being scored against. */
+    targets: DungeonEntity[];
+    /** Chebyshev distance to the nearest of them (Infinity if none). */
+    nearest: number;
+    /** The entity doing the scoring — the G4b rows are about it as much as them. */
+    user: DungeonEntity;
+    /** The board, for the rows that have to look at a tile (the decoy's). */
+    context?: TurnEngineContext;
+}
+
+function situationFor(
+    user: DungeonEntity,
+    targets: DungeonEntity[],
+    context?: TurnEngineContext,
+): StatusMoveSituation {
+    return {
+        user,
+        targets,
+        context,
+        nearest: targets.reduce(
+            (min, t) => Math.min(min, chebyshev(user.position, t.position)),
+            Infinity,
+        ),
+    };
+}
+
+/**
+ * The state a status move grants. `'decoy'` is the odd one out: Substitute
+ * stands a BODY up rather than putting anything in a `statuses` array, but it
+ * is the same kind of decision to the AI ("is spending this turn on setup
+ * worth it?"), so it gets a pseudo-state and a row in the table below rather
+ * than a branch of its own.
+ */
+type GrantedState = StatusType | 'decoy';
+
+/**
+ * What does casting this move actually put on the board? Defensive table
+ * first (the Protect family collapses five names onto one state), then the
+ * two moves the dex can't describe, then the dex's own volatile/status —
+ * which is how the G4b half (Leech Seed, Taunt, Encore, Attract) is known
+ * here without being named here.
+ */
+function grantedStateOf(moveName: string): GrantedState | null {
+    const defensive = DEFENSIVE_STATUS_MOVES[moveName];
+    if (defensive) return defensive;
+    if (moveName === DECOY_MOVE) return 'decoy';
+    if (moveName === CURSE_MOVE) return 'curse';
+    const dex = pmdGenerations.get(9).moves.get(moveName);
+    if (!dex) return null;
+    if (dex.volatileStatus) return mapDexStatus(String(dex.volatileStatus));
+    return dex.status ? mapDexStatus(dex.status) : null;
+}
+
+/**
+ * Situational weights for the states the engine models specifically (doc 30
+ * §1.1 — G4a's defensive half and G4b's utility half), as a share of the best
+ * damaging move's score: the same currency every other status move is scored
+ * in. A row that answers 0 is simply not a candidate this turn.
+ *
+ * This is the scoring table, not a special case. Everything a row needs is on
+ * the `situation`, so a new state is a new row and nothing else — and the
+ * afflictions that want no special reasoning (`undefined`) fall through to
+ * the generic "is the target already suffering something" heuristic.
+ */
+const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => number) | undefined> =
+    {
+        // ─── G4a: states the user puts on ITSELF ───
+        // A guard is a read on an incoming hit: worth a turn only with
+        // somebody actually next to you, near-worthless across the room.
+        protect: s =>
+            s.nearest <= 1 ? BALANCE.aiProtectScoreAdjacent : BALANCE.aiProtectScoreDistant,
+        // Screens are worth a turn only against a foe of the matching
+        // category — Reflect against a Machop, Light Screen against a Gastly.
+        reflect: s =>
+            hasMoveOfCategory(s.targets, 'Physical')
+                ? BALANCE.aiScreenScoreMatched
+                : BALANCE.aiScreenScoreUnmatched,
+        lightScreen: s =>
+            hasMoveOfCategory(s.targets, 'Special')
+                ? BALANCE.aiScreenScoreMatched
+                : BALANCE.aiScreenScoreUnmatched,
+        safeguard: () => BALANCE.aiDefensiveUtilityScore,
+        mist: () => BALANCE.aiDefensiveUtilityScore,
+        // A free body between you and the foe — worth most when the foe is
+        // already on top of you, still worth something while it closes.
+        decoy: s =>
+            s.nearest <= 1 ? BALANCE.aiDecoyScoreAdjacent : BALANCE.aiDecoyScoreDistant,
+
+        // ─── G4b: states laid on the FOE ───
+        // Each asks the same question: is there a target this actually costs
+        // something? Re-seeding the seeded, re-taunting the taunted, or
+        // charming somebody who can't be charmed are all wasted turns.
+        leechSeed: s => scoreIfAnyTargetLacks(s, 'leechSeed', BALANCE.aiLeechSeedScore),
+        curse: s =>
+            // Non-Ghost Curse is the self-cast stat trade, not a bleed — it
+            // is steady utility and costs no HP, so it scores like one.
+            !s.user.stats.types.includes('Ghost')
+                ? BALANCE.aiDefensiveUtilityScore
+                : scoreIfAnyTargetLacks(s, 'curse', BALANCE.aiCurseScore),
+        taunt: s =>
+            s.targets.some(t => !hasStatus(t, 'taunt') && carriesStatusMove(t))
+                ? BALANCE.aiTauntScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+        encore: s =>
+            s.targets.some(t => !hasStatus(t, 'encore') && !!t.stats.lastMoveUsed)
+                ? BALANCE.aiEncoreScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+        infatuation: s =>
+            s.targets.some(t => !hasStatus(t, 'infatuation') && isOppositeGender(s.user, t))
+                ? BALANCE.aiInfatuationScore
+                : BALANCE.aiLockScoreUnmatched,
+
+        // The plain afflictions are scored by the generic heuristic, not here.
+        sleep: undefined,
+        poison: undefined,
+        badPoison: undefined,
+        burn: undefined,
+        paralysis: undefined,
+        freeze: undefined,
+        confusion: undefined,
+        yawn: undefined,
+        cringe: undefined,
+        recharging: undefined,
+        petrified: undefined,
+        immobilized: undefined,
+    };
+
+/** `score` when at least one target doesn't already have `state` up, else 0. */
+function scoreIfAnyTargetLacks(
+    situation: StatusMoveSituation,
+    state: StatusType,
+    score: number,
+): number {
+    return situation.targets.some(t => !hasStatus(t, state)) ? score : 0;
+}
+
+/** Does this entity carry anything a Taunt would actually shut? */
+function carriesStatusMove(entity: DungeonEntity): boolean {
+    return (
+        entity.moves?.some(name => {
+            try {
+                return getPMDMove(name).category === 'Status';
+            } catch {
+                return false;
+            }
+        }) ?? false
+    );
+}
+
+/** Does any of these entities carry a move of the given damage category? */
+function hasMoveOfCategory(entities: DungeonEntity[], category: 'Physical' | 'Special'): boolean {
+    return entities.some(e =>
+        e.moves?.some(name => {
+            try {
+                return getPMDMove(name).category === category;
+            } catch {
+                return false;
+            }
+        }),
+    );
+}
 
 function directionFromOffset(dx: number, dy: number): Direction8 {
     if (dy < 0) {
@@ -77,9 +255,15 @@ export class EnemyAI {
      * retargeted at hostile entities).
      *
      * Priority order (matching PMD):
-     * 1. If a hostile is visible → try ranged attack → try melee → pursue
+     * 1. If a hostile is visible → try ranged attack → put a defensive state
+     *    up while the gap closes → try melee → pursue
      * 2. If a hostile was recently seen (memory) → move toward last position
      * 3. Allies: follow the leader; enemies: wander (corridor-aware)
+     *
+     * An ALLY's standing order (doc 30 §1.5) overlays gates on that ladder —
+     * whether it may engage at all, chase, flee, hold its tile or regroup —
+     * without changing a rung of it. Enemies carry no orders, so for them
+     * every gate below reads exactly as it did before tactics existed.
      */
     static decide(
         entity: DungeonEntity,
@@ -98,7 +282,14 @@ export class EnemyAI {
             ? (pos: GridPosition) => isWalkable(pos) && !avoid(pos)
             : isWalkable;
         const inRoom = this.isInRoom(entity.position, isWalkable);
-        const sightRange = inRoom ? BALANCE.roomSight : BALANCE.corridorSight;
+        // Fog halves what the MOBS can see (doc 17) — an ally keeps its full
+        // range, so a foggy floor is one the player can sneak through rather
+        // than one where their own party goes blind too.
+        const sightRange = weatherSightRange(
+            inRoom ? BALANCE.roomSight : BALANCE.corridorSight,
+            context.getWeather?.(),
+            isEnemy(entity),
+        );
 
         // Standing orders (doc 30 §1.5). Enemies carry none, so `orders` is
         // null for them and every gate below reads exactly as it did before
@@ -200,7 +391,22 @@ export class EnemyAI {
                     return rangedAttack;
                 }
 
-                // 2. Try melee attack (adjacent)
+                // 2. A foe is visible but nothing reaches it yet — this is
+                // the turn PMD spends putting a screen (or a decoy) up.
+                //
+                // Not when a LEASHED order has already declined this foe
+                // (doc 30 §1.5): that ally is walking back to the leader, and
+                // buying a turn of Reflect against something it has decided
+                // not to fight is the drift the leash exists to stop. An ally
+                // that declined because it holds its ground instead ("Wait
+                // there", "Group safety") is a different answer — it IS going
+                // to fight whatever arrives, so it buffs like anyone else.
+                if (dist > 1 && !this.chaseDeclinedByLeash(player.position, orders, leader)) {
+                    const guard = this.trySetupState(entity, [player], context);
+                    if (guard) return guard;
+                }
+
+                // 3. Try melee attack (adjacent)
                 if (dist === 1) {
                     const dx = player.position.x - entity.position.x;
                     const dy = player.position.y - entity.position.y;
@@ -255,10 +461,10 @@ export class EnemyAI {
                 }
             }
 
-            // 3. Pursue — move toward player with diagonal preference.
+            // 4. Pursue — move toward player with diagonal preference.
             // Orders decide whether the gap may be closed at all, and how far
             // from the leader the chase is allowed to wander.
-            if (orders && !this.mayChase(entity, player.position, orders, leader)) {
+            if (orders && !this.mayChase(player.position, orders, leader)) {
                 return this.holdStation(
                     entity,
                     context,
@@ -275,7 +481,7 @@ export class EnemyAI {
         this.updateMemory(entity, undefined, false);
         const mem = this.getMemoryTarget(entity);
 
-        if (mem && (!orders || this.mayChase(entity, mem, orders, leader))) {
+        if (mem && (!orders || this.mayChase(mem, orders, leader))) {
             // Move toward last known position
             const atTarget = entity.position.x === mem.x && entity.position.y === mem.y;
             if (atTarget) {
@@ -303,28 +509,45 @@ export class EnemyAI {
     }
 
     /**
+     * Did the LEASH (and only the leash) turn this chase down?
+     *
+     * The one place the leash arithmetic lives, and the thing that tells the
+     * two "no" answers apart. An ally that would have chased but is held near
+     * the leader has written this foe off and is heading back; one whose
+     * order forbids chasing at all is standing its ground and will fight
+     * whatever arrives. Only the first skips the setup-state turn.
+     *
+     * Measured from the TARGET, not from the next step: a chase that ends
+     * outside the leash is refused up front rather than one tile at a time,
+     * which is what stops the ally oscillating at the boundary. Leaderless
+     * (an escort, or a leader the context can't resolve) means no leash to
+     * measure. Enemies pass `orders: null` and always answer false.
+     */
+    private static chaseDeclinedByLeash(
+        target: GridPosition,
+        orders: AllyTacticRules | null,
+        leader: DungeonEntity | undefined,
+    ): boolean {
+        if (!orders || !orders.roam || !orders.pursue || !orders.leash || !leader) return false;
+        return chebyshev(target, leader.position) > BALANCE.allyLeashRange;
+    }
+
+    /**
      * May this ally spend the turn closing on `target`?
      *
      * Two gates, in the order the orders table declares them: `pursue` is the
      * outright ban ("Avoid the front", "Wait there", "Group safety" — those
-     * fight what comes to them), and `leash` bounds a permitted chase to
-     * `BALANCE.allyLeashRange` of the leader so "Let's go together" stays
-     * *together* instead of drifting off down a corridor after a Zubat.
-     * Leaderless (an escort, or a leader the context can't resolve) means no
-     * leash to measure — the chase is allowed.
+     * fight what comes to them), and the leash bounds a permitted chase near
+     * the leader so "Let's go together" stays *together* instead of drifting
+     * off down a corridor after a Zubat.
      */
     private static mayChase(
-        entity: DungeonEntity,
         target: GridPosition,
         orders: AllyTacticRules,
         leader: DungeonEntity | undefined,
     ): boolean {
         if (!orders.roam || !orders.pursue) return false;
-        if (!orders.leash || !leader) return true;
-        // Measured from the TARGET, not from the next step: a chase that ends
-        // outside the leash is refused up front rather than one tile at a
-        // time, which is what stops the ally oscillating at the boundary.
-        return chebyshev(target, leader.position) <= BALANCE.allyLeashRange;
+        return !this.chaseDeclinedByLeash(target, orders, leader);
     }
 
     /**
@@ -452,11 +675,22 @@ export class EnemyAI {
         let best: DungeonEntity | undefined;
         let bestDist = Infinity;
         let bestScore = -Infinity;
+        /**
+         * Decoy aggro override (doc 30 §1.1, G4b): a bait body outranks
+         * every real target in sight, which is the entire point of putting
+         * one up. It wins over the nearest-target prune AND over the
+         * Efficiency Expert / Exp. Go-Getter IQ priorities — a decoy is not
+         * "a slightly better target", it is the one you go for.
+         */
+        let decoy: DungeonEntity | undefined;
+        let decoyDist = Infinity;
         for (let dx = -sightRange; dx <= sightRange; dx++) {
             for (let dy = -sightRange; dy <= sightRange; dy++) {
                 const dist = Math.max(Math.abs(dx), Math.abs(dy));
                 if (dist > sightRange) continue;
-                if (!priority && dist >= bestDist) continue; // nearest fast-path prune
+                // The prune can't skip a tile that might hold a decoy, so it
+                // only applies once one has been found (or never will be).
+                if (!priority && dist >= bestDist && dist >= decoyDist) continue;
                 const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
                 const target = context.getEntityAt(pos);
                 if (
@@ -465,6 +699,13 @@ export class EnemyAI {
                     !areHostile(entity, target) ||
                     !DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
                 ) {
+                    continue;
+                }
+                if (target.isDecoy) {
+                    if (dist < decoyDist) {
+                        decoy = target;
+                        decoyDist = dist;
+                    }
                     continue;
                 }
                 if (priority) {
@@ -481,7 +722,7 @@ export class EnemyAI {
                 }
             }
         }
-        return best;
+        return decoy ?? best;
     }
 
     // ─── Attacking ───
@@ -522,6 +763,63 @@ export class EnemyAI {
         );
         entity.direction = origDir;
         return hitsOwnSide;
+    }
+
+    /**
+     * Spend the turn on SETUP — one of the G4a defensive states, or G4b's
+     * decoy — or don't.
+     *
+     * This is the one place Protect's "near-worthless across the room" weight
+     * is actually consulted — the melee picker only ever scores it with
+     * somebody already adjacent — so the table's two branches are both live.
+     * The share a row returns IS the odds of spending the turn: a screen is
+     * worth ~0.6 of a full attacking turn against the matching category, a
+     * distant Protect is worth ~0.05 of one, and 0 never rolls at all.
+     *
+     * Gated on "carries one of these and doesn't already have it up", so an
+     * enemy without them draws NO RNG here and every existing replay — the
+     * combat golden included — steps through the identical stream.
+     */
+    private static trySetupState(
+        entity: DungeonEntity,
+        targets: DungeonEntity[],
+        context: TurnEngineContext,
+    ): EntityAction | null {
+        const situation = situationFor(entity, targets, context);
+        for (const moveName of entity.moves) {
+            // Only the SELF-cast setup family belongs here: the foe-facing
+            // G4b states (Leech Seed, Taunt…) need a target in range and are
+            // picked by pickBestMove, which knows where the foe is standing.
+            const state = DEFENSIVE_STATUS_MOVES[moveName] ?? (moveName === DECOY_MOVE ? 'decoy' : null);
+            if (!state || this.setupAlreadyUp(entity, state, context)) continue;
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+            const share = STATUS_MOVE_SCORING[state]?.(situation) ?? 0;
+            if (share > 0 && chance(share)) {
+                return { type: 'attack', direction: entity.direction, moveName };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Is this setup already standing? For a status it is the `statuses`
+     * array; for the decoy it is a body of the user's own side on one of the
+     * 8 neighbouring tiles. One decoy at a time — a Pokémon that could ring
+     * itself in bait would never be reachable.
+     */
+    private static setupAlreadyUp(
+        entity: DungeonEntity,
+        state: GrantedState,
+        context: TurnEngineContext,
+    ): boolean {
+        if (state !== 'decoy') return hasStatus(entity, state);
+        const entityIsTeam = entity.isPlayer || entity.isAlly;
+        return getAdjacentPositions(entity.position).some(({ pos }) => {
+            const occupant = context.getEntityAt(pos);
+            return (
+                !!occupant?.isDecoy && (occupant.isPlayer || occupant.isAlly) === entityIsTeam
+            );
+        });
     }
 
     private static tryRangedAttack(
@@ -664,8 +962,23 @@ export class EnemyAI {
                 // A weather-setter is wasted while its weather is already up
                 const setsWeather = WEATHER_SETTING_MOVES[moveName];
                 if (setsWeather && context?.getWeather?.() === setsWeather) continue;
-                // Scored after damaging moves — needs the best damage score
-                if (move.range !== 'self') statusMoves.push(moveName);
+                // A self-cast setup already standing is never worth
+                // recasting — StatusEngine.apply would just refuse the
+                // duplicate, and a second decoy is refused outright.
+                const selfState =
+                    DEFENSIVE_STATUS_MOVES[moveName] ?? (moveName === DECOY_MOVE ? 'decoy' : null);
+                if (selfState && context && this.setupAlreadyUp(entity, selfState, context)) {
+                    continue;
+                }
+                // Self-range status moves used to be dropped here, which is
+                // what kept Protect and the screens out of the AI's hands
+                // even once they worked: they are cast ON the user, so 'self'
+                // is exactly the range they have. The escape hatch is the
+                // explicit list — a blanket "let self-range through" would
+                // hand the AI Rest, whose dex data reads as "sleep yourself".
+                if (move.range !== 'self' || selfState || moveName === CURSE_MOVE) {
+                    statusMoves.push(moveName);
+                }
                 continue;
             }
             if (
@@ -710,11 +1023,25 @@ export class EnemyAI {
 
         const bestDamageScore = candidates.reduce((max, c) => Math.max(max, c.score), 0);
 
-        // Status moves are only worth using on un-statused targets
-        const anyTargetUnstatused = targets.some(t => (t.statuses?.length ?? 0) === 0);
-        if (bestDamageScore > 0 && anyTargetUnstatused) {
+        // Status moves are scored as a share of the best damaging move.
+        // A move the engine models specifically reads its own situation
+        // through STATUS_MOVE_SCORING; everything else falls back to the
+        // launch heuristic, which is only worth using on a target that isn't
+        // already suffering something (`hasAfflictingStatus`, not
+        // `statuses.length` — a foe behind a Reflect is still a fair target
+        // for a Thunder Wave).
+        if (bestDamageScore > 0 && statusMoves.length > 0) {
+            const situation = situationFor(entity, targets, context);
+            const anyTargetUnafflicted = targets.some(t => !hasAfflictingStatus(t));
             for (const name of statusMoves) {
-                candidates.push({ name, score: bestDamageScore * 0.5 });
+                const state = grantedStateOf(name);
+                const scorer = state ? STATUS_MOVE_SCORING[state] : undefined;
+                const share = scorer
+                    ? scorer(situation)
+                    : anyTargetUnafflicted
+                      ? BALANCE.aiStatusMoveScore
+                      : 0;
+                if (share > 0) candidates.push({ name, score: bestDamageScore * share });
             }
         }
 

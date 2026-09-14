@@ -16,6 +16,8 @@ import { StoryStateService } from '../../../../core/services/story/story-state.s
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { getDungeonByIndex } from '../../../config/dungeon-registry';
 import { DebugAssetMapComponent } from './debug-asset-map.component';
+import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
+import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 
 /**
  * F3 debug menu (user request): one-click resets for story progression,
@@ -28,7 +30,7 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
 @Component({
     selector: 'app-debug-menu',
     standalone: true,
-    imports: [DebugAssetMapComponent],
+    imports: [DebugAssetMapComponent, DebugAssetGalleryComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (open()) {
@@ -71,8 +73,13 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
                 </button>
 
                 <div class="debug-section">Assets</div>
-                <button class="debug-btn" (click)="assetMapOpen.set(!assetMapOpen())">
+                <button class="debug-btn" (click)="toggleAssetMap()">
                     {{ assetMapOpen() ? 'Close asset map' : 'Asset map (items / music / …)' }}
+                </button>
+                <!-- The map's moving half (doc 30 §4): every sheet PLAYED in
+                     the hub at game scale, which a table of <img> cannot do. -->
+                <button class="debug-btn" (click)="toggleGallery()">
+                    {{ gallery.open() ? 'Close asset gallery' : 'Asset gallery (play any sheet)' }}
                 </button>
 
                 <div class="debug-section">Session</div>
@@ -90,6 +97,15 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
             @if (assetMapOpen()) {
                 <app-debug-asset-map (closed)="assetMapOpen.set(false)" />
             }
+        }
+        <!-- OUTSIDE the F3 block on purpose. The gallery gates the square's
+             own input while it is up (the walker must not run off while the
+             owner types in the filter box), so it has to be closed by its own
+             Close button — tucking it inside @if (open()) would let F3 hide
+             it with the gate still on. It is also the one panel worth keeping
+             open with the menu dismissed. -->
+        @if (enabled && gallery.open()) {
+            <app-debug-asset-gallery />
         }
     `,
     styles: [
@@ -216,9 +232,10 @@ export class DebugMenuComponent {
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
     private readonly db = inject(DatabaseService);
+    protected readonly gallery = inject(AssetGalleryService);
 
     /** Same opt-in gate as __pmdTestApi / the floor-skip hotkeys. */
-    private readonly enabled =
+    protected readonly enabled =
         isDevMode() || new URLSearchParams(window.location.search).has('debug');
 
     protected readonly open = signal(false);
@@ -228,6 +245,23 @@ export class DebugMenuComponent {
 
     /** The staging base in force (doc 30 §3.4), or null for the real CDN. */
     protected readonly assetOverride = signal(this.assets.getBaseOverride());
+
+    /**
+     * The two asset panels share the column to the right of this menu, so
+     * only one of them is up at a time — two overlapping fixed panels is
+     * the bug, not a layout to solve.
+     */
+    protected toggleAssetMap(): void {
+        const next = !this.assetMapOpen();
+        this.assetMapOpen.set(next);
+        if (next) this.gallery.setOpen(false);
+    }
+
+    protected toggleGallery(): void {
+        const next = !this.gallery.open();
+        this.gallery.setOpen(next);
+        if (next) this.assetMapOpen.set(false);
+    }
 
     /**
      * Drop the override and reload. The base is read once at boot, so

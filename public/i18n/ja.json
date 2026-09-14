@@ -888,7 +888,8 @@
             },
             "row": {
                 "sealed": "{{origin}} · sealed {{date}}",
-                "unsealed": "{{origin}} · joined {{date}}"
+                "unsealed": "{{origin}} · joined {{date}}",
+                "no_action": "No party change for the leader"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -961,6 +962,17 @@
                 "claim_aria": "Claim the shiny {{species}} waiting at the register",
                 "claimed": "✨ {{species}} was sent to Kangaskhan Storage.",
                 "no_room": "Your roster is still full — {{species}} will keep waiting."
+            },
+            "list_label": "Roster rows. Up and down move between Pokémon, left and right between that row's controls.",
+            "panel": {
+                "back": "Back to the list"
+            },
+            "details": {
+                "title": "{{species}} — details"
+            },
+            "give": {
+                "title": "Give a held item to {{species}}",
+                "empty": "No held items in the bag."
             }
         },
         "yard": {
@@ -1350,7 +1362,17 @@
                 "bell": "Bell",
                 "lantern_paper": "Paper Lantern",
                 "lantern_stone": "Stone Lantern",
-                "bidoof_plaque": "Bidoof Plaque"
+                "bidoof_plaque": "Bidoof Plaque",
+                "flowers_town_1": "きいろいはな",
+                "flowers_town_2": "あかいはな",
+                "flowers_town_3": "はなばたけ",
+                "flowers_town_4": "わかばのしげみ",
+                "flowers_town_5": "つぼみのしげみ",
+                "flowers_tropical_1": "ゆうやけのはな",
+                "flowers_tropical_2": "トロピカルフラワー",
+                "flowers_tropical_3": "うみべのはな",
+                "flowers_tropical_4": "しまのにわ",
+                "flowers_tropical_5": "サンゴのはな"
             },
             "editor": {
                 "title": "Home Editor",
@@ -1829,7 +1851,11 @@
                 "scaleValueDefault": "{{pct}}% (default)",
                 "scaleAnnounce": "UI size {{pct}} percent",
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
-                "scaleReset": "Reset to default"
+                "scaleReset": "Reset to default",
+                "motionLabel": "画面の動きをおさえる",
+                "motionHint": "画面のゆれとフラッシュを止めます。はじめはシステムの設定にしたがい、ここで変えると記憶されます。",
+                "motionOn": "オン",
+                "motionOff": "オフ"
             }
         },
         "cast": {
@@ -2066,6 +2092,13 @@
                 "leave": "Leave the {{item}} behind"
             }
         },
+        "bag": {
+            "sticky": {
+                "marker": "くっついた",
+                "blocked": "{{item}}がバッグにくっついている！ はがれない。",
+                "cantDeposit": "ガルーラ：「それはバッグにくっついてるよ！ クリーンだまを さがしておいで。」"
+            }
+        },
         "shop": {
             "checkout": {
                 "title": "カクレオンの みせ",
@@ -2081,6 +2114,19 @@
                 "offer": "カクレオンが {{item}} を ひっくりかえして みる。「{{price}}ポケで かいとろう。」",
                 "accept": "うる",
                 "decline": "やめる"
+            }
+        },
+        "dungeon": {
+            "floorCard": {
+                "floor": "地下{{floor}}階",
+                "announce": "{{dungeon}} 地下{{floor}}階"
+            },
+            "wind": {
+                "stirring": "なにかが　うごめいている…",
+                "approaching": "なにかが　ちかづいてくる…",
+                "windy": "かぜが　つよくなってきた…",
+                "blew-out": "かぜに　ダンジョンの　そとへ　ふきとばされた！",
+                "banner-label": "フロアの　けいこく"
             }
         }
     },

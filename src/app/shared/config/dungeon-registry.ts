@@ -66,7 +66,14 @@ export interface BossDef {
 }
 
 /** Floor weather candidates (doc 02 §2). Matches the store's WeatherType. */
-export type DungeonWeather = 'sunny' | 'rain' | 'sandstorm' | 'hail' | 'fog';
+export type DungeonWeather =
+    | 'sunny'
+    | 'rain'
+    | 'sandstorm'
+    | 'hail'
+    | 'snow'
+    | 'cloudy'
+    | 'fog';
 
 export interface DungeonDef {
     /** kebab-case slug, stable id for saves/missions. */
@@ -209,12 +216,14 @@ export function rankBand(index: number): string {
 const THEME_WEATHER: Partial<Record<ThemeTag, DungeonWeather[]>> = {
     desert: ['sandstorm', 'sunny'],
     fire: ['sunny'],
-    ice: ['hail'],
+    // Snow joined the union with doc 17: it chips like hail (Ice immune),
+    // and an icy dungeon is the one place both belong.
+    ice: ['hail', 'snow'],
     water: ['rain', 'fog'],
-    sky: ['rain', 'sunny'],
-    spooky: ['fog'],
+    sky: ['rain', 'sunny', 'cloudy'],
+    spooky: ['fog', 'cloudy'],
     jungle: ['rain'],
-    mountain: ['fog'],
+    mountain: ['fog', 'cloudy'],
     space: ['fog'],
 };
 

@@ -533,6 +533,14 @@ export class FloorHost {
         return events;
     }
 
+    /**
+     * The host's floor clock ran out (doc 30 §1.3) — the whole party is
+     * blown out of the dungeon together.
+     */
+    windEject(): FloorEvent {
+        return this.emit({ kind: 'windEjected' });
+    }
+
     /** The host's sim spawned a reinforcement — every peer replicates it. */
     reinforceEnemy(
         enemyId: string,

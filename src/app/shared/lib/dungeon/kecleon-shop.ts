@@ -82,13 +82,23 @@ export function payShopDebt(store: DungeonTurnStore): boolean {
  * Put the wares back where they came from: out of the bag, onto their own
  * carpet tiles, priced again. The tile is re-stocked even if something else
  * has since been dropped there — Kecleon rearranges his own shelf.
+ *
+ * A ware a Sticky Trap has glued down (doc 30 §1.2 meeting §1.4) CANNOT go
+ * back — that is what stuck means — so it stays in the bag and stays on the
+ * ledger: still owed, and still theft if you leave the floor with it. All-or
+ * -nothing per entry, and the entry is only released once its wares are
+ * physically out of the bag. Clearing the ledger blind is what would make a
+ * Sticky Trap next to a shop a way to get wares for free.
+ *
+ * Returns only the entries that actually made it back.
  */
 export function putBackShopItems(
     store: DungeonTurnStore,
     dungeonState: DungeonStateManager,
 ): UnpaidItem[] {
-    const held = store.unpaidItems();
-    for (const entry of held) {
+    const returned: UnpaidItem[] = [];
+    for (const entry of store.unpaidItems()) {
+        if (store.looseCount(entry.itemKey) < entry.count) continue;
         store.removeFromInventory(entry.itemKey, entry.count);
         dungeonState.setShopItemAt(
             entry.from.x,
@@ -97,9 +107,10 @@ export function putBackShopItems(
             entry.count,
             entry.price,
         );
+        store.releaseUnpaid(entry.itemKey, entry.from);
+        returned.push(entry);
     }
-    store.clearUnpaid();
-    return [...held];
+    return returned;
 }
 
 /**

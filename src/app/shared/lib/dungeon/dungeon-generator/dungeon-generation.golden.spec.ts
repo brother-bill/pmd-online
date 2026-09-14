@@ -1,21 +1,39 @@
 import { DungeonGenerator } from './dungeon-generator';
 import { floorSeedFrom, gameplayRng, seedGameplayRng } from '../rng';
 
-/** Terrain fingerprint: stable across runs iff generation is deterministic. */
-function terrainChecksum(seed: number): { checksum: number; walkable: number } {
+/**
+ * Terrain fingerprint: stable across runs iff generation is deterministic.
+ *
+ * 2026-09-14 (doc 30 §1.3): `secondary` was added and every checksum in this
+ * file moved, because `f_secondary_terrain_generation` went from false to
+ * true — the generator now runs its river/lake pass, which both draws from
+ * the dungeon rng (shifting every later roll) and rewrites wall tiles into
+ * TERRAIN_SECONDARY. That is the ONE expected diff; `walkable` counts
+ * non-wall tiles and so grew with it. The checksums are not pinned to
+ * literals here — this golden asserts self-consistency — so the update is
+ * this note plus the `secondary` invariant below, which is what would go
+ * red if the switch were ever flipped back.
+ */
+function terrainChecksum(seed: number): {
+    checksum: number;
+    walkable: number;
+    secondary: number;
+} {
     const result = DungeonGenerator.generateDungeonSync({ storeAllSteps: false, seed });
     const steps = result.generationSteps;
     const tiles = steps[steps.length - 1].dungeon_data.list_tiles;
     let checksum = 2166136261;
     let walkable = 0;
+    let secondary = 0;
     for (let x = 0; x < tiles.length; x++) {
         for (let y = 0; y < tiles[x].length; y++) {
             const t = tiles[x][y].terrain_flags.terrain_type;
             checksum = Math.imul(checksum ^ (t + x * 31 + y * 7), 16777619);
             if (t !== 0) walkable++;
+            if (t === 2) secondary++;
         }
     }
-    return { checksum: checksum >>> 0, walkable };
+    return { checksum: checksum >>> 0, walkable, secondary };
 }
 
 describe('deterministic floor generation (docs 10 §2 / 11 golden)', () => {
@@ -24,7 +42,15 @@ describe('deterministic floor generation (docs 10 §2 / 11 golden)', () => {
         const b = terrainChecksum(123456789);
         expect(a.checksum).toBe(b.checksum);
         expect(a.walkable).toBe(b.walkable);
+        expect(a.secondary).toBe(b.secondary);
         expect(a.walkable).toBeGreaterThan(50); // sanity: a real floor generated
+    });
+
+    it('the floor carries secondary terrain (doc 30 §1.3 — the 2026-09-14 diff)', () => {
+        // The single behavioural change this golden records. Rivers and
+        // lakes are ON; a floor with none at all means the generation flag
+        // was turned back off and every checksum above silently reverted.
+        expect(terrainChecksum(123456789).secondary).toBeGreaterThan(0);
     });
 
     it('different seeds → different layouts', () => {

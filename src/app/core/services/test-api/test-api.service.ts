@@ -4,6 +4,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
 // which breaks jsdom unit suites that (transitively) import AppComponent.
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import type { WeatherType } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { EventBus as EventBusType } from '../../../shared/events/event-bus';
 import type { AppEvents as AppEventsType } from '../../../shared/events/event-types';
@@ -51,6 +52,33 @@ import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-c
 import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { TownRecordsService } from '../town-records/town-records.service';
+import { AssetGalleryService } from '../gallery/asset-gallery.service';
+import type {
+    GalleryKind,
+    GalleryVerdict,
+} from '../../../shared/lib/gallery/asset-gallery';
+
+/**
+ * Every name a display object can be found by in the scene census.
+ *
+ * `texture.key` is the obvious one and is what a Sprite or an Image
+ * answers. A **TileSprite does not**: it renders through a canvas texture
+ * it creates for itself, so its `texture.key` is a fresh UUID and the art
+ * it was built from is on `displayTexture` (Phaser's `TileSprite#setFrame`
+ * reads the same field). A weather overlay is a TileSprite, which is why
+ * the plain key lookup could not see one. `name` is the last resort, for
+ * objects a probe labels deliberately.
+ */
+function sceneObjectKeys(object: unknown): string[] {
+    const o = object as {
+        texture?: { key?: string };
+        displayTexture?: { key?: string };
+        name?: string;
+    };
+    return [o.texture?.key, o.displayTexture?.key, o.name].filter(
+        (k): k is string => typeof k === 'string' && k.length > 0,
+    );
+}
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
@@ -111,6 +139,7 @@ export class TestApiService {
     private readonly chatter = inject(HubChatterService);
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly gallery = inject(AssetGalleryService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -118,6 +147,8 @@ export class TestApiService {
     /** Rolling VFX/damage event logs (probe instrumentation; capped). */
     private readonly particleEvents: object[] = [];
     private readonly damageEvents: object[] = [];
+    /** Whether `install()` ran — the gate for push-based log entries. */
+    private logsInstalled = false;
 
     registerTurnEngine(engine: TurnEngine | undefined): void {
         this.turnEngine = engine;
@@ -132,12 +163,36 @@ export class TestApiService {
     private bus?: typeof EventBusType;
     private busEvents?: typeof AppEventsType;
 
+    /**
+     * What a PLAY_PARTICLE actually RESOLVED to (doc 30 §1.7).
+     *
+     * The emitted payload only says what was asked for; whether the manifest
+     * had that sheet — and so whether the move's type fallback stood in — is
+     * decided in the scene. A probe asserting "this swing was not invisible"
+     * needs the answer, not the question, so the scene reports it here and it
+     * rides the same rolling log under `event: 'particle-resolved'`.
+     */
+    noteParticleResolved(key: string, resolved: string[], usedFallback: boolean): void {
+        // Same gate as every other log here: production without ?debug does
+        // not pay an allocation per rendered particle.
+        if (!this.logsInstalled) return;
+        this.particleEvents.push({
+            at: Date.now(),
+            event: 'particle-resolved',
+            key,
+            resolved,
+            usedFallback,
+        });
+        if (this.particleEvents.length > 100) this.particleEvents.shift();
+    }
+
     /** Wire the rolling event logs (EventBus pulls Phaser in — lazy). */
     private async installEventLogs(): Promise<void> {
         const { EventBus } = await import('../../../shared/events/event-bus');
         const { AppEvents } = await import('../../../shared/events/event-types');
         this.bus = EventBus;
         this.busEvents = AppEvents;
+        this.logsInstalled = true;
         EventBus.on(AppEvents.PLAY_PARTICLE, data => {
             this.particleEvents.push({ at: Date.now(), event: 'particle', ...data });
             if (this.particleEvents.length > 100) this.particleEvents.shift();
@@ -213,6 +268,45 @@ export class TestApiService {
              * Null when no run is live.
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
+            /**
+             * The live floor tile at (x, y): its DmaType, which secondary
+             * terrain this dungeon runs, and whether the LEADER may stand
+             * there (doc 30 §1.3). Reads the engine's own predicate, so a
+             * probe asserts the shipped rule rather than a copy of it.
+             * Null outside a run, or off the grid.
+             */
+            tileAt: (x: number, y: number) =>
+                this.turnEngine?.describeTile({ x, y }) ?? null,
+            /** Same, for wherever the leader is standing right now. */
+            tileUnderPlayer: () => {
+                const player = this.store.playerEntity();
+                if (!player) return null;
+                return this.turnEngine?.describeTile(player.position) ?? null;
+            },
+            /** This floor's staircases, incl. the hidden one and whether it's been seen. */
+            stairs: () => this.store.minimapStairs(),
+            /**
+             * The floor's own clock (doc 30 §1.3): turns spent on this floor
+             * and the limit in force (0 = none — a boss arena or a dojo mat).
+             * `setTurnsOnFloor` winds it forward so a probe can reach the
+             * wind in one step instead of a thousand. Null outside a run.
+             */
+            floorClock: () =>
+                this.turnEngine
+                    ? {
+                          turnsOnFloor: this.turnEngine.getTurnsOnFloor(),
+                          limit: this.turnEngine.getFloorTurnLimit(),
+                      }
+                    : null,
+            setTurnsOnFloor: (turns: number) => this.turnEngine?.setTurnsOnFloor(turns),
+            /**
+             * Force the floor's sky (doc 17) — the overlay polls this store
+             * signal, so setting it here is exactly what a weather move or a
+             * seeded floor roll does. `turns` defaults to an ambient floor's
+             * lifetime; pass a small number to watch it expire.
+             */
+            setWeather: (type: WeatherType, turns = 999) => this.store.setWeather(type, turns),
+            clearWeather: () => this.store.clearWeather(),
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),
@@ -553,6 +647,32 @@ export class TestApiService {
                 this.homeVisits.end();
                 return true;
             },
+
+            /**
+             * Take the west road to the plot (doc 22 §2) without walking it.
+             * Fires the hub's own transition, so the scene comes up exactly
+             * as it does in play; poll `currentScene()` for 'PlotScene'.
+             */
+            openPlot: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugPlot?: () => void;
+                };
+                if (!scene?.openDebugPlot) return false;
+                scene.openDebugPlot();
+                return true;
+            },
+
+            /**
+             * Step into the house on the plot. Resolves true only when a real
+             * ROOM is on screen — at tier 0 the door opens onto an empty
+             * tent, and a probe asserting on furniture needs to know that.
+             */
+            openPlotHouse: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugInterior?: () => Promise<boolean>;
+                };
+                return (await scene?.openDebugInterior?.()) ?? false;
+            },
             /**
              * Apply a status to the live player through the real
              * StatusEngine (doc 07) — message + HUD chip flow untouched.
@@ -850,29 +970,70 @@ export class TestApiService {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return [];
                 return scene.children.list
-                    .map(o => (o as { texture?: { key?: string } }).texture?.key ?? '')
+                    .map(o => sceneObjectKeys(o).find(k => k.includes(substr)) ?? '')
                     .filter(k => k.includes(substr));
             },
 
             /**
+             * The F3 asset gallery (doc 30 §4, ticket A4). `list(kind)` is
+             * the tab's rows built from the live manifests; `play(kind, key)`
+             * drives the hub's preview stage and resolves false when the key
+             * is unknown, its files 404, or no scene has registered a stage.
+             * `open`/`close` drive the panel itself so a probe can assert the
+             * DOM as well as the canvas.
+             *
+             *   await __pmdTestApi.gallery.open('beams')
+             *   await __pmdTestApi.gallery.play('beams', 'Lightning')
+             *   __pmdTestApi.sceneSprites('sheet:beam:')  // frames advancing
+             */
+            gallery: {
+                list: (kind: string) =>
+                    this.gallery.rows(kind as GalleryKind).map(row => ({ ...row })),
+                play: (kind: string, key: string) => this.gallery.play(kind as GalleryKind, key),
+                open: (kind?: string) => {
+                    if (kind) this.gallery.kind.set(kind as GalleryKind);
+                    this.gallery.setOpen(true);
+                },
+                close: () => this.gallery.setOpen(false),
+                state: () => ({
+                    open: this.gallery.open(),
+                    kind: this.gallery.kind(),
+                    selectedKey: this.gallery.selectedKey(),
+                    fps: this.gallery.fps(),
+                    loop: this.gallery.loop(),
+                    hasStage: this.gallery.hasStage(),
+                }),
+                verdicts: () => ({ ...this.gallery.allVerdicts() }),
+                setVerdict: (kind: string, key: string, verdict: string | null) =>
+                    this.gallery.setVerdict(
+                        kind as GalleryKind,
+                        key,
+                        verdict as GalleryVerdict | null,
+                    ),
+            },
+
+            /**
              * Full render state of live display objects whose texture key
-             * matches `substr` — "the event fired and a sprite exists" is not
-             * the same as "the player saw it": this exposes the properties
-             * that make a particle invisible (alpha/visible/scale/depth,
-             * off-camera position, an animation with no frames playing).
+             * (or `displayTexture`, or `name`) matches `substr` — "the event
+             * fired and a sprite exists" is not the same as "the player saw
+             * it": this exposes the properties that make a particle
+             * invisible (alpha/visible/scale/depth, off-camera position, an
+             * animation with no frames playing).
              */
             sceneSprites: (substr: string) => {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return [];
                 const cam = scene.cameras?.main;
                 return scene.children.list
-                    .filter(o =>
-                        ((o as { texture?: { key?: string } }).texture?.key ?? '').includes(substr),
-                    )
+                    .filter(o => sceneObjectKeys(o).some(k => k.includes(substr)))
                     .map(o => {
                         const s = o as unknown as {
                             texture?: { key?: string };
                             frame?: { name?: string };
+                            /** TileSprite: the SOURCE art (see sceneObjectKeys). */
+                            displayTexture?: { key?: string };
+                            displayFrame?: { name?: string };
+                            name?: string;
                             x: number;
                             y: number;
                             alpha?: number;
@@ -888,8 +1049,13 @@ export class TestApiService {
                             };
                         };
                         return {
-                            texture: s.texture?.key,
-                            frame: s.frame?.name,
+                            // A TileSprite renders through its own canvas
+                            // texture, so `texture` there is a UUID and
+                            // `displayTexture` is the art — report both, and
+                            // let the caller match on whichever it meant.
+                            texture: s.displayTexture?.key ?? s.texture?.key,
+                            frame: s.displayFrame?.name ?? s.frame?.name,
+                            name: s.name || undefined,
                             x: Math.round(s.x),
                             y: Math.round(s.y),
                             alpha: s.alpha,
@@ -1041,6 +1207,26 @@ export class TestApiService {
 
             /** Asset reachability probe — canvas e2e skips when the CDN is down. */
             assetUrl: (path: string) => this.assets.getAssetUrl(path),
+
+            // ─── bag stacking + sticky items (doc 30 §1.4) ───
+            /**
+             * Put items straight into the RUN bag, through the real pickup
+             * path — so 120 Oran Berries land as 99 + 21 across two slots,
+             * exactly as walking over them would. Returns what fit.
+             */
+            grantRunItems: (itemKey: string, qty = 1) =>
+                this.store.addToInventory(itemKey, qty),
+            /** The run bag as SLOTS: `[{itemKey, count, sticky?}, …]`. */
+            runBagStacks: () =>
+                this.store.inventory().map(i => ({
+                    itemKey: i.itemKey,
+                    count: i.count,
+                    sticky: i.sticky === true,
+                })),
+            /** Slots in use vs. the rank's slot cap. */
+            runBagSlots: () => ({ used: this.store.inventorySlots(), cap: this.store.bagCap() }),
+            /** Spring a Sticky Trap by hand (G1 wires the real trap). */
+            stickRandomItem: () => this.store.makeRandomItemSticky(),
 
             // ─── run-state quicksave (doc 05 §4) ───
             getRunState: (dungeonId?: string) => this.db.getRunState(dungeonId),

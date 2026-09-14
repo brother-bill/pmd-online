@@ -9,7 +9,17 @@ export interface GridPosition {
     y: number;
 }
 
-/** The 10 launch status conditions (design doc 07 §1). */
+/**
+ * The status conditions the engine models (design doc 07 §1, doc 30 §1.1).
+ *
+ * The first block is the AFFLICTION half — things done TO an entity. The
+ * second is the DEFENSIVE half (G4a): states an entity puts on ITSELF, which
+ * is why `STATUS_META[...].beneficial` exists — "is this Pokémon statused?"
+ * means the afflictions only, and asking it of the whole array would make a
+ * Reflect read as a debuff to the AI and the HUD. The third is the UTILITY
+ * half (G4b): afflictions again, but ones that need to remember WHO did them
+ * (or WHAT was locked), which is what `EntityStatus.data` carries.
+ */
 export type StatusType =
     | 'sleep'
     | 'poison'
@@ -23,14 +33,51 @@ export type StatusType =
     | 'recharging'
     | 'petrified'
     /** Arena Trap / Shadow Tag / Magnet Pull: briefly can't act (doc 16). */
-    | 'immobilized';
+    | 'immobilized'
+    /** Protect family: no damage and no move-inflicted status, 1-2 turns. */
+    | 'protect'
+    /** Physical damage taken is halved. */
+    | 'reflect'
+    /** Special damage taken is halved. */
+    | 'lightScreen'
+    /** No NEW major status may be applied. */
+    | 'safeguard'
+    /** Foes cannot lower the holder's stat stages. */
+    | 'mist'
+    /** Leech Seed: HP bleeds to the seeder while it stays close (`sourceId`). */
+    | 'leechSeed'
+    /** Ghost Curse: a timed bleed the caster paid its own HP to lay. */
+    | 'curse'
+    /** Taunt: damaging moves only — every status move is refused. */
+    | 'taunt'
+    /** Encore: forced to repeat `data.moveName` until it expires. */
+    | 'encore'
+    /** Infatuation: an opposite-gender foe skips half its turns (`sourceId`). */
+    | 'infatuation';
 
 export interface EntityStatus {
     type: StatusType;
     /** Turns until natural expiry; -1 = until cured / floor end. */
     turnsLeft: number;
-    /** Per-status scratch data (e.g. damage-tick cadence counter). */
-    data?: { tickCounter?: number };
+    /**
+     * Per-status scratch data. Plain JSON by contract — statuses ride the MP
+     * wire and survive a quicksave, so this holds ids and names, never
+     * entity references (a resolved `DungeonEntity` here would serialise to
+     * a dead copy of the whole board).
+     */
+    data?: {
+        /** Damage-tick cadence counter (DoT, Leech Seed, Curse, Bind). */
+        tickCounter?: number;
+        /**
+         * Who did this: the seeder for Leech Seed, the binder for a Bind /
+         * Wrap `immobilized`, the charmer for Infatuation. Its absence is
+         * meaningful — an `immobilized` with no source is Arena Trap's
+         * ability-inflicted version, which has no constrictor to walk away.
+         */
+        sourceId?: string;
+        /** Encore: the move the holder is locked into repeating. */
+        moveName?: string;
+    };
 }
 
 export type TurnPhase = 'player' | 'ally' | 'enemy' | 'world' | 'idle';
@@ -124,6 +171,15 @@ export interface EntityStats {
     xp?: number;
     /** IQ points (doc 16), plumbed from the roster for IQ-skill effects. */
     iq?: number;
+    /**
+     * 'M'/'F' for gendered species; absent means "not resolved yet", NOT
+     * genderless — `genderOf()` (gender.ts) is the one reader, and it
+     * backfills this from the roster value for party members or from a
+     * deterministic per-id roll against the species ratio for everyone else.
+     * Genderless species resolve to `null` there and are never written here.
+     * Only Infatuation asks; nothing else in the engine has a gender rule.
+     */
+    gender?: 'M' | 'F';
     /** Resolved IQ group ('A'..'J') — gates which IQ skills are active. */
     iqGroup?: string;
     types: TypeName[];
@@ -159,6 +215,22 @@ export interface EntityStats {
      * stairs. `canEntityUseMove` is the one gate that reads it.
      */
     sealedMoves?: string[];
+    /**
+     * Protect-family consecutive-use decay (EoS): the first use always works,
+     * each immediate repeat is halved (BALANCE.protect*). `lastTurn` is the
+     * engine turn the last ATTEMPT happened on, so walking away for a couple
+     * of turns resets the streak rather than the guard staying cheap forever.
+     * Plain data by contract — stats cross the MP wire and survive a save.
+     */
+    protectGuard?: { streak: number; lastTurn: number };
+    /**
+     * The last move this entity actually CAST (the regular attack is not a
+     * move and never lands here). Encore reads it at application time — a
+     * target that hasn't cast anything yet can't be locked into repeating
+     * anything, which is the mainline `failencore` rule. Plain data by
+     * contract, like everything else on stats.
+     */
+    lastMoveUsed?: string;
 }
 
 export interface DungeonEntity {
@@ -201,6 +273,16 @@ export interface DungeonEntity {
      * flag comes off the moment it does.
      */
     isPassive?: boolean;
+    /**
+     * Decoy (Substitute / PMD's Decoy Maker, doc 30 §1.1): a bait body on
+     * the caster's side that foes aggro onto instead of the real target.
+     * It stands on the grid and it can be hit, and that is ALL it is — it
+     * takes no turn, holds no PP, grants no XP, is never recruited and never
+     * counts as a party member. `EntityGrid` keeps it out of getAllAllies /
+     * getAllEnemies for exactly that reason, so the ~20 loops that mean "the
+     * living party" or "the enemies left on the floor" need no decoy branch.
+     */
+    isDecoy?: boolean;
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
@@ -212,8 +294,15 @@ export interface DungeonEntity {
     getAttackHitDelayMs?(): number;
     /** Return the entity to its idle animation (e.g. after movement/attack phase ends). */
     returnToIdle?(): void;
-    /** Refresh the floating status glyph shown above the sprite. */
+    /** Refresh the row of status badges shown above the sprite. */
     updateStatusIndicator?(statuses: EntityStatus[]): void;
+    /**
+     * Pop one rising arrow per stat stage that just moved (doc 30 §3.1).
+     * Keyed like `stats.statStages` plus `'speed'` for the travel level, and
+     * valued with the APPLIED delta — a stage that clamped contributes
+     * nothing, so a "won't go lower!" never draws an arrow.
+     */
+    showStatStageChange?(changes: Record<string, number>): void;
     destroy(): void;
 }
 
@@ -260,8 +349,25 @@ export interface TurnEngineContext {
     getAllyTactic?(entityId: string): AllyTactic | undefined;
     /** Dev-only: record a per-hit damage trace for the tuning overlay. */
     addDamageTrace?(trace: DamageTrace): void;
-    /** Apply a status condition through the StatusEngine (immunities, messages). */
-    applyStatusToEntity?(target: DungeonEntity, status: StatusType): boolean;
+    /**
+     * Apply a status condition through the StatusEngine (immunities, messages).
+     * `source` is whoever inflicted it — the seeder, the binder, the charmer.
+     * The G4b states that remember their author are the only ones that read
+     * it, but it is threaded from every call site rather than a second hook,
+     * so a new "who did this" state never needs a new plumbing pass.
+     */
+    applyStatusToEntity?(
+        target: DungeonEntity,
+        status: StatusType,
+        source?: DungeonEntity,
+        data?: EntityStatus['data'],
+    ): boolean;
+    /**
+     * Stand a decoy up next to `owner` (Substitute / Decoy Maker). Returns
+     * the decoy, or null when there is no free adjacent tile — the caller
+     * prints the failure, so the engine never has to know the move's wording.
+     */
+    spawnDecoy?(owner: DungeonEntity): DungeonEntity | null;
     /** All living hostile entities (orb room effects). */
     getAllEnemies?(): DungeonEntity[];
     /** Living local allies, remote-peer mirrors excluded (team orb effects). */

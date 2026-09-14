@@ -2,19 +2,95 @@ import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../config/item-registry';
 import { gameplayRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
+import { isAdjacent } from '../grid-util';
 import { abilityBlocksStatus, abilityEndTurnCureChance } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
-import type { DungeonEntity, EntityStatus, StatusType } from './entity-types';
+import { isOppositeGender } from './gender';
+import type { DungeonEntity, EntityStatus, GridPosition, StatusType } from './entity-types';
 
 type AddMessage = (msg: string) => void;
+
+/**
+ * The two questions the G4b sourced states ask of the board during a tick
+ * (doc 30 §1.1). A narrow slice of TurnEngineContext on purpose: it is the
+ * whole dependency, so the engine satisfies it by passing `this` and a spec
+ * satisfies it with an object literal.
+ */
+export interface StatusTickEnv {
+    getEntitiesById(id: string): DungeonEntity | undefined;
+    /** Room id for a tile, 0xFF for a hallway (same contract as the engine). */
+    getRoomIndex?(pos: GridPosition): number;
+}
+
+/** Hallway marker shared with the dungeon data manager's room indices. */
+const HALLWAY_ROOM = 0xff;
+
+/**
+ * Is the seeder close enough to keep draining? EoS's rule is "adjacent or in
+ * the same room", and the two halves cover each other: the room test is what
+ * makes a seed a room-wide threat, and the adjacency test is what keeps it
+ * working in a corridor, where every tile is the same 0xFF "hallway" and a
+ * room comparison would say yes to the whole floor.
+ */
+function withinDrainRange(
+    seeded: DungeonEntity,
+    seeder: DungeonEntity,
+    env: StatusTickEnv,
+): boolean {
+    if (isAdjacent(seeded.position, seeder.position)) return true;
+    const room = env.getRoomIndex?.(seeded.position);
+    if (room === undefined || room === HALLWAY_ROOM) return false;
+    return env.getRoomIndex?.(seeder.position) === room;
+}
 
 interface StatusMeta {
     /** Display label for messages and HUD chips. */
     label: string;
-    /** Glyph shown above the sprite / in HUD chips. */
+    /**
+     * Emoji for the message log and the AT name — NOT the sprite indicator
+     * any more (that is `icon`, drawn from `icon/` since A2). It stays
+     * because a log line and a screen-reader label still want one character.
+     */
     glyph: string;
+    /**
+     * `icon/` sheet key for the badge above the sprite and the HUD chip
+     * (design doc 30 §3.1). Every family in that table is animated, one row,
+     * square frames — `status-badge-icons.spec.ts` holds each of these keys
+     * against the shipped manifest, so a typo here is a red test, not a
+     * silently missing badge.
+     *
+     * Where doc 30 §3.1 names the family, this follows it: Sleep/Burn/
+     * Freeze/Confuse/Yawn are their own sheets, and poison/bad poison are
+     * `Skull_Green`/`Skull_Purple`. The rest are picks, because the dump has
+     * no art for them: paralysis has no sheet at all (`Cycle_Yellow` is the
+     * nearest thing to an electric jitter), cringe and immobilized are X's
+     * over a spent turn, and petrified takes `Shield_Tan` for the stone
+     * shell — which leaves Shield_Blue/Green/Yellow/Pink free for the
+     * Protect/Reflect/Light Screen/Safeguard states G4a will add.
+     */
+    icon: string;
     /** Major statuses are mutually exclusive (PMD rule); volatiles stack. */
     major: boolean;
+    /**
+     * A state the holder put on ITSELF (the G4a defensive half). Everything
+     * that asks "is this Pokémon statused?" — the enemy AI's status-move
+     * heuristic, any future debuff read — means the afflictions, so it asks
+     * `hasAfflictingStatus` rather than `statuses.length`.
+     */
+    beneficial?: boolean;
+    /**
+     * The `icon/` sheet family A2 draws above the afflicted sprite (doc 30
+     * §3.1). The FAMILY key only — no `.Suffix` — because the manifest names
+     * a sheet `Skull_Dark.None` and picking the suffix is the sheet loader's
+     * job, not this table's. Absent means "A2 hasn't chosen art for this one
+     * yet"; the emoji `glyph` is the fallback either way, and is what the
+     * HUD chip and the floating text still use today.
+     *
+     * Colours inside a family are interchangeable (`Fist_<Color>` ships 8):
+     * these are the ones doc 30 §1.1 named, and swapping one is a one-line
+     * edit here, not a hunt through the renderer.
+     */
+    
     /** [min, max] turns rolled on application; null = until cured / floor end. */
     duration: [number, number] | null;
     /** Types that can never receive this status. */
@@ -31,6 +107,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     sleep: {
         label: 'Sleep',
         glyph: '💤',
+        icon: 'Sleep.None',
         major: true,
         duration: [3, 6],
         immuneTypes: [],
@@ -41,6 +118,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     poison: {
         label: 'Poison',
         glyph: '🟣',
+        icon: 'Skull_Green.None',
         major: true,
         duration: null,
         immuneTypes: ['Poison', 'Steel'],
@@ -50,6 +128,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     badPoison: {
         label: 'Bad Poison',
         glyph: '☠️',
+        icon: 'Skull_Purple.None',
         major: true,
         duration: null,
         immuneTypes: ['Poison', 'Steel'],
@@ -59,6 +138,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     burn: {
         label: 'Burn',
         glyph: '🔥',
+        icon: 'Burn.None',
         major: true,
         duration: null,
         immuneTypes: ['Fire'],
@@ -68,6 +148,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     paralysis: {
         label: 'Paralysis',
         glyph: '⚡',
+        icon: 'Cycle_Yellow.None',
         major: true,
         duration: [4, 7],
         immuneTypes: ['Electric'],
@@ -77,6 +158,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     freeze: {
         label: 'Freeze',
         glyph: '❄️',
+        icon: 'Freeze.None',
         major: true,
         duration: [3, 5],
         immuneTypes: ['Ice'],
@@ -87,6 +169,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     confusion: {
         label: 'Confusion',
         glyph: '💫',
+        icon: 'Confuse.None',
         major: false,
         duration: [4, 7],
         immuneTypes: [],
@@ -96,6 +179,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     yawn: {
         label: 'Yawn',
         glyph: '🥱',
+        icon: 'Yawn.None',
         major: false,
         duration: [3, 3],
         immuneTypes: [],
@@ -106,6 +190,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     cringe: {
         label: 'Cringe',
         glyph: '😖',
+        icon: 'X_Gray.None',
         major: false,
         duration: [1, 1],
         immuneTypes: [],
@@ -115,6 +200,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     recharging: {
         label: 'Recharging',
         glyph: '😮‍💨',
+        icon: 'Cycle_White.None',
         major: false,
         duration: [1, 1],
         immuneTypes: [],
@@ -124,6 +210,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     petrified: {
         label: 'Petrified',
         glyph: '🗿',
+        icon: 'Shield_Tan.None',
         major: true,
         duration: [10, 10],
         immuneTypes: [],
@@ -134,12 +221,141 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     immobilized: {
         label: 'Immobilized',
         glyph: '🕸️',
+        icon: 'X_Green.None',
         major: false,
         duration: [2, 4],
         immuneTypes: [],
         bossBlocked: true,
         applyMsg: n => `${n} was immobilized!`,
         expireMsg: n => `${n} broke free!`,
+    },
+
+    // ─── The defensive half (doc 30 §1.1, G4a) ───
+    // Self-applied, never "an affliction": beneficial rows are excluded from
+    // hasAfflictingStatus, and the boss caps below exist so a guardian that
+    // carries one of these can't stand behind it indefinitely.
+    protect: {
+        label: 'Protect',
+        glyph: '🛡️',
+        icon: 'Shield_Green.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: n => `${n} protected itself!`,
+        expireMsg: n => `${n}'s protection wore off!`,
+    },
+    reflect: {
+        label: 'Reflect',
+        glyph: '🔷',
+        icon: 'Shield_Blue.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.screenTurns, BALANCE.screenTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} is shielded against physical moves!`,
+        expireMsg: n => `${n}'s Reflect faded.`,
+    },
+    lightScreen: {
+        label: 'Light Screen',
+        glyph: '🔶',
+        icon: 'Shield_Purple.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.screenTurns, BALANCE.screenTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} is shielded against special moves!`,
+        expireMsg: n => `${n}'s Light Screen faded.`,
+    },
+    safeguard: {
+        label: 'Safeguard',
+        glyph: '🔰',
+        icon: 'Sword_Shield_White.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.safeguardTurns, BALANCE.safeguardTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} is covered by a veil!`,
+        expireMsg: n => `${n}'s Safeguard wore off!`,
+    },
+    mist: {
+        label: 'Mist',
+        glyph: '🌫️',
+        icon: 'Shield_White.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.mistTurns, BALANCE.mistTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} became shrouded in mist!`,
+        expireMsg: n => `${n}'s Mist lifted.`,
+    },
+
+    // ─── The utility half (doc 30 §1.1, G4b) ───
+    // Afflictions that remember WHO laid them (or WHAT they locked) in
+    // `EntityStatus.data`. Each one is capped on bosses for the same reason
+    // the defensive half is: a guardian that can be Taunted into silence or
+    // Encored into one move for the whole fight is not a fight.
+    leechSeed: {
+        label: 'Leech Seed',
+        glyph: '🌱',
+        icon: 'Cycle_Green.None',
+        major: false,
+        // Until the floor ends or the seeder does — EoS's seed does not tick
+        // itself away, it is removed by leaving. `tick` handles both exits.
+        duration: null,
+        immuneTypes: ['Grass'],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} was seeded!`,
+        expireMsg: n => `${n} was freed from Leech Seed!`,
+    },
+    curse: {
+        label: 'Curse',
+        glyph: '👻',
+        icon: 'Skull_DarkBlue.None',
+        major: false,
+        duration: [BALANCE.curseTurns, BALANCE.curseTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} was cursed!`,
+        expireMsg: n => `${n} is no longer cursed.`,
+    },
+    taunt: {
+        label: 'Taunt',
+        glyph: '👊',
+        icon: 'Fist_Red.None',
+        major: false,
+        duration: [BALANCE.tauntTurns, BALANCE.tauntTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} fell for the taunt!`,
+        expireMsg: n => `${n} shook off the taunt.`,
+    },
+    encore: {
+        label: 'Encore',
+        glyph: '❌',
+        icon: 'X_Red.None',
+        major: false,
+        duration: [BALANCE.encoreTurns, BALANCE.encoreTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} received an encore!`,
+        expireMsg: n => `${n}'s encore ended.`,
+    },
+    infatuation: {
+        label: 'Infatuation',
+        glyph: '💕',
+        icon: 'Question_Pink.None',
+        major: false,
+        duration: [BALANCE.infatuationTurns, BALANCE.infatuationTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} fell in love!`,
+        expireMsg: n => `${n} got over its infatuation.`,
     },
 };
 
@@ -164,6 +380,75 @@ export function hasAnyStatus(entity: DungeonEntity): boolean {
 }
 
 /**
+ * Is anything actually WRONG with this entity? The defensive half (Protect,
+ * the screens, Safeguard, Mist) lives in the same array, so a plain
+ * `statuses.length` reads a Reflect as an affliction — which is how a
+ * screened-up foe would have gone from "worth a Thunder Wave" to "already
+ * statused, don't bother" for the AI.
+ */
+export function hasAfflictingStatus(entity: DungeonEntity): boolean {
+    return getStatuses(entity).some(s => !STATUS_META[s.type].beneficial);
+}
+
+/**
+ * Protect family (Protect / Detect / King's Shield / Spiky Shield / Baneful
+ * Bunker): the holder takes no damage and no status FROM MOVES. Traps, items,
+ * weather and the belly clock all still reach it — PMD only ever guarded
+ * against moves.
+ */
+export function isMoveProof(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'protect');
+}
+
+/**
+ * Damage multiplier the target's screens let through for a move of this
+ * category. Reflect covers Physical (the regular attack included — it is
+ * cast with Tackle's Physical category), Light Screen covers Special.
+ */
+export function screenScalarFor(entity: DungeonEntity, category?: string): number {
+    if (category === 'Physical' && hasStatus(entity, 'reflect')) return BALANCE.screenDamageScalar;
+    if (category === 'Special' && hasStatus(entity, 'lightScreen')) {
+        return BALANCE.screenDamageScalar;
+    }
+    return 1;
+}
+
+/**
+ * Mist: a FOE cannot lower the holder's stat stages. Self-inflicted drops
+ * (Overheat's own Sp. Atk fall) still land, same rule as Clear Body.
+ */
+export function mistBlocksStatDrop(target: DungeonEntity, source?: DungeonEntity): boolean {
+    return !!source && source.id !== target.id && hasStatus(target, 'mist');
+}
+
+/** The stored `data` of one active status, or undefined when it isn't up. */
+export function statusData(
+    entity: DungeonEntity,
+    type: StatusType,
+): EntityStatus['data'] | undefined {
+    return getStatuses(entity).find(s => s.type === type)?.data;
+}
+
+/**
+ * Taunt (doc 30 §1.1): a taunted Pokémon may only use DAMAGING moves. This
+ * is the whole rule — `TurnEngine.canEntityUseMove` folds it in, so the
+ * refusal reaches the AI's move scoring, the menu's greying, the ranged and
+ * defensive pickers and the player's own cast through the one gate they all
+ * already ask. Nothing special-cases Taunt anywhere else.
+ *
+ * The regular attack is not a move and is never blocked: Taunt shuts your
+ * options, it never leaves you standing there.
+ */
+export function tauntBlocksMove(entity: DungeonEntity, category?: string): boolean {
+    return category === 'Status' && hasStatus(entity, 'taunt');
+}
+
+/** The move an Encore has locked this entity into, or null. */
+export function encoredMove(entity: DungeonEntity): string | null {
+    return statusData(entity, 'encore')?.moveName ?? null;
+}
+
+/**
  * PMD status condition engine (design doc 07). Pure logic — no Phaser.
  * All randomness flows through the injected rng so tests (and later the
  * M2 seeded-RNG determinism work) can pin outcomes.
@@ -177,9 +462,33 @@ export class StatusEngine {
      * immunity, duplicate, one-major-at-a-time. Bosses take timed statuses
      * at halved duration, further capped per status (doc 03 §1: sleep caps
      * at 1 turn).
+     *
+     * `source` is whoever inflicted it and `data` is the state's own payload
+     * (the Encore'd move name). Both end up in `EntityStatus.data` for the
+     * G4b states that remember their author — a Leech Seed with no seeder
+     * has nowhere to send the HP, so it is refused rather than laid inert.
      */
-    apply(entity: DungeonEntity, type: StatusType, addMessage?: AddMessage): boolean {
+    apply(
+        entity: DungeonEntity,
+        type: StatusType,
+        addMessage?: AddMessage,
+        source?: DungeonEntity,
+        data?: EntityStatus['data'],
+    ): boolean {
         const meta = STATUS_META[type];
+
+        // Infatuation is the one status with a rule that isn't a type, an
+        // ability or an item: it needs two gendered Pokémon of OPPOSITE
+        // gender. Asked before the type/ability gates only because a failed
+        // charm is a "doesn't affect" like any other, and the message reads
+        // better naming the one thing that stopped it.
+        if (type === 'infatuation' && !(source && isOppositeGender(source, entity))) {
+            addMessage?.(`It doesn't affect ${entity.speciesName}...`);
+            return false;
+        }
+        // Leech Seed and a Bind's constriction both send HP (or damage)
+        // somewhere; without a source there is no somewhere.
+        if (type === 'leechSeed' && !source) return false;
 
         if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) {
             addMessage?.(`It doesn't affect ${entity.speciesName}...`);
@@ -204,6 +513,13 @@ export class StatusEngine {
             addMessage?.(`${entity.speciesName}'s IQ shrugged off the ${STATUS_META[type].label}!`);
             return false;
         }
+        // Safeguard (doc 30 §1.1): no NEW major status while the veil is up.
+        // Deliberately major-only — Yawn still lands, and the sleep it turns
+        // into is what Safeguard actually refuses, exactly as in EoS.
+        if (meta.major && hasStatus(entity, 'safeguard')) {
+            addMessage?.(`${entity.speciesName} is protected by Safeguard!`);
+            return false;
+        }
 
         entity.statuses ??= [];
         if (hasStatus(entity, type)) return false;
@@ -220,7 +536,11 @@ export class StatusEngine {
                 turnsLeft = Math.min(turnsLeft, meta.bossMaxTurns);
             }
         }
-        entity.statuses.push({ type, turnsLeft, data: {} });
+        entity.statuses.push({
+            type,
+            turnsLeft,
+            data: { ...data, ...(source ? { sourceId: source.id } : {}) },
+        });
         addMessage?.(meta.applyMsg(entity.speciesName));
         entity.updateStatusIndicator?.(entity.statuses);
         return true;
@@ -229,8 +549,20 @@ export class StatusEngine {
     /**
      * World-phase tick: damage-over-time, duration decrement, expiry.
      * Returns total HP damage to apply to the entity (caller owns HP/faint).
+     *
+     * `env` is what the three SOURCED states (Leech Seed, a Bind's
+     * constriction, and Curse for its cadence) need to resolve who and
+     * where: the board, in the two questions they ask of it. It is optional
+     * so every existing caller — and every spec that only cares about a
+     * poison tick — keeps working unchanged; without it those states simply
+     * hold, which is also what a puppet client wants (doc 10 §2: enemy HP is
+     * host-authoritative, and a local drain would fight the clamps).
      */
-    tick(entity: DungeonEntity, addMessage?: AddMessage): { damage: number } {
+    tick(
+        entity: DungeonEntity,
+        addMessage?: AddMessage,
+        env?: StatusTickEnv,
+    ): { damage: number } {
         const statuses = entity.statuses;
         if (!statuses || statuses.length === 0) return { damage: 0 };
 
@@ -262,6 +594,17 @@ export class StatusEngine {
                 }
             }
 
+            // The G4b sourced bleeds. Each answers with the damage it dealt
+            // this tick and whether the state should end (the seeder gone,
+            // the binder walked off) — the table above can't express either,
+            // because both depend on where the two bodies are standing.
+            const sourced = this.tickSourcedState(entity, status, addMessage, env);
+            damage += sourced.damage;
+            if (sourced.ended) {
+                expired.push(status.type);
+                continue;
+            }
+
             if (status.turnsLeft > 0) {
                 // Self-Curer IQ skill removes an extra turn per tick (ends sooner).
                 status.turnsLeft = Math.max(0, status.turnsLeft - 1 - iqStatusDurationBonus(entity));
@@ -285,6 +628,101 @@ export class StatusEngine {
         }
 
         return { damage };
+    }
+
+    /**
+     * One tick of a state that only makes sense relative to ANOTHER body:
+     * Leech Seed (drains to its seeder), a Bind/Wrap `immobilized` (the
+     * binder squeezes), and Curse (a plain timed bleed, here because it
+     * shares the cadence bookkeeping).
+     *
+     * Returns the damage dealt and whether the state has ENDED for a reason
+     * the turn counter can't see — the seeder left the floor, the binder
+     * stepped away. Nothing here moves HP onto the ticking entity; the
+     * caller owns that (and its faint), exactly as it does for poison.
+     */
+    private tickSourcedState(
+        entity: DungeonEntity,
+        status: EntityStatus,
+        addMessage: AddMessage | undefined,
+        env: StatusTickEnv | undefined,
+    ): { damage: number; ended: boolean } {
+        if (status.type === 'curse') {
+            return {
+                damage: this.cadenceDamage(status, BALANCE.curseEveryTurns, BALANCE.curseDamage, d =>
+                    addMessage?.(`The curse is sapping ${entity.speciesName}! (−${d} HP)`),
+                ),
+                ended: false,
+            };
+        }
+
+        // Both remaining states need the board. Without it they hold: no
+        // drain, no free, no expiry-by-absence.
+        if (!env) return { damage: 0, ended: false };
+        const sourceId = status.data?.sourceId;
+
+        if (status.type === 'leechSeed') {
+            const seeder = sourceId ? env.getEntitiesById(sourceId) : undefined;
+            // A seeder that fainted, was recruited away or left with the
+            // floor takes its seed with it — better than a seed that sits
+            // there draining into nothing for the rest of the run.
+            if (!seeder || seeder.stats.hp <= 0) return { damage: 0, ended: true };
+            // EoS only drains while the seeder is close enough to be pulling
+            // on it: adjacent, or sharing the room. Across a floor it is
+            // inert but still ON — walk back into the room and it resumes.
+            if (!withinDrainRange(entity, seeder, env)) return { damage: 0, ended: false };
+            const damage = this.cadenceDamage(
+                status,
+                BALANCE.leechSeedEveryTurns,
+                BALANCE.leechSeedDamage,
+                d => {
+                    const healed = Math.min(d, seeder.stats.maxHp - seeder.stats.hp);
+                    seeder.stats.hp += healed;
+                    addMessage?.(
+                        `${entity.speciesName}'s health was sapped by ${seeder.speciesName}! (−${d} HP)`,
+                    );
+                },
+            );
+            return { damage, ended: false };
+        }
+
+        if (status.type === 'immobilized') {
+            // No sourceId = the ABILITY version (Arena Trap / Shadow Tag /
+            // Magnet Pull, doc 16). Nobody is squeezing and nobody can walk
+            // away, so it stays the plain timed hold it has always been.
+            if (!sourceId) return { damage: 0, ended: false };
+            const binder = env.getEntitiesById(sourceId);
+            if (!binder || binder.stats.hp <= 0 || !isAdjacent(entity.position, binder.position)) {
+                return { damage: 0, ended: true };
+            }
+            return {
+                damage: this.cadenceDamage(status, BALANCE.bindEveryTurns, BALANCE.bindDamage, d =>
+                    addMessage?.(`${entity.speciesName} is squeezed tight! (−${d} HP)`),
+                ),
+                ended: false,
+            };
+        }
+
+        return { damage: 0, ended: false };
+    }
+
+    /**
+     * Advance a state's own tick counter and return `damage` on the beats
+     * where it fires. Separate from DOT_TABLE because these cadences are
+     * BALANCE knobs rather than table rows, and because the Leech Seed beat
+     * has to do something (heal the seeder) as well as report.
+     */
+    private cadenceDamage(
+        status: EntityStatus,
+        everyTurns: number,
+        damage: number,
+        onBeat: (damage: number) => void,
+    ): number {
+        status.data ??= {};
+        status.data.tickCounter = (status.data.tickCounter ?? 0) + 1;
+        if (status.data.tickCounter % Math.max(1, everyTurns) !== 0) return 0;
+        onBeat(damage);
+        return damage;
     }
 
     /**
@@ -324,6 +762,15 @@ export class StatusEngine {
         }
         if (hasStatus(entity, 'paralysis') && this.rng() < BALANCE.paralysisSkipChance) {
             addMessage?.(`${entity.speciesName} is paralyzed! It can't act!`);
+            return false;
+        }
+        // Infatuation (doc 30 §1.1): half the turns go to mooning at the one
+        // who charmed it. Rolled LAST so it only draws on a turn the holder
+        // would otherwise have taken — the same discipline paralysis keeps,
+        // and what stops two coin-flip states from forking the seeded stream
+        // by the order they happen to sit in the array.
+        if (hasStatus(entity, 'infatuation') && this.rng() < BALANCE.infatuationSkipChance) {
+            addMessage?.(`${entity.speciesName} is infatuated! It won't act!`);
             return false;
         }
         return true;
@@ -417,6 +864,23 @@ export function mapDexStatus(id: string): StatusType | null {
             return 'immobilized';
         case 'yawn':
             return 'yawn';
+        // The G4b utility half (doc 30 §1.1). Mapping them HERE is what
+        // unhides them: `isMoveImplemented` asks this function, the resolver
+        // asks it for every status move's volatile, and the AI scores
+        // whatever the resolver can apply — so Leech Seed, Taunt, Encore and
+        // Attract become learnable, castable and scored in one line each,
+        // with no move-name branch anywhere. (Curse and Substitute are the
+        // two that can't: see move-support.ts.)
+        case 'leechseed':
+            return 'leechSeed';
+        case 'taunt':
+            return 'taunt';
+        case 'encore':
+            return 'encore';
+        case 'attract':
+            return 'infatuation';
+        case 'curse':
+            return 'curse';
         default:
             return null;
     }

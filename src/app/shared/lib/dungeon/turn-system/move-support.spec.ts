@@ -41,8 +41,55 @@ describe('move support classifier', () => {
         expect(isMoveImplemented('Chilly Reception')).toBe(false);
     });
 
+    it('allows the defensive states the engine now models (G4a)', () => {
+        for (const m of [
+            'Protect',
+            'Detect',
+            "King's Shield",
+            'Spiky Shield',
+            'Baneful Bunker',
+            'Reflect',
+            'Light Screen',
+            'Safeguard',
+            'Mist',
+        ]) {
+            expect(isMoveImplemented(m), m).toBe(true);
+        }
+    });
+
+    it('allows the utility states the engine now models (G4b)', () => {
+        // Four of these unhid themselves: `mapDexStatus` maps their dex
+        // volatiles, so the generic status path applies them and this
+        // classifier sees them without naming any of them. Curse and
+        // Substitute are the two the dex can't describe, and are whitelisted
+        // by name in move-support.ts.
+        for (const m of ['Leech Seed', 'Taunt', 'Encore', 'Attract', 'Curse', 'Substitute']) {
+            expect(isMoveImplemented(m), m).toBe(true);
+        }
+    });
+
     it('blocks status moves with unmodelled mechanics', () => {
-        for (const m of ['Protect', 'Stealth Rock', 'Heal Bell', 'Substitute', 'Splash', 'Teleport', 'Tailwind']) {
+        // What is STILL missing after G4b (doc 30 §1.1): hazards, cures,
+        // side-wide buffs, Perish Song, Ingrain — and Torment / Disable,
+        // whose dex volatiles look exactly like Taunt's and Encore's but
+        // which nothing in the engine acts on. That last pair is why the
+        // `mapDexStatus` switch is a whitelist and not a passthrough.
+        for (const m of [
+            'Stealth Rock',
+            'Heal Bell',
+            'Splash',
+            'Teleport',
+            'Tailwind',
+            'Perish Song',
+            'Ingrain',
+            'Torment',
+            'Disable',
+            // The guard-the-SIDE family is deliberately not folded into
+            // Protect: PMD has no side to guard (DEFENSIVE_STATUS_MOVES).
+            'Wide Guard',
+            'Quick Guard',
+            'Crafty Shield',
+        ]) {
             expect(isMoveImplemented(m), m).toBe(false);
         }
     });
@@ -52,7 +99,7 @@ describe('move support classifier', () => {
     });
 
     it('filterImplementedMoves preserves order and drops the rest', () => {
-        expect(filterImplementedMoves(['Growl', 'Protect', 'Tackle', 'Fissure'])).toEqual([
+        expect(filterImplementedMoves(['Growl', 'Torment', 'Tackle', 'Fissure'])).toEqual([
             'Growl',
             'Tackle',
         ]);

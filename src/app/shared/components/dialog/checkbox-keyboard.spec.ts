@@ -97,6 +97,28 @@ function pressEnter(element: HTMLElement): void {
     );
 }
 
+/** Arrow keycodes Phaser's walker captures, so the layer above sees them. */
+const ARROW_KEYCODE: Record<string, number> = {
+    ArrowLeft: 37,
+    ArrowUp: 38,
+    ArrowRight: 39,
+    ArrowDown: 40,
+};
+
+/** An arrow press on a focused control; returns the event so a spec can
+ *  ask whether anyone cancelled it. */
+function pressArrow(element: HTMLElement, key: keyof typeof ARROW_KEYCODE): KeyboardEvent {
+    element.focus();
+    const event = new KeyboardEvent('keydown', {
+        key,
+        keyCode: ARROW_KEYCODE[key],
+        bubbles: true,
+        cancelable: true,
+    } as KeyboardEventInit);
+    element.dispatchEvent(event);
+    return event;
+}
+
 /** The name a screen reader computes for a native checkbox. */
 function accessibleName(box: HTMLInputElement): string {
     const aria = box.getAttribute('aria-label');
@@ -107,6 +129,22 @@ function accessibleName(box: HTMLInputElement): string {
         ? document.querySelector<HTMLElement>(`label[for="${box.id}"]`)
         : null;
     return (forLabel?.textContent ?? '').trim();
+}
+
+/**
+ * Can a keyboard reach this control at all (2.1.1)?
+ *
+ * A plain tab stop qualifies. So does `tabindex="-1"` INSIDE a widget that
+ * owns a roving tabindex — the register's roster rows are an `@angular/aria`
+ * grid, where -1 on the non-cursor controls is the entire point: it is what
+ * turns ~300 tab stops into one, and the arrows reach the rest. The check
+ * for that case is the grid's own invariant (exactly one stop), because
+ * "some other element has tabindex 0" would pass on a broken grid too.
+ */
+function isKeyboardReachable(control: HTMLElement): boolean {
+    if (control.tabIndex >= 0) return true;
+    const grid = control.closest('[role="grid"]');
+    return !!grid && grid.querySelectorAll('[tabindex="0"]').length === 1;
 }
 
 /**
@@ -122,7 +160,7 @@ function expectCheckboxSemantics(box: HTMLInputElement): void {
     // drift apart, so the contract is that neither is re-declared.
     expect(box.getAttribute('role')).toBeNull();
     expect(box.getAttribute('aria-checked')).toBeNull();
-    expect(box.disabled ? true : box.tabIndex >= 0).toBe(true);
+    expect(box.disabled ? true : isKeyboardReachable(box)).toBe(true);
     expect(accessibleName(box).length).toBeGreaterThan(0);
 }
 
@@ -246,6 +284,31 @@ describe('checkbox keyboard operability', () => {
             expect(setPatient).toHaveBeenCalledWith(true);
         });
 
+        /**
+         * PLAYTEST 2026-09-14: "the arrow keys stop moving along the grid
+         * list when it hits a checkbox". `DialogService.onKeydown` bailed on
+         * `tagName === 'INPUT'`, which is right for a slider or a text field
+         * and wrong for a checkbox — it has no native arrow behaviour, so the
+         * declined key was handled by nobody and the roving walk simply died
+         * wherever a checkbox sat in the order. Asserted here, on the
+         * SHIPPED chain, and not only in the register that reported it:
+         * every dialog with a checkbox had it.
+         */
+        it('keeps walking focus when an arrow lands on a checkbox', async () => {
+            openIn(PondDialogComponent);
+            await settle();
+            const [box] = boxes();
+            // Claiming the key IS the fix: the old tag-name bail declined it
+            // and nobody else was going to handle it. (That the walk then
+            // lands on the next control is asserted in dialog.service.spec.ts,
+            // which patches the `offsetParent` visibility test jsdom pins to
+            // null — here the shipped chain is the point, not the landing.)
+            expect(pressArrow(box, 'ArrowDown').defaultPrevented).toBe(true);
+            expect(pressArrow(box, 'ArrowUp').defaultPrevented).toBe(true);
+            // …and the key did not toggle the box on its way past
+            expect(setPatient).not.toHaveBeenCalled();
+        });
+
         it('exposes checkbox role, checked state and a name', async () => {
             openIn(PondDialogComponent);
             await settle();
@@ -259,16 +322,20 @@ describe('checkbox keyboard operability', () => {
         });
     });
 
-    describe('Settings — Team Talk opt-in', () => {
+    describe('Settings — Team Talk opt-in and Reduce motion', () => {
         const optIn = signal(false);
+        const reduceMotion = signal(false);
         let setOptIn: ReturnType<typeof vi.fn>;
+        let setReduceMotion: ReturnType<typeof vi.fn<(on: boolean) => void>>;
 
         beforeEach(() => {
             optIn.set(false);
+            reduceMotion.set(false);
             setOptIn = vi.fn((on: boolean) => {
                 optIn.set(on);
                 return Promise.resolve();
             });
+            setReduceMotion = vi.fn((on: boolean) => reduceMotion.set(on));
             const volume = signal(0.5);
             TestBed.configureTestingModule({
                 providers: [
@@ -291,6 +358,8 @@ describe('checkbox keyboard operability', () => {
                         useValue: {
                             scale: signal(1).asReadonly(),
                             setScale: () => undefined,
+                            reduceMotion: reduceMotion.asReadonly(),
+                            setReduceMotion: (on: boolean) => setReduceMotion(on),
                         },
                     },
                     {
@@ -308,21 +377,31 @@ describe('checkbox keyboard operability', () => {
         it('toggles the opt-in on SPACE', async () => {
             openIn(AudioSettingsDialogComponent);
             await settle();
-            const [box] = boxes();
+            const [box] = boxes('#team-talk-toggle');
             expect(pressSpace(box)).toBe(true);
             expect(setOptIn).toHaveBeenCalledWith(true);
             expect(optIn()).toBe(true);
+        });
+
+        it('toggles Reduce motion on SPACE', async () => {
+            openIn(AudioSettingsDialogComponent);
+            await settle();
+            const [box] = boxes('#reduce-motion-toggle');
+            expect(pressSpace(box)).toBe(true);
+            expect(setReduceMotion).toHaveBeenCalledWith(true);
+            expect(reduceMotion()).toBe(true);
         });
 
         it('exposes checkbox role, checked state and a name', async () => {
             openIn(AudioSettingsDialogComponent);
             await settle();
             const found = boxes();
-            expect(found.length).toBe(1);
-            expectCheckboxSemantics(found[0]);
+            expect(found.length).toBe(2);
+            for (const box of found) expectCheckboxSemantics(box);
             optIn.set(true);
+            reduceMotion.set(true);
             tick();
-            expect(found[0].checked).toBe(true);
+            expect(found.every(box => box.checked)).toBe(true);
         });
 
         it('leaves the volume sliders their own arrow keys', async () => {
@@ -449,8 +528,13 @@ describe('checkbox keyboard operability', () => {
             openIn(TeamManagementDialogComponent);
             await settle();
             const found = boxes();
-            // the shiny filter + one select box per visible member
-            expect(found.length).toBeGreaterThanOrEqual(roster.length + 1);
+            // The shiny filter + one select box per FREEABLE member. mon-0001
+            // is the story anchor: its cell states the lock in words instead
+            // of carrying a checkbox that can never be ticked — a natively
+            // disabled control cannot take focus, and a hole in the grid's
+            // first column is worse than no control at all.
+            expect(found.length).toBe(2);
+            expect(boxes('.select-box').length).toBe(roster.length - 1);
             for (const box of found) expectCheckboxSemantics(box);
         });
     });
