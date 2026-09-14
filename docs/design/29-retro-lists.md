@@ -805,6 +805,25 @@ role. It is unverified, not verified-green.
 - [x] §7a written down, so the remaining migrations have a rule to follow
 - [x] `story.register.{list_label,panel.back,details.title,give.*,row.no_action}`
       in en/es/ja
+- [x] `scripts/probe-register-keys.cjs` — a keys-only walk of the built app,
+      23 checks, green. Run it against `pnpm run build:pmd-online` served
+      statically; it is the only place the MEASURED window is exercised at
+      all, because jsdom has no layout. Measured 2026-09-14 at 1440×900:
+      a 13-entry roster windows to **3 rows, "Page 1 / 5"**, every rendered
+      row inside the clip, rows uniform at 131 device px (58 authored × the
+      2.25 pane zoom).
+      Two things it taught, both now in its own header: never assert on a
+      fixed sleep (a page turn is a round trip through RxDB, and 300ms
+      reported a working feature as broken), and `markStoryBeat` the Act 1
+      beats first — recruiting partners queues a `disableClose` story choice
+      that opens over the register mid-walk, and answering it only advances
+      the chain.
+- [x] `e2e/tests/hub.spec.ts` green (6/6, `--workers=1`). Its team-management
+      case asserted `getByText('Charmander')`, which now matches the anchor
+      cell's "…anchors your story" sentence as well as the name; asserted by
+      ROW instead. Run serially: four parallel browsers exhaust the box's
+      threads and every case fails to launch, which looks nothing like a
+      selector break and wastes a full run.
 
 ## Ticket decomposition
 
