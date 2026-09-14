@@ -26,14 +26,19 @@ line where it helps.
 | Stat stages 0–20, speed stages (extra turns) | done | `pmd-types.ts`; `turn-engine.ts:505,740` sub-rounds |
 | Belly: deplete, warnings, starvation | done | `turn-engine.ts:1063-1100` |
 | Mega | done | `entity-types.ts:170`; 47 stones |
-| Protect, Reflect, Light Screen, Safeguard, Mist | **missing** | `move-support.ts:33` blocklist hides the moves from learnsets |
-| Leech Seed, Ingrain, Curse, Infatuation, Decoy/Substitute, Taunt, Encore, Perish Song | **missing** | same blocklist; `move-support.spec.ts:45` |
+| Protect, Reflect, Light Screen, Safeguard, Mist | done | G4a, 2026-09-14: `STATUS_META` rows + `DEFENSIVE_STATUS_MOVES` (`move-support.ts`) as the one source of truth; guard/halving hooks in `combat-resolver.ts`, Safeguard gate in `StatusEngine.apply`, Mist in `applyStatStages`; boss caps + `beneficial` flag; `defensive-statuses.spec.ts` |
+| Leech Seed, Ingrain, Curse, Infatuation, Decoy/Substitute, Taunt, Encore, Perish Song | **missing** | the blocklist half G4b still owns; `move-support.spec.ts` |
 | Nightmare, Napping, Blinker, Cross-Eyed, Terrified, Invisible, Exposed, Muzzled, Magnet Rise, Transformed | **missing** | not in `StatusType` |
 | **Visual indicator** | partial | emoji text above the sprite (`player-entity-adapter.ts:312`, `enemy-entity.ts:350`) + emoji HUD chip; no icon art, nothing on application |
 
-The whole *defensive/utility* half is absent, and `move-support.ts` enforces
-that by making ~100 status moves unlearnable rather than broken. Species that
-are defined by those moves play wrong.
+`move-support.ts` enforces the gaps that remain by making the unmodelled
+status moves unlearnable rather than broken — species defined by those moves
+play wrong until the mechanic lands, at which point the move is unhidden in
+the same change. G4a did that for the five defensive states above (the whole
+Protect family collapses onto one `protect` state, as it does in PMD);
+`defensive-moves-offered.spec.ts` is the guard that they are genuinely back
+in learnsets. The utility half — Leech Seed, Taunt, Encore, Curse,
+Infatuation, Decoy — is still hidden, and is G4b's.
 
 ### 1.2 Traps (20 of ~25, plus the Wonder Tile)
 
@@ -121,7 +126,9 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 1. **Status + weather visuals** from `icon/` and `bg/` (doc 17). Assets are on the CDN and unread; five weathers tick invisibly.
 2. ~~Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.~~ **Done (G1, 2026-09-14).**
 3. ~~In-dungeon Kecleon shops + thievery.~~ **Done (G3, 2026-09-14.)**
-4. **The defensive status half** (Protect, screens, Safeguard, Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy). Unhides ~100 moves.
+4. ~~Protect, the screens, Safeguard, Mist.~~ **Done (G4a, 2026-09-14.)** The
+   **utility half** (Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy) is
+   what's left, and is G4b — it also unblocks the Grudge trap in §1.2.
 5. **Floor turn limit + wind.** Restores the pacing pressure that makes belly and Escape Orbs matter.
 6. **Hidden stairs / secret bazaar** — one hard-coded enum away.
 7. **Secondary terrain generation on** — lights up a finished traversal system.
