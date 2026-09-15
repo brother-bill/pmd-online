@@ -2260,6 +2260,18 @@
                     "body": "Dojo · Patio · Registro",
                     "locked": "Las puertas del dojo siguen cerradas."
                 }
+            },
+            "south": {
+                "station": {
+                    "post": "Oficina de trueque",
+                    "spring": "Manantial Lumínico",
+                    "pond": "Estanque de Whiscash"
+                },
+                "sign": {
+                    "title": "↓ El Embarcadero",
+                    "body": "Pesca · Trueque · Manantial",
+                    "locked": "El viejo estanque sigue cerrado."
+                }
             }
         }
     },

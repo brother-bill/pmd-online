@@ -78,13 +78,13 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // Also the guard against a merge silently dropping a union member —
         // which is how 'visitor' went missing once before.
         // Eight stations went north with doc 32 §3 (H2): dojo, yard and its
-        // three tables, rps, team, quiz, megashop. What is left is the daily
-        // loop plus the charter guild, the daily hooks and the two roads.
+        // three tables, rps, team, quiz, megashop. Three went south with H3:
+        // pond, post, spring. What is left is the daily loop plus the charter
+        // guild, the daily hooks and the west road's signpost.
         expect(members).toEqual(
             [
                 'bank', 'board', 'coin', 'gate', 'guild', 'party',
-                'plot', 'pond', 'post', 'shop', 'spring', 'storage',
-                'tmshop', 'visitor', 'wareshop',
+                'plot', 'shop', 'storage', 'tmshop', 'visitor', 'wareshop',
             ].sort(),
         );
         expect(ALL_STATIONS.map(s => s.key).sort()).toEqual(members);
@@ -95,8 +95,7 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // case, not a silently skipped one.
         [
             'gate', 'shop', 'tmshop', 'wareshop', 'storage', 'bank',
-            'board', 'coin', 'party', 'spring', 'guild', 'post',
-            'pond', 'plot', 'visitor',
+            'board', 'coin', 'party', 'guild', 'plot', 'visitor',
         ],
     )('%s can be walked up to from the hub spawn', key => {
         const station = ALL_STATIONS.find(s => s.key === key);
@@ -110,14 +109,18 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         ).toBeGreaterThan(0);
     });
 
-    it('Whiscash Pond can be walked up to from every side', () => {
-        // The reported bug (playtest 2026-09-12) and its acceptance bar: the
-        // pond is not just reachable, it is approachable the way a player
-        // wandering the square would come at it, from any direction.
-        const pond = ALL_STATIONS.find(s => s.key === 'pond');
-        expect(pond).toBeDefined();
-        const { octants, closest } = REACH.approach(pond!);
-        expect(closest).toBeLessThan(STATION_RADIUS);
-        expect([...octants].sort()).toEqual([...OCTANTS].sort());
+    it('the daily loop is approachable from every side', () => {
+        // The bar the unreachable pond set (playtest 2026-09-12): a station a
+        // player walks to every run is not just reachable, it is approachable
+        // the way somebody crossing the square would come at it, from any
+        // direction. The pond itself is the Landing's now (doc 32 §6 H3) and
+        // `district-station-reach.spec.ts` holds it to the same rule there.
+        for (const key of ['board', 'storage', 'party']) {
+            const station = ALL_STATIONS.find(s => s.key === key);
+            expect(station, key).toBeDefined();
+            const { octants, closest } = REACH.approach(station!);
+            expect(closest, key).toBeLessThan(STATION_RADIUS);
+            expect([...octants].sort(), key).toEqual([...OCTANTS].sort());
+        }
     });
 });

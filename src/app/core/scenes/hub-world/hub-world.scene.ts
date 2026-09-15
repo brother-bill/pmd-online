@@ -17,9 +17,6 @@ import { KecleonShopDialogComponent } from '../../../shared/components/dialog/ke
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
-import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
-import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
-import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -85,6 +82,7 @@ import {
 } from '../district/district-map';
 import type { MapRect } from '../district/district-map';
 import { GuildGroundsScene } from '../district/guild-grounds.scene';
+import { LandingScene } from '../district/landing.scene';
 import {
     addWorldText,
     buildColliders,
@@ -124,12 +122,6 @@ import {
 } from './vignette-bell-cutscene';
 import { playPlotGrant, PLOT_GRANT_DEX_NOS } from './plot-cutscene';
 import { PlotScene } from '../plot/plot.scene';
-import {
-    playPondUnlock,
-    pondCutsceneAnimations,
-    POND_CUTSCENE_DEX_NOS,
-} from './pond-cutscene';
-import { FishingService } from '../../services/fishing/fishing.service';
 import {
     playCharterScene,
     charterAnimations,
@@ -186,12 +178,9 @@ type StationKey =
     | 'storage'
     | 'board'
     | 'party'
-    | 'spring'
     | 'bank'
     | 'guild'
-    | 'pond'
     | 'plot'
-    | 'post'
     | 'coin'
     | 'visitor';
 
@@ -314,6 +303,35 @@ const HUB_ROADS: readonly HubRoad[] = [
             isLocked: scene => scene.isNorthGateShut(),
         },
     },
+    {
+        // The south road to the Landing (doc 32 §2/§4, H3) — the square's
+        // other unused painted road. The sand runs from the crossroads down
+        // to the bottom edge between two rails (the colliders at x 490–504
+        // and x 544–560), so the mouth is the 40px of road between them.
+        // Never gated: the pond behind it keeps its own beat and the
+        // signpost says so.
+        name: 'south',
+        rect: { x: 504, y: 688, w: 40, h: 16 },
+        intent: 'down',
+        to: Scenes.DistrictSouth,
+        spawnOnArrival: 'hub',
+        arrivalFrom: 'south',
+        returnSpawn: { x: 524, y: 656 },
+        returnSpawnAnchor: 'spawn-south',
+        portal: 'hub-south-portal',
+        signpost: {
+            // No painted signpost on this road (the north one has the only
+            // sign art in the square), so the words hang on the grass west
+            // of the road head, clear of the hedge row on its east side and
+            // above the tree line that starts at y 573.
+            x: 482,
+            y: 552,
+            titleKey: 'story.district.south.sign.title',
+            bodyKey: 'story.district.south.sign.body',
+            lockedKey: 'story.district.south.sign.locked',
+            isLocked: scene => scene.isSouthGateShut(),
+        },
+    },
 ];
 
 /** A road's live state this visit. */
@@ -374,7 +392,6 @@ export class HubWorldScene extends BaseScene {
     private readonly featureGates = inject(FeatureGateService);
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly trans = inject(TranslationService);
-    private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
     private readonly chatter = inject(HubChatterService);
 
@@ -396,39 +413,19 @@ export class HubWorldScene extends BaseScene {
         // station); a Tiled "Stations" point named 'coin' overrides them.
         { key: 'coin', label: "Meowth's Coin Toss", labelKey: 'story.daily.coin.station', x: 575, y: 305, npcId: '0052', npcName: 'Meowth' },
         { key: 'party', label: 'Play Together', x: 388, y: 264, npcId: '0446', npcName: 'Munchlax' },
-        { key: 'spring', label: 'Luminous Spring', x: 60, y: 340, npcId: '0490', npcName: 'Manaphy' },
         // Lampkeepers' Guild (doc 15 A1-4) — Ampharos, the Light Pokémon.
         // Coords are a first pass near the board; move via the Tiled
         // "Stations" object layer (point named 'guild') when the map gets one.
         { key: 'guild', label: "Lampkeepers' Guild", x: 476, y: 356, npcId: '0181', npcName: 'Ampharos' },
-        // Trade Post (doc 24 §5) — Pelipper, postmaster. Coords are a first
-        // pass beside the board; move via the Tiled "Stations" object layer
-        // (point named 'post') when the map gets one.
-        { key: 'post', label: 'Trade Post', x: 543, y: 400, npcId: '0279', npcName: 'Pelipper' },
-        // Gone north with doc 32 §3 (H2), and deliberately not left behind as
-        // a second mount: the Marowak dojo, the Play Yard notice and its three
-        // tables, the RPS Munchlax, Chansey's register, the Wobbuffet quiz
-        // tent and the mega-stone Kecleon are all in
-        // `district/guild-grounds-stations.ts` now.
-        // Whiscash Pond (doc 27 / T3) — the west river, on the east bank two
-        // steps south of the bridge, looking straight across the water at
-        // Manaphy's spring (60,340). Feature-flag gated until the T0
-        // forgotten-place web replaces the flag; a Tiled "Stations" point
-        // named 'pond' still overrides these, like every other station.
-        //
-        // The doc's first-pass coords were (60,430) and the owner could not
-        // reach them (playtest 2026-09-12). That spot is SEALED: the shipped
-        // obstacle layer fences the whole south-west quarter off — the rail
-        // at y 336–360 runs from x -5 to x 133 and the river collider closes
-        // x 133–166 from y 336 down to y 563, so x<133 / y>360 is scenery no
-        // walk can enter (BFS over every collider from the spawn point; the
-        // nearest a player could stand was 111px away, twice the 56px
-        // STATION_RADIUS). Same BFS says this point is stood-next-to from all
-        // EIGHT octants, 17px off the water and 128px from the nearest other
-        // station, and `hub-station-reach.spec.ts` keeps it that way.
-        ...(BALANCE.fishingEnabled
-            ? [{ key: 'pond' as const, label: 'Whiscash Pond', x: 180, y: 384, npcId: '0340', npcName: 'Whiscash' }]
-            : []),
+        // Gone north with doc 32 §3 (H2): the Marowak dojo, the Play Yard
+        // notice and its three tables, the RPS Munchlax, Chansey's register,
+        // the Wobbuffet quiz tent and the mega-stone Kecleon, all in
+        // `district/guild-grounds-stations.ts` now. Gone SOUTH with H3, for
+        // the same reason and to the same shape: Whiscash's pond (off the
+        // ferry pier, where the water is animated instead of painted),
+        // Pelipper's trade post (the port IS the post office) and Manaphy's
+        // Luminous Spring (the centre plinth) are in
+        // `district/landing-stations.ts`. Neither map mounts them twice.
         // Forgotten places (doc 19): sign props until each feature's ticket
         // lands. PLACEHOLDER coords along the west/south edges (dev click
         // logger first pass) — a Tiled "Stations" point per key overrides.
@@ -446,14 +443,6 @@ export class HubWorldScene extends BaseScene {
         { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Sprite }
     >();
     private dialogBusy = false;
-    /**
-     * `square.pond` beat resolved on create. While false the pond is a
-     * "forgotten place" stand-in: graypatch-tinted NPC, closed line on
-     * interact (T0's real forgotten-prop pattern replaces this).
-     */
-    private pondUnlocked = false;
-    private pondSprite?: Phaser.GameObjects.Sprite;
-    private pondLabel?: Phaser.GameObjects.Text;
     /** Every Tiled "Stations" point by name — see applyStationAnchors. */
     private readonly stationAnchors = new Map<string, { x: number; y: number }>();
     /**
@@ -467,8 +456,6 @@ export class HubWorldScene extends BaseScene {
     private coinLabel?: Phaser.GameObjects.Text;
     /** Today's flip already claimed, per the mirrored record (doc 21 §4). */
     private coinFlipSpent = false;
-    /** Last fishing phase seen by the update poll — emotes fire on edges. */
-    private lastFishingPhase = 'idle';
     /** Party members mirrored in the square (doc 10 §2 presence), by peer id. */
     private hubGhosts = new Map<
         string,
@@ -676,7 +663,6 @@ export class HubWorldScene extends BaseScene {
         }
 
         // Pokémon Square stations: walk up + press E/Space (doc 08)
-        this.pondUnlocked = await this.storyState.hasBeat('square.pond');
         await this.createStations();
 
         // The daily cycle (doc 20 §8 / doc 21 §4). Deliberately NOT awaited:
@@ -690,14 +676,13 @@ export class HubWorldScene extends BaseScene {
         // The west road (doc 22 §2): forgotten sign or open exit to the plot
         await this.createRoads();
 
-        // Any open dialog OR the Tab menu OR a focused chat input OR the
-        // fishing minigame owns input: the walker stops (Phaser reads key
-        // STATE, so only a shared gate can stop it — doc 10 input worlds)
+        // Any open dialog OR the Tab menu OR a focused chat input owns
+        // input: the walker stops (Phaser reads key STATE, so only a shared
+        // gate can stop it — doc 10 input worlds)
         this.player.isUiCaptured = () =>
             this.dialogService.hasOpenDialogs() ||
             this.hubMenu.open() ||
             this.chat.inputCaptured() ||
-            this.fishing.active() ||
             // The asset gallery has a filter box: a typed 'd' must not also
             // walk the leader out from under the preview stage (doc 30 §4).
             this.gallery.open();
@@ -864,27 +849,6 @@ export class HubWorldScene extends BaseScene {
 
         // Party presence: broadcast our square position, mirror teammates
         this.events.on('update', () => this.syncHubPresence());
-
-        // Leaving the hub (dungeon start, scene swap) reels the line in —
-        // the minigame is hub-only and must not tick over other scenes.
-        this.events.once('shutdown', () => this.fishing.end());
-
-        // Fishing minigame feedback on the canvas side: the bite pops '!'
-        // over the player (CutsceneDirector.emote), the landing a '♪'.
-        this.events.on('update', () => {
-            const phase = this.fishing.phase();
-            if (phase === this.lastFishingPhase) return;
-            this.lastFishingPhase = phase;
-            const sprite = this.player?.sprite;
-            if (!sprite) return;
-            if (phase === 'bite') {
-                void new CutsceneDirector(this, {
-                    onExclaim: () => void this.battleSfx.play('EVT_Emote_Exclaim_Surprised'),
-                }).emote(sprite, '!');
-            } else if (phase === 'landed') {
-                void new CutsceneDirector(this).emote(sprite, '♪');
-            }
-        });
 
         // Hub-entry sequence — these each own the screen, so they must run
         // one after another, never concurrently (a frozen-run Resume dialog
@@ -1110,48 +1074,10 @@ export class HubWorldScene extends BaseScene {
                 return;
             }
 
-            // T3 `square.pond` unlock (doc 27 §1): the second Tiny Woods
-            // visit found the Old Rod. Clear COUNTS aren't representable
-            // until T0's progression web lands, so the fast path reads
-            // first-graypatch + tiny-woods cleared (the graypatch beat
-            // itself needs Mt. Thunder, well past a second Tiny Woods run);
-            // the slow path is the rank tier. Brief-sanctioned fallback.
-            if (BALANCE.fishingEnabled && !this.pondUnlocked) {
-                const profile = await this.save.getProfile();
-                const fastPath =
-                    (await this.storyState.hasBeat('act1.first-graypatch')) &&
-                    this.progress.isCleared('tiny-woods');
-                const slowPath = rankForRp(profile.rankPoints).tier >= BALANCE.fishPondRankTier;
-                if (fastPath || slowPath) {
-                    const script =
-                        castScript ?? (await this.buildLeaderStandInScript());
-                    if (script) {
-                        const pondStation = this.stations.find(s => s.key === 'pond');
-                        await this.runStoryScene(script, POND_CUTSCENE_DEX_NOS, () =>
-                            playPondUnlock({
-                                stage: this.sceneStage!,
-                                director: this.sceneDirector!,
-                                script,
-                                speciesName: s => this.storyState.speciesName(s),
-                                say: lines => this.sayStory(lines),
-                                pondPoint: {
-                                    x: pondStation?.x ?? 180,
-                                    y: pondStation?.y ?? 384,
-                                },
-                                springPoint: this.stationNpcAt('spring'),
-                                playerSprite: this.player.sprite,
-                                playSfx: key => void this.battleSfx.play(key),
-                                restoreCamera: () => this.restoreCameraFollow(),
-                            }),
-                            pondCutsceneAnimations(),
-                        );
-                        await this.storyState.markBeat('square.pond');
-                        this.pondUnlocked = true;
-                        this.setPondLocked(false);
-                        return;
-                    }
-                }
-            }
+            // The `square.pond` unlock scene went south with the pond (doc
+            // 32 §6 H3): it stages Whiscash at his own station, and that
+            // station is on the Landing's pier now, so `LandingScene` plays
+            // it on arrival there. Same gates, same beat, same lines.
 
             // square.charter (doc 19): once the team is inducted, Ampharos
             // finally asks Kangaskhan for the founding ledger. No cast
@@ -2100,12 +2026,26 @@ export class HubWorldScene extends BaseScene {
         });
     }
 
+    /**
+     * The scene class per destination. A `Scenes` key alone is not enough:
+     * the target may not be registered with the game yet, and `transitionTo`
+     * is what builds it through the injector (`BaseScene`).
+     */
     private takeRoad(road: HubRoad): Promise<void> {
-        return road.to === Scenes.Plot
-            ? this.transitionTo(Scenes.Plot, PlotScene, { from: road.spawnOnArrival })
-            : this.transitionTo(Scenes.DistrictNorth, GuildGroundsScene, {
-                  from: road.spawnOnArrival,
-              });
+        switch (road.to) {
+            case Scenes.Plot:
+                return this.transitionTo(Scenes.Plot, PlotScene, {
+                    from: road.spawnOnArrival,
+                });
+            case Scenes.DistrictSouth:
+                return this.transitionTo(Scenes.DistrictSouth, LandingScene, {
+                    from: road.spawnOnArrival,
+                });
+            default:
+                return this.transitionTo(Scenes.DistrictNorth, GuildGroundsScene, {
+                    from: road.spawnOnArrival,
+                });
+        }
     }
 
     /**
@@ -2150,6 +2090,24 @@ export class HubWorldScene extends BaseScene {
                 this.save.getProfile(),
             ]);
             return !dojoDoorsOpen(beatenLugia, rankForRp(profile.rankPoints).tier);
+        } catch {
+            return true;
+        }
+    }
+
+    /**
+     * Is anything down the south road still shut? (doc 32 §4's locked line.)
+     *
+     * One of the three that moved south has a gate: Whiscash's pond, which
+     * opens on the `square.pond` beat its own unlock scene stamps — the same
+     * flag `LandingScene` reads to decide whether the elder is awake or gray
+     * in the mud, so the sign cannot claim a closed pier that is open. The
+     * trade post and the spring have never been gated at the station. An
+     * unreadable save keeps the sign honest by saying "shut".
+     */
+    async isSouthGateShut(): Promise<boolean> {
+        try {
+            return !(await this.storyState.hasBeat('square.pond'));
         } catch {
             return true;
         }
@@ -2229,7 +2187,6 @@ export class HubWorldScene extends BaseScene {
                 .setOrigin(0.5, 1)
                 .setDepth(50);
             this.keepLabelOnMap(label);
-            if (station.key === 'pond') this.pondLabel = label;
             if (station.key === 'coin') this.coinLabel = label;
 
             // Forgotten-place prop (doc 19): a sign, grayed out — the label
@@ -2274,15 +2231,12 @@ export class HubWorldScene extends BaseScene {
                         sprites.sprite.setDepth(40);
                         this.stationNpcSprites.set(station.key, sprites);
                         if (station.npcVariant) await manager.switchVariant('0000');
-                        if (station.key === 'pond') this.pondSprite = sprites.sprite;
                     }
                 } catch {
                     /* NPC sprite is flavor — the station still works */
                 }
             }
         }
-        this.setPondLocked(!this.pondUnlocked);
-
         this.interactPrompt = this.addHubText(0, 0, '', 12, { color: '#ffd54f' })
             .setOrigin(0.5, 1)
             .setDepth(60)
@@ -2493,21 +2447,6 @@ export class HubWorldScene extends BaseScene {
     }
 
     /**
-     * Forgotten-pond stand-in (T0's pattern, T3's flag): while locked the
-     * elder and his sign wear the graypatch gray (0x9aa0a8 — the same coat
-     * the dungeon graypatch room uses), and wake to full color on unlock.
-     */
-    private setPondLocked(locked: boolean): void {
-        if (locked) {
-            this.pondSprite?.setTint(0x9aa0a8).setAlpha(0.85);
-            this.pondLabel?.setTint(0x9aa0a8);
-        } else {
-            this.pondSprite?.clearTint().setAlpha(1);
-            this.pondLabel?.clearTint();
-        }
-    }
-
-    /**
      * Nudge a world-space label fully inside the map so edge stations
      * (the gate sits at x=881 of 944) don't run off the camera bounds.
      */
@@ -2559,8 +2498,7 @@ export class HubWorldScene extends BaseScene {
                 this.dialogBusy ||
                 this.dialogService.hasOpenDialogs() ||
                 this.hubMenu.open() ||
-                this.chat.panelOpen() ||
-                this.fishing.active(),
+                this.chat.panelOpen(),
             alive: () => this.scene.isActive(),
         };
     }
@@ -2571,8 +2509,6 @@ export class HubWorldScene extends BaseScene {
         if (this.dialogService.hasOpenDialogs() || this.hubMenu.open()) return;
         // Typing 'e'/space into the gallery's filter box, same as the chat field
         if (this.gallery.open()) return;
-        // Space/E belong to the minigame while a line is in the water
-        if (this.fishing.active()) return;
         // Typing 'e'/space into the chat field must not open a station
         if (this.chat.inputCaptured()) return;
         void this.openStation(this.nearestStation.key);
@@ -2604,18 +2540,8 @@ export class HubWorldScene extends BaseScene {
             case 'party':
                 this.openSimpleDialog(PartyDialogComponent);
                 return;
-            case 'spring':
-                this.openSimpleDialog(LuminousSpringDialogComponent);
-                return;
             case 'guild':
                 await this.openGuildStation();
-                return;
-            case 'post':
-                await this.openTradePost();
-
-                return;
-            case 'pond':
-                await this.openPondStation();
                 return;
             case 'coin':
                 await this.openCoinFlipStation();
@@ -2627,30 +2553,6 @@ export class HubWorldScene extends BaseScene {
                 await this.openTownStation(key);
                 return;
         }
-    }
-
-    /**
-     * Whiscash Pond (doc 27): a closed line while forgotten (`square.pond`
-     * unset), the Fish/Log/Rods dialog once the unlock scene has played.
-     */
-    private async openPondStation(): Promise<void> {
-        if (!this.pondUnlocked) {
-            try {
-                const script =
-                    (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
-                if (!script) return;
-                const whiscash = script.as({
-                    species: 'Whiscash',
-                    dexNo: 340,
-                    name: this.storyState.speciesName('Whiscash'),
-                });
-                await this.sayStory([whiscash('story.square.pond.closed')]);
-            } catch (error) {
-                console.error('[Story] pond closed line failed', error);
-            }
-            return;
-        }
-        this.openSimpleDialog(PondDialogComponent);
     }
 
     /**
@@ -2733,43 +2635,6 @@ export class HubWorldScene extends BaseScene {
         } catch (error) {
             console.error('[Story] guild induction failed', error);
         }
-    }
-
-    /**
-     * Pelipper's Trade Post (doc 24 §5). The first visit reads postal
-     * regulation 7-C — the in-world statement of the whole design: the Post
-     * only ever handles goods it registered itself, so nothing can be
-     * conjured out of a player's pack. After that the counter opens straight
-     * away with a standing line.
-     */
-    private async openTradePost(): Promise<void> {
-        const pelipper = {
-            species: 'Pelipper',
-            dexNo: 279,
-            name: this.storyState.speciesName('Pelipper'),
-        };
-        const say = (key: string) => ({
-            text: this.storyText(key),
-            speaker: { dexNo: pelipper.dexNo, name: pelipper.name, emotion: 'Normal' },
-        });
-        this.dialogBusy = true;
-        try {
-            if (await this.storyState.hasBeat('square.post-intro')) {
-                await this.sayStory([say('story.square.post.return.1')]);
-            } else {
-                await this.sayStory([
-                    this.storyText('story.square.post.intro.1'),
-                    say('story.square.post.intro.2'),
-                    say('story.square.post.intro.3'),
-                    say('story.square.post.intro.4'),
-                    say('story.square.post.intro.5'),
-                ]);
-                await this.storyState.markBeat('square.post-intro');
-            }
-        } finally {
-            this.dialogBusy = false;
-        }
-        this.openSimpleDialog(TradePostDialogComponent);
     }
 
     private openSimpleDialog(

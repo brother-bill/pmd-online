@@ -295,6 +295,51 @@ export function parseAnimLayers(json: TiledMapJson): DistrictAnimLayer[] {
     });
 }
 
+/** Where a layer's frames are drawn, and how big they are. */
+export interface AnimLayerPlacement {
+    /** Top-left of frame 0 in world px. */
+    x: number;
+    y: number;
+    frameWidth: number;
+    frameHeight: number;
+    frames: number;
+    /**
+     * Problems worth saying out loud: a sheet whose height does not divide
+     * into `frames` frames, or a frame that does not cover its region.
+     */
+    warnings: string[];
+}
+
+/**
+ * Read a layer's geometry — pure, so a spec can judge the map's own numbers
+ * without booting Phaser.
+ */
+export function animLayerPlacement(layer: DistrictAnimLayer): AnimLayerPlacement {
+    const frameWidth = layer.region.w;
+    const frameHeight = layer.region.h;
+    // `-0` is a real value that compares equal to 0 and prints as "-0" — in a
+    // sprite position it is harmless and in a diff it is a red herring.
+    const negate = (value: number): number => (value === 0 ? 0 : -value);
+    const x = negate(layer.texOffset?.dx ?? 0);
+    const y = negate(layer.texOffset?.dy ?? 0);
+    const warnings: string[] = [];
+
+    const [sheetW, sheetH] = layer.sheetSize ?? [0, 0];
+    if (sheetH && sheetH !== frameHeight * layer.frames) {
+        warnings.push(
+            `sheet is ${sheetW}×${sheetH} but ${layer.frames} frames of ` +
+                `${frameWidth}×${frameHeight} need ${frameHeight * layer.frames}px of height`,
+        );
+    }
+    if (x !== layer.region.x || y !== layer.region.y) {
+        warnings.push(
+            `frame lands at (${x},${y}) but the region starts at ` +
+                `(${layer.region.x},${layer.region.y}) — the strip would overhang`,
+        );
+    }
+    return { x, y, frameWidth, frameHeight, frames: layer.frames, warnings };
+}
+
 function objectLayer(json: TiledMapJson, name: string): TiledObjectLayerLike | undefined {
     return json.layers.find(layer => layer.name === name && layer.type === 'objectgroup');
 }

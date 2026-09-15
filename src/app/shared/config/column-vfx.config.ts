@@ -41,6 +41,7 @@ export type ColumnEvent =
     | 'cutscene-mewtwo'
     | 'hub-plot-portal'
     | 'hub-north-portal'
+    | 'hub-south-portal'
     | 'district-hub-portal'
     | 'hub-dungeon-return';
 
@@ -62,9 +63,10 @@ export const COLUMN_VFX: Readonly<Record<ColumnEvent, ColumnVfxSpec>> = {
     'cutscene-lugia': { key: 'Column_Tan', direction: 'arrival' },
     'cutscene-mewtwo': { key: 'Column_Purple', direction: 'arrival' },
     'hub-plot-portal': { key: 'Column_White', direction: 'departure' },
-    // The two town roads (doc 32 §4): the square's north road out, and the
-    // walk back down into it from a district.
+    // The town's roads (doc 32 §4): the square's north and south roads out,
+    // and the walk back into it from a district.
     'hub-north-portal': { key: 'Column_White', direction: 'departure' },
+    'hub-south-portal': { key: 'Column_White', direction: 'departure' },
     'district-hub-portal': { key: 'Column_White', direction: 'departure' },
     'hub-dungeon-return': { key: 'Column_White', direction: 'arrival' },
 };

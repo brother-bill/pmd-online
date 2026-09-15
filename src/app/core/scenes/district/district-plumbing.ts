@@ -21,12 +21,27 @@ import type { ColliderSpec } from './district-map';
 export const DISTRICT_DEPTHS = {
     /** The painting the map IS (doc 32 §2) — under everything. */
     below: 0,
+    /**
+     * A strip the map animates over the painting (doc 32 §2 `animLayers`):
+     * the Landing's sea. Above the painting it replaces, below everything
+     * that stands on it.
+     */
+    animLayer: 2,
+    /**
+     * Art that patches a gap in the painting itself (the Landing's pier
+     * deck). Above the animated strip, because the strip carries the same
+     * gap — see `LandingScene.createPierDeck`.
+     */
+    patch: 3,
     /** Set dressing and props; the hub and plot both already use 8. */
     prop: 8,
     /** `PMDAnimationDriver.initSprites`: shadow 9, sprite 10. */
     player: 10,
     /** Art that draws OVER the player (cliffs, hut tops — doc 32 §2). */
     above: 20,
+    /** Station keepers: above the map's own set dressing, below the labels. */
+    stationNpc: 40,
+    stationLabel: 50,
     /** Ghost sprites and their name labels. */
     ghost: 40,
     ghostLabel: 60,

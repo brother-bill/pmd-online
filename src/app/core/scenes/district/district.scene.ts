@@ -33,10 +33,13 @@ import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './distric
 import { nearestWithin } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
 import { aboveTextureKey, belowTextureKey, mountDistrictMap } from './district-descriptor';
+import type { DistrictStationDef } from './district-stations';
+import { FORGOTTEN_LABEL_COLOR, FORGOTTEN_TINT } from './district-stations';
 import type { ChatterHost } from './district-chatter';
-import { DistrictChatter } from './district-chatter';
+import { DistrictChatter, castWithinEarshot } from './district-chatter';
 import type { BubbleLike } from '../../../shared/lib/chat/chat-bubbles';
 import { AppEvents } from '../../../shared/events';
+import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
     emitColumn,
@@ -54,6 +57,12 @@ import {
 /** One walk-up target for the `[E]` prompt. */
 export interface DistrictPromptTarget extends MapPoint {
     key: string;
+}
+
+/** A station's live sprites, for cutscene reactions and chatter anchors. */
+export interface DistrictStationNpc {
+    sprite: Phaser.GameObjects.Sprite;
+    shadow: Phaser.GameObjects.Sprite;
 }
 
 /** A peer standing on this map, drawn as a translucent ghost. */
@@ -134,6 +143,12 @@ export abstract class DistrictScene extends BaseScene {
      */
     protected clampPromptToMap = false;
 
+    /** Station positions this visit — the map's anchors over the defaults. */
+    protected readonly stationPoints = new Map<string, MapPoint>();
+    /** Station keepers by key — cutscene reactions and chatter hang off these. */
+    protected readonly stationNpcs = new Map<string, DistrictStationNpc>();
+    protected readonly stationLabels = new Map<string, Phaser.GameObjects.Text>();
+
     /** True while a scripted scene owns input (gates stations and exits). */
     protected cutsceneActive = false;
     protected sceneDirector?: CutsceneDirector;
@@ -197,6 +212,9 @@ export abstract class DistrictScene extends BaseScene {
         this.exitZones = [];
         this.exitOverlaps = [];
         this.chatterLayer = undefined;
+        this.stationPoints.clear();
+        this.stationNpcs.clear();
+        this.stationLabels.clear();
         this.resetVisitState();
 
         // Hold the scene invisible until staged (the hub's anti-pop-in).
@@ -287,6 +305,7 @@ export abstract class DistrictScene extends BaseScene {
         this.obstacles = mounted.obstacles;
         this.exitRects = mounted.exits;
         this.spawnPoint = mounted.spawn;
+        this.anchorStations(mounted.data);
         this.onMapRead(mounted.data);
     }
 
@@ -336,16 +355,242 @@ export abstract class DistrictScene extends BaseScene {
         return this.dialogService.hasOpenDialogs() || this.hubMenu.open() || this.cutsceneActive;
     }
 
+    // ─── the stations (doc 32 §3) ───
+
+    /**
+     * The counters this map mounts, as data. A district states its table and
+     * `openStation` handlers; everything below — the anchors, the labels, the
+     * keepers, the forgotten rendering, the prompt and the `[E]` — is the
+     * same on every map, which is why the Landing (H3) added three stations
+     * and no second copy of any of it.
+     */
+    protected districtStations(): readonly DistrictStationDef[] {
+        return [];
+    }
+
+    /**
+     * Anchor every station to the map's "Stations" layer. The painted
+     * districts ship their interactables ON the map (unlike the square,
+     * which has no such layer), so a point that is missing is a converter
+     * regression, not a design choice — say so rather than drift silently.
+     */
+    private anchorStations(map: DistrictMapData): void {
+        for (const station of this.districtStations()) {
+            const anchor = map.anchors.get(station.anchor);
+            if (!anchor) {
+                console.warn(
+                    `[District] ${this.descriptor.key}: ${this.descriptor.mapJson} has no ` +
+                        `'${station.anchor}' point — station '${station.key}' falls back to ` +
+                        `(${station.x},${station.y})`,
+                );
+            }
+            this.stationPoints.set(station.key, anchor ?? { x: station.x, y: station.y });
+        }
+    }
+
+    /** Live position of a station (the yard's tables, the pond's bank). */
+    protected stationPoint(station: DistrictStationDef): MapPoint {
+        return this.stationPoints.get(station.key) ?? { x: station.x, y: station.y };
+    }
+
+    /** Live position of any station by key, or null — cutscene anchors. */
+    protected stationAt(key: string): MapPoint | null {
+        const point = this.stationPoints.get(key);
+        return point ? { ...point } : null;
+    }
+
+    /**
+     * Is this station's gate shut right now? A forgotten place states that in
+     * WORDS as well as by colour (WCAG 1.4.1) — see `stationLabel`.
+     */
+    protected stationForgotten(_station: DistrictStationDef): boolean {
+        return false;
+    }
+
+    /** The words over a station. */
+    protected stationLabel(station: DistrictStationDef): string {
+        return this.storyText(station.labelKey);
+    }
+
+    /** Extra art for one station (the Play Yard's table stand-ins). */
+    protected decorateStation(_station: DistrictStationDef, _point: MapPoint): void {}
+
+    /**
+     * Stage the map's counters: a label, and a keeper for the ones that have
+     * one. A station whose gate is shut renders the way it did in the square
+     * — `hidden` (no keeper, the closed dojo) or `gray` (the keeper tinted
+     * out, the sleeping pond), declared per row rather than branched on here.
+     */
+    protected async createStations(): Promise<void> {
+        for (const station of this.districtStations()) {
+            const point = this.stationPoint(station);
+            const forgotten = this.stationForgotten(station);
+
+            this.decorateStation(station, point);
+
+            const label = this.addDistrictText(
+                point.x,
+                point.y - 30,
+                this.stationLabel(station),
+                12,
+                { color: forgotten ? FORGOTTEN_LABEL_COLOR : '#ffffff' },
+            )
+                .setOrigin(0.5, 1)
+                .setDepth(DISTRICT_DEPTHS.stationLabel);
+            this.stationLabels.set(station.key, label);
+
+            if (!station.npcId) continue;
+            if (forgotten && (station.forgottenAs ?? 'hidden') === 'hidden') continue;
+            try {
+                // Counter NPCs only idle — skip the ~30 combat/cutscene
+                // atlases a full variant load would fetch per species.
+                const manager = await this.pokemonLoader.loadPokemon(
+                    this,
+                    station.npcId,
+                    station.npcName ?? station.key,
+                    { animations: HUB_NPC_ANIMATIONS },
+                );
+                if (!manager || !this.scene.isActive()) continue;
+                const driver = new PMDAnimationDriver(this, manager);
+                const sprites = driver.initSprites(point.x, point.y);
+                driver.ensureAnimations();
+                driver.setIdle('down');
+                sprites.sprite.setDepth(DISTRICT_DEPTHS.stationNpc);
+                if (forgotten) sprites.sprite.setTint(FORGOTTEN_TINT).setAlpha(0.85);
+                this.stationNpcs.set(station.key, sprites);
+            } catch {
+                /* the keeper's sprite is flavor — the station still works */
+            }
+        }
+    }
+
+    /**
+     * Re-read every label and tint whose text states a live condition (the
+     * dojo's doors, the pond's water). Called when a dialog closes: a station
+     * visit can be the very thing that opens the gate next door.
+     */
+    protected refreshStationLabels(): void {
+        for (const station of this.districtStations()) {
+            const forgotten = this.stationForgotten(station);
+            this.stationLabels
+                .get(station.key)
+                ?.setText(this.stationLabel(station))
+                .setColor(forgotten ? FORGOTTEN_LABEL_COLOR : '#ffffff');
+            const npc = this.stationNpcs.get(station.key);
+            if (!npc) continue;
+            if (forgotten) npc.sprite.setTint(FORGOTTEN_TINT).setAlpha(0.85);
+            else npc.sprite.clearTint().setAlpha(1);
+        }
+    }
+
+    /**
+     * Open a station without the walk (`__pmdTestApi.openDistrictStation`) —
+     * the district's `openHubStation`. Runs the REAL handler, gates and all.
+     */
+    openDebugStation(key: string): Promise<void> {
+        return this.openStation(key);
+    }
+
+    /** What walking up and pressing E does here. */
+    protected async openStation(_key: string): Promise<void> {}
+
+    protected interactWithNearestStation(): void {
+        if (!this.nearestTarget || this.dialogBusy || this.cutsceneActive) return;
+        if (this.isUiCaptured()) return;
+        void this.openStation(this.nearestTarget);
+    }
+
+    /**
+     * E / Space / gamepad X open the nearest station, and any UI closing
+     * re-reads what the town looks like now. Both are the same on every
+     * district with counters on it; a map with none never calls this.
+     */
+    protected installStationInput(): void {
+        this.input.keyboard?.on('keydown-E', () => this.interactWithNearestStation());
+        this.input.keyboard?.on('keydown-SPACE', () => this.interactWithNearestStation());
+        // Gamepad X (W3C button 2) = interact, the pad equivalent of E.
+        let prevPadInteract = false;
+        this.events.on('update', () => {
+            const pressed = padButtonPressed(activeGamepad(), 2);
+            if (pressed && !prevPadInteract) this.interactWithNearestStation();
+            prevPadInteract = pressed;
+        });
+        // A station visit can change rank, party or a story beat — all of
+        // them gate chatter, so re-snapshot on the way out.
+        let uiWasCaptured = false;
+        this.events.on('update', () => {
+            const captured = this.dialogService.hasOpenDialogs() || this.hubMenu.open();
+            if (uiWasCaptured && !captured) {
+                void this.chatterService.refresh();
+                this.onUiClosed();
+            }
+            uiWasCaptured = captured;
+        });
+    }
+
+    /** Any dialog just closed — re-read whatever it might have changed. */
+    protected onUiClosed(): void {
+        this.refreshStationLabels();
+    }
+
+    /**
+     * Who can be overheard on this map (doc 20 §5).
+     *
+     * The cast ids ARE the station keys, so a keeper who moves districts
+     * keeps every line they had — the content did not move, only the sprites
+     * did. An exchange whose other speaker stayed behind simply stops being
+     * eligible on both maps, which is what `chatterMatches` already does for
+     * a gated station.
+     */
+    protected stationChatterHost(): ChatterHost {
+        return {
+            speakerAt: castId => {
+                const npc = this.stationNpcs.get(castId);
+                if (!npc || !npc.sprite.visible) return null;
+                // Above the NPC AND above its station sign (labels sit at
+                // y-30 with a 12px box), so a line never covers the name of
+                // the counter it is about.
+                return { x: npc.sprite.x, y: npc.sprite.y - 46 };
+            },
+            castInEarshot: () => castWithinEarshot(this.player?.sprite, this.castSprites()),
+            busy: () =>
+                this.cutsceneActive ||
+                this.dialogBusy ||
+                this.dialogService.hasOpenDialogs() ||
+                this.hubMenu.open() ||
+                this.chatterBusy(),
+            alive: () => this.scene.isActive(),
+        };
+    }
+
+    /** Map-specific reasons the town should hold its tongue. */
+    protected chatterBusy(): boolean {
+        return false;
+    }
+
+    /** Station sprites keyed by CAST id (a table has no voice). */
+    private *castSprites(): Generator<[string, DistrictStationNpc]> {
+        for (const station of this.districtStations()) {
+            if (!station.cast) continue;
+            const npc = this.stationNpcs.get(station.key);
+            if (npc) yield [station.cast, npc];
+        }
+    }
+
     // ─── the walk-up prompt ───
 
     /** Walk-up targets on this map; nearest within the radius wins. */
     protected promptTargets(): DistrictPromptTarget[] {
-        return [];
+        return this.districtStations().map(station => ({
+            key: station.key,
+            ...this.stationPoint(station),
+        }));
     }
 
     /** The prompt text for a target, WITHOUT the `[E]`. */
-    protected promptLabel(_key: string): string {
-        return '';
+    protected promptLabel(key: string): string {
+        const station = this.districtStations().find(candidate => candidate.key === key);
+        return station ? this.stationLabel(station) : '';
     }
 
     protected updatePrompt(): void {
@@ -769,6 +1014,8 @@ export abstract class DistrictScene extends BaseScene {
     protected override onShutdown(): void {
         this.chatterLayer?.destroy();
         this.chatterLayer = undefined;
+        this.stationNpcs.clear();
+        this.stationLabels.clear();
         this.destroyGhosts();
         this.ghostsLoading.clear();
         this.player?.destroy();

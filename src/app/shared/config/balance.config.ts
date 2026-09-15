@@ -1083,6 +1083,17 @@ export const BALANCE = {
      * `hub-station-reach.spec.ts` are both measured against.
      */
     walkUpPromptRadiusPx: 56,
+    /**
+     * Frame rate for a map's animated strip (doc 32 §2 `animLayers`) — the
+     * Landing's ten-frame sea.
+     *
+     * PMDO states the same thing as a `frameLength` of 10 ticks, and its
+     * ticks are 60Hz, so six frames a second IS the strip's authored speed.
+     * It lives here rather than being divided out of the map because the sea
+     * is a mood: a knob the owner can slow to a swell or speed to a chop
+     * without re-cutting a map file.
+     */
+    districtAnimLayerFps: 6,
 } as const;
 
 /**

@@ -26,6 +26,19 @@ export const PLOT_BGM = 'blue_rescue_team/1-10-rescue-team-base';
 export const NORTH_BGM = 'explorers_of_sky/1-8-wigglytuff-s-guild';
 
 /**
+ * The Landing — the town's south district (doc 32 §2, H3).
+ *
+ * A port with a ferry dock, a postmaster and the sea moving behind all of
+ * it, so the track is EoS's own harbour theme: Pelipper Island is the game's
+ * "somebody will carry this across the water for you" music, and Pelipper is
+ * standing right there. Deliberately NOT `On the Beach at Dusk` — that one is
+ * A1-1's, and a story beat's leitmotif playing on a shopping trip spends it
+ * (doc 13 §12). Verified on the CDN
+ * (`sound/explorers_of_sky/1-102-pelipper-island.mp3`, 62s).
+ */
+export const SOUTH_BGM = 'explorers_of_sky/1-102-pelipper-island';
+
+/**
  * Screen themes outside the `sound/` library: `feature/` paths resolve
  * against the CDN root (MusicService.trackUrl). Playing these through
  * MusicService keeps them on the master/music volume sliders — the menu
