@@ -1686,6 +1686,10 @@ export class PlotScene extends DistrictScene {
                     // Restage instead, so the geometry is the room's own.
                     if (!this.houseSet || !this.sameShape(next)) {
                         this.stageRoom(next);
+                        // The residents were stood on the OLD room's cells,
+                        // and a restage moved the origin out from under them.
+                        // They are part of the picture, so they move with it.
+                        void this.respawnResidents(next);
                     } else {
                         // Draw what we have NOW — the room must never lag a
                         // commit behind — then, if this commit introduced a
@@ -1707,6 +1711,23 @@ export class PlotScene extends DistrictScene {
             },
             { injector: this.injector },
         );
+    }
+
+    /**
+     * Stand the residents up again on the room that is now on screen.
+     *
+     * Two callers want the same three lines — the residents dialog closing
+     * (somebody moved in or out) and a room switch (the geometry moved out
+     * from under them) — and the wander timer has to be dropped with them or
+     * it keeps walking sprites that no longer exist.
+     */
+    private async respawnResidents(room: RoomLayout): Promise<void> {
+        if (!this.houseOpen) return;
+        this.residentTimer?.destroy();
+        this.residentTimer = undefined;
+        for (const resident of this.residentSprites.values()) resident.destroy();
+        this.residentSprites.clear();
+        await this.spawnResidents(room);
     }
 
     /** Is the staged geometry still this room's? */
@@ -2110,10 +2131,8 @@ export class PlotScene extends DistrictScene {
             this.dialogBusy = false;
             // Somebody may have moved in or out — redraw the room's people
             const room = this.viewRoom();
-            if (!this.houseOpen || !room) return;
-            for (const resident of this.residentSprites.values()) resident.destroy();
-            this.residentSprites.clear();
-            await this.spawnResidents(room);
+            if (!room) return;
+            await this.respawnResidents(room);
         });
     }
 
