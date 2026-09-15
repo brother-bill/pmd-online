@@ -481,3 +481,152 @@ describe('HomeEditorStore — autosave', () => {
         expect(save.home['rooms']).toBeDefined();
     });
 });
+
+/**
+ * W3 / playtest 2026-09-15: "when I pick a piece, it's hard to place it down
+ * after picking it up. It just dead clicks a lot."
+ *
+ * A click on the room used to move the cursor and nothing else, so with a
+ * chair in hand the gesture that looks exactly like a placement was not one —
+ * and nothing anywhere said so. `placeAt` is the pointer's route into the
+ * SAME commit the keyboard and the pad take, and every refusal it can give
+ * carries the reason in words.
+ */
+describe('HomeEditorStore — the pointer places, and says why when it cannot', () => {
+    it('aims and places in one call, exactly where it was pointed', async () => {
+        const { store } = setup(s => stock(s, 'lamp', 1));
+        await store.openEditor();
+        store.select('lamp');
+
+        expect(await store.placeAt({ x: 3, y: 2 })).toBe(true);
+
+        expect(store.room()!.placed).toMatchObject([{ furnitureId: 'lamp', x: 3, y: 2 }]);
+        expect(store.cursor()).toEqual({ x: 3, y: 2 });
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.placed',
+            tone: 'info',
+        });
+    });
+
+    it('lands the piece on the FIRST call, not after a second aiming one', async () => {
+        const { store } = setup(s => stock(s, 'lamp', 2));
+        await store.openEditor();
+        store.select('lamp');
+        // The cursor starts at (1,1); the target is somewhere else entirely,
+        // which is the whole of the bug — the first click used to be spent
+        // moving the cursor and the second was the one that placed.
+        expect(store.cursor()).not.toEqual({ x: 5, y: 4 });
+
+        expect(await store.placeAt({ x: 5, y: 4 })).toBe(true);
+        expect(store.room()!.placed).toHaveLength(1);
+    });
+
+    it('refuses OUT LOUD instead of clamping a click past the edge', async () => {
+        const { store } = setup(s => stock(s, 'lamp', 1));
+        await store.openEditor();
+        store.select('lamp');
+        const room = store.room()!;
+
+        expect(await store.placeAt({ x: room.w + 3, y: 1 })).toBe(false);
+
+        // Not silently placed at the nearest legal cell, and not silence:
+        // `setCursor` clamps, so either of those was the dead click again.
+        expect(store.room()!.placed).toEqual([]);
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.blocked.out-of-bounds',
+            tone: 'refusal',
+        });
+    });
+
+    it('gives the rules own reason when the cell itself is refused', async () => {
+        const { store } = setup(s => {
+            stock(s, 'lamp', 1);
+            stock(s, 'table', 1);
+        });
+        await store.openEditor();
+        store.select('table');
+        await store.placeAt({ x: 3, y: 3 });
+
+        store.select('lamp');
+        expect(await store.placeAt({ x: 3, y: 3 })).toBe(false);
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.blocked.occupied',
+            tone: 'refusal',
+        });
+    });
+
+    it('says so when there is nothing in hand at all', async () => {
+        const { store } = setup(s => stock(s, 'lamp', 1));
+        await store.openEditor();
+
+        expect(await store.placeAt({ x: 2, y: 2 })).toBe(false);
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.nothing-held',
+            tone: 'refusal',
+        });
+    });
+
+    /**
+     * The overlay draws a refusal differently from a result, and it must not
+     * have to recognise one by its key prefix — three refusals do not carry
+     * `blocked.` at all.
+     */
+    it('tones every refusal, including the ones outside the blocked. family', async () => {
+        const { store } = setup(s => stock(s, 'lamp', 1));
+        await store.openEditor();
+
+        await store.pickUp(); // nothing under the cursor
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.nothing-here',
+            tone: 'refusal',
+        });
+
+        await store.undo(); // nothing to undo
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.nothing-to-undo',
+            tone: 'refusal',
+        });
+
+        store.select('lamp');
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.selected',
+            tone: 'info',
+        });
+    });
+
+    /**
+     * A live region only speaks when its content CHANGES, and clicking the
+     * same blocked cell twice is exactly what a confused player does. The
+     * seq is what lets the overlay make the second one a new string.
+     */
+    it('bumps the sequence on a repeated refusal, so it can be re-read', async () => {
+        const { store } = setup(s => stock(s, 'lamp', 1));
+        await store.openEditor();
+        store.select('lamp');
+        const room = store.room()!;
+
+        await store.placeAt({ x: room.w + 1, y: 0 });
+        const first = store.announcement()!;
+        await store.placeAt({ x: room.w + 1, y: 0 });
+        const second = store.announcement()!;
+
+        expect(second.key).toBe(first.key);
+        expect(second.seq).toBe(first.seq + 1);
+    });
+
+    /** The pointer is not allowed an ability Enter and pad A do not have. */
+    it('reaches the same commit the keyboard route does', async () => {
+        const { store } = setup(s => stock(s, 'lamp', 2));
+        await store.openEditor();
+        store.select('lamp');
+
+        await store.placeAt({ x: 2, y: 2 });
+        store.setCursor({ x: 4, y: 2 });
+        await store.confirm(); // Enter / pad A
+
+        expect(store.room()!.placed.map(p => ({ x: p.x, y: p.y }))).toEqual([
+            { x: 2, y: 2 },
+            { x: 4, y: 2 },
+        ]);
+    });
+});

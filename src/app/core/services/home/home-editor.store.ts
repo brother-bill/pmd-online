@@ -67,6 +67,28 @@ export interface EditorAnnouncement {
     params?: Record<string, string>;
     /** Bumped on every announcement so a repeated message still re-reads. */
     seq: number;
+    /**
+     * i18n key for the piece the message is ABOUT, when it names one.
+     *
+     * Not the name itself: `{{item}}` used to be filled with `def.label`,
+     * which is the registry's English fallback, so "Table placed." was
+     * English inside a Japanese sentence. That was survivable while this
+     * channel was `sr-only` and is not now that it is a line on screen
+     * (CLAUDE.md: story text is keyed, never inlined). The overlay resolves
+     * this into `params.item` with the same translator it renders with.
+     */
+    itemKey?: string;
+    /**
+     * Whether this is the editor saying NO.
+     *
+     * Carried as a flag rather than sniffed out of the key prefix by the
+     * overlay, because it decides how the line is drawn and "does the key
+     * start with `blocked.`" is the kind of string test that is true until
+     * somebody adds a refusal that does not (`none-left`, `nothing-here`,
+     * `swatch-locked` — three that already do not). Every refusal goes
+     * through `refuse()`; `announce()` is for everything else.
+     */
+    tone: 'info' | 'refusal';
 }
 
 /** The single reversible step "undo" walks back (doc 22 §5.4). */
@@ -187,11 +209,11 @@ export class HomeEditorStore {
         // has no write path at all, so this refusal is not the guard — it is
         // the *explanation*, said out loud instead of a dead button.
         if (this.visits.readOnly()) {
-            this.announce('story.home.visit.read-only');
+            this.refuse('story.home.visit.read-only');
             return false;
         }
         if (!(await this.load())) {
-            this.announce('story.home.editor.no-room');
+            this.refuse('story.home.editor.no-room');
             return false;
         }
         this._open.set(true);
@@ -288,12 +310,12 @@ export class HomeEditorStore {
         if (!def) return;
         const row = this._catalogue().find(r => r.furnitureId === furnitureId);
         if (!row || row.owned <= 0) {
-            this.announce('story.home.editor.none-left', { item: def.label });
+            this.refuse('story.home.editor.none-left', def.nameKey);
             return;
         }
         this._held.set(furnitureId);
         this._rot.set(0);
-        this.announce('story.home.editor.selected', { item: def.label });
+        this.announce('story.home.editor.selected', def.nameKey);
     }
 
     /**
@@ -312,15 +334,15 @@ export class HomeEditorStore {
     rotate(): void {
         const def = this.heldDef();
         if (!def) {
-            this.announce('story.home.editor.nothing-held');
+            this.refuse('story.home.editor.nothing-held');
             return;
         }
         if (def.rotations === 1) {
-            this.announce('story.home.editor.no-rotation', { item: def.label });
+            this.refuse('story.home.editor.no-rotation', def.nameKey);
             return;
         }
         this._rot.set(nextRotation(def, this._rot()));
-        this.announce('story.home.editor.rotated', { item: def.label });
+        this.announce('story.home.editor.rotated', def.nameKey);
     }
 
     // ─── the four commits ───
@@ -330,20 +352,20 @@ export class HomeEditorStore {
         const def = this.heldDef();
         const room = this.room();
         if (!def || !room) {
-            this.announce('story.home.editor.nothing-held');
+            this.refuse('story.home.editor.nothing-held');
             return false;
         }
         const candidate = this.candidate(def);
         const result = validatePlacement(this.contextFor(room), candidate);
         if (!result.ok) {
             // Announced, not merely drawn in red (doc 22 §10 / WCAG 4.1.3)
-            this.announce(refusalKey(result.reason), { item: def.label });
+            this.refuse(refusalKey(result.reason), def.nameKey);
             return false;
         }
         // Inventory truth (doc 22 §4): the piece LEAVES the storeroom. If it
         // isn't really there, nothing is placed — no duplication, ever.
         if (!(await this.takeFromInventory(def.id))) {
-            this.announce('story.home.editor.none-left', { item: def.label });
+            this.refuse('story.home.editor.none-left', def.nameKey);
             await this.refreshCatalogue();
             return false;
         }
@@ -358,8 +380,40 @@ export class HomeEditorStore {
         // repetitive by nature and re-picking the palette row every time is
         // the kind of friction that ends a session.
         if (!this.ownedCount(def.id)) this._held.set(null);
-        this.announce('story.home.editor.placed', { item: def.label });
+        this.announce('story.home.editor.placed', def.nameKey);
         return true;
+    }
+
+    /**
+     * Aim and place in ONE gesture — the pointer's route (playtest
+     * 2026-09-15: "when I pick a piece, it's hard to place it down after
+     * picking it up. It just dead clicks a lot").
+     *
+     * A click on the room used to do nothing but move the cursor, so with a
+     * chair in hand the player clicked the floor, watched an outline move,
+     * and clicked again. Nothing refused it and nothing said so, which is
+     * exactly what a dead click is. The pointer now means what it looks like
+     * it means, and it is still ONE commit path: this moves the cursor and
+     * calls `place()`, so a mouse cannot do anything Enter and pad A cannot.
+     *
+     * Out of the room is REFUSED OUT LOUD rather than ignored. `setCursor`
+     * clamps, so a click past the edge would otherwise place the piece at the
+     * nearest legal cell — a silent placement somewhere the player did not
+     * point — and swallowing it instead is the dead click again.
+     */
+    async placeAt(cell: Cell): Promise<boolean> {
+        const def = this.heldDef();
+        const room = this.room();
+        if (!def || !room) {
+            this.refuse('story.home.editor.nothing-held');
+            return false;
+        }
+        if (cell.x < 0 || cell.y < 0 || cell.x >= room.w || cell.y >= room.h) {
+            this.refuse(refusalKey('out-of-bounds'), def.nameKey);
+            return false;
+        }
+        this._cursor.set(cell);
+        return this.place();
     }
 
     /** Take the piece under the cursor back into the storeroom. */
@@ -367,7 +421,7 @@ export class HomeEditorStore {
         const room = this.room();
         const target = this.itemUnderCursor();
         if (!room || !target) {
-            this.announce('story.home.editor.nothing-here');
+            this.refuse('story.home.editor.nothing-here');
             return false;
         }
         const def = getFurnitureDef(target.furnitureId);
@@ -379,7 +433,11 @@ export class HomeEditorStore {
         this._undo.set({ kind: 'pick-up', roomId: room.id, item: target });
         await this.persist();
         await this.refreshCatalogue();
-        this.announce('story.home.editor.picked-up', { item: def?.label ?? target.furnitureId });
+        this.announce(
+            'story.home.editor.picked-up',
+            def?.nameKey,
+            def ? undefined : { item: target.furnitureId },
+        );
         return true;
     }
 
@@ -394,11 +452,11 @@ export class HomeEditorStore {
         const def = getSwatchDef(swatchId);
         if (!room || !def) return false;
         if (room.id === EXTERIOR_ID) {
-            this.announce('story.home.editor.no-swatch-outdoors');
+            this.refuse('story.home.editor.no-swatch-outdoors');
             return false;
         }
         if (!this._swatches().some(s => s.swatchId === swatchId)) {
-            this.announce('story.home.editor.swatch-locked', { item: def.themeName });
+            this.refuse('story.home.editor.swatch-locked', undefined, { item: def.themeName });
             return false;
         }
         const previous = def.section === 'wall' ? room.wallpaper : room.floor;
@@ -413,6 +471,10 @@ export class HomeEditorStore {
             def.section === 'wall'
                 ? 'story.home.editor.wallpaper-set'
                 : 'story.home.editor.floor-set',
+            // A swatch's display name is not keyed anywhere yet (the palette
+            // renders `def.themeName` raw too), so this one still passes the
+            // string. It is the same gap, recorded rather than widened.
+            undefined,
             { item: def.themeName },
         );
         return true;
@@ -427,7 +489,7 @@ export class HomeEditorStore {
     async undo(): Promise<boolean> {
         const step = this._undo();
         if (!step) {
-            this.announce('story.home.editor.nothing-to-undo');
+            this.refuse('story.home.editor.nothing-to-undo');
             return false;
         }
         this._undo.set(null);
@@ -444,7 +506,7 @@ export class HomeEditorStore {
                 // Put it back exactly where it was — and take the copy the
                 // pick-up handed us back out of the storeroom again.
                 if (!(await this.takeFromInventory(step.item.furnitureId))) {
-                    this.announce('story.home.editor.nothing-to-undo');
+                    this.refuse('story.home.editor.nothing-to-undo');
                     return false;
                 }
                 this.mutateRoom(step.roomId, r => ({ ...r, placed: [...r.placed, step.item] }));
@@ -728,7 +790,29 @@ export class HomeEditorStore {
         };
     }
 
-    private announce(key: string, params?: Record<string, string>): void {
-        this._announcement.set({ key, params, seq: ++this.announceSeq });
+    private announce(key: string, itemKey?: string, params?: Record<string, string>): void {
+        this._announcement.set({
+            key,
+            params,
+            ...(itemKey ? { itemKey } : {}),
+            seq: ++this.announceSeq,
+            tone: 'info',
+        });
+    }
+
+    /**
+     * The editor saying no, in words (doc 22 §10 / WCAG 4.1.3).
+     *
+     * Same channel as `announce`, one flag apart — the overlay draws a
+     * refusal differently and must not have to recognise one by its key.
+     */
+    private refuse(key: string, itemKey?: string, params?: Record<string, string>): void {
+        this._announcement.set({
+            key,
+            params,
+            ...(itemKey ? { itemKey } : {}),
+            seq: ++this.announceSeq,
+            tone: 'refusal',
+        });
     }
 }

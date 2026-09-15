@@ -668,3 +668,344 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
         expect(store.open()).toBe(false);
     });
 });
+
+/**
+ * W3, owner playtest 2026-09-15 — the four things the palette got wrong at
+ * once:
+ *
+ *   "When decorating your base, the Home Editor doesn't look right at all.
+ *    The page 1/1 has horizontal scroll. Text is clipping over each other
+ *    'pick a piece from furniture, no furniture yet'." … "Also Wooden Chair
+ *    just says 'art' on it."
+ *
+ * jsdom has no layout, so — the idiom `dialog-scroll-ownership.spec.ts` and
+ * `dialog-chrome-budget.spec.ts` already use — the LAYOUT half asserts the
+ * structure that makes the measurement come out right, at the source, and
+ * `scripts/probe-home-editor.cjs` is what reports the pixels. The rest is
+ * rendered DOM, which jsdom does give us.
+ */
+/**
+ * Read an app source file whether the runner's cwd is the app or the repo
+ * root — the same two-candidate walk `EN_JSON` above does, and for the same
+ * reason: the builder does not promise which one it is.
+ */
+function appSource(relative: string): string {
+    const path = [relative, join('apps/pmd-online', relative)]
+        .map(candidate => join(process.cwd(), candidate))
+        .find(existsSync);
+    if (!path) throw new Error(`cannot find ${relative} from ${process.cwd()}`);
+    return readFileSync(path, 'utf8');
+}
+
+const EDITOR_SOURCE = appSource(
+    'src/app/shared/components/overlays/home-editor/home-editor.component.ts',
+);
+
+/**
+ * The one style rule for `selector`, DECLARATIONS only — the comments are
+ * stripped, because half of them quote the screen-space idiom they exist to
+ * explain away and an assertion about `dvh` would match the prose.
+ */
+function rule(selector: string): string {
+    const found = new RegExp(`\\n\\s*${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(
+        EDITOR_SOURCE,
+    );
+    expect(found, `no style rule for ${selector}`).not.toBeNull();
+    return found![1].replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+describe('HomeEditorComponent — the palette pane layout contract (doc 29)', () => {
+    it('gives the panel a DEFINITE height, which is what pageSize="auto" measures', () => {
+        // `top` + `bottom` on an absolutely positioned box is a used height
+        // with no content in the loop. Without it the panel is content-sized,
+        // "how many rows fit" is circular (doc 29 §3.6), and on a portrait
+        // phone the list was handed a zero box and rendered no rows at all.
+        const panel = rule('.palette-frame');
+        expect(panel).toMatch(/position:\s*absolute/);
+        expect(panel).toMatch(/top:\s*16px/);
+        // The value of `bottom` is the chat widget's business (below); that
+        // it is SET at all is what makes the height a used one.
+        expect(panel).toMatch(/bottom:\s*\d+px/);
+    });
+
+    it('lets the list take the space LEFT rather than a fixed share of the box', () => {
+        const pane = rule('.pane');
+        expect(pane).toMatch(/flex:\s*1\s+1\s+0/);
+        expect(pane).toMatch(/min-height:\s*0/);
+        // The fixed share is the bug, not a style preference: it asked for
+        // more than the capped panel had.
+        expect(pane).not.toMatch(/height:\s*calc\(var\(--ui-box-h/);
+    });
+
+    it('states every cap in DESIGN-box units, never in dvh/dvw', () => {
+        // This component is mounted inside .overlay-wrapper, so dvh measures
+        // the real viewport and is then scaled by --ui-scale on top — the
+        // frame's own caps are the screen-space (CDK pane) idiom and have to
+        // be restated here (CLAUDE.md, "UI magnification").
+        const panel = rule('.palette-frame');
+        expect(panel).toMatch(/max-width:\s*calc\(var\(--ui-box-w/);
+        expect(panel).toMatch(/max-height:\s*calc\(var\(--ui-box-h/);
+        expect(panel).toMatch(/--pmd-dialog-chrome-max:\s*calc\(var\(--ui-box-h/);
+        expect(panel).not.toMatch(/dvh|dvw/);
+    });
+
+    it('declares scroll="none" on the list panes, so no axis can grow a bar', () => {
+        // The pair: the frame stops scrolling…
+        expect(EDITOR_SOURCE).toMatch(/\[scroll\]="activePane\(\) === 'cursor' \? 'body' : 'none'"/);
+        // …and the mode's rule in the frame locks BOTH axes. The horizontal
+        // one is the bar the owner saw under "Page 1 / 1".
+        const frameSource = appSource(
+            'src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts',
+        );
+        const noneRule = /:host\(\.scroll-none\)\s+\.frame-body\s*\{([^}]*)\}/.exec(frameSource);
+        expect(noneRule).not.toBeNull();
+        expect(noneRule![1]).toMatch(/overflow-y:\s*hidden/);
+        expect(noneRule![1]).toMatch(/overflow-x:\s*hidden/);
+    });
+
+    it('keeps the pager able to shrink, so it cannot be what overflows', () => {
+        // The rail is a shared primitive and the palette is its one
+        // design-space consumer, where its `em` box is multiplied by 3.
+        const railSource = appSource(
+            'src/app/shared/components/cursor-list/pmd-cursor-rail.component.ts',
+        );
+        const counter = /\n\s*\.counter\s*\{([^}]*)\}/.exec(railSource)![1];
+        expect(counter).toMatch(/flex:\s*0\s+1\s+8em/);
+        expect(counter).toMatch(/min-width:\s*0/);
+        // A floor is exactly what made it 74px wider than the pane.
+        expect(counter).not.toMatch(/min-width:\s*8em/);
+    });
+
+    it('states an explicit line box on every prose line in the panel', () => {
+        // The hint lines are what "clipped over each other": their height is
+        // part of the arithmetic that decides how many rows the list is
+        // given, and `normal` is re-resolved per font and per used size. The
+        // hint's separators (·) come from the FALLBACK face, so
+        // UI_FONT_LINE_HEIGHT's 0.625 is the wrong number for them.
+        for (const selector of ['.title', '.status', '.how', '.announce']) {
+            expect(rule(selector), `${selector} leaves its line box to normal`).toMatch(
+                /line-height:\s*[\d.]+/,
+            );
+        }
+        expect(/\n\s*\.hint,\s*\n\s*\.cursor-pos\s*\{([^}]*)\}/.exec(EDITOR_SOURCE)![1]).toMatch(
+            /line-height:\s*[\d.]+/,
+        );
+    });
+
+    it('keeps the explanation line OUT of the capped header, so it cannot clip', async () => {
+        // The header is `flex: 0 0 auto` + max-height + overflow: clip, so a
+        // sentence that wraps in there is a sentence cut off at whatever line
+        // the cap lands on. In the body it is a flex item that yields to the
+        // list instead.
+        const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
+        const how = ui.root.querySelector('.how')!;
+        expect(how, 'the explanation line is gone').not.toBeNull();
+        expect(how.closest('.frame-head')).toBeNull();
+        expect(how.closest('.frame-body')).not.toBeNull();
+        expect(rule('.how')).toMatch(/flex:\s*0\s+1\s+auto/);
+        // …and the buttons in the footer are the last thing to give.
+        expect(
+            /\n\s*\.actions,\s*\n\s*\.rooms\s*\{([^}]*)\}/.exec(EDITOR_SOURCE)![1],
+        ).toMatch(/flex:\s*0\s+0\s+auto/);
+    });
+
+    it('asks the DESIGN box how tall it is, not the viewport', () => {
+        // A media query would read the real viewport; dvh inside
+        // .overlay-wrapper is measured and then scaled on top. A container
+        // query on .editor-root — which IS the design box — is the only way
+        // to ask the question in the units this subtree is authored in.
+        expect(rule('.editor-root')).toMatch(/container-type:\s*size/);
+        expect(rule('.editor-root')).toMatch(/container-name:\s*pmd-editor-box/);
+        const short = /@container pmd-editor-box \(max-height: 700px\) \{([\s\S]*?)\n {12}\}/.exec(
+            EDITOR_SOURCE,
+        );
+        expect(short, 'no short-box rule').not.toBeNull();
+        // What it gives up, in order of what a short box can spare: the
+        // explanation, the key list, and the chat widget's reserve (the
+        // widget is outside the design box at that shape).
+        expect(short![1]).toMatch(/\.how\s*\{[^}]*display:\s*none/);
+        expect(short![1]).toMatch(/\.hint\s*\{[^}]*display:\s*none/);
+        expect(short![1]).toMatch(/\.palette-frame\s*\{[^}]*bottom:\s*16px/);
+    });
+
+    it('reserves the corner the chat widget docks in', () => {
+        // app-chat-widget is a screen-space SIBLING of this overlay, so it
+        // paints over the palette's bottom-right — measured at 167x63 design
+        // px, squarely on Done and the second room button.
+        expect(rule('.palette-frame')).toMatch(/bottom:\s*96px/);
+    });
+
+    it('keeps the rows pixel-uniform, which is the consumers half of auto sizing', () => {
+        // Every row draws both lines whatever badges it has (doc 29 §3.6
+        // wants ONE stride), and nothing in a row may push it wider than the
+        // pane — a flex item's min-width is `auto`, i.e. its content.
+        expect(rule('.row-button')).toMatch(/min-height:/);
+        expect(rule('.row-name')).toMatch(/text-overflow:\s*ellipsis/);
+        expect(rule('.row-text')).toMatch(/min-width:\s*0/);
+        expect(rule('.row-meta')).toMatch(/min-width:\s*0/);
+    });
+});
+
+describe('HomeEditorComponent — a piece with no art yet says so (playtest 2026-09-15)', () => {
+    it('badges the row in words instead of stamping ART on the swatch', async () => {
+        // `chair_wood` is the owner's "Wooden Chair": a doc 22 §8 placeholder
+        // row, which is a first-class state and not a rendering fault.
+        const ui = await setupWithEnglish([{ itemId: 'chair_wood', qty: 1 }]);
+        const row = ui.root.querySelector('.row-button')!;
+
+        expect(row.textContent).toContain(lookupEn('story.home.furniture.chair_wood'));
+        expect(row.querySelector('.row-pending')?.textContent?.trim()).toBe(
+            lookupEn('story.home.editor.art-pending'),
+        );
+        // The swatch is a colour and nothing else — the word that used to be
+        // inside it is what the owner read as the piece's name.
+        const swatch = row.querySelector('.thumb.placeholder')!;
+        expect(swatch.textContent?.trim()).toBe('');
+        expect(swatch.getAttribute('aria-hidden')).toBe('true');
+        expect(row.textContent?.toLowerCase()).not.toMatch(/\bart\b(?!\s)/);
+    });
+
+    it('puts the same state in the accessible name, which REPLACES the row text', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'chair_wood', qty: 1 }]);
+        expect(ui.root.querySelector('.row-button')!.getAttribute('aria-label')).toContain(
+            lookupEn('story.home.editor.art-pending'),
+        );
+    });
+
+    it('leaves a row that HAS art alone', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'stump_chair', qty: 1 }]);
+        const row = ui.root.querySelector('.row-button')!;
+        expect(row.querySelector('.thumb img')).not.toBeNull();
+        expect(row.querySelector('.row-pending')).toBeNull();
+        expect(row.getAttribute('aria-label')).not.toContain(
+            lookupEn('story.home.editor.art-pending'),
+        );
+    });
+
+    it('falls back to the badge when the CDN 404s a row that claims art', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'stump_chair', qty: 1 }]);
+        ui.root.querySelector<HTMLImageElement>('.thumb img')!.dispatchEvent(new Event('error'));
+        ui.sync();
+
+        const row = ui.root.querySelector('.row-button')!;
+        expect(row.querySelector('.thumb img')).toBeNull();
+        expect(row.querySelector('.row-pending')).not.toBeNull();
+    });
+});
+
+describe('HomeEditorComponent — a refusal reaches the screen, not only the reader', () => {
+    /** The one line that is both the visible feedback and the live region. */
+    const announce = (root: HTMLElement) => root.querySelector('.announce')!;
+
+    it('is a live region AND visible, on whichever pane is showing', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
+        for (const pane of ['palette', 'cursor', 'swatches'] as const) {
+            ui.fixture.componentInstance['activePane'].set(pane);
+            ui.sync();
+            const line = announce(ui.root);
+            expect(line, `no announcement line on ${pane}`).not.toBeNull();
+            expect(line.getAttribute('role')).toBe('status');
+            expect(line.getAttribute('aria-live')).toBe('polite');
+            // Not hidden from sight the way the old sr-only region was.
+            expect(line.className).not.toContain('sr-only');
+        }
+        // …and the overlay no longer keeps a SECOND, hidden copy of it. (The
+        // rail has its own sr-only spans for the page counter; those are the
+        // cursor list's, not the editor's, and they say something else.)
+        expect(
+            [...ui.root.querySelectorAll('.sr-only')].filter(
+                el => !el.closest('app-pmd-cursor-rail'),
+            ),
+        ).toEqual([]);
+    });
+
+    it('says WHY a placement was refused, in the words the rules chose', async () => {
+        const ui = await setupWithEnglish([
+            { itemId: 'table', qty: 1 },
+            { itemId: 'lamp', qty: 1 },
+        ]);
+        ui.store.select('table');
+        expect(await ui.store.placeAt({ x: 3, y: 3 })).toBe(true);
+
+        ui.store.select('lamp');
+        expect(await ui.store.placeAt({ x: 3, y: 3 })).toBe(false);
+        ui.sync();
+
+        expect(announce(ui.root).textContent).toContain(
+            lookupEn('story.home.editor.blocked.occupied'),
+        );
+        expect(announce(ui.root).classList.contains('bad')).toBe(true);
+    });
+
+    it('marks a result differently from a refusal, without reading the key', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
+        ui.store.select('table');
+        await ui.store.placeAt({ x: 3, y: 3 });
+        ui.sync();
+
+        const name = lookupEn(getFurnitureDef('table')!.nameKey);
+        expect(announce(ui.root).textContent).toContain(
+            lookupEn('story.home.editor.placed').replace('{{item}}', name),
+        );
+        expect(announce(ui.root).classList.contains('bad')).toBe(false);
+    });
+
+    /**
+     * The one that is easy to get wrong and impossible to notice: a polite
+     * live region speaks on CONTENT CHANGE, so the second identical refusal
+     * is silent unless the string differs. Clicking the same blocked cell
+     * again is precisely what a player who did not hear the first one does.
+     */
+    it('re-announces a refusal that repeats itself word for word', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'lamp', qty: 1 }]);
+        ui.store.select('lamp');
+        const outside = { x: ui.store.room()!.w + 2, y: 0 };
+
+        await ui.store.placeAt(outside);
+        ui.sync();
+        const first = announce(ui.root).textContent!;
+
+        await ui.store.placeAt(outside);
+        ui.sync();
+        const second = announce(ui.root).textContent!;
+
+        expect(second).not.toBe(first);
+        // …and the difference is invisible: the same words, either way.
+        expect(second.replace(/\u200B/g, '')).toBe(first.replace(/\u200B/g, ''));
+        expect(second).toContain(lookupEn('story.home.editor.blocked.out-of-bounds'));
+    });
+
+    /**
+     * The line is on SCREEN now, so an English noun dropped into a Japanese
+     * sentence is visible rather than merely spoken. The store names the
+     * piece by key and this component resolves it with the translator it
+     * renders everything else with.
+     */
+    it('names the piece through i18n, not through the registrys English label', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'chair_wood', qty: 1 }]);
+        ui.store.select('chair_wood');
+        ui.sync();
+
+        const def = getFurnitureDef('chair_wood')!;
+        expect(announce(ui.root).textContent).toContain(
+            lookupEn('story.home.editor.selected').replace('{{item}}', lookupEn(def.nameKey)),
+        );
+        // The store must not be handing the view a finished English string.
+        expect(ui.store.announcement()!.itemKey).toBe(def.nameKey);
+        expect(ui.store.announcement()!.params?.['item']).toBeUndefined();
+    });
+
+    it('announces the keyboard/pad route identically to the pointer one', async () => {
+        const ui = await setup([{ itemId: 'lamp', qty: 1 }]);
+        ui.press('ArrowDown');
+        ui.press('Enter'); // take the lamp
+        ui.press('p'); // to the cursor pane
+        ui.store.setCursor({ x: 2, y: 2 });
+        ui.press('Enter'); // place
+        await vi.waitFor(() => expect(ui.store.room()!.placed).toHaveLength(1));
+        ui.fixture.detectChanges();
+
+        const line = (ui.fixture.nativeElement as HTMLElement).querySelector('.announce')!;
+        expect(line.textContent).toContain('story.home.editor.placed');
+    });
+});

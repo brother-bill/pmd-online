@@ -5,7 +5,7 @@ import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
 import { EXTERIOR_ID, EXTERIOR_SIZE } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 import { AMBIENT_DEPTH } from '../hub-world/hub-ambient-props';
-import { buildYardSet, yardWalkerDepth } from './yard-set';
+import { buildYardSet, yardPropDepth, yardWalkerDepth } from './yard-set';
 
 /**
  * The yard, drawn on the outdoor map (design doc 31 §2.3, ticket D2).
@@ -132,8 +132,10 @@ function build(
         originX: ORIGIN.x,
         originY: ORIGIN.y,
         debug: false,
-        text: (x: number, y: number, label: string) =>
-            make('text', x, y, [label]) as never,
+        // Records the STYLE overrides too: the placeholder caption's word
+        // wrap is part of what makes it readable on a one-cell footprint.
+        text: (x: number, y: number, label: string, size?: number, overrides?: unknown) =>
+            make('text', x, y, [label, size, overrides]) as never,
         nameOf: (def: FurnitureDef) => def.label,
         propKey,
         ...overrides,
@@ -268,5 +270,122 @@ describe('yardWalkerDepth — the leader sorts against the yard', () => {
         const b = yardWalkerDepth(ORIGIN.y, ORIGIN.y + 31);
         expect(b).toBeGreaterThan(a);
         expect(b - a).toBeLessThan(0.01);
+    });
+});
+
+/**
+ * W3 / playtest 2026-09-15: the owner "appears underneath flowers" on their
+ * own plot.
+ *
+ * The yard used to sort every piece into ONE band by the row it stands on,
+ * which is right for a hedge and wrong for a flowerbed. A flower is
+ * `layer: 'floor'`, `walkable: true`, and 2x2: its feet are on its BOTTOM
+ * row, so a walker standing anywhere in its TOP row sorted behind it — and a
+ * flowerbed is a thing you stand in the middle of. The interior has banded
+ * floor and rug under the residents since D2; this is the yard catching up.
+ */
+describe('yardPropDepth — ground is under the walker, standing props sort by row', () => {
+    const flower = getFurnitureDef('flowers_town_1')!;
+    const hedge = getFurnitureDef('hedge')!;
+
+    /** Feet at the given row's own bottom edge, in world px. */
+    const walkerInRow = (row: number, fraction: number) =>
+        yardWalkerDepth(ORIGIN.y, ORIGIN.y + (row + fraction) * CELL_PX);
+
+    it('puts a flowerbed under the walker at every point they can stand on it', () => {
+        // A 2x2 flower planted at row 3 occupies rows 3 and 4; its depth key
+        // is the bottom one. Walk the whole of it, top edge to bottom edge.
+        const bed = yardPropDepth(flower, 4);
+        for (const fraction of [0, 0.25, 0.5, 0.75, 0.999]) {
+            expect(walkerInRow(3, fraction), `row 3 + ${fraction}`).toBeGreaterThan(bed);
+            expect(walkerInRow(4, fraction), `row 4 + ${fraction}`).toBeGreaterThan(bed);
+        }
+    });
+
+    it('still sorts the walker against a STANDING prop by row (D2s rule)', () => {
+        // Mid-row 2: a hedge on row 2 has its feet half a cell further down
+        // the screen, so the hedge is in front and the walker is behind it.
+        const inRow2 = walkerInRow(2, 0.5);
+        expect(inRow2).toBeLessThan(yardPropDepth(hedge, 2));
+        // …and in front of the one a row above them.
+        expect(inRow2).toBeGreaterThan(yardPropDepth(hedge, 1));
+    });
+
+    it('keeps the two bands apart for a whole plots worth of rows', () => {
+        // The row term is a hundredth a cell (ROW_DEPTH_STEP) and the yard is
+        // EXTERIOR_SIZE.h rows, so the deepest possible ground piece must
+        // still sort below the shallowest possible standing one.
+        const deepestGround = yardPropDepth(flower, EXTERIOR_SIZE.h);
+        const shallowestStanding = yardPropDepth(hedge, 0);
+        expect(deepestGround).toBeLessThan(shallowestStanding);
+        // And below the walker wherever they are standing in the yard.
+        expect(deepestGround).toBeLessThan(walkerInRow(0, 0));
+    });
+
+    it('bands by the flag the rules use, not by a list of ids', () => {
+        // `walkable` is what the door-path rule reads too, so a new piece
+        // that is ground cannot be ground for placement and furniture for
+        // depth.
+        expect(flower.walkable).toBe(true);
+        expect(hedge.walkable).not.toBe(true);
+    });
+
+    it('draws a placed flower at the ground depth it computes', () => {
+        const handle = {
+            texture: 'sheet:objects:Flowers_Town_1.Flip',
+            stillFrame: 'Flowers_Town_1.Flip_000_000.png',
+            anim: null,
+            frames: 10,
+            spec: { fps: 6, loop: true },
+        };
+        // Planted at row 1, 2 cells tall, so its depth key is row 2.
+        const { added } = build(yard([at('flowers_town_1', 2, 1)]), [], {
+            animatedProp: () => handle,
+        });
+        const sprite = added.find(a => a.kind === 'sprite');
+        expect(sprite, 'no flower sprite').toBeDefined();
+        expect(sprite!.depth).toBe(yardPropDepth(flower, 2));
+        expect(sprite!.depth).toBeLessThan(AMBIENT_DEPTH);
+    });
+});
+
+/**
+ * W3 defect 3, the PLOT half. A row with no art yet draws a labelled
+ * primitive (doc 22 §8), and what that primitive says is the whole of
+ * whether a placeholder reads as a placeholder or as a bug.
+ */
+describe('a placeholder on the plot is a diagram with the piece NAME on it', () => {
+    it('writes the name, never a bare art label', () => {
+        const { added } = build(yard([at('well', 1, 1)]));
+        const labels = added.filter(a => a.kind === 'text');
+        expect(labels).toHaveLength(1); // the caption; PLACEHOLDER is ?debug
+        expect(labels[0].args[0]).toBe(getFurnitureDef('well')!.label);
+        expect(String(labels[0].args[0]).toLowerCase()).not.toBe('art');
+    });
+
+    it('wraps the name to the footprint instead of spilling across neighbours', () => {
+        const { added } = build(yard([at('well', 1, 1)]));
+        const style = added.find(a => a.kind === 'text')!.args[2] as {
+            wordWrap?: { width: number };
+        };
+        expect(style?.wordWrap?.width, 'the caption is unwrapped').toBeGreaterThan(0);
+    });
+
+    it('draws a second, inset outline — the thing no real prop has', () => {
+        // One box is a squashed sprite; two concentric boxes are a diagram.
+        const boxes = build(yard([at('well', 1, 1)])).added.filter(a => a.kind === 'rectangle');
+        expect(boxes).toHaveLength(2);
+        expect(boxes[0].x).toBe(boxes[1].x);
+        expect(boxes[0].y).toBe(boxes[1].y);
+        // Inset (args are w, h, fill), and above the tinted box so it shows.
+        expect(boxes[1].args[0]).toBeLessThan(boxes[0].args[0] as number);
+        expect(boxes[1].args[1]).toBeLessThan(boxes[0].args[1] as number);
+        expect(boxes[1].depth!).toBeGreaterThan(boxes[0].depth!);
+    });
+
+    it('leaves a row with real art as one sprite and no diagram at all', () => {
+        const { added } = build(yard([at('statue_guild', 2, 1)]), ['furniture-statue_guild']);
+        expect(added.filter(a => a.kind === 'rectangle')).toEqual([]);
+        expect(added.filter(a => a.kind === 'text')).toEqual([]);
     });
 });

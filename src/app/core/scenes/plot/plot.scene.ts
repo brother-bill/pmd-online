@@ -250,6 +250,13 @@ export class PlotScene extends DistrictScene {
     private interiorSet?: { destroy(): void };
     private houseSet?: InteriorSet;
     private houseOrigin = { x: 0, y: 0 };
+    /**
+     * The SHAPE the staged geometry belongs to — `houseOrigin`, the grid and
+     * the cursor are all derived from it. Kept so the room watcher can tell a
+     * commit (refresh in place) from a room switch (restage: a 12x8 cabin and
+     * an 8x4 yard do not share an origin).
+     */
+    private stagedRoom?: { id: string; w: number; h: number };
     /** Redraws the room when an editor commit changes it. */
     private roomWatcher?: EffectRef;
 
@@ -522,8 +529,15 @@ export class PlotScene extends DistrictScene {
             if (pressed && !prevPadInteract) this.interact();
             prevPadInteract = pressed;
         });
-        // Touch: tapping a cell inside the house moves the cursor there —
-        // every drag has a tap equivalent (WCAG 2.5.7).
+        // Touch and mouse: a tap on a cell inside the house aims the cursor
+        // there — every drag has a tap equivalent (WCAG 2.5.7) — and with a
+        // piece in hand it PUTS IT DOWN, on the first click.
+        //
+        // It used to only ever move the cursor, which is the playtest's
+        // "it just dead clicks a lot" (2026-09-15): with a chair in hand the
+        // click looked like a placement, did not place, and said nothing.
+        // The verdict comes back through `placeAt`, which announces its own
+        // refusals, so the one thing that can no longer happen is silence.
         this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
             // A tap is input too (WCAG 2.5.7: every gesture has a tap twin)
             if (this.standUpOnInput()) return;
@@ -531,9 +545,17 @@ export class PlotScene extends DistrictScene {
             const cell = worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
             const room = this.viewRoom();
             if (!room) return;
-            if (cell.x < 0 || cell.y < 0 || cell.x >= room.w || cell.y >= room.h) return;
-            if (this.visits.readOnly()) this.visitCursor = cell;
-            else this.editor.setCursor(cell);
+            // MP-1: a visitor renders, never writes — their cursor is a
+            // pointing hand, and it stays inside the room it is pointing at.
+            if (this.visits.readOnly()) {
+                if (this.inRoom(room, cell)) this.visitCursor = cell;
+                return;
+            }
+            if (this.editor.open() && this.editor.heldFurnitureId()) {
+                void this.editor.placeAt(cell);
+                return;
+            }
+            if (this.inRoom(room, cell)) this.editor.setCursor(cell);
         });
         this.events.on('update', () => this.updateCursorVisual());
         // Y-sort the walker against the yard. The prompt, the postupdate glue
@@ -542,6 +564,11 @@ export class PlotScene extends DistrictScene {
         this.events.on('update', () => this.updateYardWalkerDepth());
         // A live visit ends when its host does (doc 22 §6.1)
         this.events.on('update', () => this.watchVisitHost());
+    }
+
+    /** Is this cell inside the room on screen? */
+    private inRoom(room: RoomLayout, cell: { x: number; y: number }): boolean {
+        return cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h;
     }
 
     // ─── set dressing (first pass; real art replaces all of this) ───
@@ -1615,6 +1642,7 @@ export class PlotScene extends DistrictScene {
         this.interiorSet = undefined;
         this.houseSet?.destroy();
         this.houseSet = undefined;
+        this.stagedRoom = undefined;
         this.roomWatcher?.destroy();
         this.roomWatcher = undefined;
         this.cursorRect?.destroy();
@@ -1635,6 +1663,96 @@ export class PlotScene extends DistrictScene {
      * so the picture is never a stale copy of the save.
      */
     private buildHouse(room: RoomLayout): void {
+        this.stageRoom(room);
+
+        // Keep the picture in step with whichever room it is drawing: an
+        // editor commit at home, or an owner redecorating around a live
+        // visitor (doc 22 §6.1 re-sends the snapshot on commit).
+        this.roomWatcher = effect(
+            () => {
+                const visited = this.visits.snapshot();
+                const next = visited ? visited.rooms[0] : this.editor.room();
+                untracked(() => {
+                    if (!next) return;
+                    // A room SWITCH is not a commit. The editor's room
+                    // buttons move between the cabin (12x8) and the yard
+                    // (8x4), and everything geometric here — the origin the
+                    // set is centred on, the grid lines, the cell a click
+                    // converts to — was computed from the room that was on
+                    // screen when the house was entered. Refreshing in place
+                    // therefore drew an 8x4 yard under a 12x8 grid, half of
+                    // whose cells the validator then refused with the click
+                    // landing nowhere near where it was aimed: the second
+                    // half of the playtest's dead clicks (2026-09-15).
+                    // Restage instead, so the geometry is the room's own.
+                    if (!this.houseSet || !this.sameShape(next)) {
+                        this.stageRoom(next);
+                        // The residents were stood on the OLD room's cells,
+                        // and a restage moved the origin out from under them.
+                        // They are part of the picture, so they move with it.
+                        void this.respawnResidents(next);
+                    } else {
+                        // Draw what we have NOW — the room must never lag a
+                        // commit behind — then, if this commit introduced a
+                        // flower whose atlas is not in yet, draw again once
+                        // it lands. The second pass re-reads the current room
+                        // rather than closing over `next`, so a burst of
+                        // commits cannot repaint a stale one.
+                        this.houseSet.refresh(next);
+                    }
+                    this.applyRoomEffects();
+                    void this.loadAnimatedProps(next).then(loaded => {
+                        const current = this.viewRoom();
+                        if (loaded && current && this.houseSet) {
+                            this.houseSet.refresh(current);
+                            this.applyRoomEffects();
+                        }
+                    });
+                });
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /**
+     * Stand the residents up again on the room that is now on screen.
+     *
+     * Two callers want the same three lines — the residents dialog closing
+     * (somebody moved in or out) and a room switch (the geometry moved out
+     * from under them) — and the wander timer has to be dropped with them or
+     * it keeps walking sprites that no longer exist.
+     */
+    private async respawnResidents(room: RoomLayout): Promise<void> {
+        if (!this.houseOpen) return;
+        this.residentTimer?.destroy();
+        this.residentTimer = undefined;
+        for (const resident of this.residentSprites.values()) resident.destroy();
+        this.residentSprites.clear();
+        await this.spawnResidents(room);
+    }
+
+    /** Is the staged geometry still this room's? */
+    private sameShape(room: RoomLayout): boolean {
+        return (
+            this.stagedRoom?.id === room.id &&
+            this.stagedRoom.w === room.w &&
+            this.stagedRoom.h === room.h
+        );
+    }
+
+    /**
+     * Build (or rebuild) everything whose position depends on the room's
+     * SHAPE: the interior set, the placement grid and the cursor. Split out
+     * of `buildHouse` so a room switch can re-run it without re-creating the
+     * watcher that would then be watching itself.
+     */
+    private stageRoom(room: RoomLayout): void {
+        this.houseSet?.destroy();
+        this.gridLines?.destroy();
+        this.cursorRect?.destroy();
+        this.cursorLabel?.destroy();
+        this.stagedRoom = { id: room.id, w: room.w, h: room.h };
+
         const camera = this.cameras.main;
         this.houseOrigin = {
             x: Math.round(camera.midPoint.x - (room.w * CELL_PX) / 2),
@@ -1685,35 +1803,6 @@ export class PlotScene extends DistrictScene {
         this.cursorLabel = this.addDistrictText(0, 0, '', 6, { color: '#ffffff' })
             .setOrigin(0.5, 1)
             .setDepth(INTERIOR_DEPTHS.label);
-
-        // Keep the picture in step with whichever room it is drawing: an
-        // editor commit at home, or an owner redecorating around a live
-        // visitor (doc 22 §6.1 re-sends the snapshot on commit).
-        this.roomWatcher = effect(
-            () => {
-                const visited = this.visits.snapshot();
-                const next = visited ? visited.rooms[0] : this.editor.room();
-                untracked(() => {
-                    if (!next || !this.houseSet) return;
-                    // Draw what we have NOW — the room must never lag a
-                    // commit behind — then, if this commit introduced a
-                    // flower whose atlas is not in yet, draw again once it
-                    // lands. The second pass re-reads the current room
-                    // rather than closing over `next`, so a burst of
-                    // commits cannot repaint a stale one.
-                    this.houseSet.refresh(next);
-                    this.applyRoomEffects();
-                    void this.loadAnimatedProps(next).then(loaded => {
-                        const current = this.viewRoom();
-                        if (loaded && current && this.houseSet) {
-                            this.houseSet.refresh(current);
-                            this.applyRoomEffects();
-                        }
-                    });
-                });
-            },
-            { injector: this.injector },
-        );
     }
 
     // ─── room effects (doc 31 §2.2, D3) ───
@@ -2043,10 +2132,8 @@ export class PlotScene extends DistrictScene {
             this.dialogBusy = false;
             // Somebody may have moved in or out — redraw the room's people
             const room = this.viewRoom();
-            if (!this.houseOpen || !room) return;
-            for (const resident of this.residentSprites.values()) resident.destroy();
-            this.residentSprites.clear();
-            await this.spawnResidents(room);
+            if (!room) return;
+            await this.respawnResidents(room);
         });
     }
 
