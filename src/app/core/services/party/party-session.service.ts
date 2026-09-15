@@ -711,11 +711,6 @@ export class PartySessionService {
         return this.peers().filter(p => p.location === location);
     }
 
-    /** Peers currently in the hub world (hub ghost rendering); x/y are pixels. */
-    peersInHub(): PeerPresence[] {
-        return this.peersIn('hub');
-    }
-
     /**
      * Peers standing on ONE plot (doc 22 §6.1 ghost rule): two teammates
      * visiting two different homes do not see each other, because the plot

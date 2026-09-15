@@ -28,12 +28,39 @@ export interface DistrictStationDef<Key extends string = string> {
     /** Fallback position — only used if the map loses its anchor point. */
     x: number;
     y: number;
-    /** i18n key for the walk-up label. */
-    labelKey: string;
+    /**
+     * i18n key for the walk-up label. Required for every authored station —
+     * omit it ONLY alongside `label` below.
+     */
+    labelKey?: string;
+    /**
+     * Already-resolved label, winning over `labelKey`. Exactly one station in
+     * town uses it, and it could not use a key: the square's daily visitor is
+     * named by SPECIES, which `StoryStateService.speciesName` has localised
+     * already and which has no `story.*` key of its own.
+     */
+    label?: string;
     /** Padded dex id of the keeper (omit for a table / a sign). */
     npcId?: string;
     /** Species name, for the sprite loader's cache key. */
     npcName?: string;
+    /**
+     * Non-default sprite variant for the keeper — the purple Kecleon behind
+     * the TM counter is 0352's '0001'. The manager is cached per SPECIES, so
+     * the switch is global and has to be switched back once the idle is
+     * playing (see `DistrictScene.createStations`).
+     */
+    npcVariant?: string;
+    /** Shiny coat — the day's visitor rolls one roughly once a month. */
+    shiny?: boolean;
+    /**
+     * Label colour override. One station in town has one: the dungeon gate,
+     * gold since doc 08 because it is the way out of the map. Everything
+     * else is white, or the forgotten gray.
+     */
+    labelColor?: string;
+    /** Second, smaller line under the label (the gate's "Start your adventure!"). */
+    sublabelKey?: string;
     /** Draw a table prop here (the Play Yard's three games, doc 26 §2). */
     table?: boolean;
     /**

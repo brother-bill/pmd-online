@@ -11,6 +11,7 @@ import {
 import { mountDistrictMap, type DistrictDescriptor } from './district-descriptor';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
+import { HUB_DESCRIPTOR, SQUARE_ROADS } from '../hub-world/square-stations';
 import { DISTRICT_DEPTHS } from './district-plumbing';
 import { Scenes } from '../../../shared/enums/scenes';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -338,6 +339,42 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         for (const station of SOUTH_STATIONS) {
             expect(mounted.data.anchors.has(station.anchor), station.key).toBe(true);
         }
+    });
+
+    it('the square lands at the mouth of the road it came down (doc 32 §6 H4)', () => {
+        // The square's map ships no "Stations" layer at ALL, so every one of
+        // its arrivals resolves through `spawnFallbacks` — without which all
+        // three roads home would drop the player on the one `spawnDefault` in
+        // the middle of the square instead of where they walked in.
+        expect(HUB_DESCRIPTOR.stationsOnMap).toBe(false);
+        // Every road's `from` is paired both ways: an anchor name for a map
+        // that one day ships one, and the point that stands in until it does.
+        for (const road of SQUARE_ROADS) {
+            expect(HUB_DESCRIPTOR.spawns?.[road.name]).toBe(road.returnSpawnAnchor);
+            expect(HUB_DESCRIPTOR.spawnFallbacks?.[road.name]).toEqual(road.returnSpawn);
+            expect(HUB_DESCRIPTOR.exits[road.name]).toBe(road.exit);
+        }
+
+        // Driven over a real map with no matching anchor, which is the
+        // square's situation: `plot.json` has no `spawn-south` point.
+        const descriptor: DistrictDescriptor = {
+            ...HUB_DESCRIPTOR,
+            key: Scenes.Plot,
+            tileset: { name: 'pokemon-square-base', textureKey: 'tiles' },
+        };
+        const plot = PLOT as unknown as TiledMapJson;
+        expect(
+            mountDistrictMap(fakeScene({ tileset: true }) as never, descriptor, plot, {
+                from: 'south',
+            }).spawn,
+        ).toEqual({ x: 524, y: 656 });
+        // An arrival with neither an anchor nor a fallback (home from a
+        // dungeon) still lands on the map's own `spawn` point.
+        expect(
+            mountDistrictMap(fakeScene({ tileset: true }) as never, descriptor, plot, {
+                from: 'dungeon',
+            }).spawn,
+        ).toEqual({ x: 600, y: 248 });
     });
 
     it('the walk-up rule is nearest-within-radius, and one radius for all maps', () => {

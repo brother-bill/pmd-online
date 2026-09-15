@@ -1,10 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import OBSTACLES from '../../../../testing/fixtures/hub-obstacles.json';
 import MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
 import { ANIMATED_OBJECTS } from '../../../shared/config/animated-objects.config';
 import { AMBIENT_DEPTH, HUB_AMBIENT_PROPS } from './hub-ambient-props';
+import { SQUARE_STATIONS, VISITOR_POINT } from './square-stations';
 
 /**
  * Where the square's scenery stands (design doc 30 §3.2, ticket A6).
@@ -23,17 +22,11 @@ import { AMBIENT_DEPTH, HUB_AMBIENT_PROPS } from './hub-ambient-props';
  *  2. the art, against the frozen `objects/manifest.json` — a prop naming a
  *     key that is a still square would mount a sprite that never moves.
  *
- * Station coordinates are read out of `hub-world.scene.ts` itself, per
- * `hub-station-reach.spec.ts`: the station table is a private field on a
- * scene whose constructor is full of DI, and importing it would drag the
- * whole scene graph into a jsdom worker.
+ * Station coordinates come from `square-stations.ts`, which doc 32 §6 H4
+ * lifted out of the scene when the square was rebased onto `DistrictScene`.
+ * They used to be read out of `hub-world.scene.ts` by regex, because the
+ * table was a private field on a Phaser class whose constructor is full of DI.
  */
-
-const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
-const SCENE_SRC = join(
-    nodeProcess?.cwd() ?? '',
-    'src/app/core/scenes/hub-world/hub-world.scene.ts',
-);
 
 /**
  * How close a prop may stand to a station point. A station is an NPC sprite
@@ -59,19 +52,12 @@ function insideCollider(x: number, y: number): boolean {
     );
 }
 
-/** Station points, read off the scene source (see the header). */
+/** Every station a prop could stand on top of, the visitor included. */
 function stationPoints(): { key: string; x: number; y: number }[] {
-    const source = readFileSync(SCENE_SRC, 'utf8');
-    const table = source.slice(
-        source.indexOf('private readonly stations: HubStation[] = ['),
-        source.indexOf('private interactPrompt?'),
-    );
-    const points: { key: string; x: number; y: number }[] = [];
-    const row = /\{\s*key:\s*'([\w-]+)'[^}]*?\bx:\s*(\d+),\s*y:\s*(\d+)/g;
-    for (const match of table.matchAll(row)) {
-        points.push({ key: match[1], x: Number(match[2]), y: Number(match[3]) });
-    }
-    return points;
+    return [
+        ...SQUARE_STATIONS.map(station => ({ key: station.key, x: station.x, y: station.y })),
+        { key: 'visitor', ...VISITOR_POINT },
+    ];
 }
 
 describe('hub ambient props (doc 30 §3.2, A6)', () => {
@@ -109,11 +95,11 @@ describe('hub ambient props (doc 30 §3.2, A6)', () => {
 
     it('never stands close enough to a station to cover it', () => {
         const stations = stationPoints();
-        // The scan itself has to have worked, or this asserts nothing. The
-        // floor is 11 rather than 15 since doc 32 §3 moved eight stations
-        // onto the Guild Grounds (H2) and three onto the Landing (H3); H4
-        // re-homes the beds that were placed beside them.
-        expect(stations.length).toBeGreaterThanOrEqual(11);
+        // Eleven since doc 32 §3 moved eight stations onto the Guild Grounds
+        // (H2), three onto the Landing (H3) and the wares counter onto the
+        // plot (H4). H4 also re-homed the beds those moves left beside
+        // nothing — which is what the distance rule below judges.
+        expect(stations).toHaveLength(11);
         expect(stations.map(s => s.key)).toContain('gate');
         // An exemption that names a station which no longer exists is an
         // exemption that silently stopped applying to anything.

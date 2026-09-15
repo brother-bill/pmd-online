@@ -5,6 +5,7 @@ import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
 import { AssetService } from '../../services/asset.service';
 import { DialogService } from '../../services/dialog/dialog.service';
 import { SaveService } from '../../services/save/save.service';
+import type { PmdRosterEntry } from '../../services/database/database.service';
 import { MusicService } from '../../services/music/music.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import type { PeerPresence } from '../../services/party/party-session.service';
@@ -98,9 +99,11 @@ interface DistrictGhost {
  * - `onDistrictReady()` — input handlers and extra update listeners, after the
  *   prompt and the exits are live and just before the scene fades in.
  *
- * The hub is NOT rebased on this yet (H4 does that, after the stations move),
- * but it shares the same anchor/collider/camera/text helpers, so there is one
- * copy of each shape rather than three.
+ * All four outdoor maps ride this now: the west road and the two painted
+ * districts from H1–H3, and the square itself since H4 — which is why the
+ * square's two shapes that nothing else had (a map with NO "Stations" layer,
+ * and a walker loaded scoped to the leader's own moves) are descriptor flags
+ * and hooks here rather than a fourth copy of the plumbing over there.
  */
 export abstract class DistrictScene extends BaseScene {
     protected readonly assetService = inject(AssetService);
@@ -134,14 +137,21 @@ export abstract class DistrictScene extends BaseScene {
     protected nearestTarget: string | null = null;
     protected dialogBusy = false;
     protected departing = false;
+    /**
+     * The `from` this visit arrived with (the road we came down, 'dungeon'
+     * for a team home from an expedition). Set before any hook runs.
+     */
+    protected arrivedFrom?: string;
 
     /** Prompt depth; the plot raises it above its interior overlay. */
     protected promptDepth: number = DISTRICT_DEPTHS.ghostLabel;
     /**
-     * Clamp the prompt inside the map (the hub's `keepLabelOnMap`). Off by
-     * default: the plot never clamped, and H1 is a no-behaviour-change rebase.
+     * Nudge world labels — station names and the walk-up prompt — fully
+     * inside the map. On for the square, whose dungeon gate sits at x=881 of
+     * 944 and whose label would otherwise run off the camera bounds; off for
+     * the plot and the districts, which never clamped.
      */
-    protected clampPromptToMap = false;
+    protected clampLabelsToMap = false;
 
     /** Station positions this visit — the map's anchors over the defaults. */
     protected readonly stationPoints = new Map<string, MapPoint>();
@@ -174,7 +184,12 @@ export abstract class DistrictScene extends BaseScene {
     // ─── preload ───
 
     override onPreload(): void {
-        this.load.tilemapTiledJSON(this.descriptor.key, this.descriptor.mapJson);
+        this.load.tilemapTiledJSON(
+            this.descriptor.key,
+            this.descriptor.mapOnCdn
+                ? this.assetService.getAssetUrl(this.descriptor.mapJson)
+                : this.descriptor.mapJson,
+        );
         if (this.descriptor.image) {
             this.load.image(
                 belowTextureKey(this.descriptor),
@@ -229,6 +244,7 @@ export abstract class DistrictScene extends BaseScene {
             return;
         }
         const from = (data as { from?: string } | undefined)?.from;
+        this.arrivedFrom = from;
         const mounted = mountDistrictMap(this, this.descriptor, json, {
             from,
             debug: isDevMode(),
@@ -236,12 +252,15 @@ export abstract class DistrictScene extends BaseScene {
         this.adoptMap(mounted);
 
         const leader = await this.save.getLeader();
+        if (!this.scene.isActive()) return;
         const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
+        this.onLeaderResolved(leaderDexId, leader);
         this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
             this,
             this.spawnPoint.x,
             this.spawnPoint.y,
             leaderDexId,
+            this.playerAnimations(leader),
         ]);
         await this.waitForPlayerInitialization();
         if (!this.scene.isActive()) return;
@@ -284,6 +303,24 @@ export abstract class DistrictScene extends BaseScene {
 
     /** Per-visit state a subclass must clear before anything is staged. */
     protected resetVisitState(): void {}
+
+    /**
+     * The leader is known and nothing of this visit has loaded yet — the one
+     * moment a map can sweep the sprite cache (the square does: a run's whole
+     * cast is still in it and the square's own is not in yet) or broadcast
+     * something read off the leader. Nothing is on screen at this point.
+     */
+    protected onLeaderResolved(_leaderDexId: string, _leader?: PmdRosterEntry): void {}
+
+    /**
+     * The animation set the walker loads (see `sprite-animation-sets`).
+     * Undefined takes `HubWorldPlayer`'s own default; the square narrows it to
+     * the leader's own moves, because the square is where the Tab menu's move
+     * flourish is used and a FULL variant load is ~35 atlases per species.
+     */
+    protected playerAnimations(_leader?: PmdRosterEntry): readonly string[] | undefined {
+        return undefined;
+    }
 
     /** Props, stations and stores — the player and camera already exist. */
     protected async onDistrictCreate(): Promise<void> {}
@@ -369,15 +406,19 @@ export abstract class DistrictScene extends BaseScene {
     }
 
     /**
-     * Anchor every station to the map's "Stations" layer. The painted
-     * districts ship their interactables ON the map (unlike the square,
-     * which has no such layer), so a point that is missing is a converter
-     * regression, not a design choice — say so rather than drift silently.
+     * Anchor every station to the map's "Stations" layer.
+     *
+     * The painted districts ship their interactables ON the map, so a point
+     * that is missing there is a converter regression, not a design choice —
+     * say so rather than drift silently. The square ships no such layer at
+     * all (`stationsOnMap: false`), so its table IS the source and the
+     * fallback is the normal path, not a warning eleven times a visit.
      */
     private anchorStations(map: DistrictMapData): void {
+        const expectAnchors = this.descriptor.stationsOnMap !== false;
         for (const station of this.districtStations()) {
             const anchor = map.anchors.get(station.anchor);
-            if (!anchor) {
+            if (!anchor && expectAnchors) {
                 console.warn(
                     `[District] ${this.descriptor.key}: ${this.descriptor.mapJson} has no ` +
                         `'${station.anchor}' point — station '${station.key}' falls back to ` +
@@ -409,7 +450,14 @@ export abstract class DistrictScene extends BaseScene {
 
     /** The words over a station. */
     protected stationLabel(station: DistrictStationDef): string {
-        return this.storyText(station.labelKey);
+        if (station.label !== undefined) return station.label;
+        return station.labelKey ? this.storyText(station.labelKey) : '';
+    }
+
+    /** The colour of those words — gray while a gate is shut (doc 19). */
+    protected stationLabelColor(station: DistrictStationDef, forgotten: boolean): string {
+        if (forgotten) return FORGOTTEN_LABEL_COLOR;
+        return station.labelColor ?? '#ffffff';
     }
 
     /** Extra art for one station (the Play Yard's table stand-ins). */
@@ -423,44 +471,75 @@ export abstract class DistrictScene extends BaseScene {
      */
     protected async createStations(): Promise<void> {
         for (const station of this.districtStations()) {
-            const point = this.stationPoint(station);
-            const forgotten = this.stationForgotten(station);
+            await this.createStation(station);
+            if (!this.scene.isActive()) return;
+        }
+    }
 
-            this.decorateStation(station, point);
+    /**
+     * Stage ONE counter. Factored out of the loop above for the square's
+     * daily visitor (doc 20 §8), which cannot exist until the day has
+     * resolved — it arrives a network round-trip after the map is built and
+     * has to be staged exactly the way every other station was.
+     */
+    protected async createStation(station: DistrictStationDef): Promise<void> {
+        const point = this.stationPoint(station);
+        // Runtime-added stations (the visitor) were never anchored, so record
+        // the point here — `__pmdTestApi.districtStations()` reads this map,
+        // and a station missing from it reads as absent.
+        this.stationPoints.set(station.key, point);
+        const forgotten = this.stationForgotten(station);
 
-            const label = this.addDistrictText(
-                point.x,
-                point.y - 30,
-                this.stationLabel(station),
-                12,
-                { color: forgotten ? FORGOTTEN_LABEL_COLOR : '#ffffff' },
-            )
-                .setOrigin(0.5, 1)
-                .setDepth(DISTRICT_DEPTHS.stationLabel);
-            this.stationLabels.set(station.key, label);
+        this.decorateStation(station, point);
 
-            if (!station.npcId) continue;
-            if (forgotten && (station.forgottenAs ?? 'hidden') === 'hidden') continue;
-            try {
-                // Counter NPCs only idle — skip the ~30 combat/cutscene
-                // atlases a full variant load would fetch per species.
-                const manager = await this.pokemonLoader.loadPokemon(
-                    this,
-                    station.npcId,
-                    station.npcName ?? station.key,
-                    { animations: HUB_NPC_ANIMATIONS },
-                );
-                if (!manager || !this.scene.isActive()) continue;
-                const driver = new PMDAnimationDriver(this, manager);
-                const sprites = driver.initSprites(point.x, point.y);
-                driver.ensureAnimations();
-                driver.setIdle('down');
-                sprites.sprite.setDepth(DISTRICT_DEPTHS.stationNpc);
-                if (forgotten) sprites.sprite.setTint(FORGOTTEN_TINT).setAlpha(0.85);
-                this.stationNpcs.set(station.key, sprites);
-            } catch {
-                /* the keeper's sprite is flavor — the station still works */
-            }
+        const label = this.addDistrictText(
+            point.x,
+            point.y - 30,
+            this.stationLabel(station),
+            12,
+            { color: this.stationLabelColor(station, forgotten) },
+        )
+            .setOrigin(0.5, 1)
+            .setDepth(DISTRICT_DEPTHS.stationLabel);
+        this.keepOnMap(label);
+        this.stationLabels.set(station.key, label);
+
+        if (station.sublabelKey) {
+            this.keepOnMap(
+                this.addDistrictText(point.x, point.y - 16, this.storyText(station.sublabelKey), 8, {
+                    color: '#ffffff',
+                })
+                    .setOrigin(0.5, 1)
+                    .setDepth(DISTRICT_DEPTHS.stationLabel),
+            );
+        }
+
+        if (!station.npcId) return;
+        if (forgotten && (station.forgottenAs ?? 'hidden') === 'hidden') return;
+        try {
+            // Counter NPCs only idle — skip the ~30 combat/cutscene atlases a
+            // full variant load would fetch per species.
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                station.npcId,
+                station.npcName ?? station.key,
+                { animations: HUB_NPC_ANIMATIONS, shiny: station.shiny },
+            );
+            if (!manager || !this.scene.isActive()) return;
+            // The manager is cached per SPECIES, so a variant switch is
+            // global — but an already-playing idle keeps its own animation
+            // key. Switch, start the idle, switch back.
+            if (station.npcVariant) await manager.switchVariant(station.npcVariant);
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(point.x, point.y);
+            driver.ensureAnimations();
+            driver.setIdle('down');
+            sprites.sprite.setDepth(DISTRICT_DEPTHS.stationNpc);
+            if (forgotten) sprites.sprite.setTint(FORGOTTEN_TINT).setAlpha(0.85);
+            this.stationNpcs.set(station.key, sprites);
+            if (station.npcVariant) await manager.switchVariant('0000');
+        } catch {
+            /* the keeper's sprite is flavor — the station still works */
         }
     }
 
@@ -472,10 +551,13 @@ export abstract class DistrictScene extends BaseScene {
     protected refreshStationLabels(): void {
         for (const station of this.districtStations()) {
             const forgotten = this.stationForgotten(station);
-            this.stationLabels
-                .get(station.key)
-                ?.setText(this.stationLabel(station))
-                .setColor(forgotten ? FORGOTTEN_LABEL_COLOR : '#ffffff');
+            const label = this.stationLabels.get(station.key);
+            if (label) {
+                label
+                    .setText(this.stationLabel(station))
+                    .setColor(this.stationLabelColor(station, forgotten));
+                this.keepOnMap(label);
+            }
             const npc = this.stationNpcs.get(station.key);
             if (!npc) continue;
             if (forgotten) npc.sprite.setTint(FORGOTTEN_TINT).setAlpha(0.85);
@@ -614,9 +696,13 @@ export abstract class DistrictScene extends BaseScene {
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt?.visible) return;
         this.interactPrompt.setPosition(sprite.x, sprite.y - 24);
-        if (this.clampPromptToMap) {
-            keepLabelOnMap(this.interactPrompt, this.map.widthPx, this.map.heightPx);
-        }
+        this.keepOnMap(this.interactPrompt);
+    }
+
+    /** Nudge a world label inside the map, on maps that ask for it. */
+    protected keepOnMap(label: Phaser.GameObjects.Text): void {
+        if (!this.clampLabelsToMap) return;
+        keepLabelOnMap(label, this.map.widthPx, this.map.heightPx);
     }
 
     // ─── the ways out ───
@@ -670,8 +756,21 @@ export abstract class DistrictScene extends BaseScene {
         }
         this.cameras.main.fadeOut(300, 0, 0, 0);
         this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-            this.transitionToKey(exit.to, { from: exit.spawnOnArrival });
+            void this.departTo(exit);
         });
+    }
+
+    /**
+     * Hand off to an exit's destination.
+     *
+     * A key alone is enough for every road that leads HOME — the square is
+     * always registered, because the game came through it. The square's own
+     * roads are the other direction, and the plot and the two districts may
+     * never have been built, so it overrides this with `transitionTo`, which
+     * constructs the target through the injector first.
+     */
+    protected departTo(exit: DistrictExit): Promise<void> | void {
+        this.transitionToKey(exit.to, { from: exit.spawnOnArrival });
     }
 
     /** Subclass veto: an interior is open, a visit is in flight, a cutscene. */

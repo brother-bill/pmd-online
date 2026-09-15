@@ -40,8 +40,17 @@ export interface DistrictExit {
 export interface DistrictDescriptor {
     /** Scene key — also the tilemap/texture cache prefix. */
     key: string;
-    /** Map JSON URL: in-repo (`maps/north.json`) or a CDN path. */
+    /**
+     * Map JSON path. In-repo by default (`maps/north.json`, served out of
+     * `public/`) — set `mapOnCdn` when it is CDN-relative instead.
+     */
     mapJson: string;
+    /**
+     * `mapJson` is a path on the asset CDN, to be joined through
+     * `AssetService`. The square's map is: it lives under the hand-managed
+     * `feature/` prefix, which the converted districts cannot be written to.
+     */
+    mapOnCdn?: boolean;
     /**
      * The painting below the player, CDN-relative (doc 32 §2: the painting IS
      * the map). Drawn with `add.image` at native size — never resampled.
@@ -65,6 +74,27 @@ export interface DistrictDescriptor {
      * (and the first visit) use the point named `spawn`, then `spawnDefault`.
      */
     spawns?: Record<string, string>;
+    /**
+     * Arrival `from` → where to land when the map ships no such point.
+     *
+     * The painted districts never need this: their anchors are ON the map.
+     * The square needs all of it — its tilemap has no "Stations" layer at
+     * all (see `stationsOnMap`), so each road home would otherwise drop the
+     * player on the one `spawnDefault` instead of at the mouth of the road
+     * they just walked down.
+     */
+    spawnFallbacks?: Record<string, MapPoint>;
+    /**
+     * Does this map ship its station anchors on a "Stations" object layer?
+     *
+     * The painted districts do, so a station naming a point that is not
+     * there is a converter regression and `DistrictScene` says so out loud.
+     * The square does NOT (verified: `pnpm run emit:map-obstacles hub`
+     * records zero station points), so its table's own coordinates are the
+     * source and a missing anchor is the normal case, not a warning per
+     * station per visit.
+     */
+    stationsOnMap?: boolean;
     /** Exit name (as on the map's "Exits" layer) → where it goes. */
     exits: Record<string, DistrictExit>;
 }
@@ -148,7 +178,10 @@ export function mountDistrictMap(
     scene.physics.world.setBounds(0, 0, data.widthPx, data.heightPx);
 
     const spawnName = (opts.from && descriptor.spawns?.[opts.from]) || 'spawn';
-    const spawn = data.anchors.get(spawnName) ?? descriptor.spawnDefault;
+    const spawn =
+        data.anchors.get(spawnName) ??
+        (opts.from ? descriptor.spawnFallbacks?.[opts.from] : undefined) ??
+        descriptor.spawnDefault;
 
     const exits = new Map<string, MapRect>();
     for (const [name, exit] of Object.entries(descriptor.exits)) {
