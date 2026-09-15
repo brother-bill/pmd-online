@@ -104,23 +104,33 @@ test.describe('animated objects (doc 30 §3.2)', () => {
         }).toPass({ timeout: 60_000 });
 
         // The atlas is fetched lazily on entry, so the sprites appear a
-        // moment after the room does.
+        // moment after the room does — and they appear in two passes: the
+        // set draws what it has (the still twin, a different texture) and
+        // redraws once the strip lands.
+        //
+        // One poll for the whole shape, not a gate followed by a straight
+        // read: "at least three sprites exist" can be true of a bed that is
+        // still being rebuilt, and asserting on THAT snapshot is the
+        // read-too-soon-after-a-mount that fails under `--workers=4` and
+        // passes alone. Same shape as `animated-swatches.spec.ts`, which is
+        // where #102 first wrote it down.
         await expect(async () => {
-            expect((await flowerSprites(page)).length).toBeGreaterThanOrEqual(3);
+            const sprites = await flowerSprites(page);
+            expect(sprites.length, 'the flower bed is not drawn yet').toBeGreaterThanOrEqual(3);
+            for (const sprite of sprites) {
+                expect(sprite.visible, sprite.texture).toBe(true);
+                expect(sprite.alpha, sprite.texture).toBeGreaterThan(0);
+                // Drawn from the namespaced sheet atlas, never the bare
+                // texture the dungeon queues for still props.
+                expect(sprite.texture).toMatch(/^sheet:objects:Flowers_/);
+                expect(sprite.animPlaying, sprite.texture).toBe(true);
+                expect(sprite.animKey, sprite.texture).toMatch(
+                    /^sheet:objects:Flowers_.*r-1$/,
+                );
+            }
         }).toPass({ timeout: 60_000 });
 
         const first = await flowerSprites(page);
-        for (const sprite of first) {
-            expect(sprite.visible, sprite.texture).toBe(true);
-            expect(sprite.alpha, sprite.texture).toBeGreaterThan(0);
-            // Drawn from the namespaced sheet atlas, never the bare texture
-            // the dungeon queues for still props.
-            expect(sprite.texture).toMatch(/^sheet:objects:Flowers_/);
-            expect(sprite.animPlaying, sprite.texture).toBe(true);
-            expect(sprite.animKey, sprite.texture).toMatch(
-                /^sheet:objects:Flowers_.*r-1$/,
-            );
-        }
 
         // The frames moved. Poll rather than sleep-and-read once: the phase
         // offset means a given flower holds frame 0 for up to one cycle

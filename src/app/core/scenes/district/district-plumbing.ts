@@ -167,3 +167,58 @@ export function keepLabelOnMap(
         mapHeightPx - margin,
     );
 }
+
+/** The two camera events `fadeCameraToBlack` settles on. */
+export interface CameraFadeEvents {
+    /** `Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE`. */
+    readonly outComplete: string;
+    /** `Phaser.Cameras.Scene2D.Events.FADE_IN_START`. */
+    readonly inStart: string;
+}
+
+/**
+ * Fade a camera to black, awaitably — and ALWAYS settle.
+ *
+ * A camera owns exactly one fade effect, and `Camera.fadeIn` restarts it with
+ * `force = true` (Phaser's `Fade.start`): a fade-IN begun while a fade-out is
+ * mid-flight takes the effect over, and `FADE_OUT_COMPLETE` is then never
+ * emitted for the fade it replaced. A promise waiting on that event alone
+ * never resolves, and every caller here is mid-transaction when it awaits, so
+ * the wedge is not a dropped frame — it is a scene that takes no input again
+ * until the page is reloaded (`PlotScene.enterInterior` strands `dialogBusy`
+ * and `inputLocked` true; `leaveInterior` strands the player in a room it has
+ * already torn down).
+ *
+ * The collision is reachable, not theoretical: `DistrictScene.onCreate` fades
+ * the arrival IN as its last act, so anything that fades out while the map is
+ * still staging loses its completion event. Walking into your own front door
+ * on a cold cache does it, and so did `__pmdTestApi.openPlotHouse`, which
+ * retries from the first frame the walker exists — about one run in three,
+ * which is how `animated-swatches.spec.ts` failed.
+ *
+ * So settle on the takeover as well. `FADE_IN_START` is the exact signal that
+ * the effect is gone, which beats the dungeon's answer to the same hazard
+ * (`DungeonScene.fadeToBlack` backs the event with a `setTimeout`): no wall
+ * clock. The screen is fading in rather than black by then, so the caller's
+ * next step lands a beat early — that reads as the room appearing WITH the
+ * map instead of after it, which is what the fade was for anyway.
+ */
+export function fadeCameraToBlack(
+    camera: Phaser.Cameras.Scene2D.Camera,
+    ms: number,
+    events: CameraFadeEvents,
+): Promise<void> {
+    return new Promise(resolve => {
+        const settle = (): void => {
+            camera.off(events.outComplete, settle);
+            camera.off(events.inStart, settle);
+            resolve();
+        };
+        // Both subscribed BEFORE the call: `fadeOut` emits FADE_OUT_START
+        // inline, and a listener added after it would miss a takeover that
+        // arrives in the same tick.
+        camera.once(events.outComplete, settle);
+        camera.once(events.inStart, settle);
+        camera.fadeOut(ms, 0, 0, 0);
+    });
+}
