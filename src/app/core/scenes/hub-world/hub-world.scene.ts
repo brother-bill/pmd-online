@@ -5,9 +5,12 @@ import type { DistrictExit } from '../district/district-descriptor';
 import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
 import { DISTRICT_DEPTHS } from '../district/district-plumbing';
+import type { MountedAnimLayer } from '../district/district-anim-layer';
+import { mountPaintedWater } from '../district/district-painted-water';
 import {
     HUB_DESCRIPTOR,
     ROAD_REARM_DISTANCE,
+    SQUARE_RIVER,
     SQUARE_ROADS,
     SQUARE_STATIONS,
     VISITOR_POINT,
@@ -244,6 +247,9 @@ export class HubWorldScene extends DistrictScene {
      */
     private ambientPropsStaged = false;
 
+    /** The river's moving surface (W6), so a visit takes its water with it. */
+    private river?: MountedAnimLayer;
+
     // ─── The roads out (doc 22 §2 T2a, doc 32 §4) ───
     /** Live state per road, keyed by `SquareRoad.name`. */
     private readonly roads = new Map<string, RoadState>();
@@ -288,6 +294,7 @@ export class HubWorldScene extends DistrictScene {
     protected override resetVisitState(): void {
         this.hubVisitId++;
         this.leaderRefreshInFlight = false;
+        this.river = undefined;
         this.roads.clear();
         // Last visit's daily visitor is still in the table (the instance is
         // reused across transitions) — drop it, or the square accumulates
@@ -419,6 +426,9 @@ export class HubWorldScene extends DistrictScene {
         // one is a separate atlas fetch, so holding the fade-in on them would
         // trade a visible delay for a flower.
         void this.createAmbientProps();
+        // …and the river, on the same terms (W6): the painting already shows
+        // it standing still, so nothing waits on it.
+        void this.createRiver();
         // …and y-sort the leader against them once they are up (W1). One
         // handler on this map, next to the base class's prompt and presence
         // ticks — the plot's `updateYardWalkerDepth` is its twin.
@@ -883,6 +893,48 @@ export class HubWorldScene extends DistrictScene {
             this.ambientPropsStaged = true;
             playAnimatedProp(sprite, handle, { phase: index, reducedMotion });
         }
+    }
+
+    // ─── the river (W6) ───
+
+    /**
+     * The square's river, moving.
+     *
+     * "It would be nice if we could animate the water in the main hub world
+     * section (to the left of the kecleon shop and runs down the map)" —
+     * owner, 2026-09-15. The square is one painted image with no animation
+     * strip anywhere for it, so the river is DERIVED from the painting:
+     * `SQUARE_RIVER` says which colours are water and which crop of the
+     * river's own surface scrolls downstream over them, and
+     * `district-painted-water.ts` does the rest, on the seam H3 built for the
+     * Landing's sea.
+     *
+     * Not awaited, like the ambient props next door and for the same reason:
+     * the square is scenery-complete without it — the painting already shows
+     * the river standing still — so holding the fade-in on one fetch would
+     * trade a visible delay for a ripple.
+     */
+    private async createRiver(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const mounted = await mountPaintedWater(
+            this,
+            this.assetService,
+            this.descriptor.key,
+            SQUARE_RIVER,
+            {
+                fps: BALANCE.districtWaterScrollFps,
+                reducedMotion: prefersReducedMotion(),
+                depth: DISTRICT_DEPTHS.animLayer,
+            },
+        );
+        if (!mounted) return;
+        // The scene instance is reused across transitions: water that lands
+        // after the player walked out belongs to a square that is gone.
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) {
+            mounted.destroy();
+            return;
+        }
+        this.river = mounted;
     }
 
     /**
@@ -2332,6 +2384,8 @@ export class HubWorldScene extends DistrictScene {
         // Bubbles must never leak across scene visits (doc 23 §2)
         this.chatBubbles?.destroyAll();
         this.chatBubbles = undefined;
+        this.river?.destroy();
+        this.river = undefined;
         this.session.onRunStart = undefined;
         this.session.onEmote = undefined;
         this.hubMenu.canOpen = undefined;

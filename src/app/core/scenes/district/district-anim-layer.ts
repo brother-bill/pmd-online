@@ -39,9 +39,15 @@ export function animLayerTextureKey(mapKey: string, layer: DistrictAnimLayer): s
     return `district:${mapKey}:${layer.name}`;
 }
 
-/** One mounted strip, so a scene can take its water down with it. */
+/**
+ * One mounted strip, so a scene can take its water down with it.
+ *
+ * Also the contract `district-painted-water.ts` mounts the square's river
+ * through — same depth band, same "resolve null and leave the painting
+ * alone" policy, a `TileSprite` instead of a sheet-backed `Sprite`.
+ */
 export interface MountedAnimLayer {
-    sprite: Phaser.GameObjects.Sprite;
+    sprite: Phaser.GameObjects.Sprite | Phaser.GameObjects.TileSprite;
     destroy(): void;
 }
 
