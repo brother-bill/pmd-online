@@ -46,7 +46,19 @@ const SHELVES = [
     'Rugs',
     'Wallpaper',
     'Floor',
+    // The ground under all of them (doc 33 §3, W5a): one row that moves the
+    // whole base to another camp.
+    'Ground',
+    // Not a thing for the house at all (doc 23 §11.4) — an emote goes on you.
+    'Emotes',
 ];
+
+/**
+ * Shelves whose rows are not BAG items, so "buy the first row" would prove
+ * something other than what this spec is about — and, for Ground, would move
+ * the base out from under the rest of the suite.
+ */
+const NOT_SHOPPING: readonly string[] = ['Ground', 'Emotes'];
 
 async function waitForTestApi(page: Page): Promise<void> {
     await page.goto('/');
@@ -117,8 +129,11 @@ test.describe('Kecleon Wares after doc 31 D1', () => {
                 `${shelf} shelf`,
             );
             const buys = dialog.locator('.row .action');
-            if ((await buys.count()) > 0) shelvesWithStock.push(i);
-            else await expect(dialog.locator('.row.empty')).toBeVisible();
+            if ((await buys.count()) > 0) {
+                if (!NOT_SHOPPING.includes(shelf)) shelvesWithStock.push(i);
+            } else {
+                await expect(dialog.locator('.row.empty')).toBeVisible();
+            }
         }
         // The roll is 4–10 rows and the swatch shelves are empty until a
         // dungeon is cleared, so SOME shelf has something every day.

@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import CANYON from '../../../../../public/maps/canyon.json';
+import CAVESTOP from '../../../../../public/maps/cavestop.json';
+import CLIFF from '../../../../../public/maps/cliff.json';
+import FOREST from '../../../../../public/maps/forest.json';
+import GARDEN from '../../../../../public/maps/garden.json';
+import SNOW from '../../../../../public/maps/snow.json';
+import SPRING from '../../../../../public/maps/spring.json';
+import { readDistrictMap } from '../district/district-map';
+import type { TiledMapJson } from '../district/district-map';
+import { districtCacheKey } from '../district/district-descriptor';
+import {
+    DEFAULT_TERRAIN,
+    TERRAINS,
+    getTerrain,
+    sanitizeTerrainId,
+    terrainCacheKey,
+} from '../../../shared/config/terrain-registry';
+import type { TerrainId } from '../../../shared/config/terrain-registry';
+import { HOUSES, houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
+import { Scenes } from '../../../shared/enums/scenes';
+
+/**
+ * Every camp a base can stand on actually parses (design doc 33 §2/§3, W5a).
+ *
+ * Seven descriptors, seven `public/maps/*.json`, and one question asked of
+ * each pair: does the map carry the four things the base needs, and does the
+ * descriptor name them correctly?
+ *
+ * This is a DESCRIPTOR spec, not a scene spec, for the reason
+ * `district.scene.spec.ts` gives at length: `PlotScene` is a Phaser scene
+ * whose base class injects a dozen services, and every number here comes off
+ * the map reader, which is pure. `terrain-station-reach.spec.ts` is the other
+ * half — it asks whether a player can WALK to the points this one proves are
+ * on the map.
+ *
+ * The maps themselves are PMDO's, converted 1:1 and then authored for W5a:
+ * each gained a `spawn`/`house`/`wares`/`sign` point (plus `pond` on the two
+ * with water) and one `hub` exit rect laid across the last row the walker can
+ * stand on at PMDO's own edge. That authoring is what this spec guards.
+ */
+
+const MAPS: Record<TerrainId, TiledMapJson> = {
+    forest: FOREST as unknown as TiledMapJson,
+    canyon: CANYON as unknown as TiledMapJson,
+    cliff: CLIFF as unknown as TiledMapJson,
+    snow: SNOW as unknown as TiledMapJson,
+    garden: GARDEN as unknown as TiledMapJson,
+    spring: SPRING as unknown as TiledMapJson,
+    cavestop: CAVESTOP as unknown as TiledMapJson,
+};
+
+describe('the base terrains (doc 33 §2/§3, W5a)', () => {
+    it('offers all seven camps the dump gave collision for, and not `peak`', () => {
+        expect(TERRAINS.map(terrain => terrain.id)).toEqual([
+            'forest',
+            'cliff',
+            'cavestop',
+            'snow',
+            'canyon',
+            'spring',
+            'garden',
+        ]);
+        // `peak` ships with NO obstacle layer (doc 33 §2), so a base on it
+        // would have no walls anywhere. It is not in the union, which means
+        // it cannot be picked, stored or arrive in a snapshot.
+        expect(getTerrain('peak')).toBeUndefined();
+    });
+
+    it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
+        '%s: the map carries the four points a base needs',
+        (id, terrain) => {
+            const map = readDistrictMap(MAPS[id]);
+
+            // The arrival point, the door, the stall and the sign. A missing
+            // one is not a design choice on a painted map — it is authoring
+            // that did not happen, and the scene warns about exactly these.
+            for (const name of ['spawn', 'house', 'wares', 'sign']) {
+                expect(map.anchors.get(name), `${id}.json '${name}' point`).toBeDefined();
+            }
+
+            // The pond belongs to the WATER, not to the map: a point on a dry
+            // camp would put Whiscash in a snowfield, and a camp with water
+            // and no point would lose the station silently.
+            expect(!!map.anchors.get('pond'), `${id} pond point`).toBe(terrain.water);
+        },
+    );
+
+    it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
+        '%s: the road home is a rect on the map, not a descriptor fallback',
+        (id, terrain) => {
+            const map = readDistrictMap(MAPS[id]);
+            const exit = terrain.descriptor.exits['hub'];
+            expect(Object.keys(terrain.descriptor.exits)).toEqual(['hub']);
+            expect(exit.to).toBe(Scenes.HubWorld);
+            expect(exit.spawnOnArrival).toBe('plot');
+            // Walking INTO it departs; standing in it does not (the hub/plot
+            // rule). The intent has to be the direction PMDO put the edge on.
+            expect(exit.intent).toBeDefined();
+            const rect = map.exits.get('hub');
+            expect(rect, `${id}.json 'hub' exit rect`).toBeDefined();
+            expect(rect!.w).toBeGreaterThan(0);
+            expect(rect!.h).toBeGreaterThan(0);
+            // …and inside the map, or a player walks into a rect they can
+            // never overlap (which is why PMDO's own edge rects were left
+            // alone and this one was authored).
+            expect(rect!.x).toBeGreaterThanOrEqual(0);
+            expect(rect!.y).toBeGreaterThanOrEqual(0);
+            expect(rect!.x + rect!.w).toBeLessThanOrEqual(map.widthPx);
+            expect(rect!.y + rect!.h).toBeLessThanOrEqual(map.heightPx);
+        },
+    );
+
+    it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
+        '%s: the descriptor draws the painting the map declares',
+        (id, terrain) => {
+            const map = readDistrictMap(MAPS[id]);
+            const descriptor = terrain.descriptor;
+            expect(descriptor.image).toBe(map.belowImage);
+            // An `Above Player` layer is a real thing on exactly one camp
+            // (snow's ice pillars); a descriptor that forgot it would draw
+            // the player over them, and one that invented it would 404.
+            expect(descriptor.imageAbove).toBe(map.aboveImage);
+            expect(descriptor.mapJson).toBe(`maps/${id}.json`);
+            expect(descriptor.zoom).toBe(3);
+            expect(descriptor.presence).toBe('plot');
+            expect(descriptor.spawnDefault).toEqual(map.anchors.get('spawn'));
+        },
+    );
+
+    it('every camp keeps its own loader keys under one scene key', () => {
+        // The bug this prevents: `load.image` is a no-op for a key it already
+        // holds, so seven camps sharing `PlotScene-below` would mean the
+        // second terrain a player picks draws the first one's painting.
+        const keys = new Set(TERRAINS.map(terrain => districtCacheKey(terrain.descriptor)));
+        expect(keys.size).toBe(TERRAINS.length);
+        for (const terrain of TERRAINS) {
+            // …and the SCENE key stays the plot's: there is one west road.
+            expect(terrain.descriptor.key).toBe(Scenes.Plot);
+            expect(districtCacheKey(terrain.descriptor)).toBe(terrainCacheKey(terrain.id));
+            expect(districtCacheKey(terrain.descriptor)).not.toBe(Scenes.Plot);
+        }
+    });
+
+    it('gives every camp its own track, all of them distinct', () => {
+        const tracks = TERRAINS.map(terrain => terrain.descriptor.bgm);
+        expect(new Set(tracks).size).toBe(tracks.length);
+        for (const track of tracks) {
+            // `<game>/<slug>`, which is what MusicService resolves a URL from.
+            expect(track).toMatch(/^[a-z_]+\/[a-z0-9-]+$/);
+        }
+    });
+
+    it('clamps any terrain or structure id to something this build can draw', () => {
+        // The MP-1 rule, for the two fields W5a put on the wire: a peer
+        // naming a camp we do not ship sends us to the default, because the
+        // id picks a row out of a table and is never a path or a URL.
+        expect(sanitizeTerrainId('snow')).toBe('snow');
+        expect(sanitizeTerrainId('peak')).toBe(DEFAULT_TERRAIN);
+        expect(sanitizeTerrainId('../../../etc/passwd')).toBe(DEFAULT_TERRAIN);
+        expect(sanitizeTerrainId(undefined)).toBe(DEFAULT_TERRAIN);
+        expect(sanitizeTerrainId(42)).toBe(DEFAULT_TERRAIN);
+
+        expect(sanitizeHouseId('dome')).toBe('dome');
+        expect(sanitizeHouseId('mansion')).toBe('house');
+        expect(sanitizeHouseId(null)).toBe('house');
+    });
+
+    it('stands a tent at tier 0 and never a structure above the tier', () => {
+        // Tier 0 is a campsite whatever the save says.
+        expect(houseForTier('dome', 0).id).toBe('tent');
+        expect(houseForTier('house', 0).id).toBe('tent');
+        // A structure the player has not reached degrades to the plain
+        // house rather than refusing to draw — a save from a later build is
+        // still a save we can put a roof on.
+        expect(houseForTier('hut', 1).id).toBe('house');
+        expect(houseForTier('dome', 2).id).toBe('dome');
+        // …and a tent explicitly stored above tier 0 is a house: the tent is
+        // what tier 0 IS, not a structure you may choose to keep.
+        expect(houseForTier('tent', 2).id).toBe('house');
+    });
+
+    it('names every structure sheet without guessing at its suffix', () => {
+        for (const house of HOUSES) {
+            // `.None`/`.Flip` is a fact about how the dump cut the sheet, and
+            // a wrong guess is a base with no house on it. Both the shipped
+            // ones are checked against the committed objects manifest by
+            // `sprite-load-meter`'s fixture family; here the rule is only
+            // that a row states one at all.
+            expect(house.sheet).toMatch(/\.(None|Flip)$/);
+            expect(house.art.w).toBeGreaterThan(0);
+            expect(house.art.h).toBeGreaterThan(0);
+        }
+        // The two the operator still has to crop are marked, so the picker
+        // can hide a promise instead of offering it.
+        expect(HOUSES.filter(house => house.awaitingArt).map(house => house.id)).toEqual([
+            'dome',
+            'hut',
+        ]);
+    });
+});

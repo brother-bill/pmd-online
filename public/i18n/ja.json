@@ -1278,8 +1278,8 @@
                     "label": "Weathered Sign"
                 },
                 "pond": {
-                    "1": "Rainwater in a dip in the ground — not a pond. Nothing lives in it, nothing bites, and there is nothing to do here yet. It only becomes real water once the west road has a yard to put it in, and the yard is the last deed Persian has to sell.",
-                    "label": "Rain Hollow"
+                    "1": "本物の水が、ひとりでに流れている。戸口からでも音が聞こえるほど近い。ただし、ここでは何も釣れない――竿も記録も、その三つを仕切る長老も「みなと」にいて、ナマズンは動く気がない。",
+                    "label": "水べ"
                 },
                 "door": "Your Door",
                 "inside": {
@@ -1512,7 +1512,8 @@
                     "yard-only": "それは そとの にわに おくものだ。",
                     "bad-rotation": "That does not turn that way.",
                     "slots-full": "The house is as full as this tier allows.",
-                    "blocks-door": "This would block the door."
+                    "blocks-door": "This would block the door.",
+                    "not-your-ground": "ここはキミの地面じゃない。キャンプの下だよ。"
                 },
                 "how": "Pick a piece from Furniture, move the cursor onto a square, then Place. Pick up takes it back, and everything saves as you go.",
                 "under-cursor": "Under the cursor: {{item}}",
@@ -1683,6 +1684,66 @@
                     "died": "はなの あった ところに ざっそうが はえている。かわきすぎたのだ。",
                     "hybrid": "めずらしい はなが、ここで はじめて さいた。うわさは はやい。あそびばに チケットが まっている。",
                     "set-complete": "ひとつの はなの いろが すべて、ここで そろった。カクレオンの いとこの たなに やせいしゅが ならぶだろう。"
+                }
+            },
+            "terrain": {
+                "title": "どの土地にする？",
+                "intro": {
+                    "free": "ペルシアン「証書にサインは済んだニャ。で、どこに建てる？　最初の一回はおごりだニャ」",
+                    "paid": "カクレオン「拠点ごと引っ越し？　{{price}}ポケで、朝までには建て直しておくよ」"
+                },
+                "here": "（いまここ）",
+                "close": "このままにしておく",
+                "pond-elsewhere": "ここに水はない。ナマズンの桟橋は「みなと」のほうだ。",
+                "too-poor": "カクレオン「ポケがちょっと足りないよ、ともだち！」",
+                "failed": "何かがうまくいかなかった。拠点は元の場所のままだ。",
+                "ware": {
+                    "name": "土地の取りかえ",
+                    "info": "拠点をまるごと別のキャンプへ移す。家も庭も、置いたものも全部ついてくる。いまは{{ground}}だ。",
+                    "kept": "カクレオン「動かさないんだね。賢明だ」",
+                    "moved": "カクレオン「引っ越し完了！　足元に気をつけて、もう{{ground}}だよ」"
+                },
+                "forest": {
+                    "name": "森の広場",
+                    "blurb": "松に囲まれ、たいまつに照らされた広場。守られていて静かで、一面の芝生――いちばん広い土地だ。"
+                },
+                "cliff": {
+                    "name": "がけのキャンプ",
+                    "blurb": "長い崖の上にある草の台地。まん中を土の道が横切り、へりには柵が並んでいる。"
+                },
+                "cavestop": {
+                    "name": "ほら穴の休み場",
+                    "blurb": "白い岩に囲まれた草の楕円。上のほうにほら穴の口がひらいている。"
+                },
+                "snow": {
+                    "name": "雪原",
+                    "blurb": "氷の柱の下にひろがる雪原。まん中に雪の結晶の台座。寒く、ひろく、とても静かだ。"
+                },
+                "canyon": {
+                    "name": "渓谷のキャンプ",
+                    "blurb": "木の橋がかかった川ぞいの砂地とメサ。いちばん大きな土地。"
+                },
+                "spring": {
+                    "name": "ひかりの泉",
+                    "blurb": "進化の泉の下にある草地。水は動き、日が暮れるとキャンプ全体を照らす。"
+                },
+                "garden": {
+                    "name": "グラシデアの庭",
+                    "blurb": "花にふちどられた小道の先に切り株の祭壇。美しいが細い――家ひとつでほぼいっぱいだ。"
+                }
+            },
+            "house": {
+                "tent": {
+                    "name": "テント"
+                },
+                "house": {
+                    "name": "木の家"
+                },
+                "dome": {
+                    "name": "石のドーム"
+                },
+                "hut": {
+                    "name": "木のほら家"
                 }
             }
         },

@@ -20,7 +20,7 @@ import { initialFlowerState, sanitizeFlowerState } from '../../../shared/lib/hom
 import type { FlowerState } from '../../../shared/lib/home/garden';
 import {
     EXTERIOR_ID,
-    EXTERIOR_SIZE,
+    exteriorSize,
     itemAt,
     refusalKey,
     roomsForTier,
@@ -97,8 +97,8 @@ type UndoStep =
     | { kind: 'pick-up'; roomId: string; item: PlacedItem }
     | { kind: 'swatch'; roomId: string; section: 'wall' | 'floor'; previous?: SwatchRef };
 
-/** Re-exported for the T2b call sites; the constant lives in `placement`. */
-export { EXTERIOR_SIZE } from '../../../shared/lib/home/placement';
+/** Re-exported for the T2b call sites; the rule lives in `placement`. */
+export { exteriorSize } from '../../../shared/lib/home/placement';
 
 @Injectable({ providedIn: 'root' })
 export class HomeEditorStore {
@@ -118,6 +118,21 @@ export class HomeEditorStore {
 
     private readonly _rooms = signal<RoomLayout[]>([]);
     readonly rooms = this._rooms.asReadonly();
+
+    /**
+     * Yard cells the TERRAIN refuses (doc 33 §3, W5a) — `"x,y"` keys.
+     *
+     * Published by the plot scene, which is the only thing that knows what
+     * the ground under the yard grid actually is; empty everywhere else, so
+     * a spec, a headless commit and every interior room behave as they did.
+     */
+    private readonly _blockedGround = signal<ReadonlySet<string>>(new Set());
+    readonly blockedGround = this._blockedGround.asReadonly();
+
+    /** The scene handing over what it flooded. Cheap and idempotent. */
+    setBlockedGround(cells: ReadonlySet<string>): void {
+        this._blockedGround.set(cells);
+    }
 
     private readonly _activeRoom = signal(0);
     readonly activeRoomIndex = this._activeRoom.asReadonly();
@@ -683,14 +698,10 @@ export class HomeEditorStore {
         // of a parallel code path. `pmdHome.placed` therefore stays unused.
         // Everything outdoors lives here, and the four campsite slots do not
         // wait for tier 4's fence line (doc 22 §3.2).
-        rooms.push(
-            this.roomFrom(
-                saved.get(EXTERIOR_ID),
-                EXTERIOR_ID,
-                EXTERIOR_SIZE.w,
-                EXTERIOR_SIZE.h,
-            ),
-        );
+        // …and its grid is the tier's radius around the door now (doc 33 §3,
+        // W5a), not the painted 8×4 rectangle `plot.json` used to carry.
+        const yard = exteriorSize(this._tier());
+        rooms.push(this.roomFrom(saved.get(EXTERIOR_ID), EXTERIOR_ID, yard.w, yard.h));
         return rooms;
     }
 
@@ -774,7 +785,16 @@ export class HomeEditorStore {
         const placedInBucket = this._rooms()
             .filter(r => (r.id === EXTERIOR_ID) === exterior)
             .reduce((sum, r) => sum + r.placed.length, 0);
-        return { room, tier: this._tier(), placedInBucket };
+        return {
+            room,
+            tier: this._tier(),
+            placedInBucket,
+            // The terrain's veto, for the yard only (doc 33 §3, W5a). The
+            // scene floods its own map and publishes the answer here; with no
+            // scene on screen the set is empty, which is the pre-W5a rule and
+            // exactly right for a headless commit.
+            ...(exterior ? { blockedGround: this._blockedGround() } : {}),
+        };
     }
 
     private mutateRoom(roomId: string, fn: (room: RoomLayout) => RoomLayout): void {

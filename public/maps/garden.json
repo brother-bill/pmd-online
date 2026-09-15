@@ -10,7 +10,7 @@
  "tileheight": 24,
  "infinite": false,
  "nextlayerid": 7,
- "nextobjectid": 35,
+ "nextobjectid": 40,
  "tilesets": [],
  "properties": [
   {
@@ -254,16 +254,6 @@
      "visible": true
     },
     {
-     "id": 22,
-     "name": "Cutscene_Trigger",
-     "x": 168,
-     "y": 288,
-     "width": 72,
-     "height": 8,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 23,
      "name": "Berry_Basket_Red",
      "x": 196,
@@ -360,6 +350,17 @@
      "height": 8,
      "rotation": 0,
      "visible": true
+    },
+    {
+     "id": 39,
+     "name": "hub",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 184,
+     "y": 651,
+     "width": 40,
+     "height": 8
     }
    ],
    "visible": true,
@@ -393,6 +394,54 @@
        "value": 4
       }
      ]
+    },
+    {
+     "id": 35,
+     "name": "spawn",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 204,
+     "y": 624
+    },
+    {
+     "id": 36,
+     "name": "house",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 204,
+     "y": 420
+    },
+    {
+     "id": 37,
+     "name": "wares",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 208,
+     "y": 500
+    },
+    {
+     "id": 38,
+     "name": "sign",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 204,
+     "y": 568
     }
    ],
    "visible": true,

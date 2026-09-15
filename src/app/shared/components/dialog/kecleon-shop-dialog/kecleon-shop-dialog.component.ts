@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
@@ -17,13 +18,20 @@ import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.compon
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import {
     SHOP_PRICING,
+    TERRAIN_WARE_ID,
     WARES_CATEGORIES,
     dailyShopStock,
     emoteShelf,
     gardenShelf,
+    groundShelf,
     swatchShelf,
     waresCategory,
 } from '../../../config/shop.config';
+import { BALANCE } from '../../../config/balance.config';
+import { TerrainPickerDialogComponent } from '../terrain-picker-dialog/terrain-picker-dialog.component';
+import type { TerrainPickerData } from '../terrain-picker-dialog/terrain-picker-dialog.component';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
 import { getEmoteDef } from '../../../config/emote-registry';
 import { EmoteService } from '../../../../core/services/emote/emote.service';
 import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
@@ -451,6 +459,8 @@ export class KecleonShopDialogComponent {
     private readonly progress = inject(ProgressService);
     private readonly records = inject(TownRecordsService);
     private readonly emotes = inject(EmoteService);
+    private readonly terrains = inject(HomeTerrainService);
+    private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslateService);
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
@@ -537,11 +547,20 @@ export class KecleonShopDialogComponent {
      */
     protected readonly garden = signal<ShopStockEntry[]>([]);
 
+    /**
+     * The Ground shelf (doc 33 §3, W5a): one row, always in stock, no roll.
+     * Wares only — the other three brothers do not sell land.
+     */
+    protected readonly ground = computed<ShopStockEntry[]>(() =>
+        this.kind === 'wares' ? groundShelf() : [],
+    );
+
     protected readonly buyable = computed<ShopStockEntry[]>(() => [
         ...this.pricedStock(),
         ...this.swatches(),
         ...this.garden(),
         ...this.emoteRows(),
+        ...this.ground(),
     ]);
 
     /** The current tab's rows, in the one shape the cursor list renders. */
@@ -638,6 +657,13 @@ export class KecleonShopDialogComponent {
         // thing a buyer is actually choosing between.
         const emote = getEmoteDef(key);
         if (emote) return this.trans.instant(`story.emote.kind.${emote.kind}`);
+        // Nor is the Ground row: what it sells is the camp you are standing
+        // on, and the pane names the one you are standing on now.
+        if (key === TERRAIN_WARE_ID) {
+            return this.trans.instant('story.home.terrain.ware.info', {
+                ground: this.trans.instant(this.terrains.def().nameKey),
+            });
+        }
         return describeItem(key);
     });
 
@@ -705,6 +731,14 @@ export class KecleonShopDialogComponent {
             await this.buyEmote(entry);
             return;
         }
+        // Neither is the ground under your house (doc 33 §3, W5a). Handled
+        // before the bag-cap dance below for the same reason: there is no
+        // slot to make room in, and `canAddToBag` would refuse a row that
+        // never touches the bag.
+        if (entry.itemKey === TERRAIN_WARE_ID) {
+            await this.buyGround();
+            return;
+        }
         // Rank bag cap applies to hub buys too (doc 04 DoD) — but a full
         // bag OFFERS the make-room panel rather than just saying no (owner,
         // 2026-09-12). Checked before any money moves, and re-checked after,
@@ -754,8 +788,39 @@ export class KecleonShopDialogComponent {
         await this.refresh();
     }
 
+    /**
+     * Move the base onto another camp (doc 33 §3, W5a).
+     *
+     * The PICKER charges, not this: the price has to be paid for the terrain
+     * the player actually settles on, and a counter that took the money
+     * before the dialog opened would charge for a browse. So the row hands
+     * the price over and the dialog does money-then-ground in that order,
+     * the same rule `HomeDeedsService.buy` states.
+     */
+    private async buyGround(): Promise<void> {
+        const before = this.terrains.terrain();
+        const data: TerrainPickerData = { price: BALANCE.terrainRepickPrice };
+        const ref = this.dialogs.open<TerrainPickerDialogComponent, unknown>(
+            TerrainPickerDialogComponent,
+            { data, backdropClass: 'cdk-overlay-transparent-backdrop' },
+        );
+        await firstValueFrom(ref.closed);
+        const after = this.terrains.terrain();
+        this.notice.set(
+            after === before
+                ? this.trans.instant('story.home.terrain.ware.kept')
+                : this.trans.instant('story.home.terrain.ware.moved', {
+                      ground: this.trans.instant(this.terrains.def().nameKey),
+                  }),
+        );
+        await this.refresh();
+    }
+
     /** Emote rows carry an id; everything else already carries a name. */
     private rowName(itemKey: string): string {
+        if (itemKey === TERRAIN_WARE_ID) {
+            return this.trans.instant('story.home.terrain.ware.name');
+        }
         const emote = getEmoteDef(itemKey);
         return emote ? this.trans.instant(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
     }

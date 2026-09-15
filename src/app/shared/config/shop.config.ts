@@ -48,7 +48,35 @@ export interface ShopStockEntry {
  * the swatch registry's, which is why this union is wider than
  * `FurnitureCategory` rather than the same type reused.
  */
-export type WaresCategory = FurnitureCategory | 'wallpaper' | 'emotes';
+export type WaresCategory = FurnitureCategory | 'wallpaper' | 'emotes' | 'ground';
+
+/**
+ * The Wares row that moves your whole base (design doc 33 §3, W5a).
+ *
+ * Not an item: nothing is added to a bag, nothing is sold back, and what it
+ * grants is a different camp under your house. It is a SHELF here because
+ * "the ground your base stands on" is a thing Kecleon's cousin sells, the
+ * doc says it is a Wares row, and a shelf is what the counter already knows
+ * how to render — the row's handler opens the same picker the cabin deed
+ * opens, with a price on it.
+ */
+export const TERRAIN_WARE_ID = 'terrain-deed';
+
+/** The one row on the Ground shelf, at `BALANCE.terrainRepickPrice`. */
+export function groundShelf(): ShopStockEntry[] {
+    return [
+        {
+            itemKey: TERRAIN_WARE_ID,
+            name: 'Change of Ground',
+            qty: 1,
+            buyPrice: BALANCE.terrainRepickPrice,
+            // Nothing sells a camp back: the first pick was free and the
+            // ground you are standing on is not stock.
+            sellPrice: 0,
+            unique: true,
+        },
+    ];
+}
 
 /**
  * In tab order, which is doc 31 §4 D1's order and not alphabetical: indoor
@@ -66,6 +94,9 @@ export const WARES_CATEGORIES: readonly { key: WaresCategory; label: string }[] 
     { key: 'rugs', label: 'Rugs' },
     { key: 'wallpaper', label: 'Wallpaper' },
     { key: 'floor', label: 'Floor' },
+    // The ground itself (doc 33 §3, W5a) — after the surfaces you cover,
+    // because it is the surface under all of them.
+    { key: 'ground', label: 'Ground' },
     // Last, because it is the one shelf that is not a THING for the house
     // (doc 23 §11.4) — an emote goes on you, not in a room.
     { key: 'emotes', label: 'Emotes' },
@@ -85,7 +116,7 @@ export const WARES_CATEGORIES: readonly { key: WaresCategory; label: string }[] 
  * only a deliberate non-art tab has to be named here.
  */
 export const WARES_ART_CATEGORIES: readonly { key: WaresCategory; label: string }[] =
-    WARES_CATEGORIES.filter(tab => tab.key !== 'emotes');
+    WARES_CATEGORIES.filter(tab => tab.key !== 'emotes' && tab.key !== 'ground');
 
 /**
  * Which shelf an id belongs on, or undefined for anything that is not sold at
@@ -94,6 +125,9 @@ export const WARES_ART_CATEGORIES: readonly { key: WaresCategory; label: string 
  * row's `category`.
  */
 export function waresCategory(itemKey: string): WaresCategory | undefined {
+    // The ground row is not furniture, not a swatch and not an item — it is
+    // the camp under all three (doc 33 §3, W5a).
+    if (itemKey === TERRAIN_WARE_ID) return 'ground';
     const swatch = getSwatchDef(itemKey);
     if (swatch) return swatch.section === 'wall' ? 'wallpaper' : 'floor';
     // An emote is not in ITEM_REGISTRY at all (doc 23 §11.4) — it takes no

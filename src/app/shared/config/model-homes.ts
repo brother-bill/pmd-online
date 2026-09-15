@@ -64,6 +64,10 @@ const BIDOOF: ModelHome = {
     blurbKey: 'story.home.visit.model.bidoof',
     snapshot: {
         tier: 1,
+        // A camp each, picked to read as the neighbour it belongs to (doc 33
+        // §3, W5a): the Bidoof gang bought the cheapest ground on the road.
+        terrain: 'cavestop',
+        house: 'house',
         rooms: [
             room('main', 8, 6, [
                 at('bidoof_plaque', 3, 0),
@@ -72,11 +76,15 @@ const BIDOOF: ModelHome = {
                 at('barrel', 6, 1),
                 at('lantern_paper', 6, 4),
             ]),
-            room(EXTERIOR_ID, 8, 4, [
-                at('tent', 0, 1),
+            // The yard is the ground within `yardRadiusByTier` of the door
+            // now (doc 33 §3, W5a), so a tier-1 model yard is 5×5 with the
+            // door dead centre at (2,2) — which is why nothing below stands
+            // there.
+            room(EXTERIOR_ID, 5, 5, [
+                at('tent', 0, 0),
                 at('sign', 4, 0),
-                at('campfire', 5, 2),
-                at('crate', 7, 3),
+                at('campfire', 0, 4),
+                at('crate', 4, 4),
             ]),
         ],
         residents: [{ species: 'Bidoof', shiny: false }],
@@ -97,6 +105,8 @@ const CHANSEY: ModelHome = {
     blurbKey: 'story.home.visit.model.chansey',
     snapshot: {
         tier: 2,
+        terrain: 'garden',
+        house: 'house',
         rooms: [
             room('main', 12, 8, [
                 at('painting_small', 2, 0),
@@ -126,12 +136,13 @@ const CHANSEY: ModelHome = {
                 at('flowers_town_3', 3, 6),
                 at('flowers_tropical_2', 6, 6),
             ]),
-            room(EXTERIOR_ID, 8, 4, [
+            // Tier 2: 7×7, door at (3,3).
+            room(EXTERIOR_ID, 7, 7, [
                 at('flowerbed', 0, 0),
                 at('flowerbed', 2, 0),
-                at('mailbox', 5, 0),
+                at('mailbox', 6, 0),
                 at('bench', 5, 2),
-                at('lantern_stone', 7, 3),
+                at('lantern_stone', 6, 5),
             ]),
         ],
         residents: [
@@ -156,6 +167,8 @@ const BOARDED: ModelHome = {
     blurbKey: 'story.home.visit.model.boarded',
     snapshot: {
         tier: 1,
+        terrain: 'forest',
+        house: 'house',
         rooms: [
             room('main', 8, 6, [
                 at('painting_small', 5, 0),
@@ -163,7 +176,7 @@ const BOARDED: ModelHome = {
                 at('barrel', 6, 2),
                 at('candle', 1, 4),
             ]),
-            room(EXTERIOR_ID, 8, 4, [at('fence', 0, 0), at('fence', 1, 0), at('pot', 6, 3)]),
+            room(EXTERIOR_ID, 5, 5, [at('fence', 0, 0), at('fence', 1, 0), at('pot', 4, 4)]),
         ],
         residents: [],
         teamName: 'Nobody',

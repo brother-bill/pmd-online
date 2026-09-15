@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
-import { EXTERIOR_ID, EXTERIOR_SIZE } from '../../../shared/lib/home/placement';
+import { EXTERIOR_ID, exteriorSize } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 import { AMBIENT_DEPTH } from '../hub-world/hub-ambient-props';
 import { buildYardSet, yardPropDepth, yardWalkerDepth } from './yard-set';
@@ -111,8 +111,14 @@ function at(furnitureId: string, x: number, y: number, rot: 0 | 1 | 2 | 3 = 0): 
     };
 }
 
+/**
+ * A tier-2 yard: 7×7, the door dead centre (doc 33 §3, W5a made the grid a
+ * radius around the door rather than a painted 8×4 rectangle).
+ */
+const YARD_SIZE = exteriorSize(2);
+
 function yard(placed: PlacedItem[]): RoomLayout {
-    return { id: EXTERIOR_ID, w: EXTERIOR_SIZE.w, h: EXTERIOR_SIZE.h, placed };
+    return { id: EXTERIOR_ID, w: YARD_SIZE.w, h: YARD_SIZE.h, placed };
 }
 
 const ORIGIN = { x: 108, y: 360 };
@@ -312,10 +318,10 @@ describe('yardPropDepth — ground is under the walker, standing props sort by r
     });
 
     it('keeps the two bands apart for a whole plots worth of rows', () => {
-        // The row term is a hundredth a cell (ROW_DEPTH_STEP) and the yard is
-        // EXTERIOR_SIZE.h rows, so the deepest possible ground piece must
-        // still sort below the shallowest possible standing one.
-        const deepestGround = yardPropDepth(flower, EXTERIOR_SIZE.h);
+        // The row term is a hundredth a cell (ROW_DEPTH_STEP) and the yard
+        // is at most `exteriorSize(4).h` rows, so the deepest possible ground
+        // piece must still sort below the shallowest possible standing one.
+        const deepestGround = yardPropDepth(flower, exteriorSize(4).h);
         const shallowestStanding = yardPropDepth(hedge, 0);
         expect(deepestGround).toBeLessThan(shallowestStanding);
         // And below the walker wherever they are standing in the yard.

@@ -33,7 +33,12 @@ import type {
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
 import { nearestWithin } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
-import { aboveTextureKey, belowTextureKey, mountDistrictMap } from './district-descriptor';
+import {
+    aboveTextureKey,
+    belowTextureKey,
+    districtCacheKey,
+    mountDistrictMap,
+} from './district-descriptor';
 import type { DistrictStationDef } from './district-stations';
 import { FORGOTTEN_LABEL_COLOR, FORGOTTEN_TINT } from './district-stations';
 import type { ChatterHost } from './district-chatter';
@@ -184,9 +189,32 @@ export abstract class DistrictScene extends BaseScene {
     private ghostsLoading = new Set<string>();
     private lastPresenceSync = 0;
 
-    constructor(protected readonly descriptor: DistrictDescriptor) {
-        super(descriptor.key);
+    /**
+     * What this map IS, this visit.
+     *
+     * Not `readonly` any more, and only one scene moves it: the plot, whose
+     * ground is a save read (doc 33 §3, W5a). `resolveDescriptor` below is
+     * where that happens, and it happens before anything is loaded or drawn.
+     */
+    protected descriptor: DistrictDescriptor;
+
+    constructor(baseDescriptor: DistrictDescriptor) {
+        super(baseDescriptor.key);
+        this.descriptor = baseDescriptor;
     }
+
+    /**
+     * Does this map know which descriptor it is before `preload` runs?
+     *
+     * Every district does — `north.json` is the Guild Grounds and always will
+     * be — so the map, the painting and the tileset are queued in `preload`
+     * with everything else. The plot does NOT: which of doc 33's seven camps
+     * you are standing on comes out of `pmdHome`, which is an RxDB read, and
+     * Phaser's `preload` is synchronous. So it declares this, skips the
+     * preload queue, and `onCreate` runs the loader itself once the answer is
+     * in (`ensureDistrictAssets`).
+     */
+    protected readonly resolvesDescriptorLate: boolean = false;
 
     /** Placeholder markers and the click logger show only under ?debug. */
     protected get debugMarkers(): boolean {
@@ -196,31 +224,73 @@ export abstract class DistrictScene extends BaseScene {
     // ─── preload ───
 
     override onPreload(): void {
-        this.load.tilemapTiledJSON(
-            this.descriptor.key,
-            this.descriptor.mapOnCdn
-                ? this.assetService.getAssetUrl(this.descriptor.mapJson)
-                : this.descriptor.mapJson,
-        );
-        if (this.descriptor.image) {
-            this.load.image(
-                belowTextureKey(this.descriptor),
-                this.assetService.getAssetUrl(this.descriptor.image),
+        if (!this.resolvesDescriptorLate) this.queueDistrictAssets(this.descriptor);
+        this.onDistrictPreload();
+    }
+
+    /**
+     * Queue a descriptor's own art and map, skipping anything already held.
+     *
+     * Everything is keyed by `districtCacheKey`, so a scene that draws more
+     * than one map over its life (the plot's seven camps) keeps one set of
+     * assets per map rather than one per scene — see `cacheKey`'s note.
+     */
+    private queueDistrictAssets(descriptor: DistrictDescriptor): void {
+        const key = districtCacheKey(descriptor);
+        if (!this.cache.tilemap.exists(key)) {
+            this.load.tilemapTiledJSON(
+                key,
+                descriptor.mapOnCdn
+                    ? this.assetService.getAssetUrl(descriptor.mapJson)
+                    : descriptor.mapJson,
             );
         }
-        if (this.descriptor.imageAbove) {
+        if (descriptor.image && !this.textures.exists(belowTextureKey(descriptor))) {
             this.load.image(
-                aboveTextureKey(this.descriptor),
-                this.assetService.getAssetUrl(this.descriptor.imageAbove),
+                belowTextureKey(descriptor),
+                this.assetService.getAssetUrl(descriptor.image),
             );
         }
-        const tileset = this.descriptor.tileset;
+        if (descriptor.imageAbove && !this.textures.exists(aboveTextureKey(descriptor))) {
+            this.load.image(
+                aboveTextureKey(descriptor),
+                this.assetService.getAssetUrl(descriptor.imageAbove),
+            );
+        }
+        const tileset = descriptor.tileset;
         // The tileset image is usually already in the game (an outdoor map is
         // reached from another one), so only fetch it when it is not.
         if (tileset?.imageUrl && !this.textures.exists(tileset.textureKey)) {
             this.load.image(tileset.textureKey, this.assetService.getAssetUrl(tileset.imageUrl));
         }
-        this.onDistrictPreload();
+    }
+
+    /**
+     * Which map this visit is. Answered before anything is loaded or drawn.
+     *
+     * The default is "the one the constructor was given", which is every
+     * district. The plot overrides it — see `resolvesDescriptorLate`.
+     */
+    protected async resolveDescriptor(): Promise<DistrictDescriptor> {
+        return this.descriptor;
+    }
+
+    /**
+     * Run the loader mid-`create` for a descriptor resolved too late to ride
+     * `preload`, and settle when its assets are actually in the cache.
+     *
+     * Phaser's loader is perfectly happy to be started outside `preload`; what
+     * it will not do is tell `create` to wait. So this returns a promise on
+     * `COMPLETE` — and resolves immediately when nothing was queued, which is
+     * the second and every later visit to the same terrain.
+     */
+    private ensureDistrictAssets(descriptor: DistrictDescriptor): Promise<void> {
+        this.queueDistrictAssets(descriptor);
+        if (this.load.list.size === 0) return Promise.resolve();
+        return new Promise<void>(resolve => {
+            this.load.once(Phaser.Loader.Events.COMPLETE, () => resolve());
+            this.load.start();
+        });
     }
 
     /** Extra art this map needs. */
@@ -246,8 +316,17 @@ export abstract class DistrictScene extends BaseScene {
 
         // Hold the scene invisible until staged (the hub's anti-pop-in).
         this.cameras.main.setAlpha(0);
-        this.cameras.main.setZoom(this.descriptor.zoom);
 
+        // Which map this is, and its assets, BEFORE the zoom, the music or
+        // the first `add.image`: on the plot all three are the terrain's.
+        if (this.resolvesDescriptorLate) {
+            this.descriptor = await this.resolveDescriptor();
+            if (!this.scene.isActive()) return;
+            await this.ensureDistrictAssets(this.descriptor);
+            if (!this.scene.isActive()) return;
+        }
+
+        this.cameras.main.setZoom(this.descriptor.zoom);
         this.musicService.play(this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
 
         const json = this.mapJson();
@@ -342,7 +421,7 @@ export abstract class DistrictScene extends BaseScene {
 
     /** The raw Tiled JSON, as `load.tilemapTiledJSON` left it in the cache. */
     private mapJson(): TiledMapJson | undefined {
-        const entry = this.cache.tilemap.get(this.descriptor.key) as
+        const entry = this.cache.tilemap.get(districtCacheKey(this.descriptor)) as
             | { data?: TiledMapJson }
             | undefined;
         return entry?.data;

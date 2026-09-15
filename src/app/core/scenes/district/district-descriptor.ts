@@ -38,8 +38,19 @@ export interface DistrictExit {
 }
 
 export interface DistrictDescriptor {
-    /** Scene key — also the tilemap/texture cache prefix. */
+    /** Scene key. Also the tilemap/texture cache prefix, unless `cacheKey` is set. */
     key: string;
+    /**
+     * Tilemap/texture cache prefix, when it must not be the scene key.
+     *
+     * Exactly one scene needs this: the plot (doc 33 §3, W5a). There is one
+     * west road and therefore one `PlotScene`, but the ground under it is the
+     * player's choice out of seven camps — and Phaser's loader is keyed, not
+     * versioned. `load.image('PlotScene-below', …)` is a no-op once the key
+     * exists, so a player who re-picked their terrain would keep walking on
+     * the painting of the one they left.
+     */
+    cacheKey?: string;
     /**
      * Map JSON path. In-repo by default (`maps/north.json`, served out of
      * `public/`) — set `mapOnCdn` when it is CDN-relative instead.
@@ -99,14 +110,19 @@ export interface DistrictDescriptor {
     exits: Record<string, DistrictExit>;
 }
 
+/** The loader/cache prefix for a map's own assets — `cacheKey`, else the scene key. */
+export function districtCacheKey(descriptor: DistrictDescriptor): string {
+    return descriptor.cacheKey ?? descriptor.key;
+}
+
 /** Texture key for a painted map's below-player art. */
 export function belowTextureKey(descriptor: DistrictDescriptor): string {
-    return `${descriptor.key}-below`;
+    return `${districtCacheKey(descriptor)}-below`;
 }
 
 /** Texture key for a painted map's above-player art. */
 export function aboveTextureKey(descriptor: DistrictDescriptor): string {
-    return `${descriptor.key}-above`;
+    return `${districtCacheKey(descriptor)}-above`;
 }
 
 export interface MountedDistrictMap {
@@ -140,7 +156,7 @@ export function mountDistrictMap(
 
     if (descriptor.tileset) {
         // The plot shape: tile layers through an image-as-tileset.
-        const map = scene.make.tilemap({ key: descriptor.key });
+        const map = scene.make.tilemap({ key: districtCacheKey(descriptor) });
         const tileset = map.addTilesetImage(
             descriptor.tileset.name,
             descriptor.tileset.textureKey,

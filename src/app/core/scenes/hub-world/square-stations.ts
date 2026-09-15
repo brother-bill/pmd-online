@@ -448,7 +448,7 @@ export const SQUARE_RIVER: PaintedWaterSpec = {
  * screen.
  *
  * The map is IN THE REPO since W1 (`public/maps/square.json`, the same shelf
- * `plot.json` and the districts sit on). It used to be fetched from the CDN's
+ * the districts sit on). It used to be fetched from the CDN's
  * hand-managed `feature/` prefix, which meant the square was the one map in
  * town whose hitboxes could not be read in a diff or changed in a commit —
  * and the square is the map every playtest starts on. The PAINTING stays on
