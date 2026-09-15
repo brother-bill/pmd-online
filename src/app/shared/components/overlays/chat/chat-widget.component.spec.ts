@@ -226,32 +226,51 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
 });
 
 /**
- * The 2026-09-14 playtest asked "how do i even chat to my team? no input
- * box ... do i need to have someone else in my lobby?" — and the answer was
- * yes, by design (doc 23 §party room only). The defect was that the widget
- * only communicated the rule by leaving the field OUT, which reads as broken
- * rather than as a rule. So the solo state renders the field it cannot
- * offer, disabled and carrying its own reason.
+ * W7a, owner 2026-09-15: "you should be able to create chat bubbles even if
+ * you are alone and not in a party. Team Talk can just include talking to
+ * yourself. Makes the world feel more lively when playing alone."
+ *
+ * So the field is LIVE solo. The 2026-09-14 pass rendered it disabled with
+ * "Team Talk needs a party" — that was the rule then, and these tests are its
+ * replacement, not its deletion: the solo copy still has to say that nobody
+ * else can hear you and still has to offer the way out (doc 23 §7).
  */
-describe('ChatWidgetComponent — solo says what it needs, where you are looking', () => {
-    it('renders the Team Talk field DISABLED with the reason on it', async () => {
+describe('ChatWidgetComponent — solo talks to itself', () => {
+    it('renders a LIVE Team Talk field with no party at all', async () => {
         const ui = await setup();
         ui.pill()?.click();
         ui.detect();
 
         const input = ui.input();
         expect(input, 'an absent input reads as broken').not.toBeNull();
-        // Native disabled, so Tab walks past it to the button that fixes the
-        // state; aria-disabled so the state is explicit to AT (4.1.2).
-        expect(input?.disabled).toBe(true);
-        expect(input?.getAttribute('aria-disabled')).toBe('true');
-        expect(input?.getAttribute('placeholder')).toBe('story.chat.needsParty');
-        expect(input?.getAttribute('aria-label')).toBe('story.chat.teamtalk.label');
-        // ...and the WHY resolves to a real element, not a dangling id.
-        expect(ui.inputReason()?.textContent).toContain('story.chat.noPartyHint');
+        expect(input?.disabled, 'solo Team Talk is a real field now').toBe(false);
+        expect(input?.getAttribute('aria-disabled')).toBeNull();
+        // The label names who hears it BEFORE anything is typed...
+        expect(input?.getAttribute('placeholder')).toBe(
+            'story.chat.teamtalk.placeholderSolo',
+        );
+        // ...and the caveat resolves to a real element, not a dangling id.
+        expect(ui.inputReason()?.textContent).toContain('story.chat.soloHint');
     });
 
-    it('puts Start Party directly beneath the field, and leaves it reachable', async () => {
+    it('a solo line lands in the log and nothing goes on the wire', async () => {
+        const ui = await setup();
+        ui.pill()?.click();
+        ui.detect();
+
+        const input = ui.input()!;
+        input.value = 'anybody out there';
+        input.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        );
+        ui.detect();
+
+        expect(ui.chat.entries().map(e => e.text)).toEqual(['anybody out there']);
+        expect(ui.session.sent, 'no party → no peers → no send').toEqual([]);
+        expect(input.value, 'a sent field clears itself').toBe('');
+    });
+
+    it('keeps Start Party under the field as the way to be heard', async () => {
         const ui = await setup();
         ui.pill()?.click();
         ui.detect();
@@ -259,28 +278,27 @@ describe('ChatWidgetComponent — solo says what it needs, where you are looking
         const start = ui.startParty();
         expect(start).not.toBeNull();
         expect(start?.disabled).toBe(false);
-        // "Directly beneath" is document order, which is also tab order: the
-        // disabled field is skipped and the next stop is the way out.
+        // "Under the field" is document order, which is also tab order.
         expect(
             ui.input()!.compareDocumentPosition(start!) & Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy();
     });
 
-    it('carries the same one-liner on the pill, before it is opened at all', async () => {
+    it('carries the one-liner on the pill, before it is opened at all', async () => {
         const ui = await setup();
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openNoParty');
-        expect(ui.pill()?.getAttribute('title')).toContain('story.chat.needsParty');
+        expect(ui.pill()?.getAttribute('title')).toContain('story.chat.solo');
     });
 
-    it('sends `/` to Start Party rather than to a field that cannot take focus', async () => {
+    it('sends `/` straight to the field, solo included', async () => {
         const ui = await setup();
         ui.press('/');
         await new Promise(resolve => setTimeout(resolve));
         ui.detect();
-        expect(document.activeElement).toBe(ui.startParty());
+        expect(document.activeElement).toBe(ui.input());
     });
 
-    it('hands back a live field — and drops the solo scaffolding — in a party', async () => {
+    it('swaps the copy — and drops the solo scaffolding — in a party', async () => {
         const ui = await setup();
         ui.session.join('QK7PW3');
         ui.detect();
@@ -289,8 +307,8 @@ describe('ChatWidgetComponent — solo says what it needs, where you are looking
 
         const input = ui.input();
         expect(input?.disabled).toBe(false);
-        expect(input?.getAttribute('aria-disabled')).toBeNull();
         expect(input?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholder');
+        expect(input?.getAttribute('aria-describedby')).toBeNull();
         expect(ui.startParty()).toBeNull();
         expect(ui.pill()).toBeNull(); // panel is open; check the label on close
         ui.press('Escape');

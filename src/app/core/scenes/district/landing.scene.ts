@@ -113,11 +113,8 @@ export class LandingScene extends DistrictScene {
         this.installColumnChannel();
         this.mountChatter(this.stationChatterHost(), text =>
             createSpeechBubble(this, text, {
+                zoom: this.cameras.main?.zoom ?? SOUTH_DESCRIPTOR.zoom,
                 textSizeWorldPx: 8,
-                resolution: Math.max(
-                    1,
-                    Math.round(SOUTH_DESCRIPTOR.zoom * 0.5 * (window.devicePixelRatio || 1)),
-                ),
                 depth: 62,
                 maxWidthPx: 130,
                 reducedMotion: prefersReducedMotion(),

@@ -12,6 +12,9 @@ import { BALANCE } from '../../config/balance.config';
 export interface BubbleLike {
     setPosition(x: number, y: number): void;
     destroy(): void;
+    /** Crispness/geometry readout for `__pmdTestApi.chatBubbles()` (optional
+     *  so a spec's stub bubble stays two lines). */
+    metrics?(): unknown;
 }
 
 export interface BubbleTimerScene {
@@ -19,7 +22,7 @@ export interface BubbleTimerScene {
 }
 
 export class ChatBubbleManager {
-    private bubbles = new Map<string, { bubble: BubbleLike; token: object }>();
+    private bubbles = new Map<string, { bubble: BubbleLike; text: string; token: object }>();
 
     constructor(
         private readonly scene: BubbleTimerScene,
@@ -31,7 +34,7 @@ export class ChatBubbleManager {
         this.destroyOne(key);
         const bubble = this.createBubble(text);
         const token = {};
-        this.bubbles.set(key, { bubble, token });
+        this.bubbles.set(key, { bubble, text, token });
         const lifetime = BALANCE.chatBubbleMinMs + text.length * BALANCE.chatBubblePerCharMs;
         this.scene.time.delayedCall(lifetime, () => {
             // A replacement message re-keyed this slot — only expire our own
@@ -55,6 +58,19 @@ export class ChatBubbleManager {
 
     count(): number {
         return this.bubbles.size;
+    }
+
+    /**
+     * Who is bubbling what, with each bubble's own crispness readout — canvas
+     * text is unreachable from the DOM, so this is what `chatBubbles()` in
+     * `__pmdTestApi` hands a Playwright probe (W7a).
+     */
+    describe(): { speakerId: string; text: string; metrics: unknown }[] {
+        return [...this.bubbles].map(([speakerId, { bubble, text }]) => ({
+            speakerId,
+            text,
+            metrics: bubble.metrics?.() ?? null,
+        }));
     }
 
     destroyOne(key: string): void {
