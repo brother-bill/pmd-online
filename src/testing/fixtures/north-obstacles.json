@@ -1288,6 +1288,46 @@
             "name": "entrance_post_office",
             "x": 416,
             "y": 176
+        },
+        {
+            "name": "spawn-south",
+            "x": 160,
+            "y": 672
+        },
+        {
+            "name": "dojo",
+            "x": 404,
+            "y": 380
+        },
+        {
+            "name": "quiz",
+            "x": 352,
+            "y": 220
+        },
+        {
+            "name": "yard",
+            "x": 496,
+            "y": 256
+        },
+        {
+            "name": "yard-chess",
+            "x": 592,
+            "y": 256
+        },
+        {
+            "name": "yard-gummi",
+            "x": 592,
+            "y": 336
+        },
+        {
+            "name": "yard-memory",
+            "x": 488,
+            "y": 328
+        },
+        {
+            "name": "rps",
+            "x": 224,
+            "y": 280
         }
     ],
     "exits": [

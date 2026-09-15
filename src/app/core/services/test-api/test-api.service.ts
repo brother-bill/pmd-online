@@ -83,7 +83,16 @@ function sceneObjectKeys(object: unknown): string[] {
     );
 }
 
-/** Hub stations e2e can open directly (same components + data the hub scene opens). */
+/**
+ * Town stations e2e can open directly — the same components and data the
+ * scene that owns each one opens.
+ *
+ * Deliberately NOT keyed by map. Doc 32 §3 moved `team`, `megashop`, `dojo`,
+ * `yard` and `rps` onto the Guild Grounds, and every one of them opens the
+ * identical dialog there; this table is the DIALOG, not the counter, so the
+ * move costs it nothing. What it cannot do — and never could — is prove the
+ * station is walkable, which is what the per-map reach specs are for.
+ */
 const HUB_STATION_DIALOGS: Record<
     | 'bank' | 'board' | 'coin' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
     | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'wareshop' | 'yard',
@@ -568,9 +577,11 @@ export class TestApiService {
                 }
             },
             /**
-             * Open a hub station dialog (doc 08) without the walk-up: the
-             * exact components HubWorldScene.openStation opens, so hub e2e
-             * can exercise shop/storage/team/board flows DOM-only.
+             * Open a town station dialog (doc 08) without the walk-up: the
+             * exact components the owning scene's `openStation` opens, so e2e
+             * can exercise shop/storage/team/board flows DOM-only. Works from
+             * any scene — it is the dialog, not the counter (doc 32 §3 moved
+             * five of these onto the Guild Grounds).
              */
             openHubStation: (station: keyof typeof HUB_STATION_DIALOGS) => {
                 const entry = HUB_STATION_DIALOGS[station];
@@ -739,6 +750,36 @@ export class TestApiService {
                 };
                 if (!scene?.openDebugPlot) return false;
                 scene.openDebugPlot();
+                return true;
+            },
+
+            /**
+             * Take one of the square's roads out (doc 32 §4) without walking
+             * it: 'plot' for the west road, 'north' for the Guild Grounds.
+             * Fires the hub's own transition, so the district comes up exactly
+             * as it does in play; poll `currentScene()` for the target key.
+             */
+            openRoad: (name: string) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugRoad?: (name: string) => void;
+                };
+                if (!scene?.openDebugRoad) return false;
+                scene.openDebugRoad(name);
+                return true;
+            },
+
+            /**
+             * Open a Guild Grounds station from the district itself, gates and
+             * all (`openHubStation`'s sibling for a scene that owns handlers
+             * rather than plain dialogs — the dojo's Gate, the Play Yard's
+             * opening beat). False when the district is not the live scene.
+             */
+            openDistrictStation: async (station: string) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugStation?: (key: string) => Promise<void>;
+                };
+                if (!scene?.openDebugStation) return false;
+                await scene.openDebugStation(station);
                 return true;
             },
 

@@ -41,18 +41,45 @@ const TEAM = {
     tyranitar: { species: 'Tyranitar', dexNo: 248 },
 } as const;
 
-/** Chansey (team desk) does the starstruck exposition — she's on the path. */
-const CHANSEY_DEX = 113;
+/**
+ * The starstruck exposition, said by whoever is actually standing in the
+ * square (doc 32 §3, H2).
+ *
+ * It used to be Chansey, flatly — she was the team desk and the desk was on
+ * the path. Doc 32 moved the register to the Guild Grounds, and a scene that
+ * names an NPC the player cannot see is a bug in the fiction, not a missing
+ * sprite. So the witness is the first of these the map HAS: the order is who
+ * would most plausibly be counting a gold-rank team's visit, and Chansey
+ * still leads it for the day she is back behind a counter here.
+ *
+ * Both of her lines survive the swap by design — "that's Team Alakazam" and
+ * "they didn't even sign the guest book" are a clerk's lines, not hers.
+ */
+const WITNESSES = [
+    { station: 'team', species: 'Chansey', dexNo: 113 },
+    { station: 'storage', species: 'Kangaskhan', dexNo: 115 },
+    { station: 'bank', species: 'Persian', dexNo: 53 },
+] as const;
+
+/**
+ * Who visibly reacts, in preference order. Whichever two the map has: a
+ * cutscene staged in the square must not go silent because a station moved
+ * districts, and an emote over nobody is worse than one emote.
+ */
+const REACTION_STATIONS = ['team', 'quiz', 'storage', 'bank', 'party', 'post', 'shop'] as const;
 
 /** Portrait dex numbers, for the caller's portrait pre-warm. */
-export const TEAM_ALAKAZAM_DEX_NOS = [...Object.values(TEAM).map(m => m.dexNo), CHANSEY_DEX];
+export const TEAM_ALAKAZAM_DEX_NOS = [
+    ...Object.values(TEAM).map(m => m.dexNo),
+    ...WITNESSES.map(witness => witness.dexNo),
+];
 
 /**
  * What this scene asks of its cast (see `CutsceneStage.ensureLoaded`).
  *
- * All three walk in from the gate and turn to face the player. Chansey is
- * in TEAM_ALAKAZAM_DEX_NOS for her portrait only — she is the station NPC
- * already standing there, never a staged actor, so she is not declared.
+ * All three walk in from the gate and turn to face the player. The witnesses
+ * are in TEAM_ALAKAZAM_DEX_NOS for their portraits only — each is a station
+ * NPC already standing there, never a staged actor, so none is declared.
  */
 export function teamAlakazamAnimations(): CutsceneAnimationDecl {
     return Object.values(TEAM).map(member => ({
@@ -64,7 +91,7 @@ export function teamAlakazamAnimations(): CutsceneAnimationDecl {
 /**
  * Doc 15 A1-2 `alakazam-intro`: after Tiny Woods falls, the region's famous
  * gold-rank team appears in the square. The townsfolk reacting is what
- * sells the celebrity (a starstruck Chansey names them so the player knows
+ * sells the celebrity (a starstruck clerk names them so the player knows
  * who's on screen), and the team's lines stay CONCRETE — the forest went
  * silent before the player ever set foot in it. Still fast: in, one
  * exchange, gone.
@@ -80,10 +107,12 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
         ...TEAM.tyranitar,
         name: ctx.speciesName(TEAM.tyranitar.species),
     });
-    const chansey = script.as({
-        species: 'Chansey',
-        dexNo: CHANSEY_DEX,
-        name: ctx.speciesName('Chansey'),
+    // The witness is whoever is standing here — see WITNESSES.
+    const witness = WITNESSES.find(candidate => ctx.npcAt(candidate.station)) ?? WITNESSES[0];
+    const clerk = script.as({
+        species: witness.species,
+        dexNo: witness.dexNo,
+        name: ctx.speciesName(witness.species),
     });
 
     // They appear at the dungeon gate in a flash of light
@@ -116,11 +145,11 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
     await director.panTo(gate, 600);
 
     // The town notices FIRST — celebrity is told through reactions
-    const chanseyAt = ctx.npcAt('team');
-    const wobbuffetAt = ctx.npcAt('quiz');
-    if (chanseyAt) void director.emote(chanseyAt, '!');
-    if (wobbuffetAt) void director.emote(wobbuffetAt, '!');
-    await ctx.say([chansey('story.act1.alakazam.react.1', 'Surprised')]);
+    const reacting = REACTION_STATIONS.map(station => ctx.npcAt(station))
+        .filter((point): point is StagePoint => point !== null)
+        .slice(0, 2);
+    for (const point of reacting) void director.emote(point, '!');
+    await ctx.say([clerk('story.act1.alakazam.react.1', 'Surprised')]);
 
     // The team walks into the square — flankers keep pace while the
     // walk-and-talk lands (talking over un-awaited walks)
@@ -159,7 +188,7 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
     await director.emote(ctx.playerSprite, '?');
 
     // The dry-witness button (doc 13 §12 rule 3)
-    await ctx.say([chansey('story.act1.alakazam.after.1')]);
+    await ctx.say([clerk('story.act1.alakazam.after.1')]);
 
     ctx.restoreCamera();
 }

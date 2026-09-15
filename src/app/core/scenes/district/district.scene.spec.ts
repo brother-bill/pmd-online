@@ -4,6 +4,7 @@ import SOUTH from '../../../../../public/maps/south.json';
 import PLOT from '../../../../../public/maps/plot.json';
 import { readDistrictMap, nearestWithin, type TiledMapJson } from './district-map';
 import { mountDistrictMap, type DistrictDescriptor } from './district-descriptor';
+import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { DISTRICT_DEPTHS } from './district-plumbing';
 import { Scenes } from '../../../shared/enums/scenes';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -15,8 +16,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
  * `mountDistrictMap`, which reads the Tiled JSON, draws it, builds the
  * colliders, bounds the world and resolves the spawn and the exit rects. So
  * that call IS the subject here, driven against `public/maps/north.json` —
- * the Guild Grounds, 912×696px, 174 obstacle rects, 13 stations, 3 exits —
- * and a scene double.
+ * the Guild Grounds, 912×696px, 174 obstacle rects, 21 stations, 3 exits —
+ * and a scene double, through the district's OWN descriptor (H2 shipped it in
+ * `guild-grounds-stations.ts`, free of Phaser for exactly this reason).
  *
  * Not the `DistrictScene` class itself: it is a Phaser scene whose base class
  * injects six services (save, music, presence, dialogs, the sprite loader…),
@@ -155,27 +157,6 @@ function fakeScene(opts: { tileset?: boolean } = {}): FakeScene {
     return scene as unknown as FakeScene;
 }
 
-/**
- * What H2 will declare for the Guild Grounds, minus the parts that are its
- * call: only `west_exit` is wired here, so the spec proves descriptor→map
- * wiring without pre-empting which roads H2 opens.
- */
-const NORTH_DESCRIPTOR: DistrictDescriptor = {
-    key: Scenes.DistrictNorth,
-    mapJson: 'maps/north.json',
-    image: 'feature/district/north.png',
-    // Doc 32 §2: the Guild Grounds is 2× the plot's area, so districts run at
-    // integer zoom 3 rather than the square's 4.
-    zoom: 3,
-    bgm: 'explorers_of_sky/1-14-treasure-town',
-    presence: 'north',
-    spawnDefault: { x: 456, y: 348 },
-    spawns: { hub: 'entrance_west' },
-    exits: {
-        west_exit: { to: Scenes.HubWorld, spawnOnArrival: 'north', intent: 'left' },
-    },
-};
-
 const north = NORTH as unknown as TiledMapJson;
 
 describe('a district scene reads its map (doc 32 §2)', () => {
@@ -208,23 +189,27 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(first).toEqual({ kind: 'rect', x: 0, y: 0, w: 112, h: 64 });
         expect([scene.grouped[0].x, scene.grouped[0].y]).toEqual([56, 32]);
 
-        // 3 exits and 13 stations on the map…
+        // 3 exits and 21 stations on the map — PMDO's 13 plus the eight
+        // anchors H2 added for the stations doc 32 §3 moved north.
         expect([...mounted.data.exits.keys()].sort()).toEqual([
             'north_exit',
             'post_office_entrance',
             'west_exit',
         ]);
-        expect(mounted.data.stations).toHaveLength(13);
-        // …with the repeated name (the plaza's two stump tables) kept in the
-        // LIST and collapsed in the by-name view, which is what makes 13
-        // points and 12 anchors both correct. H2 stages from the list.
+        expect(mounted.data.stations).toHaveLength(21);
+        // …with the repeated name (the picnic ground's two stump tables) kept
+        // in the LIST and collapsed in the by-name view, which is what makes
+        // 21 points and 20 anchors both correct. The scene stages the stump
+        // tables from the list.
         expect(mounted.data.stations.filter(s => s.name === 'stump_table')).toHaveLength(2);
-        expect(mounted.data.anchors.size).toBe(12);
+        expect(mounted.data.anchors.size).toBe(20);
         expect(mounted.data.anchors.get('mission_board')).toEqual({ x: 108, y: 556 });
 
-        // The descriptor's one wired exit resolves to the MAP's rect.
-        expect([...mounted.exits.keys()]).toEqual(['west_exit']);
-        expect(mounted.exits.get('west_exit')).toEqual({ x: 0, y: 0, w: 4, h: 768 });
+        // The one wired exit is the carved south opening, which the map has
+        // NO rect for — the carve clears a band, it does not author a
+        // trigger — so the descriptor's fallback rect is what stands.
+        expect([...mounted.exits.keys()]).toEqual(['hub']);
+        expect(mounted.exits.get('hub')).toEqual({ x: 112, y: 680, w: 96, h: 16 });
 
         // NPCs and decorations come along for H2 to stage.
         expect(mounted.data.npcs).toHaveLength(29);
@@ -238,11 +223,12 @@ describe('a district scene reads its map (doc 32 §2)', () => {
     it('arrival picks the paired spawn point, and falls back to the descriptor', () => {
         const scene = fakeScene();
         // Walking in off the square's north road: `spawns.hub` names the
-        // marker, and the marker's own coordinates win over the default.
+        // carved south opening's marker, and the marker's own coordinates
+        // win over the default.
         const fromHub = mountDistrictMap(scene as never, NORTH_DESCRIPTOR, north, {
             from: 'hub',
         });
-        expect(fromHub.spawn).toEqual({ x: 12, y: 576 });
+        expect(fromHub.spawn).toEqual({ x: 160, y: 672 });
 
         // An arrival with no paired marker (and a map with no point named
         // 'spawn') keeps the descriptor's own spawn.

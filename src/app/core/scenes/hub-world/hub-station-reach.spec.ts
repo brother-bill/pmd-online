@@ -65,9 +65,10 @@ const ALL_STATIONS = [
 describe('hub stations are reachable on foot (doc 08)', () => {
     it('the square ships no Stations layer, so the scene table IS the source', () => {
         // The premise of the source scan above, asserted rather than assumed:
-        // the moment the square's map gains a "Stations" layer (H4 moves eight
-        // stations off it), this spec should read the fixture like the
-        // districts do — and this is what will say so.
+        // the moment the square's map gains a "Stations" layer, this spec
+        // should read the fixture like the districts do — and this is what
+        // will say so. (H2 moved eight stations OFF the square without the
+        // map changing at all: the district ships their anchors.)
         expect((OBSTACLES as ObstacleFixture).stations ?? []).toEqual([]);
     });
 
@@ -76,12 +77,14 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         const members = [...union.matchAll(/'([a-z-]+)'/g)].map(m => m[1]).sort();
         // Also the guard against a merge silently dropping a union member —
         // which is how 'visitor' went missing once before.
+        // Eight stations went north with doc 32 §3 (H2): dojo, yard and its
+        // three tables, rps, team, quiz, megashop. What is left is the daily
+        // loop plus the charter guild, the daily hooks and the two roads.
         expect(members).toEqual(
             [
-                'bank', 'board', 'coin', 'dojo', 'gate', 'guild', 'megashop', 'party',
-                'plot', 'pond', 'post', 'quiz', 'rps', 'shop', 'spring', 'storage',
-                'team', 'tmshop', 'visitor', 'wareshop', 'yard', 'yard-chess',
-                'yard-gummi', 'yard-memory',
+                'bank', 'board', 'coin', 'gate', 'guild', 'party',
+                'plot', 'pond', 'post', 'shop', 'spring', 'storage',
+                'tmshop', 'visitor', 'wareshop',
             ].sort(),
         );
         expect(ALL_STATIONS.map(s => s.key).sort()).toEqual(members);
@@ -91,9 +94,9 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // Static list so a station that vanishes from the table is a missing
         // case, not a silently skipped one.
         [
-            'gate', 'shop', 'tmshop', 'megashop', 'wareshop', 'storage', 'team', 'bank',
-            'board', 'quiz', 'coin', 'party', 'spring', 'guild', 'post', 'dojo', 'yard',
-            'yard-chess', 'yard-gummi', 'yard-memory', 'rps', 'pond', 'plot', 'visitor',
+            'gate', 'shop', 'tmshop', 'wareshop', 'storage', 'bank',
+            'board', 'coin', 'party', 'spring', 'guild', 'post',
+            'pond', 'plot', 'visitor',
         ],
     )('%s can be walked up to from the hub spawn', key => {
         const station = ALL_STATIONS.find(s => s.key === key);

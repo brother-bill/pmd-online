@@ -17,6 +17,15 @@ export const HUB_BGM = 'explorers_of_sky/1-14-treasure-town';
 export const PLOT_BGM = 'blue_rescue_team/1-10-rescue-team-base';
 
 /**
+ * The Guild Grounds — the town's north district (doc 32 §2, H2).
+ *
+ * A town mood that is NOT the square's: the guild tree-hut at the top of the
+ * painting is the place, so the guild's own theme is what plays under it.
+ * Verified on the CDN (`sound/explorers_of_sky/1-8-wigglytuff-s-guild.mp3`).
+ */
+export const NORTH_BGM = 'explorers_of_sky/1-8-wigglytuff-s-guild';
+
+/**
  * Screen themes outside the `sound/` library: `feature/` paths resolve
  * against the CDN root (MusicService.trackUrl). Playing these through
  * MusicService keeps them on the master/music volume sliders — the menu
