@@ -2119,8 +2119,13 @@ export class HubWorldScene extends BaseScene {
      * `openHubStation`'s sibling.
      */
     openDebugRoad(name: string): void {
-        const state = this.roads.get(name);
-        if (state) void this.takeRoad(state.road);
+        // Off the static table, NOT off `this.roads`. A probe can call this
+        // the moment `currentScene()` flips, and the scene key flips in
+        // `init()` — a frame before `create()` has read the map and built the
+        // per-visit road state. The road's DESTINATION does not depend on
+        // either, so the hook must not either.
+        const road = HUB_ROADS.find(candidate => candidate.name === name);
+        if (road) void this.takeRoad(road);
     }
 
     /** Back-compat alias for the west road's own probe hook (doc 11). */

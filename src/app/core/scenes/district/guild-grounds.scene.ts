@@ -108,6 +108,8 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly stationNpcs = new Map<string, StationNpc>();
     private readonly stationLabels = new Map<NorthStationKey, Phaser.GameObjects.Text>();
     private stationProps: { destroy(): void }[] = [];
+    /** Placeholder table props, destroyed once the real stump art lands. */
+    private readonly tableStandIns = new Map<NorthStationKey, TableProp>();
     private decorations?: DistrictPropSet;
     private ambientNpcs: { destroy(): void }[] = [];
 
@@ -132,6 +134,7 @@ export class GuildGroundsScene extends DistrictScene {
         this.stationNpcs.clear();
         this.stationLabels.clear();
         this.stationProps = [];
+        this.tableStandIns.clear();
         this.decorations = undefined;
         this.ambientNpcs = [];
         this.selectOpen = false;
@@ -244,7 +247,13 @@ export class GuildGroundsScene extends DistrictScene {
             const point = this.stationPoint(station);
             const forgotten = this.isForgotten(station);
 
-            if (station.table) this.stationProps.push(new TableProp(this, point.x, point.y));
+            // The table primitive is a STAND-IN only: `createSetDressing`
+            // swaps in PMDO's own stump table once that sheet lands, and a
+            // sheet that never lands must still leave something to walk up to
+            // (doc 26 §2's whole reason for drawing a placeholder at all).
+            if (station.table) {
+                this.tableStandIns.set(station.key, new TableProp(this, point.x, point.y));
+            }
 
             const label = this.addDistrictText(
                 point.x,
@@ -338,6 +347,10 @@ export class GuildGroundsScene extends DistrictScene {
                         )
                         .setDepth(DISTRICT_DEPTHS.prop),
                 );
+                // The real table is standing there now — the primitive would
+                // otherwise sit inside it.
+                this.tableStandIns.get(station.key)?.destroy();
+                this.tableStandIns.delete(station.key);
             }
         }
 
@@ -728,6 +741,8 @@ export class GuildGroundsScene extends DistrictScene {
     protected override onShutdown(): void {
         for (const prop of this.stationProps) prop.destroy();
         this.stationProps = [];
+        for (const stand of this.tableStandIns.values()) stand.destroy();
+        this.tableStandIns.clear();
         for (const npc of this.ambientNpcs) npc.destroy();
         this.ambientNpcs = [];
         this.decorations?.destroy();

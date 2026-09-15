@@ -3,7 +3,8 @@ import type { Page } from '@playwright/test';
 
 /**
  * Munchlax's hand game (doc 21 §4), DOM-only through the test-api hook —
- * the same component `HubWorldScene.openStation('rps')` opens, driven the
+ * the same component `GuildGroundsScene.openStation('rps')` opens (doc 32 §3
+ * moved Munchlax's hand game onto the Guild Grounds), driven the
  * way hub.spec.ts drives the other stations (no canvas, no CDN).
  *
  * What this guards that the unit spec cannot: the real dialog layer in a

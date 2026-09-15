@@ -18,8 +18,11 @@ import type { Page } from '@playwright/test';
  * square, and south from below — because the bug class is directional: a
  * station can be perfectly reachable from the one side someone tested and
  * walled off from the rest. (Whether every octant has standable ground is
- * geometry, and `hub-station-reach.spec.ts` proves that offline against the
- * map's own collider layer for all 24 stations. This proves the walk.)
+ * geometry, and the unit `hub-station-reach.spec.ts` proves that offline
+ * against the map's own collider layer for every station the square still
+ * has — doc 32 §3 moved eight of them onto the Guild Grounds, where
+ * `district-station-reach.spec.ts` asks the same question. This proves the
+ * walk.)
  *
  * Canvas + CDN test, so it skips itself when the asset host is unreachable,
  * like dungeon-run.spec.ts.
@@ -70,11 +73,24 @@ async function walkTo(
     page: Page,
     target: { x: number; y: number },
     label: string,
+    /**
+     * How close counts as arrived.
+     *
+     * 20px, not 8: a burst cannot be shorter than the CDP `keyboard.up` round
+     * trip, so on a loaded box the walker's smallest possible step is ~25px
+     * and a tighter band is a target it steps over in both directions
+     * forever. What each caller actually asserts is that the walk ended
+     * within the 56px walk-up radius, and the approach points below are 30px
+     * out — so 30 + 20 still clears it. Looser again for a staging waypoint
+     * nothing is asserted about.
+     */
+    tolerance = 20,
 ): Promise<{ x: number; y: number }> {
-    const tolerance = 8;
     const trail: string[] = [];
     let last = await playerPos(page);
     let stalled = 0;
+    /** Measured px per commanded ms — starts at the walker's nominal speed. */
+    let pxPerMs = 160 / 1000;
     for (let step = 0; step < 80; step++) {
         const at = await playerPos(page);
         trail.push(`(${at.x},${at.y})`);
@@ -97,13 +113,26 @@ async function walkTo(
         const keys: string[] = [];
         if (Math.abs(dx) > 3) keys.push(dx > 0 ? 'ArrowRight' : 'ArrowLeft');
         if (Math.abs(dy) > 3) keys.push(dy > 0 ? 'ArrowDown' : 'ArrowUp');
-        // Walk speed is 160px/s; aim the burst at the remaining distance so
-        // the last few steps are small rather than overshooting forever.
-        const burst = Math.min(220, Math.max(30, (Math.hypot(dx, dy) / 160) * 1000));
+        // Aim the burst at the remaining distance — but at the rate the
+        // walker MEASURABLY moves at, not at its nominal 160px/s.
+        //
+        // A burst is `keyboard.down`, a wait, `keyboard.up`, and the key stays
+        // down across the CDP round trip on that last call: on a loaded box
+        // that is another ~200ms of walking, so a burst commanded for 30px
+        // travels 60 and the walk oscillates across its own target forever
+        // instead of converging. Dividing by what the last burst actually
+        // achieved folds that latency in and the steps shrink as they should.
+        const burst = Math.min(220, Math.max(20, Math.hypot(dx, dy) / pxPerMs));
+        const from = at;
         for (const key of keys) await page.keyboard.down(key);
         await page.waitForTimeout(burst);
         for (const key of keys) await page.keyboard.up(key);
         await page.waitForTimeout(50);
+        const to = await playerPos(page);
+        const moved = Math.hypot(to.x - from.x, to.y - from.y);
+        // Only learn from a burst that actually moved: a burst spent against
+        // a collider would teach the walk that it is infinitely slow.
+        if (moved > 4) pxPerMs = moved / burst;
     }
     const at = await playerPos(page);
     throw new Error(
@@ -148,21 +177,31 @@ async function enterHub(page: Page): Promise<void> {
  * Wait until the square can prompt AT ALL, by walking to the station next to
  * the spawn and watching for its name.
  *
- * `createStations` awaits a CDN sprite load for each of the fourteen station
- * NPCs and only then builds the prompt text object — and `updateStationPrompt`
- * returns early while that object is missing, so for the first seconds in the
- * hub EVERY station reads as "no prompt". Without this gate the probe races
- * that warm-up and reports the pond unreachable when it is merely early.
- * Doubles as a second reachability check on a second station.
+ * `createStations` awaits a CDN sprite load for each station NPC and only then
+ * builds the prompt text object — and `updateStationPrompt` returns early
+ * while that object is missing, so for the first seconds in the hub EVERY
+ * station reads as "no prompt". Without this gate the probe races that
+ * warm-up and reports the pond unreachable when it is merely early. Doubles
+ * as a second reachability check on a second station.
+ *
+ * The gate station is the Play Together post — the nearest one to the spawn
+ * that is still IN the square. It used to be the RPS Munchlax, who moved to
+ * the Guild Grounds with doc 32 §3 (H2), and the post is on the other side of
+ * the spawn from him — so the walk ends by coming BACK to where it started.
+ * Without that the pond approaches below would begin from a different corner
+ * of the square than the one they were routed for, which is a different walk
+ * and not the one under test.
  */
 async function waitForPromptsToWork(page: Page): Promise<void> {
+    const from = await playerPos(page);
     const { stations } = await hubStations(page);
-    const rps = stations.find(s => s.key === 'rps');
-    expect(rps, 'no rps station to gate on').toBeDefined();
-    await walkTo(page, { x: rps!.x, y: rps!.y }, "Munchlax's hand game by the spawn");
+    const party = stations.find(s => s.key === 'party');
+    expect(party, 'no party station to gate on').toBeDefined();
+    await walkTo(page, { x: party!.x, y: party!.y }, 'the Play Together post by the spawn');
     await expect
         .poll(async () => (await hubStations(page)).prompt, { timeout: 60_000 })
-        .toBe('rps');
+        .toBe('party');
+    await walkTo(page, from, 'back to the square spawn');
 }
 
 test.describe('Whiscash Pond is walkable to (doc 27)', () => {
@@ -182,21 +221,21 @@ test.describe('Whiscash Pond is walkable to (doc 27)', () => {
         expect(Math.hypot(spawn.x - pond!.x, spawn.y - pond!.y)).toBeGreaterThan(STATION_RADIUS);
 
         // Approach 1 — from the NORTH, stepping off the bridge road.
-        const north = await walkTo(page, { x: pond!.x, y: pond!.y - 40 }, 'the pond from the north');
+        const north = await walkTo(page, { x: pond!.x, y: pond!.y - 30 }, 'the pond from the north');
         expect(Math.hypot(north.x - pond!.x, north.y - pond!.y)).toBeLessThan(STATION_RADIUS);
         expect((await hubStations(page)).prompt).toBe('pond');
 
         // Approach 2 — from the EAST, in across the open grass. Going the
         // long way round first proves the prompt CLEARS, so "it says pond"
         // is not just a value that was never recomputed.
-        await walkTo(page, { x: pond!.x + 140, y: pond!.y }, 'a clear spot east of the pond');
+        await walkTo(page, { x: pond!.x + 140, y: pond!.y }, 'a clear spot east of the pond', 48);
         expect((await hubStations(page)).prompt).not.toBe('pond');
-        const east = await walkTo(page, { x: pond!.x + 40, y: pond!.y }, 'the pond from the east');
+        const east = await walkTo(page, { x: pond!.x + 30, y: pond!.y }, 'the pond from the east');
         expect(Math.hypot(east.x - pond!.x, east.y - pond!.y)).toBeLessThan(STATION_RADIUS);
         expect((await hubStations(page)).prompt).toBe('pond');
 
         // Approach 3 — from the SOUTH, up the river bank.
-        const south = await walkTo(page, { x: pond!.x, y: pond!.y + 40 }, 'the pond from the south');
+        const south = await walkTo(page, { x: pond!.x, y: pond!.y + 30 }, 'the pond from the south');
         expect(Math.hypot(south.x - pond!.x, south.y - pond!.y)).toBeLessThan(STATION_RADIUS);
         expect((await hubStations(page)).prompt).toBe('pond');
 
