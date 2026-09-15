@@ -251,10 +251,24 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
                 }).join('\n'),
         );
 
-        // The regression in one line: zoom 3 used to rasterise at the same
-        // density as zoom 4 (both rounded to 2) while covering 3/4 as many
-        // canvas pixels. Different zooms must produce different rasters.
-        expect(measured[4].canvasGlyphPx).not.toBeCloseTo(measured[3].canvasGlyphPx, 3);
+        // The regression in one line. Zoom 3 used to keep the requested world
+        // size of 8 and round its resolution 1.5 UP to 2 — a 32-texel raster
+        // stretched over 8 x 3 = 24 canvas px, so NEAREST dropped a row in
+        // four. The fix moves the other length: the raster stays whole (both
+        // zooms land on 2) and the WORLD size gives, 8px at zoom 4 and 32/3 at
+        // zoom 3, so the canvas footprint matches the raster at both.
+        expect(measured[4].textWorldPx, 'the square keeps its size').toBeCloseTo(8, 6);
+        expect(
+            measured[3].textWorldPx,
+            'a district zoom must move the world size, not the raster',
+        ).toBeCloseTo(32 / 3, 6);
+        expect(measured[3].textWorldPx).toBeGreaterThan(measured[4].textWorldPx);
+        for (const zoom of ZOOMS) {
+            expect(measured[zoom].canvasGlyphPx, `zoom ${zoom}`).toBeCloseTo(
+                measured[zoom].rasterGlyphPx,
+                6,
+            );
+        }
 
         // ── and the local-only half of doc 23 §7 ──────────────────────
         const log = await page.evaluate(
