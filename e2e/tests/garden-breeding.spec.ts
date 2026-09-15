@@ -1,0 +1,335 @@
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+/**
+ * Flowers that breed (design doc 31 §2.1, ticket D4).
+ *
+ * The unit specs prove the rules: Mendel over ten thousand seeded draws, the
+ * stage ladder and the wilt timer walked day by day, the pollination
+ * geometry, the sanitiser clamp, the Ledger's once-ever entries. What none of
+ * them can prove is that the real app wires a morning together — and every
+ * one of these seams fails SILENTLY when it is wrong:
+ *
+ *  1. state that never reaches `pmdHome` looks exactly like a garden that
+ *     did not grow;
+ *  2. a day roll that never runs looks exactly like a garden nobody watered;
+ *  3. a Ledger that never gets written looks exactly like a flower you have
+ *     seen before.
+ *
+ * So this drives the real plot scene: two flowers are planted through the
+ * editor's own store, watered through the real service (same can check, same
+ * day stamp), the day is advanced through the real sleep path, and the result
+ * is read back off `__pmdTestApi.gardenState()` and `gardenLedger()`.
+ *
+ * Breeding is a `BALANCE.flowerBreedChance` roll seeded on the plot and the
+ * day, so ONE night is not guaranteed to produce a seed — the spec sleeps
+ * until one appears, bounded, and asserts on what the garden then contains.
+ * It never asserts wall-clock (CLAUDE.md), and the bound is nights taken.
+ *
+ * Requires the asset CDN (the plot map and the flower strips); skips itself
+ * when it is unreachable, like the rest of the canvas suite.
+ */
+
+// NOTE: page.evaluate callbacks serialize into the browser — reference the
+// hook via window inside each callback, never via Node-scope helpers.
+
+/** Nights the spec will sleep through waiting for one pair to breed. */
+const MAX_NIGHTS = 40;
+
+async function waitForTestApi(page: Page): Promise<void> {
+    await page.goto('/');
+    await page.waitForSelector('app-root');
+    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
+}
+
+async function assetsReachable(page: Page): Promise<boolean> {
+    return page.evaluate(async () => {
+        try {
+            const url = (window as any).__pmdTestApi.assetUrl('objects/Flowers_Town_3.Flip.png');
+            const res = await fetch(url, { method: 'HEAD' });
+            return res.ok;
+        } catch {
+            return false;
+        }
+    });
+}
+
+/** Quiz → square → a cabin (tier 0 has no grid to place on) → the plot. */
+async function standOnThePlot(page: Page): Promise<void> {
+    await waitForTestApi(page);
+    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
+    await page.getByRole('option', { name: /^play/i }).click();
+    await page.waitForFunction(
+        () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
+        { timeout: 90_000 },
+    );
+    await page.evaluate(async () => {
+        await (window as any).__pmdTestApi.setHomeTier(1);
+    });
+    await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
+    await page.waitForFunction(
+        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene',
+        { timeout: 60_000 },
+    );
+    await waitForTheMorning(page);
+}
+
+/**
+ * Wait for the day roll to have run.
+ *
+ * `currentScene()` turns over the moment the scene starts, but the roll sits
+ * near the end of `onDistrictReady` behind two sheet loads — so reading the
+ * garden the instant the scene name changes is a race, and it is the race
+ * that looks exactly like "the roll is not wired up". Every read in this file
+ * goes after this.
+ */
+async function waitForTheMorning(page: Page): Promise<void> {
+    await page.waitForFunction(
+        () => (window as any).__pmdTestApi.gardenState()?.dayKey != null,
+        { timeout: 60_000 },
+    );
+}
+
+/**
+ * Plant two tulips side by side in the YARD, through the editor's own store.
+ *
+ * Side by side matters: pollination pairs over the 8-neighbourhood, so two
+ * flowers with a gap between them are two flowers and not a pair. `(2,1)` and
+ * `(3,1)` touch and leave the cells above and below free for a seedling.
+ *
+ * `flowers_town_3` is the Tulip row, which is 1×1 and carries the fully
+ * heterozygous `111` seed stock — one bed can throw the whole species' set,
+ * which is what makes a two-plant garden worth breeding at all.
+ */
+async function plantAPair(page: Page): Promise<{ placed: number; roomId: string | null }> {
+    return page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        // Before `open()`: the editor refreshes its catalogue on load, and a
+        // piece not in the bag is a palette row with nothing owned.
+        await api.addToBag('flowers_town_3', 2);
+        await api.addToBag('watering_can', 1);
+        const editor = api.homeEditor;
+        if (!(await editor.open())) return { placed: 0, roomId: null };
+        for (let index = 0; index < 4; index++) {
+            editor.room(index);
+            if (editor.state().roomId === 'yard') break;
+        }
+        let placed = 0;
+        for (const [x, y] of [[2, 1], [3, 1]]) {
+            editor.select('flowers_town_3');
+            editor.cursor(x, y);
+            if (await editor.place()) placed++;
+        }
+        const roomId = editor.state().roomId;
+        editor.close();
+        return { placed, roomId };
+    });
+}
+
+test.describe('doc 31 D4 — genes, watering and the day roll', () => {
+    test('two watered blooms breed a seed overnight, and the Ledger remembers what opened', async ({
+        page,
+    }) => {
+        test.setTimeout(300_000);
+        await standOnThePlot(page);
+        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+
+        const planted = await plantAPair(page);
+        expect(planted.roomId, 'the yard room was not found').toBe('yard');
+        expect(planted.placed, 'the yard refused the flowers').toBe(2);
+
+        // (1) The state seam. A bought bed is planted in bloom carrying the
+        //     row's seed stock — if `state` never reached `pmdHome` this is
+        //     where it shows, and nowhere else.
+        const initial = await page.evaluate(() =>
+            (window as any).__pmdTestApi.gardenState(),
+        );
+        expect(initial, 'the plot scene has no garden hook').not.toBeNull();
+        expect(initial.flowers.length).toBe(2);
+        for (const flower of initial.flowers) {
+            expect(flower.species).toBe('tulip');
+            expect(flower.genes).toBe('111');
+            expect(flower.stage).toBe('bloom');
+            expect(flower.roomId).toBe('yard');
+        }
+        expect(initial.dayKey, 'the day roll never ran').toBeTruthy();
+
+        // (2) A bought bed arrives healthy: stamped with the day it was
+        //     planted, on the GARDEN's pointer and not on some other clock.
+        for (const flower of initial.flowers) {
+            expect(flower.wateredDay).toBe(initial.dayKey);
+        }
+        // …so watering it the same afternoon is refused out loud rather than
+        // silently repeated. That refusal IS the rule a player has to be able
+        // to see, and it is the same one the walk-up verb says.
+        const twice = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            const first = api.gardenState().flowers[0];
+            return api.waterFlower(first.roomId, first.instanceId);
+        });
+        expect(twice.ok).toBe(false);
+        expect(twice.reason).toBe('already-watered');
+
+        // (3) The BED advances the day (doc 31 §2.3: "the only way to advance
+        //     a day without leaving"). Once, because `recordHomeSleep` is
+        //     idempotent within a local day and a second nap is not a second
+        //     night — which is the rule, and also why the loop below turns a
+        //     different handle.
+        const slept = await page.evaluate(() =>
+            (window as any).__pmdTestApi.sleepNight(),
+        );
+        expect(slept.lastRoll?.rolled, 'sleeping did not roll the garden').toBe(true);
+        expect(slept.dayKey).not.toBe(initial.dayKey);
+
+        // (4) Breeding is a seeded chance per morning, so turn the day over
+        //     until a seed appears — watering the pair first each time,
+        //     because an unwatered bloom is not a parent. Bounded by NIGHTS
+        //     TAKEN, never by a clock (CLAUDE.md).
+        let nights = 0;
+        let seeded: any = null;
+        let everWatered = false;
+        while (nights < MAX_NIGHTS && !seeded) {
+            const round = await page.evaluate(async () => {
+                const api = (window as any).__pmdTestApi;
+                const results = [];
+                for (const flower of api.gardenState().flowers) {
+                    results.push(await api.waterFlower(flower.roomId, flower.instanceId));
+                }
+                const after = await api.advanceGardenDay();
+                const seeds = after.flowers.filter((f: any) => f.stage === 'seed');
+                return { watered: results, after, bred: seeds.length > 0 };
+            });
+            // The can works at least once across the run — a loop where every
+            // watering quietly failed would still find a seed on a rainy
+            // morning, and would then be proving nothing about the can.
+            if (round.watered.some((r: any) => r.ok)) everWatered = true;
+            if (round.bred) seeded = round.after;
+            nights++;
+        }
+        expect(everWatered, 'the watering can never worked once').toBe(true);
+        expect(seeded, `no seedling in ${MAX_NIGHTS} nights`).not.toBeNull();
+
+        const seeds = seeded.flowers.filter((f: any) => f.stage === 'seed');
+        const seed = seeds[0];
+        // A child of the pair: same species, a legal genotype, standing in a
+        // cell that touches both parents (the gap they lean over).
+        expect(seed.species).toBe('tulip');
+        expect(seed.genes).toMatch(/^[0-2]{3}$/);
+        expect(seed.roomId).toBe('yard');
+        expect([2, 3]).toContain(seed.x);
+        expect([0, 2]).toContain(seed.y);
+        // …and the roll SAID so, rather than the seed simply appearing.
+        expect(seeded.lastRoll.rolled).toBe(true);
+        expect(seeded.lastRoll.events.map((e: any) => e.kind)).toContain('seeded');
+
+        // (5) The ladder: one stage per WATERED day, so three more mornings
+        //     take that seed to a bloom. Walked rather than jumped, because
+        //     the intermediate stages are the thing being asserted.
+        const climbed: string[] = [];
+        for (let morning = 0; morning < 4 && climbed[climbed.length - 1] !== 'bloom'; morning++) {
+            const stage = await page.evaluate(async (id: string) => {
+                const api = (window as any).__pmdTestApi;
+                for (const flower of api.gardenState().flowers) {
+                    await api.waterFlower(flower.roomId, flower.instanceId);
+                }
+                const after = await api.advanceGardenDay();
+                return after.flowers.find((f: any) => f.instanceId === id)?.stage ?? null;
+            }, seed.instanceId);
+            if (stage === null) break; // it was weeded, or the pair overran the cap
+            climbed.push(stage);
+        }
+        expect(climbed, 'the seedling did not climb the ladder').toEqual([
+            'sprout',
+            'bud',
+            'bloom',
+        ]);
+
+        // (6) The Ledger. It records what OPENS, so the two bought beds —
+        //     already in bloom when they were planted — write nothing; the
+        //     line is the seedling that just opened. Which colour that is
+        //     depends on the seeded cross, so what is asserted is that a
+        //     tulip was written down at all, with a real day against it.
+        const ledger = await page.evaluate(() =>
+            (window as any).__pmdTestApi.gardenLedger(),
+        );
+        const lines = Object.entries(ledger.firstBloom).filter(([key]) =>
+            key.startsWith('tulip:'),
+        );
+        expect(
+            lines.length,
+            `nothing recorded; ledger was ${JSON.stringify(ledger.firstBloom)}`,
+        ).toBeGreaterThan(0);
+        for (const [key, day] of lines) {
+            expect(day, key).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        }
+        // The plot's breeding seed was minted once and stored, which is what
+        // stops a reload from re-rolling the garden (doc 31 §2.1).
+        expect(typeof ledger.seed).toBe('number');
+        // Nothing is a full set from two flowers, so no Wild row unlocked.
+        expect(ledger.wild).toEqual([]);
+    });
+
+    test('the watering verb refuses without a can, and the seedling survives a reload', async ({
+        page,
+    }) => {
+        test.setTimeout(300_000);
+        await standOnThePlot(page);
+        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+
+        // A flower and no can: the verb exists, and says what is missing.
+        const refusal = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            await api.addToBag('flowers_town_3', 1);
+            const editor = api.homeEditor;
+            if (!(await editor.open())) return { opened: false };
+            for (let index = 0; index < 4; index++) {
+                editor.room(index);
+                if (editor.state().roomId === 'yard') break;
+            }
+            editor.select('flowers_town_3');
+            editor.cursor(2, 1);
+            const placed = await editor.place();
+            editor.close();
+            if (!placed) return { opened: true, placed: false };
+            const flower = api.gardenState().flowers[0];
+            return {
+                opened: true,
+                placed: true,
+                result: await api.waterFlower(flower.roomId, flower.instanceId),
+                genes: flower.genes,
+            };
+        });
+        expect(refusal.opened && refusal.placed, 'could not plant a flower').toBe(true);
+        expect(refusal.result.ok).toBe(false);
+        expect(refusal.result.reason).toBe('no-can');
+
+        // The state is in `pmdHome`, not in the scene: reload the page, walk
+        // back to the plot, and the same flower is standing there with the
+        // same genotype. This is the half of the seam the unit specs cannot
+        // reach — a `state` the editor writes but never persists would have
+        // passed every assertion above.
+        await page.reload();
+        await page.waitForSelector('app-root');
+        await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
+        await page.getByRole('option', { name: /^play/i }).click();
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
+            { timeout: 90_000 },
+        );
+        await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.currentScene() === 'PlotScene',
+            { timeout: 60_000 },
+        );
+        await waitForTheMorning(page);
+
+        await expect(async () => {
+            const state = await page.evaluate(() =>
+                (window as any).__pmdTestApi.gardenState(),
+            );
+            expect(state.flowers.length, 'the flower did not survive the reload').toBe(1);
+            expect(state.flowers[0].genes).toBe(refusal.genes);
+            expect(state.flowers[0].species).toBe('tulip');
+        }).toPass({ timeout: 60_000 });
+    });
+});

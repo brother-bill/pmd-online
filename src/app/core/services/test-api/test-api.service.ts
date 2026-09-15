@@ -806,6 +806,21 @@ export class TestApiService {
                 return (await scene?.debugSleep?.()) ?? null;
             },
 
+            /**
+             * Turn the garden's day over WITHOUT the bed's once-a-night stamp.
+             *
+             * `sleepNight()` is idempotent within a local day, because a
+             * second nap is not a second night (doc 31 §2.3) — so a probe
+             * watching a generation grow can only use it once. This runs the
+             * same roll the bed runs, as many mornings as a spec needs.
+             */
+            advanceGardenDay: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugAdvanceGardenDay?: () => Promise<unknown>;
+                };
+                return (await scene?.debugAdvanceGardenDay?.()) ?? null;
+            },
+
             /** The Garden Ledger as stored (first blooms, unlocked Wilds). */
             gardenLedger: () => this.garden.record(),
             /**

@@ -1014,13 +1014,29 @@ export class PlotScene extends DistrictScene {
      */
     async debugSleep(): Promise<ReturnType<PlotScene['debugGarden']>> {
         const { advanced } = await this.records.recordHomeSleep();
-        if (advanced) {
-            const report = await this.garden.rollForSleep();
-            this.gardenDay = report.dayKey;
-            this.lastRoll = report;
-            this.refreshInterior();
-            await this.refreshYard();
-        }
+        if (advanced) await this.debugAdvanceGardenDay();
+        return this.debugGarden();
+    }
+
+    /**
+     * Advance the garden one day, past the once-a-night stamp.
+     *
+     * `debugSleep` above goes through `recordHomeSleep`, which is idempotent
+     * within a LOCAL day on purpose — a second nap is not a second night. That
+     * makes it exactly the wrong crank for a probe that needs to watch a
+     * generation grow: a spec can only sleep once per calendar day, and the
+     * thing it is there to observe (a seeded breed chance per morning) takes
+     * several. So the two hooks are separate and each says what it is: use
+     * `sleepNight()` once to prove the BED advances the day, and this to turn
+     * the handle afterwards. It runs the same `rollForSleep` the bed does, so
+     * nothing about the roll itself is bypassed.
+     */
+    async debugAdvanceGardenDay(): Promise<ReturnType<PlotScene['debugGarden']>> {
+        const report = await this.garden.rollForSleep();
+        this.gardenDay = report.dayKey;
+        this.lastRoll = report;
+        this.refreshInterior();
+        await this.refreshYard();
         return this.debugGarden();
     }
 
