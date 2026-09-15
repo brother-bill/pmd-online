@@ -699,16 +699,33 @@ for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
 - [ ] §9 checklist verified on keyboard, pad and touch
 - [ ] Specs in §10; lint/tsc/test green
 
-### …and for W7b (§11)
+### …and for W7b (§11) — landed 2026-09-15
 
-- [ ] `emote-registry.ts`: three kinds, degrade chains, sources, `UNIVERSAL_ANIMATIONS`
-- [ ] `k: 'e'` on the wire, validated on receive against the registry; `CHAT_BUBBLE` carries `emoteId`
-- [ ] `EmoteService`: derived-then-stored ownership, eight slots in `profile.settings.emoteSlots`
-- [ ] The wheel: hold `V` / LB, listbox semantics with roving focus, touch spokes, reduced motion
-- [ ] Hub and dungeon perform all three kinds; districts log-only (stated gap)
-- [ ] Wares `Emotes` shelf, `FISHING_PRIZES` emote rows, belt and ledger derivations
-- [ ] `story.emote.*` in en/es/ja; `validate:story-keys` green
-- [ ] §11.5 checklist verified on keyboard, pad and touch
+- [x] `emote-registry.ts`: three kinds, degrade chains, sources, `UNIVERSAL_ANIMATIONS`
+- [x] `k: 'e'` on the wire, validated on receive against the registry; `CHAT_BUBBLE` carries `emoteId`
+- [x] `EmoteService`: derived-then-stored ownership, eight slots in `profile.settings.emoteSlots`
+- [x] The wheel: hold `V` / LB, listbox semantics with roving focus, touch spokes, arranging panel
+- [x] Hub and dungeon perform all three kinds; districts log-only (stated gap, §11.3)
+- [x] Wares `Emotes` shelf, `FISHING_PRIZES` emote rows, belt and ledger derivations
+- [x] `story.emote.*` in en/es/ja; `validate:story-keys` green — and the family is
+      GUARDED there, since `emoteNameKey()` builds its keys at runtime and the
+      string scanner sees no literal for any of them
+- [x] §11.5 checklist covered by `emote-wheel.component.spec.ts` (keyboard and
+      pad with no pointer at all) and `emote-wheel.spec.ts` (7 green in a real
+      browser)
+
+**Not done, and named rather than hidden:**
+
+- The two-client half of §10's emote probe — it needs the mp-probe recipe and
+  a second browser context, which is a deploy-time run, not a fleet one. The
+  transport side of it is covered by `chat-protocol`'s receive validation and
+  `chat-log`'s mute/drop rules, both unit-tested.
+- Emotes on `DistrictScene` (the landing, the guild grounds, the west road)
+  are log-only, because that scene has no `ChatBubbleManager` at all. That is
+  a W7a-shaped hole and fixing it is a W7a-shaped change.
+- Reduced motion shortens an `anim` emote's hold (`BALANCE.emoteAnimReducedMs`)
+  but the wheel's fan-out is a CSS-free layout today, so there is no open
+  tween for it to drop.
 
 ---
 
