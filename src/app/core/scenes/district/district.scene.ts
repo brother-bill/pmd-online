@@ -1,0 +1,583 @@
+import { inject, isDevMode } from '@angular/core';
+import { BaseScene } from '../base/base.scene';
+import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
+import { AssetService } from '../../services/asset.service';
+import { DialogService } from '../../services/dialog/dialog.service';
+import { SaveService } from '../../services/save/save.service';
+import { MusicService } from '../../services/music/music.service';
+import { PartySessionService } from '../../services/party/party-session.service';
+import type { PeerPresence } from '../../services/party/party-session.service';
+import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
+import { TranslationService } from '@singularity/ngx-utils';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
+import { nearestWithin } from './district-map';
+import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
+import { aboveTextureKey, belowTextureKey, mountDistrictMap } from './district-descriptor';
+import {
+    DISTRICT_DEPTHS,
+    addWorldText,
+    followWithFixedZoom,
+    keepLabelOnMap,
+} from './district-plumbing';
+
+/** One walk-up target for the `[E]` prompt. */
+export interface DistrictPromptTarget extends MapPoint {
+    key: string;
+}
+
+/** A peer standing on this map, drawn as a translucent ghost. */
+interface DistrictGhost {
+    sprite: Phaser.GameObjects.Sprite;
+    shadow: Phaser.GameObjects.GameObject & { x: number; y: number };
+    label: Phaser.GameObjects.Text;
+    driver: PMDAnimationDriver;
+    direction: Direction8;
+    walking: boolean;
+}
+
+/**
+ * One outdoor map (doc 32 §1/§6, H1).
+ *
+ * The square and the west road had grown two copies of the same eleven
+ * things: station point anchors, exit rect anchors, object-layer colliders
+ * (including ellipse→circle), a fixed-zoom lerp-follow camera with
+ * `fixedStep = false` and `roundPixels`, a `HubWorldPlayer` plus its
+ * initialisation wait and collider re-attach, crisp world text at that zoom,
+ * the nearest-within-radius `[E]` prompt glued on postupdate, the
+ * `isUiCaptured` gate, an exit zone with a walked-INTO-it intent check and a
+ * fade-out handoff, presence broadcast with ghost reconcile, the `?debug`
+ * click logger, the story-text wrapper, and the anti-pop-in alpha fade with
+ * its per-visit reset. A third outdoor map would have been a third copy, so
+ * all of it lives here and each map states only what it IS
+ * (`DistrictDescriptor`) and what it does for a living (the hooks below).
+ *
+ * Subclass hooks, in the order they run:
+ * - `onDistrictPreload()` — extra art for this map;
+ * - `onDistrictCreate()` — props, stations, stores (the player, colliders and
+ *   camera all exist by now);
+ * - `onDistrictReady()` — input handlers and extra update listeners, after the
+ *   prompt and the exits are live and just before the scene fades in.
+ *
+ * The hub is NOT rebased on this yet (H4 does that, after the stations move),
+ * but it shares the same anchor/collider/camera/text helpers, so there is one
+ * copy of each shape rather than three.
+ */
+export abstract class DistrictScene extends BaseScene {
+    protected readonly assetService = inject(AssetService);
+    protected readonly dialogService = inject(DialogService);
+    protected readonly save = inject(SaveService);
+    protected readonly musicService = inject(MusicService);
+    protected readonly session = inject(PartySessionService);
+    protected readonly hubMenu = inject(HubMenuService);
+    protected readonly trans = inject(TranslationService);
+    protected readonly pokemonLoader = inject(PokemonLoaderService);
+
+    /** Position broadcast tick (hub PRESENCE_SEND_MS sibling). */
+    private static readonly PRESENCE_SEND_MS = 50;
+
+    /** The walker. Named `player` — `__pmdTestApi.playerPos()` reads it. */
+    player!: HubWorldPlayer;
+
+    protected map!: DistrictMapData;
+    protected obstacles?: Phaser.Physics.Arcade.StaticGroup;
+    protected playerCollider?: Phaser.Physics.Arcade.Collider;
+    protected spawnPoint: MapPoint = { x: 0, y: 0 };
+    /** Exit rects in play this visit, keyed as on the map's "Exits" layer. */
+    protected exitRects = new Map<string, MapRect>();
+
+    protected interactPrompt?: Phaser.GameObjects.Text;
+    /** The prompt target the walk-up resolved this frame, or null. */
+    protected nearestTarget: string | null = null;
+    protected dialogBusy = false;
+    protected departing = false;
+
+    /** Prompt depth; the plot raises it above its interior overlay. */
+    protected promptDepth: number = DISTRICT_DEPTHS.ghostLabel;
+    /**
+     * Clamp the prompt inside the map (the hub's `keepLabelOnMap`). Off by
+     * default: the plot never clamped, and H1 is a no-behaviour-change rebase.
+     */
+    protected clampPromptToMap = false;
+
+    private exitZones: Phaser.GameObjects.Zone[] = [];
+    private exitOverlaps: Phaser.Physics.Arcade.Collider[] = [];
+    private ghosts = new Map<string, DistrictGhost>();
+    private ghostsLoading = new Set<string>();
+    private lastPresenceSync = 0;
+
+    constructor(protected readonly descriptor: DistrictDescriptor) {
+        super(descriptor.key);
+    }
+
+    /** Placeholder markers and the click logger show only under ?debug. */
+    protected get debugMarkers(): boolean {
+        return new URLSearchParams(window.location.search).has('debug');
+    }
+
+    // ─── preload ───
+
+    override onPreload(): void {
+        this.load.tilemapTiledJSON(this.descriptor.key, this.descriptor.mapJson);
+        if (this.descriptor.image) {
+            this.load.image(
+                belowTextureKey(this.descriptor),
+                this.assetService.getAssetUrl(this.descriptor.image),
+            );
+        }
+        if (this.descriptor.imageAbove) {
+            this.load.image(
+                aboveTextureKey(this.descriptor),
+                this.assetService.getAssetUrl(this.descriptor.imageAbove),
+            );
+        }
+        const tileset = this.descriptor.tileset;
+        // The tileset image is usually already in the game (an outdoor map is
+        // reached from another one), so only fetch it when it is not.
+        if (tileset?.imageUrl && !this.textures.exists(tileset.textureKey)) {
+            this.load.image(tileset.textureKey, this.assetService.getAssetUrl(tileset.imageUrl));
+        }
+        this.onDistrictPreload();
+    }
+
+    /** Extra art this map needs. */
+    protected onDistrictPreload(): void {}
+
+    // ─── create ───
+
+    override async onCreate(data?: object): Promise<void> {
+        // Scene instances are reused across transitions (remove: false) —
+        // reset per-visit state or a second visit arrives pre-departed.
+        this.departing = false;
+        this.dialogBusy = false;
+        this.nearestTarget = null;
+        this.playerCollider = undefined;
+        this.exitZones = [];
+        this.exitOverlaps = [];
+        this.resetVisitState();
+
+        // Hold the scene invisible until staged (the hub's anti-pop-in).
+        this.cameras.main.setAlpha(0);
+        this.cameras.main.setZoom(this.descriptor.zoom);
+
+        this.musicService.play(this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
+
+        const json = this.mapJson();
+        if (!json) {
+            console.error(`[District] ${this.descriptor.key}: map JSON missing from the cache`);
+            return;
+        }
+        const from = (data as { from?: string } | undefined)?.from;
+        const mounted = mountDistrictMap(this, this.descriptor, json, {
+            from,
+            debug: isDevMode(),
+        });
+        this.adoptMap(mounted);
+
+        const leader = await this.save.getLeader();
+        const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
+        this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
+            this,
+            this.spawnPoint.x,
+            this.spawnPoint.y,
+            leaderDexId,
+        ]);
+        await this.waitForPlayerInitialization();
+        if (!this.scene.isActive()) return;
+
+        this.attachPlayerCollider();
+        followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, {
+            width: this.map.widthPx,
+            height: this.map.heightPx,
+        });
+
+        // Any open dialog / the Tab menu owns input: the walker stops (Phaser
+        // reads key STATE, so only a shared gate can stop it).
+        this.player.isUiCaptured = () => this.isUiCaptured();
+
+        if (isDevMode()) this.setupClickLogger();
+
+        await this.onDistrictCreate();
+        if (!this.scene.isActive()) return;
+
+        this.interactPrompt = this.addDistrictText(0, 0, '', 12, { color: '#ffd54f' })
+            .setOrigin(0.5, 1)
+            .setDepth(this.promptDepth)
+            .setVisible(false);
+        this.attachExitOverlaps();
+
+        this.events.on('update', () => this.updatePrompt());
+        // The prompt GLUES to the sprite on postupdate — after physics has
+        // moved it this frame. Setting it in update() lags one step behind and
+        // the label visibly shakes against the smooth sprite.
+        this.events.on('postupdate', () => this.followPrompt());
+        // Presence: peers see us HERE, never as a ghost on another map.
+        this.events.on('update', () => this.syncPresence());
+
+        await this.onDistrictReady();
+        if (!this.scene.isActive()) return;
+
+        this.cameras.main.setAlpha(1);
+        this.cameras.main.fadeIn(400, 0, 0, 0);
+    }
+
+    /** Per-visit state a subclass must clear before anything is staged. */
+    protected resetVisitState(): void {}
+
+    /** Props, stations and stores — the player and camera already exist. */
+    protected async onDistrictCreate(): Promise<void> {}
+
+    /** Input handlers and extra update listeners, just before the fade-in. */
+    protected async onDistrictReady(): Promise<void> {}
+
+    /** The raw Tiled JSON, as `load.tilemapTiledJSON` left it in the cache. */
+    private mapJson(): TiledMapJson | undefined {
+        const entry = this.cache.tilemap.get(this.descriptor.key) as
+            | { data?: TiledMapJson }
+            | undefined;
+        return entry?.data;
+    }
+
+    /** Take the mounted map's numbers, then let the subclass read its own. */
+    private adoptMap(mounted: MountedDistrictMap): void {
+        this.map = mounted.data;
+        this.obstacles = mounted.obstacles;
+        this.exitRects = mounted.exits;
+        this.spawnPoint = mounted.spawn;
+        this.onMapRead(mounted.data);
+    }
+
+    /** Anchors this map's own features (the plot's door/sign/pond points). */
+    protected onMapRead(_map: DistrictMapData): void {}
+
+    // ─── the player ───
+
+    /**
+     * (Re)attach the player↔obstacles collider. The leader sprite can be
+     * rebuilt under us (a leader swap, an evolution), and the collider holds
+     * the OLD sprite object.
+     */
+    protected attachPlayerCollider(): void {
+        this.playerCollider?.destroy();
+        this.playerCollider = undefined;
+        if (!this.player?.sprite || !this.obstacles) return;
+        this.playerCollider = this.physics.add.collider(this.player.sprite, this.obstacles);
+    }
+
+    /**
+     * Everything that references the walking sprite, re-pointed at a rebuilt
+     * one: the collider, the exit overlaps and the camera follow.
+     */
+    protected reattachToPlayerSprite(): void {
+        this.attachPlayerCollider();
+        this.attachExitOverlaps();
+        if (this.player?.sprite) this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+    }
+
+    protected async waitForPlayerInitialization(): Promise<void> {
+        const maxWait = 5000;
+        const pollInterval = 50;
+        let waited = 0;
+        while (!this.player?.sprite && waited < maxWait) {
+            if (!this.scene.isActive()) return;
+            await new Promise(resolve => setTimeout(resolve, pollInterval));
+            waited += pollInterval;
+        }
+        if (!this.player?.sprite && this.scene.isActive()) {
+            throw new Error(`${this.descriptor.key} player sprite failed to initialize`);
+        }
+    }
+
+    /** The shared input gate; a subclass ORs its own overlays onto it. */
+    protected isUiCaptured(): boolean {
+        return this.dialogService.hasOpenDialogs() || this.hubMenu.open();
+    }
+
+    // ─── the walk-up prompt ───
+
+    /** Walk-up targets on this map; nearest within the radius wins. */
+    protected promptTargets(): DistrictPromptTarget[] {
+        return [];
+    }
+
+    /** The prompt text for a target, WITHOUT the `[E]`. */
+    protected promptLabel(_key: string): string {
+        return '';
+    }
+
+    protected updatePrompt(): void {
+        const sprite = this.player?.sprite;
+        if (!sprite || !this.interactPrompt) return;
+        const nearest = nearestWithin(
+            sprite.x,
+            sprite.y,
+            BALANCE.walkUpPromptRadiusPx,
+            this.promptTargets(),
+        );
+        this.nearestTarget = nearest?.key ?? null;
+        if (nearest) {
+            this.interactPrompt.setText(`[E] ${this.promptLabel(nearest.key)}`).setVisible(true);
+        } else {
+            this.interactPrompt.setVisible(false);
+        }
+    }
+
+    private followPrompt(): void {
+        const sprite = this.player?.sprite;
+        if (!sprite || !this.interactPrompt?.visible) return;
+        this.interactPrompt.setPosition(sprite.x, sprite.y - 24);
+        if (this.clampPromptToMap) {
+            keepLabelOnMap(this.interactPrompt, this.map.widthPx, this.map.heightPx);
+        }
+    }
+
+    // ─── the ways out ───
+
+    /** (Re)attach every exit overlap — the leader sprite can be rebuilt. */
+    protected attachExitOverlaps(): void {
+        for (const overlap of this.exitOverlaps) overlap.destroy();
+        this.exitOverlaps = [];
+        if (!this.player?.sprite) return;
+        for (const [name, rect] of this.exitRects) {
+            const exit = this.descriptor.exits[name];
+            if (!exit) continue;
+            let zone = this.exitZones.find(candidate => candidate.name === name);
+            if (!zone) {
+                zone = this.add.zone(
+                    rect.x + rect.w / 2,
+                    rect.y + rect.h / 2,
+                    rect.w,
+                    rect.h,
+                );
+                zone.name = name;
+                this.physics.add.existing(zone, true);
+                this.exitZones.push(zone);
+            }
+            this.exitOverlaps.push(
+                this.physics.add.overlap(this.player.sprite, zone, () =>
+                    this.maybeDepart(name, exit),
+                ),
+            );
+        }
+    }
+
+    /**
+     * Walking INTO an exit departs; standing in it does not. The check is on
+     * input INTENT, not body velocity — at a map's edge Arcade zeroes velocity
+     * every step, so the body is still even while the player holds the key.
+     */
+    protected maybeDepart(name: string, exit: DistrictExit): void {
+        if (this.departing || this.dialogBusy || !this.canDepart(name)) return;
+        if (this.dialogService.hasOpenDialogs()) return;
+        if (!this.player?.isMoving) return;
+        if (exit.intent && !this.player.direction.includes(exit.intent)) return;
+        this.departing = true;
+        this.player.inputLocked = true;
+        this.cameras.main.fadeOut(300, 0, 0, 0);
+        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+            this.transitionToKey(exit.to, { from: exit.spawnOnArrival });
+        });
+    }
+
+    /** Subclass veto: an interior is open, a visit is in flight, a cutscene. */
+    protected canDepart(_name: string): boolean {
+        return true;
+    }
+
+    // ─── presence and ghosts (doc 10 §2) ───
+
+    protected syncPresence(): void {
+        if (!this.session.isActive()) {
+            if (this.ghosts.size > 0) this.destroyGhosts();
+            return;
+        }
+        this.renderGhosts();
+
+        const now = Date.now();
+        if (now - this.lastPresenceSync < DistrictScene.PRESENCE_SEND_MS) return;
+        this.lastPresenceSync = now;
+        const sprite = this.player?.sprite;
+        if (!sprite) return;
+        this.session.updateLocalStatus({
+            location: this.descriptor.presence,
+            ...this.presenceExtras(),
+            x: Math.round(sprite.x),
+            y: Math.round(sprite.y),
+            dir: this.player.direction,
+            mv: this.player.isMoving ? 1 : 0,
+        });
+    }
+
+    /** Map-specific presence fields (the plot's `homeOwner`). */
+    protected presenceExtras(): Record<string, string | number> {
+        return {};
+    }
+
+    /** Peers whose ghost belongs on THIS map, excluding ourselves. */
+    protected peersHere(): PeerPresence[] {
+        return this.session
+            .peersIn(this.descriptor.presence)
+            .filter(peer => peer.peerId !== this.session.selfId);
+    }
+
+    /**
+     * Ghosts for the party members standing here.
+     *
+     * Deliberately simpler than the hub's interpolation buffer: an outdoor map
+     * is a place where people stand and talk, not a floor where a mispredicted
+     * step costs a turn, so a direct lerp reads fine and is a third of the code.
+     */
+    private renderGhosts(): void {
+        const here = this.peersHere();
+        const present = new Set(here.map(peer => peer.peerId));
+
+        for (const [peerId, ghost] of this.ghosts) {
+            if (present.has(peerId)) continue;
+            this.destroyGhost(ghost);
+            this.ghosts.delete(peerId);
+        }
+
+        for (const peer of here) {
+            const ghost = this.ghosts.get(peer.peerId);
+            if (!ghost) {
+                if (this.ghostsLoading.has(peer.peerId)) continue;
+                this.ghostsLoading.add(peer.peerId);
+                void this.spawnGhost(peer.peerId, peer.species, peer.name, peer.x, peer.y);
+                continue;
+            }
+            // Ease toward the last reported position; a warp (a scene change,
+            // a visit swap) snaps instead of sliding across the map.
+            const dist = Phaser.Math.Distance.Between(
+                ghost.sprite.x,
+                ghost.sprite.y,
+                peer.x,
+                peer.y,
+            );
+            const x = dist > 160 ? peer.x : Phaser.Math.Linear(ghost.sprite.x, peer.x, 0.25);
+            const y = dist > 160 ? peer.y : Phaser.Math.Linear(ghost.sprite.y, peer.y, 0.25);
+            ghost.sprite.setPosition(x, y);
+            ghost.shadow.x = x;
+            ghost.shadow.y = y;
+            ghost.label.setPosition(x, y - 26);
+
+            const dir = (peer.dir as Direction8) || ghost.direction;
+            const moving = peer.mv === 1;
+            if (moving && (!ghost.walking || dir !== ghost.direction)) {
+                ghost.driver.playWalk(dir);
+                ghost.walking = true;
+            } else if (!moving && (ghost.walking || dir !== ghost.direction)) {
+                ghost.driver.setIdle(dir);
+                ghost.walking = false;
+            }
+            ghost.direction = dir;
+        }
+    }
+
+    private async spawnGhost(
+        peerId: string,
+        species: string,
+        name: string,
+        x: number,
+        y: number,
+    ): Promise<void> {
+        try {
+            const spriteInfo = getPMDSpriteInfo(species);
+            const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species, {
+                animations: HUB_NPC_ANIMATIONS,
+            });
+            // The player may have walked out while the sprite loaded
+            if (!manager || this.ghosts.has(peerId) || !this.scene.isActive()) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(x, y);
+            driver.ensureAnimations();
+            driver.setIdle('down');
+            sprites.sprite.setAlpha(0.85).setDepth(DISTRICT_DEPTHS.ghost);
+            sprites.shadow.setAlpha(0.4);
+            const label = this.addDistrictText(x, y - 26, name, 8, { color: '#80d8ff' })
+                .setOrigin(0.5, 1)
+                .setDepth(DISTRICT_DEPTHS.ghostLabel);
+            this.ghosts.set(peerId, {
+                sprite: sprites.sprite,
+                shadow: sprites.shadow,
+                label,
+                driver,
+                direction: 'down',
+                walking: false,
+            });
+        } catch {
+            /* a ghost sprite is flavor — the party sidebar still shows them */
+        } finally {
+            this.ghostsLoading.delete(peerId);
+        }
+    }
+
+    private destroyGhost(ghost: DistrictGhost): void {
+        ghost.sprite.destroy();
+        ghost.shadow.destroy();
+        ghost.label.destroy();
+    }
+
+    protected destroyGhosts(): void {
+        for (const ghost of this.ghosts.values()) this.destroyGhost(ghost);
+        this.ghosts.clear();
+    }
+
+    // ─── helpers ───
+
+    protected fadeOut(ms: number): Promise<void> {
+        return new Promise(resolve => {
+            this.cameras.main.fadeOut(ms, 0, 0, 0);
+            this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () =>
+                resolve(),
+            );
+        });
+    }
+
+    /** One story key to prose (a missing key renders AS the key, doc 14 §3). */
+    protected storyText(key: string, params?: Record<string, string>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /** Crisp world text at this map's fixed zoom. */
+    protected addDistrictText(
+        x: number,
+        y: number,
+        text: string,
+        sizeWorldPx: number,
+        overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
+    ): Phaser.GameObjects.Text {
+        return addWorldText(this, this.descriptor.zoom, x, y, text, sizeWorldPx, overrides);
+    }
+
+    /**
+     * Coordinate picker: click anywhere to log that spot's world coords plus
+     * the player's exact position — every anchor on a hand-painted map is a
+     * first pass, so keep the logger handy.
+     */
+    private setupClickLogger(): void {
+        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            const sprite = this.player?.sprite;
+            console.info(
+                `[${this.descriptor.key} dev] click { x: ${Math.round(pointer.worldX)}, ` +
+                    `y: ${Math.round(pointer.worldY)} }` +
+                    (sprite
+                        ? ` | player { x: ${Math.round(sprite.x)}, y: ${Math.round(sprite.y)} }`
+                        : ''),
+            );
+        });
+    }
+
+    protected override onShutdown(): void {
+        this.destroyGhosts();
+        this.ghostsLoading.clear();
+        this.player?.destroy();
+        this.obstacles?.destroy(true, true);
+        this.obstacles = undefined;
+    }
+}

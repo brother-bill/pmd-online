@@ -27,16 +27,18 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { QUICK_CHAT_GROUPS, quickChatKey } from '../../../config/quick-chat.config';
-import { Scenes } from '../../../enums/scenes';
 import { CHAT_SELF } from '../../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../../lib/chat/chat-protocol';
-
 /**
  * Scenes the pill belongs in: the ones you can be standing in with a party.
  * Boot/Preloader/MainMenu/PersonalityQuiz are pre-game, and a chat pill
  * floating over the title card or the quiz is noise, not an affordance.
+ *
+ * Derived from the scene registry rather than re-listed here (doc 32 §6): a
+ * new district used to have to remember this file, and forgetting it meant a
+ * map you could stand on with a party but not talk from.
  */
-const WORLD_SCENES: readonly string[] = [Scenes.HubWorld, Scenes.Dungeon, Scenes.Plot];
+import { WORLD_SCENES } from '../../../config/scene-registry';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {

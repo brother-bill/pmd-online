@@ -1020,6 +1020,19 @@ export const BALANCE = {
     hubChatterRecentMemory: 6,
     /** Session cap on the Team Log's overheard page (memory bound, never persisted). */
     hubChatterLogCap: 40,
+
+    // ─── Outdoor maps (doc 32 §6, DistrictScene) ───
+    /**
+     * Walk-up radius for the `[E]` prompt on every outdoor map: the square,
+     * the west road, and the districts.
+     *
+     * The hub used 56 and the plot 48 — two numbers for one gesture, which is
+     * a thing a player feels as "the prompt appears at different distances
+     * depending on where I am standing". Doc 32 §6 H1 asks for one knob, and
+     * 56 is the one the square's station spacing and
+     * `hub-station-reach.spec.ts` are both measured against.
+     */
+    walkUpPromptRadiusPx: 56,
 } as const;
 
 /**

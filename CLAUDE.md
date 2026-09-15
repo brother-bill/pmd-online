@@ -93,6 +93,17 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - Scenes: `BaseScene.onBus()` for EventBus listeners (auto-cleaned;
   raw `EventBus.on` in a scene is a leak) and
   `BaseScene.transitionTo()/transitionToKey()` for scene handoffs.
+- Outdoor maps: `DistrictScene` (core/scenes/district, doc 32 §6). A new
+  map is a `DistrictDescriptor` plus the hooks — never a new copy of
+  anchors / object-layer colliders / fixed-zoom lerp camera / crisp world
+  text / nearest-within-radius `[E]` prompt / exit zone with walk-into
+  intent / presence + ghosts / click logger. The hub still has its own
+  `onCreate` (H4 rebases it) but calls the same helpers from
+  `district-map.ts` + `district-plumbing.ts`; if you are about to write a
+  second one of those, you are writing a third. One prompt radius for all
+  maps: `BALANCE.walkUpPromptRadiusPx`. Map collision fixtures come from
+  `pnpm run emit:map-obstacles <map>`, and `src/testing/station-reach.ts`
+  is what proves a station can actually be walked to.
 - UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-menu-border`,
   `UI_SFX_VOLUME` (ui-sfx.config.ts), `LibGamepadButton` for pad indices.
 - UI magnification: one model, `shared/config/ui-scale.config.ts` — read it

@@ -1,0 +1,329 @@
+/**
+ * Reading an outdoor map (doc 32 §2, H1).
+ *
+ * Every number an outdoor scene needs comes off the Tiled JSON, and NONE of
+ * it needs Phaser: this file is plain functions over the raw map so the same
+ * reader serves the hub (whose object layers arrive as a
+ * `Phaser.Tilemaps.ObjectLayer`), the district scenes (which read the JSON
+ * straight out of the tilemap cache) and a spec (which can `import` a map and
+ * assert on what was read).
+ *
+ * Two map shapes are supported, because the town has both:
+ *
+ * - **the plot shape** — `tilelayer`s drawn through a tileset image
+ *   (`plot.json`: "Below Player", "Above Player" over `5327.png`);
+ * - **the district shape** — an `imagelayer` below the player, optionally a
+ *   second one above it, at whatever grid the painting was authored on.
+ *   The painting IS the map (doc 32 §2): art layers are the identity
+ *   transform, so `tilewidth` is authoring metadata and every object layer
+ *   is read in WORLD PIXELS. Nothing here multiplies by a tile size.
+ *
+ * `animLayers` is a map property carrying the strip a district animates (the
+ * Landing's 10-frame sea). H1 parses and exposes it; H3 draws it.
+ */
+
+/** A Tiled custom property, as both Tiled and Phaser hand them over. */
+export interface TiledPropertyLike {
+    name: string;
+    type?: string;
+    value?: unknown;
+}
+
+/**
+ * One Tiled object. Shaped to accept BOTH the raw JSON and Phaser's
+ * `Phaser.Types.Tilemaps.TiledObject` — hence every field optional.
+ */
+export interface TiledObjectLike {
+    name?: string;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    ellipse?: boolean;
+    point?: boolean;
+    properties?: TiledPropertyLike[] | Record<string, unknown> | unknown;
+}
+
+/** An object layer — `Phaser.Tilemaps.ObjectLayer` satisfies this. */
+export interface TiledObjectLayerLike {
+    objects?: TiledObjectLike[];
+}
+
+export interface TiledLayerJson extends TiledObjectLayerLike {
+    name: string;
+    type: string;
+    /** `imagelayer` art path, relative to the asset CDN root. */
+    image?: string;
+    properties?: TiledPropertyLike[];
+}
+
+export interface TiledMapJson {
+    width: number;
+    height: number;
+    tilewidth: number;
+    tileheight: number;
+    layers: TiledLayerJson[];
+    properties?: TiledPropertyLike[];
+}
+
+export interface MapPoint {
+    x: number;
+    y: number;
+}
+
+export interface MapRect {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+/**
+ * The two collider shapes an outdoor map may carry — a Tiled ellipse becomes
+ * an Arcade circle body (`setCircle`), everything else an AABB. Same pair the
+ * hub has built since doc 08, named so a fixture can be frozen from it
+ * (`emit:map-obstacles`).
+ */
+export type ColliderSpec =
+    | { kind: 'rect'; x: number; y: number; w: number; h: number }
+    | { kind: 'circle'; cx: number; cy: number; r: number };
+
+/** A named object with its custom properties flattened. */
+export interface DistrictObject extends MapPoint {
+    name: string;
+    props: Record<string, string | number | boolean>;
+}
+
+/**
+ * A second sheet drawn at a `TexLoc` offset over a region of the painting
+ * (doc 32 §2) — the Landing's sea band. Carried verbatim from the map so H3
+ * can mount it without re-deriving anything.
+ */
+export interface DistrictAnimLayer {
+    name: string;
+    sheet: string;
+    sheetSize: [number, number];
+    region: MapRect;
+    texOffset: { dx: number; dy: number };
+    frames: number;
+    frameLength: number;
+    /** CDN-relative art for the strip. */
+    image: string;
+}
+
+export interface DistrictMapData {
+    widthPx: number;
+    heightPx: number;
+    /** Authoring grid — metadata for painted maps, real for tile layers. */
+    tileWidth: number;
+    tileHeight: number;
+    /** `imagelayer` art below / above the player (CDN-relative), if any. */
+    belowImage?: string;
+    aboveImage?: string;
+    /** `tilelayer` names in draw order (the plot shape). */
+    tileLayers: string[];
+    colliders: ColliderSpec[];
+    /** Exit rects by name, e.g. 'hub' / 'north_exit'. */
+    exits: Map<string, MapRect>;
+    /**
+     * Every object on the "Stations" layer in map order. Names REPEAT on the
+     * painted maps (the Guild Grounds has two `stump_table` points), which is
+     * why this is a list and `anchors` is the by-name view.
+     */
+    stations: DistrictObject[];
+    /** Stations by name; a repeated name keeps the LAST, as the hub's does. */
+    anchors: Map<string, MapPoint>;
+    npcs: DistrictObject[];
+    decorations: DistrictObject[];
+    animLayers: DistrictAnimLayer[];
+    /** `music` map property — the PMDO track name, for reference. */
+    music?: string;
+    /** `source` map property — which .rsground this was converted from. */
+    source?: string;
+}
+
+/** Tiled's default ellipse radius when a map ships one with no width. */
+const DEFAULT_ELLIPSE_RADIUS = 32;
+
+/** Exit rects default to the plot's 12×64 door when a rect has no size. */
+const DEFAULT_EXIT_W = 12;
+const DEFAULT_EXIT_H = 64;
+
+/** Custom properties as a flat record — Tiled's array form and Phaser's. */
+export function propsOf(object: TiledObjectLike): Record<string, string | number | boolean> {
+    const raw = object.properties;
+    const out: Record<string, string | number | boolean> = {};
+    if (Array.isArray(raw)) {
+        for (const property of raw as TiledPropertyLike[]) {
+            const value = property?.value;
+            if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+                out[property.name] = value;
+            }
+        }
+    } else if (raw && typeof raw === 'object') {
+        // Phaser flattens object properties into a record on some paths
+        for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
+            if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+                out[name] = value;
+            }
+        }
+    }
+    return out;
+}
+
+/**
+ * Colliders from an `obstacles` object layer. The ONE place the
+ * ellipse→circle rule lives; the hub, the plot, every district and the
+ * offline reach fixture all read it from here.
+ */
+export function collidersFrom(layer?: TiledObjectLayerLike | null): ColliderSpec[] {
+    const out: ColliderSpec[] = [];
+    for (const object of layer?.objects ?? []) {
+        const x = object.x ?? 0;
+        const y = object.y ?? 0;
+        const width = object.width ?? 0;
+        const height = object.height ?? 0;
+        if (object.ellipse) {
+            const r = width ? width / 2 : DEFAULT_ELLIPSE_RADIUS;
+            out.push({ kind: 'circle', cx: x + r, cy: y + r, r });
+        } else {
+            out.push({ kind: 'rect', x, y, w: width, h: height });
+        }
+    }
+    return out;
+}
+
+/**
+ * Named point anchors from an object layer (the "Stations" contract, doc 08):
+ * a point named by key overrides a scene's hardcoded default. Rounded,
+ * because every consumer compares them against sprite pixels.
+ */
+export function anchorPointsFrom(layer?: TiledObjectLayerLike | null): Map<string, MapPoint> {
+    const out = new Map<string, MapPoint>();
+    for (const object of layer?.objects ?? []) {
+        if (!object.name || typeof object.x !== 'number' || typeof object.y !== 'number') continue;
+        out.set(object.name, { x: Math.round(object.x), y: Math.round(object.y) });
+    }
+    return out;
+}
+
+/** Every named object on a layer, in map order, with its properties. */
+export function objectsFrom(layer?: TiledObjectLayerLike | null): DistrictObject[] {
+    const out: DistrictObject[] = [];
+    for (const object of layer?.objects ?? []) {
+        if (typeof object.x !== 'number' || typeof object.y !== 'number') continue;
+        out.push({
+            name: object.name ?? '',
+            x: Math.round(object.x),
+            y: Math.round(object.y),
+            props: propsOf(object),
+        });
+    }
+    return out;
+}
+
+/** Exit trigger rects by name from an "Exits" object layer. */
+export function exitRectsFrom(layer?: TiledObjectLayerLike | null): Map<string, MapRect> {
+    const out = new Map<string, MapRect>();
+    for (const object of layer?.objects ?? []) {
+        if (!object.name || typeof object.x !== 'number' || typeof object.y !== 'number') continue;
+        out.set(object.name, {
+            x: object.x,
+            y: object.y,
+            w: object.width ?? DEFAULT_EXIT_W,
+            h: object.height ?? DEFAULT_EXIT_H,
+        });
+    }
+    return out;
+}
+
+/**
+ * Nearest item within `radius`, or null — the walk-up prompt's rule on every
+ * outdoor map (hub `updateStationPrompt` / plot `updatePrompt`). Plain
+ * `Math.hypot` rather than `Phaser.Math.Distance.Between` so the rule can be
+ * unit-tested without booting Phaser; the two are the same function.
+ */
+export function nearestWithin<T extends MapPoint>(
+    x: number,
+    y: number,
+    radius: number,
+    items: readonly T[],
+): T | null {
+    let nearest: T | null = null;
+    let nearestDist = radius;
+    for (const item of items) {
+        const dist = Math.hypot(item.x - x, item.y - y);
+        if (dist < nearestDist) {
+            nearest = item;
+            nearestDist = dist;
+        }
+    }
+    return nearest;
+}
+
+/** One map-level custom property as a string. */
+function mapProperty(json: TiledMapJson, name: string): string | undefined {
+    const value = json.properties?.find(property => property.name === name)?.value;
+    return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * The `animLayers` map property: a JSON array, stringified, because Tiled has
+ * no list property type. A malformed value is ignored rather than fatal — a
+ * district with no sea is still a district.
+ */
+export function parseAnimLayers(json: TiledMapJson): DistrictAnimLayer[] {
+    const raw = mapProperty(json, 'animLayers');
+    if (!raw) return [];
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(raw);
+    } catch {
+        console.warn('[District] animLayers is not JSON — ignoring');
+        return [];
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((layer): layer is DistrictAnimLayer => {
+        const candidate = layer as Partial<DistrictAnimLayer> | null;
+        return (
+            !!candidate &&
+            typeof candidate.name === 'string' &&
+            typeof candidate.image === 'string' &&
+            typeof candidate.frames === 'number' &&
+            !!candidate.region
+        );
+    });
+}
+
+function objectLayer(json: TiledMapJson, name: string): TiledObjectLayerLike | undefined {
+    return json.layers.find(layer => layer.name === name && layer.type === 'objectgroup');
+}
+
+/**
+ * Read a whole outdoor map. The result is everything an outdoor scene needs
+ * and nothing it does not — no Phaser objects are made here, so the same call
+ * serves the scene and the spec.
+ */
+export function readDistrictMap(json: TiledMapJson): DistrictMapData {
+    const imageLayers = json.layers.filter(layer => layer.type === 'imagelayer');
+    const below = imageLayers.find(layer => layer.name === 'Below Player') ?? imageLayers[0];
+    const above = imageLayers.find(layer => layer.name === 'Above Player');
+    return {
+        widthPx: json.width * json.tilewidth,
+        heightPx: json.height * json.tileheight,
+        tileWidth: json.tilewidth,
+        tileHeight: json.tileheight,
+        belowImage: below?.image,
+        aboveImage: above?.image,
+        tileLayers: json.layers.filter(layer => layer.type === 'tilelayer').map(layer => layer.name),
+        colliders: collidersFrom(objectLayer(json, 'obstacles')),
+        exits: exitRectsFrom(objectLayer(json, 'Exits')),
+        stations: objectsFrom(objectLayer(json, 'Stations')),
+        anchors: anchorPointsFrom(objectLayer(json, 'Stations')),
+        npcs: objectsFrom(objectLayer(json, 'NPCs')),
+        decorations: objectsFrom(objectLayer(json, 'Decorations')),
+        animLayers: parseAnimLayers(json),
+        music: mapProperty(json, 'music'),
+        source: mapProperty(json, 'source'),
+    };
+}

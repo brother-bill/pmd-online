@@ -23,7 +23,7 @@
         "validate:market-items": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-market-items.ts --check",
         "audit:sprites": "node --experimental-strip-types scripts/audit-sprite-coverage.ts",
         "measure:sprite-load": "node --experimental-strip-types scripts/measure-sprite-load.ts",
-        "emit:hub-obstacles": "node --experimental-strip-types scripts/emit-hub-obstacles.ts",
+        "emit:map-obstacles": "node --experimental-strip-types scripts/emit-map-obstacles.ts",
         "emit:objects-manifest": "node --experimental-strip-types scripts/emit-sheet-manifest.ts objects",
         "emit:icon-manifest": "node --experimental-strip-types scripts/emit-sheet-manifest.ts icon",
         "sync:sprite-coverage": "node --experimental-strip-types scripts/sync-sprite-coverage.ts",

@@ -4,6 +4,7 @@ import type { DojoMatchState } from './dojo-match';
 import { initialMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';
 import { teamsForSeats } from './dojo-ruleset';
+import type { PresenceLocation } from '../../config/scene-registry';
 
 /**
  * Shared floor state — the part of the simulation every peer must agree on.
@@ -633,12 +634,14 @@ export function floorStateHash(state: FloorSimState): number {
  * (the resume-desync soft-lock).
  */
 export function presenceSweepVerdict(
-    presence: { location?: 'hub' | 'dungeon' | 'plot'; floor: number } | undefined,
+    presence: { location?: PresenceLocation; floor: number } | undefined,
     stateFloor: number,
 ): 'present' | 'gone' | 'in-hub' | 'other-floor' {
     if (!presence) return 'gone';
-    // Any non-dungeon location (square, west-road plot) carries a stale
-    // floor number — those peers are never part of this floor's fight.
+    // Any non-dungeon location (the square, the west road, a district)
+    // carries a stale floor number — those peers are never part of this
+    // floor's fight. Typed on the scene registry's union (doc 32 §6) so a
+    // new outdoor map lands in the 'in-hub' branch by construction.
     if (presence.location !== undefined && presence.location !== 'dungeon') return 'in-hub';
     if (presence.floor !== stateFloor) return 'other-floor';
     return 'present';

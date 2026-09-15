@@ -2723,6 +2723,8 @@
             "location": {
                 "hub": "Square",
                 "plot": "West Road",
+                "north": "Guild Grounds",
+                "south": "The Landing",
                 "floor": "B{{floor}}F"
             },
             "in-scene": "🎬 in a scene",
