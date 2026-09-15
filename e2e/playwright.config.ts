@@ -32,6 +32,19 @@ export default defineConfig({
         baseURL: 'http://localhost:4201',
         trace: 'on-first-retry',
         screenshot: 'only-on-failure',
+        /*
+         * Under CI, render the way CI renders (fleet/job-608).
+         *
+         * A GitHub runner has no GPU, so Chromium falls back to SwiftShader
+         * and this game — a 1920×1080 canvas at zoom 3 — runs at 5–7fps there
+         * against ~20 locally. That gap is not cosmetic: it is the profile in
+         * which the two Landing walk specs failed while every other shard
+         * passed, and without the flag it cannot be reproduced on a developer
+         * box at all. `CI=1 npx playwright test <spec>` now means the same
+         * thing here as it does there — software rendering, one worker, two
+         * retries.
+         */
+        launchOptions: process.env['CI'] ? { args: ['--disable-gpu'] } : {},
     },
 
     projects: [
