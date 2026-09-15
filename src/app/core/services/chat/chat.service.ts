@@ -3,6 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { PartySessionService } from '../party/party-session.service';
 import { SaveService } from '../save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { getEmoteDef } from '../../../shared/config/emote-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import {
     baseQuickChatIds,
@@ -63,6 +64,8 @@ export class ChatService {
 
     private readonly log = new ChatLog(
         phraseId => this.trans.instant(quickChatKey(phraseId)) as string,
+        BALANCE.chatLogCap,
+        nameKey => this.trans.instant(nameKey) as string,
     );
     private readonly throttle = new ChatSendThrottle();
     private seq = 0;
@@ -77,6 +80,15 @@ export class ChatService {
     /** Quick Chat wheel open (widget-mirrored) — arrows navigate phrases,
      *  so movement must be captured exactly like the dungeon move wheel. */
     readonly wheelOpen = signal(false);
+    /**
+     * Emote wheel open (doc 23 §11.2). Lives HERE rather than on
+     * `EmoteService` because `inputCaptured()` below is what every scene's
+     * `isUiCaptured` closure calls, and a second capture source the scenes
+     * each had to learn about is exactly the kind of thing one of them
+     * forgets — which reads as "the arrow keys walk the player while the
+     * wheel is open". `EmoteService.wheelOpen` IS this signal.
+     */
+    readonly emoteWheelOpen = signal(false);
 
     /**
      * Free-text Team Talk, on unless the player turned it off in the audio
@@ -156,6 +168,7 @@ export class ChatService {
         return (
             this._inputFocused() ||
             this.wheelOpen() ||
+            this.emoteWheelOpen() ||
             Date.now() - this.inputReleasedAt < 200
         );
     }
@@ -226,6 +239,39 @@ export class ChatService {
         return true;
     }
 
+    /**
+     * Send an emote (doc 23 §11.3). `emoteId` is a registry id, and nothing
+     * else ever goes on the wire for one.
+     *
+     * Deliberately NOT gated on `teamTalkOn`: that switch is about free
+     * text, and an emote is a closed vocabulary — the same reason Quick
+     * Chat is not gated on it either. OWNERSHIP is `EmoteService`'s check,
+     * not this one; this method is the transport, and `parseChatPayload`'s
+     * registry check is what protects a receiver.
+     */
+    sendEmote(emoteId: string): boolean {
+        if (!this.chatEnabled) return false;
+        if (!getEmoteDef(emoteId)) return false;
+        const now = Date.now();
+        // One throttle for all three kinds — an emote spammer is a chat
+        // spammer, and two budgets would let someone be both at once.
+        if (!this.throttle.tryAcquire(now)) return false;
+        const seq = this.seq++;
+        // Solo works, on §7's terms: no party → no room → nothing sent.
+        if (this.session.isActive()) {
+            this.session.sendChat({ k: 'e', p: emoteId, t: '', ts: now, seq });
+        }
+        const entry = this.log.addLocal(
+            'e',
+            { phraseId: emoteId },
+            { name: this.selfName, badge: this.selfBadge },
+            now,
+            seq,
+        );
+        if (entry) this.onEntryAdded(entry, CHAT_SELF);
+        return entry !== null;
+    }
+
     // ─── receiving ───
 
     private receive(payload: ChatPayload, fromPeerId: string): void {
@@ -248,6 +294,11 @@ export class ChatService {
             speakerId,
             // Muted Quick Chat is glyph-only ('' text) — bubble the glyph
             text: entry.text || entry.glyph,
+            // A scene with a sprite for the speaker PERFORMS this (doc 23
+            // §11.3); one without falls back to the text above, which for
+            // an emote is its name. An emote degrades to a bubble, never
+            // to nothing.
+            ...(entry.kind === 'e' ? { emoteId: entry.phraseId } : {}),
         });
     }
 

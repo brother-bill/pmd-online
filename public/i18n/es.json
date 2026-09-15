@@ -2302,6 +2302,78 @@
                     "locked": "El viejo estanque sigue cerrado."
                 }
             }
+        },
+        "emote": {
+            "emoji": {
+                "heart": "Corazón",
+                "sparkle": "Destello",
+                "note": "Nota musical",
+                "happy": "Feliz",
+                "question": "Duda",
+                "exclaim": "Sorpresa",
+                "angry": "Enfado",
+                "sweatdrop": "Gota de sudor",
+                "notice": "Aviso",
+                "sweating": "Sudores",
+                "shock": "Impacto",
+                "glowing": "Resplandor",
+                "star": "Estrella",
+                "gift": "Regalo",
+                "zzz": "Sueño",
+                "thumbsup": "Pulgar arriba",
+                "fish": "Pez",
+                "flower": "Flor"
+            },
+            "anim": {
+                "pose": "Presumir",
+                "nap": "Siesta",
+                "bounce": "Rebote",
+                "spin": "Giro",
+                "nod": "Asentir",
+                "sigh": "Respiro hondo",
+                "sit": "Sentarse",
+                "flinch": "Estremecerse",
+                "stumble": "Tropiezo",
+                "stargaze": "Mirar al cielo",
+                "snack": "Tentempié",
+                "playdead": "Hacerse el muerto",
+                "showoff": "Gran número",
+                "shake": "Negar",
+                "dance": "Baile"
+            },
+            "portrait": {
+                "happy": "Cara feliz",
+                "sad": "Cara triste",
+                "angry": "Cara de enfado",
+                "surprised": "Cara de sorpresa",
+                "crying": "Cara llorosa",
+                "determined": "Cara decidida",
+                "dizzy": "Cara mareada",
+                "inspired": "Cara inspirada",
+                "worried": "Cara preocupada",
+                "joyous": "Cara jubilosa",
+                "sigh": "Cara de suspiro",
+                "teary-eyed": "Cara lagrimosa",
+                "shouting": "Cara de grito",
+                "stunned": "Cara aturdida"
+            },
+            "wheel": {
+                "label": "Rueda de gestos",
+                "empty": "Ranura vacía {{n}}",
+                "hintKeys": "Flechas para elegir · Intro para enviar · E para ordenar · Esc para cancelar",
+                "hintTouch": "Toca un gesto · toca fuera para cancelar",
+                "pickerLabel": "Elige un gesto para esta ranura",
+                "pickerFor": "Ranura {{n}}",
+                "clear": "(dejar vacía)",
+                "arrange": "Ordenar",
+                "arrangePick": "Elige una ranura",
+                "hintPicker": "Flechas para elegir · Intro para asignar · Esc para volver"
+            },
+            "kind": {
+                "anim": "Tu Pokémon lo representa.",
+                "portrait": "Tu retrato aparece como reacción.",
+                "emoji": "Un pequeño símbolo sobre tu cabeza."
+            }
         }
     },
     "species": {

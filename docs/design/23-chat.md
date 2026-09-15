@@ -464,6 +464,23 @@ Chatter entries follow doc 20 §5's `ChatterDef` shape (`requires.beats:
   `graypatch-room.spec.ts:4-5` does: lifetime formula, replace-then-queue,
   reduced-motion path creates no tween, destroy on shutdown leaves no
   children.
+- `emote-registry.spec.ts` (§11) — ids unique and `<kind>.<slug>`-shaped;
+  every `anim` chain's LAST entry is in `UNIVERSAL_ANIMATIONS` and every
+  name in it is a real AnimData name; every `portrait` row names one of the
+  sixteen near-universal emotions; every PMD `emoji` row names one of the
+  nine probed `Emote_*` sheets AND carries a glyph; the starter set is
+  exactly six and fits the eight slots; every source resolves (a `dojo` row
+  names a real belt, a `fishing` row round-trips its prize id, a `ledger`
+  row a real flower species).
+- `emote-slots.spec.ts` (§11) — the pure slot model: an unowned id is
+  refused, a duplicate assignment MOVES rather than clones, the stored
+  string round-trips with empty slots keeping their index, a stored id this
+  build dropped reads as empty, and `deriveOwnedEmotes` is idempotent and
+  ignores an unknown purchase.
+- `emote-wheel.component.spec.ts` (§11) — the keyboard loop with no pointer
+  at all: arrows/Home/End move `aria-activedescendant` over the eight
+  options, Enter plays the focused slot, Esc closes and plays nothing, and
+  an empty slot is labelled rather than silent.
 
 **e2e (deploy-time only, never in fleet jobs):** a two-context Playwright
 probe on the mp-probe recipe (memory: create party in A, join in B, wait
@@ -472,6 +489,201 @@ probe on the mp-probe recipe (memory: create party in A, join in B, wait
 text) — registered beside `hubGhosts()` at `test-api.service.ts:344`.
 Assert: B's log holds A's line, B shows a bubble over A's ghost, muting A in
 B clears both, A's own log is unchanged.
+
+**Emote hooks (§11), registered beside `chatBubbles()`:** `playEmote(idOrSlot)`
+(through `EmoteService`, so the probe exercises the ownership check too),
+`emoteWheel()` → `{ open, slots, owned }`, `setEmoteSlot(index, id)`,
+`refreshEmotes()`. The probe: open the wheel with the pad-button emulation,
+pick Happy, assert the bubble; then in the two-context recipe, assert the
+peer's log line and bubble. Deploy-time only — a fleet job runs the unit
+specs and skips the suite.
+
+---
+
+## §11 Emotes: the wheel, the three kinds, and where they come from
+
+_Owner, 2026-09-15: "Adding an emote wheel where you unlock/purchase emotes
+would be great too. Could be available pokemon animations, or their portrait
+icons appearing as a reaction. emojis and animation emotes." (W7b.)_
+
+An emote is **a chat entry**. That is the whole architectural claim of this
+section, and every other decision falls out of it: the log already orders,
+de-duplicates, throttles and mutes; the bubble path already anchors to a
+speaker and dies on a timer; the transport already carries a closed, keyed
+vocabulary that a peer can never mint a new member of. A third `k` on
+`ChatPayload` buys all of that for the cost of one character on the wire.
+
+### §11.1 Three kinds, one registry
+
+`shared/config/emote-registry.ts`, data-only, the `swatch-registry.ts` shape:
+
+| kind | what the player sees | art source |
+|---|---|---|
+| `anim` | their own Pokémon plays a SpriteCollab animation in place | the species' `AnimData.xml` (already loaded) |
+| `portrait` | a 40×40 portrait pops in the bubble frame as a reaction | `portraits/<dex>/<variant>/<Emotion>.png` |
+| `emoji` | a glyph in the bubble frame, and — for the nine PMD-native ones — the `Emote_*` particle over the speaker's head | text, plus `particle/Emote_*.png` |
+
+**`anim`, and the degrade rule.** A row names one animation and a **degrade
+chain** ending in an animation every sprite has. This is not defensive
+padding; it is measured. Sampling 55 species' `sprites/<dex>/manifest.json`
+on the live CDN, 2026-09-15:
+
+- **55/55** — `Idle`, `Walk`, `Hop`, `Sleep`, `Hurt`, `Swing`, `Rotate`,
+  `Attack`, `Charge`, `Double`.
+- **~37–40/55** — `Pose`, `Nod`, `Sit`, `Eat`, `Laying`, `LookUp`,
+  `DeepBreath`, `Cringe`, `Trip`, `Faint`, `Pain`, `Head`, `Float`.
+- **3–4/55** — `Dance`, `Shake`, `Appeal`, `Twirl`, `Shock`.
+
+So the owner's "Pose, Sleep, Laugh, Cry, Dance, Nod, Shake" is a partly-empty
+shelf: there is no `Laugh` and no `Cry` anywhere in the dump, `Dance` exists
+for three species in fifty-five, and `Nod` for thirty-eight. A registry that
+named them flat would be a wheel that does nothing for most of the roster.
+The chain is what makes the shelf honest — **Dance → Twirl → Rotate → Idle**
+means a Bellossom really dances and a Geodude really spins, and neither is a
+blank sprite. `PMDAnimationDriver` already degrades and self-repairs (the
+sprite-load rule in `CLAUDE.md`), so the chain is a *choice of what it
+degrades to*, not a new safety net.
+
+`UNIVERSAL_ANIMATIONS` (the 55/55 list) is committed next to the rows and
+`emote-registry.spec.ts` holds every chain's last entry to it. That is the
+VERIFY line "every anim emote names an animation the sprite set has or a
+degrade", made checkable offline.
+
+**`portrait`.** The same sample over `portraits/<dex>/manifest.json` says the
+sixteen standard SpriteCollab emotions are near-universal (53–55/55:
+`Normal` 55, `Happy`/`Inspired`/`Pain`/`Surprised` 54, the rest 53);
+`Special0–3` are 5–11/55 and are not used. Every portrait row degrades to
+`Normal`, and a species with no portrait manifest at all falls back to the
+row's glyph — `PortraitLoaderService` already returns `null` rather than
+throwing for a missing manifest.
+
+**`emoji`.** Two flavours in one kind, because they are one thing to the
+player. A curated set of text glyphs, and the **nine** `Emote_*` particle
+sheets the dump actually carries — probed on the live CDN 2026-09-15:
+`Emote_Angry`, `Emote_Exclaim`, `Emote_Glowing`, `Emote_Happy`,
+`Emote_Notice`, `Emote_Question`, `Emote_Shock`, `Emote_Sweatdrop`,
+`Emote_Sweating`. A PMD row carries *both* a sheet key and a glyph: the
+sheet plays over the speaker's head where a particle loader exists, and the
+glyph is what the log line and the wheel slot read, so the emote is never
+mute on a surface that has no particle layer.
+
+### §11.2 The wheel
+
+`shared/components/overlays/emote-wheel/` — a sibling of
+`<app-chat-widget>` in `phaser-game.component.html`, screen space, for §4's
+reasons (a portrait phone's canvas box is a 390×180 strip and a radial menu
+clipped to it is not a radial menu). `dungeon-move-wheel.component.ts` is
+the geometry precedent and the reason this is a second component rather than
+a fourth mode of the chat widget: the widget is a panel with a log in it, and
+the wheel is a hold-and-release gesture over the world.
+
+- **Eight slots**, filled by the player from what they own. Slot assignments
+  live in `profile.settings.emoteSlots`.
+- **Hold `V`** (free in every scene — the hub owns Enter and Tab, the dungeon
+  `T` and `Q`, chat `Y` and `/`), release on a slot to play it. **Hold LB**
+  on a pad; d-pad/stick/face buttons pick, as the move wheel's diamond does.
+  Touch taps a spoke, and taps the backdrop to cancel.
+- **It is a listbox, not a pointer toy** (the ask is explicit). `role="listbox"`
+  with `aria-activedescendant` roving focus over eight `role="option"`
+  children, arrows/Home/End move, Enter/Space commit, Esc cancels. The radial
+  arrangement is *presentation*; the reading order is slot 1→8 and a screen
+  reader gets a list. Every slot has a name (`story.emote.<id>`) whether or
+  not it is filled, and an empty slot says it is empty rather than being an
+  unlabelled hole.
+- **No colour-only meaning.** Owned/unowned in the picker is a word plus the
+  price, never a dim tint alone; the active slot is a ring *and* the
+  `aria-activedescendant`.
+- **Reduced motion** (`--ui-motion-shift`, as §3) drops the fan-out tween and
+  clamps an `anim` emote's hold to one loop.
+
+Filling the slots is a small panel off the wheel itself — the same
+`LibGameMenu` idiom the Quick Chat drill-down uses (§6), so it is one
+navigation model and not a second one.
+
+### §11.3 The wire
+
+```ts
+k: 'q' | 't' | 'e'     // 'e' = emote; `p` carries the emote id
+```
+
+That is the entire transport change. An `'e'` payload is validated exactly
+as `'q'` is — the id must be in the registry or the payload is **dropped on
+receive** — so a modified client can no more mint an emote than it can mint
+a phrase. MP-1 is untouched: an emote is cosmetic, owner-authoritative
+(you may only *send* what you own; you always *render* what a peer sends,
+the same read/send split §6 draws for phrases), and nothing about it is
+persisted or contested. The throttle and flood floor are the chat ones,
+unchanged — an emote spammer is a chat spammer.
+
+A muted sender's emote is **dropped entirely**, unlike their Quick Chat.
+§7's glyph-only compromise exists so a muted teammate can still say "Stairs
+here"; an emote has nothing of that kind to say.
+
+Receiving is the existing `CHAT_BUBBLE` bus event, which gains an optional
+`emoteId`. Scenes that have a bubble layer (hub, dungeon) perform it; scenes
+that do not log the line and show nothing, which is what they already do for
+a speaker they are not mirroring. **Known gap, stated rather than hidden:**
+`DistrictScene` has no `ChatBubbleManager` at all (W7a wired the hub and the
+dungeon), so emotes on the landing, the guild grounds and the west road are
+log-only until that is fixed. It is a W7a-shaped hole, not a W7b one.
+
+### §11.4 Owning them — three existing ladders, no fifth economy
+
+**Ownership is derived and then stored**, which is `ChatService.refreshUnlocks()`'s
+proven shape (§6, "Base set + everything the rank ladder has granted so far,
+unioned into the stored list"). `EmoteService.refresh()` unions:
+
+| source | read from | why it needs no new plumbing |
+|---|---|---|
+| starter | the registry | six rows, free, see below |
+| Wares purchase | `profile.settings.emotesOwned` | the counter writes it |
+| dojo belt | `pmdTownRecords.dojo.belts` | belts already persist; the registry names the belt |
+| fishing prize | the fishing record's `prizesOwned` | `FISHING_PRIZES` gains emote rows; `buyPrize` already stores them |
+| ledger first | `pmdTownRecords.garden.wild` | a completed species already unlocks its Wild row |
+
+Nothing is *granted* at the award site. Every one of those is a fact already
+on disk, so the union is idempotent, survives a reload, cannot be missed by a
+code path that forgot to call a grant, and — the point — adds no new record
+anywhere. **No RxDB version bump:** `profile.settings` is
+`Record<string, string | number | boolean>` and already carries
+`quickChatUnlocked` and the mute list (`database.service.ts:60`); the two new
+keys are `emotesOwned` and `emoteSlots`, both comma-joined strings.
+
+**The starter set** (free, from the first time chat exists): three text
+emoji (`emoji.heart`, `emoji.sparkle`, `emoji.note`), the two PMD reactions
+the owner named (`emoji.happy`, `emoji.question`), and **your own species'
+`Pose`** (`anim.pose`). Six of eight slots filled on day one, two to earn:
+the wheel is useful immediately and visibly incomplete, which is the shape a
+collection wants.
+
+**The Wares counter** gains an eleventh tab, `Emotes` (`WaresCategory`), and
+it is not a daily roll — for the swatch shelf's reasons (`shop.config.ts`'s
+`swatchShelf`): the catalogue is the same for everyone, what varies is what
+you have bought, and a cosmetic you might have to wait a week for is a
+cosmetic you stop looking for. An owned row leaves the shelf, as the
+Watering Can does. Prices are `BALANCE.emotePrice.*`, three tiers, because
+an animation is a bigger thing than a glyph.
+
+An emote is **not a bag item** — it is not in `ITEM_REGISTRY`, does not take
+a bag slot and cannot be sold back. That is why the counter's buy path forks
+for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
+`spendMoney`. The Emotes tab has no Sell side, and says so.
+
+### §11.5 Accessibility (WCAG 2.2 AA), on top of §9
+
+- The **log line is the accessible channel** for an emote exactly as it is
+  for a bubble: `{badge} {teamName}: {emote name}`, so an `anim` emote
+  nobody can see as a sprite is still read out (1.1.1, 4.1.3).
+- The wheel is operable by keyboard, pad and touch alone, and each completes
+  the whole loop: open, move, play, cancel (2.1.1). No drag-only gesture and
+  no timing requirement — the hold is a convenience, and a
+  press-then-arrow-then-Enter path always exists (2.5.1, 2.5.7).
+- `anim` emotes do not move the player and cannot be triggered by a peer:
+  nothing a remote client sends animates *your* body (2.2.2 and MP-1 at once).
+- Slot targets are ≥ 44×44 CSS px on touch (2.5.8), names are text (1.4.1),
+  and the picker's owned/unowned state is a word (1.4.1).
+
+---
 
 ## Definition of done
 
@@ -486,6 +698,34 @@ B clears both, A's own log is unchanged.
 - [ ] Charter gating + the §8 keys; `validate:story-keys` green
 - [ ] §9 checklist verified on keyboard, pad and touch
 - [ ] Specs in §10; lint/tsc/test green
+
+### …and for W7b (§11) — landed 2026-09-15
+
+- [x] `emote-registry.ts`: three kinds, degrade chains, sources, `UNIVERSAL_ANIMATIONS`
+- [x] `k: 'e'` on the wire, validated on receive against the registry; `CHAT_BUBBLE` carries `emoteId`
+- [x] `EmoteService`: derived-then-stored ownership, eight slots in `profile.settings.emoteSlots`
+- [x] The wheel: hold `V` / LB, listbox semantics with roving focus, touch spokes, arranging panel
+- [x] Hub and dungeon perform all three kinds; districts log-only (stated gap, §11.3)
+- [x] Wares `Emotes` shelf, `FISHING_PRIZES` emote rows, belt and ledger derivations
+- [x] `story.emote.*` in en/es/ja; `validate:story-keys` green — and the family is
+      GUARDED there, since `emoteNameKey()` builds its keys at runtime and the
+      string scanner sees no literal for any of them
+- [x] §11.5 checklist covered by `emote-wheel.component.spec.ts` (keyboard and
+      pad with no pointer at all) and `emote-wheel.spec.ts` (7 green in a real
+      browser)
+
+**Not done, and named rather than hidden:**
+
+- The two-client half of §10's emote probe — it needs the mp-probe recipe and
+  a second browser context, which is a deploy-time run, not a fleet one. The
+  transport side of it is covered by `chat-protocol`'s receive validation and
+  `chat-log`'s mute/drop rules, both unit-tested.
+- Emotes on `DistrictScene` (the landing, the guild grounds, the west road)
+  are log-only, because that scene has no `ChatBubbleManager` at all. That is
+  a W7a-shaped hole and fixing it is a W7a-shaped change.
+- Reduced motion shortens an `anim` emote's hold (`BALANCE.emoteAnimReducedMs`)
+  but the wheel's fan-out is a CSS-free layout today, so there is no open
+  tween for it to drop.
 
 ---
 
@@ -525,6 +765,37 @@ and gated on the Charter once T0 merges (say so in the PR).
 - `pnpm exec eslint .`, `pnpm exec tsc --noEmit -p tsconfig.app.json`,
   `pnpm run test` green. Skip Playwright (fleet job).
 - Report `git status --porcelain` in the handoff.
+
+### T2 — The emote wheel (W7b, size M)
+
+**Lands:** the §11 half of the Definition of done. Depends on T1 (W7a):
+the emote rides the bubble/event path T1 built and adds one character to
+its wire format.
+
+**Touches:**
+`apps/pmd-online/src/app/shared/config/emote-registry.ts` (new),
+`apps/pmd-online/src/app/shared/lib/emote/**` (new),
+`apps/pmd-online/src/app/shared/components/overlays/emote-wheel/**` (new),
+`apps/pmd-online/src/app/core/services/emote/**` (new),
+`apps/pmd-online/src/app/shared/lib/chat/{chat-protocol,chat-log}.ts`,
+`apps/pmd-online/src/app/core/services/chat/chat.service.ts`,
+`apps/pmd-online/src/app/shared/events/event-types.ts`,
+`apps/pmd-online/src/app/core/scenes/{hub-world,dungeon}/*.scene.ts`,
+`apps/pmd-online/src/app/shared/config/{balance,shop,fishing}.config.ts`,
+`apps/pmd-online/src/app/shared/components/dialog/kecleon-shop-dialog/**`,
+`apps/pmd-online/public/i18n/**`.
+
+**Acceptance criteria:**
+
+- The wheel opens and plays an emote with the keyboard alone, the pad alone
+  and touch alone; every slot is named; Esc/B cancels without sending.
+- A peer's emote renders on their ghost, and a peer can never cause an
+  animation on YOUR sprite.
+- An emote id not in this build's registry is dropped on receive.
+- Ownership survives a reload with no new record: belts, prizes and ledger
+  firsts re-derive, purchases come back from `profile.settings`.
+- All §10 emote specs present and green; `combat-replay.golden.spec.ts`
+  untouched and green; `validate:story-keys` green.
 
 ### T1-api — deferred
 

@@ -2,6 +2,7 @@ import { ITEM_CONFIGS } from '../types/dungeon-item-types';
 import { ITEM_REGISTRY, WATERING_CAN_ID } from './item-registry';
 import { BALANCE } from './balance.config';
 import { getSwatchDef, unlockedSwatches } from './swatch-registry';
+import { emotePrice, getEmoteDef, shopEmotes } from './emote-registry';
 import { getFurnitureDef } from './furniture-registry';
 import type { FurnitureCategory } from './furniture-registry';
 
@@ -47,7 +48,7 @@ export interface ShopStockEntry {
  * the swatch registry's, which is why this union is wider than
  * `FurnitureCategory` rather than the same type reused.
  */
-export type WaresCategory = FurnitureCategory | 'wallpaper';
+export type WaresCategory = FurnitureCategory | 'wallpaper' | 'emotes';
 
 /**
  * In tab order, which is doc 31 §4 D1's order and not alphabetical: indoor
@@ -65,7 +66,26 @@ export const WARES_CATEGORIES: readonly { key: WaresCategory; label: string }[] 
     { key: 'rugs', label: 'Rugs' },
     { key: 'wallpaper', label: 'Wallpaper' },
     { key: 'floor', label: 'Floor' },
+    // Last, because it is the one shelf that is not a THING for the house
+    // (doc 23 §11.4) — an emote goes on you, not in a room.
+    { key: 'emotes', label: 'Emotes' },
 ] as const;
+
+/**
+ * The shelves that hold ART — every tab except Emotes.
+ *
+ * The distinction earns its keep in exactly one place: the placeholder-art
+ * ledger (doc 31 §7) groups by shop shelf so "what is missing from Seating"
+ * carries between the two surfaces, and it can only do that for shelves
+ * whose rows are pieces someone has to draw. An emote's art is a
+ * SpriteCollab animation, a CDN portrait or a text glyph — there is no
+ * placeholder to track and no row for the audit to file.
+ *
+ * Derived, not re-listed, so a new art shelf lands in both by default and
+ * only a deliberate non-art tab has to be named here.
+ */
+export const WARES_ART_CATEGORIES: readonly { key: WaresCategory; label: string }[] =
+    WARES_CATEGORIES.filter(tab => tab.key !== 'emotes');
 
 /**
  * Which shelf an id belongs on, or undefined for anything that is not sold at
@@ -76,6 +96,9 @@ export const WARES_CATEGORIES: readonly { key: WaresCategory; label: string }[] 
 export function waresCategory(itemKey: string): WaresCategory | undefined {
     const swatch = getSwatchDef(itemKey);
     if (swatch) return swatch.section === 'wall' ? 'wallpaper' : 'floor';
+    // An emote is not in ITEM_REGISTRY at all (doc 23 §11.4) — it takes no
+    // bag slot and cannot be sold back — so it answers from its own registry.
+    if (getEmoteDef(itemKey)) return 'emotes';
     // The Watering Can is the one Wares row that is neither furniture nor a
     // swatch (doc 31 §2.1, D4): a tool you keep in the bag, sold on the shelf
     // it belongs to — next to the flowers it is for. Answered here rather
@@ -225,6 +248,35 @@ export function swatchShelf(cleared: ReadonlySet<string>): ShopStockEntry[] {
             };
         })
         .sort((a, b) => a.itemKey.localeCompare(b.itemKey));
+}
+
+/**
+ * The emote shelf at the Wares counter (doc 23 §11.4).
+ *
+ * Not a daily roll, for the swatch shelf's reasons: the catalogue is the
+ * same for everyone, what varies is what you have bought, and a cosmetic you
+ * might have to wait a week for is a cosmetic you stop looking for.
+ *
+ * An OWNED row leaves the shelf, as the Watering Can does — there is no
+ * second copy of an emote to want, and a row you cannot buy is a row that
+ * reads as broken. Prices come from the registry's tier, so an animation
+ * costs more than a glyph without this table knowing why.
+ *
+ * `sellPrice` is 0 and every row is `unique`: emotes have no sell side
+ * (they never enter the bag), which the counter states rather than
+ * offering a Sell button that refuses.
+ */
+export function emoteShelf(owned: ReadonlySet<string>): ShopStockEntry[] {
+    return shopEmotes()
+        .filter(def => !owned.has(def.id))
+        .map(def => ({
+            itemKey: def.id,
+            name: def.id,
+            qty: 1,
+            buyPrice: emotePrice(def),
+            sellPrice: 0,
+            unique: true,
+        }));
 }
 
 /**

@@ -76,6 +76,37 @@ function furnitureIds(): string[] {
     return ids;
 }
 
+/**
+ * Emote ids, read out of the registry's own rows (doc 23 §11).
+ *
+ * A regex and not an import, for `furnitureIds`' reason: `emote-registry.ts`
+ * reaches balance.config / dojo.config / flower-genetics through
+ * extensionless specifiers that `--experimental-strip-types` cannot resolve.
+ *
+ * This family is why the check exists at all. `emoteNameKey()` builds
+ * `story.emote.<kind>.<slug>` at runtime, so the string scanner sees NO
+ * literal for any of them — without this, a new registry row could ship with
+ * no name in any locale and every gate would stay green while the wheel
+ * showed a raw key.
+ */
+function emoteIds(): string[] {
+    const source = readFileSync(
+        join(SRC, 'app', 'shared', 'config', 'emote-registry.ts'),
+        'utf-8',
+    );
+    const body = source.slice(source.indexOf('export const EMOTE_REGISTRY'));
+    const ids = [...body.matchAll(/\n    (emoji|anim|portrait)\(\s*'([a-z0-9-]+)'/g)].map(
+        m => `${m[1]}.${m[2]}`,
+    );
+    if (ids.length < 20) {
+        fail(
+            `emote-registry.ts yielded only ${ids.length} ids — the row scanner is stale ` +
+                '(did emoji()/anim()/portrait() get renamed?)',
+        );
+    }
+    return ids;
+}
+
 // argv[1] = this script's path — avoids import.meta, which the app tsconfig
 // (module preserve/esnext mismatch in the IDE) flags with TS1343
 const ROOT = join(dirname(process.argv[1]), '..');
@@ -173,6 +204,22 @@ for (const base of visitorBases) referenced.delete(base);
 
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
+    // Emotes (doc 23 §11): every registry row's name, plus the wheel's own
+    // chrome and the one-line description of each kind.
+    ...emoteIds().map(id => `story.emote.${id}`),
+    ...[
+        'label',
+        'empty',
+        'hintKeys',
+        'hintTouch',
+        'hintPicker',
+        'pickerLabel',
+        'pickerFor',
+        'clear',
+        'arrange',
+        'arrangePick',
+    ].map(k => `story.emote.wheel.${k}`),
+    ...['anim', 'portrait', 'emoji'].map(k => `story.emote.kind.${k}`),
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
     // Sparring (doc 25 §6): the lobby builds these from the live ruleset,
     // and the Start refusal from whichever check failed. Listing them here

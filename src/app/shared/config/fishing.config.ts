@@ -1,12 +1,20 @@
 /**
  * Whiscash Pond fishing — rods, tiers, junk, contest (doc 27 / T3 brief).
  *
- * Deliberately dependency-free apart from balance.config (same rule as
- * dungeon-registry.ts) so `scripts/generate-fishing-pools.ts`, the generated
- * pool file and node-side specs can import it without dragging in Angular or
- * Phaser. Every tuning number lives in BALANCE; this file holds structure.
+ * Deliberately free of Angular and Phaser (same rule as dungeon-registry.ts)
+ * so `scripts/generate-fishing-pools.ts`, the generated pool file and
+ * node-side specs can import it. Every tuning number lives in BALANCE; this
+ * file holds structure.
+ *
+ * It imports `emote-registry.ts` as well as `balance.config` (doc 23 §11.4's
+ * pond emotes). That is still node-safe — the registry's own imports are
+ * balance.config, dojo.config and flower-genetics, none of which reach a
+ * framework — and the one node consumer takes only `import type` from here,
+ * which is erased before it runs. If a future script needs the VALUES, check
+ * that chain before adding a fourth link to it.
  */
 import { BALANCE } from './balance.config';
+import { emotePrizeId, fishingEmotes } from './emote-registry';
 
 // ─── Tiers ───
 
@@ -200,11 +208,27 @@ export interface FishingPrizeDef {
     costTickets: number;
 }
 
-/** Rod skins + the aquarium placeholder (doc 27 §7). Cosmetic, records-only. */
+/**
+ * Rod skins, the aquarium placeholder, and the pond's emotes (doc 27 §7,
+ * doc 23 §11.4). All cosmetic, all records-only.
+ *
+ * The emote rows are DERIVED from `emote-registry.ts` rather than typed
+ * again here: the registry's `source` is the single source of truth for
+ * where an emote comes from, so a row cannot be a pond prize here and a
+ * shop row there. `buyPrize` already stores what was bought, which is what
+ * lets `EmoteService` derive ownership from this table with no new record
+ * and no grant call — the ask's "hook the existing prize tables, do not
+ * invent a fifth economy".
+ */
 export const FISHING_PRIZES: readonly FishingPrizeDef[] = [
     { id: 'skin-reed', nameKey: 'story.fishing.prize.skinReed', costTickets: 15 },
     { id: 'skin-gilded', nameKey: 'story.fishing.prize.skinGilded', costTickets: 40 },
     { id: 'aquarium', nameKey: 'story.fishing.prize.aquarium', costTickets: 100 },
+    ...fishingEmotes().map(def => ({
+        id: emotePrizeId(def.id),
+        nameKey: def.nameKey,
+        costTickets: def.costTickets,
+    })),
 ];
 
 // ─── Daily contest ───

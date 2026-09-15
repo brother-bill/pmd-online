@@ -112,6 +112,11 @@ export class PokemonSpriteManager {
         this.scopedAnimations = opts?.animations ? new Set(opts.animations) : undefined;
     }
 
+    /** The padded 4-digit sprite id this manager loads (`sprites/<id>/`). */
+    getPokemonId(): string {
+        return this.pokemonId;
+    }
+
     /** Manifest species name — for dev diagnostics, not for display. */
     getSpeciesLabel(): string {
         return this.manifest?.name ?? this.pokemonId;

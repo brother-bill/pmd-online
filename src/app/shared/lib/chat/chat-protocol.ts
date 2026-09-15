@@ -1,23 +1,31 @@
 import { BALANCE } from '../../config/balance.config';
+import { isEmoteId } from '../../config/emote-registry';
 
 /**
- * Party chat wire protocol (doc 23). Two kinds ride one Trystero action:
+ * Party chat wire protocol (doc 23). Three kinds ride one Trystero action:
  * 'q' = Quick Chat (a closed, i18n-keyed phrase id — safe for everyone),
- * 't' = Team Talk (free text, opt-in per profile, filtered on both ends).
+ * 't' = Team Talk (free text, opt-in per profile, filtered on both ends),
+ * 'e' = an emote (doc 23 §11 — a closed registry id, `p` carries it).
+ *
+ * The third kind is one character on the wire, and it buys the whole emote
+ * feature the ordering, de-duplication, throttle, flood floor and mute the
+ * other two already have. It is a closed vocabulary for the reason Quick
+ * Chat is one: `p` must name a row in `emote-registry.ts` or the payload is
+ * dropped, so a modified client can no more mint an emote than a phrase.
  *
  * Everything here is pure so the two-peer ordering sim (chat-log.spec) can
  * run the exact code the live transport runs.
  */
-export type ChatKind = 'q' | 't';
+export type ChatKind = 'q' | 't' | 'e';
 
 /** Wire payload — flat scalars only (same index-signature rule as presence). */
 export interface ChatPayload {
     [key: string]: string | number;
-    /** 'q' = Quick Chat phrase, 't' = Team Talk free text. */
+    /** 'q' = Quick Chat phrase, 't' = Team Talk free text, 'e' = emote. */
     k: ChatKind;
-    /** Quick Chat phrase id ('' for Team Talk). */
+    /** Quick Chat phrase id, or the emote id for 'e' ('' for Team Talk). */
     p: string;
-    /** Team Talk text ('' for Quick Chat). */
+    /** Team Talk text ('' for Quick Chat and emotes). */
     t: string;
     /** Sender wall-clock ms — the log orders by (ts, peerId, seq). */
     ts: number;
@@ -36,11 +44,16 @@ const MAX_PHRASE_ID_CHARS = 64;
 export function parseChatPayload(raw: unknown): ChatPayload | null {
     if (typeof raw !== 'object' || raw === null) return null;
     const p = raw as Record<string, unknown>;
-    if (p['k'] !== 'q' && p['k'] !== 't') return null;
+    if (p['k'] !== 'q' && p['k'] !== 't' && p['k'] !== 'e') return null;
     if (typeof p['p'] !== 'string' || typeof p['t'] !== 'string') return null;
     if (typeof p['ts'] !== 'number' || !Number.isFinite(p['ts'])) return null;
     if (typeof p['seq'] !== 'number' || !Number.isFinite(p['seq'])) return null;
-    if (p['k'] === 'q') {
+    if (p['k'] === 'e') {
+        // The whole emote validation (doc 23 §11.3): an id this build does
+        // not know is a modified client — or simply an older peer — and
+        // gets no partial delivery either way.
+        if (!isEmoteId(p['p'])) return null;
+    } else if (p['k'] === 'q') {
         if (p['p'].length === 0 || p['p'].length > MAX_PHRASE_ID_CHARS) return null;
     } else {
         const text = p['t'].trim();
@@ -64,12 +77,15 @@ export interface ChatEntry {
     /** Sender rank badge glyph at receive time. */
     badge: string;
     kind: ChatKind;
-    /** Quick Chat phrase id ('' for Team Talk). */
+    /** Quick Chat phrase id, or the emote id for 'e' ('' for Team Talk). */
     phraseId: string;
     /** Display text — already filtered; '' when a muted peer's Quick Chat
-     *  renders as its group glyph only. */
+     *  renders as its group glyph only. For 'e' this is the emote's NAME
+     *  (doc 23 §11.5: the log is the accessible channel, so an animation
+     *  nobody can see as a sprite is still read out). */
     text: string;
-    /** Group glyph for Quick Chat lines (shown alone when muted). */
+    /** Group glyph for Quick Chat lines (shown alone when muted); for 'e',
+     *  the emote's own fallback glyph. */
     glyph: string;
     ts: number;
     seq: number;
