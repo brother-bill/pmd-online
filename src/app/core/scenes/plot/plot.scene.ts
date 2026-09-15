@@ -43,6 +43,10 @@ import {
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { sameRoomEffects } from '../../../shared/lib/home/room-effects';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+// `idleResident` has named this type since D3 and never imported it — a
+// pre-existing `tsc -p tsconfig.app.json` failure on `main`, fixed here
+// because this ticket edits the file and cannot verify itself around it.
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
@@ -66,6 +70,8 @@ import type { YardSet } from './yard-set';
 import { SHADOW_SHEET, type ShadowArt } from './placed-props';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
+import { GardenService, isFlowerPlacement } from '../../services/home/garden.service';
+import type { GardenRollReport, WaterRefusal } from '../../services/home/garden.service';
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -115,6 +121,32 @@ const PLOT_DESCRIPTOR: DistrictDescriptor = {
 
 /** Residents drift one cell at a time on a slow, reduced-motion-safe timer. */
 const RESIDENT_WANDER_MS = 4200;
+
+/**
+ * The watering sequence (doc 31 §2.1: "`Water_Spout_Drop` ×3 then
+ * `Water_Spout_Splash` through the particle event; a watered bloom shows an
+ * `Aqua_Ring` frame-0 glint until the day rolls").
+ *
+ * Short keys, resolved through `ParticleLoaderService.resolveParticleKey` —
+ * never spelled with a `.None`/`.Dir8` suffix here, because the suffix is a
+ * fact about how the dump cut that sheet and a wrong guess is a watering that
+ * silently plays nothing (the same rule `room-effects.config.ts` states).
+ */
+const WATER_DROP_PARTICLE = 'Water_Spout_Drop';
+const WATER_SPLASH_PARTICLE = 'Water_Spout_Splash';
+const GLINT_PARTICLE = 'Aqua_Ring';
+const WATER_DROPS = 3;
+/** Gap between drops, and how long the splash is given before the line. */
+const WATER_DROP_GAP_MS = 130;
+const WATER_SPLASH_MS = 260;
+
+/** Each refusal's line — the union is exhaustive, so none can ship mute. */
+const WATER_REFUSAL_KEYS: Record<WaterRefusal, string> = {
+    visiting: 'story.home.visit.read-only',
+    'no-can': 'story.home.garden.water.no-can',
+    'not-a-flower': 'story.home.interact.nothing-to-water',
+    'already-watered': 'story.home.garden.water.already',
+};
 
 /** A resident standing in the house (doc 22 §7). */
 interface ResidentSprite {
@@ -166,6 +198,7 @@ export class PlotScene extends DistrictScene {
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly particles = inject(ParticleLoaderService);
     private readonly records = inject(TownRecordsService);
+    private readonly garden = inject(GardenService);
     private readonly injector = inject(Injector);
 
     /**
@@ -220,6 +253,21 @@ export class PlotScene extends DistrictScene {
     private yardWatcher?: EffectRef;
     /** The blob under a standing prop; null until (and unless) the art lands. */
     private shadowArt: ShadowArt | null = null;
+
+    // ─── the garden (doc 31 §2.1, D4) ───
+    /**
+     * The garden's day pointer as of the last roll — what the flowers are
+     * drawn against, and what a watering stamps. Undefined until the roll has
+     * run, which is a state the renderer handles (no glints) rather than a
+     * state anything waits on.
+     */
+    private gardenDay?: string;
+    /** `Aqua_Ring` frame 0 for the watered glint; null until the sheet lands. */
+    private glintArt: { texture: string; frame: string } | null = null;
+    /** True while the watering animation owns the scene (one can, one flower). */
+    private wateringBusy = false;
+    /** What the last roll did — `__pmdTestApi.gardenState()` reads it. */
+    private lastRoll?: GardenRollReport;
 
     // ─── walk-up verbs (doc 31 §2.3, D2) ───
     /** The yard piece the leader is standing next to, recomputed per frame. */
@@ -294,6 +342,12 @@ export class PlotScene extends DistrictScene {
         this.sitting = undefined;
         this.yardInteraction = undefined;
         this.yardSet = undefined;
+        // The garden's pointer belongs to whoever's plot this is: arriving at
+        // a visited home must not draw THEIR flowers against OUR day (MP-1 —
+        // a guest sees stages, and the stages they see are the owner's).
+        this.gardenDay = undefined;
+        this.lastRoll = undefined;
+        this.wateringBusy = false;
     }
 
     /**
@@ -339,6 +393,12 @@ export class PlotScene extends DistrictScene {
         // walker, the prompt and the exits are already live — the yard's own
         // y-sorting (`updateYardWalkerDepth`) needs the leader to exist.
         await this.loadShadowArt();
+        await this.loadGlintArt();
+        // The day roll BEFORE the first draw (doc 31 §2.1): walking onto the
+        // plot is how a night passes for a garden, and a yard drawn first and
+        // rolled second would show yesterday for a frame. Seeded on the plot
+        // and the day, so arriving twice is arriving once.
+        await this.rollGardenDay(report => void this.narrateRoll(report));
         await this.refreshYard();
         this.watchYard();
 
@@ -516,6 +576,169 @@ export class PlotScene extends DistrictScene {
         };
     }
 
+    // ─── the garden (doc 31 §2.1, D4) ───
+
+    /**
+     * `Aqua_Ring` frame 0 — the watered-bloom glint.
+     *
+     * Frame 0 of a 21-frame combat sheet, held: the doc asks for a glint, not
+     * for a healing ring pulsing over a flowerbed. Asked of the live
+     * `particle/` manifest, so a build whose CDN lacks the sheet requests
+     * nothing at all and `placed-props.ts` draws its own small disc instead.
+     */
+    private async loadGlintArt(): Promise<void> {
+        if (this.glintArt) return;
+        const key = this.particles.resolveParticleKey(GLINT_PARTICLE);
+        if (!key) return;
+        if (!(await this.particles.ensureLoadedSafe(this, key))) return;
+        if (!this.textures.exists(key)) return;
+        const frames = this.textures.get(key).getFrameNames();
+        if (frames.length === 0) return;
+        this.glintArt = { texture: key, frame: frames[0] };
+    }
+
+    /**
+     * Run the day roll and remember where it landed.
+     *
+     * `onRolled` fires only when the pointer actually MOVED, so the arrival
+     * line is said once a morning rather than on every scene entry. Refused
+     * while visiting by the service itself (MP-1): somebody else's garden
+     * grows on their clock, not on ours.
+     */
+    private async rollGardenDay(
+        onRolled?: (report: GardenRollReport) => void,
+    ): Promise<void> {
+        const report = await this.garden.rollToToday();
+        if (!this.scene.isActive()) return;
+        this.gardenDay = report.dayKey;
+        this.lastRoll = report;
+        if (report.rolled) {
+            this.refreshInterior();
+            await this.refreshYard();
+            onRolled?.(report);
+        }
+    }
+
+    /**
+     * What the morning did, said out loud once.
+     *
+     * A garden that changed while you were away has to TELL you, or the
+     * feature is invisible: seedlings appear in cells you did not plant,
+     * flowers you were growing are suddenly weeds, and nothing on screen
+     * explains either. Each line is keyed and the set is small on purpose —
+     * one for growth, one for the rain that did the watering, one for a loss,
+     * and the two rewards, which are the only ones that interrupt with a
+     * number.
+     */
+    private async narrateRoll(report: GardenRollReport): Promise<void> {
+        const lines: string[] = [];
+        if (report.rained) lines.push('story.home.garden.roll.rain');
+        if (report.events.some(event => event.kind === 'seeded')) {
+            lines.push('story.home.garden.roll.seeded');
+        } else if (report.events.some(event => event.kind === 'bloomed')) {
+            lines.push('story.home.garden.roll.bloomed');
+        } else if (report.events.some(event => event.kind === 'grew')) {
+            lines.push('story.home.garden.roll.grew');
+        }
+        if (report.events.some(event => event.kind === 'died')) {
+            lines.push('story.home.garden.roll.died');
+        } else if (report.events.some(event => event.kind === 'wilted')) {
+            lines.push('story.home.garden.roll.wilted');
+        }
+        if (report.tickets > 0) lines.push('story.home.garden.roll.hybrid');
+        if (report.completed.length > 0) lines.push('story.home.garden.roll.set-complete');
+        if (lines.length === 0) return;
+        await this.sayLines(lines);
+    }
+
+    /**
+     * The `water` verb (doc 31 §2.1) — D2 left this a stub that said what it
+     * was waiting for, and this is the thing it was waiting for.
+     *
+     * The sequence is the doc's: `Water_Spout_Drop` three times, then
+     * `Water_Spout_Splash`, then the state is written and the glint appears.
+     * The VFX runs before the write rather than after, because the write is
+     * what redraws the yard — a splash that played over the redraw would be
+     * hidden behind the new sprite half the time.
+     *
+     * Every refusal has a line. A watering can you do not own, a flower
+     * already watered today and somebody else's garden are three different
+     * facts, and a key that silently does nothing tells you none of them.
+     */
+    private async waterFlower(target: InteractTarget, origin: { x: number; y: number }): Promise<void> {
+        if (this.wateringBusy) return;
+        const room = this.interiorOpen ? this.viewRoom() : this.yardRoom();
+        if (!room) return;
+        this.wateringBusy = true;
+        try {
+            // Asked BEFORE the animation: pouring from a can you do not have
+            // and then being told so is a worse refusal than a plain one.
+            if (!(await this.garden.hasWateringCan())) {
+                await this.sayLines(['story.home.garden.water.no-can']);
+                return;
+            }
+            const cell = { x: target.item.x, y: target.item.y };
+            const world = cellToWorld(origin, cell.x, cell.y);
+            await this.playWateringVfx(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
+            if (!this.scene.isActive()) return;
+
+            const result = await this.garden.water(room.id, target.item.instanceId);
+            if (!this.scene.isActive()) return;
+            if (!result.ok) {
+                await this.sayLines([WATER_REFUSAL_KEYS[result.reason]]);
+                return;
+            }
+            this.gardenDay = result.dayKey;
+            // Redraw for the glint (and for a wilted flower's colour coming
+            // back at the next roll, which the player has now earned).
+            this.refreshInterior();
+            await this.refreshYard();
+        } finally {
+            this.wateringBusy = false;
+        }
+    }
+
+    /**
+     * Three drops and a splash (doc 31 §2.1). Nothing is awaited that could
+     * strand the player: every play is fire-and-forget inside the loader's
+     * own "a missing sheet renders nothing" contract, and the whole sequence
+     * is bounded by its own timers rather than by the animations completing.
+     */
+    private async playWateringVfx(worldX: number, worldY: number): Promise<void> {
+        const drop = this.particles.resolveParticleKey(WATER_DROP_PARTICLE);
+        const splash = this.particles.resolveParticleKey(WATER_SPLASH_PARTICLE);
+        if (drop) {
+            for (let index = 0; index < WATER_DROPS; index++) {
+                if (!this.scene.isActive()) return;
+                // Spread across the piece so it reads as pouring over a bed
+                // rather than dripping on one point.
+                void this.particles.playOnceAt(
+                    this,
+                    drop,
+                    worldX + (index - 1) * 5,
+                    worldY - 10 - index * 2,
+                );
+                await this.wait(WATER_DROP_GAP_MS);
+            }
+        }
+        if (!this.scene.isActive()) return;
+        if (splash) void this.particles.playOnceAt(this, splash, worldX, worldY);
+        await this.wait(WATER_SPLASH_MS);
+    }
+
+    /** A scene-clock delay that dies with the scene (never a bare setTimeout). */
+    private wait(ms: number): Promise<void> {
+        return new Promise(resolve => {
+            this.time.delayedCall(ms, resolve);
+        });
+    }
+
+    /** Re-draw the room on screen, if one is. */
+    private refreshInterior(): void {
+        const room = this.viewRoom();
+        if (this.houseSet && room) this.houseSet.refresh(room);
+    }
+
     /** (Re)draw the yard. Cheap: the yard is 8×4 and slot-capped by tier. */
     private async refreshYard(): Promise<void> {
         const pending = this.yardRoom();
@@ -551,6 +774,8 @@ export class PlotScene extends DistrictScene {
                 animatedPropHandle(this, this.sheetLoader, def.baseTexture),
             reducedMotion: this.prefersReducedMotion,
             shadow: this.shadowArt,
+            gardenDay: () => this.gardenDay,
+            glintArt: () => this.glintArt,
         });
     }
 
@@ -740,6 +965,81 @@ export class PlotScene extends DistrictScene {
         };
     }
 
+    /**
+     * The garden as the scene sees it, for a probe (doc 31 §2.1, D4).
+     *
+     * Reports the DECISIONS — the day pointer, every flower's genotype, stage
+     * and watering, and what the last roll did — rather than the picture. A
+     * Playwright spec asserting "the pair bred a seed" would otherwise have to
+     * read a tint off a canvas and infer a genotype from it, which is a spec
+     * about the renderer wearing a spec about genetics.
+     */
+    debugGarden(): {
+        dayKey: string | null;
+        flowers: ReturnType<GardenService['gardenState']>;
+        lastRoll: {
+            rolled: boolean;
+            dayKey: string;
+            events: { kind: string; species: string; colour: string | null }[];
+            tickets: number;
+            completed: string[];
+            rained: boolean;
+        } | null;
+    } {
+        return {
+            dayKey: this.gardenDay ?? null,
+            flowers: this.garden.gardenState(),
+            lastRoll: this.lastRoll
+                ? {
+                      rolled: this.lastRoll.rolled,
+                      dayKey: this.lastRoll.dayKey,
+                      events: this.lastRoll.events.map(event => ({
+                          kind: event.kind,
+                          species: event.species,
+                          colour: event.colour ?? null,
+                      })),
+                      tickets: this.lastRoll.tickets,
+                      completed: [...this.lastRoll.completed],
+                      rained: this.lastRoll.rained,
+                  }
+                : null,
+        };
+    }
+
+    /**
+     * Sleep one night without the bed, the confirm dialog or the fade — the
+     * probe's equivalent of `openHubStation` (doc 11). Stamps the day exactly
+     * as `sleepHere` does and returns what the roll found, so a spec can
+     * advance the garden in one call and assert on the result.
+     */
+    async debugSleep(): Promise<ReturnType<PlotScene['debugGarden']>> {
+        const { advanced } = await this.records.recordHomeSleep();
+        if (advanced) await this.debugAdvanceGardenDay();
+        return this.debugGarden();
+    }
+
+    /**
+     * Advance the garden one day, past the once-a-night stamp.
+     *
+     * `debugSleep` above goes through `recordHomeSleep`, which is idempotent
+     * within a LOCAL day on purpose — a second nap is not a second night. That
+     * makes it exactly the wrong crank for a probe that needs to watch a
+     * generation grow: a spec can only sleep once per calendar day, and the
+     * thing it is there to observe (a seeded breed chance per morning) takes
+     * several. So the two hooks are separate and each says what it is: use
+     * `sleepNight()` once to prove the BED advances the day, and this to turn
+     * the handle afterwards. It runs the same `rollForSleep` the bed does, so
+     * nothing about the roll itself is bypassed.
+     */
+    async debugAdvanceGardenDay(): Promise<ReturnType<PlotScene['debugGarden']>> {
+        const report = await this.garden.rollForSleep();
+        this.gardenDay = report.dayKey;
+        this.lastRoll = report;
+        this.refreshInterior();
+        await this.refreshYard();
+        return this.debugGarden();
+    }
+
     /** "Sit", "Read" … — or the piece's name when the verb will refuse. */
     private interactionLabel(interaction: HomeInteraction): string {
         return interaction.kind === 'verb'
@@ -843,11 +1143,15 @@ export class PlotScene extends DistrictScene {
                 this.openHomeDialog(StorageDialogComponent);
                 return true;
             case 'water':
-                // D4 (doc 31 §2.1) fills this in: a watering can, the
-                // `Water_Spout` sequence and a stage that actually advances.
-                // Until then the verb exists and says what it is waiting for
-                // — a key that silently does nothing is the bug D2 is fixing.
-                void this.sayLines(['story.home.interact.nothing-to-water']);
+                // D2 left this saying what it was waiting for; D4 is that.
+                // A row carrying the verb that is NOT a flower (there is none
+                // today, but the verb is declarable on any row) keeps D2's
+                // honest line rather than pretending to pour.
+                if (!isFlowerPlacement(target.item.furnitureId)) {
+                    void this.sayLines(['story.home.interact.nothing-to-water']);
+                    return true;
+                }
+                void this.waterFlower(target, origin);
                 return true;
         }
     }
@@ -950,6 +1254,18 @@ export class PlotScene extends DistrictScene {
             if (!ok || !this.scene.isActive()) return;
             await this.fadeOut(600);
             const { advanced } = await this.records.recordHomeSleep();
+            // A night in a bed IS a day for the garden (doc 31 §2.3: "passes
+            // the day → the flower timer ticks"), and only on a real advance:
+            // `recordHomeSleep` is idempotent within a local day, so a second
+            // nap reports `advanced: false` and the garden does not age twice.
+            let report: GardenRollReport | undefined;
+            if (advanced) {
+                report = await this.garden.rollForSleep();
+                this.gardenDay = report.dayKey;
+                this.lastRoll = report;
+                this.refreshInterior();
+                await this.refreshYard();
+            }
             if (!this.scene.isActive()) return;
             this.cameras.main.fadeIn(600, 0, 0, 0);
             await this.sayLines([
@@ -957,6 +1273,7 @@ export class PlotScene extends DistrictScene {
                     ? 'story.home.interact.slept'
                     : 'story.home.interact.slept-already',
             ]);
+            if (report?.rolled) await this.narrateRoll(report);
         } finally {
             this.dialogBusy = false;
             this.player.inputLocked = false;
@@ -1230,6 +1547,8 @@ export class PlotScene extends DistrictScene {
             swatchSkin: (ref: SheetSwatchRef) => this.swatchSkin(ref),
             reducedMotion: this.prefersReducedMotion,
             shadow: this.shadowArt,
+            gardenDay: () => this.gardenDay,
+            glintArt: () => this.glintArt,
         });
 
         // The cells you are placing ON, drawn only while the editor is open.

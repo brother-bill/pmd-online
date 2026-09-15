@@ -134,6 +134,14 @@ export interface InteriorSetOptions {
     reducedMotion?: boolean;
     /** Drop-shadow art if the operator has uploaded it (doc 31 §2.3, D2). */
     shadow?: ShadowArt | null;
+    /**
+     * The garden's day key and the glint art (doc 31 §2.1, D4). Read through
+     * a callback at every draw — the day pointer moves under a room that is
+     * already on screen, and a captured value would leave yesterday's glints
+     * lit. A bed on a windowsill is a flower like any other.
+     */
+    gardenDay?: () => string | undefined;
+    glintArt?: () => { texture: string; frame: string } | null;
 }
 
 /**
@@ -327,6 +335,8 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
                 nameOf: options.nameOf,
                 propKey,
                 labelDepth: DEPTH.label,
+                gardenDay: options.gardenDay?.(),
+                glintArt: options.glintArt?.(),
             }),
         );
     };

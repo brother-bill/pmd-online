@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { localDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { HomeService } from './home.service';
@@ -15,6 +16,8 @@ import {
     swatchRef,
 } from '../../../shared/config/swatch-registry';
 import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
+import { initialFlowerState, sanitizeFlowerState } from '../../../shared/lib/home/garden';
+import type { FlowerState } from '../../../shared/lib/home/garden';
 import {
     EXTERIOR_ID,
     EXTERIOR_SIZE,
@@ -517,6 +520,63 @@ export class HomeEditorStore {
         );
     }
 
+    // ─── the garden (doc 31 §2.1, D4) ───
+
+    /**
+     * Write one flower's state and save. Returns false when there is no such
+     * flower — the caller has already resolved a target, so a miss here means
+     * the layout moved under it (an editor commit, a visit ending) and the
+     * honest answer is "that did not happen".
+     *
+     * Deliberately NOT routed through the undo stack: undo walks back the
+     * EDITOR's commits (doc 22 §5.4), and watering is not one. Un-watering a
+     * flower is not a thing a player can mean.
+     */
+    async setFlowerState(
+        roomId: string,
+        instanceId: string,
+        state: FlowerState,
+    ): Promise<boolean> {
+        const room = this._rooms().find(r => r.id === roomId);
+        if (!room?.placed.some(item => item.instanceId === instanceId)) return false;
+        this.mutateRoom(roomId, r => ({
+            ...r,
+            placed: r.placed.map(item =>
+                item.instanceId === instanceId ? { ...item, state } : item,
+            ),
+        }));
+        await this.persist();
+        return true;
+    }
+
+    /**
+     * Replace whole rooms after the day roll (`GardenService`), in ONE write.
+     *
+     * A roll can grow a dozen flowers, wilt three and drop two seedlings; done
+     * one `setFlowerState` at a time that is seventeen saves and seventeen
+     * sync marks for a single morning. It also has to be atomic against the
+     * editor: a roll that landed half-applied would leave the yard drawn from
+     * two different days.
+     *
+     * Rooms are matched by id and anything unrecognised is ignored, so a caller
+     * holding a stale room list cannot delete a room by omitting it.
+     */
+    async applyRooms(rooms: readonly RoomLayout[]): Promise<void> {
+        const byId = new Map(rooms.map(room => [room.id, room]));
+        this._rooms.update(current =>
+            current.map(room => byId.get(room.id) ?? room),
+        );
+        // A seedling is a placement the editor did not make, so its instance
+        // counter has to move too — otherwise the next piece placed by hand
+        // could collide with a seed bred this morning.
+        this.instanceCounter = Math.max(this.instanceCounter, this.highestCounter() + 1);
+        await this.persist();
+        // Visitors see stages (doc 31 §2.1), so a roll is a layout change like
+        // any other: the same two notifications an editor commit sends.
+        this.homes.markDirty();
+        this.visits.notifyHomeChanged();
+    }
+
     // ─── persistence ───
 
     /**
@@ -586,6 +646,12 @@ export class HomeEditorStore {
             // A save from a build that knew a piece this build does not must
             // not crash the editor; drop the row and keep the room.
             if (!def || typeof item.x !== 'number' || typeof item.y !== 'number') continue;
+            // Per-instance state through the SAME clamp a peer's layout gets
+            // (doc 31 §2.1, D4). Our own save is not more trustworthy than a
+            // stranger's in the one way that matters here: it may have been
+            // written by a build that knew a stage or a genotype encoding
+            // this one does not.
+            const state = sanitizeFlowerState(item.state, def.id);
             placed.push({
                 instanceId: String(item.instanceId ?? `${def.id}-0`),
                 furnitureId: def.id,
@@ -593,6 +659,7 @@ export class HomeEditorStore {
                 y: item.y,
                 rot: (item.rot ?? 0) as 0 | 1 | 2 | 3,
                 layer: def.layer,
+                ...(state ? { state } : {}),
             });
         }
         return {
@@ -623,6 +690,12 @@ export class HomeEditorStore {
 
     private candidate(def: FurnitureDef): PlacedItem {
         const cursor = this._cursor();
+        // A flower is planted with its genes and a stage (doc 31 §2.1, D4);
+        // everything else carries no state at all. The day key is the LOCAL
+        // one rather than the garden's pointer: the store has no records to
+        // read a pointer out of, and a flower planted the afternoon after a
+        // nap is one day's water behind, which the very next roll fixes.
+        const state = initialFlowerState(def.id, localDayKey());
         return {
             instanceId: `${def.id}-${this.instanceCounter}`,
             furnitureId: def.id,
@@ -630,6 +703,7 @@ export class HomeEditorStore {
             y: cursor.y,
             rot: this._rot() as 0 | 1 | 2 | 3,
             layer: def.layer,
+            ...(state ? { state } : {}),
         };
     }
 

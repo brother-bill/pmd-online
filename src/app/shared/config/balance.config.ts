@@ -981,6 +981,56 @@ export const BALANCE = {
         medium: { buy: 850, sell: 210 },
         large: { buy: 2400, sell: 600 },
     },
+
+    // ─── The garden (doc 31 §2.1, D4) ───
+    /**
+     * Chance that a watered, paired bloom drops a seed at the day roll.
+     *
+     * One in four per PAIR per day, and a pair is two blooms standing next to
+     * each other that both drank — so a tended six-flower bed is a seedling
+     * every couple of mornings and a neglected one is nothing at all. Low
+     * enough that a hybrid is a project (the `222` genotype needs several
+     * generations either way), high enough that a week of watering visibly
+     * pays. Nothing bred here sells, so this knob paces a collection and
+     * nothing else (doc 31 §2.1: "Nothing sells").
+     */
+    flowerBreedChance: 0.25,
+    /**
+     * Dry days a bloom survives before it wilts, and how many before it dies.
+     *
+     * Doc 31 §2.1: "a bloom that goes 3 days unwatered *wilts* … and one more
+     * day dies to a `Weeds` prop", so these are 3 and 4 and the gap between
+     * them is exactly the one day of grace that makes a wilt recoverable.
+     * Both are measured against the GARDEN's day pointer, which a nap can
+     * move — sleeping through three nights kills a garden as surely as being
+     * away for three days, which is the honest reading of a bed that passes
+     * the day.
+     */
+    flowerWiltDays: 3,
+    flowerDeathDays: 4,
+    /**
+     * Chance the day's sky over the plot is rain, which waters the whole
+     * garden for free (doc 31 §2.1's "rain on the plot counts as watering").
+     *
+     * One day in five: frequent enough that a garden left over a long weekend
+     * is usually alive when you get back, rare enough that watering is still
+     * the thing that grows flowers. Seeded per plot per day — see `rainedOn`
+     * in `shared/lib/home/garden.ts` for why this is D4's own roll and not
+     * A3's (A3 shipped dungeon skies; there is no outdoor weather yet).
+     */
+    plotRainChance: 0.2,
+    /**
+     * Yard tickets paid the first time a HYBRID colour blooms (doc 31 §2.1:
+     * "first bloom of each hybrid pays dojo/yard tickets").
+     *
+     * Paid once per species-colour, ever, off the Garden Ledger's own
+     * idempotence — so this is a one-off finder's fee for four hybrids in the
+     * whole game, not an income. Deliberately uncapped by
+     * `yardTicketCapPerDay`: that cap paces a repeatable activity, and a cap
+     * that could silently eat a once-per-save reward would be a bug wearing a
+     * balance knob's clothes.
+     */
+    flowerHybridTickets: 5,
     // ─── Party chat (doc 23) ───
     /**
      * Chat availability gate. T0's FeatureGateService ('chat' remembered

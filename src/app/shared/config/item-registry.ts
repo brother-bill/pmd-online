@@ -307,9 +307,47 @@ const SWATCH_DEFS: ItemDef[] = SWATCH_LIST.map(s => {
     });
 });
 
+/**
+ * The Watering Can (doc 31 §2.1, D4) — "a *Watering Can* item (Kecleon Wares,
+ * one-time buy, in the bag)".
+ *
+ * A TOOL, and the only one in the game: it is never consumed, never thrown,
+ * never held for a stat, and has no `effect` at all. What it does is gate a
+ * verb — `plot.scene.ts` refuses the `water` interaction without it — which
+ * is behaviour that lives at the verb, not on the item, because "the thing in
+ * your bag that lets you do a thing in the world" has no existing shape here
+ * to reuse and inventing one for a single row would be worse.
+ *
+ * `category: 'held'` rather than `'furniture'` is load-bearing in two places:
+ * it keeps the can out of the editor's palette (you cannot place a can) and
+ * out of the `'wares'` DAILY roll, which filters on the furniture category.
+ * It reaches the counter through `gardenShelf()` instead — always in stock
+ * until you own one, then gone, which is what "one-time buy" means and is the
+ * same not-a-dice-roll treatment the swatch shelf gets (doc 22 §5.3). A tool
+ * the whole feature needs must never be something you wait out a rotation for.
+ *
+ * `stackable: false` says the second one is not a thing; `shopWeight: 0`
+ * keeps it out of every other counter's roll.
+ */
+export const WATERING_CAN_ID = 'watering_can';
+
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
         ...GUMMI_DEFS,
+        def({
+            id: WATERING_CAN_ID,
+            name: 'Watering Can',
+            category: 'held',
+            // A CDN-verified sprite another row already uses — the asset audit
+            // HEAD-checks every texture, so a guessed `Watering_Can.None`
+            // would be a red CI run for art nobody has drawn.
+            texture: 'Bottle_Gray.None',
+            buyPrice: 400,
+            sellPrice: 0,
+            effect: { kind: 'none' },
+            shopWeight: 0,
+            stackable: false,
+        }),
         ...EVO_DEFS,
         ...FURNITURE_DEFS,
         ...SWATCH_DEFS,

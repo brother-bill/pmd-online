@@ -5,6 +5,11 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { FeatureGateService } from '../../../../core/services/town/feature-gate.service';
 import type { TownFeatureState } from '../../../../core/services/town/feature-gate.service';
 import { HubChatterService } from '../../../../core/services/story/hub-chatter.service';
+import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { ledgerRows, speciesComplete } from '../../../lib/home/garden';
+import type { LedgerRow } from '../../../lib/home/garden';
+import { flowerColourKey, flowerSpeciesKey } from '../../../config/flower-genetics';
+import type { FlowerSpecies } from '../../../config/flower-genetics';
 
 /**
  * The Team Log (doc 19; doc 14 §2 item 8): the book the team keeps about
@@ -107,6 +112,59 @@ import { HubChatterService } from '../../../../core/services/story/hub-chatter.s
                     </li>
                     }
                 </ul>
+                } @else if (tab() === 'garden') {
+                <!-- The Garden Ledger (doc 31 §2.1, D4). Every species-colour
+                     there is, found or not: a collection page that only listed
+                     what you have could not tell you what is left, which is
+                     the whole reason the fish record shows its gaps. -->
+                <p class="town-hint">{{ t('story.home.garden.ledger.hint') }}</p>
+                @for (group of gardenGroups(); track group.species) {
+                <h3 class="garden-species">
+                    {{ t(group.nameKey) }}
+                    <span class="garden-count">
+                        {{ group.found }} / {{ group.rows.length }}
+                        @if (group.complete) {
+                        <span class="garden-complete">
+                            <span aria-hidden="true">🔆</span>
+                            {{ t('story.home.garden.ledger.complete') }}
+                        </span>
+                        }
+                    </span>
+                </h3>
+                <ul class="garden-rows" role="list">
+                    @for (row of group.rows; track row.colour) {
+                    <li>
+                        <button type="button" class="feature-row garden-row">
+                            <span class="feature-head">
+                                <span class="feature-name">
+                                    {{ t(row.colourKey) }}
+                                    @if (row.hybrid) {
+                                    <small class="garden-hybrid">
+                                        <span aria-hidden="true">✦</span>
+                                        {{ t('story.home.garden.ledger.hybrid') }}
+                                    </small>
+                                    }
+                                </span>
+                                <!-- State as text plus a glyph, never colour
+                                     alone (WCAG 1.4.1) — which matters twice
+                                     over on a page about colours. -->
+                                <span class="feature-state" [class.remembered]="!!row.day">
+                                    <span aria-hidden="true">{{ row.day ? '🌼' : '···' }}</span>
+                                    {{
+                                        row.day
+                                            ? t('story.home.garden.ledger.found')
+                                            : t('story.home.garden.ledger.unfound')
+                                    }}
+                                </span>
+                            </span>
+                            @if (row.day) {
+                            <span class="feature-keeper">{{ row.day }}</span>
+                            }
+                        </button>
+                    </li>
+                    }
+                </ul>
+                }
                 } @else { @if (overheard().length === 0) {
                 <p class="town-placeholder">
                     {{ t('story.square.log.town.placeholder') }}
@@ -228,6 +286,47 @@ import { HubChatterService } from '../../../../core/services/story/hub-chatter.s
                 opacity: 0.9;
             }
 
+            /* The Garden Ledger (doc 31 §2.1). Same row idiom as the Charter
+               — a focusable button that selects nothing, so the dialog's
+               roving walk has something to land on while you READ. */
+            .garden-species {
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                gap: 8px;
+                margin: 10px 0 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                /* Screen space: an explicit line box, never the normal
+                   keyword — zoom re-resolves it at every used size. */
+                line-height: 1.4;
+                color: var(--pmd-gold-bright);
+            }
+
+            .garden-count {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+                opacity: 0.85;
+                color: inherit;
+            }
+
+            .garden-complete {
+                margin-left: 6px;
+                color: #9fe07f;
+            }
+
+            .garden-rows {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .garden-hybrid {
+                margin-left: 6px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+                color: #d7a8ff;
+            }
+
             .town-placeholder {
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -285,6 +384,7 @@ export class TeamLogDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly gates = inject(FeatureGateService);
     private readonly chatter = inject(HubChatterService);
+    private readonly records = inject(TownRecordsService);
 
     /**
      * Everything the square said in earshot this session (doc 20 §5).
@@ -296,15 +396,68 @@ export class TeamLogDialogComponent {
 
     protected readonly tabs = [
         { key: 'charter' as const, labelKey: 'story.square.log.tab.charter' },
+        { key: 'garden' as const, labelKey: 'story.square.log.tab.garden' },
         { key: 'town' as const, labelKey: 'story.square.log.tab.town' },
     ];
-    protected readonly tab = signal<'charter' | 'town'>('charter');
+    protected readonly tab = signal<'charter' | 'garden' | 'town'>('charter');
 
     /** Charter rows — the whole registry, evaluated (config-driven). */
     protected readonly rows = signal<TownFeatureState[]>([]);
 
+    /**
+     * The Garden Ledger (doc 31 §2.1, D4), grouped by species.
+     *
+     * Read once when the dialog opens, like the Charter above: the garden
+     * only changes at a day roll or a watering, neither of which can happen
+     * while a modal is up. `ledgerRows` is pure, so the grouping is the only
+     * work this component does.
+     *
+     * A page and not a dialog of its own, and not a cursor list, for the
+     * reasons this component's docblock already gives for the Charter (doc 29
+     * §7a): nothing here is choosable, the list is a fixed nineteen rows that
+     * cannot overflow into a scroller, and a row's job is to be read.
+     */
+    protected readonly gardenGroups = signal<
+        {
+            species: string;
+            /**
+             * The species' i18n key, resolved HERE rather than assembled in
+             * the template. `validate-story-keys.ts` scans for string
+             * LITERALS, so a binding that concatenates a key prefix with an
+             * id is a key nothing can check — the validator reports the bare
+             * prefix as a missing key and the real family as unreferenced,
+             * which is how this line got written twice. `flowerSpeciesKey`
+             * is the one speller, and the validator enumerates its range.
+             */
+            nameKey: string;
+            complete: boolean;
+            found: number;
+            rows: (LedgerRow & { colourKey: string })[];
+        }[]
+    >([]);
+
     constructor() {
         void this.gates.snapshot().then(rows => this.rows.set(rows));
+        void this.records.garden().then(record => {
+            const groups = new Map<string, (LedgerRow & { colourKey: string })[]>();
+            for (const row of ledgerRows(record)) {
+                const list = groups.get(row.species) ?? [];
+                list.push({ ...row, colourKey: flowerColourKey(row.colour) });
+                groups.set(row.species, list);
+            }
+            this.gardenGroups.set(
+                [...groups.entries()].map(([species, rows]) => ({
+                    species,
+                    nameKey: flowerSpeciesKey(species as FlowerSpecies),
+                    rows,
+                    found: rows.filter(row => !!row.day).length,
+                    // Read off the RECORD rather than from `found === length`:
+                    // the Wild unlock is what "complete" means to the shop,
+                    // and two ways of asking would be two answers to disagree.
+                    complete: speciesComplete(record, species as FlowerSpecies),
+                })),
+            );
+        });
     }
 
     /** Key → prose; a missing key renders AS the key (authors see gaps). */
