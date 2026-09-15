@@ -60,10 +60,14 @@ export type LedgerCategory = FurnitureCategory | 'wallpaper' | 'chrome';
 /**
  * Grouping order for the report and the doc table.
  *
- * The first ten are `WARES_CATEGORIES` in its own order, verbatim — the
+ * The first ten are `WARES_ART_CATEGORIES` in its own order, verbatim — the
  * ledger groups the way the shop shelves do, so "what is missing from
  * Seating" is a question you can carry from one to the other.
  * `placeholder-art.spec.ts` fails if the two drift apart.
+ *
+ * ART categories, not every tab: the counter's Emotes shelf (doc 23 §11.4)
+ * sells animations, CDN portraits and text glyphs, none of which have a
+ * placeholder for this audit to track.
  */
 export const LEDGER_CATEGORY_ORDER: readonly LedgerCategory[] = [
     'seating',

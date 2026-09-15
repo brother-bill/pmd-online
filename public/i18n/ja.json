@@ -2302,6 +2302,72 @@
                     "locked": "ふるい いけは まだ とじている。"
                 }
             }
+        },
+        "emote": {
+            "emoji": {
+                "heart": "ハート",
+                "sparkle": "キラキラ",
+                "note": "音符",
+                "happy": "うれしい",
+                "question": "はてな",
+                "exclaim": "びっくり",
+                "angry": "おこり",
+                "sweatdrop": "あせ",
+                "notice": "きづいた",
+                "sweating": "あせだく",
+                "shock": "ショック",
+                "glowing": "かがやき",
+                "star": "スター",
+                "gift": "プレゼント",
+                "zzz": "ねむい",
+                "thumbsup": "グッド",
+                "fish": "さかな",
+                "flower": "はな"
+            },
+            "anim": {
+                "pose": "ポーズ",
+                "nap": "ひるね",
+                "bounce": "ジャンプ",
+                "spin": "スピン",
+                "nod": "うなずく",
+                "sigh": "しんこきゅう",
+                "sit": "すわる",
+                "flinch": "ひるむ",
+                "stumble": "つまずく",
+                "stargaze": "ほしを みる",
+                "snack": "おやつ",
+                "playdead": "たおれる",
+                "showoff": "アピール",
+                "shake": "くびを ふる",
+                "dance": "ダンス"
+            },
+            "portrait": {
+                "happy": "えがお",
+                "sad": "かなしい かお",
+                "angry": "おこった かお",
+                "surprised": "おどろいた かお",
+                "crying": "なきがお",
+                "determined": "けついの かお",
+                "dizzy": "めまいの かお",
+                "inspired": "ひらめいた かお",
+                "worried": "しんぱいな かお",
+                "joyous": "おおよろこびの かお",
+                "sigh": "ためいきの かお",
+                "teary-eyed": "うるんだ かお",
+                "shouting": "さけびの かお",
+                "stunned": "ぼうぜんの かお"
+            },
+            "wheel": {
+                "label": "エモートホイール",
+                "empty": "あいている わく {{n}}",
+                "hintKeys": "やじるしで えらぶ・Enterで おくる・Escで やめる",
+                "hintTouch": "エモートを タップ・そとを タップで やめる"
+            },
+            "kind": {
+                "anim": "あいぼうが うごきで あらわす。",
+                "portrait": "かおイラストが リアクションで でる。",
+                "emoji": "あたまのうえに マークが でる。"
+            }
         }
     },
     "species": {

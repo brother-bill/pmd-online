@@ -3187,6 +3187,72 @@
                     "locked": "The old pond is still closed."
                 }
             }
+        },
+        "emote": {
+            "emoji": {
+                "heart": "Heart",
+                "sparkle": "Sparkle",
+                "note": "Music Note",
+                "happy": "Happy",
+                "question": "Question",
+                "exclaim": "Surprise",
+                "angry": "Angry",
+                "sweatdrop": "Sweatdrop",
+                "notice": "Notice",
+                "sweating": "Sweating",
+                "shock": "Shock",
+                "glowing": "Glowing",
+                "star": "Star",
+                "gift": "Gift",
+                "zzz": "Sleepy",
+                "thumbsup": "Thumbs Up",
+                "fish": "Fish",
+                "flower": "Flower"
+            },
+            "anim": {
+                "pose": "Show Off",
+                "nap": "Nap",
+                "bounce": "Bounce",
+                "spin": "Spin",
+                "nod": "Nod",
+                "sigh": "Deep Breath",
+                "sit": "Sit",
+                "flinch": "Flinch",
+                "stumble": "Stumble",
+                "stargaze": "Stargaze",
+                "snack": "Snack",
+                "playdead": "Play Dead",
+                "showoff": "Grand Appeal",
+                "shake": "Shake Head",
+                "dance": "Dance"
+            },
+            "portrait": {
+                "happy": "Happy Face",
+                "sad": "Sad Face",
+                "angry": "Angry Face",
+                "surprised": "Surprised Face",
+                "crying": "Crying Face",
+                "determined": "Determined Face",
+                "dizzy": "Dizzy Face",
+                "inspired": "Inspired Face",
+                "worried": "Worried Face",
+                "joyous": "Joyous Face",
+                "sigh": "Sighing Face",
+                "teary-eyed": "Teary-Eyed Face",
+                "shouting": "Shouting Face",
+                "stunned": "Stunned Face"
+            },
+            "wheel": {
+                "label": "Emote wheel",
+                "empty": "Empty slot {{n}}",
+                "hintKeys": "Arrows to choose · Enter to send · Esc to cancel",
+                "hintTouch": "Tap an emote · tap outside to cancel"
+            },
+            "kind": {
+                "anim": "Your Pokémon acts it out.",
+                "portrait": "Your portrait pops up as a reaction.",
+                "emoji": "A little symbol pops over your head."
+            }
         }
     },
     "species": {
