@@ -19,6 +19,7 @@
  * THE RULE IS THE DOC'S, NOT `ItemDef.vaultEligible`. Doc 24 §4.1 states it:
  *
  *     vaultEligible = !megaStone && !evolutionItem && id !== POKE_MONEY_ITEM_ID
+ *                     && sellPrice > 0   (unsellable one-time buys, 2026-09-15)
  *
  * `ItemDef.vaultEligible` is a leftover from a second, dropped market design
  * whose flag means very nearly the OPPOSITE (it is true for exactly the mega
@@ -54,7 +55,12 @@ const MIN_FURNITURE_ROWS = 200;
 const isVaultEligible = (item: ItemDef): boolean =>
     item.megaStone !== true &&
     item.evolutionItem !== true &&
-    item.id !== POKE_MONEY_ITEM_ID;
+    item.id !== POKE_MONEY_ITEM_ID &&
+    // An item nobody can sell is not tradeable: the Watering Can (doc 31 D4)
+    // is a one-time Wares buy with sellPrice 0, and api-time's
+    // market-contracts.spec requires a positive refSell on every eligible
+    // row — it failed the 2026-09-15 backend deploy on exactly that row.
+    item.sellPrice > 0;
 
 /** doc 24 §4.1 price bands, keyed off the reference buy price. */
 const bandFor = (refBuy: number): string =>
