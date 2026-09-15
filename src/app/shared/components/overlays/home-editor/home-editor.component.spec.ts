@@ -723,7 +723,9 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         const panel = rule('.palette-frame');
         expect(panel).toMatch(/position:\s*absolute/);
         expect(panel).toMatch(/top:\s*16px/);
-        expect(panel).toMatch(/bottom:\s*16px/);
+        // The value of `bottom` is the chat widget's business (below); that
+        // it is SET at all is what makes the height a used one.
+        expect(panel).toMatch(/bottom:\s*\d+px/);
     });
 
     it('lets the list take the space LEFT rather than a fixed share of the box', () => {
@@ -788,6 +790,49 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         expect(/\n\s*\.hint,\s*\n\s*\.cursor-pos\s*\{([^}]*)\}/.exec(EDITOR_SOURCE)![1]).toMatch(
             /line-height:\s*[\d.]+/,
         );
+    });
+
+    it('keeps the explanation line OUT of the capped header, so it cannot clip', async () => {
+        // The header is `flex: 0 0 auto` + max-height + overflow: clip, so a
+        // sentence that wraps in there is a sentence cut off at whatever line
+        // the cap lands on. In the body it is a flex item that yields to the
+        // list instead.
+        const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
+        const how = ui.root.querySelector('.how')!;
+        expect(how, 'the explanation line is gone').not.toBeNull();
+        expect(how.closest('.frame-head')).toBeNull();
+        expect(how.closest('.frame-body')).not.toBeNull();
+        expect(rule('.how')).toMatch(/flex:\s*0\s+1\s+auto/);
+        // …and the buttons in the footer are the last thing to give.
+        expect(
+            /\n\s*\.actions,\s*\n\s*\.rooms\s*\{([^}]*)\}/.exec(EDITOR_SOURCE)![1],
+        ).toMatch(/flex:\s*0\s+0\s+auto/);
+    });
+
+    it('asks the DESIGN box how tall it is, not the viewport', () => {
+        // A media query would read the real viewport; dvh inside
+        // .overlay-wrapper is measured and then scaled on top. A container
+        // query on .editor-root — which IS the design box — is the only way
+        // to ask the question in the units this subtree is authored in.
+        expect(rule('.editor-root')).toMatch(/container-type:\s*size/);
+        expect(rule('.editor-root')).toMatch(/container-name:\s*pmd-editor-box/);
+        const short = /@container pmd-editor-box \(max-height: 700px\) \{([\s\S]*?)\n {12}\}/.exec(
+            EDITOR_SOURCE,
+        );
+        expect(short, 'no short-box rule').not.toBeNull();
+        // What it gives up, in order of what a short box can spare: the
+        // explanation, the key list, and the chat widget's reserve (the
+        // widget is outside the design box at that shape).
+        expect(short![1]).toMatch(/\.how\s*\{[^}]*display:\s*none/);
+        expect(short![1]).toMatch(/\.hint\s*\{[^}]*display:\s*none/);
+        expect(short![1]).toMatch(/\.palette-frame\s*\{[^}]*bottom:\s*16px/);
+    });
+
+    it('reserves the corner the chat widget docks in', () => {
+        // app-chat-widget is a screen-space SIBLING of this overlay, so it
+        // paints over the palette's bottom-right — measured at 167x63 design
+        // px, squarely on Done and the second room button.
+        expect(rule('.palette-frame')).toMatch(/bottom:\s*96px/);
     });
 
     it('keeps the rows pixel-uniform, which is the consumers half of auto sizing', () => {

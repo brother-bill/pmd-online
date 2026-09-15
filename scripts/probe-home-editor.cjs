@@ -118,6 +118,32 @@ window.__probe = {
         const dx = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
         return { overlapPx: Math.round(Math.min(dx, dy) > 0 ? Math.min(dx, dy) : 0) };
     },
+    /**
+     * The chat widget's dock. It is a screen-space SIBLING of the overlay
+     * (phaser-game.component.html), so it floats over whatever the palette
+     * puts in the bottom-right corner — which is why the palette reserves
+     * room for it rather than running to the bottom of the design box.
+     */
+    chatDock() {
+        const el = document.querySelector('app-chat-widget');
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        const wrapper = document.querySelector('.overlay-wrapper')?.getBoundingClientRect();
+        const scale = wrapper && wrapper.height ? wrapper.height : 0;
+        return {
+            h: Math.round(b.height),
+            bottomGap: wrapper ? Math.round(wrapper.bottom - b.bottom) : null,
+            overlapsPalette: (() => {
+                const p = document.querySelector('.palette-frame')?.getBoundingClientRect();
+                if (!p) return null;
+                const dx = Math.min(p.right, b.right) - Math.max(p.left, b.left);
+                const dy = Math.min(p.bottom, b.bottom) - Math.max(p.top, b.top);
+                return dx > 0 && dy > 0 ? { dx: Math.round(dx), dy: Math.round(dy) } : false;
+            })(),
+            insideGameArea: wrapper ? b.top < wrapper.bottom : null,
+            _scale: scale,
+        };
+    },
     railBox() {
         const r = document.querySelector('app-pmd-cursor-rail .rail');
         if (!r) return null;
@@ -182,6 +208,7 @@ async function measure(page) {
     return page.evaluate(() => ({
         rows: window.__probe.rows('.rows'),
         rail: window.__probe.railBox(),
+        chat: window.__probe.chatDock(),
         spill: window.__probe.widest(),
         scrollers: window.__probe.scrollers(),
         hintVsList: window.__probe.overlaps('.how', '.rows'),
@@ -189,34 +216,76 @@ async function measure(page) {
     }));
 }
 
-/** Defect 2: pick a piece, click a cell, and see whether anything happened. */
+/**
+ * Defect 2, end to end: pick the stump chair, click a cell, and see whether
+ * the piece went down on that FIRST click and what the editor said — then
+ * click the same cell again and read the refusal.
+ *
+ * WHERE IT CLICKS: the centre of the canvas, which is the centre of the room
+ * (the interior is drawn centred on the camera) — pulled left of the palette
+ * when the palette is over it, which it is on a phone. Aiming at the raw
+ * centre there measures the PANEL; aiming from the canvas's left edge misses
+ * the room entirely, because on a portrait phone the strip of room left of
+ * the palette is only about 40 screen px wide. A miss is refused by name
+ * rather than ignored, which is the fix working, but it is not what this
+ * measurement is after.
+ */
 async function probePlacement(page) {
+    const canvas = await page.locator('canvas').first().boundingBox();
+    const palette = await page.locator('.palette-frame').boundingBox();
+    if (!canvas || !palette) return { error: 'no canvas or no palette' };
+    const x = Math.min(canvas.x + canvas.width / 2, palette.x - 20);
+    const y = canvas.y + canvas.height / 2;
+
     const before = await page.evaluate(() => {
-        window.__pmdTestApi.homeEditor.select('chair_wood');
+        window.__pmdTestApi.homeEditor.select('stump_chair');
         return window.__pmdTestApi.homeEditor.state().placed.length;
     });
-    // A click on the canvas, at the middle of the room — where the cursor is
-    // NOT, so this is the "click a cell to put it there" gesture.
-    const canvas = await page.locator('canvas').first().boundingBox();
-    const out = { before };
-    if (canvas) {
-        await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
-        await page.waitForTimeout(400);
-        await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
-        await page.waitForTimeout(400);
-    }
-    Object.assign(out, await page.evaluate(() => {
-        const s = window.__pmdTestApi.homeEditor.state();
-        const live = document.querySelector('app-home-editor [role="status"]');
-        const visible = document.querySelector('app-home-editor .announce');
-        return {
-            placed: s.placed.length,
-            announcement: s.announcement,
-            liveRegion: live?.textContent?.trim() ?? null,
-            visibleAnnouncement: visible?.textContent?.trim() ?? null,
-        };
-    }));
-    return out;
+
+    const read = () =>
+        page.evaluate(() => {
+            const state = window.__pmdTestApi.homeEditor.state();
+            // ONE line, which is both the visible feedback and the live
+            // region. `[role=status]` alone would find the cursor rail's
+            // page-change region first and report its silence.
+            const line = document.querySelector('app-home-editor .announce');
+            return {
+                placed: state.placed.length,
+                key: state.announcement,
+                live: line?.getAttribute('aria-live') ?? null,
+                onScreen: line?.textContent?.trim() ?? null,
+                refused: line?.classList.contains('bad') ?? null,
+            };
+        });
+
+    // Wait for the editor to SPEAK, not for a stopwatch: `place()` awaits
+    // the save before it announces, so a fixed timeout reads the room
+    // already changed and the announcement still one step behind.
+    const clickAndSettle = async () => {
+        const was = await page.evaluate(
+            () => document.querySelector('app-home-editor .announce')?.textContent ?? '',
+        );
+        await page.mouse.click(x, y);
+        await page
+            .waitForFunction(
+                prev =>
+                    (document.querySelector('app-home-editor .announce')?.textContent ?? '') !==
+                    prev,
+                was,
+                { timeout: 5000 },
+            )
+            .catch(() => undefined); // silence IS the finding, if it happens
+        return read();
+    };
+
+    const firstClick = await clickAndSettle();
+
+    // The same cell again: now occupied, so this one must be REFUSED — and
+    // say so, which is the half that was missing.
+    await page.evaluate(() => window.__pmdTestApi.homeEditor.select('stump_chair'));
+    const secondClick = await clickAndSettle();
+
+    return { at: { x: Math.round(x), y: Math.round(y) }, before, firstClick, secondClick };
 }
 
 (async () => {
@@ -240,11 +309,6 @@ async function probePlacement(page) {
             await boot(page);
             await openEditor(page, STOCK);
             const res = { stocked: await measure(page) };
-            // …and with an EMPTY palette, which is the pane the owner's
-            // screenshot showed ("no furniture yet" over the list).
-            await page.evaluate(async ids => {
-                for (const id of ids) await window.__pmdTestApi.removeFromBag?.(id, 2);
-            }, STOCK);
             res.placement = await probePlacement(page);
             report[vp.label] = res;
         } catch (err) {

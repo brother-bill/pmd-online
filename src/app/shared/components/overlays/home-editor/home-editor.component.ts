@@ -113,11 +113,6 @@ const ZERO_WIDTH_SPACE = '\u200B';
                         {{ roomName() }} ·
                         {{ t('story.home.editor.slots', slotParams()) }}
                     </p>
-                    <!-- The loop in one sentence, above the tabs. The key
-                         list in the footer says which buttons; this says
-                         what the buttons are FOR, and the editor opens on
-                         the palette, where neither used to be visible. -->
-                    <p class="how">{{ t('story.home.editor.how') }}</p>
                     <div class="tabs" role="tablist">
                         @for (pane of panes; track pane) {
                         <button
@@ -132,6 +127,19 @@ const ZERO_WIDTH_SPACE = '\u200B';
                         }
                     </div>
                 </div>
+
+                <!-- The loop in one sentence. It lives in the BODY, not in
+                     the header slot, and that is a layout decision rather
+                     than a cosmetic one: the header is capped and CLIPS, so a
+                     wrapped sentence in there is a sentence cut in half at
+                     whatever line the cap lands on — the playtest's "text is
+                     clipping over each other" (2026-09-15). Down here it is a
+                     flex item that YIELDS: it shows in full when there is
+                     room and gives its space to the list when there is not,
+                     which is the right order of importance on a phone whose
+                     whole game area is ~220px tall. The key list in the
+                     footer says which buttons; this says what they are FOR. -->
+                <p class="how">{{ t('story.home.editor.how') }}</p>
 
                 @switch (activePane()) { @case ('palette') {
                 <!-- A list of BUTTONS, not a listbox: role="option" may not
@@ -380,6 +388,15 @@ const ZERO_WIDTH_SPACE = '\u200B';
                 inset: 0;
                 pointer-events: none;
                 z-index: 40;
+                /* The query container for SHORT_BOX below. This element is
+                   the design box exactly (inset: 0 inside .overlay-wrapper,
+                   which is --ui-box-w x --ui-box-h), so a container query on
+                   it asks "how tall is the design box", in design px — the
+                   only honest way to ask from inside a transformed subtree,
+                   since a media query would read the real viewport and dvh
+                   would be scaled on top. */
+                container-type: size;
+                container-name: pmd-editor-box;
             }
 
             .house-dock {
@@ -432,7 +449,17 @@ const ZERO_WIDTH_SPACE = '\u200B';
             .palette-frame {
                 position: absolute;
                 top: 16px;
-                bottom: 16px;
+                /* 96px, not 16: app-chat-widget is a screen-space SIBLING
+                   of this overlay (phaser-game.component.html) and floats
+                   over whatever the palette puts in the bottom-right corner.
+                   Measured, its pill is 167 x 63 design px with a 12px gap
+                   below — constant in DESIGN px at every magnification,
+                   because the widget sizes itself off --ui-magnification and
+                   the design box is divided by the same number — and with
+                   the panel running to the bottom it sat squarely on Done
+                   and the second room button. A control you cannot press is
+                   a worse trade than a row. */
+                bottom: 96px;
                 right: 16px;
                 width: min(560px, calc(var(--ui-box-w, 1920px) - 32px));
                 max-width: calc(var(--ui-box-w, 1920px) - 32px);
@@ -479,11 +506,62 @@ const ZERO_WIDTH_SPACE = '\u200B';
                 line-height: 1.3;
             }
 
+            /* Yields to the list. A body flex item with an auto basis takes
+               its content height while there is room and shrinks when there
+               is not, so on a short design box the list keeps its rows and
+               this sentence gives up lines instead of the other way round. */
             .how {
+                flex: 0 1 auto;
+                min-height: 0;
+                overflow: hidden;
                 margin: 0 0 6px;
                 color: rgba(255, 255, 255, 0.8);
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1.35;
+            }
+
+            /* SHORT_BOX. A portrait phone's game area is 16:9 inside a tall
+               screen, so the design box is about 505 design px tall — the
+               palette gets ~473 of it, and the chrome alone (title, room
+               line, tabs; announcement, hint, five buttons) is most of that.
+               Shrinking the explanation is not enough there: flex distributes
+               a NEGATIVE free space by basis, and the list's basis is 0, so
+               it absorbs none of the overflow and ends at zero rows while the
+               sentence keeps a few lines. Measured: 0 rows visible in a 12px
+               window.
+               So below the threshold the sentence goes entirely and the list
+               takes the body. The controls it describes are all still on
+               screen — the tab strip above, the named buttons below, and the
+               footer's key list — which is why this one is droppable and they
+               are not. Doc 29 §3.5 already records that a phone-sized box is
+               where this pattern is tightest; this is that limit handled
+               rather than hidden. */
+            @container pmd-editor-box (max-height: 700px) {
+                /* …and the chat pill's reserve comes back, because on a box
+                   this shape the pill is not in the design box at all: the
+                   game area is 16:9 inside a taller screen, so the widget
+                   docks BELOW it (measured on a 390x844 phone — wrapper
+                   390x219 at y 312, pill at y 780). Paying for a collision
+                   that cannot happen costs a row where rows are scarcest. */
+                .palette-frame {
+                    bottom: 16px;
+                }
+
+                .how {
+                    display: none;
+                }
+
+                /* And the footer's key list, for the same reason at the other
+                   end of the panel: the footer region is capped and clips
+                   from the BOTTOM, which is where the room buttons are, so
+                   two lines of prose about which key does what were costing
+                   the button that switches to the yard. Measured: the footer
+                   over-ran its cap by 24px with this line in and fits
+                   without it. Every verb it names is a named button an inch
+                   below it; the yard is not reachable any other way. */
+                .hint {
+                    display: none;
+                }
             }
 
             .tabs {
@@ -722,6 +800,12 @@ const ZERO_WIDTH_SPACE = '\u200B';
 
             .hint,
             .cursor-pos {
+                /* Shrinks before the buttons do: the footer is capped and
+                   clips too, and a clipped Place button is worse than a
+                   clipped sentence about which key Place is on. */
+                flex: 0 1 auto;
+                min-height: 0;
+                overflow: hidden;
                 color: rgba(255, 255, 255, 0.7);
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 /* Its own line box, stated (see .title). The hint separates
@@ -737,6 +821,7 @@ const ZERO_WIDTH_SPACE = '\u200B';
                list above it — does not resize every time the editor speaks. */
             .announce {
                 margin: 0;
+                flex: 0 0 auto;
                 min-height: calc(11px * var(--ui-font-scale, 1));
                 color: #8fe08f;
                 font-size: calc(9px * var(--ui-font-scale, 1));
@@ -759,6 +844,9 @@ const ZERO_WIDTH_SPACE = '\u200B';
                 display: flex;
                 flex-wrap: wrap;
                 gap: 3px;
+                /* The buttons are the last thing to give: the footer region
+                   is capped and clips, and the prose above yields first. */
+                flex: 0 0 auto;
             }
 
             .action {
