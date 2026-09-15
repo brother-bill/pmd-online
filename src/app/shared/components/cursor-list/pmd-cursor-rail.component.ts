@@ -79,6 +79,16 @@ let railSeq = 0;
                 justify-content: center;
                 gap: 12px;
                 margin-top: 4px;
+                /* The rail must never be the thing that makes its consumer
+                   overflow sideways. It was: the counter's reserved box below
+                   is authored in em units, so in DESIGN space (--ui-font-scale 3
+                   — the home editor's palette is mounted there, not in a CDK
+                   pane) 8em is 288px, and the whole rail came out 74px wider
+                   than the 300px palette. The frame body's overflow-x: auto
+                   turned that into the horizontal scrollbar the owner
+                   reported on "Page 1 / 1" (playtest 2026-09-15). */
+                max-width: 100%;
+                min-width: 0;
             }
 
             .chev {
@@ -123,7 +133,18 @@ let railSeq = 0;
             }
 
             .counter {
-                min-width: 8em;
+                /* 8em of RESERVED box, so the rail does not reflow between
+                   "Page 1 / 9" and "Page 10 / 18" — but as a flex BASIS that
+                   may shrink, not as a min-width floor that cannot. A floor
+                   is what overflowed the palette (see .rail above), and
+                   clipping the counter is the cheap loss of the two: it is
+                   aria-hidden decoration whose information is carried
+                   properly by aria-posinset on the rows and repeated for AT
+                   in the aria-describedby line below. A scrollbar in a
+                   retro menu is not cheap — it is the whole of doc 29. */
+                flex: 0 1 8em;
+                min-width: 0;
+                overflow: hidden;
                 text-align: center;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 /* UI_FONT_LINE_HEIGHT: game-font text in screen space must

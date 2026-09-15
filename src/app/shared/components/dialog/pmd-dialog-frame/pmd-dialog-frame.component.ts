@@ -250,6 +250,18 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
                would make both assertions pass for the wrong reason. */
             :host(.scroll-none) .frame-body {
                 overflow-y: hidden;
+                /* …and NOT sideways either. This is the one mode where the
+                   base rule's overflow-x: auto is wrong: doc 29 §2.2 makes
+                   the absence of a scrollbar structural rather than cosmetic
+                   ("the list is overflow: hidden and so is the frame body, and
+                   no bar can appear at any zoom"), so a cursor-list dialog
+                   that grows a horizontal bar has broken the contract it
+                   declared. What the escape hatch auto is FOR — a data table
+                   with an irreducible width — belongs to scroll="body",
+                   which keeps it. Playtest 2026-09-15: the home editor's rail
+                   was 74px wider than its pane and the body duly grew a bar
+                   under "Page 1 / 1". */
+                overflow-x: hidden;
             }
         `,
     ],

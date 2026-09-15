@@ -1474,7 +1474,7 @@
                 "no-swatch-outdoors": "The sky does not take wallpaper.",
                 "palette-empty": "No furniture yet. Kecleon's cousin keeps a counter in the square.",
                 "swatches-empty": "No swatches yet. Clear a dungeon and the wares counter will sell you its walls.",
-                "art-pending-short": "ART",
+                "art-pending": "sin ilustración",
                 "row-label": "{{item}}, {{layer}}, {{count}} owned",
                 "swatch-label": "{{item}}, {{section}}",
                 "tab": {
