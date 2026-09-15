@@ -72,6 +72,10 @@ import {
 import { AMBIENT_DEPTH, HUB_AMBIENT_PROPS } from './hub-ambient-props';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import { getEmoteDef } from '../../../shared/config/emote-registry';
+import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
+import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
+import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { ChatService } from '../../services/chat/chat.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
@@ -164,6 +168,7 @@ export class HubWorldScene extends DistrictScene {
     private readonly rescue = inject(RescueService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
+    private readonly portraitLoader = inject(PortraitLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly gallery = inject(AssetGalleryService);
     private readonly guildRegistry = inject(RegistryService);
@@ -218,6 +223,8 @@ export class HubWorldScene extends DistrictScene {
     private lastHubPresenceSync = 0;
     /** Chat bubbles over the leader + hub ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
+    /** Performs the three emote kinds over the same speakers (doc 23 §11). */
+    private emoteStage?: EmoteStage;
 
     /** Guards refreshLeaderSprite against overlapping dialog-close bursts. */
     private leaderRefreshInFlight = false;
@@ -1045,7 +1052,7 @@ export class HubWorldScene extends DistrictScene {
      */
     private installChatBubbles(): void {
         const reducedMotion = prefersReducedMotion();
-        this.chatBubbles = new ChatBubbleManager(this, text =>
+        this.chatBubbles = new ChatBubbleManager(this, (text, iconKey) =>
             createSpeechBubble(this, text, {
                 // The zoom is the whole raster rule (worldTextRaster), and it
                 // is read from the CAMERA, not the descriptor: they are the
@@ -1056,6 +1063,11 @@ export class HubWorldScene extends DistrictScene {
                 textSizeWorldPx: 8,
                 depth: 61,
                 reducedMotion,
+                // Portrait reactions (doc 23 §11.1). A key the scene has not
+                // loaded simply falls back to the text.
+                ...(iconKey
+                    ? { icon: { key: iconKey, sizeWorldPx: BALANCE.emotePortraitWorldPx } }
+                    : {}),
             }),
         );
         const bubbleAnchor = (key: string): { x: number; y: number } | null => {
@@ -1066,14 +1078,56 @@ export class HubWorldScene extends DistrictScene {
             const ghost = this.hubGhosts.get(key);
             return ghost ? { x: ghost.sprite.x, y: ghost.sprite.y - 26 } : null;
         };
-        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text }) => {
+        this.emoteStage = this.buildEmoteStage(bubbleAnchor, reducedMotion);
+        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text, emoteId }) => {
             if (!text || !this.chatBubbles || !this.scene.isActive()) return;
             // Speaker not mirrored in the square (e.g. mid-dungeon) — log only
             if (!bubbleAnchor(speakerId)) return;
-            this.chatBubbles.show(speakerId, text);
+            const def = emoteId ? getEmoteDef(emoteId) : undefined;
+            // An emote is PERFORMED (doc 23 §11.3); everything else bubbles.
+            if (def) this.emoteStage?.perform(speakerId, def, text);
+            else this.chatBubbles.show(speakerId, text);
             this.chatBubbles.updatePositions(bubbleAnchor);
         });
         this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
+    }
+
+    /**
+     * The square's emote stage (doc 23 §11.3). Four facts are all this scene
+     * has to supply — everything else is written once in
+     * `createSceneEmoteStage`.
+     *
+     * The local player and a ghost are resolved separately because only one
+     * of them is ours: a peer's emote plays on THEIR ghost and can never
+     * reach our sprite, which is MP-1 and §11.5's 2.2.2 at the same time.
+     */
+    private buildEmoteStage(
+        anchor: (key: string) => { x: number; y: number } | null,
+        reducedMotion: boolean,
+    ): EmoteStage | undefined {
+        if (!this.chatBubbles) return undefined;
+        return createSceneEmoteStage({
+            scene: this,
+            bubbles: this.chatBubbles,
+            portraits: this.portraitLoader,
+            particles: this.particleLoader,
+            reducedMotion,
+            speaker: key => {
+                // 'self' is the local walker; anything else is a ghost. A
+                // peer's emote can only ever reach THEIR ghost, which is
+                // MP-1 and §11.5's 2.2.2 in the same line of code.
+                const driver =
+                    key === 'self' ? this.player?.driver : this.hubGhosts.get(key)?.driver;
+                return {
+                    driver: driver ?? null,
+                    head: anchor(key),
+                    spriteId: driver?.spriteId ?? null,
+                    // The MANIFEST, not what has loaded — see the accessor's
+                    // own comment in pmd-animation-driver.ts.
+                    hasAnimation: name => driver?.hasAnimationInManifest(name) ?? false,
+                };
+            },
+        });
     }
 
     // ─── presence and ghosts (doc 10 §2) ───
@@ -2232,6 +2286,9 @@ export class HubWorldScene extends DistrictScene {
         // Bubbles must never leak across scene visits (doc 23 §2)
         this.chatBubbles?.destroyAll();
         this.chatBubbles = undefined;
+        // Holds the bubble manager and resolves speakers against the ghost
+        // map this teardown empties — it must not outlive either.
+        this.emoteStage = undefined;
         this.session.onRunStart = undefined;
         this.session.onEmote = undefined;
         this.hubMenu.canOpen = undefined;

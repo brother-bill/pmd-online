@@ -70,6 +70,21 @@ export interface SpeechBubbleOptions {
     reducedMotion?: boolean;
     /** Nine-patch frame, when one has been loaded (see `SpeechBubbleFrame`). */
     frame?: SpeechBubbleFrame;
+    /**
+     * Draw an IMAGE in the frame instead of text — a portrait reaction
+     * (doc 23 §11.1).
+     *
+     * The caller has already loaded the texture. If it is not in the scene
+     * the bubble silently falls back to the text it was handed, which for
+     * an emote is its name — so a portrait that 404s is a named bubble
+     * rather than an empty frame.
+     *
+     * `sizeWorldPx` is a whole world pixel by the same argument as every
+     * other length in this file, and the image is placed at an integer
+     * scale of its source: SpriteCollab portraits are 40×40, so at 40 world
+     * px it is 1:1 and never resampled.
+     */
+    icon?: { key: string; sizeWorldPx: number };
 }
 
 /**
@@ -126,18 +141,29 @@ export function createSpeechBubble(
     options: SpeechBubbleOptions,
 ): SpeechBubble {
     const raster = worldTextRaster(options.zoom, options.textSizeWorldPx);
-    const label = addWorldText(scene, options.zoom, 0, 0, text, raster.sizeWorldPx, {
-        color: '#1d1f3e',
-        // Dark text on a light fill needs no outline, and a 3px stroke on the
-        // 16px grid is 3 texels of halo the bubble reads as fuzz.
-        strokeThickness: 0,
-        wordWrap: { width: (options.maxWidthPx ?? 110) / raster.scale },
-        align: 'center',
-    }).setOrigin(0.5, 1);
+    // A loaded icon REPLACES the text; an unloaded one falls back to it, so
+    // a portrait that never arrived is a named bubble, not an empty frame.
+    const icon =
+        options.icon && scene.textures?.exists(options.icon.key)
+            ? scene.add.image(0, 0, options.icon.key).setOrigin(0.5, 1)
+            : null;
+    const label = icon
+        ? null
+        : addWorldText(scene, options.zoom, 0, 0, text, raster.sizeWorldPx, {
+              color: '#1d1f3e',
+              // Dark text on a light fill needs no outline, and a 3px stroke
+              // on the 16px grid is 3 texels of halo the bubble reads as fuzz.
+              strokeThickness: 0,
+              wordWrap: { width: (options.maxWidthPx ?? 110) / raster.scale },
+              align: 'center',
+          }).setOrigin(0.5, 1);
 
     // Whole world pixels, so every edge of the frame lands on the grid
-    const boxW = evenCeil(label.width * raster.scale + PADDING_X * 2);
-    const boxH = Math.ceil(label.height * raster.scale + PADDING_Y * 2);
+    const contentW = icon ? options.icon!.sizeWorldPx : label!.width * raster.scale;
+    const contentH = icon ? options.icon!.sizeWorldPx : label!.height * raster.scale;
+    if (icon) icon.setDisplaySize(options.icon!.sizeWorldPx, options.icon!.sizeWorldPx);
+    const boxW = evenCeil(contentW + PADDING_X * 2);
+    const boxH = Math.ceil(contentH + PADDING_Y * 2);
     const boxTop = -TAIL_HEIGHT - boxH;
 
     // Origin (0,0) of the container = the tail tip; the box floats above it
@@ -165,12 +191,13 @@ export function createSpeechBubble(
     graphics.lineBetween(-TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
     graphics.lineBetween(TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
 
-    label.setPosition(0, -TAIL_HEIGHT - PADDING_Y);
+    const content = (icon ?? label)!;
+    content.setPosition(0, -TAIL_HEIGHT - PADDING_Y);
 
     const container = scene.add.container(
         0,
         0,
-        frameObject ? [frameObject, graphics, label] : [graphics, label],
+        frameObject ? [frameObject, graphics, content] : [graphics, content],
     );
     container.setDepth(options.depth ?? 61);
 

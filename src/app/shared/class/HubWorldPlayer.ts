@@ -128,6 +128,17 @@ export class HubWorldPlayer {
     }
 
     /** Facing for presence broadcasts — ghosts mirror the real rotation. */
+    /**
+     * The animation driver, for the emote stage (doc 23 §11.3).
+     *
+     * Exposed read-only and nothing more: an emote plays an animation and
+     * returns to idle, and widening this to the manager would put the
+     * walker's load state in reach of a cosmetic.
+     */
+    public get driver(): PMDAnimationDriver | undefined {
+        return this.animationDriver;
+    }
+
     public get direction(): Direction8 {
         return this.currentDirection;
     }

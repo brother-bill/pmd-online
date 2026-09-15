@@ -26,6 +26,15 @@ export interface IDungeonAnimationDriver {
     /** Check if a specific animation exists and is playable for the current sprite. */
     hasAnimation?(animName: string, direction: Direction8): boolean;
     /**
+     * Does the sprite's MANIFEST list this animation? (doc 23 §11.1's
+     * degrade rule.) Optional because a test double is three lines and does
+     * not need it; `EmoteStage` reads it as "no" when absent, which
+     * degrades to the glyph bubble rather than guessing.
+     */
+    hasAnimationInManifest?(animName: string): boolean;
+    /** The 4-digit sprite id, for the portrait reaction's fetch. */
+    readonly spriteId?: string;
+    /**
      * Resolve the best animation name for a move based on animationType and move name.
      * Returns the animation name to play, falling back to 'Attack' if the preferred anim is missing.
      */
@@ -75,6 +84,24 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private readonly upgradesRequested = new Set<string>();
 
     constructor(private readonly scene: Scene, private readonly manager: PokemonSpriteManager) {}
+
+    /**
+     * Does this sprite's MANIFEST list the animation? (doc 23 §11.1)
+     *
+     * Deliberately the manifest and not `hasAnimationLoaded`: a narrowed
+     * sprite load is repaired on demand by `resolveLoadedAnim` below, so an
+     * emote that degraded on "not queued yet" would permanently downgrade a
+     * species that really does have the animation — the first Dance of a
+     * session would be a spin and every later one a dance.
+     */
+    hasAnimationInManifest(animName: string): boolean {
+        return this.manager.hasAnimationInManifest(animName);
+    }
+
+    /** The 4-digit sprite id this driver animates — for the portrait fetch. */
+    get spriteId(): string {
+        return this.manager.getPokemonId();
+    }
 
     initSprites(x: number, y: number) {
         this.shadow = this.scene.add.sprite(x, y, '').setDepth(9);
