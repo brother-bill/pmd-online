@@ -10,7 +10,7 @@
  "tileheight": 8,
  "infinite": false,
  "nextlayerid": 7,
- "nextobjectid": 268,
+ "nextobjectid": 276,
  "tilesets": [],
  "properties": [
   {
@@ -1966,6 +1966,78 @@
        "value": 0
       }
      ]
+    },
+    {
+     "id": 268,
+     "name": "spawn-south",
+     "x": 160,
+     "y": 672,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 269,
+     "name": "dojo",
+     "x": 404,
+     "y": 380,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 270,
+     "name": "quiz",
+     "x": 352,
+     "y": 220,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 271,
+     "name": "yard",
+     "x": 496,
+     "y": 256,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 272,
+     "name": "yard-chess",
+     "x": 592,
+     "y": 256,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 273,
+     "name": "yard-gummi",
+     "x": 592,
+     "y": 336,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 274,
+     "name": "yard-memory",
+     "x": 488,
+     "y": 328,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 275,
+     "name": "rps",
+     "x": 224,
+     "y": 280,
+     "point": true,
+     "rotation": 0,
+     "visible": true
     }
    ],
    "visible": true,

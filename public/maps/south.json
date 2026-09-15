@@ -544,30 +544,20 @@
     {
      "id": 1,
      "name": "north_exit",
-     "x": 0,
+     "x": 224,
      "y": 0,
-     "width": 456,
-     "height": 4,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 2,
-     "name": "first_north_exit",
-     "x": 0,
-     "y": 0,
-     "width": 456,
-     "height": 4,
+     "width": 56,
+     "height": 16,
      "rotation": 0,
      "visible": true
     },
     {
      "id": 3,
      "name": "east_exit",
-     "x": 500,
-     "y": 0,
-     "width": 4,
-     "height": 576,
+     "x": 496,
+     "y": 248,
+     "width": 8,
+     "height": 32,
      "rotation": 0,
      "visible": true
     },
@@ -575,9 +565,9 @@
      "id": 4,
      "name": "west_exit",
      "x": 0,
-     "y": 0,
-     "width": 4,
-     "height": 576,
+     "y": 248,
+     "width": 8,
+     "height": 32,
      "rotation": 0,
      "visible": true
     }
