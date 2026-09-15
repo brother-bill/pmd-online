@@ -241,7 +241,14 @@ describe('item registry — data invariants', () => {
         // flag; the ribbon is a keepsake; furniture and swatches (doc 22 §5)
         // act through the home placement editor, not through eating.
         // Everything else must do something.
-        const allowed = new Set(['luminous_ribbon']);
+        //
+        // The Watering Can (doc 31 §2.1, D4) is the third allowlisted row and
+        // the only TOOL in the game: what it does is unlock the `water` verb
+        // on the plot, which is behaviour at the VERB (`plot.scene.ts` refuses
+        // the interaction without it) and not an effect anything eats. Giving
+        // it an `ItemEffect` kind of its own would mean an effect handler that
+        // can never fire from the bag, which is a worse lie than this entry.
+        const allowed = new Set(['luminous_ribbon', 'watering_can']);
         for (const item of ALL_ITEMS) {
             if (item.effect.kind === 'none') {
                 const ok =

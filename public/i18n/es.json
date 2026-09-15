@@ -299,7 +299,8 @@
                 "close": "Close",
                 "tab": {
                     "charter": "Charter",
-                    "town": "Town"
+                    "town": "Town",
+                    "garden": "Jardín"
                 },
                 "state": {
                     "remembered": "Remembered",
@@ -1409,7 +1410,13 @@
                 "tile_wonder": "Losa maravilla",
                 "statue_guild": "Estatua del gremio",
                 "statue_dungeon": "Estatua de la mazmorra",
-                "statue_friend": "Estatua de la amistad"
+                "statue_friend": "Estatua de la amistad",
+                "weeds": "Malas hierbas",
+                "flowers_daisy_wild": "Margarita silvestre",
+                "flowers_tulip_wild": "Tulipán silvestre",
+                "flowers_pansy_wild": "Pensamiento silvestre",
+                "flowers_hibiscus_wild": "Hibisco silvestre",
+                "flowers_lily_wild": "Lirio silvestre"
             },
             "editor": {
                 "title": "Home Editor",
@@ -1606,6 +1613,53 @@
                 },
                 "slept": "You sleep the night through. Morning comes to the west road, and the day is yours again.",
                 "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
+            },
+            "garden": {
+                "species": {
+                    "daisy": "Margarita",
+                    "tulip": "Tulipán",
+                    "pansy": "Pensamiento",
+                    "hibiscus": "Hibisco",
+                    "lily": "Lirio"
+                },
+                "colour": {
+                    "white": "Blanco",
+                    "yellow": "Amarillo",
+                    "red": "Rojo",
+                    "orange": "Naranja",
+                    "gold": "Dorado",
+                    "purple": "Morado",
+                    "blue": "Azul",
+                    "black": "Negro"
+                },
+                "stage": {
+                    "seed": "Semilla",
+                    "sprout": "Brote",
+                    "bud": "Capullo",
+                    "bloom": "En flor",
+                    "wilted": "Marchitándose"
+                },
+                "ledger": {
+                    "hint": "Todas las flores que puede dar la parcela. Un color se anota la primera vez que se abre en tu jardín, y la primera vez que lo hace uno raro, el Patio de Juegos te debe entradas.",
+                    "found": "Cultivada",
+                    "unfound": "Todavía no",
+                    "hybrid": "Rara",
+                    "complete": "Colección completa"
+                },
+                "water": {
+                    "no-can": "Ahuecas las manos, lo piensas mejor y te detienes. Esto necesita una regadera: la prima de Kecleon guarda una en el estante de las semillas.",
+                    "already": "Esta ya ha bebido hoy. La tierra sigue oscura; déjala hasta mañana."
+                },
+                "roll": {
+                    "rain": "Llovió durante la noche. Todos los macizos de la parcela bebieron sin ti.",
+                    "grew": "Los macizos regados han crecido un poco durante la noche.",
+                    "bloomed": "Algo se abrió durante la noche. Hay un color nuevo en el jardín.",
+                    "seeded": "Hay una semilla en la tierra que nadie plantó. Dos flores estaban lo bastante cerca, y la mañana hizo el resto.",
+                    "wilted": "Una flor se ha puesto gris por los bordes. Tres días sin agua hacen eso; uno más y se pierde.",
+                    "died": "Donde había una flor hay un manchón de malas hierbas. Pasó demasiado tiempo seca.",
+                    "hybrid": "Una flor rara, y la primera de su clase aquí. La voz corre: te esperan entradas en el Patio de Juegos.",
+                    "set-complete": "Ese es cada color de una misma flor, todos cultivados aquí. La prima de Kecleon ya tendrá la variedad silvestre en el estante."
+                }
             }
         },
         "fishing": {

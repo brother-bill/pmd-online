@@ -13,6 +13,7 @@ import type {
 } from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
+import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import type { PmdStoryRecord } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
@@ -303,15 +304,22 @@ export interface PmdTownRecords {
 }
 
 /**
- * What the home records that is NOT its layout (doc 31 §2.3, D2).
+ * What the home records that is NOT its layout (doc 31 §2.3, D2 / §2.1, D4).
  *
- * One field today. `sleptDay` is the LOCAL day key (doc 24's per-player
- * pacing rule, `localDayKey`) the player last slept through in their own
- * bed — the only in-home day advance there is, and what D4's garden tick
- * reads to decide a night has passed for this player.
+ * `sleptDay` is the LOCAL day key (doc 24's per-player pacing rule,
+ * `localDayKey`) the player last slept through in their own bed — the only
+ * in-home day advance there is, and what the garden tick reads to decide a
+ * night has passed for this player.
+ *
+ * `garden` is D4's sub-object: the day pointer, the plot's breeding seed and
+ * the Garden Ledger. It lives INSIDE this free-form object rather than as a
+ * new top-level town-records field, which is exactly what `home` was made
+ * free-form for (see the schema's own comment) — so the whole garden ships
+ * with no RxDB version bump.
  */
 export interface PmdHomeRecord {
     sleptDay?: string;
+    garden?: PmdGardenRecord;
 }
 
 /**

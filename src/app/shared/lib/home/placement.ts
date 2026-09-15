@@ -13,6 +13,27 @@ import type { SwatchRef } from '../../config/swatch-registry';
  * drawn in red.
  */
 
+/**
+ * Per-instance state, as the SAVE stores it (doc 31 §2.1, D4).
+ *
+ * The mirror of `HomePlacementSchema.state` in pmd-contracts, field for field
+ * and just as loosely typed: every field optional, every field a plain
+ * string. That looseness is the point — this is the shape a save, a peer or
+ * a later build may hand us, not the shape a flower actually has.
+ *
+ * `FlowerState` in `garden.ts` is the VALIDATED form, and `asFlower` is the
+ * only thing that produces one. The two are declared apart so that every
+ * module which touches placements (the rules, the editor, the snapshot, the
+ * renderer) can name the stored shape without importing the garden, and so
+ * that a second kind of stateful piece later widens this and nothing else.
+ */
+export interface PlacedItemState {
+    genes?: string;
+    stage?: string;
+    wateredDay?: string;
+    birthDay?: string;
+}
+
 /** One placed piece, exactly as `pmdHome` stores it (doc 22 §4). */
 export interface PlacedItem {
     /** `${furnitureId}-${counter}` — a counter, never Date.now() (doc 22 §4). */
@@ -23,6 +44,21 @@ export interface PlacedItem {
     y: number;
     rot: 0 | 1 | 2 | 3;
     layer: FurnitureLayer;
+    /**
+     * Per-instance state (doc 31 §2.1, D4) — what this ONE copy of a piece
+     * remembers, as opposed to what the registry says the piece IS.
+     *
+     * Today exactly one kind of piece has any: a flower, which carries its
+     * genotype, its growth stage and the day keys it was born and last watered
+     * on. See `PlacedItemState` above for why the stored shape is spelled
+     * loosely and where the validated one lives.
+     *
+     * Nothing in `validatePlacement` reads it. Where a piece may GO is a fact
+     * about the piece and the room; how far along it has grown is not, and a
+     * placement rule that consulted state would make the editor's refusals
+     * depend on the calendar.
+     */
+    state?: PlacedItemState;
 }
 
 /** A room in the house, or the yard when `id` is EXTERIOR_ID. */

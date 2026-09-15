@@ -22,6 +22,8 @@ import {
     type CoinFlipOutcomeRecord,
     type PmdDailyRecord,
 } from '../../../shared/lib/economy/daily-records';
+import { emptyGardenRecord } from '../../../shared/lib/home/garden';
+import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DOJO_BELTS } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
@@ -241,6 +243,47 @@ export class TownRecordsService {
             return {
                 patch: { home: { ...(current.home ?? {}), sleptDay } },
                 result: { sleptDay, advanced: true },
+            };
+        });
+    }
+
+    // ─── the garden (doc 31 §2.1, D4) ───
+
+    /**
+     * The Garden Ledger and the garden's day pointer, defaulted for a save
+     * that has never planted anything. Read-only: opening the Team Log or the
+     * Wares counter writes no document.
+     */
+    async garden(): Promise<PmdGardenRecord> {
+        const records = await this.save.getTownRecords();
+        return { ...emptyGardenRecord(), ...(records.home?.garden ?? {}) };
+    }
+
+    /**
+     * Read-modify-write the garden inside ONE serialised mutation, with a
+     * pure updater from `shared/lib/home/garden.ts` — the shape `mutateFishing`
+     * set, and for the same reason: the read that decides what bloomed and the
+     * write that records it must not be split by a dojo win or a sleep stamp.
+     *
+     * An updater that hands back the record it was given declines the write,
+     * which is what `recordBlooms` already does when nothing is new. That is
+     * the whole idempotence guard on the hybrid ticket payout — a re-run roll
+     * finds every entry already there and pays nothing.
+     *
+     * The patch merges into `home` rather than replacing it, so a garden write
+     * cannot drop `sleptDay` (they are siblings in one free-form object, which
+     * is precisely the clobber `mutateTownRecords` exists to prevent between
+     * FACILITIES and has to be prevented by hand within one).
+     */
+    async mutateGarden<T>(
+        update: (rec: PmdGardenRecord) => { rec: PmdGardenRecord; result: T },
+    ): Promise<T> {
+        return this.save.mutateTownRecords(current => {
+            const before = { ...emptyGardenRecord(), ...(current.home?.garden ?? {}) };
+            const { rec, result } = update(before);
+            return {
+                patch: rec === before ? {} : { home: { ...(current.home ?? {}), garden: rec } },
+                result,
             };
         });
     }

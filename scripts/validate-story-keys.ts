@@ -29,6 +29,18 @@ const RESIDENT_MOODS = ['settled', 'restless', 'fond'];
 const RESIDENT_LINE_COUNT = 2;
 /** doc 22 §4 / home-snapshot.ts HOME_VISIBILITIES — the visit dialog's chips. */
 const HOME_VISIBILITIES = ['private', 'friends', 'public'];
+/**
+ * doc 31 §2.1 / flower-genetics.ts — the garden's three closed unions. Kept
+ * in step with them by hand for the reason at the top of this file: importing
+ * the app's config here would drag its extensionless relative imports into a
+ * node script that cannot resolve them. `flower-genetics.spec.ts` is the
+ * other half of the guard, and holds each table to exactly this list.
+ */
+const FLOWER_SPECIES = ['daisy', 'tulip', 'pansy', 'hibiscus', 'lily'];
+const FLOWER_COLOURS = [
+    'white', 'yellow', 'red', 'orange', 'gold', 'purple', 'blue', 'black',
+];
+const FLOWER_STAGES = ['seed', 'sprout', 'bud', 'bloom', 'wilted'];
 /** doc 30 §1.5 / ally-tactics.ts ALLY_TACTICS — the ground menu's order list. */
 const ALLY_TACTICS = [
     'together', 'go-after-foes', 'avoid-front', 'get-away',
@@ -218,6 +230,19 @@ const VARIANTS = [
     ...['cursor', 'palette', 'swatches'].map(t => `story.home.editor.tab.${t}`),
     ...['wall', 'floor'].map(s => `story.home.editor.section.${s}`),
     ...['main', 'ext', 'yard'].map(r => `story.home.room.${r}`),
+    // The garden (doc 31 §2.1, D4). Species, colours and stages are all
+    // built from their unions (`flowerSpeciesKey` and friends), so the
+    // scanner sees none of them — and the Ledger page would happily render
+    // `story.home.garden.colour.blue` as its own key to a player. Listed by
+    // hand for the same reason the furniture ids are: a sixth species or a
+    // ninth colour cannot ship without a name in three languages.
+    ...FLOWER_SPECIES.map(s => `story.home.garden.species.${s}`),
+    ...FLOWER_COLOURS.map(c => `story.home.garden.colour.${c}`),
+    ...FLOWER_STAGES.map(s => `story.home.garden.stage.${s}`),
+    // The Wild variants are `animatedProp()` rows, which the furniture
+    // scanner deliberately does not match (it reads `prop(`/`placeholder(`),
+    // so their display names are enumerated here instead.
+    ...FLOWER_SPECIES.map(s => `story.home.furniture.flowers_${s}_wild`),
     ...PLACEMENT_REASONS.map(r => `story.home.editor.blocked.${r}`),
     ...RESIDENT_REFUSALS.map(r => `story.home.residents.refused.${r}`),
     ...DEED_REFUSALS.map(r => `story.home.deed.refused.${r}`),

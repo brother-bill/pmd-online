@@ -1,0 +1,923 @@
+import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../config/balance.config';
+import {
+    FLOWER_COLOUR_TINT,
+    FLOWER_SPECIES_DEFS,
+    FLOWER_SPECIES_ROW,
+    FLOWER_STAGE_DRAW,
+    FLOWER_STAGE_LADDER,
+    FLOWER_ROW_SEED_GENES,
+    WEEDS_FURNITURE_ID,
+    flowerColour,
+    flowerSpeciesOf,
+    isHybridColour,
+    wildRowFor,
+} from '../../config/flower-genetics';
+import type {
+    FlowerColour,
+    FlowerSpecies,
+    FlowerStage,
+} from '../../config/flower-genetics';
+import { getFurnitureDef } from '../../config/furniture-registry';
+import { chebyshev } from '../dungeon/grid-util';
+import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap } from './placement';
+import type { Cell, PlacedItem, RoomLayout } from './placement';
+
+/**
+ * The garden: genes, stages, watering and the day roll (design doc 31 §2.1,
+ * ticket D4) — a PURE module, in the shape `fishing-records.ts` set.
+ *
+ * Everything a flower DOES is decided here: nothing in this file reads a
+ * clock, a database, a scene or the network. The caller passes the day key it
+ * resolved and the layout it holds, and gets back a new layout plus a
+ * description of what happened, which is what makes a four-day wilt timeline
+ * and a 10,000-draw Punnett check unit tests rather than a playtest.
+ *
+ * ## Three rules that are load-bearing, and why
+ *
+ * **1. The RNG is the plot's, never `gameplayRng`.** Doc 31 §2.1 says so
+ * outright, and the reason is that the day roll is REPLAYABLE: it happens
+ * when you walk onto the plot, so a player who closes the tab and comes back
+ * runs it again on the same day boundary. A global stream would hand them a
+ * different garden every reload, which is a reroll button. Every draw here
+ * comes from `mulberry32(hash(plotSeed : dayKey : …))`, so the same boundary
+ * on the same plot always produces the same seedlings — and the stream is
+ * private, so nothing about a garden can shift a dungeon's sequence.
+ *
+ * **2. The day key is the player's LOCAL one (doc 24 / `day-key.ts`).** Pacing
+ * is per-player. But the garden's pointer is not simply "today": sleeping in a
+ * bed is the one in-home day advance (doc 31 §2.3, D2), so the pointer can be
+ * AHEAD of the calendar. `gardenDayKey` is the one answer to "what day is it
+ * in the garden", and watering stamps that, not `localDayKey`. Get this wrong
+ * and a nap waters yesterday.
+ *
+ * **3. A wilt is recoverable; only the day after it is not.** Doc 31 §2.1:
+ * three dry days wilts, "one more day dies to a `Weeds` prop". So watering a
+ * wilted flower on its wilt day brings it back — which matters because the
+ * ten beds are also ORNAMENTS somebody bought to decorate a yard, and a
+ * decoration that silently turns into weeds while you are in a dungeon is a
+ * punishment nobody agreed to. The one-day grace is the whole difference.
+ */
+
+// ─── state on a placement ───
+
+/**
+ * What a flower placement carries (doc 31 §2.1's `state: {genes, stage,
+ * wateredDay, birthDay}`).
+ *
+ * Small and flat on purpose: it rides `HomePlacementSchema` to the server, it
+ * rides the party snapshot to a visitor, and it is re-clamped by
+ * `sanitizePlaced` on the way in. Nothing here is a roster id, an item or a
+ * number anything spends — MP-1 (doc 22 §6) holds because there is nothing in
+ * the shape worth forging.
+ */
+export interface FlowerState {
+    /** Three digits, `rYW` — see `flower-genetics.ts` for the encoding. */
+    genes: string;
+    stage: FlowerStage;
+    /** Garden day key this flower was last watered (or rained on). */
+    wateredDay?: string;
+    /** Garden day key it was planted or bred. */
+    birthDay?: string;
+}
+
+/** A placement that is a flower, with its state resolved. */
+export interface Flower {
+    item: PlacedItem;
+    species: FlowerSpecies;
+    state: FlowerState;
+    colour: FlowerColour;
+}
+
+/**
+ * The state a NEWLY placed piece starts with, or undefined for anything that
+ * is not a flower.
+ *
+ * A bought bed starts in BLOOM: it is sold as a bed of flowers, not as a
+ * packet of seeds, and a player who buys one to decorate with should see the
+ * thing they bought. Only a bred child starts as a `seed` — which is also the
+ * only way the four-stage ladder is ever climbed, and the reason the ladder
+ * exists (doc 31 §2.1: the stages are what watering is FOR).
+ */
+export function initialFlowerState(
+    furnitureId: string,
+    dayKey: string,
+): FlowerState | undefined {
+    const species = flowerSpeciesOf(furnitureId);
+    if (!species) return undefined;
+    return {
+        genes: FLOWER_ROW_SEED_GENES[furnitureId] ?? '111',
+        stage: 'bloom',
+        birthDay: dayKey,
+        // Bought bloomed and watered on the day it was planted: the shop's
+        // flowers arrive healthy, and the first dry day is tomorrow.
+        wateredDay: dayKey,
+    };
+}
+
+/** The flower a placement is, or undefined. Unknown rows are not flowers. */
+export function asFlower(item: PlacedItem): Flower | undefined {
+    const species = flowerSpeciesOf(item.furnitureId);
+    if (!species) return undefined;
+    const state = sanitizeFlowerState(item.state, item.furnitureId);
+    if (!state) return undefined;
+    return { item, species, state, colour: flowerColour(species, state.genes) };
+}
+
+/** Every flower in a room, in `placed` order (which is stable across saves). */
+export function flowersIn(room: RoomLayout): Flower[] {
+    const out: Flower[] = [];
+    for (const item of room.placed) {
+        const flower = asFlower(item);
+        if (flower) out.push(flower);
+    }
+    return out;
+}
+
+const STAGES = new Set<string>([...FLOWER_STAGE_LADDER, 'wilted']);
+
+/**
+ * Clamp anything at all into a `FlowerState`, or null.
+ *
+ * The gate `sanitizePlaced` calls (doc 31 §2.1: "clamped, never trusted from
+ * a peer"), and the same one the editor's hydrate uses on our own save —
+ * because a save written by a later build is exactly as unknown as a peer's
+ * message. Genes are held to three ASCII digits 0–2 so a genotype can only
+ * ever index a table row that exists; a stage outside the union falls back to
+ * `seed` (the harmless end of the ladder, never `bloom`, which would hand a
+ * sender a free ledger entry); day keys are length-bounded strings and are
+ * never parsed here.
+ *
+ * A row whose furniture is not a flower loses its state entirely: state is a
+ * fact about a flower, and a sofa carrying one is a payload, not a sofa.
+ */
+export function sanitizeFlowerState(
+    value: unknown,
+    furnitureId: string,
+): FlowerState | null {
+    if (!flowerSpeciesOf(furnitureId)) return null;
+    if (typeof value !== 'object' || value === null) return null;
+    const raw = value as Record<string, unknown>;
+
+    const genes = typeof raw['genes'] === 'string' ? raw['genes'] : '';
+    if (!/^[0-2]{3}$/.test(genes)) return null;
+
+    const stageRaw = raw['stage'];
+    const stage = (typeof stageRaw === 'string' && STAGES.has(stageRaw)
+        ? stageRaw
+        : 'seed') as FlowerStage;
+
+    const out: FlowerState = { genes, stage };
+    const watered = dayKeyOrUndefined(raw['wateredDay']);
+    if (watered) out.wateredDay = watered;
+    const birth = dayKeyOrUndefined(raw['birthDay']);
+    if (birth) out.birthDay = birth;
+    return out;
+}
+
+/**
+ * A stored day key, or undefined.
+ *
+ * Shape-checked rather than length-truncated: every consumer either compares
+ * it for equality or subtracts two of them, and a half-truncated `'2026-09-1'`
+ * would quietly become a date 8 days off instead of being ignored.
+ */
+function dayKeyOrUndefined(value: unknown): string | undefined {
+    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+}
+
+// ─── how a flower draws ───
+
+/**
+ * Everything the renderer needs to draw one flower, and nothing about Phaser.
+ *
+ * Pure and here rather than in `placed-props.ts` for the reason `furniture-
+ * draw.ts` exists at all (doc 31 §2.3, D2): the failure mode is a picture —
+ * a seed drawn at full size, a wilted bloom drawn healthy, a glint that never
+ * goes out — and a picture produces no error, no log line and no signal
+ * except a human looking at the screen. A spec can hold this.
+ */
+export interface FlowerLook {
+    stage: FlowerStage;
+    colour: FlowerColour;
+    /** Tint to lay over the strip, desaturation already applied. */
+    tint: number;
+    /** Multiplier on the drawn size — a seed is small. */
+    scale: number;
+    alpha: number;
+    /** Hold the sway on frame 0 (a seed does not sway; a wilt cannot). */
+    still: boolean;
+    /**
+     * Doc 31 §2.1: "a watered flower carries `Aqua_Ring` frame 0 as a glint
+     * until the day rolls". Only on a BLOOM: the point of the glint is to say
+     * "this one is done and drinking", and a watered seed says it by growing
+     * tomorrow.
+     */
+    glint: boolean;
+}
+
+/** Mix a colour toward grey — what "desaturated tint" means in one number. */
+function desaturated(tint: number, amount: number): number {
+    const grey = 0x8a8a8a;
+    const mix = (shift: number): number => {
+        const a = (tint >> shift) & 0xff;
+        const b = (grey >> shift) & 0xff;
+        return Math.round(a + (b - a) * amount) << shift;
+    };
+    return mix(16) | mix(8) | mix(0);
+}
+
+/**
+ * How this placement draws today, or null when it is not a flower.
+ *
+ * `gardenDay` is the garden's own day pointer, not the calendar's — a glint
+ * that stayed lit after a nap would be telling the player a flower is watered
+ * for a day that has already been rolled through.
+ */
+export function flowerLook(item: PlacedItem, gardenDay?: string): FlowerLook | null {
+    const flower = asFlower(item);
+    if (!flower) return null;
+    const draw = FLOWER_STAGE_DRAW[flower.state.stage];
+    const base = FLOWER_COLOUR_TINT[flower.colour];
+    return {
+        stage: flower.state.stage,
+        colour: flower.colour,
+        tint: draw.desaturate ? desaturated(base, 0.65) : base,
+        scale: draw.scale,
+        alpha: draw.alpha,
+        still: draw.still,
+        glint:
+            flower.state.stage === 'bloom' &&
+            !!gardenDay &&
+            flower.state.wateredDay === gardenDay,
+    };
+}
+
+// ─── day-key arithmetic ───
+
+/**
+ * Calendar-day arithmetic on a `YYYY-MM-DD` key.
+ *
+ * Parsed as UTC MIDNIGHT even though these are LOCAL day keys, which looks
+ * wrong for exactly one second: the key has already had the local offset
+ * applied when it was minted (`localDayKey`), so it is a plain calendar date
+ * by the time it reaches this file. Re-applying a local offset here would
+ * apply it twice, and parsing `'2026-09-15'` through `new Date(string)`
+ * without the `T00:00:00Z` is engine-dependent. UTC is how you do date
+ * arithmetic on a date that is no longer a time.
+ */
+function dayKeyToUtc(key: string): number | null {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+    const time = Date.parse(`${key}T00:00:00.000Z`);
+    return Number.isNaN(time) ? null : time;
+}
+
+const DAY_MS = 86_400_000;
+
+function utcToDayKey(time: number): string {
+    return new Date(time).toISOString().slice(0, 10);
+}
+
+/** `key` plus `days` calendar days. Invalid in, same key out. */
+export function dayKeyAdd(key: string, days: number): string {
+    const time = dayKeyToUtc(key);
+    return time === null ? key : utcToDayKey(time + days * DAY_MS);
+}
+
+/**
+ * Whole days from `from` to `to`; negative when `to` is earlier. Zero when
+ * either key is unparseable, which reads as "no time has passed" — the safe
+ * direction for a timer that kills things.
+ */
+export function daysBetweenKeys(from: string, to: string): number {
+    const a = dayKeyToUtc(from);
+    const b = dayKeyToUtc(to);
+    if (a === null || b === null) return 0;
+    return Math.round((b - a) / DAY_MS);
+}
+
+/** The later of two day keys; an unparseable one never wins. */
+export function laterDayKey(a: string, b: string): string {
+    return daysBetweenKeys(a, b) > 0 ? b : a;
+}
+
+// ─── the records (doc 31 §2.1's Garden Ledger) ───
+
+/**
+ * The garden's row in `pmdTownRecords.home` — the `garden` sub-object D4 was
+ * told to add (and which `database.schema.ts` already anticipated when it
+ * made `home` free-form, so there is no RxDB version bump here).
+ *
+ * `firstBloom` is the Ledger itself: `"<species>:<colour>"` → the garden day
+ * key it first bloomed on, which is the fish record's shape (one entry per
+ * thing, stamped when it happened) and for the same reason — a count would
+ * turn a collection into a grind.
+ */
+export interface PmdGardenRecord {
+    /**
+     * The garden's day pointer: the day the last roll brought it to. Ahead of
+     * the calendar after a nap (see `gardenDayKey`), never behind it.
+     */
+    rolledDay?: string;
+    /**
+     * This plot's breeding seed. Minted once by the service and stored, so
+     * the day roll is reproducible across reloads without being predictable
+     * across players (doc 31 §2.1: "seeded on plot seed + day key").
+     */
+    seed?: number;
+    /** `species:colour` → first-bloom day key. The Ledger. */
+    firstBloom: Record<string, string>;
+    /** Species whose full set is complete — the Wild rows in Wares. */
+    wild: string[];
+}
+
+export function emptyGardenRecord(): PmdGardenRecord {
+    return { firstBloom: {}, wild: [] };
+}
+
+/** The Ledger's key for one species-colour. Spelled once. */
+export function bloomKey(species: FlowerSpecies, colour: FlowerColour): string {
+    return `${species}:${colour}`;
+}
+
+/**
+ * What the garden's day is RIGHT NOW.
+ *
+ * Normally the local calendar day. After a nap the pointer is a day ahead, and
+ * it stays ahead until the calendar catches up — which is the only honest way
+ * to have both "pacing is the local day" (doc 24) and "a bed passes the day"
+ * (doc 31 §2.3) be true at once. Watering stamps THIS, so a flower watered
+ * after sleeping is watered on the day it now is.
+ */
+export function gardenDayKey(rec: PmdGardenRecord, localDay: string): string {
+    return rec.rolledDay ? laterDayKey(localDay, rec.rolledDay) : localDay;
+}
+
+// ─── genetics ───
+
+/** Split `'012'` into its three loci. Malformed reads as `[0,0,0]`. */
+export function parseGenes(genes: string): [number, number, number] {
+    if (!/^[0-2]{3}$/.test(genes)) return [0, 0, 0];
+    return [Number(genes[0]), Number(genes[1]), Number(genes[2])];
+}
+
+export function formatGenes(loci: readonly number[]): string {
+    return loci.map(n => Math.max(0, Math.min(2, Math.trunc(n)))).join('');
+}
+
+/**
+ * One locus, inherited: a parent carrying `dose` dominant alleles out of two
+ * hands on a dominant one with probability `dose / 2`.
+ *
+ * That IS Mendel, in the only form a three-genotype locus has — 0 always
+ * gives recessive, 2 always gives dominant, 1 is the coin flip that makes the
+ * whole system interesting. Exactly one draw is consumed per call, which is
+ * the determinism contract `rng.ts` states for the gameplay stream and which
+ * this private stream keeps for the same reason: a spec that counts draws has
+ * to be able to.
+ */
+function inheritAllele(dose: number, rng: () => number): number {
+    if (dose <= 0) return 0;
+    if (dose >= 2) return 1;
+    return rng() < 0.5 ? 1 : 0;
+}
+
+/**
+ * Cross two genotypes: one allele per locus from each parent, summed back
+ * into a dose. Six draws, always in locus order, so the same seed crosses the
+ * same pair the same way.
+ */
+export function crossGenes(a: string, b: string, rng: () => number): string {
+    const left = parseGenes(a);
+    const right = parseGenes(b);
+    const child: number[] = [];
+    for (let locus = 0; locus < 3; locus++) {
+        child.push(inheritAllele(left[locus], rng) + inheritAllele(right[locus], rng));
+    }
+    return formatGenes(child);
+}
+
+// ─── the day's sky ───
+
+/**
+ * Whether it rained on the plot on a given day (doc 31 §2.1: "rain weather on
+ * the plot counts as watering").
+ *
+ * Doc 31 §2.1 says "the weather system from A3 already knows the day's
+ * weather". It does not: A3 shipped the seven dungeon SKIES as overlay art
+ * (doc 17), and a floor's weather is the dungeon store's — there is no
+ * outdoor day-weather anywhere in the game today. So D4 mints the one fact it
+ * was promised and nothing more: a seeded, per-plot, per-day boolean, on the
+ * same stream as the breeding rolls so a reload cannot re-roll the sky any
+ * more than it can re-roll a seedling. Drawing that sky over the plot is an
+ * overworld-weather feature and is deliberately NOT in this ticket; what is
+ * here is the RULE, and the roll summary says out loud that it rained, so the
+ * player is never left wondering why the garden drank by itself.
+ */
+export function rainedOn(plotSeed: number, dayKey: string): boolean {
+    return mulberry32(hashString(`rain:${plotSeed}:${dayKey}`))() < BALANCE.plotRainChance;
+}
+
+// ─── stages ───
+
+/** The next rung up the ladder; a bloom stays a bloom. */
+export function advanceStage(stage: FlowerStage): FlowerStage {
+    // A wilted flower that gets watered comes back as a BLOOM rather than
+    // climbing from wherever it fell: it never lost its stage, it lost its
+    // looks (doc 31 §2.1 wilts "frame 0, desaturated" — the plant is intact).
+    if (stage === 'wilted') return 'bloom';
+    const index = FLOWER_STAGE_LADDER.indexOf(stage);
+    if (index < 0) return 'seed';
+    return FLOWER_STAGE_LADDER[Math.min(index + 1, FLOWER_STAGE_LADDER.length - 1)];
+}
+
+/**
+ * Dry days as of `today`: how long since this flower last drank.
+ *
+ * Measured from `wateredDay`, falling back to `birthDay` — a bred seed that
+ * has never been watered still ages — and from `today` itself when it has
+ * neither, which reads as "planted just now" and is the only forgiving
+ * direction for a missing field.
+ */
+export function dryDays(state: FlowerState, today: string): number {
+    const since = state.wateredDay ?? state.birthDay;
+    return since ? Math.max(0, daysBetweenKeys(since, today)) : 0;
+}
+
+// ─── the day roll ───
+
+/** One thing that happened at the roll, for the line the scene says. */
+export interface GardenEvent {
+    kind: 'grew' | 'bloomed' | 'wilted' | 'died' | 'seeded';
+    instanceId: string;
+    species: FlowerSpecies;
+    /** The colour a `bloomed` or `seeded` event concerns. */
+    colour?: FlowerColour;
+    stage?: FlowerStage;
+    cell?: Cell;
+}
+
+export interface GardenRollResult {
+    /** The room after the roll. The SAME object when nothing changed. */
+    room: RoomLayout;
+    /** The garden's new day pointer. */
+    dayKey: string;
+    events: GardenEvent[];
+    /** Days on which rain did the watering, in order. */
+    rainDays: string[];
+}
+
+export interface GardenRollOptions {
+    room: RoomLayout;
+    /** Home tier — the slot cap a new seedling must fit inside. */
+    tier: number;
+    /** The plot's stored breeding seed. */
+    plotSeed: number;
+    /** Where the pointer is now (`rec.rolledDay`, or today on a first run). */
+    from: string;
+    /** Where it should end up: today, or tomorrow after a nap. */
+    to: string;
+}
+
+/**
+ * The maximum number of day boundaries one call will simulate.
+ *
+ * A player who comes back after three months must not pay for ninety
+ * pollination passes on a scene transition, and ninety of them would not
+ * produce ninety generations anyway: nobody watered on any of those days, so
+ * every boundary after the first does exactly the same nothing. The cap is
+ * what makes "come back in March" cost the same as "come back on Tuesday" —
+ * the DRYNESS is still measured against the real `to` key, so the garden is
+ * every bit as dead as it should be.
+ */
+const MAX_ROLL_DAYS = 8;
+
+/**
+ * Roll the garden forward from `from` to `to`, one day boundary at a time.
+ *
+ * Each boundary is the doc's own sequence, in this order and no other:
+ *
+ *  1. **Who drank?** A flower watered on the day that is ENDING, or any
+ *     flower at all if it rained that day.
+ *  2. **Growth.** Every one of those climbs one stage (doc 31 §2.1: "one
+ *     stage per watered day, none if unwatered").
+ *  3. **Pollination.** Watered BLOOMS pair up and may drop a seed — resolved
+ *     against the room as it was BEFORE this boundary's growth, so a flower
+ *     that bloomed this morning does not also breed this morning. A bloom is
+ *     a parent from the day AFTER it opens, which is what stops one watered
+ *     seed from cascading into a full bed in four days.
+ *  4. **Thirst.** Dryness is re-measured against the new day: three dry days
+ *     wilts a bloom, four turns it into weeds.
+ *
+ * Returns the same `room` object when nothing at all moved, so a caller can
+ * skip the write (and the sync, and the visitor notify) on the overwhelmingly
+ * common "nothing has changed" path.
+ */
+export function rollGarden(options: GardenRollOptions): GardenRollResult {
+    const { tier, plotSeed } = options;
+    const target = options.to;
+    let placed = options.room.placed;
+    const day = options.from;
+    const events: GardenEvent[] = [];
+    const rainDays: string[] = [];
+
+    const total = daysBetweenKeys(day, target);
+    if (total <= 0) {
+        return { room: options.room, dayKey: laterDayKey(day, target), events, rainDays };
+    }
+    // Skip straight to the last few boundaries when a player has been away:
+    // the ones before them are unwatered days that change nothing but the
+    // dryness, and dryness is measured from the key, not from the loop.
+    const boundaries = Math.min(total, MAX_ROLL_DAYS);
+    let cursor = boundaries === total ? day : dayKeyAdd(target, -boundaries);
+
+    for (let step = 0; step < boundaries; step++) {
+        const ending = cursor;
+        const next = step === boundaries - 1 ? target : dayKeyAdd(cursor, 1);
+        const rain = rainedOn(plotSeed, ending);
+        if (rain) rainDays.push(ending);
+
+        const drank = (state: FlowerState): boolean => rain || state.wateredDay === ending;
+
+        // (3) before (2): the parents are the blooms that were already open.
+        const bred = pollinate({
+            placed,
+            room: options.room,
+            tier,
+            plotSeed,
+            dayKey: next,
+            drank,
+        });
+
+        const grown: PlacedItem[] = [];
+        for (const item of placed) {
+            const flower = asFlower(item);
+            if (!flower) {
+                grown.push(item);
+                continue;
+            }
+            let state = flower.state;
+
+            // (2) growth
+            if (drank(state)) {
+                const stage = advanceStage(state.stage);
+                // Rain waters a flower without anybody stamping it, so the
+                // stamp is written HERE as well: without it the flower would
+                // be three days dry the morning after a storm.
+                state = { ...state, stage, wateredDay: ending };
+                if (stage !== flower.state.stage) {
+                    events.push({
+                        kind: stage === 'bloom' ? 'bloomed' : 'grew',
+                        instanceId: item.instanceId,
+                        species: flower.species,
+                        colour: flower.colour,
+                        stage,
+                    });
+                }
+            }
+
+            // (4) thirst, against the day we are arriving at
+            const dry = dryDays(state, next);
+            if (state.stage === 'wilted' && dry >= BALANCE.flowerDeathDays) {
+                events.push({
+                    kind: 'died',
+                    instanceId: item.instanceId,
+                    species: flower.species,
+                    colour: flower.colour,
+                });
+                // Doc 31 §2.1: it "dies to a `Weeds` prop" — the placement
+                // survives so the yard keeps its shape and the slot stays
+                // yours; what stands in it is weeds until you clear them.
+                // The state goes with the flower: weeds have no genes, and a
+                // dead plant's genotype left on the row would breed.
+                grown.push({
+                    instanceId: item.instanceId,
+                    furnitureId: WEEDS_FURNITURE_ID,
+                    x: item.x,
+                    y: item.y,
+                    rot: 0,
+                    layer: 'floor',
+                });
+                continue;
+            }
+            if (state.stage === 'bloom' && dry >= BALANCE.flowerWiltDays) {
+                state = { ...state, stage: 'wilted' };
+                events.push({
+                    kind: 'wilted',
+                    instanceId: item.instanceId,
+                    species: flower.species,
+                    colour: flower.colour,
+                });
+            }
+
+            grown.push(state === flower.state ? item : { ...item, state });
+        }
+
+        for (const child of bred) {
+            grown.push(child.item);
+            events.push({
+                kind: 'seeded',
+                instanceId: child.item.instanceId,
+                species: child.species,
+                colour: child.colour,
+                cell: { x: child.item.x, y: child.item.y },
+            });
+        }
+
+        placed = grown;
+        cursor = next;
+    }
+
+    const changed = events.length > 0;
+    return {
+        room: changed ? { ...options.room, placed } : options.room,
+        dayKey: target,
+        events,
+        rainDays,
+    };
+}
+
+// ─── pollination ───
+
+interface PollinateOptions {
+    placed: readonly PlacedItem[];
+    room: RoomLayout;
+    tier: number;
+    plotSeed: number;
+    /** The day the children are BORN on (the morning after the pairing). */
+    dayKey: string;
+    drank: (state: FlowerState) => boolean;
+}
+
+/**
+ * Cross-pollination at the day roll (doc 31 §2.1), whole:
+ *
+ *   "every bloom that was watered picks one watered bloom in its
+ *    8-neighbourhood; if an empty, unblocked floor cell is adjacent to the
+ *    pair, with `BALANCE.flowerBreedChance` a new `seed` of the child
+ *    genotype appears there. Same species only."
+ *
+ * Every choice in here is made from the seeded stream in a fixed order, and
+ * the order is the one thing that makes the whole feature reproducible:
+ *
+ *  - parents are walked in `placed` order (stable in the save) and a PAIR is
+ *    considered once, keyed by its two instance ids sorted — otherwise A×B
+ *    and B×A would be two rolls at the same flowerbed;
+ *  - the partner, the target cell and the breed roll each draw exactly once,
+ *    always in that sequence, so adding a fourth decision later cannot
+ *    silently reshuffle the first three for an existing save.
+ *
+ * The slot cap is checked per child, not up front: a yard one piece from full
+ * still breeds that one piece, and the rest of the pairs quietly do not. A
+ * garden must never be the thing that pushes a home past the cap the editor
+ * refuses at.
+ */
+function pollinate(options: PollinateOptions): { item: PlacedItem; species: FlowerSpecies; colour: FlowerColour }[] {
+    const { placed, room, plotSeed, dayKey, drank } = options;
+
+    const parents = placed
+        .map(item => asFlower(item))
+        .filter((flower): flower is Flower => !!flower)
+        .filter(flower => flower.state.stage === 'bloom' && drank(flower.state));
+    if (parents.length < 2) return [];
+
+    const cap = slotCap(options.tier, room.id === EXTERIOR_ID);
+    let used = placed.length;
+    const taken = new Set<string>();
+    const out: { item: PlacedItem; species: FlowerSpecies; colour: FlowerColour }[] = [];
+    const seenPairs = new Set<string>();
+    let counter = 0;
+
+    for (const parent of parents) {
+        if (used >= cap) break;
+        const partners = parents.filter(
+            other =>
+                other.item.instanceId !== parent.item.instanceId &&
+                other.species === parent.species &&
+                flowersTouch(parent.item, other.item),
+        );
+        if (partners.length === 0) continue;
+
+        // One stream per PAIRING, seeded by the plot, the day and the parent.
+        // Not one stream for the whole roll: a per-parent seed means adding a
+        // flower to the far side of the yard cannot change what the flowers by
+        // the gate did, which is the difference between "reproducible" and
+        // "reproducible as long as nothing else moved".
+        const rng = mulberry32(
+            hashString(`garden:${plotSeed}:${dayKey}:${parent.item.instanceId}`),
+        );
+        const partner = partners[Math.floor(rng() * partners.length)];
+
+        const pairKey = [parent.item.instanceId, partner.item.instanceId].sort().join('|');
+        if (seenPairs.has(pairKey)) continue;
+        seenPairs.add(pairKey);
+
+        const cells = breedingCells(room, placed, parent.item, partner.item, taken);
+        if (cells.length === 0) continue;
+        const cell = cells[Math.floor(rng() * cells.length)];
+
+        if (rng() >= BALANCE.flowerBreedChance) continue;
+
+        const genes = crossGenes(parent.state.genes, partner.state.genes, rng);
+        const species = parent.species;
+        const furnitureId = FLOWER_SPECIES_ROW[species];
+        const item: PlacedItem = {
+            // A counter, never Date.now() (doc 22 §4) — and namespaced by the
+            // day so a reload's identical re-roll produces identical ids
+            // rather than a second copy beside the first.
+            instanceId: `${furnitureId}-seed-${dayKey}-${counter++}`,
+            furnitureId,
+            x: cell.x,
+            y: cell.y,
+            rot: 0,
+            layer: 'floor',
+            state: { genes, stage: 'seed', birthDay: dayKey },
+        };
+        taken.add(cellKey(cell.x, cell.y));
+        used++;
+        out.push({ item, species, colour: flowerColour(species, genes) });
+    }
+    return out;
+}
+
+/** Do two placements touch, diagonals included (the 8-neighbourhood)? */
+export function flowersTouch(a: PlacedItem, b: PlacedItem): boolean {
+    const defA = getFurnitureDef(a.furnitureId);
+    const defB = getFurnitureDef(b.furnitureId);
+    if (!defA || !defB) return false;
+    const cellsB = footprintCells(defB, b);
+    for (const cellA of footprintCells(defA, a)) {
+        for (const cellB of cellsB) {
+            if (chebyshev(cellA, cellB) <= 1) return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Where a child of this pair could land: empty, unblocked floor next to BOTH
+ * parents where the room allows it, and next to either when it does not.
+ *
+ * "Adjacent to the pair" is read as "between them" first — a seedling that
+ * appears in the gap the two parents are leaning over is the picture doc 31
+ * §2.1 is describing — and widened to "beside one of them" only when the pair
+ * is diagonal and shares no free cell, which is otherwise a pairing that
+ * could never breed at all.
+ *
+ * Sorted by row then column, so the candidate list is the same on every
+ * client and the seeded pick lands on the same cell.
+ */
+export function breedingCells(
+    room: RoomLayout,
+    placed: readonly PlacedItem[],
+    a: PlacedItem,
+    b: PlacedItem,
+    alsoTaken: ReadonlySet<string> = new Set(),
+): Cell[] {
+    const blocked = roomBlocked({ ...room, placed: [...placed] });
+    const occupied = new Set<string>(alsoTaken);
+    // The FLOOR layer is what a flower stands on, and one item per layer per
+    // cell is the editor's own rule (`validatePlacement`) — a seedling that
+    // ignored it would be a piece the editor can never pick up.
+    for (const item of placed) {
+        const def = getFurnitureDef(item.furnitureId);
+        if (!def || def.layer !== 'floor') continue;
+        for (const cell of footprintCells(def, item)) occupied.add(cellKey(cell.x, cell.y));
+    }
+
+    const near = (item: PlacedItem): Set<string> => {
+        const def = getFurnitureDef(item.furnitureId);
+        const out = new Set<string>();
+        if (!def) return out;
+        for (const cell of footprintCells(def, item)) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    out.add(cellKey(cell.x + dx, cell.y + dy));
+                }
+            }
+        }
+        return out;
+    };
+
+    const nearA = near(a);
+    const nearB = near(b);
+    const free = (key: string): boolean => {
+        const [x, y] = key.split(',').map(Number);
+        if (x < 0 || y < 0 || x >= room.w || y >= room.h) return false;
+        if (room.id !== EXTERIOR_ID && isWallCell(room, { x, y })) return false;
+        if (occupied.has(key) || blocked.has(key)) return false;
+        return true;
+    };
+
+    const both = [...nearA].filter(key => nearB.has(key) && free(key));
+    const either = both.length > 0 ? both : [...new Set([...nearA, ...nearB])].filter(free);
+    return either
+        .map(key => {
+            const [x, y] = key.split(',').map(Number);
+            return { x, y };
+        })
+        .sort((p, q) => (p.y - q.y) || (p.x - q.x));
+}
+
+// ─── the Garden Ledger ───
+
+export interface LedgerUpdate {
+    rec: PmdGardenRecord;
+    /** Species-colours entered for the first time, in the order seen. */
+    firstBlooms: { species: FlowerSpecies; colour: FlowerColour }[];
+    /** Yard tickets owed for hybrid first blooms. */
+    tickets: number;
+    /** Species whose set completed on THIS update (their Wild row unlocks). */
+    completed: FlowerSpecies[];
+}
+
+/**
+ * Record what bloomed, exactly once each (doc 31 §2.1's "one entry per
+ * species-colour first bloomed, like the fish record").
+ *
+ * Idempotent by construction: an entry that exists is never rewritten, so
+ * re-running the same roll — which a reload does — pays nothing twice. That
+ * is the only guard the ticket payout has, and it is the right one: the
+ * alternative (a `paid[]` list beside the ledger) would be a second record of
+ * the same fact, free to disagree with the first.
+ *
+ * Nothing here sells anything, and nothing here touches a stat. Doc 31 §2.1:
+ * "Nothing sells — bag pressure and the market stay untouched."
+ */
+export function recordBlooms(
+    rec: PmdGardenRecord,
+    blooms: readonly { species: FlowerSpecies; colour: FlowerColour }[],
+    dayKey: string,
+): LedgerUpdate {
+    const firstBloom = { ...rec.firstBloom };
+    const firstBlooms: { species: FlowerSpecies; colour: FlowerColour }[] = [];
+    let tickets = 0;
+
+    for (const bloom of blooms) {
+        const key = bloomKey(bloom.species, bloom.colour);
+        if (firstBloom[key]) continue;
+        firstBloom[key] = dayKey;
+        firstBlooms.push(bloom);
+        if (isHybridColour(bloom.species, bloom.colour)) {
+            tickets += BALANCE.flowerHybridTickets;
+        }
+    }
+
+    const wild = [...rec.wild];
+    const completed: FlowerSpecies[] = [];
+    for (const bloom of firstBlooms) {
+        if (wild.includes(bloom.species)) continue;
+        if (!speciesComplete({ ...rec, firstBloom }, bloom.species)) continue;
+        wild.push(bloom.species);
+        completed.push(bloom.species);
+    }
+
+    if (firstBlooms.length === 0) return { rec, firstBlooms, tickets: 0, completed };
+    return { rec: { ...rec, firstBloom, wild }, firstBlooms, tickets, completed };
+}
+
+/** Has every colour of a species been bloomed at least once? */
+export function speciesComplete(rec: PmdGardenRecord, species: FlowerSpecies): boolean {
+    return FLOWER_SPECIES_DEFS[species].colours.every(
+        colour => !!rec.firstBloom[bloomKey(species, colour)],
+    );
+}
+
+/** One Ledger row, as the Team Log draws it. */
+export interface LedgerRow {
+    species: FlowerSpecies;
+    colour: FlowerColour;
+    hybrid: boolean;
+    /** The day it first bloomed, or undefined while it is still unknown. */
+    day?: string;
+}
+
+/**
+ * Every species-colour there is, found or not, in species then colour order.
+ *
+ * The unfound ones are rows too — a collection page that only lists what you
+ * have is a page that cannot tell you what is left, which is the whole reason
+ * the fish record shows its gaps.
+ */
+export function ledgerRows(rec: PmdGardenRecord): LedgerRow[] {
+    const out: LedgerRow[] = [];
+    for (const def of Object.values(FLOWER_SPECIES_DEFS)) {
+        for (const colour of def.colours) {
+            out.push({
+                species: def.id,
+                colour,
+                hybrid: def.hybrids.includes(colour),
+                day: rec.firstBloom[bloomKey(def.id, colour)],
+            });
+        }
+    }
+    return out;
+}
+
+/** The Wild rows this save has earned, for the Wares shelf. */
+export function unlockedWildRows(rec: PmdGardenRecord): string[] {
+    return rec.wild
+        .filter((species): species is FlowerSpecies => species in FLOWER_SPECIES_DEFS)
+        .map(wildRowFor)
+        .sort();
+}

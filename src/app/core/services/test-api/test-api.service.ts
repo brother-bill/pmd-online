@@ -38,6 +38,7 @@ import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import { HomeService } from '../home/home.service';
 import { HomeVisitStore } from '../home/home-visit.store';
+import { GardenService } from '../home/garden.service';
 import { HomeEditorStore } from '../home/home-editor.store';
 import { resolveRoomEffects } from '../../../shared/lib/home/room-effects';
 import { InputBindingsService } from '../input/input-bindings.service';
@@ -138,6 +139,7 @@ export class TestApiService {
     private readonly homes = inject(HomeService);
     private readonly homeVisits = inject(HomeVisitStore);
     private readonly homeEditor = inject(HomeEditorStore);
+    private readonly garden = inject(GardenService);
     private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly actionService = inject(DungeonActionService);
@@ -767,6 +769,45 @@ export class TestApiService {
                 };
                 return scene?.debugHomeInteract?.() ?? null;
             },
+
+            /**
+             * The garden as the plot scene sees it (doc 31 §2.1, D4): the day
+             * pointer, every flower's genotype / stage / watering, and what
+             * the last day roll did.
+             *
+             *   __pmdTestApi.gardenState()
+             *   // { dayKey: '2026-09-15', flowers: [{ species: 'daisy', … }], … }
+             */
+            gardenState: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugGarden?: () => unknown;
+                };
+                return scene?.debugGarden?.() ?? null;
+            },
+
+            /**
+             * Water one flower by instance id, through the real service —
+             * same can check, same day stamp, same refusals. Skips only the
+             * walk and the particle sequence, which is what a probe about
+             * GENETICS should be skipping.
+             */
+            waterFlower: (roomId: string, instanceId: string) =>
+                this.garden.water(roomId, instanceId),
+
+            /**
+             * Sleep one night: stamps the day and runs the garden roll,
+             * without the bed, the confirm or the fade. Resolves to the same
+             * shape `gardenState()` returns, after the roll.
+             */
+            sleepNight: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugSleep?: () => Promise<unknown>;
+                };
+                return (await scene?.debugSleep?.()) ?? null;
+            },
+
+            /** The Garden Ledger as stored (first blooms, unlocked Wilds). */
+            gardenLedger: () => this.garden.record(),
             /**
              * Apply a status to the live player through the real
              * StatusEngine (doc 07) — message + HUD chip flow untouched.
