@@ -1,10 +1,7 @@
 import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
-import type { DistrictPromptTarget } from './district.scene';
-import type { DistrictMapData, MapPoint } from './district-map';
-import type { ChatterHost } from './district-chatter';
-import { castWithinEarshot } from './district-chatter';
+import type { MapPoint } from './district-map';
 import type { DistrictPropSet } from './district-props';
 import {
     ambientNpcPlacements,
@@ -13,7 +10,8 @@ import {
     objectSheetFor,
 } from './district-props';
 import { DISTRICT_DEPTHS } from './district-plumbing';
-import type { DistrictStationDef, NorthStationKey } from './guild-grounds-stations';
+import type { DistrictStationDef } from './district-stations';
+import type { NorthStationKey } from './guild-grounds-stations';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import { TableProp } from '../hub-world/table-prop';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -34,7 +32,6 @@ import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/p
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { runDisplayName } from '../../../shared/config/run-display-name';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
@@ -61,21 +58,6 @@ import {
     playYardOpening,
     yardOpeningAnimations,
 } from '../hub-world/yard-opening-cutscene';
-import type { HubCastId } from '../../../shared/config/hub-chatter';
-import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
-
-/** Forgotten-place label colour — the square's own (doc 19). */
-const FORGOTTEN_LABEL_COLOR = '#8892a8';
-
-/** Station NPCs draw above the map's own set dressing, below the labels. */
-const STATION_NPC_DEPTH = 40;
-const STATION_LABEL_DEPTH = 50;
-
-/** A station's live sprites, for cutscene reactions and chatter anchors. */
-interface StationNpc {
-    sprite: Phaser.GameObjects.Sprite;
-    shadow: Phaser.GameObjects.Sprite;
-}
 
 /**
  * The Guild Grounds — the town's north district (doc 32 §2–§4, H2).
@@ -102,11 +84,6 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly battleSfx = inject(BattleSfxService);
     private readonly sheetLoader = inject(SheetLoaderService);
 
-    /** Station positions this visit — the map's anchors over the defaults. */
-    private readonly stationPoints = new Map<NorthStationKey, MapPoint>();
-    /** Station keepers by key — cutscene reactions and chatter hang off these. */
-    private readonly stationNpcs = new Map<string, StationNpc>();
-    private readonly stationLabels = new Map<NorthStationKey, Phaser.GameObjects.Text>();
     private stationProps: { destroy(): void }[] = [];
     /** Placeholder table props, destroyed once the real stump art lands. */
     private readonly tableStandIns = new Map<NorthStationKey, TableProp>();
@@ -130,9 +107,6 @@ export class GuildGroundsScene extends DistrictScene {
 
     protected override resetVisitState(): void {
         this.sheetLoader.initFromCache(this);
-        this.stationPoints.clear();
-        this.stationNpcs.clear();
-        this.stationLabels.clear();
         this.stationProps = [];
         this.tableStandIns.clear();
         this.decorations = undefined;
@@ -140,23 +114,8 @@ export class GuildGroundsScene extends DistrictScene {
         this.selectOpen = false;
     }
 
-    /**
-     * Anchor every station to the map's "Stations" layer. The painted
-     * districts ship their interactables ON the map (unlike the square,
-     * which has no such layer), so a point that is missing is a converter
-     * regression, not a design choice — say so rather than drift silently.
-     */
-    protected override onMapRead(map: DistrictMapData): void {
-        for (const station of NORTH_STATIONS) {
-            const anchor = map.anchors.get(station.anchor);
-            if (!anchor) {
-                console.warn(
-                    `[GuildGrounds] north.json has no '${station.anchor}' point — ` +
-                        `station '${station.key}' falls back to (${station.x},${station.y})`,
-                );
-            }
-            this.stationPoints.set(station.key, anchor ?? { x: station.x, y: station.y });
-        }
+    protected override districtStations(): readonly DistrictStationDef[] {
+        return NORTH_STATIONS;
     }
 
     /**
@@ -178,7 +137,7 @@ export class GuildGroundsScene extends DistrictScene {
     protected override async onDistrictReady(): Promise<void> {
         // The column of light the south road out plays (doc 30 §3.3, A5).
         this.installColumnChannel();
-        this.mountChatter(this.chatterHost(), text =>
+        this.mountChatter(this.stationChatterHost(), text =>
             createSpeechBubble(this, text, {
                 textSizeWorldPx: 8,
                 resolution: Math.max(
@@ -193,26 +152,7 @@ export class GuildGroundsScene extends DistrictScene {
             }),
         );
 
-        this.input.keyboard?.on('keydown-E', () => this.interactWithNearestStation());
-        this.input.keyboard?.on('keydown-SPACE', () => this.interactWithNearestStation());
-        // Gamepad X (W3C button 2) = interact, the pad equivalent of E.
-        let prevPadInteract = false;
-        this.events.on('update', () => {
-            const pressed = padButtonPressed(activeGamepad(), 2);
-            if (pressed && !prevPadInteract) this.interactWithNearestStation();
-            prevPadInteract = pressed;
-        });
-        // A station visit can change rank, party or a story beat — all of
-        // them gate chatter, so re-snapshot on the way out.
-        let uiWasCaptured = false;
-        this.events.on('update', () => {
-            const captured = this.dialogService.hasOpenDialogs() || this.hubMenu.open();
-            if (uiWasCaptured && !captured) {
-                void this.chatterService.refresh();
-                this.refreshStationLabels();
-            }
-            uiWasCaptured = captured;
-        });
+        this.installStationInput();
 
         // Scenery LAST and un-awaited: the grounds are complete without a
         // flower, and each sheet is a separate atlas fetch — holding the
@@ -222,84 +162,39 @@ export class GuildGroundsScene extends DistrictScene {
 
     // ─── the stations (doc 32 §3) ───
 
-    private stationPoint(station: DistrictStationDef): MapPoint {
-        return this.stationPoints.get(station.key) ?? { x: station.x, y: station.y };
-    }
-
     /**
      * The words over a station. The dojo states its live condition in WORDS
      * rather than by colour while its doors are shut (WCAG 1.4.1) — the
      * square's rule, carried over with the station.
      */
-    private stationLabel(station: DistrictStationDef): string {
+    protected override stationLabel(station: DistrictStationDef): string {
         if (station.key === 'dojo' && !this.dojoUnlocked) {
             return this.storyText('story.square.dojo.label.closed');
         }
-        return this.storyText(station.labelKey);
+        return super.stationLabel(station);
     }
 
-    private isForgotten(station: DistrictStationDef): boolean {
+    protected override stationForgotten(station: DistrictStationDef): boolean {
         return station.key === 'dojo' && !this.dojoUnlocked;
     }
 
-    private async createStations(): Promise<void> {
-        for (const station of NORTH_STATIONS) {
-            const point = this.stationPoint(station);
-            const forgotten = this.isForgotten(station);
-
-            // The table primitive is a STAND-IN only: `createSetDressing`
-            // swaps in PMDO's own stump table once that sheet lands, and a
-            // sheet that never lands must still leave something to walk up to
-            // (doc 26 §2's whole reason for drawing a placeholder at all).
-            if (station.table) {
-                this.tableStandIns.set(station.key, new TableProp(this, point.x, point.y));
-            }
-
-            const label = this.addDistrictText(
-                point.x,
-                point.y - 30,
-                this.stationLabel(station),
-                12,
-                { color: forgotten ? FORGOTTEN_LABEL_COLOR : '#ffffff' },
-            )
-                .setOrigin(0.5, 1)
-                .setDepth(STATION_LABEL_DEPTH);
-            this.stationLabels.set(station.key, label);
-
-            if (!station.npcId || forgotten) continue;
-            try {
-                // Counter NPCs only idle — skip the ~30 combat/cutscene
-                // atlases a full variant load would fetch per species.
-                const manager = await this.pokemonLoader.loadPokemon(
-                    this,
-                    station.npcId,
-                    station.npcName ?? station.key,
-                    { animations: HUB_NPC_ANIMATIONS },
-                );
-                if (!manager || !this.scene.isActive()) continue;
-                const driver = new PMDAnimationDriver(this, manager);
-                const sprites = driver.initSprites(point.x, point.y);
-                driver.ensureAnimations();
-                driver.setIdle('down');
-                sprites.sprite.setDepth(STATION_NPC_DEPTH);
-                this.stationNpcs.set(station.key, sprites);
-            } catch {
-                /* the keeper's sprite is flavor — the station still works */
-            }
-        }
+    /**
+     * The table primitive is a STAND-IN only: `createSetDressing` swaps in
+     * PMDO's own stump table once that sheet lands, and a sheet that never
+     * lands must still leave something to walk up to (doc 26 §2's whole
+     * reason for drawing a placeholder at all).
+     */
+    protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
+        if (!station.table) return;
+        this.tableStandIns.set(station.key as NorthStationKey, new TableProp(this, point.x, point.y));
     }
 
     /** Re-read the labels whose text states a live condition (the dojo's). */
-    private refreshStationLabels(): void {
+    protected override onUiClosed(): void {
         void this.isDojoUnlocked().then(unlocked => {
             if (!this.scene.isActive() || unlocked === this.dojoUnlocked) return;
             this.dojoUnlocked = unlocked;
-            for (const station of NORTH_STATIONS) {
-                const label = this.stationLabels.get(station.key);
-                label
-                    ?.setText(this.stationLabel(station))
-                    .setColor(this.isForgotten(station) ? FORGOTTEN_LABEL_COLOR : '#ffffff');
-            }
+            this.refreshStationLabels();
         });
     }
 
@@ -381,7 +276,7 @@ export class GuildGroundsScene extends DistrictScene {
                 const sprites = driver.initSprites(npc.x, npc.y);
                 driver.ensureAnimations();
                 driver.setIdle(facingFor(npc.props['dir']));
-                sprites.sprite.setDepth(STATION_NPC_DEPTH - 1);
+                sprites.sprite.setDepth(DISTRICT_DEPTHS.stationNpc - 1);
                 this.ambientNpcs.push({
                     destroy: () => {
                         sprites.sprite.destroy();
@@ -394,36 +289,10 @@ export class GuildGroundsScene extends DistrictScene {
         }
     }
 
-    // ─── the walk-up prompt ───
+    // ─── what walking up and pressing E does ───
 
-    protected override promptTargets(): DistrictPromptTarget[] {
-        return NORTH_STATIONS.map(station => ({
-            key: station.key,
-            ...this.stationPoint(station),
-        }));
-    }
-
-    protected override promptLabel(key: string): string {
-        const station = NORTH_STATIONS.find(candidate => candidate.key === key);
-        return station ? this.stationLabel(station) : '';
-    }
-
-    private interactWithNearestStation(): void {
-        if (!this.nearestTarget || this.dialogBusy || this.cutsceneActive) return;
-        if (this.isUiCaptured()) return;
-        void this.openStation(this.nearestTarget as NorthStationKey);
-    }
-
-    /**
-     * Open a station without the walk (`__pmdTestApi.openDistrictStation`) —
-     * the district's `openHubStation`. Runs the REAL handler, gates and all.
-     */
-    openDebugStation(key: NorthStationKey): Promise<void> {
-        return this.openStation(key);
-    }
-
-    private async openStation(key: NorthStationKey): Promise<void> {
-        switch (key) {
+    protected override async openStation(key: string): Promise<void> {
+        switch (key as NorthStationKey) {
             case 'team':
                 this.openSimpleDialog(TeamManagementDialogComponent);
                 return;
@@ -651,12 +520,6 @@ export class GuildGroundsScene extends DistrictScene {
         this.openSimpleDialog(TableDialogComponent);
     }
 
-    /** Live position of any station (the yard's three tables included). */
-    private stationAt(key: string): StagePoint | null {
-        const station = NORTH_STATIONS.find(candidate => candidate.key === key);
-        return station ? { ...this.stationPoint(station) } : null;
-    }
-
     /**
      * Munchlax's hand game (doc 21 §4) — the rock-paper-scissors minigame's
      * demonstration caller: walk up, play a set, take the result back as a
@@ -698,44 +561,9 @@ export class GuildGroundsScene extends DistrictScene {
 
     // ─── ambient chatter (doc 20 §5) ───
 
-    /**
-     * Who can be overheard on the Guild Grounds.
-     *
-     * The cast ids ARE the station keys, so Chansey, Wobbuffet, Marowak and
-     * the mega-stone Kecleon keep every line they had in the square — the
-     * content did not move, only the sprites did. An exchange whose other
-     * speaker stayed behind simply stops being eligible on both maps, which
-     * is what `chatterMatches` already does for a gated station.
-     */
-    private chatterHost(): ChatterHost {
-        return {
-            speakerAt: castId => {
-                const npc = this.stationNpcs.get(castId);
-                if (!npc || !npc.sprite.visible) return null;
-                // Above the NPC AND above its station sign (labels sit at
-                // y-30 with a 12px box), so a line never covers the name of
-                // the counter it is about.
-                return { x: npc.sprite.x, y: npc.sprite.y - 46 };
-            },
-            castInEarshot: () =>
-                castWithinEarshot(this.player?.sprite, this.castSprites()),
-            busy: () =>
-                this.cutsceneActive ||
-                this.dialogBusy ||
-                this.dialogService.hasOpenDialogs() ||
-                this.hubMenu.open() ||
-                this.chat.panelOpen(),
-            alive: () => this.scene.isActive(),
-        };
-    }
-
-    /** Station sprites keyed by CAST id (a table has no voice). */
-    private *castSprites(): Generator<[string, StationNpc]> {
-        for (const station of NORTH_STATIONS) {
-            if (!station.cast) continue;
-            const npc = this.stationNpcs.get(station.key);
-            if (npc) yield [station.cast as HubCastId, npc];
-        }
+    /** The chat panel is one more surface the town must not talk over. */
+    protected override chatterBusy(): boolean {
+        return this.chat.panelOpen();
     }
 
     protected override onShutdown(): void {
@@ -747,8 +575,6 @@ export class GuildGroundsScene extends DistrictScene {
         this.ambientNpcs = [];
         this.decorations?.destroy();
         this.decorations = undefined;
-        this.stationNpcs.clear();
-        this.stationLabels.clear();
         super.onShutdown();
     }
 }

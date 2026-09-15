@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import NORTH_OBSTACLES from '../../../../testing/fixtures/north-obstacles.json';
+import SOUTH_OBSTACLES from '../../../../testing/fixtures/south-obstacles.json';
 import { OCTANTS, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
+import {
+    PIER_DECK,
+    SOUTH_DESCRIPTOR,
+    SOUTH_SEA_PROPS,
+    SOUTH_STATIONS,
+} from './landing-stations';
 
 /**
  * The Guild Grounds' stations are reachable on foot (doc 32 §6, H1/H2).
@@ -142,5 +149,155 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         for (const spawn of spawns) {
             expect(() => mapReach(FIXTURE, spawn), spawn.name).not.toThrow();
         }
+    });
+});
+
+/**
+ * The Landing's three, asked the same question (doc 32 §6, H3).
+ *
+ * The map is `south.json` — PMDO's `base_camp`, 504×576px, 49 obstacle rects
+ * — and the flood starts at `entrance_north`, the marker the square's south
+ * road arrives on, because that is the only route in that exists today.
+ *
+ * One declared exception, and it is the point of the district: `ferry` is the
+ * end of a PIER. The sea around it is a collider, so the elder at the end of
+ * the boards is approached from the north — which is what standing on a dock
+ * and casting means. Everything else is approachable from all eight.
+ */
+const SOUTH_FIXTURE = SOUTH_OBSTACLES as ObstacleFixture;
+
+function southMarker(name: string): { x: number; y: number } {
+    const point = SOUTH_FIXTURE.stations?.find(station => station.name === name);
+    if (!point) throw new Error(`south.json no longer has a '${name}' point`);
+    return { x: point.x, y: point.y };
+}
+
+const SOUTH_REACH_FROM_ROAD = mapReach(
+    SOUTH_FIXTURE,
+    southMarker(SOUTH_DESCRIPTOR.spawns!['hub']),
+);
+
+/** Is this point inside one of the map's colliders (the sea is one)? */
+function insideSouthCollider(x: number, y: number): boolean {
+    return SOUTH_FIXTURE.colliders.some(collider =>
+        collider.kind === 'rect'
+            ? x > collider.x &&
+              x < collider.x + collider.w &&
+              y > collider.y &&
+              y < collider.y + collider.h
+            : (x - collider.cx) ** 2 + (y - collider.cy) ** 2 < collider.r ** 2,
+    );
+}
+
+describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
+    it('the map ships the station list the scene anchors to', () => {
+        const names = new Set((SOUTH_FIXTURE.stations ?? []).map(station => station.name));
+        // PMDO's own 13 interactables and markers — H3 added none: all three
+        // moved stations sit on places the camp already had.
+        expect(names.size).toBe(13);
+        for (const station of SOUTH_STATIONS) {
+            expect(names, `station '${station.key}' anchor`).toContain(station.anchor);
+        }
+        // …and the arrival marker the square's south road hands off to.
+        expect(names).toContain(SOUTH_DESCRIPTOR.spawns!['hub']);
+    });
+
+    it.each(SOUTH_STATIONS.map(station => [station.key, station] as const))(
+        '%s can be walked up to from the road down',
+        (_key, station) => {
+            const point = southMarker(station.anchor);
+            const { octants, closest } = SOUTH_REACH_FROM_ROAD.approach(point);
+            expect(
+                octants.length,
+                `station '${station.key}' at (${point.x},${point.y}) is walled off from ` +
+                    `${SOUTH_DESCRIPTOR.spawns!['hub']} — the nearest the player can stand ` +
+                    `is ${closest.toFixed(0)}px, and the prompt needs ${STATION_RADIUS}px`,
+            ).toBeGreaterThan(0);
+        },
+    );
+
+    it('the pier is approached from the pier, everything else from any side', () => {
+        const overWater = new Set(['pond']);
+        for (const station of SOUTH_STATIONS) {
+            const point = southMarker(station.anchor);
+            const { octants } = SOUTH_REACH_FROM_ROAD.approach(point);
+            if (overWater.has(station.key)) {
+                expect(octants, station.key).toContain('N');
+                continue;
+            }
+            // The camp's north-east corner is tree line, so the postmaster
+            // has his back to it: the walk-up comes off the path.
+            expect(octants.length, station.key).toBeGreaterThanOrEqual(5);
+        }
+    });
+
+    it('keeps the moved stations from stacking their prompts', () => {
+        // Doc 32 §3's rule, the same one the Guild Grounds is held to.
+        for (let i = 0; i < SOUTH_STATIONS.length; i++) {
+            for (let j = i + 1; j < SOUTH_STATIONS.length; j++) {
+                const a = southMarker(SOUTH_STATIONS[i].anchor);
+                const b = southMarker(SOUTH_STATIONS[j].anchor);
+                const distance = Math.hypot(a.x - b.x, a.y - b.y);
+                expect(
+                    distance,
+                    `${SOUTH_STATIONS[i].key} and ${SOUTH_STATIONS[j].key} are ` +
+                        `${Math.round(distance)}px apart`,
+                ).toBeGreaterThanOrEqual(64);
+            }
+        }
+    });
+
+    it('the arrival markers are standable ground, and the side ones are not', () => {
+        // The two the game uses: where the square's road puts the player, and
+        // the crossroads point the descriptor falls back to.
+        for (const name of [SOUTH_DESCRIPTOR.spawns!['hub'], 'entrance_center']) {
+            expect(() => mapReach(SOUTH_FIXTURE, southMarker(name)), name).not.toThrow();
+        }
+
+        // The two it does not, and the reason they are not in `spawns`:
+        // PMDO stacked a log pile on each side opening, and its collider
+        // covers the marker. A later district wiring the west or east road
+        // (doc 32 §6 parks both) has to pick a point on the road instead —
+        // this is what will tell them, rather than a player arriving inside
+        // a woodpile.
+        for (const name of ['entrance_west', 'entrance_east']) {
+            expect(SOUTH_DESCRIPTOR.spawns, name).not.toHaveProperty(name.slice(9));
+            expect(() => mapReach(SOUTH_FIXTURE, southMarker(name)), name).toThrow(
+                /inside a collider/,
+            );
+        }
+    });
+
+    it('floats the shimmer rings on the water and the pier deck on the pier', () => {
+        // `hub-ambient-props.spec.ts`'s water rule, for the props that moved
+        // south: a cradle on the sand is the bug this catches.
+        for (const prop of SOUTH_SEA_PROPS) {
+            expect(
+                insideSouthCollider(prop.x, prop.y),
+                `${prop.name} at ${prop.x},${prop.y} is not on the water`,
+            ).toBe(true);
+            for (const station of SOUTH_STATIONS) {
+                const point = southMarker(station.anchor);
+                expect(
+                    Math.hypot(prop.x - point.x, prop.y - point.y),
+                    `${prop.name} stands on ${station.key}`,
+                ).toBeGreaterThanOrEqual(24);
+            }
+        }
+
+        // The deck patch covers the hole in the painting and nothing else:
+        // the boards are the walkable end of the pier, so they must be OUT of
+        // the sea collider, and the plank slice they are cut from must be the
+        // shore end of the same pier, immediately above them.
+        const deck = PIER_DECK.deck;
+        expect(insideSouthCollider(deck.x + deck.w / 2, deck.y + deck.h / 2)).toBe(false);
+        expect(PIER_DECK.slice.y + PIER_DECK.slice.h).toBe(deck.y);
+        expect(PIER_DECK.slice.w).toBe(deck.w);
+        expect(PIER_DECK.slice.x).toBe(deck.x);
+        // …and the whole patch is inside the sea BAND the map animates, or it
+        // would be painting over grass.
+        const sea = { y: 432, h: 144 };
+        expect(deck.y).toBeGreaterThanOrEqual(sea.y);
+        expect(deck.y + deck.h).toBeLessThanOrEqual(sea.y + sea.h);
     });
 });

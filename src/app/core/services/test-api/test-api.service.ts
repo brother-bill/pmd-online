@@ -88,10 +88,11 @@ function sceneObjectKeys(object: unknown): string[] {
  * scene that owns each one opens.
  *
  * Deliberately NOT keyed by map. Doc 32 §3 moved `team`, `megashop`, `dojo`,
- * `yard` and `rps` onto the Guild Grounds, and every one of them opens the
- * identical dialog there; this table is the DIALOG, not the counter, so the
- * move costs it nothing. What it cannot do — and never could — is prove the
- * station is walkable, which is what the per-map reach specs are for.
+ * `yard` and `rps` onto the Guild Grounds and `pond` and `post` onto the
+ * Landing, and every one of them opens the identical dialog there; this
+ * table is the DIALOG, not the counter, so the move costs it nothing. What
+ * it cannot do — and never could — is prove the station is walkable, which
+ * is what the per-map reach specs are for.
  */
 const HUB_STATION_DIALOGS: Record<
     | 'bank' | 'board' | 'coin' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
@@ -413,6 +414,32 @@ export class TestApiService {
                 return {
                     stations: scene.stations.map(s => ({ key: s.key, x: s.x, y: s.y })),
                     prompt: scene.nearestStation?.key ?? null,
+                };
+            },
+
+            /**
+             * `hubStations` for a district (doc 32 §6): the LIVE station
+             * points — the map's own anchors, not the table's fallbacks — and
+             * the key the walk-up prompt resolved this frame.
+             *
+             * Same reason the hub has one: `openDistrictStation` proves the
+             * handler, never the walk, and a station inside collision
+             * geometry passes every offline assertion. Null outside a
+             * district scene.
+             */
+            districtStations: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    stationPoints?: Map<string, { x: number; y: number }>;
+                    nearestTarget?: string | null;
+                };
+                if (!scene?.stationPoints) return null;
+                return {
+                    stations: [...scene.stationPoints].map(([key, point]) => ({
+                        key,
+                        x: point.x,
+                        y: point.y,
+                    })),
+                    prompt: scene.nearestTarget ?? null,
                 };
             },
 
@@ -755,7 +782,8 @@ export class TestApiService {
 
             /**
              * Take one of the square's roads out (doc 32 §4) without walking
-             * it: 'plot' for the west road, 'north' for the Guild Grounds.
+             * it: 'plot' for the west road, 'north' for the Guild Grounds,
+             * 'south' for the Landing.
              * Fires the hub's own transition, so the district comes up exactly
              * as it does in play; poll `currentScene()` for the target key.
              */
@@ -769,10 +797,11 @@ export class TestApiService {
             },
 
             /**
-             * Open a Guild Grounds station from the district itself, gates and
+             * Open a district station from the district itself, gates and
              * all (`openHubStation`'s sibling for a scene that owns handlers
              * rather than plain dialogs — the dojo's Gate, the Play Yard's
-             * opening beat). False when the district is not the live scene.
+             * opening beat, the Landing's sleeping pond). False when a
+             * district is not the live scene.
              */
             openDistrictStation: async (station: string) => {
                 const scene = this.scenes.getCurrentScene() as unknown as {

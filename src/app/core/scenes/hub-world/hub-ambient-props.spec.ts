@@ -110,10 +110,10 @@ describe('hub ambient props (doc 30 §3.2, A6)', () => {
     it('never stands close enough to a station to cover it', () => {
         const stations = stationPoints();
         // The scan itself has to have worked, or this asserts nothing. The
-        // floor is 12 rather than 15 since doc 32 §3 (H2) moved eight
-        // stations onto the Guild Grounds; H4 re-homes the beds that were
-        // placed beside them.
-        expect(stations.length).toBeGreaterThanOrEqual(12);
+        // floor is 11 rather than 15 since doc 32 §3 moved eight stations
+        // onto the Guild Grounds (H2) and three onto the Landing (H3); H4
+        // re-homes the beds that were placed beside them.
+        expect(stations.length).toBeGreaterThanOrEqual(11);
         expect(stations.map(s => s.key)).toContain('gate');
         // An exemption that names a station which no longer exists is an
         // exemption that silently stopped applying to anything.

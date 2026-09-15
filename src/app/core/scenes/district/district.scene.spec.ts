@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
 import SOUTH from '../../../../../public/maps/south.json';
 import PLOT from '../../../../../public/maps/plot.json';
-import { readDistrictMap, nearestWithin, type TiledMapJson } from './district-map';
+import {
+    animLayerPlacement,
+    nearestWithin,
+    readDistrictMap,
+    type TiledMapJson,
+} from './district-map';
 import { mountDistrictMap, type DistrictDescriptor } from './district-descriptor';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
+import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
 import { DISTRICT_DEPTHS } from './district-plumbing';
 import { Scenes } from '../../../shared/enums/scenes';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -266,7 +272,7 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(mounted.data.anchors.get('door')).toEqual({ x: 136, y: 344 });
     });
 
-    it('the Landing carries its animated sea band for H3 to draw', () => {
+    it('the Landing carries its animated sea band, and H3 draws it', () => {
         // `animLayers` is a map property (Tiled has no list type), so it is a
         // stringified JSON array. H1 parses and exposes it; H3 mounts it.
         const map = readDistrictMap(SOUTH as unknown as TiledMapJson);
@@ -283,6 +289,55 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(map.belowImage).toBe('feature/district/south.png');
         expect(map.colliders).toHaveLength(49);
         expect(map.stations).toHaveLength(13);
+
+        // The sea's ten 504×144 frames fill the sheet exactly, and land on
+        // the band they replace rather than beside it.
+        const placement = animLayerPlacement(map.animLayers[0]);
+        expect(placement.warnings).toEqual([]);
+        expect(placement).toMatchObject({ x: 0, y: 432, frameWidth: 504, frameHeight: 144 });
+    });
+
+    it('the Landing mounts its painting, colliders and the way home', () => {
+        const scene = fakeScene();
+        const mounted = mountDistrictMap(
+            scene as never,
+            SOUTH_DESCRIPTOR,
+            SOUTH as unknown as TiledMapJson,
+            { from: 'hub' },
+        );
+
+        const images = scene.shapes.filter(shape => shape.kind === 'image');
+        expect(images).toHaveLength(1);
+        expect(images[0].texture).toBe(`${Scenes.DistrictSouth}-below`);
+        expect(scene.bounds).toEqual({ x: 0, y: 0, w: 504, h: 576 });
+        expect(scene.grouped).toHaveLength(49);
+
+        // Down the square's south road → the top of the beach path, which is
+        // PMDO's own `entrance_north` marker and not the descriptor default.
+        expect(mounted.spawn).toEqual({ x: 252, y: 12 });
+        expect(
+            mountDistrictMap(fakeScene() as never, SOUTH_DESCRIPTOR, SOUTH as unknown as TiledMapJson)
+                .spawn,
+        ).toEqual(SOUTH_DESCRIPTOR.spawnDefault);
+
+        // One wired exit, off the map's OWN rect — narrowed in `south.json`
+        // to the 56px gap the tree band leaves, because a full-width band at
+        // the top edge would send a player home from anywhere along it.
+        expect([...mounted.exits.keys()]).toEqual(['north_exit']);
+        expect(mounted.exits.get('north_exit')).toEqual({ x: 224, y: 0, w: 56, h: 16 });
+        expect(SOUTH_DESCRIPTOR.exits['north_exit']).toMatchObject({
+            to: Scenes.HubWorld,
+            spawnOnArrival: 'south',
+            intent: 'up',
+        });
+
+        // The map's own set dressing, for the scene to stage.
+        expect(mounted.data.npcs).toHaveLength(9);
+        expect(mounted.data.decorations).toHaveLength(19);
+        // Every station's anchor is a point the map actually ships.
+        for (const station of SOUTH_STATIONS) {
+            expect(mounted.data.anchors.has(station.anchor), station.key).toBe(true);
+        }
     });
 
     it('the walk-up rule is nearest-within-radius, and one radius for all maps', () => {
