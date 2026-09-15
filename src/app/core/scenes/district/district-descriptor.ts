@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { Scenes } from '../../../shared/enums/scenes';
+import type { ColumnEvent } from '../../../shared/config/column-vfx.config';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
 import { readDistrictMap } from './district-map';
@@ -28,6 +29,12 @@ export interface DistrictExit {
     intent?: 'left' | 'right' | 'up' | 'down';
     /** Fallback rect for a map whose "Exits" layer has no rect of this name. */
     rect?: MapRect;
+    /**
+     * Column of light played on the leader as they leave (doc 30 §3.3, A5).
+     * A road out reads as a portal; omit it and the exit is a plain fade,
+     * which is what the west road has always been.
+     */
+    portal?: ColumnEvent;
 }
 
 export interface DistrictDescriptor {

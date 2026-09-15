@@ -2241,6 +2241,26 @@
                 "blew-out": "¡El viento te echó fuera de la mazmorra!",
                 "banner-label": "Aviso del piso"
             }
+        },
+        "district": {
+            "north": {
+                "station": {
+                    "team": "Registro del equipo",
+                    "megashop": "Megapiedras",
+                    "quiz": "Carpa del test",
+                    "dojo": "Dojo de Marowak"
+                },
+                "quiz": {
+                    "retake": "¿Repetir el test de personalidad? El resultado se une a tu equipo como nuevo inicial: tu progreso nunca se reinicia.",
+                    "yes": "Hacer el test",
+                    "no": "Ahora no"
+                },
+                "sign": {
+                    "title": "↑ Recinto del Gremio",
+                    "body": "Dojo · Patio · Registro",
+                    "locked": "Las puertas del dojo siguen cerradas."
+                }
+            }
         }
     },
     "species": {

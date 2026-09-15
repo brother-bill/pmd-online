@@ -1,0 +1,173 @@
+import type Phaser from 'phaser';
+import type { DistrictObject, MapPoint } from './district-map';
+import { DISTRICT_DEPTHS } from './district-plumbing';
+import type { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import {
+    animatedPropHandle,
+    ensureAnimatedProp,
+    playAnimatedProp,
+    stillFrameName,
+} from '../../../shared/lib/dungeon/sheets/animated-prop';
+import { animatedObject } from '../../../shared/config/animated-objects.config';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+
+/**
+ * The set dressing a painted district ships ON the map (doc 32 §2, H2).
+ *
+ * `rsground-to-tiled.py` carries two PMDO layers across that the square never
+ * had, because the square's scenery is painted into its one image and a
+ * PMDO ground map's is not: `Decorations` (the flower beds and stump chairs
+ * PMDO placed as entities) and `NPCs` (29 placements with a species and a
+ * facing on the Guild Grounds). Both are drawn from the `objects/` and
+ * `sprites/` families the game already loads, so a district is populated
+ * without one new asset — and both are DATA, so this file is the whole of
+ * "draw what the map says" and no scene grows a copy.
+ *
+ * Nothing here throws. Scenery is decoration on a path that is already
+ * running: a missing sheet is a lawn with one less flower on it, and a
+ * species outside sprite coverage is a townsfolk who is not there today.
+ */
+
+/** PMDO facing indices, in `PMDAnimationDriver`'s own order. */
+const PMDO_DIRECTIONS: readonly Direction8[] = [
+    'down',
+    'down-right',
+    'right',
+    'up-right',
+    'up',
+    'up-left',
+    'left',
+    'down-left',
+];
+
+/** A `dir` property off the map, as a driver facing. Unknown reads as 'down'. */
+export function facingFor(dir: unknown): Direction8 {
+    return typeof dir === 'number' && dir >= 0 && dir < PMDO_DIRECTIONS.length
+        ? PMDO_DIRECTIONS[dir]
+        : 'down';
+}
+
+/**
+ * The `objects/` manifest key for a Decorations entry.
+ *
+ * PMDO names the entity (`Flowers_Town_1`, `Stump_Chair`); the sheet family
+ * suffixes it by how the art mirrors (`.Flip` for the ones with a flipped
+ * twin, `.None` otherwise). Asked of the live manifest rather than tabled,
+ * so a re-cut sheet that changes suffix costs no code change and an unknown
+ * decoration costs nothing at all — no request, no 404, no console noise.
+ */
+export function objectSheetFor(loader: SheetLoaderService, name: string): string | null {
+    if (!name) return null;
+    for (const key of [name, `${name}.Flip`, `${name}.None`]) {
+        if (loader.exists('objects', key)) return key;
+    }
+    return null;
+}
+
+/** One mounted prop family, so a scene can tear its dressing down at once. */
+export interface DistrictPropSet {
+    count(): number;
+    destroy(): void;
+}
+
+/**
+ * Draw the map's `Decorations` (and any extra props the scene asks for) from
+ * the `objects/` sheets.
+ *
+ * Animated strips play with their INDEX as the phase, so two beds of the same
+ * flower are visibly out of step and every player sees the same lawn — the
+ * square's `createAmbientProps` rule, applied to a map that ships its own
+ * placements. Still squares (the stump chairs and tables) mount frame 0.
+ */
+export async function mountMapDecorations(
+    scene: Phaser.Scene,
+    loader: SheetLoaderService,
+    decorations: readonly DistrictObject[],
+    opts: { reducedMotion?: boolean; depth?: number; stillAlive?: () => boolean } = {},
+): Promise<DistrictPropSet> {
+    const sprites: Phaser.GameObjects.Sprite[] = [];
+    const alive = opts.stillAlive ?? (() => true);
+    const depth = opts.depth ?? DISTRICT_DEPTHS.prop;
+    // One pass per SHEET, not per point: the Guild Grounds places 40 flowers
+    // from two strips, and loading per point would be 40 waits on 2 fetches.
+    const bySheet = new Map<string, DistrictObject[]>();
+    for (const decoration of decorations) {
+        const sheet = objectSheetFor(loader, decoration.name);
+        if (!sheet) continue;
+        const bucket = bySheet.get(sheet);
+        if (bucket) bucket.push(decoration);
+        else bySheet.set(sheet, [decoration]);
+    }
+
+    for (const [sheet, points] of bySheet) {
+        const spec = animatedObject(sheet);
+        const ok = spec
+            ? await ensureAnimatedProp(scene, loader, sheet)
+            : // A still square has no rate to declare: one frame, held.
+              await loader.ensureLoaded(scene, 'objects', sheet, 1, 0);
+        if (!alive()) break;
+        if (!ok) continue;
+        const handle = spec ? animatedPropHandle(scene, loader, sheet) : null;
+        const texture = loader.textureKey('objects', sheet);
+        if (!scene.textures.exists(texture)) continue;
+        for (const [index, point] of points.entries()) {
+            const sprite = scene.add
+                .sprite(point.x, point.y, texture, stillFrameName(sheet))
+                .setDepth(depth);
+            if (handle) {
+                playAnimatedProp(sprite, handle, {
+                    phase: index,
+                    reducedMotion: opts.reducedMotion,
+                });
+            }
+            sprites.push(sprite);
+        }
+    }
+
+    return {
+        count: () => sprites.length,
+        destroy: () => {
+            for (const sprite of sprites) sprite.destroy();
+            sprites.length = 0;
+        },
+    };
+}
+
+/** What `mountAmbientNpcs` needs of the sprite loader, and nothing more. */
+export interface AmbientNpcLoader {
+    load(
+        species: string,
+        point: MapPoint,
+        facing: Direction8,
+    ): Promise<{ destroy(): void } | null>;
+}
+
+/**
+ * Which of the map's NPC placements actually get drawn.
+ *
+ * Two are dropped, and both for the same reason — the townsfolk would be
+ * standing on top of something that matters:
+ *
+ * - a placement within `minStationDistance` of a station point, because the
+ *   station draws its OWN keeper there (the Guild Grounds' `shop` stall
+ *   already has a Kecleon painted into the NPC layer, and doc 32 §3 puts the
+ *   mega-stone Kecleon on the same counter);
+ * - a species outside sprite coverage, which would render as the Substitute
+ *   "?" doll — a question mark standing in a park is worse set dressing than
+ *   an empty patch of grass.
+ */
+export function ambientNpcPlacements(
+    npcs: readonly DistrictObject[],
+    stations: readonly MapPoint[],
+    opts: { hasSprite(species: string): boolean; minStationDistance: number },
+): DistrictObject[] {
+    return npcs.filter(npc => {
+        const species = npc.props['species'];
+        if (typeof species !== 'string' || !species) return false;
+        if (!opts.hasSprite(species)) return false;
+        return !stations.some(
+            station =>
+                Math.hypot(station.x - npc.x, station.y - npc.y) < opts.minStationDistance,
+        );
+    });
+}

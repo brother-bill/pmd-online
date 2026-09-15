@@ -46,12 +46,20 @@ import type { Gate, GateSnapshot } from '../lib/progression/gate';
  */
 export type TownFeatureId = 'chat' | 'pond' | 'plot' | 'yard' | 'dojo' | 'post';
 
-/** Hub station keys owned by town features (chat has no station). */
+/**
+ * Town station keys owned by features (chat has no station).
+ *
+ * "Town", not "hub": doc 32 §3 moved `yard` and `dojo` onto the Guild
+ * Grounds, so a station key now names a place in the TOWN and the map it
+ * stands on is the district scene's business, not this table's. The keys
+ * themselves did not change — the Guild Grounds' stations are the square's
+ * own, carried over — which is exactly why nothing else here had to.
+ */
 export type TownStationKey = Exclude<TownFeatureId, 'chat'>;
 
 export interface TownFeatureDef {
     id: TownFeatureId;
-    /** Hub station key rendering the place (absent = no physical station). */
+    /** Station key rendering the place (absent = no physical station). */
     station?: TownStationKey;
     /** The recommended anchor that remembers the feature. */
     unlock: Gate;

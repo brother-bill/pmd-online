@@ -1,4 +1,5 @@
 import { inject, isDevMode } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { BaseScene } from '../base/base.scene';
 import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
 import { AssetService } from '../../services/asset.service';
@@ -11,14 +12,38 @@ import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { StoryStateService } from '../../services/story/story-state.service';
+import { HubChatterService } from '../../services/story/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { StoryScript } from '../../../shared/lib/story/story-script';
+import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type {
+    StoryLine,
+    StoryTextData,
+    StoryTextResult,
+} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
 import { nearestWithin } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
 import { aboveTextureKey, belowTextureKey, mountDistrictMap } from './district-descriptor';
+import type { ChatterHost } from './district-chatter';
+import { DistrictChatter } from './district-chatter';
+import type { BubbleLike } from '../../../shared/lib/chat/chat-bubbles';
+import { AppEvents } from '../../../shared/events';
+import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
+import {
+    emitColumn,
+    fadeSpriteForColumn,
+    resolveBeamGeometry,
+} from '../../../shared/lib/dungeon/sheets/column-vfx';
+import { worldToTile } from '../../../shared/config/dungeon.config';
 import {
     DISTRICT_DEPTHS,
     addWorldText,
@@ -77,6 +102,10 @@ export abstract class DistrictScene extends BaseScene {
     protected readonly hubMenu = inject(HubMenuService);
     protected readonly trans = inject(TranslationService);
     protected readonly pokemonLoader = inject(PokemonLoaderService);
+    protected readonly portraits = inject(PortraitLoaderService);
+    protected readonly storyState = inject(StoryStateService);
+    protected readonly chatterService = inject(HubChatterService);
+    protected readonly beamRenderer = inject(BeamRenderer);
 
     /** Position broadcast tick (hub PRESENCE_SEND_MS sibling). */
     private static readonly PRESENCE_SEND_MS = 50;
@@ -104,6 +133,13 @@ export abstract class DistrictScene extends BaseScene {
      * default: the plot never clamped, and H1 is a no-behaviour-change rebase.
      */
     protected clampPromptToMap = false;
+
+    /** True while a scripted scene owns input (gates stations and exits). */
+    protected cutsceneActive = false;
+    protected sceneDirector?: CutsceneDirector;
+    protected sceneStage?: CutsceneStage;
+    /** The ambient-chatter layer, once a map has mounted one. */
+    protected chatterLayer?: DistrictChatter;
 
     private exitZones: Phaser.GameObjects.Zone[] = [];
     private exitOverlaps: Phaser.Physics.Arcade.Collider[] = [];
@@ -155,10 +191,12 @@ export abstract class DistrictScene extends BaseScene {
         // reset per-visit state or a second visit arrives pre-departed.
         this.departing = false;
         this.dialogBusy = false;
+        this.cutsceneActive = false;
         this.nearestTarget = null;
         this.playerCollider = undefined;
         this.exitZones = [];
         this.exitOverlaps = [];
+        this.chatterLayer = undefined;
         this.resetVisitState();
 
         // Hold the scene invisible until staged (the hub's anti-pop-in).
@@ -295,7 +333,7 @@ export abstract class DistrictScene extends BaseScene {
 
     /** The shared input gate; a subclass ORs its own overlays onto it. */
     protected isUiCaptured(): boolean {
-        return this.dialogService.hasOpenDialogs() || this.hubMenu.open();
+        return this.dialogService.hasOpenDialogs() || this.hubMenu.open() || this.cutsceneActive;
     }
 
     // ─── the walk-up prompt ───
@@ -372,12 +410,19 @@ export abstract class DistrictScene extends BaseScene {
      * every step, so the body is still even while the player holds the key.
      */
     protected maybeDepart(name: string, exit: DistrictExit): void {
-        if (this.departing || this.dialogBusy || !this.canDepart(name)) return;
+        if (this.departing || this.dialogBusy || this.cutsceneActive) return;
+        if (!this.canDepart(name)) return;
         if (this.dialogService.hasOpenDialogs()) return;
         if (!this.player?.isMoving) return;
         if (exit.intent && !this.player.direction.includes(exit.intent)) return;
         this.departing = true;
         this.player.inputLocked = true;
+        // A road out reads as a portal (doc 30 §3.3, A5) — a white column on
+        // the leader, under the fade out.
+        if (exit.portal) {
+            emitColumn(exit.portal);
+            fadeSpriteForColumn(this, this.player.sprite, exit.portal);
+        }
         this.cameras.main.fadeOut(300, 0, 0, 0);
         this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
             this.transitionToKey(exit.to, { from: exit.spawnOnArrival });
@@ -527,6 +572,154 @@ export abstract class DistrictScene extends BaseScene {
         this.ghosts.clear();
     }
 
+    // ─── ambient chatter (doc 20 §5) ───
+
+    /**
+     * Mount the town-chatter layer on this map (doc 32 §6 H2).
+     *
+     * The plumbing is `DistrictChatter`'s; what each map states is who can
+     * speak on it and where their bubble hangs. A map that never calls this
+     * is simply a quiet one — the plot is, deliberately: the west road has
+     * one tent and no cast.
+     *
+     * (The square still runs its own copy until H4 rebases it onto this
+     * class; it calls the same `DistrictChatter`, so there is one
+     * implementation of the layer rather than two.)
+     */
+    protected mountChatter(host: ChatterHost, createBubble: (text: string) => BubbleLike): void {
+        this.chatterLayer = new DistrictChatter(this, this.chatterService, host, createBubble);
+        // Glued on postupdate for the same reason the prompt is: update()
+        // lags a physics step and the text shakes against the sprite.
+        this.events.on('postupdate', () => this.chatterLayer?.follow());
+        this.events.on('update', () => this.chatterLayer?.update());
+        // One cooldown of quiet on arrival: the map fades in, story beats get
+        // first refusal, and nobody bickers over a cutscene.
+        this.chatterLayer.quietForOneCooldown();
+        void this.chatterService.refresh();
+    }
+
+    /**
+     * The column channel (doc 30 §3.3, A5): a `PLAY_BEAM` with `column: true`
+     * lands as a shaft of light on the leader. The square installs the same
+     * listener; a map that never installs it still fades the sprite, it just
+     * does not draw the shaft.
+     */
+    protected installColumnChannel(): void {
+        this.onBus(AppEvents.PLAY_BEAM, data => {
+            const geometry = resolveBeamGeometry(data, () => {
+                const sprite = this.player?.sprite;
+                return sprite ? { x: worldToTile(sprite.x), y: worldToTile(sprite.y) } : null;
+            });
+            if (!geometry) return;
+            void this.beamRenderer.play(this, geometry.from, geometry.to, data.key, {
+                fps: data.fps,
+                holdMs: data.holdMs,
+                flashFrame: data.flashFrame,
+            });
+        });
+    }
+
+    // ─── scripted scenes (doc 13 / doc 15 §0) ───
+
+    /** PMD story dialogue (portraits + emotions); resolves the choices made. */
+    protected async sayStory(lines: (string | StoryLine)[]): Promise<StoryTextResult> {
+        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            {
+                data: { lines },
+                disableClose: true,
+                backdropClass: 'cdk-overlay-transparent-backdrop',
+            },
+        );
+        const picks = (await firstValueFrom(ref.closed)) as unknown as
+            | StoryTextResult
+            | undefined;
+        return picks ?? {};
+    }
+
+    /** The keyed say-pipeline bound to the recorded cast; null pre-cast. */
+    protected async buildStoryScript(): Promise<StoryScript | null> {
+        const cast = await this.storyState.cast();
+        if (!cast) return null;
+        return new StoryScript(this.trans, cast);
+    }
+
+    /**
+     * Degraded pipeline for scenes with no Partner lines: the leader fills
+     * both cast slots. Null pre-quiz (empty roster).
+     */
+    protected async buildLeaderStandInScript(): Promise<StoryScript | null> {
+        const leader = await this.save.getLeader();
+        if (!leader) return null;
+        const stand = {
+            rosterId: leader.id,
+            species: leader.species,
+            dexNo: leader.dexNo,
+            name: this.storyState.speciesName(leader.species),
+        };
+        return new StoryScript(this.trans, { hero: stand, partner: stand });
+    }
+
+    /**
+     * Scene-entry helper (doc 15 §0): input/camera boilerplate, portrait
+     * pre-warm and the cast-swap garnish, hoisted out of the square by
+     * doc 32 §6 H2 — the Play Yard's opening beat moved north with its
+     * station, and a second copy of this would have been the third.
+     *
+     * `animations` is the scene's up-front declaration (`CutsceneStage`):
+     * those animations are in place before the first beat and the cast loads
+     * scoped to them.
+     */
+    protected async runStoryScene<T>(
+        script: StoryScript,
+        portraitDexNos: number[],
+        scene: () => Promise<T>,
+        animations?: CutsceneAnimationDecl,
+    ): Promise<T | undefined> {
+        this.sceneDirector = new CutsceneDirector(this);
+        this.sceneStage = new CutsceneStage(this, this.pokemonLoader);
+        this.cutsceneActive = true;
+        this.player.inputLocked = true;
+        this.session.updateLocalStatus({ inCutscene: 1 });
+        try {
+            // Warm all portraits so emotion swaps never flash mid-dialogue
+            await this.portraits.preloadPortraitsFor(portraitDexNos);
+
+            const leader = await this.save.getLeader();
+            if (
+                leader &&
+                leader.id !== script.cast.hero.rosterId &&
+                !(await this.save.getStoryFlag('act1-castswap-said'))
+            ) {
+                await this.sayStory([script.partner('story.common.castswap.1', 'Happy')]);
+                await this.save.setStoryFlag('act1-castswap-said');
+            }
+
+            return await this.sceneStage.present(animations, scene);
+        } finally {
+            this.sceneStage.destroyAll();
+            this.sceneDirector = undefined;
+            this.sceneStage = undefined;
+            this.cutsceneActive = false;
+            this.player.inputLocked = false;
+            this.setPlayerVisible(true);
+            this.session.updateLocalStatus({ inCutscene: 0 });
+            this.restoreCameraFollow();
+        }
+    }
+
+    protected restoreCameraFollow(): void {
+        if (this.player?.sprite) {
+            this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        }
+    }
+
+    /** Story scenes stage the cast as actors; the live player hides meanwhile. */
+    protected setPlayerVisible(visible: boolean): void {
+        this.player?.sprite?.setVisible(visible);
+        this.player?.shadow?.setVisible(visible);
+    }
+
     // ─── helpers ───
 
     protected fadeOut(ms: number): Promise<void> {
@@ -574,6 +767,8 @@ export abstract class DistrictScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.chatterLayer?.destroy();
+        this.chatterLayer = undefined;
         this.destroyGhosts();
         this.ghostsLoading.clear();
         this.player?.destroy();
