@@ -1530,7 +1530,14 @@ export class PlotScene extends BaseScene {
         this.lightOverlay?.destroy();
         this.lightOverlay = undefined;
         if (this.roomBgmPlaying) {
-            this.musicService.play(PLOT_BGM, { crossfadeMs: 600, fadeInMs: 600 });
+            // …but only while we are still ON the plot. This also runs from
+            // `onShutdown` — the host left while we were inside their house,
+            // say — and crossfading the plot's theme in on the way to the
+            // hub would put a second of the wrong music under the transition
+            // the hub is about to start its own track over.
+            if (this.scene.isActive()) {
+                this.musicService.play(PLOT_BGM, { crossfadeMs: 600, fadeInMs: 600 });
+            }
             this.roomBgmPlaying = false;
         }
         this.roomEffects = {};
