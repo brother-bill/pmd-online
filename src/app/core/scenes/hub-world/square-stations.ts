@@ -92,8 +92,17 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         labelColor: '#ffd54f',
         sublabelKey: 'story.square.station.gate-sub',
     },
-    // The loop's start.
-    { key: 'board', anchor: 'board', x: 430, y: 400, labelKey: 'story.square.station.board' },
+    // The loop's start — and, since W1, a board rather than a bush.
+    //
+    // (430,400) stood it ON the hedge the painting runs down the west side of
+    // the crossroads: with the obstacle layer re-cut from the painting that
+    // spot is inside a collider, unapproachable from the east, and what the
+    // owner saw there was "a bush" (playtest 2026-09-15) because the hedge
+    // was the only thing drawn under the label. This is the crossroads' south
+    // arm — open plaza, clear of both hedge rows, 8 approach octants, 67px
+    // from the guild — and `HubWorldScene.decorateStation` stands the
+    // `Mission_Board.None` art on it.
+    { key: 'board', anchor: 'board', x: 520, y: 390, labelKey: 'story.square.station.board' },
     // The loop's middle, and TWO brothers behind the north-west stall again
     // (owner playtest 2026-09-15): "The TM Kecleon store should also be next
     // to the Kecleon shop in its old position."
@@ -219,11 +228,19 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
     },
     // The west road's signpost — a forgotten place until Persian hands the
     // deed over (doc 19). The label comes from the feature's own subtree.
+    //
+    // It stood at (170,520) while the west road's mouth was up by the bushes.
+    // W1 moved the mouth down into the fence gap the painting actually leaves
+    // (see `SQUARE_ROADS`), and re-cut the obstacles from the painting — which
+    // left (170,520) inside the south-west tree line, 119px from the nearest
+    // ground a player can stand on. A signpost nobody can read is a signpost
+    // that did not ship, so it moves to the road it points down: the north
+    // verge of the west road, in the mouth of the fence gap.
     {
         key: 'plot',
         anchor: 'plot',
-        x: 170,
-        y: 520,
+        x: 60,
+        y: 300,
         labelKey: 'story.square.plot.name',
         feature: 'plot',
     },
@@ -295,15 +312,21 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
             to: Scenes.Plot,
             spawnOnArrival: 'hub',
             intent: 'left',
-            // Re-picked from doc 22's first pass (0,380): that spot sits in a
-            // pocket the shipped obstacle layer walls off completely — the
-            // only reachable west-edge ground is y 8–272 / 304–328 (BFS over
-            // the map's colliders, runtime-verified), so the road mouth lives
-            // at y 200–272, west of the Kecleon shop.
-            rect: { x: 0, y: 200, w: 12, h: 72 },
+            // In the FENCE GAP, which is what the painting says the way west
+            // is (owner playtest 2026-09-15: "the hitbox for it needs to be
+            // shifted down between the fences instead of by the bush. It's
+            // misaligned center").
+            //
+            // The west edge carries two painted fences — one at y 273–290,
+            // one at y 337–353 — with the road running out between them. The
+            // old rect (y 200–272) sat above the upper fence, beside the row
+            // of three round bushes, which is exactly the bush the owner
+            // walked into. The gap is y 290–337; this is centred in it, and
+            // `returnSpawn` lands on the road's own middle.
+            rect: { x: 0, y: 292, w: 12, h: 44 },
             portal: PLOT_PORTAL,
         },
-        returnSpawn: { x: 20, y: 236 },
+        returnSpawn: { x: 20, y: 306 },
         returnSpawnAnchor: 'spawn-west',
         beat: 'square.plot',
         closedLineKey: 'story.home.closed.1',
@@ -370,24 +393,28 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
 /**
  * Pokémon Square, as data (doc 32 §6 H4).
  *
- * The plot shape, not the district shape: `pokemon-square-final.json` draws
- * `5327.png` as an image-as-tileset in three tile layers, and its "World
- * (Collide)" layer is the IDENTITY render of that 944×704 painting (verified
- * against the shipped map — 2596 of 2596 cells, gids 1…2596 in order). So the
- * painting arrives through the tileset and the scene no longer also draws it
- * as a background image underneath, which was a second copy of the same
- * bytes on screen.
+ * The plot shape, not the district shape: `square.json` draws `5327.png` as
+ * an image-as-tileset in three tile layers, and its "World (Collide)" layer
+ * is the IDENTITY render of that 944×704 painting (verified against the
+ * shipped map — 2596 of 2596 cells, gids 1…2596 in order). So the painting
+ * arrives through the tileset and the scene no longer also draws it as a
+ * background image underneath, which was a second copy of the same bytes on
+ * screen.
  *
- * Two things here are the square's alone, and both are flags rather than a
- * fourth copy of the plumbing: the map is on the CDN's hand-managed
- * `feature/` prefix (`mapOnCdn`), and it ships no "Stations" object layer at
- * all (`stationsOnMap: false`), so every arrival and every station falls back
- * to the coordinates in this file.
+ * The map is IN THE REPO since W1 (`public/maps/square.json`, the same shelf
+ * `plot.json` and the districts sit on). It used to be fetched from the CDN's
+ * hand-managed `feature/` prefix, which meant the square was the one map in
+ * town whose hitboxes could not be read in a diff or changed in a commit —
+ * and the square is the map every playtest starts on. The PAINTING stays on
+ * the CDN (`tileset.imageUrl`): it is 350KB of art, and art belongs there.
+ *
+ * What is still the square's alone is that it ships no "Stations" object
+ * layer at all (`stationsOnMap: false`), so every arrival and every station
+ * falls back to the coordinates in this file.
  */
 export const HUB_DESCRIPTOR: DistrictDescriptor = {
     key: Scenes.HubWorld,
-    mapJson: 'feature/hub-world/pokemon-square-final.json',
-    mapOnCdn: true,
+    mapJson: 'maps/square.json',
     tileset: {
         name: 'pokemon-square-base',
         textureKey: 'tiles',

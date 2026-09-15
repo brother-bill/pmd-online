@@ -239,7 +239,10 @@ mount are vestigial and can be removed from `infra/tahatime/` at leisure.
   not yet sprited upstream; re-check with the pipeline runbook
   ([`docs/asset-pipeline.md`](docs/asset-pipeline.md)).
 - **Tiled map annotation (optional)** — add a `Stations` object layer to
-  `pokemon-square-final.json` to position hub NPCs map-side.
+  `public/maps/square.json` to position hub NPCs map-side. (The map itself
+  came home off the CDN in W1, along with a re-traced `obstacles` layer and a
+  `canopy` one; `hub-station-reach.spec.ts` asserts the Stations layer is
+  still absent, so it will say so when this is done.)
 - Done: googleClientId filled in both environments (2026-07-05); api-time
   migration ran; pmd-online in ALLOWED_ORIGINS.
 
