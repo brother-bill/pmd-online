@@ -46,11 +46,16 @@ const TEAM = {
  * square (doc 32 §3, H2).
  *
  * It used to be Chansey, flatly — she was the team desk and the desk was on
- * the path. Doc 32 moved the register to the Guild Grounds, and a scene that
+ * the path. H2 moved the register to the Guild Grounds, and a scene that
  * names an NPC the player cannot see is a bug in the fiction, not a missing
- * sprite. So the witness is the first of these the map HAS: the order is who
- * would most plausibly be counting a gold-rank team's visit, and Chansey
- * still leads it for the day she is back behind a counter here.
+ * sprite. So the witness became the first of these the map HAS: the order is
+ * who would most plausibly be counting a gold-rank team's visit.
+ *
+ * That day came — the owner's 2026-09-15 playtest sent the register back to
+ * the gate end of the square, so `npcAt('team')` resolves again and Chansey
+ * leads the scene as she originally did. The lookup stays: it is what made
+ * the move survivable in the first place, and it is what will hold if a
+ * later district takes one of these counters away again.
  *
  * Both of her lines survive the swap by design — "that's Team Alakazam" and
  * "they didn't even sign the guest book" are a clerk's lines, not hers.

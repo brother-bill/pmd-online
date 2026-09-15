@@ -360,6 +360,7 @@
                 "storage": "Almacén de Kangaskhan",
                 "bank": "Banco de Persian",
                 "party": "Jugar juntos",
+                "team": "Registro del equipo",
                 "guild": "Gremio de los Fareros"
             }
         },
@@ -2268,7 +2269,8 @@
         "district": {
             "north": {
                 "station": {
-                    "team": "Registro del equipo",
+                    "guildhall": "El Gremio",
+                    "guildhall-sub": "Lee el diario del equipo",
                     "megashop": "Megapiedras",
                     "quiz": "Carpa del test",
                     "dojo": "Dojo de Marowak"
@@ -2280,7 +2282,7 @@
                 },
                 "sign": {
                     "title": "↑ Recinto del Gremio",
-                    "body": "Dojo · Patio · Registro",
+                    "body": "Dojo · Patio · Gremio",
                     "locked": "Las puertas del dojo siguen cerradas."
                 }
             },

@@ -79,7 +79,7 @@ south; **home goods** go west with the homes.
 |---|---|---|---|
 | dungeon gate | square E | square | the loop's exit; the Updraft column stays |
 | bulletin board | square | square | the loop's start |
-| Kecleon shop, TM shop | square (row) | square, **one painted stall each** | the loop's middle |
+| Kecleon shop, TM shop | square (row) | square, **both on the north-west stall, 24 px apart** | the loop's middle. *Owner correction, playtest 2026-09-15: "The TM Kecleon store should also be next to the Kecleon shop in its old position. It's ok to move the mega evolution stones and other stuff." H4 had sent the TM counter to the south-east stall; the bug §1 measured was FOUR brothers on the carpet, not two* |
 | Kangaskhan storage | square | square | the loop |
 | Persian bank | square | square | banking before a run |
 | Ampharos guild (charter) | square | square | early story beat must be found by a new player; §4 signposts point north from here |
@@ -88,7 +88,8 @@ south; **home goods** go west with the homes.
 | plot signpost | square W | square W | the west road |
 | **Kecleon Wares (furniture)** | square (row) | **west road**, on the plot map beside the homes | home goods next to homes; breaks the four-Kecleon row |
 | **Kecleon Mega stones** | square (row) | **north**, the shop stall | battle gear by the dojo |
-| **Chansey team management / register** | square | **north**, the guild tree-hut door | the guild hall |
+| **Chansey team management / register** | square | **square**, back at (773,260) on the east road | *Owner correction, playtest 2026-09-15: "It makes sense to move the Team Register chansey back to their original spot near the dungeon entrance since that's where parties are usually made/dispatched."* H2 had moved it to the guild tree-hut door; the door keeps a walk-up line of its own (below) rather than going dead |
+| **The guild tree-hut door** | — | **north**, `entrance_post_office` | what is left where the register stood: labelled "The Guild", opens the **Team Log** — the Charter page of what the town remembers and the transcript of what it has said (doc 19, doc 20 §5). A painted door whose prompt vanished with its clerk reads as scenery |
 | **Marowak dojo** | square | **north**, the plaza | training |
 | **Munchlax Play Yard + 3 tables + RPS Munchlax** | square (clump) | **north**, the fenced lawns | the yard is literally fenced on this painting |
 | **Wobbuffet quiz tent** | square | **north**, by the guild | intake |
@@ -96,27 +97,56 @@ south; **home goods** go west with the homes.
 | **Whiscash pond (fishing)** | square | **south**, the sea | fishing off the ferry pier; the Sea_Cradle prop rides along |
 | **Manaphy Luminous Spring** | square | **south**, the statue plinth | the water Pokémon at the water; a dedicated `LuminousSpring` map (600², exits south) is the later upgrade |
 
-After the move the square holds **11 stations** on 59×44 tiles, none closer
-than 64 px. North holds 8, south 3 (with room for the canyon riverside and
-the cliff picnic maps later — both are E–W corridors and the south map has
-west/east exits waiting).
+After the move the square holds **12 stations** on 59×44 tiles, none closer
+than 64 px except the two Kecleons, who share one stall (below). North holds 8
+(seven counters plus the tree-hut door), south 3 (with room for the canyon
+riverside and the cliff picnic maps later — both are E–W corridors and the
+south map has west/east exits waiting).
 
 **H4 correction, measured off the painting.** "Spread 64 px apart" was not
 possible on the north-west stall: its red carpet — the ground a keeper can
 actually stand on behind the counter — is world x 279–320, **41 px wide**,
-which is why four brothers ended up 17 px apart on it in the first place. The
-square has a second, identical red-carpet market stall in the south-east
-quadrant with nobody behind it, so the TM counter took that one. The two
-Kecleons are 473 px apart: the walk-up radii do not merely stop overlapping,
-they stop touching. Ampharos also moved 16 px north, off 63.7 px from the
-bulletin board — the last pair still inside the 64 px rule once the knots were
-untied.
+which is why four brothers ended up 17 px apart on it in the first place.
+Ampharos also moved 16 px north, off 63.7 px from the bulletin board — the
+last pair still inside the 64 px rule once the knots were untied.
+
+**W2 correction, playtest 2026-09-15.** H4 answered the 41 px carpet by
+sending the TM counter to the square's *other* painted red-carpet stall, in
+the south-east quadrant, 473 px away. The owner's reading is the one above:
+four brothers on that carpet was the bug, two is not, and the TM Kecleon
+belongs beside the shop. So the pair is back on it and the rule they are held
+to changes rather than relaxes — a distance bar cannot mean anything for two
+keepers served across the same counter, so what has to hold is that the
+**street in front of it splits between them**:
+
+- The painting puts a sack on the carpet's west end (x 265–280) and a barrel
+  on its east (305–314); the clear strip between is x 280–305, and the
+  brothers stand at its ends, **24 px apart** — the widest the owner's 20–24
+  px allows.
+- The alcove in front of the counter is the same width: a 16 px body can
+  stand at sprite x 281…305 and no further either way. Their midpoint is 292,
+  so walking into the west wall offers `shop` and into the east wall offers
+  `tmshop`, by ~8 px of distance margin each. `hub-station-reach.spec.ts`
+  asserts that against the shipped collider layer;
+  `e2e/tests/kecleon-brothers.spec.ts` walks into both walls and reads the
+  prompt the scene actually resolved.
+- Their two labels are the only pair in town that needs a `labelOffsetY`
+  (the TM counter's sits one row higher). The mega-stone Kecleon stays north.
+
+The register move is the same shape in reverse: `team` is a square station
+again at its pre-H2 (773,260), its ambient bed comes back to (815,260) with
+it, the Alakazam cutscene's `npcAt('team')` lookup resolves to Chansey again
+without changing (H2 built it precisely so a move could not silence the
+scene), and the tree-hut door stays a station on the Guild Grounds.
 
 ## 4. Wayfinding
 
 - A **signpost at each road** (the plot has one already): "↑ Guild Grounds —
-  Dojo · Yard · Register", "↓ The Landing — Fishing · Trade Post · Spring".
+  Dojo · Yard · Guild", "↓ The Landing — Fishing · Trade Post · Spring".
   Locked districts read their gate the way the plot sign does (doc 19 §2).
+  (The north sign read "… · Register" until the W2 correction sent the
+  register back to the square; a sign may never advertise a counter that is
+  not down that road.)
 - The **party sidebar** names the location (`story.party.location.north/
   south`); chat's `WORLD_SCENES` gains both; `PresenceLocation` gains
   `'north' | 'south'` (doc 19 §8 anticipated exactly this).
@@ -149,6 +179,9 @@ for places that are one of many.
   `animLayers`, the three moved stations at the dock, both exits, signpost.
 - **H4** — The Square after the move: spread the Kecleons, re-home the ambient
   props, the two road signposts, Wares on the west road.
+- **W2** — The owner's two corrections to §3 (playtest 2026-09-15): the TM
+  Kecleon back beside the shop on the north-west carpet, Chansey's register
+  back to (773,260), the tree-hut door kept as the Team Log's station.
 - Operator: `rsground-to-tiled.py` (done), uploads under `feature/district/`
   (done for north, south, beach-waves), later maps on request
   (`luminous_spring`, `canyon_camp`, `cliff_camp`, `rest_stop` for a

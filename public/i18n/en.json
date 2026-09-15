@@ -1245,6 +1245,7 @@
                 "storage": "Kangaskhan Storage",
                 "bank": "Persian Bank",
                 "party": "Play Together",
+                "team": "Team Register",
                 "guild": "Lampkeepers' Guild"
             }
         },
@@ -3153,7 +3154,8 @@
         "district": {
             "north": {
                 "station": {
-                    "team": "Team Register",
+                    "guildhall": "The Guild",
+                    "guildhall-sub": "Read the Team Log",
                     "megashop": "Mega Stones",
                     "quiz": "Quiz Tent",
                     "dojo": "Marowak Dojo"
@@ -3165,7 +3167,7 @@
                 },
                 "sign": {
                     "title": "↑ Guild Grounds",
-                    "body": "Dojo · Yard · Register",
+                    "body": "Dojo · Yard · Guild",
                     "locked": "The dojo doors are still shut."
                 }
             },
