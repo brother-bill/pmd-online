@@ -1,0 +1,154 @@
+import type Phaser from 'phaser';
+import type { Scenes } from '../../../shared/enums/scenes';
+import type { PresenceLocation } from '../../../shared/config/scene-registry';
+import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
+import { readDistrictMap } from './district-map';
+import { buildColliders } from './district-plumbing';
+import { DISTRICT_DEPTHS } from './district-plumbing';
+
+/**
+ * What an outdoor map IS, as data (doc 32 §6, H1).
+ *
+ * A district scene is a descriptor plus whatever that place does for a
+ * living: the plumbing — anchors, colliders, camera, player, prompt, exits,
+ * presence, the click logger — comes from `DistrictScene`, and this is the
+ * only thing each map has to state for itself.
+ */
+export interface DistrictExit {
+    /** Scene to hand off to. */
+    to: Scenes;
+    /** The `from` value the target reads to pick its paired spawn point. */
+    spawnOnArrival: string;
+    /**
+     * The direction the player must be WALKING for this exit to fire.
+     * Standing in the rect never departs (the hub/plot rule): it is input
+     * intent, not body velocity — at a map's edge Arcade zeroes velocity
+     * every step, so the body is not moving even while the player holds a key.
+     */
+    intent?: 'left' | 'right' | 'up' | 'down';
+    /** Fallback rect for a map whose "Exits" layer has no rect of this name. */
+    rect?: MapRect;
+}
+
+export interface DistrictDescriptor {
+    /** Scene key — also the tilemap/texture cache prefix. */
+    key: string;
+    /** Map JSON URL: in-repo (`maps/north.json`) or a CDN path. */
+    mapJson: string;
+    /**
+     * The painting below the player, CDN-relative (doc 32 §2: the painting IS
+     * the map). Drawn with `add.image` at native size — never resampled.
+     */
+    image?: string;
+    /** Optional second painting drawn OVER the player (cliffs, hut tops). */
+    imageAbove?: string;
+    /**
+     * Tile-layer maps (the plot shape) name their tileset instead of an image.
+     * `imageUrl` is loaded only when the texture is not already in the game.
+     */
+    tileset?: { name: string; textureKey: string; imageUrl?: string };
+    /** Fixed camera zoom: 4 for the 16px maps, 3 for the 24px districts. */
+    zoom: number;
+    bgm: string;
+    presence: PresenceLocation;
+    /** Used when the map's "Stations" layer has no matching spawn point. */
+    spawnDefault: MapPoint;
+    /**
+     * Arrival `from` → the "Stations" point to spawn on. Unlisted arrivals
+     * (and the first visit) use the point named `spawn`, then `spawnDefault`.
+     */
+    spawns?: Record<string, string>;
+    /** Exit name (as on the map's "Exits" layer) → where it goes. */
+    exits: Record<string, DistrictExit>;
+}
+
+/** Texture key for a painted map's below-player art. */
+export function belowTextureKey(descriptor: DistrictDescriptor): string {
+    return `${descriptor.key}-below`;
+}
+
+/** Texture key for a painted map's above-player art. */
+export function aboveTextureKey(descriptor: DistrictDescriptor): string {
+    return `${descriptor.key}-above`;
+}
+
+export interface MountedDistrictMap {
+    data: DistrictMapData;
+    obstacles: Phaser.Physics.Arcade.StaticGroup;
+    /** Exit rects: the map's own where it has one, the descriptor's otherwise. */
+    exits: Map<string, MapRect>;
+    /** Where the player stands on arrival. */
+    spawn: MapPoint;
+}
+
+/**
+ * Put a map on screen and in the physics world: read it, draw it, build its
+ * colliders, bound the world, resolve the spawn and the exit rects.
+ *
+ * This is the whole map layer of an outdoor scene, as one call with no DI in
+ * it — `DistrictScene.onCreate` runs exactly this, and a spec can run it
+ * against a scene double over a real `public/maps/*.json`.
+ *
+ * Painted maps draw with `add.image` at native size: camera zoom is the only
+ * thing between world px and screen px (doc 32 §2), so the JSON's tile grid is
+ * authoring metadata and nothing here scales by it.
+ */
+export function mountDistrictMap(
+    scene: Phaser.Scene,
+    descriptor: DistrictDescriptor,
+    json: TiledMapJson,
+    opts: { from?: string; debug?: boolean } = {},
+): MountedDistrictMap {
+    const data = readDistrictMap(json);
+
+    if (descriptor.tileset) {
+        // The plot shape: tile layers through an image-as-tileset.
+        const map = scene.make.tilemap({ key: descriptor.key });
+        const tileset = map.addTilesetImage(
+            descriptor.tileset.name,
+            descriptor.tileset.textureKey,
+        );
+        if (tileset) {
+            for (const layer of data.tileLayers) map.createLayer(layer, tileset, 0, 0);
+        } else {
+            console.error(`[District] tileset '${descriptor.tileset.name}' not found`);
+        }
+    } else {
+        // The district shape: the painting, once, at 1:1.
+        if (descriptor.image) {
+            scene.add
+                .image(0, 0, belowTextureKey(descriptor))
+                .setOrigin(0, 0)
+                .setDepth(DISTRICT_DEPTHS.below);
+        }
+        if (descriptor.imageAbove) {
+            scene.add
+                .image(0, 0, aboveTextureKey(descriptor))
+                .setOrigin(0, 0)
+                .setDepth(DISTRICT_DEPTHS.above);
+        }
+        // A painting whose JSON names art the descriptor does not load would
+        // otherwise be an invisible map — say so rather than draw nothing.
+        if (data.belowImage && data.belowImage !== descriptor.image) {
+            console.warn(
+                `[District] ${descriptor.key}: map draws '${data.belowImage}' but the ` +
+                    `descriptor loads '${descriptor.image ?? 'nothing'}'`,
+            );
+        }
+    }
+
+    const obstacles = buildColliders(scene, data.colliders, { debug: opts.debug });
+    scene.physics.world.setBounds(0, 0, data.widthPx, data.heightPx);
+
+    const spawnName = (opts.from && descriptor.spawns?.[opts.from]) || 'spawn';
+    const spawn = data.anchors.get(spawnName) ?? descriptor.spawnDefault;
+
+    const exits = new Map<string, MapRect>();
+    for (const [name, exit] of Object.entries(descriptor.exits)) {
+        const rect = data.exits.get(name) ?? exit.rect;
+        if (rect) exits.set(name, rect);
+        else console.warn(`[District] ${descriptor.key}: exit '${name}' has no rect`);
+    }
+
+    return { data, obstacles, exits, spawn };
+}

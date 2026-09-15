@@ -30,10 +30,17 @@ import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
- * 'hub' and 'plot' positions are scene pixels. Missing (older payloads)
+ * every other location is scene pixels on that map. Missing (older payloads)
  * reads as 'dungeon' to keep floor-ghost behavior.
+ *
+ * The union itself now comes from the SCENE REGISTRY (doc 32 §6): adding an
+ * outdoor map used to mean editing this union, the chat widget's
+ * `WORLD_SCENES` and the party sidebar's label switch separately, and missing
+ * one of them was silent. Re-exported here because every presence field and
+ * filter below is typed on it.
  */
-export type PresenceLocation = 'hub' | 'dungeon' | 'plot';
+import type { PresenceLocation } from '../../../shared/config/scene-registry';
+export type { PresenceLocation };
 
 export interface PeerPresence {
     peerId: string;
@@ -689,9 +696,24 @@ export class PartySessionService {
         );
     }
 
+    /**
+     * Peers standing on one outdoor map (doc 32 §6) — the general form every
+     * district's ghost pass uses; x/y are scene pixels.
+     *
+     * 'dungeon' is deliberately answerable here too, and reads the same way
+     * `peersOnFloor` does (an absent location is an older peer on a floor),
+     * so no caller has to special-case the one location that predates the tag.
+     */
+    peersIn(location: PresenceLocation): PeerPresence[] {
+        if (location === 'dungeon') {
+            return this.peers().filter(p => (p.location ?? 'dungeon') === 'dungeon');
+        }
+        return this.peers().filter(p => p.location === location);
+    }
+
     /** Peers currently in the hub world (hub ghost rendering); x/y are pixels. */
     peersInHub(): PeerPresence[] {
-        return this.peers().filter(p => p.location === 'hub');
+        return this.peersIn('hub');
     }
 
     /**

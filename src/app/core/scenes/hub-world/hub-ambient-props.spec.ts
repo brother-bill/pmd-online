@@ -17,7 +17,7 @@ import { AMBIENT_DEPTH, HUB_AMBIENT_PROPS } from './hub-ambient-props';
  *
  *  1. the geometry, against the shipped `obstacles` layer — the same fixture
  *     `hub-station-reach.spec.ts` flood-fills, frozen by
- *     `pnpm run emit:hub-obstacles`. A `ground` prop must be clear of every
+ *     `pnpm run emit:map-obstacles hub`. A `ground` prop must be clear of every
  *     collider; a `water` prop must be inside one (the river IS a collider),
  *     which is what keeps the pond's cradle off the bank.
  *  2. the art, against the frozen `objects/manifest.json` — a prop naming a

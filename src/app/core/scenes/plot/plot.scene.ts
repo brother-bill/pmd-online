@@ -1,21 +1,19 @@
-import { Injector, effect, inject, isDevMode, untracked } from '@angular/core';
+import { Injector, effect, inject, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { BaseScene } from '../base/base.scene';
+import { DistrictScene } from '../district/district.scene';
+import type { DistrictPromptTarget } from '../district/district.scene';
+import type { DistrictDescriptor } from '../district/district-descriptor';
+import type { DistrictMapData, MapPoint } from '../district/district-map';
 import { Scenes } from '../../../shared/enums/scenes';
-import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
-import { AssetService } from '../../services/asset.service';
-import { DialogService } from '../../services/dialog/dialog.service';
-import { SaveService } from '../../services/save/save.service';
-import { MusicService } from '../../services/music/music.service';
-import { PartySessionService } from '../../services/party/party-session.service';
-import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PLOT_BGM } from '../../../shared/config/music-registry';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { InputBindingsService } from '../../services/input/input-bindings.service';
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
-import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
+// The service itself is the base class's (`DistrictScene.dialogService`);
+// the TYPE is still this file's business — `openHomeDialog` takes whatever
+// `DialogService.open` takes, so the two can never drift apart.
+import type { DialogService } from '../../services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
@@ -24,7 +22,6 @@ import { HomeVisitStore } from '../../services/home/home-visit.store';
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeVisitResult } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../../../shared/lib/home/home-snapshot';
-import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import {
     animatedPropHandle,
@@ -32,7 +29,6 @@ import {
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
@@ -62,11 +58,45 @@ import type {
     StoryTextData,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 
-/** Walk-up interaction radius in pixels (hub STATION_RADIUS sibling). */
-const INTERACT_RADIUS = 48;
-
 /** Interior overlay sits above every map/prop depth (guild-induction precedent). */
 const INTERIOR_DEPTH = 7500;
+
+/**
+ * The west road, as data (doc 32 §6 H1). Every number here was a literal in
+ * this file before the rebase; the coordinates and the exit are unchanged, so
+ * a visit to the plot looks exactly as it did.
+ *
+ * The map is authored in-repo (agents cannot upload to the CDN's hand-managed
+ * `feature/` prefix) and draws through the hub's image-as-tileset, which is
+ * why this descriptor names a `tileset` rather than a painting: it is the
+ * plot.json shape, and the districts are the imagelayer shape.
+ */
+const PLOT_DESCRIPTOR: DistrictDescriptor = {
+    key: Scenes.Plot,
+    // TODO: move to feature/plot/plot.json on the CDN once the operator
+    // uploads it alongside real art.
+    mapJson: 'maps/plot.json',
+    tileset: {
+        name: 'pokemon-square-base',
+        textureKey: 'tiles',
+        imageUrl: 'feature/hub-world/5327.png',
+    },
+    /** Fixed camera zoom — same PMD framing as the hub. */
+    zoom: 4,
+    bgm: PLOT_BGM,
+    presence: 'plot',
+    spawnDefault: { x: 600, y: 248 },
+    exits: {
+        // The east-edge road home. Walking INTO it (rightward) departs;
+        // standing in it does not.
+        hub: {
+            to: Scenes.HubWorld,
+            spawnOnArrival: 'plot',
+            intent: 'right',
+            rect: { x: 628, y: 208, w: 12, h: 64 },
+        },
+    },
+};
 
 /** Residents drift one cell at a time on a slow, reduced-motion-safe timer. */
 const RESIDENT_WANDER_MS = 4200;
@@ -82,16 +112,6 @@ interface ResidentSprite {
     shadow: Phaser.GameObjects.Sprite;
     driver: PMDAnimationDriver;
     destroy(): void;
-}
-
-/** A party member walking around the plot we are standing on (doc 22 §6.1). */
-interface PlotGhost {
-    sprite: Phaser.GameObjects.Sprite;
-    shadow: Phaser.GameObjects.GameObject & { x: number; y: number };
-    label: Phaser.GameObjects.Text;
-    driver: PMDAnimationDriver;
-    direction: Direction8;
-    walking: boolean;
 }
 
 /**
@@ -113,51 +133,34 @@ type PlotAnchorKey = 'door' | 'sign' | 'pond';
  * T2a — the west-road plot (doc 22 §1–§3): the ground the player will
  * build a home on. This ticket ships the scene, the map, the tier-0
  * campsite (tent + interim interior) and the way back to the square.
- * Furniture/placement (T2b) and visiting (T2c) are separate tickets —
- * deliberately NO ghosts and no editor here.
+ *
+ * Re-based on `DistrictScene` in doc 32 §6 H1 with no behaviour change: the
+ * map, the anchors, the colliders, the camera, the walker, the `[E]` prompt,
+ * the way home, presence and the ghosts are all the base class's now (they
+ * were literal twins of the hub's), and what is left in this file is what the
+ * west road actually IS — a tent, a house, its residents, and visiting.
  *
  * Every coordinate is a first pass picked against the generated map —
  * re-pick with the dev click logger when the map gets real art.
  */
-export class PlotScene extends BaseScene {
-    private readonly assetService = inject(AssetService);
-    private readonly dialogService = inject(DialogService);
-    private readonly save = inject(SaveService);
-    private readonly musicService = inject(MusicService);
-    private readonly session = inject(PartySessionService);
-    private readonly hubMenu = inject(HubMenuService);
-    private readonly trans = inject(TranslationService);
+export class PlotScene extends DistrictScene {
     private readonly editor = inject(HomeEditorStore);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
     private readonly bindings = inject(InputBindingsService);
-    private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly records = inject(TownRecordsService);
     private readonly injector = inject(Injector);
 
-    private player!: HubWorldPlayer;
-    private obstacles!: Phaser.Physics.Arcade.StaticGroup;
-    private playerCollider?: Phaser.Physics.Arcade.Collider;
-    private exitOverlap?: Phaser.Physics.Arcade.Collider;
-    private mapWidthPx = 0;
-    private mapHeightPx = 0;
-
-    /** Fixed camera zoom — same PMD framing as the hub. */
-    private static readonly PLOT_ZOOM = 4;
-    /** Position broadcast tick (hub PRESENCE_SEND_MS sibling). */
-    private static readonly PRESENCE_SEND_MS = 50;
-
     /**
      * First-pass anchors; points on the map's "Stations" layer override
-     * them (same contract as the hub's applyStationAnchors).
+     * them (the shared anchor contract — see DistrictScene.onMapRead).
      */
-    private readonly anchors: Record<PlotAnchorKey, { x: number; y: number }> = {
+    private readonly anchors: Record<PlotAnchorKey, MapPoint> = {
         door: { x: 136, y: 344 },
         sign: { x: 168, y: 264 },
         pond: { x: 448, y: 356 },
     };
-    private spawnPoint = { x: 600, y: 248 };
     /**
      * Top-left of the yard grid in world pixels (doc 31 §2.3's yard
      * rendering). A first pass against the authored map, like every other
@@ -166,16 +169,8 @@ export class PlotScene extends BaseScene {
      * fence below. A "Stations" point named `yard` overrides it, so the map
      * gets the final say once the plot has real art.
      */
-    private yardOrigin = { x: 108, y: 360 };
-    private homePoints: { x: number; y: number }[] = [];
-    /** East-edge return rect; an "Exits" rect named 'hub' overrides it. */
-    private hubExitRect = { x: 628, y: 208, w: 12, h: 64 };
-
-    private interactPrompt?: Phaser.GameObjects.Text;
-    private nearestAnchor: PlotAnchorKey | null = null;
-    private dialogBusy = false;
-    private departing = false;
-    private lastPresenceSync = 0;
+    private yardOrigin: MapPoint = { x: 108, y: 360 };
+    private homePoints: MapPoint[] = [];
 
     /** Interior state (tent at tier 0, a real room from tier 1 — doc 22 §3.3). */
     private interiorOpen = false;
@@ -221,36 +216,22 @@ export class PlotScene extends BaseScene {
     private residentTalkBusy = false;
 
     // ─── visiting (T2c) ───
-    /** Party ghosts standing on THIS plot; keyed by peer id. */
-    private plotGhosts = new Map<string, PlotGhost>();
-    private plotGhostsLoading = new Set<string>();
     /** True while the visit dialog / a visit transition owns the scene. */
     private visitBusy = false;
     /** The pointing hand in a VISITED house (the editor's cursor is ours). */
     private visitCursor = { x: 1, y: 1 };
 
+    /** Above the interior overlay, so "[E] Leave" survives inside the house. */
+    protected override promptDepth = INTERIOR_DEPTH + 20;
+
     constructor() {
-        super(Scenes.Plot);
+        super(PLOT_DESCRIPTOR);
     }
 
-    /** Placeholder markers show only under ?debug (fleet acceptance rule). */
-    private get debugMarkers(): boolean {
-        return new URLSearchParams(window.location.search).has('debug');
-    }
-
-    override onPreload(): void {
+    protected override onDistrictPreload(): void {
         // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the
         // animated plot props (A6) read their geometry from here.
         this.sheetLoader.preloadManifests(this);
-        // The plot reuses the hub's image-as-tileset; the texture normally
-        // already exists because the plot is only reachable through the hub.
-        if (!this.textures.exists('tiles')) {
-            this.load.image('tiles', this.assetService.getAssetUrl('feature/hub-world/5327.png'));
-        }
-        // Authored in-repo (agents cannot upload to the CDN's hand-managed
-        // feature/ prefix). TODO: move to feature/plot/plot.json on the CDN
-        // once the operator uploads it alongside real art.
-        this.load.tilemapTiledJSON('plot-map', 'maps/plot.json');
         this.load.image('plot-tent', this.assetService.getAssetUrl('objects/Tent.Flip.png'));
         this.load.image('plot-fence', this.assetService.getAssetUrl('objects/Fence.Flip.png'));
         this.load.image('plot-sign', this.assetService.getAssetUrl('objects/Sign.None.png'));
@@ -271,87 +252,62 @@ export class PlotScene extends BaseScene {
         }
     }
 
-    override async onCreate(): Promise<void> {
+    protected override resetVisitState(): void {
         this.sheetLoader.initFromCache(this);
-        // Scene instances are reused across transitions (remove: false) —
-        // reset per-visit state or a second visit arrives pre-departed
-        this.departing = false;
-        this.dialogBusy = false;
         this.interiorOpen = false;
         this.interiorSet = undefined;
-        this.exitOverlap = undefined;
-        this.playerCollider = undefined;
-        this.nearestAnchor = null;
         this.visitBusy = false;
         this.visitCursor = { x: 1, y: 1 };
         this.sitting = undefined;
         this.yardInteraction = undefined;
         this.yardSet = undefined;
+    }
 
-        // Hold the scene invisible until staged (hub anti-pop-in pattern)
-        this.cameras.main.setAlpha(0);
-        this.cameras.main.setZoom(PlotScene.PLOT_ZOOM);
-
-        this.musicService.play(PLOT_BGM, { crossfadeMs: 600, fadeInMs: 600 });
-
-        const map = this.make.tilemap({ key: 'plot-map' });
-        this.mapWidthPx = map.widthInPixels;
-        this.mapHeightPx = map.heightInPixels;
-        const tileset = map.addTilesetImage('pokemon-square-base', 'tiles');
-        if (!tileset) {
-            console.error('[Plot] tileset not found');
-            return;
+    /**
+     * The plot's own anchors off the shared "Stations" layer read: the three
+     * walk-up points, plus the model-home silhouettes. `spawn` and the exit
+     * rect are the base class's — every outdoor map has those.
+     */
+    protected override onMapRead(map: DistrictMapData): void {
+        this.homePoints = [];
+        for (const station of map.stations) {
+            const point = { x: station.x, y: station.y };
+            // The yard grid's top-left, NOT a walk-up anchor: there is no
+            // "[E] Yard" prompt to give it, and the pieces standing in it
+            // carry their own verbs (doc 31 §2.3).
+            if (station.name === 'yard') this.yardOrigin = point;
+            else if (station.name.startsWith('home-')) this.homePoints.push(point);
+            else if (station.name in this.anchors) {
+                this.anchors[station.name as PlotAnchorKey] = point;
+            }
         }
-        map.createLayer('Below Player', tileset, 0, 0);
-        map.createLayer('Above Player', tileset, 0, 0);
+    }
 
-        this.applyAnchors(map);
-        this.applyExitAnchors(map);
+    /**
+     * The third term is the placement editor (doc 22 §5.5): while it is open
+     * the walker is frozen without a CDK dialog needing to exist.
+     */
+    protected override isUiCaptured(): boolean {
+        return super.isUiCaptured() || this.editor.open();
+    }
 
-        const leader = await this.save.getLeader();
-        const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
-        this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
-            this,
-            this.spawnPoint.x,
-            this.spawnPoint.y,
-            leaderDexId,
-        ]);
-        await this.waitForPlayerInitialization();
-        if (!this.scene.isActive()) return;
-
-        this.createColliders(map);
-        this.physics.world.setBounds(0, 0, this.mapWidthPx, this.mapHeightPx);
-        this.setupCamera();
+    protected override async onDistrictCreate(): Promise<void> {
         this.createProps();
-        this.createExit();
-
-        if (isDevMode()) this.setupDevControls();
-
-        // Any open dialog owns input (the Tab menu only exists in the hub,
-        // but keep the same gate shape so a future overlay can't walk us).
-        // The THIRD term is the placement editor (doc 22 §5.5): while it is
-        // open the walker is frozen without a CDK dialog needing to exist.
-        this.player.isUiCaptured = () =>
-            this.dialogService.hasOpenDialogs() ||
-            this.hubMenu.open() ||
-            this.editor.open();
 
         // The house's saved layout, loaded whether or not anyone decorates:
         // one loader for the picture and the editor (doc 22 §5.4).
         await this.editor.loadForView();
+    }
 
-        // …and the yard, which is the same layout drawn on the ground you
-        // are standing on (doc 31 §2.3). Nothing gates it on the house being
-        // open: the yard IS the outside.
+    protected override async onDistrictReady(): Promise<void> {
+        // The yard is the same layout drawn on the ground you are standing on
+        // (doc 31 §2.3). Nothing gates it on the house being open: the yard IS
+        // the outside. It stages here rather than in `onDistrictCreate` so the
+        // walker, the prompt and the exits are already live — the yard's own
+        // y-sorting (`updateYardWalkerDepth`) needs the leader to exist.
         await this.loadShadowArt();
         await this.refreshYard();
         this.watchYard();
-
-        this.interactPrompt = this.addPlotText(0, 0, '', 12, { color: '#ffd54f' })
-            .setOrigin(0.5, 1)
-            // Above the interior overlay so "[E] Leave" survives inside
-            .setDepth(INTERIOR_DEPTH + 20)
-            .setVisible(false);
 
         // Inside the house the cursor is the hand: the movement keys point at
         // a cell and the interact key talks to whoever is standing there.
@@ -426,96 +382,12 @@ export class PlotScene extends BaseScene {
             else this.editor.setCursor(cell);
         });
         this.events.on('update', () => this.updateCursorVisual());
-        this.events.on('update', () => this.updatePrompt());
+        // Y-sort the walker against the yard. The prompt, the postupdate glue
+        // that keeps it on the sprite, and the presence tick are the base
+        // class's — there is exactly one of each pipeline on this map.
         this.events.on('update', () => this.updateYardWalkerDepth());
-        this.events.on('postupdate', () => {
-            const sprite = this.player?.sprite;
-            if (sprite && this.interactPrompt?.visible) {
-                this.interactPrompt.setPosition(sprite.x, sprite.y - 24);
-            }
-        });
-        // Presence: peers see us on the plot, never as a hub ghost (doc 10 §2)
-        this.events.on('update', () => this.syncPresence());
         // A live visit ends when its host does (doc 22 §6.1)
         this.events.on('update', () => this.watchVisitHost());
-
-        this.cameras.main.setAlpha(1);
-        this.cameras.main.fadeIn(400, 0, 0, 0);
-    }
-
-    // ─── map plumbing ───
-
-    private applyAnchors(map: Phaser.Tilemaps.Tilemap): void {
-        const layer = map.getObjectLayer('Stations');
-        if (!layer) return;
-        this.homePoints = [];
-        for (const obj of layer.objects) {
-            if (typeof obj.x !== 'number' || typeof obj.y !== 'number') continue;
-            const point = { x: Math.round(obj.x), y: Math.round(obj.y) };
-            if (obj.name === 'spawn') this.spawnPoint = point;
-            // The yard grid's top-left, NOT a walk-up anchor: there is no
-            // "[E] Yard" prompt to give it, and the pieces standing in it
-            // carry their own verbs.
-            else if (obj.name === 'yard') this.yardOrigin = point;
-            else if (obj.name.startsWith('home-')) this.homePoints.push(point);
-            else if (obj.name in this.anchors) this.anchors[obj.name as PlotAnchorKey] = point;
-        }
-    }
-
-    private applyExitAnchors(map: Phaser.Tilemaps.Tilemap): void {
-        const layer = map.getObjectLayer('Exits');
-        if (!layer) return;
-        for (const obj of layer.objects) {
-            if (obj.name === 'hub' && typeof obj.x === 'number' && typeof obj.y === 'number') {
-                this.hubExitRect = {
-                    x: obj.x,
-                    y: obj.y,
-                    w: obj.width ?? 12,
-                    h: obj.height ?? 64,
-                };
-            }
-        }
-    }
-
-    /** Object-layer colliders, same shapes the hub map uses. */
-    private createColliders(map: Phaser.Tilemaps.Tilemap): void {
-        this.obstacles = this.physics.add.staticGroup();
-        const layer = map.getObjectLayer('obstacles');
-        for (const object of layer?.objects ?? []) {
-            let collider: Phaser.GameObjects.Arc | Phaser.GameObjects.Rectangle;
-            if (object.ellipse) {
-                const radius = object.width ? object.width / 2 : 32;
-                collider = this.add.circle(object.x! + radius, object.y! + radius, radius, 0xff0000, 0);
-                this.physics.add.existing(collider, true);
-                (collider.body as Phaser.Physics.Arcade.StaticBody).setCircle(radius);
-            } else {
-                collider = this.add.rectangle(
-                    object.x! + (object.width ?? 0) / 2,
-                    object.y! + (object.height ?? 0) / 2,
-                    object.width!,
-                    object.height!,
-                    0xff0000,
-                    0,
-                );
-                this.physics.add.existing(collider, true);
-            }
-            this.obstacles.add(collider);
-        }
-        if (this.player?.sprite) {
-            this.playerCollider = this.physics.add.collider(this.player.sprite, this.obstacles);
-        }
-    }
-
-    private setupCamera(): void {
-        const camera = this.cameras.main;
-        camera.setBounds(0, 0, this.mapWidthPx, this.mapHeightPx);
-        // Variable physics step for smooth lerp-follow (hub setupCamera note)
-        this.physics.world.fixedStep = false;
-        if (this.player?.sprite) {
-            camera.startFollow(this.player.sprite, true, 0.1, 0.1);
-            camera.setZoom(PlotScene.PLOT_ZOOM);
-            camera.roundPixels = true;
-        }
     }
 
     // ─── set dressing (first pass; real art replaces all of this) ───
@@ -567,7 +439,7 @@ export class PlotScene extends BaseScene {
         }
         if (this.debugMarkers && this.homePoints.length > 0) {
             const mid = this.homePoints[Math.floor(this.homePoints.length / 2)];
-            this.addPlotText(mid.x, 56, 'PLACEHOLDER — model homes (art TBD)', 8, {
+            this.addDistrictText(mid.x, 56, 'PLACEHOLDER — model homes (art TBD)', 8, {
                 color: '#8892a8',
             })
                 .setOrigin(0.5, 1)
@@ -639,7 +511,7 @@ export class PlotScene extends BaseScene {
             originX: this.yardOrigin.x,
             originY: this.yardOrigin.y,
             debug: this.debugMarkers,
-            text: (x, y, text, size, overrides) => this.addPlotText(x, y, text, size, overrides),
+            text: (x, y, text, size, overrides) => this.addDistrictText(x, y, text, size, overrides),
             nameOf: (def: FurnitureDef) => this.storyText(def.nameKey),
             propKey,
             animatedProp: (def: FurnitureDef) =>
@@ -709,9 +581,40 @@ export class PlotScene extends BaseScene {
         }
     }
 
-    private updatePrompt(): void {
+    /**
+     * The three walk-up anchors; the base class picks the nearest one within
+     * `BALANCE.walkUpPromptRadiusPx` and labels it through `promptLabel`.
+     *
+     * The yard's own furniture is deliberately NOT in this list. Its verbs are
+     * a FALLBACK, not a competitor: the door and the sign are the way into the
+     * house and off the plot, and a stump stool standing a few px closer must
+     * never bury either (doc 31 §2.3). Precedence, not distance — so it hangs
+     * off the end of the shared pass below rather than inside it.
+     */
+    protected override promptTargets(): DistrictPromptTarget[] {
+        return (Object.keys(this.anchors) as PlotAnchorKey[]).map(key => ({
+            key,
+            ...this.anchors[key],
+        }));
+    }
+
+    protected override promptLabel(key: string): string {
+        return this.anchorLabel(key as PlotAnchorKey);
+    }
+
+    /**
+     * The plot's three extra prompt states, around the shared walk-up pass:
+     * seated, inside the house, and standing in the yard. Each one either
+     * replaces that pass (the first two are not walk-ups at all) or extends it
+     * (the yard answers only when no anchor is in reach).
+     *
+     * There is one prompt object and one postupdate glue for all of them —
+     * both the base class's.
+     */
+    protected override updatePrompt(): void {
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt) return;
+
         // Seated, the only thing on offer is standing up again, and every
         // input does it — so say that and nothing else.
         if (this.sitting) {
@@ -720,8 +623,11 @@ export class PlotScene extends BaseScene {
                 .setVisible(true);
             return;
         }
+
+        // Inside the house the prompt is not a walk-up at all: it is the door
+        // out plus whichever house keys are live.
         if (this.interiorOpen) {
-            this.nearestAnchor = null;
+            this.nearestTarget = null;
             this.yardInteraction = undefined;
             const leave = `[E] ${this.storyText('story.home.plot.leave')}`;
             // The piece the hand is pointing at gets the interact key first,
@@ -742,33 +648,21 @@ export class PlotScene extends BaseScene {
                 .setVisible(!this.editor.open());
             return;
         }
-        let nearest: PlotAnchorKey | null = null;
-        let nearestDist = INTERACT_RADIUS;
-        for (const key of Object.keys(this.anchors) as PlotAnchorKey[]) {
-            const anchor = this.anchors[key];
-            const dist = Phaser.Math.Distance.Between(sprite.x, sprite.y, anchor.x, anchor.y);
-            if (dist < nearestDist) {
-                nearest = key;
-                nearestDist = dist;
-            }
-        }
-        this.nearestAnchor = nearest;
-        if (nearest) {
+
+        // Outside: the shared nearest-within-radius pass over the anchors.
+        super.updatePrompt();
+        if (this.nearestTarget) {
             this.yardInteraction = undefined;
-            this.interactPrompt.setText(`[E] ${this.anchorLabel(nearest)}`).setVisible(true);
             return;
         }
         // Nothing authored within reach: the yard's own furniture can answer
-        // for the key. An anchor still wins — the door and the sign are the
-        // way out of the plot, and a stump stool must never bury either.
+        // for the key.
         this.yardInteraction = this.yardInteractionAt(sprite.x, sprite.y);
         if (this.yardInteraction) {
             this.interactPrompt
                 .setText(`[E] ${this.interactionLabel(this.yardInteraction)}`)
                 .setVisible(true);
-            return;
         }
-        this.interactPrompt.setVisible(false);
     }
 
     /**
@@ -840,7 +734,7 @@ export class PlotScene extends BaseScene {
             void this.leaveInterior();
             return;
         }
-        switch (this.nearestAnchor) {
+        switch (this.nearestTarget) {
             case 'door':
                 void this.enterInterior();
                 return;
@@ -1123,7 +1017,7 @@ export class PlotScene extends BaseScene {
             }
 
             await this.fadeOut(300);
-            this.destroyPlotGhosts();
+            this.destroyGhosts();
             this.cameras.main.fadeIn(300, 0, 0, 0);
             await this.sayLines([this.visitArrivalKey(state.source)]);
         } finally {
@@ -1144,7 +1038,7 @@ export class PlotScene extends BaseScene {
         if (!this.visits.visit()) return;
         if (this.interiorOpen) await this.leaveInterior();
         await this.fadeOut(300);
-        this.destroyPlotGhosts();
+        this.destroyGhosts();
         this.visits.end();
         await this.editor.loadForView();
         this.cameras.main.fadeIn(300, 0, 0, 0);
@@ -1289,7 +1183,7 @@ export class PlotScene extends BaseScene {
             originX: this.houseOrigin.x,
             originY: this.houseOrigin.y,
             debug: this.debugMarkers,
-            text: (x, y, text, size, overrides) => this.addPlotText(x, y, text, size, overrides),
+            text: (x, y, text, size, overrides) => this.addDistrictText(x, y, text, size, overrides),
             nameOf: (def: FurnitureDef) => this.storyText(def.nameKey),
             animatedProp: (def: FurnitureDef) =>
                 animatedPropHandle(this, this.sheetLoader, def.baseTexture),
@@ -1322,7 +1216,7 @@ export class PlotScene extends BaseScene {
             // A 2px high-contrast OUTLINE, never a tint alone (WCAG 2.4.11)
             .setStrokeStyle(2, 0xffffff)
             .setDepth(INTERIOR_DEPTHS.cursor);
-        this.cursorLabel = this.addPlotText(0, 0, '', 6, { color: '#ffffff' })
+        this.cursorLabel = this.addDistrictText(0, 0, '', 6, { color: '#ffffff' })
             .setOrigin(0.5, 1)
             .setDepth(INTERIOR_DEPTHS.label);
 
@@ -1556,7 +1450,7 @@ export class PlotScene extends BaseScene {
 
         if (this.debugMarkers) {
             objects.push(
-                this.addPlotText(
+                this.addDistrictText(
                     cx,
                     cy - floorH / 2 - 14,
                     'PLACEHOLDER SET — tent interior (needs art)',
@@ -1762,238 +1656,41 @@ export class PlotScene extends BaseScene {
 
     // ─── the way home ───
 
-    private createExit(): void {
-        this.attachExitOverlap();
-    }
-
-    /** (Re)attach the east-exit overlap — the leader sprite can be rebuilt. */
-    private attachExitOverlap(): void {
-        this.exitOverlap?.destroy();
-        const rect = this.hubExitRect;
-        const zone = this.add.zone(rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w, rect.h);
-        this.physics.add.existing(zone, true);
-        if (this.player?.sprite) {
-            this.exitOverlap = this.physics.add.overlap(this.player.sprite, zone, () =>
-                this.maybeDepartToHub(),
-            );
-        }
-    }
-
-    private maybeDepartToHub(): void {
-        if (this.departing || this.interiorOpen || this.dialogBusy || this.visitBusy) return;
-        if (this.dialogService.hasOpenDialogs()) return;
-        // Walking INTO the exit (rightward) departs; standing in it doesn't.
-        // Input intent, not body velocity — at the map's east wall Arcade
-        // zeroes velocity.x every step (hub west-exit twin).
-        if (!this.player?.isMoving || !this.player.direction.includes('right')) return;
-        this.departing = true;
-        this.player.inputLocked = true;
-        this.cameras.main.fadeOut(300, 0, 0, 0);
-        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-            // The hub is always registered — the plot is only reachable
-            // through it (dungeon.scene uses the same key-only return)
-            this.transitionToKey(Scenes.HubWorld, { from: 'plot' });
-        });
+    /**
+     * The interior and a visit in flight both own the scene: walking out of
+     * the east exit must not fire underneath either of them. (`departing`,
+     * `dialogBusy`, the open-dialog check and the rightward walk-intent check
+     * are the base class's — every outdoor exit needs all four.)
+     */
+    protected override canDepart(_name: string): boolean {
+        return !this.interiorOpen && !this.visitBusy;
     }
 
     // ─── presence and ghosts (doc 10 §2, doc 22 §6.1) ───
 
-    private syncPresence(): void {
-        if (!this.session.isActive()) {
-            if (this.plotGhosts.size > 0) this.destroyPlotGhosts();
-            return;
-        }
-        this.renderPlotGhosts();
-
-        const now = Date.now();
-        if (now - this.lastPresenceSync < PlotScene.PRESENCE_SEND_MS) return;
-        this.lastPresenceSync = now;
-        const sprite = this.player?.sprite;
-        if (sprite) {
-            this.session.updateLocalStatus({
-                location: 'plot',
-                // WHOSE plot (doc 22 §6.1). At home this is our own peer id,
-                // which is what the owner's send rule and the ghost filter
-                // below both compare against — one value, two readers.
-                homeOwner: this.visits.plotKey(),
-                x: Math.round(sprite.x),
-                y: Math.round(sprite.y),
-                dir: this.player.direction,
-                mv: this.player.isMoving ? 1 : 0,
-            });
-        }
+    /**
+     * WHOSE plot (doc 22 §6.1). At home this is our own peer id, which is what
+     * the owner's send rule and the ghost filter below both compare against —
+     * one value, two readers.
+     */
+    protected override presenceExtras(): Record<string, string | number> {
+        return { homeOwner: this.visits.plotKey() };
     }
 
     /**
-     * Ghosts for the party members standing on THIS plot (doc 22 §6.1's
-     * ghost rule): two teammates visiting two different homes do not see
-     * each other, because `peersOnPlot` filters on the plot key rather than
-     * assuming everyone on a plot is on the same one.
-     *
-     * Deliberately simpler than the hub's interpolation buffer: the plot is
-     * a small yard where people stand and talk, not a floor where a
-     * mispredicted step costs a turn, so a direct lerp reads fine and is a
-     * third of the code.
+     * Ghosts for the party members standing on THIS plot (doc 22 §6.1's ghost
+     * rule): two teammates visiting two different homes do not see each other,
+     * because `peersOnPlot` filters on the plot key rather than assuming
+     * everyone on a plot is on the same one. That filter is the one thing the
+     * plot cannot take from `peersIn('plot')`, which is why this hook exists.
      */
-    private renderPlotGhosts(): void {
-        const here = this.session
+    protected override peersHere() {
+        return this.session
             .peersOnPlot(this.visits.plotKey())
             .filter(peer => peer.peerId !== this.session.selfId);
-        const present = new Set(here.map(peer => peer.peerId));
-
-        for (const [peerId, ghost] of this.plotGhosts) {
-            if (present.has(peerId)) continue;
-            this.destroyGhost(ghost);
-            this.plotGhosts.delete(peerId);
-        }
-
-        for (const peer of here) {
-            const ghost = this.plotGhosts.get(peer.peerId);
-            if (!ghost) {
-                if (this.plotGhostsLoading.has(peer.peerId)) continue;
-                this.plotGhostsLoading.add(peer.peerId);
-                void this.spawnPlotGhost(peer.peerId, peer.species, peer.name, peer.x, peer.y);
-                continue;
-            }
-            // Ease toward the last reported position; a warp (a scene
-            // change, a visit swap) snaps instead of sliding across the map.
-            const dist = Phaser.Math.Distance.Between(ghost.sprite.x, ghost.sprite.y, peer.x, peer.y);
-            const x = dist > 160 ? peer.x : Phaser.Math.Linear(ghost.sprite.x, peer.x, 0.25);
-            const y = dist > 160 ? peer.y : Phaser.Math.Linear(ghost.sprite.y, peer.y, 0.25);
-            ghost.sprite.setPosition(x, y);
-            ghost.shadow.x = x;
-            ghost.shadow.y = y;
-            ghost.label.setPosition(x, y - 26);
-
-            const dir = (peer.dir as Direction8) || ghost.direction;
-            const moving = peer.mv === 1;
-            if (moving && (!ghost.walking || dir !== ghost.direction)) {
-                ghost.driver.playWalk(dir);
-                ghost.walking = true;
-            } else if (!moving && (ghost.walking || dir !== ghost.direction)) {
-                ghost.driver.setIdle(dir);
-                ghost.walking = false;
-            }
-            ghost.direction = dir;
-        }
-    }
-
-    private async spawnPlotGhost(
-        peerId: string,
-        species: string,
-        name: string,
-        x: number,
-        y: number,
-    ): Promise<void> {
-        try {
-            const spriteInfo = getPMDSpriteInfo(species);
-            const manager = await this.pokemonLoader.loadPokemon(
-                this,
-                spriteInfo.spriteId,
-                species,
-                { animations: HUB_NPC_ANIMATIONS },
-            );
-            // The player may have walked home while the sprite loaded
-            if (!manager || this.plotGhosts.has(peerId) || !this.scene.isActive()) return;
-            const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(x, y);
-            driver.ensureAnimations();
-            driver.setIdle('down');
-            sprites.sprite.setAlpha(0.85).setDepth(40);
-            sprites.shadow.setAlpha(0.4);
-            const label = this.addPlotText(x, y - 26, name, 8, { color: '#80d8ff' })
-                .setOrigin(0.5, 1)
-                .setDepth(60);
-            this.plotGhosts.set(peerId, {
-                sprite: sprites.sprite,
-                shadow: sprites.shadow,
-                label,
-                driver,
-                direction: 'down',
-                walking: false,
-            });
-        } catch {
-            /* a ghost sprite is flavor — the party sidebar still shows them */
-        } finally {
-            this.plotGhostsLoading.delete(peerId);
-        }
-    }
-
-    private destroyGhost(ghost: PlotGhost): void {
-        ghost.sprite.destroy();
-        ghost.shadow.destroy();
-        ghost.label.destroy();
-    }
-
-    private destroyPlotGhosts(): void {
-        for (const ghost of this.plotGhosts.values()) this.destroyGhost(ghost);
-        this.plotGhosts.clear();
     }
 
     // ─── helpers ───
-
-    private fadeOut(ms: number): Promise<void> {
-        return new Promise(resolve => {
-            this.cameras.main.fadeOut(ms, 0, 0, 0);
-            this.cameras.main.once(
-                Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
-                () => resolve(),
-            );
-        });
-    }
-
-    /** One story key to prose (missing keys render AS the key, doc 14 §3). */
-    private storyText(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
-
-    /** Crisp world-space text at the plot's fixed zoom (hub addHubText twin). */
-    private addPlotText(
-        x: number,
-        y: number,
-        text: string,
-        sizeWorldPx: number,
-        overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
-    ): Phaser.GameObjects.Text {
-        const scale = sizeWorldPx / 16;
-        return addCrispText(this, x, y, text, {
-            fontSize: '16px',
-            resolution: Math.max(
-                1,
-                Math.round(PlotScene.PLOT_ZOOM * scale * (window.devicePixelRatio || 1)),
-            ),
-            stroke: '#1d1f3e',
-            strokeThickness: 3,
-            ...overrides,
-        }).setScale(scale);
-    }
-
-    private async waitForPlayerInitialization(): Promise<void> {
-        const maxWait = 5000;
-        const pollInterval = 50;
-        let waited = 0;
-        while (!this.player?.sprite && waited < maxWait) {
-            if (!this.scene.isActive()) return;
-            await new Promise(resolve => setTimeout(resolve, pollInterval));
-            waited += pollInterval;
-        }
-        if (!this.player?.sprite && this.scene.isActive()) {
-            throw new Error('Plot player sprite failed to initialize');
-        }
-    }
-
-    private setupDevControls(): void {
-        // Coordinate picker (hub setupDevControls twin) — every anchor on
-        // this map is a first pass, so keep the click logger handy
-        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-            const p = this.player?.sprite;
-            console.info(
-                `[Plot dev] click { x: ${Math.round(pointer.worldX)}, y: ${Math.round(pointer.worldY)} }` +
-                    (p ? ` | player { x: ${Math.round(p.x)}, y: ${Math.round(p.y)} }` : ''),
-            );
-        });
-    }
 
     protected override onShutdown(): void {
         this.editor.setInsideHouse(false);
@@ -2004,13 +1701,11 @@ export class PlotScene extends BaseScene {
         this.yardWatcher = undefined;
         this.yardSet?.destroy();
         this.yardSet = undefined;
-        this.destroyPlotGhosts();
-        this.plotGhostsLoading.clear();
         // Leaving the plot ends any visit: presence must stop claiming a
         // plot we are not standing on, or a teammate's ghost pass keeps us.
         this.visits.leftPlot();
         this.interiorOpen = false;
-        this.player?.destroy();
-        this.obstacles?.destroy(true, true);
+        // The ghosts, the walker and the colliders are the base class's.
+        super.onShutdown();
     }
 }

@@ -6,4 +6,12 @@ export enum Scenes {
     HubWorld = 'HubWorldScene',
     Dungeon = 'DungeonScene',
     Plot = 'PlotScene',
+    /**
+     * The two town districts (doc 32 §2). Their scenes land with H2/H3; the
+     * keys exist from H1 because the scene REGISTRY is what `WORLD_SCENES`,
+     * presence and the party sidebar now derive from, and a district that is
+     * only half-registered is exactly the drift doc 32 §6 asks H1 to prevent.
+     */
+    DistrictNorth = 'DistrictNorthScene',
+    DistrictSouth = 'DistrictSouthScene',
 }

@@ -2,6 +2,7 @@
     "source": "https://assets.tahatime.com/feature/hub-world/pokemon-square-final.json",
     "mapWidth": 944,
     "mapHeight": 704,
+    "tileWidth": 16,
     "colliders": [
         {
             "kind": "rect",
@@ -489,5 +490,7 @@
             "w": 14.909090909091,
             "h": 17.0909090909091
         }
-    ]
+    ],
+    "stations": [],
+    "exits": []
 }
