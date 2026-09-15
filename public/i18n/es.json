@@ -2245,6 +2245,9 @@
                 "put-back": "Devolverlo",
                 "steal": "¡Salir corriendo!"
             },
+            "noArt": {
+                "marker": "sin dibujo aún"
+            },
             "sell": {
                 "title": "El mostrador de Kecleon",
                 "offer": "Kecleon da dos vueltas al {{item}}. «Te doy {{price}} Poké por él.»",

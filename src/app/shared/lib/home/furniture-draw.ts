@@ -170,3 +170,20 @@ export function shadowBox(
 export function castsShadow(def: FurnitureDef): boolean {
     return def.layer === 'object' && !def.placeholder;
 }
+
+/**
+ * `objects/` manifest key for the blob the box above sizes (doc 31 §1:
+ * "`Shadows.png`: the drop shadows every placed prop should sit on").
+ *
+ * Resolved through `SheetLoaderService`, which reads the LIVE manifest, so
+ * until the operator uploads `objects/Shadow_Blob.None.png` this key is
+ * simply not in the catalogue and nothing is ever requested for it — the
+ * fallback ellipse is drawn instead and the network stays quiet. The day it
+ * lands, the same code picks it up with no deploy.
+ *
+ * It lives HERE, in the pure half, rather than beside the Phaser code that
+ * draws it: it is a name the art does not have yet, so doc 31 §7's ledger
+ * counts it (`placeholder-art.ts`) — and a `core/services` reaching into
+ * `core/scenes` for one string is a layer this app does not otherwise cross.
+ */
+export const SHADOW_SHEET = 'Shadow_Blob.None';

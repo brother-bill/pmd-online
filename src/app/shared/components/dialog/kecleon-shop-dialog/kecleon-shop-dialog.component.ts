@@ -24,6 +24,7 @@ import {
     waresCategory,
 } from '../../../config/shop.config';
 import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
+import { isPlaceholderFurniture } from '../../../config/furniture-registry';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import {
@@ -67,6 +68,14 @@ interface ShopRow {
     price: number;
     /** Stuck copies (doc 30 §1.4), Sell side only. */
     stickyQty: number;
+    /**
+     * This piece still draws as a labelled primitive (doc 31 §7, W4). Said
+     * out loud on the shelf, because the counter is where you decide to spend
+     * Poké on it and the bag icon beside the name is a real sprite either
+     * way — buying a "Bed" and getting a pink rectangle is a surprise the row
+     * can cheaply avoid.
+     */
+    noArt: boolean;
     /** Sold out, or a pile Kecleon will not take. */
     disabled: boolean;
     action: string;
@@ -123,6 +132,13 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * the Floor shelf able to mix a daily-roll floor prop with the swatch shelf
  * beneath it. `showQty` moved onto the ENTRY for the same reason — asking
  * "which tab am I on" would have got that row wrong.
+ *
+ * Rows whose art has not been drawn say so (doc 31 §7, W4): a `✎ no art yet`
+ * badge, marker + word like the sticky one beside it, so a piece that will
+ * place as a labelled rectangle is not a surprise you pay Poké for. The flag
+ * is the registry's own `placeholder`, read through
+ * `isPlaceholderFurniture()` — the same fact `pnpm run audit:placeholders`
+ * counts and the F3 gallery's Placeholders tab lists.
  */
 @Component({
     selector: 'app-kecleon-shop-dialog',
@@ -166,6 +182,10 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                         <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
                         @if (row.stickyQty > 0) {
                         <small class="sticky-mark">🔒 {{ stickyMark() }} ×{{ row.stickyQty }}</small>
+                        }
+                        <!-- Same rule for the art ledger's badge (doc 31 §7) -->
+                        @if (row.noArt) {
+                        <small class="no-art-mark">✎ {{ noArtMark() }}</small>
                         }
                     </span>
                     <span class="price">{{ row.price }}P</span>
@@ -354,6 +374,18 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 white-space: nowrap;
             }
 
+            /* "No art yet" (doc 31 §7): the ✎ and the word carry it, the
+               colour is the third signal. Same line-height reasoning as
+               .sticky-mark — ✎ is not in the 80-codepoint game font, so this
+               span is sized by the fallback face and the game font's 0.625
+               box would collapse it. */
+            .no-art-mark {
+                margin-left: 6px;
+                color: #a8c0e0;
+                line-height: 1;
+                white-space: nowrap;
+            }
+
             .price {
                 color: var(--pmd-gold-bright);
                 line-height: 1;
@@ -508,8 +540,9 @@ export class KecleonShopDialogComponent {
                 showQty: true,
                 price: row.sellPrice,
                 stickyQty: row.stickyQty,
-                disabled: row.qty - row.stickyQty <= 0,
+                noArt: isPlaceholderFurniture(row.itemId),
                 action: 'Sell',
+                disabled: row.qty - row.stickyQty <= 0,
                 actionAria: `Sell ${row.name} for ${row.sellPrice}`,
             }));
         }
@@ -527,6 +560,7 @@ export class KecleonShopDialogComponent {
             showQty: !entry.unique,
             price: entry.buyPrice,
             stickyQty: 0,
+            noArt: isPlaceholderFurniture(entry.itemKey),
             disabled: entry.qty === 0,
             action: 'Buy',
             actionAria: `Buy ${entry.name} for ${entry.buyPrice}`,
@@ -689,6 +723,11 @@ export class KecleonShopDialogComponent {
     /** One word for the sticky state, beside the 🔒 marker. */
     protected stickyMark(): string {
         return this.trans.instant('story.bag.sticky.marker');
+    }
+
+    /** One phrase for the placeholder state, beside the ✎ marker. */
+    protected noArtMark(): string {
+        return this.trans.instant('story.shop.noArt.marker');
     }
 
     protected async sell(row: BagRow): Promise<void> {

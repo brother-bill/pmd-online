@@ -17,8 +17,26 @@ import type { BeamEntry, SheetCategory } from '../dungeon/sheets/sheet-manifest'
  * spec exists to catch — so the gallery only ever *formats* what it was told.
  */
 
-/** The gallery's tabs, in the order the panel shows them. */
-export const GALLERY_KINDS = ['particles', 'items', 'objects', 'icons', 'beams', 'bg'] as const;
+/**
+ * The gallery's tabs, in the order the panel shows them.
+ *
+ * `placeholders` is the odd one and comes last (doc 31 §7, ticket W4): every
+ * other tab lists art that EXISTS and is here to be judged, and that one
+ * lists the art that does not — the furniture rows still drawing a primitive
+ * and the `objects/` keys the app names that the manifest lacks. It is in
+ * this panel rather than a report of its own because "what is missing" is the
+ * same question as "what did I just look at", asked from the other side, and
+ * the verdict marks are already here.
+ */
+export const GALLERY_KINDS = [
+    'particles',
+    'items',
+    'objects',
+    'icons',
+    'beams',
+    'bg',
+    'placeholders',
+] as const;
 export type GalleryKind = (typeof GALLERY_KINDS)[number];
 
 /**

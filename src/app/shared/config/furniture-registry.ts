@@ -1624,6 +1624,18 @@ export function getFurnitureDef(id: string): FurnitureDef | undefined {
 }
 
 /**
+ * True for a row that still draws as a labelled primitive (doc 31 §7, W4).
+ *
+ * Takes an ID rather than a def because every caller has one: the Wares
+ * counter holds a shop entry's `itemKey`, the editor palette a bag row. A key
+ * that is not furniture at all — a swatch, the Watering Can — is not a
+ * placeholder, which is the answer those surfaces want for it.
+ */
+export function isPlaceholderFurniture(id: string): boolean {
+    return FURNITURE_REGISTRY[id]?.placeholder === true;
+}
+
+/**
  * How this piece's strip plays, or undefined for the still props (doc 30
  * §3.2). The `baseTexture` IS the manifest key, so one lookup answers both
  * "is this animated" and "at what rate" — there is no second table to keep

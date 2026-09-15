@@ -15,6 +15,18 @@ import type {
     GalleryRow,
     GalleryVerdict,
 } from '../../../shared/lib/gallery/asset-gallery';
+import {
+    furniturePlaceholderRows,
+    missingSheetRows,
+    placeholderGalleryRows,
+} from '../../../shared/lib/gallery/placeholder-art';
+import type {
+    PlaceholderRow,
+    SheetLedgerInput,
+} from '../../../shared/lib/gallery/placeholder-art';
+import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
+import { SWATCH_LIST } from '../../../shared/config/swatch-registry';
+import { SHADOW_SHEET } from '../../../shared/lib/home/furniture-draw';
 
 /** One "show me this" request, as the scene's preview stage receives it. */
 export interface GalleryPlayRequest {
@@ -118,8 +130,56 @@ export class AssetGalleryService {
         if (kind === 'particles') return sheetGalleryRows('particles', this.particles.list());
         if (kind === 'beams') return beamGalleryRows(this.sheets.beams());
         if (kind === 'items') return itemGalleryRows(Object.values(ITEM_REGISTRY));
+        if (kind === 'placeholders') return placeholderGalleryRows(this.placeholderRows());
         const category = GALLERY_SHEET_CATEGORY[kind];
         return category ? sheetGalleryRows(kind, this.sheets.list(category)) : [];
+    }
+
+    /**
+     * The placeholder-art ledger (doc 31 §7), from the registries and the
+     * LIVE `objects/` manifest.
+     *
+     * The audit script answers the same question against the committed
+     * manifest fixture, which is what makes its doc table reproducible; here
+     * the live one is the right source, because the point of standing in the
+     * hub with this panel open is to see what the CDN has RIGHT NOW. The two
+     * agree whenever the fixture is current (`pnpm run emit:objects-manifest`).
+     */
+    placeholderRows(): PlaceholderRow[] {
+        const live = new Set(this.sheets.list('objects').map(sheet => sheet.key));
+        const sheetRows: SheetLedgerInput[] = SWATCH_LIST.flatMap(def =>
+            def.art.kind === 'sheet'
+                ? [
+                      {
+                          id: def.id,
+                          label: def.themeName,
+                          // `waresCategory()`'s rule: a wall swatch is a
+                          // wallpaper, a floor swatch is a floor.
+                          category: def.section === 'wall' ? 'wallpaper' : 'floor',
+                          sheet: def.art.sheet,
+                          fallback: 'draws its static atlas twin',
+                      },
+                  ]
+                : [],
+        );
+        sheetRows.push({
+            id: SHADOW_SHEET,
+            label: 'Prop drop shadow',
+            category: 'chrome',
+            sheet: SHADOW_SHEET,
+            fallback: 'the fallback ellipse is drawn',
+        });
+        return [
+            ...furniturePlaceholderRows(
+                Object.values(FURNITURE_REGISTRY).map(def => ({
+                    id: def.id,
+                    label: def.label,
+                    category: def.category,
+                    placeholder: def.placeholder === true,
+                })),
+            ),
+            ...missingSheetRows(sheetRows, live),
+        ];
     }
 
     /** A tab's rows, narrowed by the filter box. */
@@ -159,6 +219,11 @@ export class AssetGalleryService {
     async play(kind: GalleryKind, key: string): Promise<boolean> {
         this.kind.set(kind);
         this.selectedKey.set(key);
+        // The placeholders tab lists art that does NOT exist (doc 31 §7), so
+        // selecting a row is the whole interaction — there is nothing to hand
+        // the stage, and asking it to draw `bed` would clear whatever was
+        // last previewed to show nothing.
+        if (kind === 'placeholders') return false;
         const stage = this.stage;
         if (!stage) return false;
         let ok = false;
