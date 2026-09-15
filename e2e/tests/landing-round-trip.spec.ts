@@ -98,8 +98,19 @@ const WALK_SPEED_PX_PER_S = 160;
 /**
  * Close the last stretch to a point: burst along whichever axis is further
  * out, for roughly the distance still to cover, until the target radius is
- * reached. (Same helper as `guild-grounds-round-trip`; both roads end in a
+ * reached. (Same shape as `guild-grounds-round-trip`'s; both roads end in a
  * mouth narrower than one burst's travel.)
+ *
+ * The burst length is aimed at the rate the walker MEASURABLY moves at, not
+ * at its nominal 160px/s: a burst is `keyboard.down`, a wait, `keyboard.up`,
+ * and the key stays down across that last CDP round trip — on a loaded box
+ * another ~200ms of walking, so a burst commanded for 30px travels 60 and the
+ * walk oscillates across its own target until it runs out of bursts. Dividing
+ * by what the last burst actually achieved folds the latency in and the steps
+ * shrink as they should (the same correction `landing-pond-reach`'s `walkTo`
+ * carries, for the same reason).
+ *
+ * Returns where it got to; callers assert on that rather than assuming.
  */
 async function approach(
     page: Page,
@@ -108,6 +119,8 @@ async function approach(
     bursts = 30,
 ): Promise<{ x: number; y: number }> {
     let pos = (await playerPos(page))!;
+    /** Measured px per commanded ms — starts at the walker's nominal speed. */
+    let pxPerMs = WALK_SPEED_PX_PER_S / 1000;
     for (let i = 0; i < bursts; i++) {
         const dx = target.x - pos.x;
         const dy = target.y - pos.y;
@@ -121,12 +134,14 @@ async function approach(
             : delta > 0
               ? 'ArrowDown'
               : 'ArrowUp';
-        const ms = Math.max(
-            60,
-            Math.min(400, Math.round((Math.abs(delta) / WALK_SPEED_PX_PER_S) * 1000)),
-        );
+        const ms = Math.max(60, Math.min(400, Math.round(Math.abs(delta) / pxPerMs)));
         await walk(page, key, ms);
-        pos = (await playerPos(page))!;
+        const next = (await playerPos(page))!;
+        const moved = Math.hypot(next.x - pos.x, next.y - pos.y);
+        // Only learn from a burst that actually moved: a burst spent against
+        // a collider would teach the walk that it is infinitely slow.
+        if (moved > 4) pxPerMs = moved / ms;
+        pos = next;
     }
     return pos;
 }
@@ -199,6 +214,24 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
             'post',
             'spring',
         ]);
+
+        // …and the walk-up layer is LIVE before the walk starts. The station
+        // table lands with the map, but the `[E]` text object is built only
+        // after `onDistrictCreate` has awaited a CDN sprite per keeper, and
+        // `updatePrompt` returns early while it is missing — so every station
+        // reads as "no prompt" for the first seconds on a district. Walking
+        // down the beach inside that window and then polling for 15s is how
+        // this spec reported the pier unreachable under `--workers=4` while
+        // passing alone: the walk was fine, the prompt layer was not up yet.
+        await expect
+            .poll(
+                async () =>
+                    page.evaluate(
+                        () => (window as any).__pmdTestApi.districtStations()?.promptReady,
+                    ),
+                { message: 'the Landing never built its walk-up prompt', timeout: 60_000 },
+            )
+            .toBe(true);
 
         // ── down the beach to the end of the pier ──────────────────────────
         await approach(page, { x: SPAWN_NORTH.x, y: DETOUR_ENTER_Y }, 12);

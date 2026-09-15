@@ -23,6 +23,17 @@ import type { Page } from '@playwright/test';
  *
  * Requires the asset CDN (the statue and stool PNGs); skips itself when it
  * is unreachable, like the rest of the canvas suite.
+ *
+ * ## No stopwatch
+ *
+ * The sit case used to wait 700ms for "the door's own 400ms guard" and 400ms
+ * for the seat's, then press once. Both numbers are measured from a moment
+ * inside the scene that Playwright cannot see, and a single press that lands
+ * inside a guard is swallowed with nothing left to retry it — so under
+ * `--workers=4` the leader never sat down and the spec spent its remaining
+ * 30s polling a state no further press was coming for. `homeInteract()` now
+ * reports the gate itself (`swallowed`, `residentUnderCursor`), so the press
+ * waits for the key to MEAN something instead of for a clock.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -49,6 +60,21 @@ async function assetsReachable(page: Page): Promise<boolean> {
     });
 }
 
+/**
+ * What the scene reports about the interact key and the cell under the hand
+ * (`debugHomeInteract`) — the gate the presses below wait on.
+ */
+function homeInteract(page: Page): Promise<{
+    verb: string | null;
+    furnitureId: string | null;
+    refused: boolean;
+    sitting: boolean;
+    swallowed: boolean;
+    residentUnderCursor: boolean;
+}> {
+    return page.evaluate(() => (window as any).__pmdTestApi.homeInteract());
+}
+
 /** Quiz → square → a cabin (tier 0 is a tent, which has no grid) → the plot. */
 async function standOnThePlot(page: Page): Promise<void> {
     await waitForTestApi(page);
@@ -63,8 +89,14 @@ async function standOnThePlot(page: Page): Promise<void> {
         await api.setHomeTier(1);
     });
     await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
+    // The scene KEY flips at the top of an async `onCreate`, so it is not on
+    // its own a plot anyone can stand on: the leader's sheet is a CDN fetch,
+    // and `enterInterior` bails outright until there is a walker to hide.
+    // Wait for the walker, not the key.
     await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene',
+        () =>
+            (window as any).__pmdTestApi.currentScene() === 'PlotScene' &&
+            !!(window as any).__pmdTestApi.playerPos(),
         { timeout: 60_000 },
     );
 }
@@ -221,36 +253,55 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
         // Point the hand at the stool. This is the editor's own cursor —
         // one cursor in the house, so aiming it IS aiming the verb.
         await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.cursor(3, 3));
+        // …and the key has to actually be ours before it is pressed: the
+        // door's guard, a resident with a word to get in first, the editor,
+        // a dialog. All of them are scene state, so all of them are waited
+        // on rather than slept past.
         await expect(async () => {
-            const state = await page.evaluate(() =>
-                (window as any).__pmdTestApi.homeInteract(),
-            );
+            const state = await homeInteract(page);
             expect(state.verb, 'the stool offers no verb').toBe('sit');
             expect(state.furnitureId).toBe('stump_chair_indoors');
             expect(state.refused).toBe(false);
             expect(state.sitting).toBe(false);
+            expect(state.swallowed, 'the interact key is still being swallowed').toBe(false);
+            expect(state.residentUnderCursor, 'somebody is standing on the stool').toBe(false);
         }).toPass({ timeout: 30_000 });
 
-        // The door's own 400ms guard has to pass, or the press that walks in
-        // is the press that walks out.
-        await page.waitForTimeout(700);
-        await page.keyboard.press('e');
-
+        // Press, and press again if that one landed in a guard that opened
+        // between the read and the keystroke — a swallowed press is dropped
+        // by design, so the fix is another press, not a longer sleep.
+        //
+        // The wait after each press is the load-bearing part. `sitting` is
+        // set on the scene's next update, so reading it straight back can be
+        // "not yet" on a busy box; pressing again on THAT would stand the
+        // leader up in the same breath and the retry would flip forever.
+        // 3s is many frames either way, so a retry only ever follows a press
+        // that really did nothing.
         await expect(async () => {
-            const state = await page.evaluate(() =>
-                (window as any).__pmdTestApi.homeInteract(),
+            await page.keyboard.press('e');
+            await page.waitForFunction(
+                () => (window as any).__pmdTestApi.homeInteract()?.sitting === true,
+                undefined,
+                { timeout: 3_000 },
             );
-            expect(state.sitting, 'pressing E did not sit the leader down').toBe(true);
         }).toPass({ timeout: 30_000 });
 
         // Any input stands up — including a key that means something else.
-        await page.waitForTimeout(400);
-        await page.keyboard.press('ArrowLeft');
+        // The seat's own grace window has to pass first, and `swallowed`
+        // reports exactly that while the leader is sitting.
+        await expect
+            .poll(async () => (await homeInteract(page)).swallowed, {
+                message: 'the seat grace never expired',
+                timeout: 30_000,
+            })
+            .toBe(false);
         await expect(async () => {
-            const state = await page.evaluate(() =>
-                (window as any).__pmdTestApi.homeInteract(),
+            await page.keyboard.press('ArrowLeft');
+            await page.waitForFunction(
+                () => (window as any).__pmdTestApi.homeInteract()?.sitting === false,
+                undefined,
+                { timeout: 3_000 },
             );
-            expect(state.sitting, 'the leader is stuck in the chair').toBe(false);
         }).toPass({ timeout: 30_000 });
     });
 });
