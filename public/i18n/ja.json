@@ -2360,8 +2360,14 @@
             "wheel": {
                 "label": "エモートホイール",
                 "empty": "あいている わく {{n}}",
-                "hintKeys": "やじるしで えらぶ・Enterで おくる・Escで やめる",
-                "hintTouch": "エモートを タップ・そとを タップで やめる"
+                "hintKeys": "やじるしで えらぶ・Enterで おくる・Eで ならべる・Escで やめる",
+                "hintTouch": "エモートを タップ・そとを タップで やめる",
+                "pickerLabel": "この わくの エモートを えらぶ",
+                "pickerFor": "わく {{n}}",
+                "clear": "(からにする)",
+                "arrange": "ならべる",
+                "arrangePick": "わくを えらぶ",
+                "hintPicker": "やじるしで えらぶ・Enterで きめる・Escで もどる"
             },
             "kind": {
                 "anim": "あいぼうが うごきで あらわす。",

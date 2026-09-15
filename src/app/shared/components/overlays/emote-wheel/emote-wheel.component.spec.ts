@@ -60,6 +60,17 @@ class FakeEmotes {
     accept = true;
 
     readonly spokes = () => this.slots().map(id => (id ? (getEmoteDef(id) ?? null) : null));
+    readonly ownedDefs = () =>
+        [...this.owned()]
+            .map(id => getEmoteDef(id)!)
+            .sort((a, b) => a.id.localeCompare(b.id));
+
+    readonly assigned: { index: number; id: string | null }[] = [];
+
+    async setSlot(index: number, id: string | null): Promise<void> {
+        this.assigned.push({ index, id });
+        this.slots.update(rows => rows.map((cur, i) => (i === index ? id : cur)));
+    }
 
     playSlot(index: number): boolean {
         if (!this.slots()[index]) return false;
@@ -128,7 +139,17 @@ function setup(
         press,
         holdV,
         releaseV,
+        pressPicker: (key: string) => {
+            root
+                .querySelector<HTMLElement>('.picker')
+                ?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+            fixture.detectChanges();
+        },
         box: () => root.querySelector<HTMLElement>('.wheel'),
+        picker: () => root.querySelector<HTMLElement>('.picker'),
+        choices: () => [...root.querySelectorAll<HTMLElement>('.picker [role="option"]')],
+        pickActive: () =>
+            root.querySelector<HTMLElement>('.picker')?.getAttribute('aria-activedescendant'),
         options: () => [...root.querySelectorAll<HTMLElement>('[role="option"]')],
         active: () => root.querySelector<HTMLElement>('.wheel')?.getAttribute('aria-activedescendant'),
     };
@@ -403,5 +424,115 @@ describe('EmoteWheelComponent — the pad (doc 23 §11.2)', () => {
         h.fixture.detectChanges();
         // Closing on release would shut the ring before a finger arrived.
         expect(h.box()).not.toBeNull();
+    });
+});
+
+
+describe('EmoteWheelComponent — arranging the slots (doc 23 §11.2)', () => {
+    it('opens a SECOND listbox rather than changing what the first one means', () => {
+        const h = setup();
+        h.holdV();
+        h.press('e');
+        expect(h.picker()).not.toBeNull();
+        expect(h.picker()?.getAttribute('role')).toBe('listbox');
+        // The ring is still there and still a listbox — one listbox whose
+        // options changed meaning under the reader is the thing to avoid.
+        expect(h.box()?.getAttribute('role')).toBe('listbox');
+    });
+
+    it('offers every owned emote plus an explicit "leave empty"', () => {
+        const h = setup();
+        h.holdV();
+        h.press('e');
+        // Empty is a real choice: eight slots and six starters means a
+        // player who wants a three-spoke wheel has to be able to say so.
+        expect(h.choices()).toHaveLength(starterEmoteIds().length + 1);
+        expect(h.choices()[0].getAttribute('aria-label')).toContain('story.emote.wheel.clear');
+    });
+
+    it('starts on the row the slot already holds', () => {
+        const h = setup();
+        h.holdV();
+        h.press('ArrowRight'); // slot 1
+        h.press('e');
+        const held = h.emotes.slots()[1]!;
+        const expected = h.choices().findIndex(
+            c => c.getAttribute('aria-label') === getEmoteDef(held)!.nameKey,
+        );
+        expect(h.pickActive()).toBe(`emote-pick-${expected}`);
+    });
+
+    it('assigns the chosen emote to the focused slot and closes the picker', () => {
+        const h = setup();
+        h.holdV();
+        h.press('ArrowRight');
+        h.press('e');
+        h.pressPicker('Home'); // the "leave empty" row
+        h.pressPicker('ArrowDown'); // the first owned emote
+        h.pressPicker('Enter');
+        expect(h.emotes.assigned).toHaveLength(1);
+        expect(h.emotes.assigned[0].index).toBe(1);
+        expect(h.emotes.assigned[0].id).toBeTruthy();
+        expect(h.picker()).toBeNull();
+    });
+
+    it('clears a slot through the "leave empty" row', () => {
+        const h = setup();
+        h.holdV();
+        h.press('e');
+        h.pressPicker('Home');
+        h.pressPicker('Enter');
+        expect(h.emotes.assigned).toEqual([{ index: 0, id: null }]);
+    });
+
+    it('Esc backs out of the picker WITHOUT closing the wheel or assigning', () => {
+        const h = setup();
+        h.holdV();
+        h.press('e');
+        h.pressPicker('Escape');
+        expect(h.picker()).toBeNull();
+        expect(h.emotes.assigned).toEqual([]);
+        // Still on the ring — a back-out is not a cancel of everything.
+        expect(h.box()).not.toBeNull();
+    });
+
+    it('never fires an emote while the picker is up', () => {
+        const h = setup();
+        h.holdV();
+        h.press('e');
+        // Releasing the hold mid-arrange must not send whatever the ring
+        // happened to be pointing at, nor yank the panel away.
+        h.releaseV();
+        expect(h.emotes.played).toEqual([]);
+        expect(h.picker()).not.toBeNull();
+    });
+
+    it('wraps the picker, like the ring', () => {
+        const h = setup();
+        h.holdV();
+        h.press('e');
+        h.pressPicker('Home');
+        h.pressPicker('ArrowUp');
+        expect(h.pickActive()).toBe(`emote-pick-${h.choices().length - 1}`);
+    });
+
+    it('gives touch a route in, since it has no modifier key to hide one behind', () => {
+        const h = setup({ touch: true });
+        h.pad.events.next({ type: 'down', action: 'emoteWheelHold' });
+        h.fixture.detectChanges();
+        const arrange = h.root.querySelector<HTMLButtonElement>('.arrange')!;
+        // Arming is a pressed state AND a word change, never a tint alone.
+        expect(arrange.getAttribute('aria-pressed')).toBe('false');
+        arrange.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        h.fixture.detectChanges();
+        expect(
+            h.root.querySelector<HTMLButtonElement>('.arrange')?.getAttribute('aria-pressed'),
+        ).toBe('true');
+
+        // Now a spoke tap ARRANGES that slot instead of playing it.
+        h.options()[2].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        h.fixture.detectChanges();
+        expect(h.emotes.played).toEqual([]);
+        expect(h.picker()).not.toBeNull();
     });
 });

@@ -207,7 +207,18 @@ const VARIANTS = [
     // Emotes (doc 23 §11): every registry row's name, plus the wheel's own
     // chrome and the one-line description of each kind.
     ...emoteIds().map(id => `story.emote.${id}`),
-    ...['label', 'empty', 'hintKeys', 'hintTouch'].map(k => `story.emote.wheel.${k}`),
+    ...[
+        'label',
+        'empty',
+        'hintKeys',
+        'hintTouch',
+        'hintPicker',
+        'pickerLabel',
+        'pickerFor',
+        'clear',
+        'arrange',
+        'arrangePick',
+    ].map(k => `story.emote.wheel.${k}`),
     ...['anim', 'portrait', 'emoji'].map(k => `story.emote.kind.${k}`),
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
     // Sparring (doc 25 §6): the lobby builds these from the live ruleset,

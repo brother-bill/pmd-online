@@ -52,6 +52,7 @@ import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-l
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
+import { EmoteService } from '../emote/emote.service';
 import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
 import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
@@ -158,6 +159,7 @@ export class TestApiService {
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
+    private readonly emotes = inject(EmoteService);
     private readonly chatter = inject(HubChatterService);
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly townRecords = inject(TownRecordsService);
@@ -575,6 +577,36 @@ export class TestApiService {
                 } | null;
                 return scene?.chatBubbles?.describe() ?? [];
             },
+
+            // ─── emotes (doc 23 §11) ───
+            /**
+             * Play an emote as the local player, by registry id
+             * ('emoji.happy') or by wheel slot index.
+             *
+             * Goes through `EmoteService`, not `ChatService`, so the probe
+             * exercises the OWNERSHIP check too — an id this save does not
+             * own returns false here exactly as the wheel would refuse it.
+             */
+            playEmote: (idOrSlot: string | number): boolean =>
+                typeof idOrSlot === 'number'
+                    ? this.emotes.playSlot(idOrSlot)
+                    : this.emotes.play(idOrSlot),
+            /**
+             * The wheel's state: what is in each slot, and what this save
+             * owns. Canvas and CDK are both out of reach of a DOM query for
+             * the parts that matter, and the slot ORDER is the thing a probe
+             * needs in order to press the right spoke.
+             */
+            emoteWheel: () => ({
+                open: this.emotes.wheelOpen(),
+                slots: [...this.emotes.slots()],
+                owned: [...this.emotes.owned()].sort(),
+            }),
+            /** Put an emote in a slot (or clear it) — the arranging panel's API. */
+            setEmoteSlot: (index: number, emoteId: string | null) =>
+                this.emotes.setSlot(index, emoteId),
+            /** Re-derive ownership after a belt / prize / ledger row moved. */
+            refreshEmotes: () => this.emotes.refresh(),
 
             /**
              * Ambient town chatter (doc 20 §5): what the square has said in

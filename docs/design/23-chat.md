@@ -490,6 +490,14 @@ text) — registered beside `hubGhosts()` at `test-api.service.ts:344`.
 Assert: B's log holds A's line, B shows a bubble over A's ghost, muting A in
 B clears both, A's own log is unchanged.
 
+**Emote hooks (§11), registered beside `chatBubbles()`:** `playEmote(idOrSlot)`
+(through `EmoteService`, so the probe exercises the ownership check too),
+`emoteWheel()` → `{ open, slots, owned }`, `setEmoteSlot(index, id)`,
+`refreshEmotes()`. The probe: open the wheel with the pad-button emulation,
+pick Happy, assert the bubble; then in the two-context recipe, assert the
+peer's log line and bubble. Deploy-time only — a fleet job runs the unit
+specs and skips the suite.
+
 ---
 
 ## §11 Emotes: the wheel, the three kinds, and where they come from

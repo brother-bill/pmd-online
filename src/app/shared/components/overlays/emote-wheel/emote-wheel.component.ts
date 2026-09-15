@@ -114,8 +114,60 @@ interface Spoke {
                             <span class="name" aria-hidden="true">{{ spoke.label }}</span>
                         </div>
                     }
-                    <p class="hint">{{ hint() }}</p>
+                    <div class="hint">
+                        <p class="hint-text">{{ hint() }}</p>
+                        <!-- The arrange affordance is a BUTTON, not a hidden
+                             key: 'E' works for a keyboard player, but touch
+                             has no modifier to hide it behind, and a feature
+                             only reachable by a key nobody was told about is
+                             a feature nobody has. -->
+                        <button
+                            type="button"
+                            class="arrange"
+                            [class.armed]="arranging()"
+                            [attr.aria-pressed]="arranging()"
+                            (pointerdown)="onArrange($event)">
+                            {{
+                                arranging()
+                                    ? t('story.emote.wheel.arrangePick')
+                                    : t('story.emote.wheel.arrange')
+                            }}
+                        </button>
+                    </div>
                 </div>
+
+                <!-- Slot arranging (doc 23 §11.2). A SECOND listbox rather
+                     than a mode of the first: the wheel picks a slot and
+                     this picks what goes in it, and one listbox whose
+                     options changed meaning under the reader is the kind of
+                     thing that makes a screen reader useless. -->
+                @if (picking()) {
+                    <div
+                        #pickerBox
+                        class="picker"
+                        role="listbox"
+                        tabindex="0"
+                        [attr.aria-label]="t('story.emote.wheel.pickerLabel')"
+                        [attr.aria-activedescendant]="'emote-pick-' + pickCursor()"
+                        (keydown)="onPickerKeyDown($event)">
+                        <p class="picker-title">
+                            {{ t('story.emote.wheel.pickerFor', { n: slotNumber() }) }}
+                        </p>
+                        @for (choice of choices(); track choice.id; let i = $index) {
+                            <div
+                                class="choice"
+                                [id]="'emote-pick-' + i"
+                                role="option"
+                                [class.active]="pickCursor() === i"
+                                [attr.aria-selected]="pickCursor() === i"
+                                [attr.aria-label]="choice.label"
+                                (pointerdown)="onChoice($event, i)">
+                                <span class="glyph" aria-hidden="true">{{ choice.glyph }}</span>
+                                <span class="name" aria-hidden="true">{{ choice.label }}</span>
+                            </div>
+                        }
+                    </div>
+                }
             </div>
         }
     `,
@@ -207,17 +259,89 @@ interface Spoke {
             .spoke.empty .name {
                 font-style: italic;
             }
+            .picker {
+                position: absolute;
+                left: 50%;
+                top: 50%;
+                transform: translate(-50%, -50%);
+                width: min(72vmin, 460px);
+                max-height: min(64vmin, 420px);
+                overflow-y: auto;
+                box-sizing: border-box;
+                padding: 10px;
+                background: var(--hud-panel-bg);
+                border: 2px solid var(--pmd-menu-border, #80d8ff);
+                border-radius: 10px;
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+                gap: 6px;
+                pointer-events: auto;
+                outline: none;
+            }
+            .picker-title {
+                grid-column: 1 / -1;
+                margin: 0 0 2px;
+                font-size: clamp(10px, 1.7vmin, 14px);
+                line-height: 1.25;
+                color: var(--pmd-gold-bright, #ffd54f);
+                text-align: center;
+            }
+            .choice {
+                /* 2.5.8 again: the picker is the surface a finger uses most. */
+                min-height: 44px;
+                padding: 4px;
+                box-sizing: border-box;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                border: 2px solid transparent;
+                border-radius: 6px;
+                color: white;
+                cursor: pointer;
+                text-align: center;
+            }
+            .choice.active {
+                border-color: var(--pmd-gold-bright, #ffd54f);
+                background: rgba(255, 255, 255, 0.12);
+            }
             .hint {
                 position: absolute;
                 left: 50%;
                 top: 50%;
                 transform: translate(-50%, -50%);
-                margin: 0;
                 width: 38%;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 6px;
+                text-align: center;
+            }
+            .hint-text {
+                margin: 0;
                 font-size: clamp(10px, 1.8vmin, 15px);
                 line-height: 1.25;
                 color: rgba(255, 255, 255, 0.78);
-                text-align: center;
+            }
+            .arrange {
+                pointer-events: auto;
+                touch-action: manipulation;
+                cursor: pointer;
+                /* 2.5.8 */
+                min-height: 44px;
+                padding: 6px 14px;
+                font: inherit;
+                font-size: clamp(10px, 1.7vmin, 14px);
+                line-height: 1;
+                color: white;
+                background: var(--hud-panel-bg);
+                border: 2px solid var(--pmd-menu-border, #80d8ff);
+                border-radius: 6px;
+            }
+            /* Armed state is a WORD change as well as a border (1.4.1). */
+            .arrange.armed {
+                border-color: var(--pmd-gold-bright, #ffd54f);
             }
         `,
     ],
@@ -239,13 +363,46 @@ export class EmoteWheelComponent {
     /** One play per hold, so a held key cannot machine-gun the party. */
     private played = false;
 
+    /**
+     * Armed to arrange: the next spoke chosen opens the picker instead of
+     * playing. Exists for TOUCH, which has no modifier key to hide an
+     * alternate action behind — a keyboard player just presses 'E'.
+     */
+    protected readonly arranging = signal(false);
+    /** Arranging mode: which emote goes in the focused slot (§11.2). */
+    protected readonly picking = signal(false);
+    protected readonly pickCursor = signal(0);
+    /** Human slot number for the picker's heading — slots are 1-indexed to a player. */
+    protected readonly slotNumber = computed(() => String(this.cursor() + 1));
+
     protected readonly touch = this.touchDevice.isTouchDevice;
     private readonly wheelBox = viewChild<ElementRef<HTMLElement>>('wheelBox');
+    private readonly pickerBox = viewChild<ElementRef<HTMLElement>>('pickerBox');
+
+    /**
+     * What the focused slot may be set to: everything owned, plus a
+     * "leave it empty" row FIRST.
+     *
+     * Empty is a real choice and not an omission — eight slots and six
+     * starters means a player who wants a three-spoke wheel has to be able
+     * to say so, and "clear" hidden behind a modifier key is a thing nobody
+     * finds.
+     */
+    protected readonly choices = computed<{ id: string; label: string; glyph: string }[]>(() => [
+        { id: '', label: this.t('story.emote.wheel.clear'), glyph: '×' },
+        ...this.emotes.ownedDefs().map(def => ({
+            id: def.id,
+            label: this.t(def.nameKey),
+            glyph: def.glyph,
+        })),
+    ]);
 
     protected readonly hint = computed(() =>
-        this.touch()
-            ? this.t('story.emote.wheel.hintTouch')
-            : this.t('story.emote.wheel.hintKeys'),
+        this.picking()
+            ? this.t('story.emote.wheel.hintPicker')
+            : this.touch()
+              ? this.t('story.emote.wheel.hintTouch')
+              : this.t('story.emote.wheel.hintKeys'),
     );
 
     /**
@@ -314,11 +471,16 @@ export class EmoteWheelComponent {
             });
 
         // Opening moves focus into the ring so the arrow keys land on the
-        // listbox, not on whatever had focus behind it (2.4.3).
+        // listbox, not on whatever had focus behind it (2.4.3). The picker
+        // takes focus the same way, and hands it BACK to the ring when it
+        // closes — focus must never be left on a removed element.
         effect(() => {
-            if (!this.open()) return;
-            const box = this.wheelBox()?.nativeElement;
-            if (box) untracked(() => box.focus());
+            const target = this.picking()
+                ? this.pickerBox()?.nativeElement
+                : this.open()
+                  ? this.wheelBox()?.nativeElement
+                  : null;
+            if (target) untracked(() => target.focus());
         });
 
         this.destroyRef.onDestroy(() => {
@@ -370,6 +532,10 @@ export class EmoteWheelComponent {
         else if (key === 'End') this.cursor.set(count - 1);
         else if (key === 'Enter' || key === ' ' || key === 'Spacebar') this.playFocused();
         else if (key === 'Escape') this.close();
+        // 'E' arranges the focused slot. Safe to take while the ring is
+        // open: the wheel owns input, so the hub's own interact key is
+        // already standing down.
+        else if (key.toLowerCase() === 'e') this.openPicker();
         else return;
         // Only for keys we HANDLED: arrows must not also walk the player,
         // and Esc must not also reach the hub's audio-settings handler.
@@ -390,9 +556,30 @@ export class EmoteWheelComponent {
         event.preventDefault();
         event.stopPropagation();
         this.cursor.set(spoke.index);
+        if (this.arranging()) {
+            this.arranging.set(false);
+            this.openPicker();
+            return;
+        }
         this.play(spoke.index);
         // A tap has no release to close on, so it closes here.
         if (this.touch()) this.close();
+    }
+
+    /**
+     * Arm (or disarm) the arrange gesture. On a keyboard this is the same
+     * thing 'E' does in one step — the button exists so touch has a route
+     * and so the gesture is DISCOVERABLE at all.
+     */
+    protected onArrange(event: PointerEvent): void {
+        event.preventDefault();
+        event.stopPropagation();
+        if (this.touch()) {
+            this.arranging.update(v => !v);
+            this.playSound('menuSelect');
+            return;
+        }
+        this.openPicker();
     }
 
     protected onBackdrop(event: PointerEvent): void {
@@ -430,6 +617,10 @@ export class EmoteWheelComponent {
      */
     private releaseHold(): void {
         if (!this.open()) return;
+        // Arranging is not a hold gesture — letting go of V while the picker
+        // is up must not fire whatever the ring happened to be pointing at,
+        // and must not close the panel out from under the player either.
+        if (this.picking()) return;
         if (!this.played) this.playFocused();
         this.close();
     }
@@ -451,7 +642,53 @@ export class EmoteWheelComponent {
         this.playSound(this.played ? 'menuConfirm' : 'menuCancel');
     }
 
+    // ─── arranging (doc 23 §11.2) ───
+
+    private openPicker(): void {
+        // Start on the row the slot already holds, so "what is in here?" is
+        // answered by where the cursor lands rather than by reading.
+        const current = this.emotes.slots()[this.cursor()];
+        const index = this.choices().findIndex(c => c.id === (current ?? ''));
+        this.pickCursor.set(index >= 0 ? index : 0);
+        this.picking.set(true);
+    }
+
+    /** Public for the same reason `onKeyDown` is: the spec drives it. */
+    onPickerKeyDown(event: KeyboardEvent): void {
+        if (!this.picking()) return;
+        const key = event.key;
+        const count = this.choices().length;
+        if (key === 'ArrowDown' || key === 'ArrowRight') {
+            this.pickCursor.update(c => (c + 1) % count);
+        } else if (key === 'ArrowUp' || key === 'ArrowLeft') {
+            this.pickCursor.update(c => (c - 1 + count) % count);
+        } else if (key === 'Home') this.pickCursor.set(0);
+        else if (key === 'End') this.pickCursor.set(count - 1);
+        else if (key === 'Enter' || key === ' ' || key === 'Spacebar') this.commitPick();
+        else if (key === 'Escape') this.picking.set(false);
+        else return;
+        event.preventDefault();
+        event.stopPropagation();
+    }
+
+    protected onChoice(event: PointerEvent, index: number): void {
+        event.preventDefault();
+        event.stopPropagation();
+        this.pickCursor.set(index);
+        this.commitPick();
+    }
+
+    private commitPick(): void {
+        const choice = this.choices()[this.pickCursor()];
+        if (!choice) return;
+        void this.emotes.setSlot(this.cursor(), choice.id || null);
+        this.picking.set(false);
+        this.playSound('menuConfirm');
+    }
+
     private close(): void {
+        this.picking.set(false);
+        this.arranging.set(false);
         // No early return on !open(): capture is cleared unconditionally, so
         // a stray release can never leave the walker standing down forever.
         this.open.set(false);
