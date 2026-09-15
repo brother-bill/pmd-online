@@ -26,10 +26,25 @@ import type { HomeVisitResult } from '../../../shared/components/dialog/home-vis
 import type { HomeResidentSnap } from '../../../shared/lib/home/home-snapshot';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
+import type { ParticleInstance } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import {
     animatedPropHandle,
     ensureAnimatedProp,
+    ensureSheetStrip,
+    sheetStripHandle,
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
+import { isSheetSwatch } from '../../../shared/config/swatch-registry';
+import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
+import {
+    AMBIENCE_EMITTERS,
+    AMBIENCE_PARTICLE,
+    AMBIENCE_SCALE,
+    LIGHT_TINT,
+    moodBehaviour,
+} from '../../../shared/config/room-effects.config';
+import type { RoomEffects } from '../../../shared/config/room-effects.config';
+import { sameRoomEffects } from '../../../shared/lib/home/room-effects';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -133,6 +148,7 @@ export class PlotScene extends BaseScene {
     private readonly bindings = inject(InputBindingsService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
+    private readonly particles = inject(ParticleLoaderService);
     private readonly records = inject(TownRecordsService);
     private readonly injector = inject(Injector);
 
@@ -185,6 +201,23 @@ export class PlotScene extends BaseScene {
     private houseOrigin = { x: 0, y: 0 };
     /** Redraws the room when an editor commit changes it. */
     private roomWatcher?: EffectRef;
+
+    // ─── room effects (doc 31 §2.2, D3) ───
+    /** What the room on screen currently DOES; `{}` outside a house. */
+    private roomEffects: RoomEffects = {};
+    /** Looping ambience emitters, owned by the interior and torn down with it. */
+    private ambience: ParticleInstance[] = [];
+    /**
+     * Bumped every time the ambience is (re)built. The particle loader is
+     * async, so a second commit lands while the first one's sprites are still
+     * being fetched — the token is how the older mount knows to throw its own
+     * sprites away instead of leaving them drifting over the new room.
+     */
+    private ambienceToken = 0;
+    /** The ambient tint, laid over the room (doc 31 §2.2's `light`). */
+    private lightOverlay?: Phaser.GameObjects.Rectangle;
+    /** True while a room's `bgm` has displaced the plot's own theme. */
+    private roomBgmPlaying = false;
 
     // ─── the yard, on the outdoor map (doc 31 §2.3, D2) ───
     private yardSet?: YardSet;
@@ -1215,6 +1248,10 @@ export class PlotScene extends BaseScene {
             // become a flower on the next commit.
             await this.loadAnimatedProps(room);
             this.buildHouse(room);
+            // Before the residents: their idle set and their wander cadence
+            // ARE the room's mood (doc 31 §2.2), so resolving after they were
+            // spawned would load one animation set and play another.
+            this.applyRoomEffects();
             // Never while visiting: `insideHouse` is what offers "Decorate"
             // on a touch device, and a visitor has nothing to decorate.
             this.editor.setInsideHouse(!this.visits.readOnly());
@@ -1254,6 +1291,9 @@ export class PlotScene extends BaseScene {
     }
 
     private teardownInterior(): void {
+        // Effects first: the ambience and the tint are drawn INTO the room,
+        // and the bgm has to hand the plot's own theme back before the fade.
+        this.clearRoomEffects();
         this.interiorSet?.destroy();
         this.interiorSet = undefined;
         this.houseSet?.destroy();
@@ -1293,6 +1333,7 @@ export class PlotScene extends BaseScene {
             nameOf: (def: FurnitureDef) => this.storyText(def.nameKey),
             animatedProp: (def: FurnitureDef) =>
                 animatedPropHandle(this, this.sheetLoader, def.baseTexture),
+            swatchSkin: (ref: SheetSwatchRef) => this.swatchSkin(ref),
             reducedMotion: this.prefersReducedMotion,
             shadow: this.shadowArt,
         });
@@ -1342,14 +1383,157 @@ export class PlotScene extends BaseScene {
                     // rather than closing over `next`, so a burst of
                     // commits cannot repaint a stale one.
                     this.houseSet.refresh(next);
+                    this.applyRoomEffects();
                     void this.loadAnimatedProps(next).then(loaded => {
                         const current = this.viewRoom();
-                        if (loaded && current && this.houseSet) this.houseSet.refresh(current);
+                        if (loaded && current && this.houseSet) {
+                            this.houseSet.refresh(current);
+                            this.applyRoomEffects();
+                        }
                     });
                 });
             },
             { injector: this.injector },
         );
+    }
+
+    // ─── room effects (doc 31 §2.2, D3) ───
+
+    /**
+     * Put the room's resolved effects on screen: particles in the air, a
+     * track on the speakers, a tint over the picture, a mood the residents
+     * read. Cosmetic-plus and nothing else — no branch here may ever reach a
+     * stat, a price or a drop table (`room-effects.config.ts`'s header).
+     *
+     * Idempotent, and cheap when nothing changed: the whole thing is one
+     * comparison against the last resolution, which matters because the
+     * commit watcher calls it after EVERY editor action.
+     */
+    private applyRoomEffects(): void {
+        const next = this.houseSet?.effects() ?? {};
+        if (sameRoomEffects(next, this.roomEffects)) return;
+        const moodChanged = next.mood !== this.roomEffects.mood;
+        this.roomEffects = next;
+
+        this.applyRoomLight(next);
+        this.applyRoomBgm(next);
+        void this.applyRoomAmbience(next);
+        // The residents' cadence and idle animation are the mood (doc 31
+        // §2.2's `residentMood`), so a mood that changed under them restarts
+        // the wander they are already running.
+        if (moodChanged) {
+            const room = this.viewRoom();
+            if (room && this.residentSprites.size > 0) this.startResidentWander(room);
+        }
+    }
+
+    /** Ambient tint, laid over the room. One rectangle, never a per-object tint. */
+    private applyRoomLight(effects: RoomEffects): void {
+        this.lightOverlay?.destroy();
+        this.lightOverlay = undefined;
+        const room = this.viewRoom();
+        if (!effects.light || !room) return;
+        const tint = LIGHT_TINT[effects.light];
+        this.lightOverlay = this.add
+            .rectangle(
+                this.houseOrigin.x + (room.w * CELL_PX) / 2,
+                this.houseOrigin.y + (room.h * CELL_PX) / 2,
+                room.w * CELL_PX,
+                room.h * CELL_PX,
+                tint.colour,
+                tint.alpha,
+            )
+            // Over the furniture and the residents, under the editor cursor
+            // and its label: a tint is light in the room, not a filter on the
+            // controls (and the cursor's contrast is a WCAG promise).
+            .setDepth(INTERIOR_DEPTHS.surface + 0.5);
+    }
+
+    /**
+     * A room's own track, or the plot's when it has none.
+     *
+     * `MusicService` is HTMLAudio (doc 31 §2.2 says so in as many words) —
+     * never Phaser's sound manager, which is not on the mixer's volume
+     * sliders and would play under a muted game.
+     */
+    private applyRoomBgm(effects: RoomEffects): void {
+        if (effects.bgm) {
+            this.musicService.play(effects.bgm, { crossfadeMs: 800, fadeInMs: 800 });
+            this.roomBgmPlaying = true;
+            return;
+        }
+        if (this.roomBgmPlaying) {
+            this.musicService.play(PLOT_BGM, { crossfadeMs: 800, fadeInMs: 800 });
+            this.roomBgmPlaying = false;
+        }
+    }
+
+    /**
+     * The particle overlay drifting through the room — one ambience per room
+     * (doc 31 §2.2), a handful of looping emitters on a deterministic
+     * lattice.
+     *
+     * Deterministic, not scattered: two coprime strides walk the room's free
+     * width and height, so the owner and a visitor looking at the same room
+     * see petals in the same places, and a redraw does not teleport them.
+     * Reduced motion turns the whole thing off rather than freezing it —
+     * a frozen particle is a smudge on the floor, and doc 30 A6 §5's
+     * "hold frame 0" is a rule for art that is PART of the room.
+     */
+    private async applyRoomAmbience(effects: RoomEffects): Promise<void> {
+        const token = ++this.ambienceToken;
+        this.clearAmbience();
+        const room = this.viewRoom();
+        if (!effects.ambience || !room || this.prefersReducedMotion) return;
+
+        const key = this.particles.resolveParticleKey(AMBIENCE_PARTICLE[effects.ambience]);
+        if (!key) return; // the sheet is not in the manifest — no ambience, no error
+
+        const scale = AMBIENCE_SCALE[effects.ambience];
+        for (let i = 0; i < AMBIENCE_EMITTERS; i++) {
+            const cell = {
+                x: (i * 3 + 1) % Math.max(1, room.w),
+                // Row 0 is the wall; ambience drifts over the floor.
+                y: 1 + (i * 5) % Math.max(1, room.h - 1),
+            };
+            const world = cellToWorld(this.houseOrigin, cell.x, cell.y);
+            const instance = await this.particles.playLoopAt(
+                this,
+                key,
+                world.x + CELL_PX / 2,
+                world.y + CELL_PX / 2,
+            );
+            // Two commits in flight, or the player walked out while the
+            // atlas was being fetched: this mount is stale, and its sprites
+            // would otherwise drift over a room that no longer wants them.
+            if (token !== this.ambienceToken || !this.houseOpen) {
+                instance.stop(true);
+                return;
+            }
+            instance.sprite
+                .setScale(scale)
+                .setDepth(INTERIOR_DEPTHS.surface + 0.4)
+                .setAlpha(0.85);
+            this.ambience.push(instance);
+        }
+    }
+
+    private clearAmbience(): void {
+        for (const instance of this.ambience) instance.stop(true);
+        this.ambience = [];
+    }
+
+    /** Everything `applyRoomEffects` put on screen, taken back off it. */
+    private clearRoomEffects(): void {
+        this.ambienceToken++;
+        this.clearAmbience();
+        this.lightOverlay?.destroy();
+        this.lightOverlay = undefined;
+        if (this.roomBgmPlaying) {
+            this.musicService.play(PLOT_BGM, { crossfadeMs: 600, fadeInMs: 600 });
+            this.roomBgmPlaying = false;
+        }
+        this.roomEffects = {};
     }
 
     /**
@@ -1388,7 +1572,40 @@ export class PlotScene extends BaseScene {
             if (this.sheetLoader.isLoaded('objects', key)) continue;
             loadedAny = (await ensureAnimatedProp(this, this.sheetLoader, key)) || loadedAny;
         }
+        return (await this.loadSwatchSheets(room)) || loadedAny;
+    }
+
+    /**
+     * Fetch the sheet atlas behind an ANIMATED wallpaper or floor (doc 31
+     * §2.2, D3) — the surface's half of `loadAnimatedProps`.
+     *
+     * At most two per room, and the rate comes from the room's own ref
+     * rather than from `ANIMATED_OBJECTS`: a wall fill has no furniture row
+     * to hang a rate off, which is exactly why the swatch carries one.
+     * A key the live manifest does not list (the D5 exports, until the
+     * operator runs the exporter) is never requested at all and the room
+     * draws its still twin.
+     */
+    private async loadSwatchSheets(room: RoomLayout): Promise<boolean> {
+        let loadedAny = false;
+        for (const ref of [room.wallpaper, room.floor] as (SwatchRef | undefined)[]) {
+            if (!isSheetSwatch(ref)) continue;
+            if (this.sheetLoader.isLoaded('objects', ref.sheet)) continue;
+            const ok = await ensureSheetStrip(this, this.sheetLoader, ref.sheet, {
+                fps: ref.fps,
+                loop: true,
+            });
+            loadedAny = ok || loadedAny;
+        }
         return loadedAny;
+    }
+
+    /** The handle an animated swatch draws its cells from, or null. */
+    private swatchSkin(ref: SheetSwatchRef): ReturnType<typeof sheetStripHandle> {
+        return sheetStripHandle(this, this.sheetLoader, ref.sheet, {
+            fps: ref.fps,
+            loop: true,
+        });
     }
 
     /**
@@ -1606,6 +1823,7 @@ export class PlotScene extends BaseScene {
 
         const cap = this.residentsService.capacityFor(visited?.tier ?? this.editor.tier());
         const cells = this.residentCells(room, residents.length);
+        const mood = moodBehaviour(this.roomEffects.mood);
         for (const [index, entry] of residents.slice(0, cap).entries()) {
             const cell = cells[index];
             if (!cell) break;
@@ -1615,14 +1833,21 @@ export class PlotScene extends BaseScene {
                     this,
                     spriteInfo.spriteId,
                     entry.species,
-                    { shiny: entry.shiny, animations: HUB_NPC_ANIMATIONS },
+                    {
+                        shiny: entry.shiny,
+                        // The room's mood decides what a resident does while
+                        // it stands there (doc 31 §2.2), so it decides what
+                        // gets loaded. A NAMED set either way — never FULL,
+                        // and never a guessed narrow one.
+                        animations: mood?.animations ?? HUB_NPC_ANIMATIONS,
+                    },
                 );
                 if (!manager || !this.houseOpen || this.residentSprites.has(entry.id)) continue;
                 const world = cellToWorld(this.houseOrigin, cell.x, cell.y);
                 const driver = new PMDAnimationDriver(this, manager);
                 const sprites = driver.initSprites(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
                 driver.ensureAnimations();
-                driver.setIdle('down');
+                this.idleResident(driver, 'down');
                 // Sorted by the row they stand on, in the same band as the
                 // furniture (doc 31 §2.3): a resident walks BEHIND the
                 // bookshelf on the row below them and in front of the one
@@ -1647,6 +1872,24 @@ export class PlotScene extends BaseScene {
         }
 
         this.startResidentWander(room);
+    }
+
+    /**
+     * Stand a resident still, in whatever the room's mood says "still" is
+     * (doc 31 §2.2's `residentMood`).
+     *
+     * `setIdle` for every mood but the ones that name another animation —
+     * and even then, `PMDAnimationDriver` falls back to a loaded animation
+     * and repairs the named one on demand, so a species whose dump has no
+     * `Sleep` stands there awake rather than rendering nothing.
+     */
+    private idleResident(driver: PMDAnimationDriver, direction: Direction8): void {
+        const mood = moodBehaviour(this.roomEffects.mood);
+        if (mood && mood.idleAnim !== 'Idle') {
+            driver.playNamed(mood.idleAnim, direction);
+            return;
+        }
+        driver.setIdle(direction);
     }
 
     /** Free floor cells, walked deterministically so a resident keeps its spot. */
@@ -1680,7 +1923,9 @@ export class PlotScene extends BaseScene {
         this.residentTimer?.destroy();
         if (this.prefersReducedMotion) return;
         this.residentTimer = this.time.addEvent({
-            delay: RESIDENT_WANDER_MS,
+            // The room's mood sets the cadence (doc 31 §2.2): a lively room
+            // has them up and about, a restful one has them asleep on the rug.
+            delay: moodBehaviour(this.roomEffects.mood)?.wanderMs ?? RESIDENT_WANDER_MS,
             loop: true,
             callback: () => {
                 if (!this.houseOpen || this.editor.open()) return;
@@ -1704,7 +1949,7 @@ export class PlotScene extends BaseScene {
                         : next.x > resident.cell.x ? 'right' : 'left';
                     resident.cell = next;
                     const world = cellToWorld(this.houseOrigin, next.x, next.y);
-                    resident.driver.setIdle(dir);
+                    this.idleResident(resident.driver, dir as Direction8);
                     // A step is a row change: re-sort against the furniture
                     // before the tween starts, or a resident walks through a
                     // shelf it has just stepped behind.

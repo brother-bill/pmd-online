@@ -1,5 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
+import { sanitizeSwatchRef } from '../../config/swatch-registry';
+import type { SwatchRef } from '../../config/swatch-registry';
 import { EXTERIOR_ID } from './placement';
 import type { PlacedItem, RoomLayout } from './placement';
 
@@ -100,14 +102,19 @@ const str = (value: unknown, max: number, fallback = ''): string =>
 const int = (value: unknown, fallback = 0): number =>
     typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : fallback;
 
-function sanitizeSwatch(value: unknown): { tileset: string; variant: string } | undefined {
-    if (typeof value !== 'object' || value === null) return undefined;
-    const raw = value as Record<string, unknown>;
-    const tileset = str(raw['tileset'], MAX_TILESET_LENGTH);
-    const variant = str(raw['variant'], MAX_TILESET_LENGTH);
-    // A swatch that names no atlas is not an error — the room just draws in
-    // flat colour, which `buildInteriorSet` already handles.
-    return tileset && variant ? { tileset, variant } : undefined;
+/**
+ * A wallpaper or a floor, in either shape (doc 31 §2.2, D3).
+ *
+ * The animated shape rides the snapshot like the static one, because a
+ * visitor has to see the room the owner sees — a wall that moves for the
+ * owner and is flat for the guest is the same bug as a missing sofa. The
+ * rules live in `sanitizeSwatchRef`: strings truncated, the rate clamped
+ * into a band an animation can play at, and `sheet` bounded to a manifest
+ * key (an unknown key is simply never requested, so a peer cannot name a
+ * URL through it).
+ */
+function sanitizeSwatch(value: unknown): SwatchRef | undefined {
+    return sanitizeSwatchRef(value, MAX_TILESET_LENGTH);
 }
 
 /**

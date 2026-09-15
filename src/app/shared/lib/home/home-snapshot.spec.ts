@@ -2,10 +2,16 @@ import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { MODEL_HOMES } from '../../config/model-homes';
 import {
+    DEFAULT_SWATCH_FPS,
+    MAX_SWATCH_FPS,
+    MIN_SWATCH_FPS,
+} from '../../config/swatch-registry';
+import {
     MAX_NAME_LENGTH,
     MAX_PLACED_PER_ROOM,
     MAX_SNAPSHOT_RESIDENTS,
     MAX_SNAPSHOT_ROOMS,
+    MAX_TILESET_LENGTH,
     boundHomeSnapshot,
     homeSnapshotBytes,
     normalizeVisibility,
@@ -13,6 +19,7 @@ import {
 } from './home-snapshot';
 import type { HomeSnapshot } from './home-snapshot';
 import { EXTERIOR_ID, roomDoor, unreachableCells } from './placement';
+import { resolveRoomEffects } from './room-effects';
 
 /**
  * The MP-1 boundary (doc 22 §6): everything a peer or a server can say about
@@ -112,6 +119,79 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
         ];
         const out = sanitizeHomeSnapshot(outside)!;
         expect(out.rooms[0].placed.map(p => p.instanceId)).toEqual(['d']);
+    });
+
+    // ─── surfaces, in both shapes (doc 31 §2.2, D3) ───
+
+    it('carries an ANIMATED wallpaper and floor to the visitor', () => {
+        // A wall that moves for the owner and is flat for the guest is the
+        // same bug as a missing sofa: the room has to arrive whole.
+        const moving = validSnapshot();
+        moving.rooms[0].wallpaper = { sheet: 'Wall_CrystalCave1.None', fps: 6 };
+        moving.rooms[0].floor = {
+            sheet: 'Sea_Cradle.None',
+            fps: 6,
+            tileset: 'StormySea1',
+            variant: '0',
+        };
+        const out = sanitizeHomeSnapshot(moving)!;
+        expect(out.rooms[0].wallpaper).toEqual({ sheet: 'Wall_CrystalCave1.None', fps: 6 });
+        expect(out.rooms[0].floor).toEqual({
+            sheet: 'Sea_Cradle.None',
+            fps: 6,
+            tileset: 'StormySea1',
+            variant: '0',
+        });
+        // …and the same room resolves the same effects on both devices.
+        expect(resolveRoomEffects(out.rooms[0])).toEqual(
+            resolveRoomEffects(moving.rooms[0]),
+        );
+    });
+
+    it('still round-trips the static shape a pre-D3 home carries', () => {
+        const classic = validSnapshot();
+        classic.rooms[0].wallpaper = { tileset: 'TinyWoods', variant: '0' };
+        const out = sanitizeHomeSnapshot(classic)!;
+        expect(out.rooms[0].wallpaper).toEqual({ tileset: 'TinyWoods', variant: '0' });
+    });
+
+    it('clamps a hostile animation rate rather than registering it', () => {
+        const hostile = validSnapshot();
+        hostile.rooms[0].floor = { sheet: 'Sea_Cradle.None', fps: 100_000 } as never;
+        expect(sanitizeHomeSnapshot(hostile)!.rooms[0].floor).toEqual({
+            sheet: 'Sea_Cradle.None',
+            fps: MAX_SWATCH_FPS,
+        });
+
+        const stopped = validSnapshot();
+        stopped.rooms[0].floor = { sheet: 'Sea_Cradle.None', fps: -4 } as never;
+        expect(sanitizeHomeSnapshot(stopped)!.rooms[0].floor).toEqual({
+            sheet: 'Sea_Cradle.None',
+            fps: MIN_SWATCH_FPS,
+        });
+
+        const silent = validSnapshot();
+        silent.rooms[0].floor = { sheet: 'Sea_Cradle.None' } as never;
+        expect(sanitizeHomeSnapshot(silent)!.rooms[0].floor).toEqual({
+            sheet: 'Sea_Cradle.None',
+            fps: DEFAULT_SWATCH_FPS,
+        });
+    });
+
+    it('drops a surface that names neither a sheet nor an atlas', () => {
+        const junk = validSnapshot();
+        junk.rooms[0].wallpaper = { tileset: 'OnlyHalf' } as never;
+        junk.rooms[0].floor = { fps: 12 } as never;
+        const out = sanitizeHomeSnapshot(junk)!;
+        expect(out.rooms[0].wallpaper).toBeUndefined();
+        expect(out.rooms[0].floor).toBeUndefined();
+    });
+
+    it('truncates a sheet key rather than passing a payload through', () => {
+        const flood = validSnapshot();
+        flood.rooms[0].floor = { sheet: 'x'.repeat(4096), fps: 6 } as never;
+        const floor = sanitizeHomeSnapshot(flood)!.rooms[0].floor as { sheet: string };
+        expect(floor.sheet).toHaveLength(MAX_TILESET_LENGTH);
     });
 
     it('clamps a rotation the piece does not have', () => {

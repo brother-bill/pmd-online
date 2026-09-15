@@ -39,6 +39,7 @@ import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home
 import { HomeService } from '../home/home.service';
 import { HomeVisitStore } from '../home/home-visit.store';
 import { HomeEditorStore } from '../home/home-editor.store';
+import { resolveRoomEffects } from '../../../shared/lib/home/room-effects';
 import { InputBindingsService } from '../input/input-bindings.service';
 import { ALL_INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../shared/config/input-bindings.config';
@@ -691,14 +692,39 @@ export class TestApiService {
                 place: () => this.homeEditor.place(),
                 pickUp: () => this.homeEditor.pickUp(),
                 close: () => this.homeEditor.close(),
+                /**
+                 * Re-skin the room from an owned swatch (doc 22 §5.3, and
+                 * doc 31 §2.2's animated shape). The store's own verdict, so
+                 * "you do not own that one" reads as false here rather than
+                 * as a wall that did not change later.
+                 *
+                 *   await __pmdTestApi.addToBag('swatch_floor_tidepool', 1)
+                 *   await __pmdTestApi.homeEditor.open()
+                 *   await __pmdTestApi.homeEditor.swatch('swatch_floor_tidepool')
+                 */
+                swatch: (swatchId: string) => this.homeEditor.applySwatch(swatchId),
                 state: () => ({
                     open: this.homeEditor.open(),
                     roomId: this.homeEditor.room()?.id ?? null,
                     placed: (this.homeEditor.room()?.placed ?? []).map(p => ({ ...p })),
                     held: this.homeEditor.heldDef()?.id ?? null,
                     announcement: this.homeEditor.announcement()?.key ?? null,
+                    /** The two surfaces, in whichever shape they are in. */
+                    wallpaper: this.homeEditor.room()?.wallpaper ?? null,
+                    floor: this.homeEditor.room()?.floor ?? null,
                 }),
             },
+
+            /**
+             * What the room on screen DOES (doc 31 §2.2, D3): ambience, bgm,
+             * mood and light, resolved from its wallpaper + floor + rugs.
+             *
+             * Read from the room the EDITOR is looking at, not from the
+             * scene, so a probe can assert the resolution without a house
+             * being open — and the scene resolves the same thing from the
+             * same pure function.
+             */
+            roomEffects: () => resolveRoomEffects(this.homeEditor.room()),
 
             /**
              * Take the west road to the plot (doc 22 §2) without walking it.
