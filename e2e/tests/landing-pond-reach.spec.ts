@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * Whiscash Pond is reachable ON FOOT (doc 08 / doc 27).
+ * Whiscash Pond is reachable ON FOOT (doc 08 / doc 27 / doc 32 §6 H3).
  *
  * The owner's playtest (2026-09-12) found the pond unreachable: the station
  * and its dialog both existed and both worked, because everything testing
@@ -14,15 +14,19 @@ import type { Page } from '@playwright/test';
  * `playerPos()` move, and only counts the station as shipped when the walk-up
  * prompt the scene resolved says 'pond' and the E key opens the real dialog.
  *
- * It walks in from THREE sides — north off the bridge road, east across the
- * square, and south from below — because the bug class is directional: a
- * station can be perfectly reachable from the one side someone tested and
- * walled off from the rest. (Whether every octant has standable ground is
- * geometry, and the unit `hub-station-reach.spec.ts` proves that offline
- * against the map's own collider layer for every station the square still
- * has — doc 32 §3 moved eight of them onto the Guild Grounds, where
- * `district-station-reach.spec.ts` asks the same question. This proves the
- * walk.)
+ * Doc 32 §3 moved the pond onto the Landing, so that is where the walk
+ * happens now — and the pier changed what "from every side" can mean. In the
+ * square the acceptance bar was three approaches, because the bug class is
+ * directional: a station can be reachable from the one side someone tested
+ * and walled off from the rest. On a DOCK the sea is a collider and the only
+ * side is the boards, so the bar is the other half of the same question —
+ * walk on, the prompt names the pond; walk off, it clears; walk back, it
+ * names it again, and E opens the real dialog. (Which octants have standable
+ * ground is geometry, and `district-station-reach.spec.ts` proves that
+ * offline against the map's own collider layer.)
+ *
+ * The road down is `landing-round-trip`'s subject; this one takes it with
+ * `openRoad` and spends its time on the walk at the far end.
  *
  * Canvas + CDN test, so it skips itself when the asset host is unreachable,
  * like dungeon-run.spec.ts.
@@ -43,7 +47,7 @@ async function waitForTestApi(page: Page): Promise<void> {
 async function assetsReachable(page: Page): Promise<boolean> {
     return page.evaluate(async () => {
         try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
+            const url = (window as any).__pmdTestApi.assetUrl('feature/district/south.png');
             const res = await fetch(url, { method: 'HEAD' });
             return res.ok;
         } catch {
@@ -56,11 +60,12 @@ function playerPos(page: Page): Promise<{ x: number; y: number }> {
     return page.evaluate(() => (window as any).__pmdTestApi.playerPos());
 }
 
-function hubStations(page: Page): Promise<{
+/** The Landing's live station points and the prompt it resolved this frame. */
+function districtStations(page: Page): Promise<{
     stations: { key: string; x: number; y: number }[];
     prompt: string | null;
 }> {
-    return page.evaluate(() => (window as any).__pmdTestApi.hubStations());
+    return page.evaluate(() => (window as any).__pmdTestApi.districtStations());
 }
 
 /**
@@ -144,9 +149,9 @@ async function walkTo(
 /** Enter the hub with the pond remembered and the entry cutscenes spent. */
 async function enterHub(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    // The pond's own unlock scene (doc 27 §1) and A1-1 both play on hub
-    // ENTRY and both own the input while they run — this probe is about the
-    // walk, not about them, so both are already spent when we arrive.
+    // The pond's own unlock scene (doc 27 §1) plays on ARRIVAL at the Landing
+    // now and A1-1 on hub entry; both own the input while they run, and this
+    // probe is about the walk, so both are already spent when we get there.
     await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('square.pond'));
     await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
 
@@ -162,82 +167,93 @@ async function enterHub(page: Page): Promise<void> {
             !!(window as any).__pmdTestApi.hubStations(),
         { timeout: 90_000 },
     );
-    // …and the fade-in has to finish before a keypress is the player's
-    await expect(async () => {
-        const before = await playerPos(page);
-        await page.keyboard.down('ArrowRight');
-        await page.waitForTimeout(150);
-        await page.keyboard.up('ArrowRight');
-        const after = await playerPos(page);
-        expect(Math.abs(after.x - before.x)).toBeGreaterThan(0);
-    }).toPass({ timeout: 30_000 });
 }
 
 /**
- * Wait until the square can prompt AT ALL, by walking to the station next to
- * the spawn and watching for its name.
+ * Down the south road to the Landing, and wait until the map can walk and
+ * prompt at all.
  *
- * `createStations` awaits a CDN sprite load for each station NPC and only then
- * builds the prompt text object — and `updateStationPrompt` returns early
- * while that object is missing, so for the first seconds in the hub EVERY
- * station reads as "no prompt". Without this gate the probe races that
- * warm-up and reports the pond unreachable when it is merely early. Doubles
- * as a second reachability check on a second station.
- *
- * The gate station is the Play Together post — the nearest one to the spawn
- * that is still IN the square. It used to be the RPS Munchlax, who moved to
- * the Guild Grounds with doc 32 §3 (H2), and the post is on the other side of
- * the spawn from him — so the walk ends by coming BACK to where it started.
- * Without that the pond approaches below would begin from a different corner
- * of the square than the one they were routed for, which is a different walk
- * and not the one under test.
+ * `openRoad` rather than the walk: holding a direction against the road mouth
+ * is `landing-round-trip`'s subject, and doing it twice buys nothing. What
+ * this waits for is the part that races — `createStations` awaits a CDN
+ * sprite load per keeper and only then builds the prompt text object, and
+ * `updatePrompt` returns early while that object is missing, so for the first
+ * seconds on a district EVERY station reads as "no prompt". Without the gate
+ * the probe would race the warm-up and report the pier unreachable when it is
+ * merely early.
  */
-async function waitForPromptsToWork(page: Page): Promise<void> {
-    const from = await playerPos(page);
-    const { stations } = await hubStations(page);
-    const party = stations.find(s => s.key === 'party');
-    expect(party, 'no party station to gate on').toBeDefined();
-    await walkTo(page, { x: party!.x, y: party!.y }, 'the Play Together post by the spawn');
+async function goToTheLanding(page: Page): Promise<void> {
+    await page.evaluate(() => (window as any).__pmdTestApi.openRoad('south'));
+    await page.waitForFunction(
+        () => (window as any).__pmdTestApi.currentScene() === 'DistrictSouthScene',
+        { timeout: 90_000 },
+    );
+    await page.waitForFunction(
+        () =>
+            !!(window as any).__pmdTestApi.playerPos() &&
+            !!(window as any).__pmdTestApi.districtStations(),
+        { timeout: 90_000 },
+    );
+    // …and the fade-in has to finish before a keypress is the player's
+    await expect(async () => {
+        const before = await playerPos(page);
+        await page.keyboard.down('ArrowDown');
+        await page.waitForTimeout(150);
+        await page.keyboard.up('ArrowDown');
+        const after = await playerPos(page);
+        expect(Math.abs(after.y - before.y)).toBeGreaterThan(0);
+    }).toPass({ timeout: 30_000 });
+    // The spring is the station on the way down, and the first one whose
+    // keeper finishes loading — walking past it is how we learn the prompt
+    // layer is live without touching the pier this test is about.
+    const { stations } = await districtStations(page);
+    const spring = stations.find(s => s.key === 'spring');
+    expect(spring, 'no spring station to gate on').toBeDefined();
+    await walkTo(page, { x: spring!.x + 40, y: spring!.y }, 'past the spring plinth', 24);
     await expect
-        .poll(async () => (await hubStations(page)).prompt, { timeout: 60_000 })
-        .toBe('party');
-    await walkTo(page, from, 'back to the square spawn');
+        .poll(async () => (await districtStations(page)).prompt, { timeout: 60_000 })
+        .toBe('spring');
 }
 
-test.describe('Whiscash Pond is walkable to (doc 27)', () => {
-    test('the player walks to the pond from three sides and it opens', async ({ page }) => {
-        test.setTimeout(180_000); // real asset loads (tileset + sprites)
+test.describe('Whiscash Pond is walkable to (doc 27 / doc 32 §6 H3)', () => {
+    test('the player walks out onto the pier, and the prompt follows', async ({ page }) => {
+        test.setTimeout(180_000); // real asset loads (two maps + sprites)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterHub(page);
-        const spawn = await playerPos(page);
-        await waitForPromptsToWork(page);
+        await goToTheLanding(page);
 
-        const { stations } = await hubStations(page);
+        const { stations } = await districtStations(page);
         const pond = stations.find(s => s.key === 'pond');
-        expect(pond, 'the hub has no pond station — is BALANCE.fishingEnabled off?').toBeDefined();
+        expect(pond, 'the Landing has no pond station').toBeDefined();
+        const away = await playerPos(page);
         // The bug was a station nobody could get to, so the probe starting
         // point has to be a real walk away from it.
-        expect(Math.hypot(spawn.x - pond!.x, spawn.y - pond!.y)).toBeGreaterThan(STATION_RADIUS);
+        expect(Math.hypot(away.x - pond!.x, away.y - pond!.y)).toBeGreaterThan(STATION_RADIUS);
+        expect((await districtStations(page)).prompt).not.toBe('pond');
 
-        // Approach 1 — from the NORTH, stepping off the bridge road.
-        const north = await walkTo(page, { x: pond!.x, y: pond!.y - 30 }, 'the pond from the north');
-        expect(Math.hypot(north.x - pond!.x, north.y - pond!.y)).toBeLessThan(STATION_RADIUS);
-        expect((await hubStations(page)).prompt).toBe('pond');
+        // Out onto the boards, from the beach — the one side a dock has. The
+        // deck ends at y 472, so the walking sprite parks ~20px short of the
+        // point, well inside the walk-up radius.
+        const onPier = await walkTo(page, { x: pond!.x, y: pond!.y - 24 }, 'the end of the pier');
+        expect(Math.hypot(onPier.x - pond!.x, onPier.y - pond!.y)).toBeLessThan(STATION_RADIUS);
+        await expect
+            .poll(async () => (await districtStations(page)).prompt, { timeout: 30_000 })
+            .toBe('pond');
 
-        // Approach 2 — from the EAST, in across the open grass. Going the
-        // long way round first proves the prompt CLEARS, so "it says pond"
-        // is not just a value that was never recomputed.
-        await walkTo(page, { x: pond!.x + 140, y: pond!.y }, 'a clear spot east of the pond', 48);
-        expect((await hubStations(page)).prompt).not.toBe('pond');
-        const east = await walkTo(page, { x: pond!.x + 30, y: pond!.y }, 'the pond from the east');
-        expect(Math.hypot(east.x - pond!.x, east.y - pond!.y)).toBeLessThan(STATION_RADIUS);
-        expect((await hubStations(page)).prompt).toBe('pond');
+        // Back up the beach: the prompt CLEARS, so "it says pond" is not a
+        // value that was never recomputed…
+        await walkTo(page, { x: pond!.x, y: pond!.y - 120 }, 'back up the beach', 32);
+        await expect
+            .poll(async () => (await districtStations(page)).prompt, { timeout: 30_000 })
+            .not.toBe('pond');
 
-        // Approach 3 — from the SOUTH, up the river bank.
-        const south = await walkTo(page, { x: pond!.x, y: pond!.y + 30 }, 'the pond from the south');
-        expect(Math.hypot(south.x - pond!.x, south.y - pond!.y)).toBeLessThan(STATION_RADIUS);
-        expect((await hubStations(page)).prompt).toBe('pond');
+        // …and back out again, which is the walk a player actually makes.
+        const again = await walkTo(page, { x: pond!.x, y: pond!.y - 24 }, 'the pier again');
+        expect(Math.hypot(again.x - pond!.x, again.y - pond!.y)).toBeLessThan(STATION_RADIUS);
+        await expect
+            .poll(async () => (await districtStations(page)).prompt, { timeout: 30_000 })
+            .toBe('pond');
 
         // …and the walk-up actually opens Whiscash, by the key a player presses
         await page.keyboard.press('KeyE');

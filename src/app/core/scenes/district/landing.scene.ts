@@ -173,9 +173,14 @@ export class LandingScene extends DistrictScene {
      * Lay the pier's missing boards (see `PIER_DECK`).
      *
      * The deck is cut from the painting itself — a strip of the pier's own
-     * planks, added as a frame on the map texture and tiled down the gap —
-     * so it cannot drift from the art around it. Above the sea, because the
-     * sea carries the same gap; below everything that walks on it.
+     * planks, added as a frame on the map texture — so it cannot drift from
+     * the art around it. Above the sea, because the sea carries the same gap;
+     * below everything that walks on it.
+     *
+     * Stacked copies of the slice rather than one `TileSprite`: a tile sprite
+     * redraws a non-power-of-two frame into a POT fill canvas, so this 56×8
+     * strip would be stretched to 64 wide and stop lining up with the posts
+     * it is cut from. Four images at 1:1 have no such opinion.
      */
     private createPierDeck(): void {
         const key = belowTextureKey(this.descriptor);
@@ -188,11 +193,13 @@ export class LandingScene extends DistrictScene {
             const { x, y, w, h } = PIER_DECK.slice;
             texture.add(frame, 0, x, y, w, h);
         }
-        const { x, y, w, h } = PIER_DECK.deck;
-        this.add
-            .tileSprite(x, y, w, h, key, frame)
-            .setOrigin(0, 0)
-            .setDepth(DISTRICT_DEPTHS.patch);
+        const { deck, slice } = PIER_DECK;
+        for (let y = deck.y; y < deck.y + deck.h; y += slice.h) {
+            this.add
+                .image(deck.x, y, key, frame)
+                .setOrigin(0, 0)
+                .setDepth(DISTRICT_DEPTHS.patch);
+        }
     }
 
     // ─── the stations (doc 32 §3) ───

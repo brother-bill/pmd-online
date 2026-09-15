@@ -155,9 +155,16 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         await expect(async () => {
             expect(await playerPos(page)).not.toBeNull();
         }).toPass({ timeout: 30_000 });
+        // East to the road's lane FIRST, then down it. In that order, and not
+        // as one diagonal `approach`: from the spawn the vertical distance is
+        // the larger one, so a single call walks south into the hedge row at
+        // y 545 and wedges there. The lane itself is clear — x 525 runs from
+        // the crossroads to the bottom edge (a flood over the square's
+        // shipped obstacle layer says so, and that is the only route).
+        await approach(page, { x: ROAD_MOUTH_X, y: HUB_SPAWN.y }, 16);
         // `approach`, not a single leg: the mouth is 40px of walkable road and
         // a burst long enough to survive a slow frame covers 48px.
-        const atRoad = await approach(page, { x: ROAD_MOUTH_X, y: 600 }, 16);
+        const atRoad = await approach(page, { x: ROAD_MOUTH_X, y: 620 }, 16);
         expect(atRoad.y).toBeGreaterThan(HUB_SPAWN.y);
         expect(atRoad.x).toBeGreaterThan(504);
         expect(atRoad.x).toBeLessThan(544);
@@ -233,6 +240,11 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         await approach(page, { x: SPAWN_NORTH.x, y: DETOUR_LEAVE_Y }, 12);
         await approach(page, { x: PLINTH_DETOUR_X, y: DETOUR_LEAVE_Y }, 12);
         await approach(page, { x: PLINTH_DETOUR_X, y: DETOUR_ENTER_Y }, 12);
+        // Back onto the path BEFORE heading north: the detour lane is inside
+        // the tree band above y 200 (the band leaves only x 200–304 open up
+        // there), so an `approach` straight from the detour to the opening
+        // walks north into the trees and oscillates against them.
+        await approach(page, { x: SPAWN_NORTH.x, y: DETOUR_ENTER_Y }, 12);
         const atOpening = await approach(page, { x: SPAWN_NORTH.x, y: 60 }, 16);
         expect(Math.abs(atOpening.x - SPAWN_NORTH.x)).toBeLessThan(20);
         await page.keyboard.down('ArrowUp');
