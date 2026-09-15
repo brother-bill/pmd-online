@@ -36,9 +36,14 @@ yarn-error.log
 /.angular/cache
 .sass-cache/
 
-# Playwright output
+# Playwright output. BOTH paths: the config lives in e2e/ and specs must be
+# run from there (from the app root, playwright discovers vitest *.spec.ts
+# instead), so a run writes its report and screenshots under e2e/ — and the
+# monorepo's own `apps/*/test-results/` rule does not reach one level deeper.
 /playwright-report
 /test-results
+/e2e/playwright-report
+/e2e/test-results
 /connect.lock
 /coverage
 /libpeerconnection.log

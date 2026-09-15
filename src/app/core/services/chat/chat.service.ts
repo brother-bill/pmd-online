@@ -45,10 +45,11 @@ const SETTING_UNLOCKED = 'quickChatUnlocked';
  * renders its signals; scenes float bubbles off the CHAT_BUBBLE bus event.
  *
  * Hard rules: session log only (never persisted, cleared with the party),
- * filter on send AND receive, Team Talk ON whenever you are in a party
- * (doc 23 §7 — the party code is the consent boundary), P2P never writes
- * saves (MP-1 — mutes/the Team Talk switch are OUR profile, nothing a peer
- * asserts).
+ * filter on send AND receive, P2P never writes saves (MP-1 — mutes/the Team
+ * Talk switch are OUR profile, nothing a peer asserts), and the party code is
+ * the consent boundary for everything that LEAVES this machine (doc 23 §7).
+ * Sending with no party is local-only and always allowed — see
+ * `sendTeamTalk`.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatService {
@@ -163,13 +164,17 @@ export class ChatService {
 
     /** Send a Quick Chat phrase ('context.wait'). False = not sent. */
     sendQuickChat(phraseId: string): boolean {
-        if (!this.chatEnabled || !this.session.isActive()) return false;
+        if (!this.chatEnabled) return false;
         if (!findQuickChatGroup(phraseId)) return false;
         if (!this.unlockedPhraseIds().has(phraseId)) return false;
         const now = Date.now();
         if (!this.throttle.tryAcquire(now)) return false;
         const seq = this.seq++;
-        this.session.sendChat({ k: 'q', p: phraseId, t: '', ts: now, seq });
+        // Solo: nothing on the wire (§7). The bubble and the log line below
+        // are the whole act — see sendTeamTalk for the owner's reasoning.
+        if (this.session.isActive()) {
+            this.session.sendChat({ k: 'q', p: phraseId, t: '', ts: now, seq });
+        }
         const entry = this.log.addLocal(
             'q',
             { phraseId },
@@ -185,9 +190,18 @@ export class ChatService {
      * Send Team Talk free text. `force` is the __pmdTestApi hook's bypass
      * of the per-profile switch (never the UI's) — the receiver's own switch
      * still holds.
+     *
+     * **A party is no longer required** (owner, 2026-09-15: "you should be
+     * able to create chat bubbles even if you are alone and not in a party.
+     * Team Talk can just include talking to yourself. Makes the world feel
+     * more lively when playing alone."). Doc 23 §7's party-room-only rule was
+     * about the WIRE, and that half is untouched: with no party there is no
+     * Trystero room, no peers, and `session.sendChat` is not called at all.
+     * What a solo send does is entirely local — a log line and a bubble over
+     * your own Pokemon.
      */
     sendTeamTalk(text: string, force = false): boolean {
-        if (!this.chatEnabled || !this.session.isActive()) return false;
+        if (!this.chatEnabled) return false;
         if (!this.teamTalkOn() && !force) return false;
         const trimmed = text.trim().slice(0, BALANCE.chatMaxChars);
         if (!trimmed) return false;
@@ -204,7 +218,10 @@ export class ChatService {
             seq,
         );
         if (!entry) return false;
-        this.session.sendChat({ k: 't', p: '', t: entry.text, ts: now, seq });
+        // No party → no peers → nothing goes on the wire.
+        if (this.session.isActive()) {
+            this.session.sendChat({ k: 't', p: '', t: entry.text, ts: now, seq });
+        }
         this.onEntryAdded(entry, CHAT_SELF);
         return true;
     }

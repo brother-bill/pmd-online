@@ -730,8 +730,11 @@ export class DungeonScene extends BaseScene {
         const reducedMotion = prefersReducedMotion();
         this.chatBubbles = new ChatBubbleManager(this, text =>
             createSpeechBubble(this, text, {
+                // Read at CREATE time, not build time: the dungeon camera is
+                // the one the player can pinch (1..10), and the raster rule
+                // is only exact for the zoom the bubble was rasterised at.
+                zoom: this.cameras.main.zoom,
                 textSizeWorldPx: 8,
-                resolution: Math.ceil(5 * Math.max(1, window.devicePixelRatio || 1)),
                 depth: 61,
                 reducedMotion,
             }),

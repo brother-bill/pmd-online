@@ -350,11 +350,8 @@ export class HubWorldScene extends DistrictScene {
         this.installChatBubbles();
         this.mountChatter(this.stationChatterHost(), text =>
             createSpeechBubble(this, text, {
+                zoom: this.cameras.main?.zoom ?? HUB_DESCRIPTOR.zoom,
                 textSizeWorldPx: 8,
-                resolution: Math.max(
-                    1,
-                    Math.round(HUB_DESCRIPTOR.zoom * 0.5 * (window.devicePixelRatio || 1)),
-                ),
                 depth: 62,
                 maxWidthPx: 130,
                 reducedMotion: prefersReducedMotion(),
@@ -1050,12 +1047,13 @@ export class HubWorldScene extends DistrictScene {
         const reducedMotion = prefersReducedMotion();
         this.chatBubbles = new ChatBubbleManager(this, text =>
             createSpeechBubble(this, text, {
-                // World text rule (addWorldText): size 8 → zoom × 8/16 integer
+                // The zoom is the whole raster rule (worldTextRaster), and it
+                // is read from the CAMERA, not the descriptor: they are the
+                // same number in play, but the dev zoom keys move one of them
+                // and a bubble rastered for a zoom the camera is not at is
+                // precisely the blur this rule removes.
+                zoom: this.cameras.main?.zoom ?? HUB_DESCRIPTOR.zoom,
                 textSizeWorldPx: 8,
-                resolution: Math.max(
-                    1,
-                    Math.round(HUB_DESCRIPTOR.zoom * 0.5 * (window.devicePixelRatio || 1)),
-                ),
                 depth: 61,
                 reducedMotion,
             }),

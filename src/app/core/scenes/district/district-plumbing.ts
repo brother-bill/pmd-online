@@ -1,6 +1,14 @@
 import type Phaser from 'phaser';
-import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import type { ColliderSpec } from './district-map';
+
+/**
+ * Crisp world-space text at a fixed camera zoom. The implementation moved to
+ * `shared/lib/canvas-text/canvas-text.ts` (W7a) so the chat speech bubble can
+ * call the very same factory — `shared/` may not import `core/`, and a second
+ * copy of the raster rule is exactly what doc 32 §6 forbids. Every district
+ * still reaches it by this name, through here.
+ */
+export { addWorldText, worldTextRaster } from '../../../shared/lib/canvas-text/canvas-text';
 
 /**
  * The plumbing every outdoor map carries (doc 32 §6, H1).
@@ -113,39 +121,6 @@ export function followWithFixedZoom(
     // sprites stay uniform and roundPixels never steps unevenly.
     camera.setZoom(zoom);
     camera.roundPixels = true;
-}
-
-/**
- * Crisp world-space text at a fixed camera zoom (the hub's `addHubText` and
- * the plot's `addPlotText`, which were literal twins).
- *
- * Two rules make it look right:
- * 1. Pokemon-MD shapes cleanly ONLY at its native 16px grid — smaller font
- *    sizes break its advances ("Kec leon"). So every label rasterises at 16px
- *    and SCALES down to the wanted world size.
- * 2. The raster must land on integer device pixels: resolution =
- *    zoom × (size/16) × dpr.
- *
- * Pick sizes where zoom × size/16 is an integer: at zoom 4 that is 4/8/12/16,
- * at the districts' zoom 3 it is 16 and 32 (doc 32 §2).
- */
-export function addWorldText(
-    scene: Phaser.Scene,
-    zoom: number,
-    x: number,
-    y: number,
-    text: string,
-    sizeWorldPx: number,
-    overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
-): Phaser.GameObjects.Text {
-    const scale = sizeWorldPx / 16;
-    return addCrispText(scene, x, y, text, {
-        fontSize: '16px',
-        resolution: Math.max(1, Math.round(zoom * scale * (window.devicePixelRatio || 1))),
-        stroke: '#1d1f3e',
-        strokeThickness: 3,
-        ...overrides,
-    }).setScale(scale);
 }
 
 /**

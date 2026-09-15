@@ -2755,6 +2755,7 @@
             "quick": "Quick Chat",
             "quickTitle": "Quick Chat phrases",
             "empty": "No messages yet. Quick Chat reaches everyone in the party.",
+            "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
             "sessionNotice": "Chat lives in this session only — nothing is saved, and there is no report system. Tap a line to mute its sender.",
             "mutedChip": "muted",
             "mute": "mute this player",
@@ -2762,7 +2763,7 @@
             "on": "On",
             "off": "Off",
             "settingsTitle": "Chat",
-            "settingsHint": "Team Talk is free-text chat with your party. On whenever you are in a party; filtered on every screen, never saved, no report system — mute anyone with one tap, or switch it off here.",
+            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved, no report system — mute anyone with one tap, or switch it off here.",
             "groups": {
                 "context": "Right now",
                 "navigation": "Navigation",
@@ -2773,16 +2774,16 @@
             "teamtalk": {
                 "label": "Team Talk (free text)",
                 "placeholder": "Message your team…",
+                "placeholderSolo": "Say something…",
                 "send": "Send",
                 "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
             },
             "pill": "Chat",
             "hint": "Press Y (or SELECT on a gamepad) to open chat.",
             "hintTouch": "Tap the chat bubble any time.",
-            "noParty": "No chat yet — chat reaches the party you are in.",
-            "needsParty": "Team Talk needs a party.",
-            "openNoParty": "Open chat — Team Talk needs a party",
-            "noPartyHint": "Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
+            "solo": "You are talking to yourself — start a party to be heard.",
+            "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
+            "openNoParty": "Open chat — you are talking to yourself",
             "startParty": "Play Together…"
         },
         "party": {

@@ -23,13 +23,14 @@ import type { Browser, Page } from '@playwright/test';
  *    measures COMPUTED font sizes at 1440p at two magnification settings and
  *    asserts both the floor and the tracking.
  *
- * 2. **"do i need someone else in my lobby?" — by design (doc 23, party room
- *    only), badly communicated.** The rule stands; what was missing was the
- *    widget saying so where the player was looking. Solo now renders the
- *    field it cannot offer — disabled, placeholder "Team Talk needs a
- *    party", Start Party directly beneath it, and one line naming Play
- *    Together's party code — and that is asserted here as rendered DOM plus
- *    its accessibility wiring (4.1.2).
+ * 2. **"do i need someone else in my lobby?"** — the answer was yes when this
+ *    file was written (doc 23, party room only) and the defect was that the
+ *    widget only said so by leaving the field out. The owner has since
+ *    changed the RULE (2026-09-15, doc 23 §7): solo Team Talk works and
+ *    talks to yourself. So this file asserts the live field, the solo copy
+ *    that says nobody else hears it, and Start Party still under it —
+ *    rendered DOM plus its accessibility wiring (4.1.2). The bubble-crispness
+ *    half of the same playtest lives in `chat-bubble-crispness.spec.ts`.
  *
  * Also confirmed here, unchanged: a sent line bubbles over your own Pokemon
  * in the square (hub-world.scene.ts's CHAT_BUBBLE handler). The bubbles are
@@ -205,42 +206,36 @@ async function measurePass(
             const measured = {} as Record<MeasuredKey, number>;
             measured.pill = (await fontPx(live, MEASURED.pill))!;
             measured.pillLabel = (await fontPx(live, MEASURED.pillLabel))!;
-            // The pill's own name carries the solo one-liner (so "why can't
-            // I type" is answerable before anything is opened).
-            await expect(pill).toHaveAttribute('aria-label', /needs a party/i);
+            // The pill's own name carries the solo one-liner (so "is there
+            // anyone to talk to" is answerable before anything is opened).
+            await expect(pill).toHaveAttribute('aria-label', /talking to yourself/i);
 
             // ── the solo panel: Y opens it (doc 10 input worlds) ───────
             await live.keyboard.press('y');
             const panel = live.locator('.chat-panel');
             await expect(panel, 'Y opens the panel').toBeVisible();
 
+            // W7a (owner 2026-09-15): the field is LIVE solo — "Team Talk can
+            // just include talking to yourself". This block used to assert the
+            // opposite (disabled + "needs a party"), which was the rule then.
             const soloInput = live.locator('.talk-input');
             await expect(soloInput, 'an absent input reads as broken').toBeVisible();
-            await expect(soloInput).toBeDisabled();
-            await expect(soloInput).toHaveAttribute('aria-disabled', 'true');
-            await expect(soloInput).toHaveAttribute('placeholder', /needs a party/i);
-            // ...and the reason resolves to real, visible text (4.1.2).
+            await expect(soloInput).toBeEnabled();
+            await expect(soloInput).toHaveAttribute('placeholder', /say something/i);
+            // ...and the caveat resolves to real, visible text (4.1.2).
             const reasonId = await soloInput.getAttribute('aria-describedby');
-            expect(reasonId, 'the disabled field must describe itself').toBeTruthy();
+            expect(reasonId, 'the solo field must describe itself').toBeTruthy();
             const reason = live.locator(`#${reasonId}`);
             await expect(reason).toBeVisible();
+            await expect(reason).toHaveText(/talking to yourself/i);
             // Names the flow that already ships rather than inventing one.
             await expect(reason).toHaveText(/Play Together/);
             await expect(reason).toHaveText(/party code/i);
 
-            // Tab must skip the dead field and land on the way out of the
-            // state (the Start Party button).
-            await soloInput.evaluate(el => (el as HTMLElement).blur());
+            // The way out of the state is still one button under the field.
             const startParty = live.locator('.chat-panel .start-party');
             await expect(startParty).toBeVisible();
             await expect(startParty).toBeEnabled();
-            expect(
-                await soloInput.evaluate(el => {
-                    (el as HTMLInputElement).focus();
-                    return document.activeElement === el;
-                }),
-                'a disabled input must not be focusable (so Tab skips it)',
-            ).toBe(false);
 
             measured.panelTitle = (await fontPx(live, MEASURED.panelTitle))!;
             measured.notice = (await fontPx(live, MEASURED.notice))!;

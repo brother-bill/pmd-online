@@ -99,8 +99,13 @@ writer of its own messages; nothing is contested, nothing is persisted):
 - **No ack, no retry.** A lost message is lost; the sender's own bubble and
   log line render optimistically. This matches the `emote` channel and is
   the right choice for chat — a retry queue would be a persistence layer.
-- **Scope.** Party room only. Quick Chat and Team Talk both require
-  `session.isActive()`; with no party the send path does not exist (§4).
+- **Scope.** Party room only — *for the wire*. See §7's "Talking to
+  yourself" (owner decision, 2026-09-15): a send with no party skips
+  `session.sendChat` entirely and is purely local. The rule this bullet
+  originally stated ("Quick Chat and Team Talk both require
+  `session.isActive()`; with no party the send path does not exist") was
+  changed there, and nothing about the transport moved with it: with no
+  Trystero room there is no action to send on and no peer to send to.
 - **Guests** work: identity is `profile.teamName` + the rank badge, exactly
   as presence carries them (`:432-434`).
 - `onChat` is cleared in `leaveParty()` beside `onEmote`, and every scene
@@ -118,10 +123,40 @@ to `addCrispText` (`canvas-text.ts:26`). It is a small Phaser `Container`:
 - a `Graphics` rounded rectangle (`--hud-panel-bg` equivalent, light fill,
   2px dark stroke `#1d1f3e` matching the hub text stroke) with a 6px tail
   centred on the anchor;
-- a text object from the *scene's* crisp-text rule — in the hub via
-  `addHubText` (`hub-world.scene.ts:1187`; the `HUB_ZOOM × size/16` must be an
-  integer rule is documented at `:1182-1184`, so bubble text is **size 8**),
-  in the dungeon via `addCrispText` with the dungeon camera resolution;
+- a text object from the ONE world-text factory, `addWorldText`
+  (`shared/lib/canvas-text/canvas-text.ts`, re-exported by
+  `district-plumbing.ts`). The bubble passes the camera **zoom** and nothing
+  else; `worldTextRaster()` resolves the raster from it.
+
+**Crispness (owner playtest 2026-09-15: "the chat bubbles I am seeing are a
+little blurry"; W7a).** Each caller used to compute its own
+`Math.round(zoom × scale × devicePixelRatio)`, and the dungeon simply asked
+for `ceil(5 × dpr)`. Both are wrong, for one reason: **`devicePixelRatio`
+never reaches the canvas.** The game's backing store is a fixed
+1920×1080 (`phaser-game.component.ts`, `mode: FIT`) and Phaser's ScaleManager
+does not read dpr at all, so camera zoom is the entire world-px → canvas-px
+conversion. Asking for a denser raster than the canvas can hold does not
+buy detail — `pixelArt: true` pins Text to NEAREST, so the surplus is
+*dropped*. At the districts' zoom 3 that rounded 1.5 up to 2 and threw away
+every fourth texel row; in the dungeon it rasterised 5× over.
+
+The rule is therefore `resolution = zoom × size / 16`, it must come out a
+whole number (`Text.updateText()` truncates `canvas.width = w × resolution`
+while `frame.setSize()` does not), and `worldTextRaster()` snaps the
+requested size to the nearest one that satisfies it rather than leaving it
+to the caller: zoom 4 keeps size 8, zoom 3 uses 32/3, zoom 5 uses 9.6. The
+invariant a probe checks is `16 × resolution === sizeWorldPx × zoom`,
+exposed per bubble through `__pmdTestApi.chatBubbles()`.
+
+Two more things were smearing the frame and are fixed with it: every box
+edge is now a whole world pixel (the padding was 2.5 and `-boxW / 2` could
+be a half, and with `antialias: false` those edges are snapped rather than
+blended, so the border came out 1px on one side and 2px on the other), and
+`setPosition` rounds the anchor it is handed, which is a tweened sprite
+position. The frame is still drawn with `Graphics`; doc 31 §7 wants it
+lifted from `DumpAsset/Content/UI/MenuBorder.png` (15 ready-made nine-patch
+frames), and `SpeechBubbleOptions.frame` is the seam — hand it a loaded
+texture key and the bubble nine-slices instead, at an integer source scale.
 - word-wrap at `BALANCE.chatBubbleMaxWidthPx = 96` world px, max 4 lines,
   overflow ellipsised (the log has the full text, §9).
 
@@ -311,6 +346,32 @@ already exists, `database.service.ts:47`, no schema bump) lives in the
 audio-settings dialog under a new "Chat" heading — reachable by Esc in every
 scene, so it is never more than one key away. Off: the input row is replaced
 by the Quick Chat button; incoming Team Talk from others still renders.
+
+**Talking to yourself (owner decision, 2026-09-15 — this supersedes "party
+room only" for the LOCAL half of §2).** The owner's playtest: *"you should be
+able to create chat bubbles even if you are alone and not in a party. Team
+Talk can just include talking to yourself. Makes the world feel more lively
+when playing alone."* So:
+
+- The input exists solo. Sending puts the bubble over your own Pokémon and
+  the line in the session log, exactly as a party send does.
+- **Nothing goes on the wire.** No party → no Trystero room → no peers → no
+  `session.sendChat` call at all (`chat.service.ts` guards both send paths on
+  `session.isActive()` for the transport line only). The party code remains
+  the consent boundary for everything that leaves the machine, which is what
+  §1's argument for admitting free text actually rested on; a line nobody
+  else can receive does not touch it.
+- Quick Chat is solo on the same terms.
+- The copy changes with it. A4/#256's solo one-liner "Team Talk needs a
+  party" becomes **"You are talking to yourself — start a party to be
+  heard."** (`story.chat.solo`, with `story.chat.soloHint` adding how anyone
+  else gets in, `story.chat.teamtalk.placeholderSolo` on the field and
+  `story.chat.emptySolo` on the empty log). The keys it replaces —
+  `needsParty`, `noParty`, `noPartyHint` — are gone. Start Party stays
+  directly under the field: the rule that changed is what solo *can* do, not
+  where the way out lives.
+- Everything else still holds solo: the per-profile Team Talk switch, the
+  `chatRateLimitMs` throttle, the `chatMaxChars` cap and the filter pass.
 
 **No filter, for now (owner decision 2026-09-09).** The party code is the
 consent boundary: nothing typed leaves the room, nothing is stored, and mute
