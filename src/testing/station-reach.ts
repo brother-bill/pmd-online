@@ -16,10 +16,10 @@ import type { ColliderSpec, MapPoint } from '../app/core/scenes/district/distric
  * walk-up radius and how close they can get at all. Nothing here is modelled:
  *
  * - The colliders are the shipped map's own `obstacles` object layer, frozen
- *   by `pnpm run emit:map-obstacles <map>` (Pokémon Square lives on the asset
- *   CDN, so a committed fixture is the only offline copy — same arrangement as
- *   `sprite-load-meter.spec.ts` and its real-byte fixture). Re-run it when a
- *   map is re-cut.
+ *   by `pnpm run emit:map-obstacles <map>` — a spec may not read `public/` at
+ *   runtime, so the committed fixture is the offline copy, the same
+ *   arrangement as `sprite-load-meter.spec.ts` and its real-byte fixture.
+ *   Re-run it when a map is re-cut.
  * - The player's collision box is Arcade's: `HubWorldPlayer` sets a 16×16 body
  *   at offset (8,16) on a 32×32 frame, so the body's centre is the walking
  *   sprite's (x, y + 8). Measured against the live scene, not inferred:

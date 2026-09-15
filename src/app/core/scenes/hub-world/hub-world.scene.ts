@@ -69,7 +69,12 @@ import {
     ensureAnimatedProp,
     playAnimatedProp,
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
-import { AMBIENT_DEPTH, HUB_AMBIENT_PROPS } from './hub-ambient-props';
+import {
+    HUB_AMBIENT_PROPS,
+    WALKER_FEET_DY,
+    ambientPropDepth,
+    ambientWalkerDepth,
+} from './hub-ambient-props';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { ChatService } from '../../services/chat/chat.service';
@@ -121,6 +126,17 @@ import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+
+/** The town's notice board — `objects/` key, and how it is drawn (W1). */
+const MISSION_BOARD_KEY = 'Mission_Board.None';
+/**
+ * Where the art's feet are in its 72² frame, as a fraction: PMDO pads object
+ * frames, and this sheet's board runs y 3…53 of 72. Anchoring at the frame's
+ * own bottom edge would leave the board hanging 19px above the ground.
+ */
+const MISSION_BOARD_FEET = 54 / 72;
+/** Frame size on screen — a visible board of ~36×28 world px. */
+const MISSION_BOARD_PX = 40;
 
 /** A road's live state this visit — the parts the base class does not own. */
 interface RoadState {
@@ -222,6 +238,12 @@ export class HubWorldScene extends DistrictScene {
     /** Guards refreshLeaderSprite against overlapping dialog-close bursts. */
     private leaderRefreshInFlight = false;
 
+    /**
+     * Is any ambient prop on screen yet? Until one is, the leader keeps the
+     * plain `DISTRICT_DEPTHS.player` — see `updateWalkerDepth`.
+     */
+    private ambientPropsStaged = false;
+
     // ─── The roads out (doc 22 §2 T2a, doc 32 §4) ───
     /** Live state per road, keyed by `SquareRoad.name`. */
     private readonly roads = new Map<string, RoadState>();
@@ -252,6 +274,15 @@ export class HubWorldScene extends DistrictScene {
         // Forgotten-place prop (doc 19): the same object-sprite family the
         // dungeon loads (Stairs_Down.None, Trap_*.None)
         this.load.image('Sign.None', this.assetService.getAssetUrl('objects/Sign.None.png'));
+        // …and the town's notice board, out of the same family (W1). Before
+        // this the `board` station was a label over whatever the painting
+        // happened to draw underneath it, which was a hedge — "it would be
+        // nice if we updated the bulletin board to not be a bush" (owner
+        // playtest 2026-09-15).
+        this.load.image(
+            MISSION_BOARD_KEY,
+            this.assetService.getAssetUrl(`objects/${MISSION_BOARD_KEY}.png`),
+        );
     }
 
     protected override resetVisitState(): void {
@@ -388,6 +419,10 @@ export class HubWorldScene extends DistrictScene {
         // one is a separate atlas fetch, so holding the fade-in on them would
         // trade a visible delay for a flower.
         void this.createAmbientProps();
+        // …and y-sort the leader against them once they are up (W1). One
+        // handler on this map, next to the base class's prompt and presence
+        // ticks — the plot's `updateYardWalkerDepth` is its twin.
+        this.events.on('update', () => this.updateWalkerDepth());
 
         // Home from an expedition (doc 30 §3.3, A5): the team materialises in
         // the square the same white column it left the floor in. Emitted AFTER
@@ -434,16 +469,55 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
-     * Forgotten-place prop (doc 19): a sign, grayed out. The label text plus
-     * the prop carry the state, never colour alone — and the walk-up line
-     * says it in words too.
+     * The art a counter stands on: the town's notice board, and — for a
+     * forgotten place (doc 19) — a sign, grayed out. The label text plus the
+     * prop carry that state, never colour alone, and the walk-up line says it
+     * in words too.
      */
     protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
+        if (station.key === 'board') {
+            this.createMissionBoard(point);
+            return;
+        }
         if (!station.feature) return;
         this.add
             .image(point.x, point.y, 'Sign.None')
             .setAlpha(this.stationForgotten(station) ? 0.55 : 1)
             .setDepth(30);
+    }
+
+    /**
+     * The bulletin board, as a board (W1).
+     *
+     * Three numbers, and each of them is read off the sheet rather than
+     * guessed:
+     *
+     * - `Mission_Board.None` is a 72² frame holding art that runs x 4…67 and
+     *   y 3…53 — PMDO pads its object frames, the way `Fence.Flip` holds a
+     *   one-cell post in a 48² frame (doc 31 §2.3's first idea). So the
+     *   sprite is FEET-anchored at the art's own feet (`MISSION_BOARD_FEET`,
+     *   row 54 of 72) and not at the frame's bottom edge, which would hang
+     *   the whole board 19px in the air above the spot the prompt measures.
+     * - `MISSION_BOARD_PX` scales the 72² frame so the visible board is
+     *   ~36×28 world px — a shade over two tiles, which is what the painting
+     *   draws its own stalls and signposts at. At native size it is 64 wide
+     *   and swamps the crossroads.
+     * - it draws in the ambient band by its row, so the leader walks BEHIND
+     *   the board when they are north of it and in front when they are south,
+     *   the same rule every flower bed is on (`ambientPropDepth`).
+     *
+     * The prompt is not moved to it — the prompt measures the STATION point,
+     * and the point is what moved (see `SQUARE_STATIONS`): the board now
+     * stands exactly where the walk-up radius is centred, so "[E] Bulletin
+     * Board" names the thing under the label for the first time.
+     */
+    private createMissionBoard(point: MapPoint): void {
+        if (!this.textures.exists(MISSION_BOARD_KEY)) return;
+        this.add
+            .image(point.x, point.y, MISSION_BOARD_KEY)
+            .setOrigin(0.5, MISSION_BOARD_FEET)
+            .setDisplaySize(MISSION_BOARD_PX, MISSION_BOARD_PX)
+            .setDepth(ambientPropDepth(point.y));
     }
 
     /**
@@ -783,6 +857,9 @@ export class HubWorldScene extends DistrictScene {
      * The phase is the prop's INDEX in the table, so two beds of the same
      * flower are visibly out of step and every player sees the same square.
      * Under the reduced-motion opt-out every one of them holds frame 0.
+     *
+     * DEPTH is the row the prop's art stands on, not a flat band — see
+     * `ambientPropDepth`, and `updateWalkerDepth` for the other half.
      */
     private async createAmbientProps(): Promise<void> {
         const visitId = this.hubVisitId;
@@ -799,10 +876,33 @@ export class HubWorldScene extends DistrictScene {
             if (!handle) continue;
             const sprite = this.add
                 .sprite(prop.x, prop.y, handle.texture, handle.stillFrame)
-                .setDepth(prop.depth ?? AMBIENT_DEPTH)
                 .setAlpha(prop.alpha ?? 1);
+            // The feet, not the anchor: these mount at origin (0.5, 0.5), so
+            // a 32px bed's art ends half its height below the table's `y`.
+            sprite.setDepth(prop.depth ?? ambientPropDepth(sprite.y + sprite.displayHeight / 2));
+            this.ambientPropsStaged = true;
             playAnimatedProp(sprite, handle, { phase: index, reducedMotion });
         }
+    }
+
+    /**
+     * Y-sort the leader against the square's scenery (owner playtest
+     * 2026-09-15: "I am appearing underneath flowers around the kecleon
+     * shop").
+     *
+     * The plot has done this since D2 (`PlotScene.updateYardWalkerDepth`) and
+     * the square is the same picture: the walker joins the props' own band and
+     * sorts by the row their feet are on, so a bed below them is in front and
+     * a bed above them is behind. Held to the props actually being staged —
+     * they load one atlas at a time, and until the first one lands the leader
+     * belongs at the plain `DISTRICT_DEPTHS.player`.
+     */
+    private updateWalkerDepth(): void {
+        const sprite = this.player?.sprite;
+        if (!sprite || !this.ambientPropsStaged) return;
+        const depth = ambientWalkerDepth(sprite.y + WALKER_FEET_DY);
+        sprite.setDepth(depth);
+        this.player.shadow?.setDepth(depth - 0.001);
     }
 
     // ─── the roads out (doc 22 §2 T2a, doc 32 §4) ───

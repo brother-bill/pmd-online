@@ -182,6 +182,30 @@ for places that are one of many.
 - **W2** — The owner's two corrections to §3 (playtest 2026-09-15): the TM
   Kecleon back beside the shop on the north-west carpet, Chansey's register
   back to (773,260), the tree-hut door kept as the Team Log's station.
+- **W1** — The square's ground truth (playtest 2026-09-15). The map moves
+  into the repo as `public/maps/square.json` — the painting stays on the CDN
+  — and its `obstacles` layer is re-traced from that painting at 8px, the way
+  `rsground-to-tiled.py` cut the districts': grass, path, plaza and the log
+  bridge walkable; water, tree crowns, hedges, fences and building footprints
+  blocked. 70 hand-drawn rects become 433. What the re-cut then forces, and
+  each of these is in the owner's list too:
+  - the west road's mouth moves down into the fence gap the painting leaves
+    (y 292–336), with `spawn-west` on the road's own middle, and the west
+    signpost moves to the mouth it points down;
+  - the `board` station moves off the hedge it was standing on and onto the
+    crossroads' south arm, where `Mission_Board.None` is drawn feet-anchored
+    under its label — "the bulletin board should not be a bush";
+  - a `canopy` object layer ships beside `obstacles`, and every ground prop
+    is held to standing clear of one, which moved two flower beds off tree
+    crowns;
+  - ambient props and the walker sort by the row they stand on (doc 31
+    §2.3's rule, in world px), so the leader is in front of a bed below them
+    — "I am appearing underneath flowers around the kecleon shop".
+
+  Two counters (`storage`, `team`) join `shop`/`tmshop`/`bank` as stations
+  served ACROSS a counter rather than approachable from all eight sides: the
+  painting has always drawn them inside a building and behind a desk, and
+  until the hitboxes said so a player could walk through both.
 - Operator: `rsground-to-tiled.py` (done), uploads under `feature/district/`
   (done for north, south, beach-waves), later maps on request
   (`luminous_spring`, `canyon_camp`, `cliff_camp`, `rest_stop` for a

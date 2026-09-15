@@ -26,6 +26,8 @@
  * ANIMATED_OBJECTS and its frame count in the manifest.
  */
 
+import { CELL_PX, propDepth } from '../../../shared/lib/home/furniture-draw';
+
 export interface HubAmbientProp {
     /** `objects/manifest.json` key — must be an ANIMATED strip. */
     sheet: string;
@@ -37,7 +39,12 @@ export interface HubAmbientProp {
      * by this, so it can never be a silent exemption.
      */
     over: 'ground' | 'water';
-    /** Render depth. Below the station labels (50) and the NPCs (40). */
+    /**
+     * A FIXED render depth, opting this prop out of the row sort below.
+     * Below the station labels (50) and the NPCs (40). Nothing in the square
+     * uses one — a prop that does not sort by its row is a prop a player can
+     * be drawn under while standing below it, which is the bug W1 fixed.
+     */
     depth?: number;
     alpha?: number;
     /**
@@ -51,6 +58,56 @@ export interface HubAmbientProp {
 
 /** Default depth: above the map, below the props and NPCs already staged. */
 export const AMBIENT_DEPTH = 25;
+
+/**
+ * Settles a walker level with a bed in the WALKER's favour — same size and
+ * same reason as the yard's (`yard-set.ts`): much smaller than half a row, so
+ * it decides ties and never an ordering.
+ */
+const WALKER_TIE_BREAK = 0.002;
+
+/**
+ * Where the square's scenery sorts against whoever is walking through it
+ * (owner playtest 2026-09-15: "I am appearing underneath flowers around the
+ * kecleon shop").
+ *
+ * The beds drew at a FLAT `AMBIENT_DEPTH` of 25 and the walker at
+ * `DISTRICT_DEPTHS.player` of 10, so every flower in the square was in front
+ * of the leader — including the ones they were standing below. The yard
+ * already had the answer (doc 31 §2.3, D2): a band refined by the row a thing
+ * STANDS on, so a prop below you is in front of you and one above you is
+ * behind you. This is that rule in world pixels rather than room cells.
+ *
+ * `feetY` is the bottom of the art, not its centre — a 32px bed anchored at
+ * its middle has its feet 16px lower, and sorting by the middle would put the
+ * leader behind a bed whose flowers are drawn entirely above them. The `- 1`
+ * converts "feet at the bottom edge of row R" to R, exactly as
+ * `yardWalkerDepth` does.
+ */
+export function ambientSortRow(feetY: number): number {
+    return feetY / CELL_PX - 1;
+}
+
+/** Depth for one ambient prop, from the row its art stands on. */
+export function ambientPropDepth(feetY: number): number {
+    return propDepth(AMBIENT_DEPTH, ambientSortRow(feetY));
+}
+
+/** Depth for the walker, on the props' own scale. */
+export function ambientWalkerDepth(feetY: number): number {
+    return ambientPropDepth(feetY) + WALKER_TIE_BREAK;
+}
+
+/**
+ * The walking sprite's `y` to its FEET.
+ *
+ * `HubWorldPlayer` puts a 16×16 Arcade body at offset (8,16) on a 32×32 frame
+ * drawn from its centre, so the part of the leader standing on the ground runs
+ * from `sprite.y` to `sprite.y + 16`. The same measurement
+ * `src/testing/station-reach.ts` takes one step further down: it wants the
+ * body's centre (+8), this wants its bottom.
+ */
+export const WALKER_FEET_DY = 16;
 
 /**
  * The beds, one strip per spot so the square is not five copies of the same
@@ -73,8 +130,13 @@ export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
     // stall with nobody behind it, which is exactly the state H4 re-homed it
     // out of.
     { sheet: 'Flowers_Town_5.Flip', x: 245, y: 208, over: 'ground' },
-    // The bulletin board and the guild
-    { sheet: 'Flowers_Town_4.Flip', x: 460, y: 400, over: 'ground' },
+    // The bulletin board and the guild. The board's bed was at (460,400),
+    // which is the big tree west of the crossroads — the owner's "some flower
+    // placements are appearing over tree textures" (playtest 2026-09-15), and
+    // what `canopy` in `square.json` now states in geometry. It follows its
+    // counter to the crossroads' south arm, on the paving north-east of the
+    // board and clear of the hedge row that starts 10px further down.
+    { sheet: 'Flowers_Town_4.Flip', x: 554, y: 368, over: 'ground' },
     { sheet: 'Flowers_Town_5.Flip', x: 506, y: 356, over: 'ground' },
     // Meowth's coin toss and Persian's bank
     { sheet: 'Flowers_Town_1.Flip', x: 611, y: 305, over: 'ground' },
@@ -91,8 +153,11 @@ export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
     // The west river bank, where Manaphy's spring used to stand (doc 32 §3
     // moved it south). Judged and KEPT by H4 rather than re-homed: it is a
     // flower bed on a river bank and it never marked the spring — the bank is
-    // what it decorates, and the bank did not move.
-    { sheet: 'Flowers_Town_1.Flip', x: 90, y: 370, over: 'ground' },
+    // what it decorates, and the bank did not move. It did slide 30px east in
+    // W1: (90,370) was under the crown of the big south-west tree, which is
+    // the second of the owner's two flowers-over-a-tree beds, and the strip
+    // between that crown and the water is where the bank actually is.
+    { sheet: 'Flowers_Town_1.Flip', x: 120, y: 368, over: 'ground' },
 
     // The shimmer ring that floated on the square's river went SOUTH with
     // the pond (doc 32 §6 H3): `Sea_Cradle.None` is a water prop, the
