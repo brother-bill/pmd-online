@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 92,
+    "count": 93,
     "frame_ms": null,
     "sheets": [
         {
@@ -1600,6 +1600,24 @@
             "frames_per_row": 25,
             "frame_width": 64,
             "frame_height": 64,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shadow_Blob.None",
+            "name": "Shadow_Blob",
+            "suffix": "None",
+            "image": "Shadow_Blob.None.png",
+            "json": "Shadow_Blob.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
             "row_directions": [
                 "down"
             ],
