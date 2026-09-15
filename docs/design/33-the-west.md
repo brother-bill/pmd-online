@@ -97,9 +97,43 @@ carry those three points).
 
 ## 4. Tickets
 
-- **W5a** — Terrain + house + yard: the camp descriptors, the deed choice,
-  the structure sprite and door, the yard as door-radius cells, snapshot +
-  sanitiser + contract, Wares entries for re-choosing. Replaces plot.json.
+- **W5a** ✅ *(2026-09-15)* — Terrain + house + yard: the camp descriptors,
+  the deed choice, the structure sprite and door, the yard as door-radius
+  cells, snapshot + sanitiser + contract, the Wares Ground shelf for
+  re-choosing. `plot.json` is gone, and so are its fence runs and its three
+  model-home silhouettes (the model homes live on as the offline face of the
+  visiting directory, doc 19 §7).
+
+  Four decisions the ticket left open, settled here:
+
+  - **The house has no collider.** A structure solid enough to read as a
+    building seals the narrow camps outright — the garden is a 72px path and
+    a 112px house across it is a base with no way out. So it is drawn
+    feet-anchored and y-sorted like any tall prop, and only the PLACEMENT
+    rules treat it as solid (`base-ground.ts`, and over its *footprint*
+    rather than its art box, so the yard keeps the cells the eaves hang
+    over). W5b makes the interior a map you walk; the shell can grow real
+    collision with the door as its one opening then.
+  - **PMDO's own edge exits are unusable**, on every camp: the converter
+    turned the tree band / boulder wall at the literal map edge into
+    collision, so the player can never overlap the rect inside it. Each map
+    gained one `hub` rect laid across the last row the walker can actually
+    stand on, with the arrival `spawn` two body-lengths inside — the same
+    repair doc 32 §6 H3 made to `south.json`, generalised.
+  - **`garden`'s `Cutscene_Trigger` was also an obstacle**, sealing the
+    gracidea clearing off from the path for good. A trigger rect is not
+    scenery; it is dropped from that map's `obstacles` layer (it is still on
+    `Exits`, where PMDO put it).
+  - **Visiting a base on another camp is a scene RESTART.** A visit used to
+    cost one dialog and a layout because the outside was the same west road
+    either way (doc 22 §3.1); it is a different map now, so `PlotScene`
+    restarts itself onto the host's ground and `resolveDescriptor` reads the
+    visit's snapshot. Presence survives the restart (`restaging`).
+
+  Parked for W5b: the camp's flower beds OUTSIDE the yard grid are scenery,
+  not pieces. The ones inside it are handed over as real placements, capped
+  at `BALANCE.terrainSeedFlowerCap` and stamped per camp
+  (`pmdHome.seededTerrains`), so they can be picked up, moved and sold.
 - **W5b** — The walkable interior: interior descriptors on `hut` /
   `postoffice`, furniture on painted floors, editor-in-place, verbs from
   walk-up, swatch masks, visiting. After W5a.

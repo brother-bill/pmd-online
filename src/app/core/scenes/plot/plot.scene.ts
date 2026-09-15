@@ -5,8 +5,18 @@ import { DistrictScene } from '../district/district.scene';
 import type { DistrictPromptTarget } from '../district/district.scene';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import type { DistrictMapData, MapPoint } from '../district/district-map';
-import { Scenes } from '../../../shared/enums/scenes';
-import { PLOT_BGM } from '../../../shared/config/music-registry';
+import type { DistrictPropSet } from '../district/district-props';
+import { mountMapDecorations } from '../district/district-props';
+import { DISTRICT_DEPTHS } from '../district/district-plumbing';
+import { BALANCE } from '../../../shared/config/balance.config';
+import type { MountedAnimLayer } from '../district/district-anim-layer';
+import { mountAnimLayer } from '../district/district-anim-layer';
+import { HomeTerrainService } from '../../services/home/home-terrain.service';
+import { DEFAULT_TERRAIN, terrainFor } from '../../../shared/config/terrain-registry';
+import type { TerrainDef } from '../../../shared/config/terrain-registry';
+import { houseForTier } from '../../../shared/config/house-registry';
+import type { HouseDef } from '../../../shared/config/house-registry';
+import { blockedYardCells, seedYardPlacements, yardOrigin } from './base-ground';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { InputBindingsService } from '../../services/input/input-bindings.service';
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
@@ -51,8 +61,14 @@ import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { EXTERIOR_ID, itemAt, roomDoor } from '../../../shared/lib/home/placement';
-import type { RoomLayout } from '../../../shared/lib/home/placement';
+import {
+    EXTERIOR_ID,
+    exteriorSize,
+    itemAt,
+    roomDoor,
+    slotCap,
+} from '../../../shared/lib/home/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 import { resolveHomeInteract, seatCell } from '../../../shared/lib/home/home-interact';
 import type { HomeInteraction, InteractTarget } from '../../../shared/lib/home/home-interact';
 import {
@@ -85,41 +101,15 @@ import type {
 const INTERIOR_DEPTH = 7500;
 
 /**
- * The west road, as data (doc 32 §6 H1). Every number here was a literal in
- * this file before the rebase; the coordinates and the exit are unchanged, so
- * a visit to the plot looks exactly as it did.
+ * Where the west road goes before anybody has said (doc 33 §3, W5a).
  *
- * The map is authored in-repo (agents cannot upload to the CDN's hand-managed
- * `feature/` prefix) and draws through the hub's image-as-tileset, which is
- * why this descriptor names a `tileset` rather than a painting: it is the
- * plot.json shape, and the districts are the imagelayer shape.
+ * The scene is CONSTRUCTED with this — a Phaser scene needs a key and a
+ * descriptor in its constructor, and the player's own camp is an RxDB read —
+ * and then replaces it in `resolveDescriptor` on every entry. It is only ever
+ * what a save that has never picked stands on, which is also what the picker
+ * offers first.
  */
-const PLOT_DESCRIPTOR: DistrictDescriptor = {
-    key: Scenes.Plot,
-    // TODO: move to feature/plot/plot.json on the CDN once the operator
-    // uploads it alongside real art.
-    mapJson: 'maps/plot.json',
-    tileset: {
-        name: 'pokemon-square-base',
-        textureKey: 'tiles',
-        imageUrl: 'feature/hub-world/5327.png',
-    },
-    /** Fixed camera zoom — same PMD framing as the hub. */
-    zoom: 4,
-    bgm: PLOT_BGM,
-    presence: 'plot',
-    spawnDefault: { x: 600, y: 248 },
-    exits: {
-        // The east-edge road home. Walking INTO it (rightward) departs;
-        // standing in it does not.
-        hub: {
-            to: Scenes.HubWorld,
-            spawnOnArrival: 'plot',
-            intent: 'right',
-            rect: { x: 628, y: 208, w: 12, h: 64 },
-        },
-    },
-};
+const DEFAULT_DESCRIPTOR: DistrictDescriptor = terrainFor(DEFAULT_TERRAIN).descriptor;
 
 /** Residents drift one cell at a time on a slow, reduced-motion-safe timer. */
 const RESIDENT_WANDER_MS = 4200;
@@ -189,28 +179,36 @@ function residentFromSnap(
 }
 
 /**
- * Named walk-up anchors on the plot map's "Stations" object layer.
+ * Named walk-up anchors, all four off the terrain map's own "Stations" layer
+ * (doc 33 §3, W5a — `terrain-registry.ts` documents the contract).
  *
- * `wares` is doc 32 §3's move (H4): the fourth Kecleon brother sold furniture
- * from the square's counter, 17 px from the other three, and home goods belong
- * next to homes — so his stall is on the west road now, on the stretch below
- * the model houses that everyone walks past on the way to their own plot.
+ * `door` reads the map's `house` point: the structure's bottom-centre cell.
+ * `wares` is doc 32 §3's move (H4) — the fourth Kecleon brother sold
+ * furniture from the square's counter 17px from his brothers, and home goods
+ * belong next to homes, so his stall stands by whichever house you built.
+ * `pond` only exists on a camp with water in it; on the other five it is
+ * absent and Whiscash keeps his pier on the Landing.
  */
 type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares';
 
 /**
- * T2a — the west-road plot (doc 22 §1–§3): the ground the player will
- * build a home on. This ticket ships the scene, the map, the tier-0
- * campsite (tent + interim interior) and the way back to the square.
+ * The base, on real ground (doc 33 §3, W5a) — what T2a called "the west-road
+ * plot" and doc 33 re-founded on one of PMD's friend-area camps.
  *
- * Re-based on `DistrictScene` in doc 32 §6 H1 with no behaviour change: the
- * map, the anchors, the colliders, the camera, the walker, the `[E]` prompt,
- * the way home, presence and the ghosts are all the base class's now (they
- * were literal twins of the hub's), and what is left in this file is what the
- * west road actually IS — a tent, a house, its residents, and visiting.
+ * The scene key and presence tag are still the plot's: there is ONE west
+ * road, and where it leads is the owner's choice out of seven camps. So the
+ * descriptor is resolved per visit (`resolveDescriptor`), the four anchors
+ * come off that camp's own map, and the yard is the ground within
+ * `yardRadiusByTier` cells of the door instead of a painted 8×4 rectangle.
  *
- * Every coordinate is a first pass picked against the generated map —
- * re-pick with the dev click logger when the map gets real art.
+ * What is NOT here any more: `plot.json`, its fence runs, its three model-home
+ * silhouettes and the tent drawn 10px above a hardcoded door. The model homes
+ * live on as the offline face of the visiting directory (`model-homes.ts`,
+ * doc 19 §7) — they were only ever silhouettes on this map, and the map is
+ * gone.
+ *
+ * The map, the colliders, the camera, the walker, the `[E]` prompt, the way
+ * home, presence and the ghosts remain the base class's (doc 32 §6 H1).
  */
 export class PlotScene extends DistrictScene {
     private readonly editor = inject(HomeEditorStore);
@@ -221,28 +219,53 @@ export class PlotScene extends DistrictScene {
     private readonly particles = inject(ParticleLoaderService);
     private readonly records = inject(TownRecordsService);
     private readonly garden = inject(GardenService);
+    private readonly terrains = inject(HomeTerrainService);
     private readonly injector = inject(Injector);
 
+    /** The plot's ground is a save read, so `preload` cannot know it. */
+    protected override readonly resolvesDescriptorLate = true;
+
     /**
-     * First-pass anchors; points on the map's "Stations" layer override
-     * them (the shared anchor contract — see DistrictScene.onMapRead).
+     * The four walk-up points, as the camp's map states them.
+     *
+     * Populated entirely by `onMapRead`; an anchor the map does not carry is
+     * simply absent, which is how `pond` disappears on a camp with no water
+     * rather than sitting at a fallback coordinate in the trees. That makes
+     * this the one district table with NO hardcoded coordinates in it, which
+     * is the point of authoring the points onto the maps.
      */
-    private readonly anchors: Record<PlotAnchorKey, MapPoint> = {
-        door: { x: 136, y: 344 },
-        sign: { x: 168, y: 264 },
-        pond: { x: 448, y: 356 },
-        wares: { x: 288, y: 192 },
-    };
+    private anchors: Partial<Record<PlotAnchorKey, MapPoint>> = {};
+    /** Which camp this visit is standing on — the descriptor's own row. */
+    private terrain: TerrainDef = terrainFor(DEFAULT_TERRAIN);
+    /** The structure on the plot this visit (tier 0 is always a tent). */
+    private structure?: HouseDef;
+    private structureSprite?: Phaser.GameObjects.Sprite;
+    /** The camp's own scenery — PMDO's `Decorations`, minus what the yard took. */
+    private campProps?: DistrictPropSet;
+    /** The camp's animated layer, where it has one (the spring's pool). */
+    private campWater?: MountedAnimLayer;
     /**
-     * Top-left of the yard grid in world pixels (doc 31 §2.3's yard
-     * rendering). A first pass against the authored map, like every other
-     * coordinate in this file: the 8×4 grid is 128×64 px and this puts it
-     * inside the fence run, clear of the tent above it and of the bottom
-     * fence below. A "Stations" point named `yard` overrides it, so the map
-     * gets the final say once the plot has real art.
+     * Top-left of the yard grid in world px. Derived from the door and the
+     * tier (doc 33 §3): the yard is the ground around the house, so the
+     * house's own door cell is the middle of it.
      */
-    private yardOrigin: MapPoint = { x: 108, y: 360 };
-    private homePoints: MapPoint[] = [];
+    private yardOrigin: MapPoint = { x: 0, y: 0 };
+    /**
+     * True while the scene is restarting itself onto another camp (a visit
+     * begun, or a visit ended). `onShutdown` reads it — see `restageForTerrain`.
+     */
+    private restaging = false;
+    /**
+     * One line owed to the NEXT staging of this scene.
+     *
+     * A move between camps is a scene restart (`restageForTerrain`), and the
+     * line that explains it — "you are at somebody's house", "you are home"
+     * — has to be read on the ground it is about. Deliberately NOT cleared by
+     * `resetVisitState`: it is the one piece of state that is supposed to
+     * cross a restart, which is why it is written immediately before one and
+     * spent immediately after.
+     */
+    private pendingLineKey?: string;
 
     /** Interior state (tent at tier 0, a real room from tier 1 — doc 22 §3.3). */
     private interiorOpen = false;
@@ -336,15 +359,78 @@ export class PlotScene extends DistrictScene {
     protected override promptDepth = INTERIOR_DEPTH + 20;
 
     constructor() {
-        super(PLOT_DESCRIPTOR);
+        super(DEFAULT_DESCRIPTOR);
+    }
+
+    /**
+     * Which camp the base is on, this visit (doc 33 §3, W5a).
+     *
+     * `HomeTerrainService.load()` is one RxDB read, awaited here rather than
+     * taken off its signal, so a cold boot that lands straight on the plot
+     * draws the right ground rather than the default one. The base class runs
+     * this before it loads, zooms, plays music or draws anything.
+     */
+    protected override async resolveDescriptor(): Promise<DistrictDescriptor> {
+        try {
+            await this.terrains.load();
+        } catch {
+            // An unreadable save is a forest, not a black screen.
+        }
+        this.terrain = this.viewTerrain();
+        return this.terrain.descriptor;
+    }
+
+    /**
+     * WHOSE camp is on screen — the twin of `viewRoom()` and `yardRoom()`,
+     * for the same reason (doc 22 §6, MP-1): the painting, the house and the
+     * yard must never disagree about whose base they are standing in.
+     *
+     * A visitor stands on the HOST's ground, clamped to this build's registry
+     * like every other field of their snapshot. That is what makes visiting a
+     * base mean anything now that a base is a place rather than a layout.
+     */
+    private viewTerrain(): TerrainDef {
+        const snapshot = this.visits.snapshot();
+        return snapshot ? terrainFor(snapshot.terrain) : this.terrains.def();
+    }
+
+    /** The structure on screen: the host's while visiting, ours at home. */
+    private viewStructure(): HouseDef {
+        const snapshot = this.visits.snapshot();
+        return snapshot
+            ? houseForTier(snapshot.house, snapshot.tier)
+            : this.terrains.structureFor(this.editor.tier());
+    }
+
+    /**
+     * Walking into (or out of) a base on a DIFFERENT camp.
+     *
+     * A visit used to cost one dialog and a layout, because the outside was
+     * the same authored west road either way (doc 22 §3.1). It is not any
+     * more: the host's base stands on the host's ground, which is a different
+     * map, a different painting and a different set of anchors. So the scene
+     * restarts — the one thing that re-runs `resolveDescriptor`, and
+     * therefore the only honest way to put somebody else's camp on screen.
+     *
+     * `restaging` is what stops `onShutdown` from ending the visit it was
+     * started for: a restart fires SHUTDOWN, and `leftPlot()` there would
+     * hand presence back to our own plot between the two halves of one move.
+     */
+    private restageForTerrain(): boolean {
+        if (this.viewTerrain().id === this.terrain.id) return false;
+        this.restaging = true;
+        this.destroyGhosts();
+        this.scene.restart({ from: this.arrivedFrom });
+        return true;
     }
 
     protected override onDistrictPreload(): void {
         // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the
-        // animated plot props (A6) read their geometry from here.
+        // animated plot props (A6) and the structure sheet read their
+        // geometry from here. The terrain's own map and painting are NOT
+        // queued: they are the base class's, and it cannot know which camp
+        // this is until `resolveDescriptor` has run (`resolvesDescriptorLate`).
         this.sheetLoader.preloadManifests(this);
-        this.load.image('plot-tent', this.assetService.getAssetUrl('objects/Tent.Flip.png'));
-        this.load.image('plot-fence', this.assetService.getAssetUrl('objects/Fence.Flip.png'));
         this.load.image('plot-sign', this.assetService.getAssetUrl('objects/Sign.None.png'));
 
         // Furniture props with real CDN art (doc 22 §8). Every other
@@ -365,6 +451,12 @@ export class PlotScene extends DistrictScene {
 
     protected override resetVisitState(): void {
         this.sheetLoader.initFromCache(this);
+        this.restaging = false;
+        this.anchors = {};
+        this.structure = undefined;
+        this.structureSprite = undefined;
+        this.campProps = undefined;
+        this.campWater = undefined;
         this.interiorOpen = false;
         this.interiorSet = undefined;
         this.visitBusy = false;
@@ -381,23 +473,41 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * The plot's own anchors off the shared "Stations" layer read: the three
-     * walk-up points, plus the model-home silhouettes. `spawn` and the exit
-     * rect are the base class's — every outdoor map has those.
+     * The camp's four walk-up points, off its own "Stations" layer.
+     *
+     * `house` becomes `door` — the name is PMDO-ish on the map (it is where
+     * the structure stands) and a verb in here (it is what you press E on) —
+     * and `pond` is only mounted on a camp the registry says has water, so a
+     * stray point on a re-cut map cannot put Whiscash in a snowfield.
+     *
+     * `spawn` and the exit rect are the base class's: every outdoor map has
+     * those. A missing anchor is said out loud: unlike the square, a painted
+     * camp ships its points, so an absent one is a converter regression.
      */
     protected override onMapRead(map: DistrictMapData): void {
-        this.homePoints = [];
+        this.anchors = {};
         for (const station of map.stations) {
             const point = { x: station.x, y: station.y };
-            // The yard grid's top-left, NOT a walk-up anchor: there is no
-            // "[E] Yard" prompt to give it, and the pieces standing in it
-            // carry their own verbs (doc 31 §2.3).
-            if (station.name === 'yard') this.yardOrigin = point;
-            else if (station.name.startsWith('home-')) this.homePoints.push(point);
-            else if (station.name in this.anchors) {
-                this.anchors[station.name as PlotAnchorKey] = point;
-            }
+            if (station.name === 'house') this.anchors.door = point;
+            else if (station.name === 'sign') this.anchors.sign = point;
+            else if (station.name === 'wares') this.anchors.wares = point;
+            else if (station.name === 'pond' && this.terrain.water) this.anchors.pond = point;
         }
+        for (const required of ['door', 'sign', 'wares'] as const) {
+            if (this.anchors[required]) continue;
+            console.warn(
+                `[Plot] ${this.terrain.id}: maps/${this.terrain.id}.json has no ` +
+                    `'${required === 'door' ? 'house' : required}' point — the base has no ` +
+                    `${required}. Re-author it and re-run emit:map-obstacles.`,
+            );
+        }
+        // The yard follows the door, and the door is on the map.
+        this.yardOrigin = yardOrigin(this.doorPoint(), this.editor.tier());
+    }
+
+    /** Where the structure stands. The map's `house` point, or the spawn. */
+    private doorPoint(): MapPoint {
+        return this.anchors.door ?? this.spawnPoint;
     }
 
     /**
@@ -409,15 +519,20 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override async onDistrictCreate(): Promise<void> {
-        this.createProps();
-
         // The house's saved layout, loaded whether or not anyone decorates:
-        // one loader for the picture and the editor (doc 22 §5.4).
+        // one loader for the picture and the editor (doc 22 §5.4). FIRST
+        // now, because the tier it reads decides how big the yard is and
+        // therefore where its grid sits on the camp.
         await this.editor.loadForView();
+        if (!this.scene.isActive()) return;
+        this.refreshYardGeometry();
 
-        // The furniture stall. Deliberately NOT awaited before the layout
-        // above: the road is complete without a shopkeeper's sprite on it and
-        // this is one more CDN fetch, so it must not hold the fade-in.
+        this.createSignpost();
+        await this.createStructure();
+
+        // The furniture stall and the camp's own scenery. Deliberately NOT
+        // awaited: a camp is a camp without a shopkeeper's sprite on it, and
+        // both are CDN fetches that must not hold the fade-in.
         void this.createWaresKeeper();
     }
 
@@ -432,6 +547,7 @@ export class PlotScene extends DistrictScene {
      */
     private async createWaresKeeper(): Promise<void> {
         const at = this.anchors.wares;
+        if (!at) return;
         const counter = this.add.graphics().setDepth(8);
         counter.fillStyle(0x6b5233, 1);
         counter.fillRect(at.x - 28, at.y + 6, 56, 14);
@@ -467,8 +583,19 @@ export class PlotScene extends DistrictScene {
         // rolled second would show yesterday for a frame. Seeded on the plot
         // and the day, so arriving twice is arriving once.
         await this.rollGardenDay(report => void this.narrateRoll(report));
+        // The camp's own beds become the owner's BEFORE the first draw, or
+        // the yard would paint without them and repaint a frame later.
+        await this.seedCampFlowers();
         await this.refreshYard();
         this.watchYard();
+        // The camp's scenery and its water last and un-awaited: the painting
+        // already has frame 0 of both composited (the Landing's rule, H3), so
+        // holding the fade-in on two CDN fetches trades a visible delay for a
+        // ripple and a flower.
+        void this.createCampScenery();
+        // A camp we arrived on by restarting the scene (a visit begun, or a
+        // visit ended) owes the player the line that says where they are.
+        void this.saySettledLine();
 
         // Inside the house the cursor is the hand: the movement keys point at
         // a cell and the interact key talks to whoever is standing there.
@@ -571,64 +698,187 @@ export class PlotScene extends DistrictScene {
         return cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h;
     }
 
-    // ─── set dressing (first pass; real art replaces all of this) ───
+    // ─── the base: a house, a signpost, and the camp's own scenery ───
 
-    private createProps(): void {
-        // Your plot's fence — real prop art tiled along the map's fence
-        // colliders, with the gate gap left open (doc 22 §3.1)
-        const fenceRuns: { x: number; y: number; horizontal: boolean; len: number }[] = [
-            { x: 96, y: 308, horizontal: true, len: 64 },
-            { x: 192, y: 308, horizontal: true, len: 80 },
-            { x: 100, y: 312, horizontal: false, len: 120 },
-            { x: 268, y: 312, horizontal: false, len: 120 },
-            { x: 104, y: 428, horizontal: true, len: 168 },
-        ];
-        for (const run of fenceRuns) {
-            for (let d = 0; d < run.len; d += 16) {
-                const x = run.horizontal ? run.x + d + 8 : run.x;
-                const y = run.horizontal ? run.y : run.y + d + 8;
-                this.add.image(x, y, 'plot-fence').setDisplaySize(16, 16).setDepth(8);
+    /** The visiting signpost, at the road home. */
+    private createSignpost(): void {
+        const at = this.anchors.sign;
+        if (!at || !this.textures.exists('plot-sign')) return;
+        // Feet on the anchor, drawn at the dump's own 24px cell rather than
+        // its 40² padded frame (`furniture-draw`'s `art` rule in miniature).
+        this.add.image(at.x, at.y, 'plot-sign').setOrigin(0.5, 1).setDisplaySize(24, 24).setDepth(8);
+    }
+
+    /**
+     * The structure on the plot (doc 33 §3): a tent at tier 0, the house from
+     * the deed on, the operator's two crops once they exist.
+     *
+     * Feet-anchored on the map's `house` point, which IS the door — so the
+     * bottom-centre cell of the sprite is the cell you press E on, and the
+     * yard is the grid centred on it. Y-sorted against the walker like any
+     * tall prop rather than given a collider: see `base-ground.ts` for why a
+     * 112px solid box is a base with no way out on the narrow camps.
+     *
+     * The sheet is asked of the LIVE objects manifest (doc 30 §3): a house
+     * the CDN does not carry costs no request and no 404, and
+     * `houseForTier` has already degraded an unavailable choice to the plain
+     * house — so the worst case here is a base with no structure drawn on it,
+     * and the door still opens.
+     */
+    private async createStructure(): Promise<void> {
+        const at = this.anchors.door;
+        if (!at) return;
+        const house = this.viewStructure();
+        this.structure = house;
+        if (!this.sheetLoader.exists('objects', house.sheet)) {
+            // A promised crop that has not landed. Say so under ?debug only —
+            // a player should never read an asset note off the ground.
+            if (this.debugMarkers) {
+                this.addDistrictText(at.x, at.y - 8, `PLACEHOLDER — ${house.sheet}`, 8, {
+                    color: '#8892a8',
+                })
+                    .setOrigin(0.5, 1)
+                    .setDepth(50);
             }
+            return;
         }
+        // One frame, held: a house does not animate.
+        if (!(await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0))) return;
+        if (!this.scene.isActive()) return;
+        const texture = this.sheetLoader.textureKey('objects', house.sheet);
+        if (!this.textures.exists(texture)) return;
+        this.structureSprite = this.add
+            .sprite(at.x, at.y, texture, stillFrameName(house.sheet))
+            .setOrigin(0.5, 1)
+            .setDisplaySize(house.art.w, house.art.h)
+            .setDepth(yardWalkerDepth(this.yardOrigin.y, at.y));
+    }
 
-        // Tier 0 — the campsite tent at the 'door' anchor
-        this.add
-            .image(this.anchors.door.x, this.anchors.door.y - 10, 'plot-tent')
-            .setDisplaySize(48, 40)
-            .setDepth(8);
-
-        // The repainted sign at the road/plot junction
-        this.add
-            .image(this.anchors.sign.x, this.anchors.sign.y - 6, 'plot-sign')
-            .setDisplaySize(16, 16)
-            .setDepth(8);
-
-        // Model homes — authored, non-interactive neighbour silhouettes.
-        // No art exists yet: primitive shapes + a ?debug-only marker.
-        const homes = this.add.graphics().setDepth(8);
-        for (const home of this.homePoints) {
-            homes.fillStyle(0x4a4441, 1);
-            homes.fillRect(home.x - 42, home.y - 18, 84, 52);
-            homes.fillStyle(0x6b3f2e, 1);
-            homes.fillTriangle(
-                home.x - 48, home.y - 14,
-                home.x + 48, home.y - 14,
-                home.x, home.y - 46,
+    /**
+     * The camp's own set dressing and its animated water.
+     *
+     * PMDO's `Decorations` are the camp's flower beds; the ones that fell
+     * inside the yard grid are the OWNER's now (`seedCampFlowers` handed them
+     * over as placements), so they are filtered out here or the same bed
+     * would be drawn twice — once by the map and once by the yard.
+     */
+    private async createCampScenery(): Promise<void> {
+        const reducedMotion = prefersReducedMotion();
+        const alive = () => this.scene.isActive();
+        const owned = new Set(
+            (this.yardRoom()?.placed ?? [])
+                .filter(item => item.instanceId.includes('-camp-'))
+                .map(item => item.instanceId),
+        );
+        const size = this.yardSize();
+        const decorations = this.map.decorations.filter(decoration => {
+            const cx = Math.floor((decoration.x - this.yardOrigin.x) / CELL_PX);
+            const cy = Math.floor((decoration.y - this.yardOrigin.y) / CELL_PX);
+            if (cx < 0 || cy < 0 || cx >= size.w || cy >= size.h) return true;
+            return !owned.has(`${decoration.name.toLowerCase()}-camp-${cx}-${cy}`);
+        });
+        this.campProps = await mountMapDecorations(this, this.sheetLoader, decorations, {
+            reducedMotion,
+            stillAlive: alive,
+        });
+        if (!alive()) return;
+        for (const layer of this.map.animLayers) {
+            const mounted = await mountAnimLayer(
+                this,
+                this.assetService,
+                this.terrain.id,
+                layer,
+                {
+                    fps: BALANCE.districtAnimLayerFps,
+                    reducedMotion,
+                    depth: DISTRICT_DEPTHS.animLayer,
+                },
             );
-            homes.fillStyle(0x2c2622, 1);
-            homes.fillRect(home.x - 8, home.y + 10, 16, 24);
-        }
-        if (this.debugMarkers && this.homePoints.length > 0) {
-            const mid = this.homePoints[Math.floor(this.homePoints.length / 2)];
-            this.addDistrictText(mid.x, 56, 'PLACEHOLDER — model homes (art TBD)', 8, {
-                color: '#8892a8',
-            })
-                .setOrigin(0.5, 1)
-                .setDepth(50);
+            if (!mounted) continue;
+            if (!alive()) {
+                mounted.destroy();
+                return;
+            }
+            this.campWater = mounted;
         }
     }
 
-    // ─── the yard, drawn on the outdoor map (doc 31 §2.3, D2) ───
+    // ─── the yard, drawn on the outdoor map (doc 31 §2.3, D2 / doc 33 §3) ───
+
+    /** The yard grid this visit — the owner's tier, or the host's. */
+    private yardSize(): { w: number; h: number } {
+        const room = this.yardRoom();
+        if (room) return { w: room.w, h: room.h };
+        return exteriorSize(this.visits.snapshot()?.tier ?? this.editor.tier());
+    }
+
+    /**
+     * Put the yard where the house is, and tell the editor which of its cells
+     * are actually ground (doc 33 §3, W5a).
+     *
+     * Both answers move together and for the same three reasons — the door
+     * moved (a new terrain), the tier moved (a deed), or the structure moved
+     * (a bigger house covers more of its own yard) — so they are one call.
+     */
+    private refreshYardGeometry(): void {
+        const tier = this.visits.snapshot()?.tier ?? this.editor.tier();
+        const door = this.doorPoint();
+        this.yardOrigin = yardOrigin(door, tier);
+        const house = this.viewStructure();
+        this.structure = house;
+        // A visitor's yard is the OWNER's, drawn on the owner's terrain: the
+        // grid is theirs and so is the ground under it, which is exactly what
+        // `blockedGround` describes — but a visitor never places, so the
+        // editor is not told about it (MP-1: render, never write).
+        if (this.visits.readOnly()) return;
+        this.editor.setBlockedGround(
+            blockedYardCells({
+                size: this.yardSize(),
+                origin: this.yardOrigin,
+                door,
+                house,
+                colliders: this.map.colliders,
+                mapWidthPx: this.map.widthPx,
+                mapHeightPx: this.map.heightPx,
+            }),
+        );
+    }
+
+    /**
+     * Hand the camp's own flower beds to the owner, once (doc 33 §2).
+     *
+     * A `Decorations` point inside the yard grid becomes an ordinary yard
+     * placement: the owner can pick it up, move it or sell it, which is the
+     * whole difference between "the camp has flowers on it" and "your yard
+     * came with flowers in it". Stamped per terrain so clearing a bed and
+     * walking out does not plant it again on the way back in, and never
+     * while visiting — somebody else's camp hands nothing to us.
+     */
+    private async seedCampFlowers(): Promise<void> {
+        if (this.visits.readOnly() || this.map.decorations.length === 0) return;
+        const room = this.yardRoom();
+        if (!room) return;
+        try {
+            if (await this.terrains.seeded(this.terrain.id)) return;
+            const blocked = this.editor.blockedGround();
+            const taken = new Set(room.placed.map(item => `${item.x},${item.y}`));
+            const seeds: PlacedItem[] = seedYardPlacements({
+                decorations: this.map.decorations,
+                size: { w: room.w, h: room.h },
+                origin: this.yardOrigin,
+                blocked,
+                taken,
+                freeSlots: slotCap(this.editor.tier(), true) - room.placed.length,
+            });
+            await this.terrains.markSeeded(this.terrain.id);
+            if (seeds.length === 0 || !this.scene.isActive()) return;
+            await this.editor.applyRooms([{ ...room, placed: [...room.placed, ...seeds] }]);
+        } catch (error) {
+            // A camp that fails to hand over its flowers is a camp with
+            // flowers painted on it — never a base that would not load.
+            console.error('[Plot] seeding the camp flower beds failed', error);
+        }
+    }
 
     /**
      * The yard on screen: a visitor's copy, or our own save.
@@ -930,8 +1180,9 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * The three walk-up anchors; the base class picks the nearest one within
-     * `BALANCE.walkUpPromptRadiusPx` and labels it through `promptLabel`.
+     * The walk-up anchors the CAMP actually has; the base class picks the
+     * nearest within `BALANCE.walkUpPromptRadiusPx` and labels it through
+     * `promptLabel`. Three on a dry camp, four on one with water.
      *
      * The yard's own furniture is deliberately NOT in this list. Its verbs are
      * a FALLBACK, not a competitor: the door and the sign are the way into the
@@ -940,10 +1191,9 @@ export class PlotScene extends DistrictScene {
      * off the end of the shared pass below rather than inside it.
      */
     protected override promptTargets(): DistrictPromptTarget[] {
-        return (Object.keys(this.anchors) as PlotAnchorKey[]).map(key => ({
-            key,
-            ...this.anchors[key],
-        }));
+        return (Object.entries(this.anchors) as [PlotAnchorKey, MapPoint][])
+            .filter(([, point]) => !!point)
+            .map(([key, point]) => ({ key, ...point }));
     }
 
     protected override promptLabel(key: string): string {
@@ -1011,6 +1261,49 @@ export class PlotScene extends DistrictScene {
                 .setText(`[E] ${this.interactionLabel(this.yardInteraction)}`)
                 .setVisible(true);
         }
+    }
+
+    /**
+     * The base as the scene built it, for a probe (`__pmdTestApi.plotBase()`,
+     * doc 33 §3 W5a's verification).
+     *
+     * Reports the DECISIONS — which camp, where its four anchors landed, the
+     * structure standing on it, and the yard's grid with how much of it the
+     * ground refuses — rather than the picture. A Playwright spec asserting
+     * "I picked the forest and arrived at its house" would otherwise have to
+     * read a painting off a canvas and infer a terrain from its colours.
+     */
+    debugBase(): {
+        terrain: string;
+        bgm: string;
+        water: boolean;
+        house: string | null;
+        houseDrawn: boolean;
+        door: MapPoint | null;
+        anchors: Record<string, MapPoint>;
+        yard: { origin: MapPoint; w: number; h: number; blocked: number; placed: number };
+    } {
+        const size = this.yardSize();
+        return {
+            terrain: this.terrain.id,
+            bgm: this.descriptor.bgm,
+            water: this.terrain.water,
+            house: this.structure?.id ?? null,
+            houseDrawn: !!this.structureSprite,
+            door: this.anchors.door ? { ...this.anchors.door } : null,
+            anchors: Object.fromEntries(
+                (Object.entries(this.anchors) as [PlotAnchorKey, MapPoint][])
+                    .filter(([, point]) => !!point)
+                    .map(([key, point]) => [key, { ...point }]),
+            ),
+            yard: {
+                origin: { ...this.yardOrigin },
+                w: size.w,
+                h: size.h,
+                blocked: this.editor.blockedGround().size,
+                placed: this.yardRoom()?.placed.length ?? 0,
+            },
+        };
     }
 
     /**
@@ -1500,6 +1793,11 @@ export class PlotScene extends DistrictScene {
             }
 
             await this.fadeOut(300);
+            // Somebody else's base stands on somebody else's ground (doc 33
+            // §3): if their camp is not the one we are standing on, the scene
+            // restarts onto it and everything below is that visit's own
+            // arrival rather than this call's.
+            if (this.restageForTerrain()) return;
             this.destroyGhosts();
             this.cameras.main.fadeIn(300, 0, 0, 0);
             await this.sayLines([this.visitArrivalKey(state.source)]);
@@ -1507,6 +1805,55 @@ export class PlotScene extends DistrictScene {
             this.visitBusy = false;
             this.player.inputLocked = false;
         }
+    }
+
+    /**
+     * The line a visit arrives on, said once the camp is on screen.
+     *
+     * Split out because a visit to another CAMP says it after the restart
+     * rather than before it — the scene that greets you has to be the one you
+     * are standing in, or the copy names a place the player cannot see yet.
+     */
+    private async sayVisitArrival(): Promise<void> {
+        const visit = this.visits.visit();
+        if (!visit) return;
+        await this.sayLines([this.visitArrivalKey(visit.source)]);
+    }
+
+    /**
+     * Say why we are standing here, once the camp is on screen.
+     *
+     * Only after a restart — an ordinary arrival down the west road is a walk
+     * home and needs no announcement — and the visit's own arrival line takes
+     * precedence over a pending one, because "you are at Team X's house" is
+     * the more specific of the two things that could have just happened.
+     */
+    private async saySettledLine(): Promise<void> {
+        const owed = this.pendingLineKey;
+        this.pendingLineKey = undefined;
+        if (this.visits.visit()) {
+            await this.sayVisitArrival();
+            return;
+        }
+        if (owed) await this.sayLines([owed]);
+    }
+
+    /**
+     * Walk into a home without the sign (`__pmdTestApi.visitHome`, doc 11),
+     * and walk back out of one (`leaveHomeVisit`).
+     *
+     * Both run the scene's REAL handlers rather than the store's, because
+     * since W5a a visit can be a scene RESTART — the host's base stands on
+     * the host's camp — and a probe that called `HomeVisitStore.begin()`
+     * directly would leave the visited layout drawn on our own ground, which
+     * is precisely the bug these hooks exist to catch.
+     */
+    async openDebugVisit(target: Parameters<HomeVisitStore['begin']>[0]): Promise<void> {
+        await this.beginVisit(target);
+    }
+
+    async leaveDebugVisit(): Promise<void> {
+        await this.returnToOwnPlot();
     }
 
     /** A live visit is somebody's actual house; a copy says so honestly. */
@@ -1524,6 +1871,11 @@ export class PlotScene extends DistrictScene {
         this.destroyGhosts();
         this.visits.end();
         await this.editor.loadForView();
+        // Home may be a different camp from the one we were visiting; the
+        // line is said on the ground it is about, so it rides the restart.
+        this.pendingLineKey = lineKey;
+        if (this.restageForTerrain()) return;
+        this.pendingLineKey = undefined;
         this.cameras.main.fadeIn(300, 0, 0, 0);
         if (lineKey) await this.sayLines([lineKey]);
     }
@@ -1871,7 +2223,10 @@ export class PlotScene extends DistrictScene {
             return;
         }
         if (this.roomBgmPlaying) {
-            this.musicService.play(PLOT_BGM, { crossfadeMs: 800, fadeInMs: 800 });
+            // Back to the CAMP's theme, not the plot's old one (doc 33 §3):
+            // each terrain has its own, and the descriptor is the only thing
+            // that knows which camp this visit is standing on.
+            this.musicService.play(this.descriptor.bgm, { crossfadeMs: 800, fadeInMs: 800 });
             this.roomBgmPlaying = false;
         }
     }
@@ -1944,7 +2299,7 @@ export class PlotScene extends DistrictScene {
             // hub would put a second of the wrong music under the transition
             // the hub is about to start its own track over.
             if (this.scene.isActive()) {
-                this.musicService.play(PLOT_BGM, { crossfadeMs: 600, fadeInMs: 600 });
+                this.musicService.play(this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
             }
             this.roomBgmPlaying = false;
         }
@@ -2458,6 +2813,14 @@ export class PlotScene extends DistrictScene {
 
     protected override onShutdown(): void {
         this.editor.setInsideHouse(false);
+        // The ground mask belongs to the camp we are leaving: a commit made
+        // from anywhere else must not be judged against it.
+        this.editor.setBlockedGround(new Set());
+        this.campProps?.destroy();
+        this.campProps = undefined;
+        this.campWater?.destroy();
+        this.campWater = undefined;
+        this.structureSprite = undefined;
         this.teardownInterior();
         this.sitting = undefined;
         this.yardInteraction = undefined;
@@ -2467,7 +2830,9 @@ export class PlotScene extends DistrictScene {
         this.yardSet = undefined;
         // Leaving the plot ends any visit: presence must stop claiming a
         // plot we are not standing on, or a teammate's ghost pass keeps us.
-        this.visits.leftPlot();
+        // …unless this shutdown is the scene restarting itself onto the camp
+        // the visit is TO, which is half of one move rather than a departure.
+        if (!this.restaging) this.visits.leftPlot();
         this.interiorOpen = false;
         // The ghosts, the walker and the colliders are the base class's.
         super.onShutdown();

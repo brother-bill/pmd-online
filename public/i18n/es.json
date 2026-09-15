@@ -1278,8 +1278,8 @@
                     "label": "Weathered Sign"
                 },
                 "pond": {
-                    "1": "Rainwater in a dip in the ground — not a pond. Nothing lives in it, nothing bites, and there is nothing to do here yet. It only becomes real water once the west road has a yard to put it in, and the yard is the last deed Persian has to sell.",
-                    "label": "Rain Hollow"
+                    "1": "Agua de verdad, moviéndose sola, tan cerca que se oye desde la puerta. Aquí no pica nada, eso sí: las cañas, el registro y el anciano que lleva las tres cosas están en el Embarcadero, y Whiscash no piensa mudarse.",
+                    "label": "El agua"
                 },
                 "door": "Your Door",
                 "inside": {
@@ -1512,7 +1512,8 @@
                     "yard-only": "Eso va fuera, en el patio.",
                     "bad-rotation": "That does not turn that way.",
                     "slots-full": "The house is as full as this tier allows.",
-                    "blocks-door": "This would block the door."
+                    "blocks-door": "This would block the door.",
+                    "not-your-ground": "Ese terreno no es tuyo: el campamento está debajo."
                 },
                 "how": "Pick a piece from Furniture, move the cursor onto a square, then Place. Pick up takes it back, and everything saves as you go.",
                 "under-cursor": "Under the cursor: {{item}}",
@@ -1683,6 +1684,66 @@
                     "died": "Donde había una flor hay un manchón de malas hierbas. Pasó demasiado tiempo seca.",
                     "hybrid": "Una flor rara, y la primera de su clase aquí. La voz corre: te esperan entradas en el Patio de Juegos.",
                     "set-complete": "Ese es cada color de una misma flor, todos cultivados aquí. La prima de Kecleon ya tendrá la variedad silvestre en el estante."
+                }
+            },
+            "terrain": {
+                "title": "¿Qué terreno?",
+                "intro": {
+                    "free": "Persian: «La escritura está firmada, miau. Ahora dime: ¿dónde lo quieres? La primera elección corre de mi cuenta».",
+                    "paid": "Kecleon: «¿Mudar la base entera? {{price}} Pokés, y estará en pie por la mañana»."
+                },
+                "here": "(estás aquí)",
+                "close": "Dejarlo donde está",
+                "pond-elsewhere": "Aquí no hay agua: Whiscash conserva su muelle en el Embarcadero.",
+                "too-poor": "Kecleon: «¡Te faltan unos cuantos Pokés, amigo!»",
+                "failed": "Algo salió mal: tu base sigue exactamente donde estaba.",
+                "ware": {
+                    "name": "Cambio de terreno",
+                    "info": "Muda la base entera a otro campamento. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
+                    "kept": "Kecleon: «Te quedas, entonces. Muy sensato».",
+                    "moved": "Kecleon: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
+                },
+                "forest": {
+                    "name": "Claro del bosque",
+                    "blurb": "Un claro iluminado por antorchas y cercado de coníferas. Resguardado, tranquilo y todo césped: el terreno más amplio de la lista."
+                },
+                "cliff": {
+                    "name": "Campamento del acantilado",
+                    "blurb": "Una meseta de hierba sobre una caída larga, con un camino de tierra por el medio y vallas junto al borde."
+                },
+                "cavestop": {
+                    "name": "Descanso de la cueva",
+                    "blurb": "Un óvalo de hierba rodeado de rocas pálidas, con la boca de una cueva abierta arriba."
+                },
+                "snow": {
+                    "name": "Nevero",
+                    "blurb": "Un nevero bajo pilares de hielo, con un estrado de copo de nieve en el centro. Frío, ancho y muy quieto."
+                },
+                "canyon": {
+                    "name": "Campamento del cañón",
+                    "blurb": "Bancos de arena y mesetas junto a un río con un puente de madera. El terreno más grande que hay."
+                },
+                "spring": {
+                    "name": "Manantial Luminoso",
+                    "blurb": "Un prado bajo el estanque de evolución. El agua se mueve y alumbra todo el campamento al anochecer."
+                },
+                "garden": {
+                    "name": "Jardín de Gracídea",
+                    "blurb": "Un sendero bordeado de flores hasta un altar de tocón. Precioso y estrecho: sitio para una casa y poco más."
+                }
+            },
+            "house": {
+                "tent": {
+                    "name": "Tienda"
+                },
+                "house": {
+                    "name": "Casa de madera"
+                },
+                "dome": {
+                    "name": "Cúpula de piedra"
+                },
+                "hut": {
+                    "name": "Cabaña del árbol"
                 }
             }
         },

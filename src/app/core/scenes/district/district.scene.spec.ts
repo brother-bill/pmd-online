@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
 import SOUTH from '../../../../../public/maps/south.json';
-import PLOT from '../../../../../public/maps/plot.json';
+import SQUARE from '../../../../../public/maps/square.json';
 import {
     animLayerPlacement,
     nearestWithin,
     readDistrictMap,
     type TiledMapJson,
 } from './district-map';
-import { mountDistrictMap, type DistrictDescriptor } from './district-descriptor';
+import { mountDistrictMap } from './district-descriptor';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
 import { HUB_DESCRIPTOR, SQUARE_ROADS } from '../hub-world/square-stations';
@@ -256,34 +256,24 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(cold.spawn).toEqual(NORTH_DESCRIPTOR.spawnDefault);
     });
 
-    it('the plot shape still draws through its tileset, in layer order', () => {
+    it('the tile-layer shape still draws through its tileset, in layer order', () => {
         // The other map shape H1 has to keep working: tile layers over an
-        // image-as-tileset, which is what the west road has shipped as.
-        const descriptor: DistrictDescriptor = {
-            key: Scenes.Plot,
-            mapJson: 'maps/plot.json',
-            tileset: { name: 'pokemon-square-base', textureKey: 'tiles' },
-            zoom: 4,
-            bgm: 'blue_rescue_team/1-10-rescue-team-base',
-            presence: 'plot',
-            spawnDefault: { x: 600, y: 248 },
-            exits: { hub: { to: Scenes.HubWorld, spawnOnArrival: 'plot', intent: 'right' } },
-        };
+        // image-as-tileset. That used to be the west road's shape and is now
+        // the SQUARE's alone — W5a moved the plot onto doc 33's painted
+        // camps and retired `plot.json`, so the square is what this asserts
+        // against. Same question, and now against the only map that answers
+        // it in production.
         const scene = fakeScene({ tileset: true });
         const mounted = mountDistrictMap(
             scene as never,
-            descriptor,
-            PLOT as unknown as TiledMapJson,
+            HUB_DESCRIPTOR,
+            SQUARE as unknown as TiledMapJson,
         );
 
-        expect(scene.tileLayers).toEqual(['Below Player', 'Above Player']);
+        expect(scene.tileLayers).toEqual(['Below Player', 'World (Collide)', 'Above Player']);
         expect(scene.shapes.filter(shape => shape.kind === 'image')).toHaveLength(0);
-        expect([mounted.data.widthPx, mounted.data.heightPx]).toEqual([640, 480]);
-        // The plot's own numbers, unchanged by the rebase.
-        expect(mounted.spawn).toEqual({ x: 600, y: 248 });
-        expect(mounted.exits.get('hub')).toEqual({ x: 628, y: 208, w: 12, h: 64 });
-        expect(mounted.data.colliders).toHaveLength(14);
-        expect(mounted.data.anchors.get('door')).toEqual({ x: 136, y: 344 });
+        expect([mounted.data.widthPx, mounted.data.heightPx]).toEqual([944, 704]);
+        expect(mounted.spawn).toEqual(HUB_DESCRIPTOR.spawnDefault);
     });
 
     it('the Landing carries its animated sea band, and H3 draws it', () => {
@@ -369,25 +359,21 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         }
 
         // Driven over a real map with no matching anchor, which is the
-        // square's situation: `plot.json` has no `spawn-south` point.
-        const descriptor: DistrictDescriptor = {
-            ...HUB_DESCRIPTOR,
-            key: Scenes.Plot,
-            tileset: { name: 'pokemon-square-base', textureKey: 'tiles' },
-        };
-        const plot = PLOT as unknown as TiledMapJson;
+        // square's own situation: `square.json` ships no "Stations" layer at
+        // all, so every road home resolves through `spawnFallbacks`.
+        const square = SQUARE as unknown as TiledMapJson;
         expect(
-            mountDistrictMap(fakeScene({ tileset: true }) as never, descriptor, plot, {
+            mountDistrictMap(fakeScene({ tileset: true }) as never, HUB_DESCRIPTOR, square, {
                 from: 'south',
             }).spawn,
-        ).toEqual({ x: 524, y: 656 });
+        ).toEqual(HUB_DESCRIPTOR.spawnFallbacks!['south']);
         // An arrival with neither an anchor nor a fallback (home from a
-        // dungeon) still lands on the map's own `spawn` point.
+        // dungeon) still lands on the descriptor's own default.
         expect(
-            mountDistrictMap(fakeScene({ tileset: true }) as never, descriptor, plot, {
+            mountDistrictMap(fakeScene({ tileset: true }) as never, HUB_DESCRIPTOR, square, {
                 from: 'dungeon',
             }).spawn,
-        ).toEqual({ x: 600, y: 248 });
+        ).toEqual(HUB_DESCRIPTOR.spawnDefault);
     });
 
     it('the walk-up rule is nearest-within-radius, and one radius for all maps', () => {

@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest';
+import CANYON from '../../../../testing/fixtures/canyon-obstacles.json';
+import CAVESTOP from '../../../../testing/fixtures/cavestop-obstacles.json';
+import CLIFF from '../../../../testing/fixtures/cliff-obstacles.json';
+import FOREST from '../../../../testing/fixtures/forest-obstacles.json';
+import GARDEN from '../../../../testing/fixtures/garden-obstacles.json';
+import SNOW from '../../../../testing/fixtures/snow-obstacles.json';
+import SPRING from '../../../../testing/fixtures/spring-obstacles.json';
+import { STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
+import type { ObstacleFixture } from '../../../../testing/station-reach';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { TERRAINS } from '../../../shared/config/terrain-registry';
+import type { TerrainId } from '../../../shared/config/terrain-registry';
+import { getHouse } from '../../../shared/config/house-registry';
+import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
+import { exteriorSize } from '../../../shared/lib/home/placement';
+import { blockedYardCells, yardOrigin } from './base-ground';
+
+/**
+ * Can you walk to your own front door? (design doc 33 §3, W5a.)
+ *
+ * The same question `district-station-reach.spec.ts` asks of the Guild
+ * Grounds and the Landing, asked of all seven camps a base can stand on —
+ * and it is the question W5a most needed asked, because the four points on
+ * each of those maps were authored against the shipped collision rather than
+ * against a screenshot, and "authored against" has to mean something a spec
+ * checks.
+ *
+ * The geometry is the maps' own, frozen by `pnpm run emit:map-obstacles
+ * <camp>` (a spec may not read `public/` at runtime). The flood starts at the
+ * camp's `spawn` point, which is where the square's west road puts the player
+ * down — so every assertion below is "from where you ARRIVE", not "from
+ * somewhere on this map".
+ *
+ * A second question rides along, and it is the one a reach harness is
+ * uniquely able to answer: how much of the YARD is real ground? The yard grid
+ * is derived from the tier, not from the map, so on a camp with a river
+ * through it some of those cells are water. The editor refuses them one at a
+ * time (`not-your-ground`), which is correct and also invisible — so the
+ * floor asserted here is that a tier-1 yard has somewhere to put the four
+ * pieces tier 1 grants.
+ */
+
+const FIXTURES: Record<TerrainId, ObstacleFixture> = {
+    forest: FOREST as ObstacleFixture,
+    canyon: CANYON as ObstacleFixture,
+    cliff: CLIFF as ObstacleFixture,
+    snow: SNOW as ObstacleFixture,
+    garden: GARDEN as ObstacleFixture,
+    spring: SPRING as ObstacleFixture,
+    cavestop: CAVESTOP as ObstacleFixture,
+};
+
+/** A point off a camp's fixture, by name — never typed, so re-picking follows. */
+function marker(id: TerrainId, name: string): { x: number; y: number } {
+    const point = FIXTURES[id].stations?.find(station => station.name === name);
+    if (!point) throw new Error(`${id}.json no longer has a '${name}' point`);
+    return { x: point.x, y: point.y };
+}
+
+describe('every camp can be lived on (doc 33 §3, W5a)', () => {
+    it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
+        '%s: the house, the stall and the sign are all walk-up-able from the spawn',
+        (id, terrain) => {
+            const reach = mapReach(FIXTURES[id], marker(id, 'spawn'));
+            const points = ['house', 'wares', 'sign', ...(terrain.water ? ['pond'] : [])];
+            for (const name of points) {
+                const point = marker(id, name);
+                const { octants, closest } = reach.approach(point);
+                expect(
+                    octants.length,
+                    `'${name}' at (${point.x},${point.y}) on ${id} is walled off from the ` +
+                        `arrival spawn — the nearest the player can stand is ` +
+                        `${closest.toFixed(0)}px, and the walk-up prompt needs ${STATION_RADIUS}px`,
+                ).toBeGreaterThan(0);
+            }
+        },
+    );
+
+    it.each(TERRAINS.map(terrain => [terrain.id] as const))(
+        '%s: the door is approached from the FRONT, the way a door is',
+        id => {
+            // The structure is drawn feet-anchored on this point with its art
+            // above it, so the cell you press E on is the doorway and the
+            // ground you press it from is below. A door only reachable from
+            // the north is a door behind a house.
+            const reach = mapReach(FIXTURES[id], marker(id, 'spawn'));
+            const { octants } = reach.approach(marker(id, 'house'));
+            expect(octants, `${id} door approach`).toContain('S');
+        },
+    );
+
+    it.each(TERRAINS.map(terrain => [terrain.id] as const))(
+        '%s: the road home is reachable on foot',
+        id => {
+            const reach = mapReach(FIXTURES[id], marker(id, 'spawn'));
+            const exit = FIXTURES[id].exits?.find(rect => rect.name === 'hub');
+            expect(exit, `${id}.json 'hub' exit`).toBeDefined();
+            // The centre of the rect, as a sprite position: the walker has to
+            // be able to overlap it while MOVING, which is the exit rule.
+            const centre = { x: exit!.x + exit!.w / 2, y: exit!.y + exit!.h / 2 - 8 };
+            const { octants, closest } = reach.approach(centre);
+            expect(
+                octants.length,
+                `${id}'s way home at (${centre.x},${centre.y}) cannot be walked into — ` +
+                    `nearest standable is ${closest.toFixed(0)}px away`,
+            ).toBeGreaterThan(0);
+        },
+    );
+
+    it.each(TERRAINS.map(terrain => [terrain.id] as const))(
+        '%s: a tier-1 yard has room for everything tier 1 grants',
+        id => {
+            // The grid is the tier's, the ground is the camp's. A yard whose
+            // free cells are fewer than the slots the tier hands out is a
+            // yard the player cannot finish filling — which is a balance
+            // statement made by collision geometry, and therefore one nothing
+            // else in the codebase would ever notice.
+            const door = marker(id, 'house');
+            const size = exteriorSize(1);
+            const origin = yardOrigin(door, 1);
+            const blocked = blockedYardCells({
+                size,
+                origin,
+                door,
+                house: getHouse('house')!,
+                colliders: FIXTURES[id].colliders,
+                mapWidthPx: FIXTURES[id].mapWidth,
+                mapHeightPx: FIXTURES[id].mapHeight,
+            });
+            const free = size.w * size.h - blocked.size;
+            expect(
+                free,
+                `${id}'s tier-1 yard has ${free} usable cells of ${size.w * size.h} — ` +
+                    `tier 1 grants ${BALANCE.homeExteriorSlotsByTier[1]} pieces`,
+            ).toBeGreaterThanOrEqual(BALANCE.homeExteriorSlotsByTier[1]);
+        },
+    );
+
+    it('puts the house in the middle of its own yard, on every camp', () => {
+        // The door cell IS the centre of the grid (that is what a radius
+        // means), so the yard's origin has to land half a cell short of
+        // `radius` whole cells from the door — off by one and every yard on
+        // every camp is drawn a cell up and to the left of the house.
+        for (const terrain of TERRAINS) {
+            const door = marker(terrain.id, 'house');
+            for (const tier of [1, 2, 3, 4]) {
+                const size = exteriorSize(tier);
+                const origin = yardOrigin(door, tier);
+                const centre = {
+                    x: origin.x + Math.floor(size.w / 2) * CELL_PX + CELL_PX / 2,
+                    y: origin.y + Math.floor(size.h / 2) * CELL_PX + CELL_PX / 2,
+                };
+                expect(centre, `${terrain.id} tier ${tier}`).toEqual(door);
+            }
+        }
+    });
+
+    it('keeps the four points far enough apart to be told apart', () => {
+        // The walk-up prompt offers the NEAREST target within the radius, so
+        // two points closer together than the radius are two stations the
+        // player cannot reliably choose between — the square's four-Kecleon
+        // knot, which doc 32 §1 filed and H4 untangled.
+        for (const terrain of TERRAINS) {
+            const names = ['house', 'wares', 'sign', ...(terrain.water ? ['pond'] : [])];
+            const points = names.map(name => ({ name, ...marker(terrain.id, name) }));
+            for (let i = 0; i < points.length; i++) {
+                for (let j = i + 1; j < points.length; j++) {
+                    const distance = Math.hypot(
+                        points[i].x - points[j].x,
+                        points[i].y - points[j].y,
+                    );
+                    expect(
+                        distance,
+                        `${terrain.id}: '${points[i].name}' and '${points[j].name}' are ` +
+                            `${distance.toFixed(0)}px apart, inside the ${STATION_RADIUS}px ` +
+                            `walk-up radius`,
+                    ).toBeGreaterThanOrEqual(BALANCE.walkUpPromptRadiusPx);
+                }
+            }
+        }
+    });
+});

@@ -10,7 +10,7 @@
  "tileheight": 8,
  "infinite": false,
  "nextlayerid": 7,
- "nextobjectid": 330,
+ "nextobjectid": 336,
  "tilesets": [],
  "properties": [
   {
@@ -1710,6 +1710,17 @@
      "height": 624,
      "rotation": 0,
      "visible": true
+    },
+    {
+     "id": 335,
+     "name": "hub",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 1135,
+     "y": 344,
+     "width": 8,
+     "height": 104
     }
    ],
    "visible": true,
@@ -2207,6 +2218,66 @@
        "value": 2
       }
      ]
+    },
+    {
+     "id": 330,
+     "name": "spawn",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 1116,
+     "y": 388
+    },
+    {
+     "id": 331,
+     "name": "house",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 860,
+     "y": 276
+    },
+    {
+     "id": 332,
+     "name": "wares",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 960,
+     "y": 276
+    },
+    {
+     "id": 333,
+     "name": "sign",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 1060,
+     "y": 388
+    },
+    {
+     "id": 334,
+     "name": "pond",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 860,
+     "y": 440
     }
    ],
    "visible": true,

@@ -20,6 +20,8 @@ const PLACEMENT_REASONS = [
     'unknown-piece', 'out-of-bounds', 'occupied', 'wall-only-on-wall',
     'not-a-wall-cell', 'needs-surface', 'surface-full', 'outdoors-only',
     'indoors-only', 'yard-only', 'bad-rotation', 'slots-full', 'blocks-door',
+    // doc 33 §3 W5a: the yard's grid says here, the terrain says no.
+    'not-your-ground',
 ];
 const RESIDENT_REFUSALS = [
     'in-party', 'is-partner', 'house-full', 'already-resident', 'not-found',

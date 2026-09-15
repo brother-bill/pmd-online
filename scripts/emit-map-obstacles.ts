@@ -35,9 +35,19 @@ import {
  */
 const MAPS: Record<string, { url?: string; local?: string }> = {
     hub: { local: 'public/maps/square.json' },
-    plot: { local: 'public/maps/plot.json' },
     north: { local: 'public/maps/north.json' },
     south: { local: 'public/maps/south.json' },
+    // The seven base terrains (doc 33 §2, W5a). `peak` is deliberately absent:
+    // the dump ships it with no collision at all, so a fixture emitted from it
+    // would say "every point is walkable" and the reach spec would pass for
+    // the one map where nothing is true.
+    forest: { local: 'public/maps/forest.json' },
+    canyon: { local: 'public/maps/canyon.json' },
+    cliff: { local: 'public/maps/cliff.json' },
+    snow: { local: 'public/maps/snow.json' },
+    garden: { local: 'public/maps/garden.json' },
+    spring: { local: 'public/maps/spring.json' },
+    cavestop: { local: 'public/maps/cavestop.json' },
 };
 
 const ROOT = join(import.meta.dirname, '..');

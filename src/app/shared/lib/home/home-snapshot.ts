@@ -1,5 +1,9 @@
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
+import { sanitizeTerrainId } from '../../config/terrain-registry';
+import type { TerrainId } from '../../config/terrain-registry';
+import { sanitizeHouseId } from '../../config/house-registry';
+import type { HouseId } from '../../config/house-registry';
 import { sanitizeSwatchRef } from '../../config/swatch-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
 import { sanitizeFlowerState } from './garden';
@@ -45,6 +49,18 @@ export interface HomeResidentSnap {
 /** Everything a visitor needs to draw somebody else's home. */
 export interface HomeSnapshot {
     tier: number;
+    /**
+     * The camp this base stands on, and the structure standing on it
+     * (doc 33 §3, W5a).
+     *
+     * Both are clamped to this build's registries by the sanitiser below, so
+     * the worst a hostile peer can do with either is send you to the forest.
+     * They are not optional on the shape even though older payloads omit
+     * them: `sanitizeHomeSnapshot` fills the default, which means every
+     * consumer reads a terrain that exists rather than branching on absence.
+     */
+    terrain: TerrainId;
+    house: HouseId;
     rooms: RoomLayout[];
     residents: HomeResidentSnap[];
     /** Player-card fields, denormalised so the directory needs no join. */
@@ -221,6 +237,12 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
     const tier = int(raw['tier'], 0);
     return {
         tier: Math.max(0, Math.min(BALANCE.homeSlotsByTier.length - 1, tier)),
+        // Clamped to THIS build's registries (doc 33 §3, W5a): a peer naming
+        // a camp or a structure we do not ship gets the defaults, because
+        // both ids are only ever used to pick a row out of a table — never to
+        // build a path, a URL or a texture key.
+        terrain: sanitizeTerrainId(raw['terrain']),
+        house: sanitizeHouseId(raw['house']),
         rooms,
         residents,
         teamName: str(raw['teamName'], MAX_NAME_LENGTH, 'Rescue Team'),

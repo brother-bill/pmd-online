@@ -2163,8 +2163,8 @@
                     "label": "Weathered Sign"
                 },
                 "pond": {
-                    "1": "Rainwater in a dip in the ground — not a pond. Nothing lives in it, nothing bites, and there is nothing to do here yet. It only becomes real water once the west road has a yard to put it in, and the yard is the last deed Persian has to sell.",
-                    "label": "Rain Hollow"
+                    "1": "Real water, moving on its own, close enough to hear from the doorway. Nothing bites here, though — the rods, the log and the elder who runs all three are down on the Landing, and Whiscash has no plans to move.",
+                    "label": "The Water"
                 },
                 "door": "Your Door",
                 "inside": {
@@ -2401,7 +2401,8 @@
                     "yard-only": "That one belongs out in the yard.",
                     "bad-rotation": "That does not turn that way.",
                     "slots-full": "The house is as full as this tier allows.",
-                    "blocks-door": "This would block the door."
+                    "blocks-door": "This would block the door.",
+                    "not-your-ground": "That is not your ground — the camp is under it."
                 }
             },
             "deed": {
@@ -2568,6 +2569,66 @@
                     "died": "Where a flower stood there is a patch of weeds. It went too long dry.",
                     "hybrid": "A rare bloom, and the first of its kind here. Word travels: there are tickets waiting for you at the Play Yard.",
                     "set-complete": "That is every colour of one flower, all of them grown here. Kecleon's cousin will have the wild strain on the shelf now."
+                }
+            },
+            "terrain": {
+                "title": "Which ground?",
+                "intro": {
+                    "free": "Persian: “Deed’s signed, meow. Now — where do you want it? First pick is on me.”",
+                    "paid": "Kecleon: “Moving the whole base? {{price}} Poké, and it will be standing there by morning.”"
+                },
+                "here": "(you are here)",
+                "close": "Leave it where it is",
+                "pond-elsewhere": "No water here — Whiscash keeps his pier down on the Landing.",
+                "too-poor": "Kecleon: “You’re a little short on Poké, friend!”",
+                "failed": "Something went wrong — your base is exactly where it was.",
+                "ware": {
+                    "name": "Change of Ground",
+                    "info": "Move the whole base to another camp. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
+                    "kept": "Kecleon: “Staying put, then. Sensible.”",
+                    "moved": "Kecleon: “Moved! Mind the step — it is {{ground}} now.”"
+                },
+                "forest": {
+                    "name": "Forest Clearing",
+                    "blurb": "A torch-lit clearing walled by conifers. Sheltered, quiet, and all lawn — the roomiest ground on offer."
+                },
+                "cliff": {
+                    "name": "Cliff Camp",
+                    "blurb": "A grass plateau above a long drop, a dirt road across the middle of it and fences along the edge."
+                },
+                "cavestop": {
+                    "name": "Cave Rest Stop",
+                    "blurb": "A grass oval ringed by pale boulders, with a cave mouth open at the top of it."
+                },
+                "snow": {
+                    "name": "Snowfield",
+                    "blurb": "A snowfield under ice pillars, a snowflake dais at its heart. Cold, wide and very still."
+                },
+                "canyon": {
+                    "name": "Canyon Camp",
+                    "blurb": "Sand banks and mesas along a river with a wooden bridge over it. The largest ground there is."
+                },
+                "spring": {
+                    "name": "Luminous Spring",
+                    "blurb": "A meadow below the glowing evolution pool. The water moves, and it lights the whole camp after dark."
+                },
+                "garden": {
+                    "name": "Gracidea Garden",
+                    "blurb": "A flower-lined path up to a stump altar. Lovely, and narrow — room for a house and very little else."
+                }
+            },
+            "house": {
+                "tent": {
+                    "name": "Tent"
+                },
+                "house": {
+                    "name": "Wooden House"
+                },
+                "dome": {
+                    "name": "Stone Dome"
+                },
+                "hut": {
+                    "name": "Tree Hut"
                 }
             }
         },

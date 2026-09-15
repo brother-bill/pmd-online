@@ -14,6 +14,7 @@ import {
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { getTownFeature } from '../../../shared/config/town-features';
+import { TERRAINS } from '../../../shared/config/terrain-registry';
 
 /**
  * Playtest 2026-09-12, the owner's own session: "What is the overgrown
@@ -106,10 +107,39 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
         expect(road).toContain('induction');
     });
 
-    it('the rain hollow admits it is not a station yet, and says what it waits on', () => {
-        const hollow = lookup('story.home.plot.pond.1').toLowerCase();
-        expect(hollow).toContain('nothing to do here yet');
-        expect(hollow).toContain('yard');
+    it('the camp water says where the fishing actually is', () => {
+        // W5a (doc 33 §3) put the base on a real camp, and two of the seven
+        // have real water on them — so this line stopped being "a dip in the
+        // ground that is not a pond yet" and became "water, and the rods are
+        // somewhere else". The playtest's rule is unchanged: name the place
+        // you have to walk to, rather than leave a feature quietly missing.
+        const water = lookup('story.home.plot.pond.1').toLowerCase();
+        expect(water).toContain('landing');
+        expect(water).toContain('whiscash');
+    });
+
+    it('every camp the picker offers names itself and what standing there is like', () => {
+        // The pick is permanent-ish (re-picking is a Wares row at a price),
+        // so each row has to be a decision the player can actually make: a
+        // name, a sentence about the ground, and — on the five with no water
+        // — where the pond went. Rendered in all three locales, because a
+        // picker with one missing blurb is a camp nobody picks.
+        for (const locale of LOCALES) {
+            for (const terrain of TERRAINS) {
+                // A ja name is two characters ('雪原'), so the floor is a
+                // pair rather than a word count.
+                expect(lookup(terrain.nameKey, locale).length).toBeGreaterThan(1);
+                expect(lookup(terrain.blurbKey, locale).length).toBeGreaterThan(20);
+            }
+            expect(lookup('story.home.terrain.pond-elsewhere', locale).length).toBeGreaterThan(10);
+        }
+        // Five dry camps and two with water: the pond note is not decoration,
+        // it is the only place a player is told the station moved.
+        expect(TERRAINS.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual([
+            'canyon',
+            'spring',
+        ]);
+        expect(lookup('story.home.terrain.pond-elsewhere').toLowerCase()).toContain('landing');
     });
 
     it('the tent line renders in the story box the scene speaks it through', async () => {

@@ -6,8 +6,10 @@ import type { Page } from '@playwright/test';
  *
  * The furniture brother was the fourth Kecleon in the square's row — four
  * overlapping walk-up radii 17 px apart, which is the clutter doc 32 §1
- * measured. Home goods belong next to homes, so his counter is on the plot
- * map now, on the stretch of road below the model houses.
+ * measured. Home goods belong next to homes, so his counter is wherever the
+ * home is: W5a (doc 33 §3) moved the base onto one of PMD's friend-area
+ * camps, and the stall stands at that camp's own `wares` point, beside the
+ * house.
  *
  * `wares-shelves.spec.ts` covers the SHOP (ten shelves, a real buy, the prop
  * that comes out of it) through `openHubStation('wareshop')`, which is the
@@ -25,10 +27,17 @@ import type { Page } from '@playwright/test';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-/** The `wares` point on `public/maps/plot.json`'s "Stations" layer. */
-const WARES = { x: 288, y: 192 };
-/** The plot's own spawn, where the west road drops the player. */
-const PLOT_SPAWN = { x: 600, y: 248 };
+/**
+ * Where the stall and the spawn ARE is the terrain's business now, so this
+ * spec asks the scene rather than carrying a copy of two coordinates that
+ * move with every re-authored camp (`__pmdTestApi.plotBase()`).
+ */
+function plotBase(page: Page): Promise<{
+    terrain: string;
+    anchors: Record<string, { x: number; y: number }>;
+}> {
+    return page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+}
 
 async function waitForTestApi(page: Page): Promise<void> {
     await page.goto('/');
@@ -124,18 +133,23 @@ test.describe('Kecleon Wares on the west road (doc 32 §6 H4)', () => {
             () => (window as any).__pmdTestApi.currentScene() === 'PlotScene',
             { timeout: 60_000 },
         );
+        // The camp's own arrival point, off its "Stations" layer.
+        let base = await plotBase(page);
         await expect(async () => {
-            expect(await playerPos(page)).toEqual(PLOT_SPAWN);
+            base = await plotBase(page);
+            expect(base?.anchors?.['wares']).toBeTruthy();
         }).toPass({ timeout: 30_000 });
+        const wares = base.anchors['wares'];
+        const spawn = (await playerPos(page))!;
 
-        // ─── up the road to the stall ───
-        // West along the road first, THEN north past the homes: the plot's
-        // road is an L and a diagonal run wedges on the east wall's corner.
-        await approach(page, { x: WARES.x, y: PLOT_SPAWN.y });
-        const at = await approach(page, WARES);
+        // ─── across the camp to the stall ───
+        // One axis at a time, the long one first: a diagonal run into a tree
+        // band or a boulder wedges, and every camp has one.
+        await approach(page, { x: wares.x, y: spawn.y });
+        const at = await approach(page, wares);
         expect(
-            Math.hypot(at.x - WARES.x, at.y - WARES.y),
-            `stopped at ${Math.round(at.x)},${Math.round(at.y)}`,
+            Math.hypot(at.x - wares.x, at.y - wares.y),
+            `stopped at ${Math.round(at.x)},${Math.round(at.y)} on ${base.terrain}`,
         ).toBeLessThan(56);
 
         // The prompt the scene actually resolved — the reachability surface.
@@ -164,6 +178,11 @@ test.describe('Kecleon Wares on the west road (doc 32 §6 H4)', () => {
         );
         for (let i = 0; i < shelves; i++) {
             await tabs.nth(i).click();
+            // The Ground shelf (doc 33 §3) sells a CAMP, not an item: its one
+            // row opens the terrain picker rather than adding to the bag, so
+            // clicking it here would prove nothing about the counter and
+            // would move the base out from under the rest of the suite.
+            if ((await tabs.nth(i).textContent())?.trim() === 'Ground') continue;
             const buys = dialog.locator('.row .action');
             if ((await buys.count()) === 0) continue;
             await buys.first().click();
