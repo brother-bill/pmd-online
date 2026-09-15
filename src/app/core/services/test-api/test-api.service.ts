@@ -89,12 +89,13 @@ function sceneObjectKeys(object: unknown): string[] {
  * Town stations e2e can open directly — the same components and data the
  * scene that owns each one opens.
  *
- * Deliberately NOT keyed by map. Doc 32 §3 moved `team`, `megashop`, `dojo`,
- * `yard` and `rps` onto the Guild Grounds and `pond` and `post` onto the
- * Landing, and every one of them opens the identical dialog there; this
- * table is the DIALOG, not the counter, so the move costs it nothing. What
- * it cannot do — and never could — is prove the station is walkable, which
- * is what the per-map reach specs are for.
+ * Deliberately NOT keyed by map. Doc 32 §3 moved `megashop`, `dojo`, `yard`
+ * and `rps` onto the Guild Grounds and `pond` and `post` onto the Landing,
+ * and every one of them opens the identical dialog there; `team` went north
+ * with them and came back to the square with the owner's 2026-09-15 playtest
+ * without this table noticing either trip. It is the DIALOG, not the counter,
+ * so a move costs it nothing. What it cannot do — and never could — is prove
+ * the station is walkable, which is what the per-map reach specs are for.
  */
 const HUB_STATION_DIALOGS: Record<
     | 'bank' | 'board' | 'coin' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
@@ -679,7 +680,7 @@ export class TestApiService {
              * exact components the owning scene's `openStation` opens, so e2e
              * can exercise shop/storage/team/board flows DOM-only. Works from
              * any scene — it is the dialog, not the counter (doc 32 §3 moved
-             * five of these onto the Guild Grounds).
+             * four of these onto the Guild Grounds).
              */
             openHubStation: (station: keyof typeof HUB_STATION_DIALOGS) => {
                 const entry = HUB_STATION_DIALOGS[station];

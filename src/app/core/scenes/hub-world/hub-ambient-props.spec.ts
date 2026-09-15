@@ -95,11 +95,13 @@ describe('hub ambient props (doc 30 §3.2, A6)', () => {
 
     it('never stands close enough to a station to cover it', () => {
         const stations = stationPoints();
-        // Eleven since doc 32 §3 moved eight stations onto the Guild Grounds
-        // (H2), three onto the Landing (H3) and the wares counter onto the
-        // plot (H4). H4 also re-homed the beds those moves left beside
-        // nothing — which is what the distance rule below judges.
-        expect(stations).toHaveLength(11);
+        // Twelve: eleven after doc 32 §3 moved eight stations onto the Guild
+        // Grounds (H2), three onto the Landing (H3) and the wares counter onto
+        // the plot (H4), plus Chansey's register, which the owner's 2026-09-15
+        // playtest sent back to the gate end of the square. H4 re-homed the
+        // beds those moves left beside nothing and that correction brought two
+        // of them back — which is what the distance rule below judges.
+        expect(stations).toHaveLength(12);
         expect(stations.map(s => s.key)).toContain('gate');
         // An exemption that names a station which no longer exists is an
         // exemption that silently stopped applying to anything.

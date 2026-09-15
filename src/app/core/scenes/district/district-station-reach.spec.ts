@@ -60,7 +60,10 @@ const STATIONS = (FIXTURE.stations ?? []).map((station, index) => ({ ...station,
 describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
     it('the map ships the station list the scene anchors to', () => {
         // PMDO's own 13 interactables/markers, plus the eight anchors H2 added
-        // for the stations doc 32 §3 moved north.
+        // for the stations doc 32 §3 moved north. The count does not move when
+        // a station does: the owner's 2026-09-15 playtest sent Chansey's
+        // register back to the square and left her anchor here carrying the
+        // tree-hut DOOR (`guildhall`), which is PMDO's own marker anyway.
         expect(STATIONS).toHaveLength(21);
         expect(new Set(STATIONS.map(s => s.name))).toContain('mission_board');
         // Every row the scene mounts names a point that is actually there —

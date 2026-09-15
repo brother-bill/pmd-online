@@ -1,0 +1,796 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.10.2",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "width": 16,
+ "height": 13,
+ "tilewidth": 24,
+ "tileheight": 24,
+ "infinite": false,
+ "nextlayerid": 7,
+ "nextobjectid": 60,
+ "tilesets": [],
+ "properties": [
+  {
+   "name": "source",
+   "type": "string",
+   "value": "PMDODump guild_hut.rsground / InsideHut"
+  },
+  {
+   "name": "music",
+   "type": "string",
+   "value": "Guildmaster.ogg"
+  },
+  {
+   "name": "animLayers",
+   "type": "string",
+   "value": "[]"
+  }
+ ],
+ "layers": [
+  {
+   "type": "imagelayer",
+   "name": "Below Player",
+   "image": "feature/district/hut.png",
+   "x": 0,
+   "y": 0,
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "obstacles",
+   "objects": [
+    {
+     "id": 1,
+     "name": "",
+     "x": 0,
+     "y": 0,
+     "width": 384,
+     "height": 120,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "",
+     "x": 0,
+     "y": 120,
+     "width": 144,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "",
+     "x": 240,
+     "y": 120,
+     "width": 144,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "",
+     "x": 0,
+     "y": 128,
+     "width": 120,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 5,
+     "name": "",
+     "x": 264,
+     "y": 128,
+     "width": 120,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 6,
+     "name": "",
+     "x": 0,
+     "y": 136,
+     "width": 104,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 7,
+     "name": "",
+     "x": 280,
+     "y": 136,
+     "width": 104,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 8,
+     "name": "",
+     "x": 0,
+     "y": 144,
+     "width": 96,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 9,
+     "name": "",
+     "x": 288,
+     "y": 144,
+     "width": 96,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 10,
+     "name": "",
+     "x": 0,
+     "y": 160,
+     "width": 88,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 11,
+     "name": "",
+     "x": 296,
+     "y": 160,
+     "width": 88,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 12,
+     "name": "",
+     "x": 0,
+     "y": 176,
+     "width": 80,
+     "height": 136,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 13,
+     "name": "",
+     "x": 304,
+     "y": 176,
+     "width": 80,
+     "height": 136,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 14,
+     "name": "",
+     "x": 96,
+     "y": 184,
+     "width": 48,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 15,
+     "name": "",
+     "x": 80,
+     "y": 232,
+     "width": 8,
+     "height": 80,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 16,
+     "name": "",
+     "x": 296,
+     "y": 232,
+     "width": 8,
+     "height": 80,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 17,
+     "name": "",
+     "x": 88,
+     "y": 248,
+     "width": 8,
+     "height": 64,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 18,
+     "name": "",
+     "x": 288,
+     "y": 248,
+     "width": 8,
+     "height": 64,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 19,
+     "name": "",
+     "x": 96,
+     "y": 264,
+     "width": 8,
+     "height": 48,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 20,
+     "name": "",
+     "x": 280,
+     "y": 264,
+     "width": 8,
+     "height": 48,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 21,
+     "name": "",
+     "x": 104,
+     "y": 272,
+     "width": 16,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 22,
+     "name": "",
+     "x": 264,
+     "y": 272,
+     "width": 16,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 23,
+     "name": "",
+     "x": 120,
+     "y": 280,
+     "width": 16,
+     "height": 32,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 24,
+     "name": "",
+     "x": 248,
+     "y": 280,
+     "width": 16,
+     "height": 32,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 25,
+     "name": "",
+     "x": 136,
+     "y": 288,
+     "width": 32,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 26,
+     "name": "",
+     "x": 216,
+     "y": 288,
+     "width": 32,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 27,
+     "name": "",
+     "x": 168,
+     "y": 304,
+     "width": 48,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 28,
+     "name": "South_Exit",
+     "x": 0,
+     "y": 300,
+     "width": 384,
+     "height": 4,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 29,
+     "name": "Card_Portal",
+     "x": 176,
+     "y": 120,
+     "width": 32,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 30,
+     "name": "Flower_Left_1",
+     "x": 128,
+     "y": 272,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 31,
+     "name": "Flower_Left_3",
+     "x": 88,
+     "y": 240,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 32,
+     "name": "Flower_Right_1",
+     "x": 240,
+     "y": 272,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 33,
+     "name": "Flower_Right_3",
+     "x": 280,
+     "y": 240,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 34,
+     "name": "Flower_Right_2",
+     "x": 264,
+     "y": 256,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 35,
+     "name": "Flower_Left_2",
+     "x": 104,
+     "y": 256,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 36,
+     "name": "Storage",
+     "x": 280,
+     "y": 192,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 37,
+     "name": "Assembly_1",
+     "x": 264,
+     "y": 128,
+     "width": 24,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 38,
+     "name": "Assembly_2",
+     "x": 288,
+     "y": 136,
+     "width": 8,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 39,
+     "name": "Assembly_3",
+     "x": 280,
+     "y": 136,
+     "width": 8,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 40,
+     "name": "Journal",
+     "x": 128,
+     "y": 192,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 41,
+     "name": "Novel",
+     "x": 104,
+     "y": 183,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Exits",
+   "objects": [
+    {
+     "id": 1,
+     "name": "south_exit",
+     "x": 0,
+     "y": 300,
+     "width": 384,
+     "height": 4,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "card_portal",
+     "x": 176,
+     "y": 120,
+     "width": 32,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Stations",
+   "objects": [
+    {
+     "id": 1,
+     "name": "storage",
+     "x": 292.0,
+     "y": 204.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "assembly_1",
+     "x": 276.0,
+     "y": 132.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "assembly_2",
+     "x": 292.0,
+     "y": 148.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "assembly_3",
+     "x": 284.0,
+     "y": 140.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 5,
+     "name": "journal",
+     "x": 136.0,
+     "y": 200.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 6,
+     "name": "novel",
+     "x": 112.0,
+     "y": 191.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 7,
+     "name": "entrance_south",
+     "x": 192,
+     "y": 292,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "entrance_portal",
+     "x": 192,
+     "y": 160,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "book_site",
+     "x": 112,
+     "y": 175,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "NPCs",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Noctowl",
+     "x": 192,
+     "y": 300,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "noctowl"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Family_Sister",
+     "x": 176,
+     "y": 208,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "chikorita"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "Family_Mother",
+     "x": 200,
+     "y": 208,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "swellow"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "Family_Father",
+     "x": 224,
+     "y": 200,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "azumarill"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "Family_Brother",
+     "x": 152,
+     "y": 200,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "wooper"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "Family_Pet",
+     "x": 248,
+     "y": 192,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "haxorus"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "Family_Grandma",
+     "x": 224,
+     "y": 232,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "carbink"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Decorations",
+   "objects": [],
+   "visible": true,
+   "opacity": 1
+  }
+ ]
+}

@@ -28,6 +28,7 @@
         "emit:icon-manifest": "node --experimental-strip-types scripts/emit-sheet-manifest.ts icon",
         "sync:sprite-coverage": "node --experimental-strip-types scripts/sync-sprite-coverage.ts",
         "audit:items": "node --experimental-strip-types scripts/audit-item-assets.ts",
+        "audit:placeholders": "node --experimental-strip-types scripts/audit-placeholder-art.ts",
         "audit:move-vfx": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-move-vfx.ts",
         "generate:recruit-data": "node --experimental-strip-types scripts/generate-recruit-data.ts",
         "generate:iq-data": "node --experimental-strip-types scripts/generate-iq-data.ts",

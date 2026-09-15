@@ -67,7 +67,8 @@ import {
 import type { InteriorSet } from './interior-set';
 import { buildYardSet, yardWalkerDepth } from './yard-set';
 import type { YardSet } from './yard-set';
-import { SHADOW_SHEET, type ShadowArt } from './placed-props';
+import type { ShadowArt } from './placed-props';
+import { SHADOW_SHEET } from '../../../shared/lib/home/furniture-draw';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { GardenService, isFlowerPlacement } from '../../services/home/garden.service';

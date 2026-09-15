@@ -506,7 +506,7 @@ export abstract class DistrictScene extends BaseScene {
 
         const label = this.addDistrictText(
             point.x,
-            point.y - 30,
+            point.y - 30 + (station.labelOffsetY ?? 0),
             this.stationLabel(station),
             12,
             { color: this.stationLabelColor(station, forgotten) },

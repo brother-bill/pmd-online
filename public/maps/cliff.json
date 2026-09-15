@@ -1,0 +1,1544 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.10.2",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "width": 33,
+ "height": 22,
+ "tilewidth": 24,
+ "tileheight": 24,
+ "infinite": false,
+ "nextlayerid": 7,
+ "nextobjectid": 116,
+ "tilesets": [],
+ "properties": [
+  {
+   "name": "source",
+   "type": "string",
+   "value": "PMDODump cliff_camp.rsground / CliffCamp"
+  },
+  {
+   "name": "music",
+   "type": "string",
+   "value": "Cliff Camp.ogg"
+  },
+  {
+   "name": "animLayers",
+   "type": "string",
+   "value": "[]"
+  }
+ ],
+ "layers": [
+  {
+   "type": "imagelayer",
+   "name": "Below Player",
+   "image": "feature/district/cliff.png",
+   "x": 0,
+   "y": 0,
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "obstacles",
+   "objects": [
+    {
+     "id": 1,
+     "name": "",
+     "x": 0,
+     "y": 0,
+     "width": 792,
+     "height": 136,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "",
+     "x": 0,
+     "y": 136,
+     "width": 264,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "",
+     "x": 336,
+     "y": 136,
+     "width": 456,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "",
+     "x": 344,
+     "y": 152,
+     "width": 448,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 5,
+     "name": "",
+     "x": 344,
+     "y": 160,
+     "width": 232,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 6,
+     "name": "",
+     "x": 648,
+     "y": 160,
+     "width": 144,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 7,
+     "name": "",
+     "x": 352,
+     "y": 168,
+     "width": 224,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 8,
+     "name": "",
+     "x": 0,
+     "y": 176,
+     "width": 144,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 9,
+     "name": "",
+     "x": 664,
+     "y": 184,
+     "width": 128,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 10,
+     "name": "",
+     "x": 448,
+     "y": 192,
+     "width": 48,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 11,
+     "name": "",
+     "x": 0,
+     "y": 200,
+     "width": 56,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 12,
+     "name": "",
+     "x": 432,
+     "y": 200,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 13,
+     "name": "",
+     "x": 496,
+     "y": 200,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 14,
+     "name": "",
+     "x": 0,
+     "y": 208,
+     "width": 48,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 15,
+     "name": "",
+     "x": 16,
+     "y": 216,
+     "width": 16,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 16,
+     "name": "",
+     "x": 440,
+     "y": 216,
+     "width": 8,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 17,
+     "name": "",
+     "x": 200,
+     "y": 320,
+     "width": 48,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 18,
+     "name": "",
+     "x": 184,
+     "y": 328,
+     "width": 16,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 19,
+     "name": "",
+     "x": 248,
+     "y": 328,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 20,
+     "name": "",
+     "x": 192,
+     "y": 336,
+     "width": 8,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 21,
+     "name": "",
+     "x": 248,
+     "y": 344,
+     "width": 8,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 22,
+     "name": "",
+     "x": 0,
+     "y": 352,
+     "width": 32,
+     "height": 64,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 23,
+     "name": "",
+     "x": 32,
+     "y": 360,
+     "width": 8,
+     "height": 56,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 24,
+     "name": "",
+     "x": 40,
+     "y": 368,
+     "width": 8,
+     "height": 48,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 25,
+     "name": "",
+     "x": 48,
+     "y": 376,
+     "width": 8,
+     "height": 48,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 26,
+     "name": "",
+     "x": 72,
+     "y": 376,
+     "width": 32,
+     "height": 64,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 27,
+     "name": "",
+     "x": 64,
+     "y": 384,
+     "width": 8,
+     "height": 56,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 28,
+     "name": "",
+     "x": 104,
+     "y": 384,
+     "width": 8,
+     "height": 56,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 29,
+     "name": "",
+     "x": 56,
+     "y": 392,
+     "width": 8,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 30,
+     "name": "",
+     "x": 112,
+     "y": 392,
+     "width": 8,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 31,
+     "name": "",
+     "x": 120,
+     "y": 400,
+     "width": 8,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 32,
+     "name": "",
+     "x": 200,
+     "y": 400,
+     "width": 72,
+     "height": 128,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 33,
+     "name": "",
+     "x": 392,
+     "y": 400,
+     "width": 24,
+     "height": 128,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 34,
+     "name": "",
+     "x": 440,
+     "y": 400,
+     "width": 104,
+     "height": 128,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 35,
+     "name": "",
+     "x": 312,
+     "y": 408,
+     "width": 80,
+     "height": 120,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 36,
+     "name": "",
+     "x": 8,
+     "y": 416,
+     "width": 16,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 37,
+     "name": "",
+     "x": 152,
+     "y": 424,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 38,
+     "name": "",
+     "x": 272,
+     "y": 424,
+     "width": 40,
+     "height": 104,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 39,
+     "name": "",
+     "x": 416,
+     "y": 424,
+     "width": 24,
+     "height": 104,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 40,
+     "name": "",
+     "x": 544,
+     "y": 424,
+     "width": 16,
+     "height": 104,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 41,
+     "name": "",
+     "x": 584,
+     "y": 424,
+     "width": 24,
+     "height": 104,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 42,
+     "name": "",
+     "x": 80,
+     "y": 440,
+     "width": 16,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 43,
+     "name": "",
+     "x": 160,
+     "y": 448,
+     "width": 40,
+     "height": 80,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 44,
+     "name": "",
+     "x": 560,
+     "y": 448,
+     "width": 24,
+     "height": 80,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 45,
+     "name": "",
+     "x": 608,
+     "y": 448,
+     "width": 40,
+     "height": 80,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 46,
+     "name": "",
+     "x": 0,
+     "y": 472,
+     "width": 160,
+     "height": 56,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 47,
+     "name": "",
+     "x": 648,
+     "y": 472,
+     "width": 144,
+     "height": 56,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 48,
+     "name": "East_Exit",
+     "x": 788,
+     "y": 0,
+     "width": 4,
+     "height": 528,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 49,
+     "name": "West_Exit",
+     "x": 0,
+     "y": 0,
+     "width": 4,
+     "height": 528,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 50,
+     "name": "Assembly",
+     "x": 696,
+     "y": 216,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 51,
+     "name": "Storage",
+     "x": 728,
+     "y": 216,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 52,
+     "name": "Small_Stump_0",
+     "x": 632,
+     "y": 184,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 53,
+     "name": "Small_Stump_1",
+     "x": 112,
+     "y": 200,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 54,
+     "name": "Small_Stump_2",
+     "x": 672,
+     "y": 200,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 55,
+     "name": "Small_Stump_3",
+     "x": 88,
+     "y": 208,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 56,
+     "name": "Small_Stump_4",
+     "x": 744,
+     "y": 384,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 57,
+     "name": "Small_Stump_5",
+     "x": 640,
+     "y": 400,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 58,
+     "name": "Stump_0",
+     "x": 760,
+     "y": 208,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 59,
+     "name": "Stump_1",
+     "x": 520,
+     "y": 344,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 60,
+     "name": "Stump_2",
+     "x": 288,
+     "y": 376,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 61,
+     "name": "Stump_3",
+     "x": 704,
+     "y": 424,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 62,
+     "name": "Tent_0",
+     "x": 200,
+     "y": 320,
+     "width": 48,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 63,
+     "name": "Tent_1",
+     "x": 448,
+     "y": 192,
+     "width": 48,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Exits",
+   "objects": [
+    {
+     "id": 1,
+     "name": "east_exit",
+     "x": 788,
+     "y": 0,
+     "width": 4,
+     "height": 528,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "west_exit",
+     "x": 0,
+     "y": 0,
+     "width": 4,
+     "height": 528,
+     "rotation": 0,
+     "visible": true
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Stations",
+   "objects": [
+    {
+     "id": 1,
+     "name": "assembly",
+     "x": 708.0,
+     "y": 228.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "storage",
+     "x": 740.0,
+     "y": 228.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "small_stump_0",
+     "x": 644.0,
+     "y": 196.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "small_stump_1",
+     "x": 124.0,
+     "y": 212.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 5,
+     "name": "small_stump_2",
+     "x": 684.0,
+     "y": 212.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 6,
+     "name": "small_stump_3",
+     "x": 100.0,
+     "y": 220.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 7,
+     "name": "small_stump_4",
+     "x": 756.0,
+     "y": 396.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 8,
+     "name": "small_stump_5",
+     "x": 652.0,
+     "y": 412.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 9,
+     "name": "stump_0",
+     "x": 776.0,
+     "y": 224.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 10,
+     "name": "stump_1",
+     "x": 536.0,
+     "y": 360.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 11,
+     "name": "stump_2",
+     "x": 304.0,
+     "y": 392.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 12,
+     "name": "stump_3",
+     "x": 720.0,
+     "y": 440.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 13,
+     "name": "tent_0",
+     "x": 224.0,
+     "y": 340.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 14,
+     "name": "tent_1",
+     "x": 472.0,
+     "y": 212.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 15,
+     "name": "entrance_west",
+     "x": 12,
+     "y": 276,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 6
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "entrance_center",
+     "x": 396,
+     "y": 276,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 6
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "entrance_east",
+     "x": 780,
+     "y": 276,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 2
+      }
+     ]
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "NPCs",
+   "objects": [
+    {
+     "id": 1,
+     "name": "NPC_Monk",
+     "x": 280,
+     "y": 152,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "meditite"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Rival_1",
+     "x": 304,
+     "y": 360,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "seviper"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 7
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "NPC_Storehouse",
+     "x": 512,
+     "y": 232,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "swalot"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 7
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "NPC_Undergrowth_1",
+     "x": 376,
+     "y": 192,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "bellsprout"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 7
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "NPC_Sightseer",
+     "x": 160,
+     "y": 360,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "pidgeotto"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "NPC_Undergrowth_2",
+     "x": 400,
+     "y": 216,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "shroomish"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "NPC_DexRater",
+     "x": 656,
+     "y": 224,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "audino"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "NPC_Carry",
+     "x": 528,
+     "y": 216,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "machop"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "NPC_Deliver",
+     "x": 552,
+     "y": 216,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "ponyta"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "NPC_Conjurer",
+     "x": 608,
+     "y": 376,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "quilava"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 7
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "NPC_Seer",
+     "x": 640,
+     "y": 376,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "braixen"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "NPC_Broke",
+     "x": 592,
+     "y": 328,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "mightyena"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 5
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "NPC_Catch_2",
+     "x": 448,
+     "y": 384,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "zigzagoon"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "NPC_Catch_1",
+     "x": 392,
+     "y": 328,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "rattata"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 7
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "Rival_2",
+     "x": 152,
+     "y": 240,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "zangoose"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "NPC_Unlucky",
+     "x": 104,
+     "y": 352,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "meowth"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "NPC_Kidnap",
+     "x": 128,
+     "y": 472,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "drifloon"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "Speedster_1",
+     "x": 248,
+     "y": 240,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "doduo"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "Speedster_2",
+     "x": 224,
+     "y": 240,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "pachirisu"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 6
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "NPC_Solo",
+     "x": 744,
+     "y": 368,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "prinplup"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 6
+      }
+     ]
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Decorations",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Flowers_Town_2",
+     "x": 56,
+     "y": 216,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "Flowers_Town_2",
+     "x": 600,
+     "y": 192,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "Flowers_Town_2",
+     "x": 32,
+     "y": 448,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "Flowers_Town_2",
+     "x": 160,
+     "y": 400,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 5,
+     "name": "Flowers_Town_2",
+     "x": 472,
+     "y": 368,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 6,
+     "name": "Flowers_Town_2",
+     "x": 552,
+     "y": 400,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 7,
+     "name": "Flowers_Town_2",
+     "x": 712,
+     "y": 392,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 8,
+     "name": "Flowers_Town_2",
+     "x": 744,
+     "y": 448,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 9,
+     "name": "Flowers_Town_1",
+     "x": 144,
+     "y": 184,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 10,
+     "name": "Flowers_Town_1",
+     "x": 184,
+     "y": 176,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 11,
+     "name": "Flowers_Town_1",
+     "x": 120,
+     "y": 440,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 12,
+     "name": "Flowers_Town_1",
+     "x": 320,
+     "y": 384,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 13,
+     "name": "Flowers_Town_1",
+     "x": 656,
+     "y": 440,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  }
+ ]
+}

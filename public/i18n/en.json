@@ -1245,6 +1245,7 @@
                 "storage": "Kangaskhan Storage",
                 "bank": "Persian Bank",
                 "party": "Play Together",
+                "team": "Team Register",
                 "guild": "Lampkeepers' Guild"
             }
         },
@@ -3130,6 +3131,9 @@
                 "put-back": "Put them back",
                 "steal": "Run for it!"
             },
+            "noArt": {
+                "marker": "no art yet"
+            },
             "sell": {
                 "title": "Kecleon's counter",
                 "offer": "Kecleon turns the {{item}} over twice. “I'll give you {{price}} Poké for it.”",
@@ -3153,7 +3157,8 @@
         "district": {
             "north": {
                 "station": {
-                    "team": "Team Register",
+                    "guildhall": "The Guild",
+                    "guildhall-sub": "Read the Team Log",
                     "megashop": "Mega Stones",
                     "quiz": "Quiz Tent",
                     "dojo": "Marowak Dojo"
@@ -3165,7 +3170,7 @@
                 },
                 "sign": {
                     "title": "↑ Guild Grounds",
-                    "body": "Dojo · Yard · Register",
+                    "body": "Dojo · Yard · Guild",
                     "locked": "The dojo doors are still shut."
                 }
             },

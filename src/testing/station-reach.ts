@@ -67,6 +67,20 @@ export interface Approach {
 export interface MapReach {
     /** How the walk-up prompt sees a point on this map. */
     approach(point: MapPoint): Approach;
+    /**
+     * Can the walker's body stand at this SPRITE position, having walked
+     * there from the spawn?
+     *
+     * `approach` answers "can this station be reached at all", which is the
+     * question that caught Whiscash Pond. This answers the one the square's
+     * two-Kecleon stall asks (doc 32 §3, owner playtest 2026-09-15): the
+     * brothers are 24px apart behind one counter, and which one the walk-up
+     * prompt offers depends on which side of the alcove in front of them the
+     * player is standing. Naming the alcove's two walls — the last standable
+     * px each way — is how that split is asserted against the real collider
+     * geometry instead of against a tolerance.
+     */
+    standable(point: MapPoint): boolean;
 }
 
 /**
@@ -113,9 +127,16 @@ export function mapReach(fixture: ObstacleFixture, spawn: MapPoint): MapReach {
         }
     }
 
+    /** Sprite position → flood-fill cell, or -1 when it is off the grid. */
+    const cellAt = (point: MapPoint): number => {
+        const gx = Math.floor(point.x / STEP);
+        const gy = Math.floor((point.y + BODY_DY) / STEP);
+        if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return -1;
+        return gy * cols + gx;
+    };
+
     const open = new Uint8Array(cols * rows);
-    const startCell =
-        Math.floor((spawn.y + BODY_DY) / STEP) * cols + Math.floor(spawn.x / STEP);
+    const startCell = cellAt(spawn);
     if (!walkable[startCell]) {
         throw new Error(
             `spawn point (${spawn.x},${spawn.y}) is inside a collider on ${fixture.source ?? 'this map'}`,
@@ -144,6 +165,11 @@ export function mapReach(fixture: ObstacleFixture, spawn: MapPoint): MapReach {
     }
 
     return {
+        standable(point: MapPoint): boolean {
+            const cell = cellAt(point);
+            return cell >= 0 && !!open[cell];
+        },
+
         approach(point: MapPoint): Approach {
             const octants = new Set<string>();
             let closest = Infinity;

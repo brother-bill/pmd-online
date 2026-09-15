@@ -360,6 +360,7 @@
                 "storage": "Almacén de Kangaskhan",
                 "bank": "Banco de Persian",
                 "party": "Jugar juntos",
+                "team": "Registro del equipo",
                 "guild": "Gremio de los Fareros"
             }
         },
@@ -2245,6 +2246,9 @@
                 "put-back": "Devolverlo",
                 "steal": "¡Salir corriendo!"
             },
+            "noArt": {
+                "marker": "sin dibujo aún"
+            },
             "sell": {
                 "title": "El mostrador de Kecleon",
                 "offer": "Kecleon da dos vueltas al {{item}}. «Te doy {{price}} Poké por él.»",
@@ -2268,7 +2272,8 @@
         "district": {
             "north": {
                 "station": {
-                    "team": "Registro del equipo",
+                    "guildhall": "El Gremio",
+                    "guildhall-sub": "Lee el diario del equipo",
                     "megashop": "Megapiedras",
                     "quiz": "Carpa del test",
                     "dojo": "Dojo de Marowak"
@@ -2280,7 +2285,7 @@
                 },
                 "sign": {
                     "title": "↑ Recinto del Gremio",
-                    "body": "Dojo · Patio · Registro",
+                    "body": "Dojo · Patio · Gremio",
                     "locked": "Las puertas del dojo siguen cerradas."
                 }
             },
