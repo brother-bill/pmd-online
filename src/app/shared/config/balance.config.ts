@@ -1094,6 +1094,18 @@ export const BALANCE = {
      * without re-cutting a map file.
      */
     districtAnimLayerFps: 6,
+    /**
+     * Steps a second for water DERIVED from a painting (W6) — the square's
+     * river, which has no strip to read a `frameLength` off.
+     *
+     * One step is one painting pixel downstream (`PaintedWaterSpec.scroll`),
+     * so this is also the flow in px/second: at the square's fixed ×4 zoom,
+     * eight of them read as a gentle current rather than a millrace. Kept
+     * apart from `districtAnimLayerFps` because the two count different
+     * things — that one is frames of an authored sheet, this one is pixels —
+     * and averaging them would make one of the two lie.
+     */
+    districtWaterScrollFps: 8,
 } as const;
 
 /**
