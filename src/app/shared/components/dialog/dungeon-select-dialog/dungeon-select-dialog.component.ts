@@ -13,7 +13,12 @@ import {
     enemyLevelForFloor,
     rankBand,
 } from '../../../config/dungeon-registry';
-import { PIT_BOSS_INTERVAL, PIT_ID, PIT_NAME } from '../../../config/pit-config';
+import {
+    PIT_BOSS_INTERVAL,
+    PIT_ENTRY_LEVEL,
+    PIT_ID,
+    PIT_NAME,
+} from '../../../config/pit-config';
 import {
     RAID_FLOORS,
     RAID_ID,
@@ -28,6 +33,9 @@ import { PartySessionService } from '../../../../core/services/party/party-sessi
 import type { Mission } from '@singularity/pmd-contracts';
 
 interface DungeonRow {
+    kind: 'dungeon';
+    /** `def.id`; the list tracks every row by this, specials included. */
+    id: string;
     def: DungeonDef;
     unlocked: boolean;
     cleared: boolean;
@@ -42,6 +50,40 @@ interface DungeonRow {
     /** The boss's level, above the whole floor ramp. */
     bossLv: number;
 }
+
+/**
+ * The pit and the weekly raid, as ROWS of the dungeon list (job 607).
+ *
+ * They used to be banners PINNED above it. Two pinned banners cost the
+ * windowed list a row each, and the list was already short: on a landscape
+ * phone (844×390) the gate showed three dungeons closed and ONE with both
+ * banners open (probe, 2026-09-15). Folding them in is an
+ * information-architecture answer rather than a pixel one — they are two
+ * more things you can choose, so they are two more rows of the one list
+ * that chooses things, and the window's arithmetic gets its rows back.
+ *
+ * Everything the row needs is resolved here rather than in the template:
+ * the two kinds then render through ONE `@else` branch, so a special row is
+ * pixel-identical to a dungeon row (which is what `pageSize="auto"`
+ * measures) and cannot drift from it.
+ */
+interface SpecialRow {
+    kind: 'pit' | 'raid';
+    /** `PIT_ID` / `RAID_ID` — the sentinel the hub routes on, and the track key. */
+    id: string;
+    /** `.index` column: ∞ / ✨, where a dungeon states its number. */
+    glyph: string;
+    label: string;
+    blurb: string;
+    band: string;
+    /** '' for the pit, which is endless and has no ramp to state. */
+    level: string;
+    /** The header caption's half of this row ("Pit open"). */
+    status: string;
+}
+
+/** Every row of the gate's cursor list, in list order. */
+type GateRow = SpecialRow | DungeonRow;
 
 /**
  * Dungeon-select list (doc 02 DoD + doc 08 §1): unlocked dungeons with
@@ -72,40 +114,17 @@ interface DungeonRow {
             [class.confirming]="confirming()"
             [scroll]="confirming() ? 'body' : 'none'">
             @if (!confirming()) {
-            <h2 class="title">Dungeon Gate</h2>
-            @if (pitUnlocked()) {
-            <button type="button" class="dungeon-row pit-row" (click)="enterPit()">
-                <span class="index">∞</span>
-                <span class="name">
-                    <span class="label">{{ pitName }}</span>
-                    <small class="boss">Endless · everyone starts at Lv 5 · shiny trials every
-                        {{ pitBossInterval }}F</small>
-                </span>
-                <span class="meta"
-                    ><span class="meta-row"><span class="band">Special</span></span
-                ></span>
-            </button>
-            }
-            @if (raidUnlocked()) {
-            <button type="button" class="dungeon-row raid-row" (click)="enterRaid()">
-                <span class="index">✨</span>
-                <span class="name">
-                    <span class="label">{{ raidName() }}</span>
-                    <small class="boss">
-                        Weekly raid · {{ raidFloors }}F · shiny legendary
-                        @if (raidClaimed()) { · already claimed this week } @else { · unclaimed }
-                    </small>
-                </span>
-                <span class="meta">
-                    <span class="meta-row"
-                        ><span class="band">{{ raidClaimed() ? 'Help out' : 'Raid' }}</span></span
-                    >
-                    <span class="level">{{
-                        levelRangeLabel(raidLevels.min, raidLevels.max, raidLevels.boss)
-                    }}</span>
-                </span>
-            </button>
-            }
+            <!-- The heading and the pinned-content caption share ONE line
+                 box. The caption is what is left of the old pinned banners
+                 (job 607): it says the pit and the raid are open, it is not
+                 a control — their rows are, at the top of the list — and it
+                 must not cost the list the row it just gave back. -->
+            <div class="gate-head">
+                <h2 class="title">Dungeon Gate</h2>
+                @if (specialStatus()) {
+                <p class="gate-status">{{ specialStatus() }}</p>
+                }
+            </div>
             <!-- A list of BUTTONS with the set position on the <li>: an
                  explicit role="option" would both override the implicit
                  button role (e2e/tests/dungeon-run.spec.ts finds rows by
@@ -116,8 +135,9 @@ interface DungeonRow {
                 pageSize="auto"
                 #list="appPmdCursorList"
                 [ariaLabel]="listLabel()">
-                @for (slot of list.window(); track slot.item.def.id) { @let row = slot.item;
+                @for (slot of list.window(); track slot.item.id) { @let row = slot.item;
                 <li [appPmdCursorRow]="slot">
+                    @if (row.kind === 'dungeon') {
                     <button
                         type="button"
                         class="dungeon-row"
@@ -164,6 +184,37 @@ interface DungeonRow {
                             }
                         </span>
                     </button>
+                    } @else {
+                    <!-- Same markup skeleton as a dungeon row, on purpose: it
+                         is what keeps the rows pixel-uniform, which is what
+                         pageSize="auto" measures. What tells a special row
+                         apart is its own frame (.special-row), its glyph, and
+                         WORDS — its name and its band both say what it is, so
+                         nothing here is carried by colour alone (1.4.1). -->
+                    <button
+                        type="button"
+                        class="dungeon-row special-row"
+                        [class.pit-row]="row.kind === 'pit'"
+                        [class.raid-row]="row.kind === 'raid'"
+                        [attr.aria-current]="slot.active ? 'true' : null"
+                        [attr.tabindex]="slot.active ? 0 : -1"
+                        (focus)="list.pointTo(slot.index)"
+                        (click)="choose(row)">
+                        <span class="index">{{ row.glyph }}</span>
+                        <span class="name">
+                            <span class="label">{{ row.label }}</span>
+                            <small class="boss">{{ row.blurb }}</small>
+                        </span>
+                        <span class="meta">
+                            <span class="meta-row"
+                                ><span class="band">{{ row.band }}</span></span
+                            >
+                            @if (row.level) {
+                            <span class="level">{{ row.level }}</span>
+                            }
+                        </span>
+                    </button>
+                    }
                 </li>
                 }
             </ul>
@@ -244,10 +295,34 @@ interface DungeonRow {
                 height: auto;
             }
 
+            /* Heading and caption on one line, so the caption is free: a
+               second line here is a row off a list that is short exactly
+               where this matters (a landscape phone). */
+            .gate-head {
+                display: flex;
+                align-items: baseline;
+                justify-content: center;
+                gap: 10px;
+            }
+
             .title {
                 margin: 0 0 8px;
                 font-size: calc(18px * var(--ui-font-scale, 1));
                 text-align: center;
+            }
+
+            /* Screen space: state the box (ui-scale.config.ts's
+               UI_FONT_LINE_HEIGHT note), and 1 rather than 0.625 because the
+               caption carries a '·' separator the game font does not have. */
+            .gate-status {
+                margin: 0 0 8px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                color: var(--pmd-gold-bright);
+                opacity: 0.85;
             }
 
             .dungeon-list {
@@ -302,17 +377,27 @@ interface DungeonRow {
                  meta column  meta-row min 12 + level 11 x 1  = 23
                  row          23 + 14 padding + 2 border      = 39 <= 40
 
-               The pinned pit/raid banners take the same height. They used to
-               wrap their blurb to two and three lines, which cost the list
-               the better part of two rows before it had rendered anything;
-               a banner is one choice, so it is one row tall and its blurb
-               ellipses. */
-            .dungeon-list .dungeon-row,
-            .pit-row,
-            .raid-row {
+               The pit and raid rows take the same height — they are rows of
+               this list now (job 607), not banners pinned above it, and a
+               taller special row would desynchronise the measured window
+               from the rows it measures. Their blurb ellipses like every
+               other line here rather than wrapping. */
+            .dungeon-list .dungeon-row {
                 box-sizing: border-box;
                 min-height: calc(40px * var(--ui-font-scale, 1));
             }
+
+            /* Distinguishable from a dungeon without relying on colour: a
+               gold rule down its leading edge and a raised ground, on top of
+               the glyph and the two words (its name and its band) that say
+               what it is. No padding of its own — the row's own 7px/12px is
+               what clears the inset focus ring (#64). */
+            .special-row {
+                background: rgba(255, 213, 79, 0.12);
+                border-color: var(--pmd-gold, rgba(255, 213, 79, 0.6));
+                border-left-width: 3px;
+            }
+
 
             /* Every row line ellipses rather than wrapping: a wrapped line is
                a taller row, and one taller row desynchronises the measured
@@ -328,6 +413,12 @@ interface DungeonRow {
 
             .dungeon-row:hover:not([aria-disabled='true']) {
                 background: rgba(255, 255, 255, 0.2);
+            }
+
+            /* After the rule above and at least as specific, or the generic
+               row hover would repaint a special row as an ordinary one. */
+            .dungeon-list .special-row:hover {
+                background: rgba(255, 213, 79, 0.24);
             }
 
             /* aria-disabled, not [disabled]: a locked row stays focusable so
@@ -430,6 +521,57 @@ interface DungeonRow {
                 color: #a5d6a7;
             }
 
+            /* The short-viewport row (job 607).
+
+               Folding the pit and the raid into the list gives the window
+               back the two rows they cost it — but on a landscape phone the
+               window is only three rows wide to begin with, so the specials
+               would simply take both of them. Measured on the built app at
+               844×390: the frame's 92dvh is 276 layout px, of which the
+               heading takes 21 and the rail's 44px target row takes 48,
+               leaving the list 168 — three 44px strides.
+
+               So below this height the row states the SAME facts on one
+               line instead of two stacked ones: nothing is dropped (the
+               boss line, the markers, the band word a locked row carries
+               for 1.4.1, and the level range are all still there, ellipsed
+               rather than wrapped), the stride falls to 31, and the window
+               becomes five rows — two specials and three gates.
+
+               500px, not 390: a large phone in landscape is ~430 and a
+               short desktop window has the identical squeeze, and there is
+               no second breakpoint under this one to escalate to. */
+            @media (max-height: 500px) {
+                .dungeon-list .dungeon-row {
+                    /* 13 (the tallest line box) + 12 padding + 2 border.
+                       6px, not 7: still clear of the inset focus ring,
+                       which is painted 5px in from the border edge (#64). */
+                    min-height: calc(27px * var(--ui-font-scale, 1));
+                    padding: 6px 12px;
+                }
+
+                /* Both columns lay their two lines side by side rather than
+                   stacking them. The min-width is what lets the ellipsis
+                   engage: a flex item's automatic minimum is min-content,
+                   which is wide enough to hold the whole unbroken line. */
+                .dungeon-list .name,
+                .dungeon-list .meta {
+                    display: flex;
+                    flex-direction: row;
+                    align-items: baseline;
+                    gap: 8px;
+                }
+
+                .dungeon-list .meta {
+                    justify-content: flex-end;
+                }
+
+                .dungeon-list .label,
+                .dungeon-list .boss {
+                    min-width: 0;
+                }
+            }
+
             .confirm-meta {
                 margin: 0 0 8px;
                 text-align: center;
@@ -528,10 +670,12 @@ export class DungeonSelectDialogComponent {
         return [you, ...peers];
     });
 
-    protected readonly rows = computed<DungeonRow[]>(() =>
+    private readonly dungeonRows = computed<DungeonRow[]>(() =>
         DUNGEON_REGISTRY.map(def => {
             const dl = dungeonLevel(def.index);
             return {
+                kind: 'dungeon',
+                id: def.id,
                 def,
                 unlocked: this.progress.isUnlocked(def.index),
                 cleared: this.progress.isCleared(def.id),
@@ -545,9 +689,76 @@ export class DungeonSelectDialogComponent {
         }),
     );
 
+    /**
+     * The pit and the raid, as the list's first rows once they unlock
+     * (see `SpecialRow`). Order is fixed — pit, then raid, then the
+     * registry — so a player's muscle memory for "the top of the gate"
+     * survives the week's raid changing and the pit staying put.
+     */
+    private readonly specialRows = computed<SpecialRow[]>(() => {
+        const out: SpecialRow[] = [];
+        if (this.pitUnlocked()) {
+            out.push({
+                kind: 'pit',
+                id: PIT_ID,
+                glyph: '∞',
+                label: PIT_NAME,
+                blurb: this.t('dungeon_select.pit_blurb', {
+                    level: PIT_ENTRY_LEVEL,
+                    interval: PIT_BOSS_INTERVAL,
+                }),
+                band: this.t('dungeon_select.pit_band'),
+                level: '',
+                status: this.t('dungeon_select.status_pit'),
+            });
+        }
+        if (this.raidUnlocked()) {
+            const claimed = this.raidClaimed();
+            out.push({
+                kind: 'raid',
+                id: RAID_ID,
+                glyph: '✨',
+                label: this.raidName(),
+                blurb: this.t(
+                    claimed
+                        ? 'dungeon_select.raid_blurb_claimed'
+                        : 'dungeon_select.raid_blurb_unclaimed',
+                    { floors: RAID_FLOORS },
+                ),
+                band: this.t(claimed ? 'dungeon_select.raid_band_claimed' : 'dungeon_select.raid_band'),
+                level: this.levelRangeLabel(
+                    this.raidLevels.min,
+                    this.raidLevels.max,
+                    this.raidLevels.boss,
+                ),
+                status: this.t(
+                    claimed ? 'dungeon_select.status_raid_claimed' : 'dungeon_select.status_raid',
+                ),
+            });
+        }
+        return out;
+    });
+
+    /** What the cursor list renders: specials first, then the registry. */
+    protected readonly rows = computed<GateRow[]>(() => [
+        ...this.specialRows(),
+        ...this.dungeonRows(),
+    ]);
+
+    /**
+     * The header caption ("Pit open · Raid live"): the one thing pinning the
+     * banners bought that a row cannot, which is being visible from page 13.
+     * Text only — every control for these is the row itself.
+     */
+    protected readonly specialStatus = computed(() =>
+        this.specialRows()
+            .map(row => row.status)
+            .join(' · '),
+    );
+
     /** The cursor list's accessible name; the rail supplies the position. */
     protected readonly listLabel = computed(
-        () => this.trans.instant('dungeon_select.list', { total: this.rows().length }) as string,
+        () => this.t('dungeon_select.list', { total: this.rows().length }),
     );
 
     constructor() {
@@ -572,7 +783,11 @@ export class DungeonSelectDialogComponent {
      * visible name.
      */
     protected levelRangeLabel(min: number, max: number, boss: number): string {
-        return this.trans.instant('dungeon_select.level_range', { min, max, boss }) as string;
+        return this.t('dungeon_select.level_range', { min, max, boss });
+    }
+
+    private t(key: string, params?: Record<string, string | number>): string {
+        return this.trans.instant(key, params) as string;
     }
 
     /** Boss identity is a mystery until the first clear (doc 08 §1 silhouette). */
@@ -580,35 +795,32 @@ export class DungeonSelectDialogComponent {
         return row.cleared ? `Boss: ${row.def.boss.species}` : 'Boss: ???';
     }
 
-    protected readonly pitName = PIT_NAME;
-    protected readonly pitBossInterval = PIT_BOSS_INTERVAL;
     /** The pit opens once the first dungeon proves the loop. */
-    protected readonly pitUnlocked = computed(() => this.progress.isCleared('tiny-woods'));
+    private readonly pitUnlocked = computed(() => this.progress.isCleared('tiny-woods'));
 
     /**
      * Endless mode (pit-config): closes with an id-only sentinel — the hub
      * routes PIT_ID to startPitRun instead of a registry run.
      */
-    protected enterPit(): void {
+    private enterPit(): void {
         this.dialogRef.close({ id: PIT_ID } as unknown as DungeonDef);
     }
 
     // ─── Weekly raid (raid-config) ───
 
-    protected readonly raidFloors = RAID_FLOORS;
     /**
      * The raid's level wall, straight from raid-config — never literals, so
      * the label tracks whatever the separate balance ticket decides.
      */
-    protected readonly raidLevels = {
+    private readonly raidLevels = {
         min: raidEnemyLevel(1),
         max: raidEnemyLevel(RAID_FLOORS),
         boss: raidBossLevel(),
     } as const;
     /** Raids open alongside the pit — both are post-first-clear content. */
-    protected readonly raidUnlocked = computed(() => this.progress.isCleared('tiny-woods'));
+    private readonly raidUnlocked = computed(() => this.progress.isCleared('tiny-woods'));
     /** Server-resolved when reachable; the local clock only as a fallback. */
-    protected readonly raidName = computed(() => {
+    private readonly raidName = computed(() => {
         const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
         return `${week.raid.boss} Raid`;
     });
@@ -618,10 +830,10 @@ export class DungeonSelectDialogComponent {
      * teammates, which is the mode's whole social loop — but the label says
      * so, since for them there is no prize left this week.
      */
-    protected readonly raidClaimed = signal(false);
+    private readonly raidClaimed = signal(false);
 
     /** Same id-only sentinel pattern as the pit; the hub routes RAID_ID. */
-    protected enterRaid(): void {
+    private enterRaid(): void {
         this.dialogRef.close({ id: RAID_ID } as unknown as DungeonDef);
     }
 
@@ -633,7 +845,21 @@ export class DungeonSelectDialogComponent {
         this.raidClaimed.set(await this.save.hasClaimedRaid(week.weekKey));
     }
 
-    protected choose(row: DungeonRow): void {
+    /**
+     * One activation path for every row of the list. The two specials skip
+     * the party-confirmation panel exactly as their banners did — the pit
+     * takes a level-5 copy of the party and the raid is a drop-in, so there
+     * is no party composition to confirm.
+     */
+    protected choose(row: GateRow): void {
+        // Negated against 'dungeon' rather than tested for each special:
+        // SpecialRow's own discriminant is a union, so excluding 'pit' and
+        // then 'raid' one at a time never narrows the union away.
+        if (row.kind !== 'dungeon') {
+            if (row.kind === 'pit') this.enterPit();
+            else this.enterRaid();
+            return;
+        }
         if (!row.unlocked) return;
         this.confirming.set(row);
         void this.loadConfirmPanel();

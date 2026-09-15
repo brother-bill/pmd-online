@@ -3,7 +3,16 @@
     "common_settings": "Settings",
     "dungeon_select": {
         "level_range": "Lv. {{min}}–{{max}} · Boss Lv. {{boss}}",
-        "list": "Dungeons, {{total}} in all"
+        "list": "Dungeon gate, {{total}} entries",
+        "pit_blurb": "Endless · everyone starts at Lv {{level}} · shiny trials every {{interval}}F",
+        "pit_band": "Special",
+        "raid_blurb_unclaimed": "Weekly raid · {{floors}}F · shiny legendary · unclaimed",
+        "raid_blurb_claimed": "Weekly raid · {{floors}}F · shiny legendary · already claimed this week",
+        "raid_band": "Raid",
+        "raid_band_claimed": "Help out",
+        "status_pit": "Pit open",
+        "status_raid": "Raid live",
+        "status_raid_claimed": "Raid claimed"
     },
     "natures": {
         "Hardy": "Hardy",

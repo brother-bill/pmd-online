@@ -1,7 +1,16 @@
 {
     "dungeon_select": {
         "level_range": "Lv. {{min}}〜{{max}} ・ ボス Lv. {{boss}}",
-        "list": "Dungeons, {{total}} in all"
+        "list": "ダンジョンゲート、全{{total}}件",
+        "pit_blurb": "エンドレス ・ 全員Lv {{level}}から ・ {{interval}}Fごとに色違いの試練",
+        "pit_band": "特別",
+        "raid_blurb_unclaimed": "週替わりレイド ・ {{floors}}F ・ 色違い伝説 ・ 未受取",
+        "raid_blurb_claimed": "週替わりレイド ・ {{floors}}F ・ 色違い伝説 ・ 今週は受取済み",
+        "raid_band": "レイド",
+        "raid_band_claimed": "助っ人",
+        "status_pit": "試練の穴 開放中",
+        "status_raid": "レイド開催中",
+        "status_raid_claimed": "レイド受取済み"
     },
     "story": {
         "common": {

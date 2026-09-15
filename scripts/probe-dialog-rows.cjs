@@ -199,6 +199,23 @@ async function measureDungeonGate(page) {
     const out = await page.evaluate(() => ({
         frame: window.__probe.frame(),
         lists: { dungeons: window.__probe.rows('.dungeon-list') },
+        // The pit and the raid are ROWS of that list now (job 607), so
+        // `dungeons.visible` counts them. This is how many of the visible
+        // rows are GATES — the number the ticket is about — and it counts
+        // only specials that are themselves inside the clip, so a special
+        // half off the bottom is not subtracted from a row nobody sees.
+        gateRowsVisible: (() => {
+            const list = document.querySelector('.dungeon-list');
+            if (!list) return 0;
+            const clip = window.__probe.clipRect(list);
+            let gates = 0;
+            for (const li of list.children) {
+                const b = li.getBoundingClientRect();
+                if (b.top < clip.top - 1 || b.bottom > clip.bottom + 1) continue;
+                if (!li.querySelector('.special-row')) gates++;
+            }
+            return gates;
+        })(),
         pinned: ['.pit-row', '.raid-row'].map(
             s => Math.round(document.querySelector(s)?.getBoundingClientRect().height ?? 0),
         ),
