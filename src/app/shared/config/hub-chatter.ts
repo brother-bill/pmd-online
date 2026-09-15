@@ -27,11 +27,12 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 // ─── the cast ───────────────────────────────────────────────────────────────
 
 /**
- * Who can speak. These ARE the hub's station keys (`hub-world.scene.ts`), on
- * purpose: the station key is the only NPC identity the square already has,
- * and it is what the presentation anchors a bubble to. A cast member with no
- * sprite standing in the square (a forgotten place, a station behind a gate)
- * is simply never eligible — see `ChatterState.present`.
+ * Who can speak. These ARE the town's station keys (`square-stations.ts` and
+ * the two district tables), on purpose: the station key is the only NPC
+ * identity the town already has, and it is what the presentation anchors a
+ * bubble to. A cast member with no sprite standing on the map you are on (a
+ * forgotten place, a station behind a gate, a keeper who moved districts in
+ * doc 32 §3) is simply never eligible — see `ChatterState.present`.
  */
 export type HubCastId =
     | 'shop'

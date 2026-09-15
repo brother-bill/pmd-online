@@ -341,6 +341,17 @@
                 "closed": "A rope across the gate, and a weathered sign: REGISTERED, AWAITING — the rest has faded. Chansey, filing: “The deed is Persian's to hand over, dear, and he only does that once the guild has taken your team in properly. After your induction, then.”",
                 "soon": "Chansey: “This board is only the town's copy, dear. The plot itself is at the end of the west road — walk west out of the square, the gate is open. Standing on it now: your tent, the road sign for calling on other teams, and grass that already takes furniture. Walls come from Persian: a cabin deed, bought at the bank out of banked money, is the first room you may decorate indoors. Form 9-A, page two, filed.”",
                 "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. —Chansey"
+            },
+            "station": {
+                "gate": "Puerta de la mazmorra",
+                "gate-sub": "¡Empieza tu aventura!",
+                "board": "Tablón de anuncios",
+                "shop": "Tienda de Kecleon",
+                "tmshop": "MT de Kecleon",
+                "storage": "Almacén de Kangaskhan",
+                "bank": "Banco de Persian",
+                "party": "Jugar juntos",
+                "guild": "Gremio de los Fareros"
             }
         },
         "daily": {
@@ -1263,6 +1274,9 @@
                 "door": "Your Door",
                 "inside": {
                     "tent": "Canvas, a bedroll, a lamp, and a floor of packed earth. This is the whole of it for now: a tent holds you, but it holds no furniture and no housemates, so there is nothing here to arrange yet. Decorating starts with walls — Persian's bank sells the cabin deed, paid out of banked money, and the cabin is the first room you can put anything in."
+                },
+                "wares": {
+                    "label": "Bazar de Kecleon"
                 }
             },
             "persian": {

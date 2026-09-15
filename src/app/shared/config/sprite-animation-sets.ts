@@ -24,8 +24,9 @@
  * - turn-system/enemy-entity.ts: 'Hurt', 'Double', resolveAttackAnim.
  * - HubWorldPlayer.ts: playWalk, setIdle, playAttack, emotes via
  *   resolveAttackAnim.
- * - hub-world.scene.ts station NPCs (createStations): setIdle('down')
- *   only → 'Idle' plus its 'Walk' fallback.
+ * - district.scene.ts station NPCs (createStation): setIdle('down')
+ *   only → 'Idle' plus its 'Walk' fallback. Every outdoor map's keepers
+ *   come through it, the square's included.
  * - hub-world.scene.ts ghosts + cutscene-stage.ts: script data / peer
  *   emotes can play arbitrary animations. Ghosts take the WIDE set for
  *   their role (a peer's moveset is not ours to read); cutscenes DECLARE

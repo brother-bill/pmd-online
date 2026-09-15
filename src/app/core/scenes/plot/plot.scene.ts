@@ -72,6 +72,7 @@ import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { GardenService, isFlowerPlacement } from '../../services/home/garden.service';
 import type { GardenRollReport, WaterRefusal } from '../../services/home/garden.service';
+import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -186,8 +187,15 @@ function residentFromSnap(
     return { id: `guest-${index}-${snap.species}`, species: snap.species, shiny: snap.shiny };
 }
 
-/** Named walk-up anchors on the plot map's "Stations" object layer. */
-type PlotAnchorKey = 'door' | 'sign' | 'pond';
+/**
+ * Named walk-up anchors on the plot map's "Stations" object layer.
+ *
+ * `wares` is doc 32 §3's move (H4): the fourth Kecleon brother sold furniture
+ * from the square's counter, 17 px from the other three, and home goods belong
+ * next to homes — so his stall is on the west road now, on the stretch below
+ * the model houses that everyone walks past on the way to their own plot.
+ */
+type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares';
 
 /**
  * T2a — the west-road plot (doc 22 §1–§3): the ground the player will
@@ -222,6 +230,7 @@ export class PlotScene extends DistrictScene {
         door: { x: 136, y: 344 },
         sign: { x: 168, y: 264 },
         pond: { x: 448, y: 356 },
+        wares: { x: 288, y: 192 },
     };
     /**
      * Top-left of the yard grid in world pixels (doc 31 §2.3's yard
@@ -397,6 +406,44 @@ export class PlotScene extends DistrictScene {
         // The house's saved layout, loaded whether or not anyone decorates:
         // one loader for the picture and the editor (doc 22 §5.4).
         await this.editor.loadForView();
+
+        // The furniture stall. Deliberately NOT awaited before the layout
+        // above: the road is complete without a shopkeeper's sprite on it and
+        // this is one more CDN fetch, so it must not hold the fade-in.
+        void this.createWaresKeeper();
+    }
+
+    /**
+     * Kecleon's furniture counter on the west road (doc 32 §3, H4).
+     *
+     * The label, the walk-up and the shop are `anchorLabel`/`interact`'s; this
+     * is only the picture — a counter primitive of a piece with the model
+     * homes beside it, and the green brother idling behind it. A sprite that
+     * fails to load leaves the stall walkable-up-to and the shop openable,
+     * which is the same bargain every station keeper in town is on.
+     */
+    private async createWaresKeeper(): Promise<void> {
+        const at = this.anchors.wares;
+        const counter = this.add.graphics().setDepth(8);
+        counter.fillStyle(0x6b5233, 1);
+        counter.fillRect(at.x - 28, at.y + 6, 56, 14);
+        counter.fillStyle(0xe8dca6, 1);
+        counter.fillRect(at.x - 28, at.y + 2, 56, 6);
+
+        try {
+            const info = getPMDSpriteInfo('Kecleon');
+            const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, 'Kecleon', {
+                animations: HUB_NPC_ANIMATIONS,
+            });
+            if (!manager || !this.scene.isActive()) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(at.x, at.y);
+            driver.ensureAnimations();
+            driver.setIdle('down');
+            sprites.sprite.setDepth(10);
+        } catch {
+            /* the keeper's sprite is flavor — the counter still opens */
+        }
     }
 
     protected override async onDistrictReady(): Promise<void> {
@@ -849,6 +896,8 @@ export class PlotScene extends DistrictScene {
                 return this.storyText('story.home.visit.sign.label');
             case 'pond':
                 return this.storyText('story.home.plot.pond.label');
+            case 'wares':
+                return this.storyText('story.home.plot.wares.label');
         }
     }
 
@@ -1123,6 +1172,12 @@ export class PlotScene extends DistrictScene {
             case 'pond':
                 void this.sayLines(['story.home.plot.pond.1']);
                 return;
+            case 'wares':
+                // The furniture counter, opened with the same `kind` the
+                // square's row opened (doc 32 §3 moved the stall, not the
+                // shop): ten category shelves of decoration stock.
+                this.openHomeDialog(KecleonShopDialogComponent, { kind: 'wares' });
+                return;
         }
         // Outside, with no anchor in reach: the yard's own furniture answers.
         this.dispatch(this.yardInteraction, this.yardOrigin);
@@ -1327,10 +1382,14 @@ export class PlotScene extends DistrictScene {
     }
 
     /** A verb that opens one of the town's existing dialogs (read / chest). */
-    private openHomeDialog(component: Parameters<DialogService['open']>[0]): void {
+    private openHomeDialog(
+        component: Parameters<DialogService['open']>[0],
+        data?: unknown,
+    ): void {
         this.dialogBusy = true;
         const ref = this.dialogService.open(component, {
             backdropClass: 'cdk-overlay-transparent-backdrop',
+            ...(data === undefined ? {} : { data }),
         });
         void firstValueFrom(ref.closed).then(() => {
             this.dialogBusy = false;

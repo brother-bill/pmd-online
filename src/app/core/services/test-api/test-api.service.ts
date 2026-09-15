@@ -1,4 +1,5 @@
 import { Injectable, inject, isDevMode } from '@angular/core';
+import type { Scene } from 'phaser';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
@@ -24,6 +25,7 @@ import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { SceneService } from '../scene/scene.service';
+import { Scenes } from '../../../shared/enums/scenes';
 import { DialogService } from '../dialog/dialog.service';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
@@ -404,17 +406,18 @@ export class TestApiService {
              * returns the coordinates to walk to and the prompt the scene
              * actually resolved, so a probe can assert the walk itself.
              * Null outside the hub.
+             *
+             * Since doc 32 §6 H4 the square IS a district — same base class,
+             * same `stationPoints`/`nearestTarget` — so this is
+             * `districtStations` narrowed to the hub. Kept as its own hook
+             * rather than folded away: probes use it as "the square is
+             * staged" and answering `null` anywhere else is the half of the
+             * contract they rely on.
              */
             hubStations: () => {
-                const scene = this.scenes.getCurrentScene() as unknown as {
-                    stations?: { key: string; x: number; y: number }[];
-                    nearestStation?: { key: string } | null;
-                };
-                if (!scene?.stations) return null;
-                return {
-                    stations: scene.stations.map(s => ({ key: s.key, x: s.x, y: s.y })),
-                    prompt: scene.nearestStation?.key ?? null,
-                };
+                const scene = this.scenes.getCurrentScene();
+                if (scene?.scene.key !== Scenes.HubWorld) return null;
+                return this.districtStationsOf(scene);
             },
 
             /**
@@ -438,23 +441,8 @@ export class TestApiService {
              * when it is merely early (which is how `landing-round-trip`
              * failed under `--workers=4` and passed alone).
              */
-            districtStations: () => {
-                const scene = this.scenes.getCurrentScene() as unknown as {
-                    stationPoints?: Map<string, { x: number; y: number }>;
-                    nearestTarget?: string | null;
-                    interactPrompt?: unknown;
-                };
-                if (!scene?.stationPoints) return null;
-                return {
-                    stations: [...scene.stationPoints].map(([key, point]) => ({
-                        key,
-                        x: point.x,
-                        y: point.y,
-                    })),
-                    prompt: scene.nearestTarget ?? null,
-                    promptReady: !!scene.interactPrompt,
-                };
-            },
+            districtStations: () =>
+                this.districtStationsOf(this.scenes.getCurrentScene()),
 
             // ─── party chat (doc 23) ───
             /**
@@ -1493,6 +1481,37 @@ export class TestApiService {
             saveRunState: (state: Omit<PmdRunState, 'id' | 'updatedAt'>) =>
                 this.db.saveRunState(state),
             clearRunState: () => this.db.clearRunState(),
+        };
+    }
+
+    /**
+     * An outdoor scene's LIVE station points — the map's own anchors, not the
+     * table's fallbacks — and the key its walk-up prompt resolved this frame.
+     * Null for a scene that has none (a dungeon, the main menu, or a district
+     * one frame before `create()` has read its map).
+     */
+    private districtStationsOf(scene: Scene | undefined): {
+        stations: { key: string; x: number; y: number }[];
+        prompt: string | null;
+        /** The [E] text object exists — the gate a walk-up probe waits on (#102). */
+        promptReady: boolean;
+    } | null {
+        const district = scene as unknown as
+            | {
+                  stationPoints?: Map<string, { x: number; y: number }>;
+                  nearestTarget?: string | null;
+                  interactPrompt?: unknown;
+              }
+            | undefined;
+        if (!district?.stationPoints) return null;
+        return {
+            stations: [...district.stationPoints].map(([key, point]) => ({
+                key,
+                x: point.x,
+                y: point.y,
+            })),
+            prompt: district.nearestTarget ?? null,
+            promptReady: !!district.interactPrompt,
         };
     }
 }
