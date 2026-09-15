@@ -20,3 +20,10 @@
 @if (uiOverlayReady$ | async) {
     <app-chat-widget></app-chat-widget>
 }
+<!-- The emote wheel (doc 23 §11.2). Screen space for the move wheel's
+     reason: a radial menu clipped to a portrait phone's 390x180 canvas
+     strip is not a radial menu. It is a listbox drawn in a circle — see
+     the component for the roving-focus argument. -->
+@if (uiOverlayReady$ | async) {
+    <app-emote-wheel></app-emote-wheel>
+}
