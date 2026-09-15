@@ -1,0 +1,165 @@
+import type { DistrictDescriptor } from './district-descriptor';
+import type { DistrictStationDef } from './district-stations';
+import type { MapRect } from './district-map';
+import { Scenes } from '../../../shared/enums/scenes';
+import { SOUTH_BGM } from '../../../shared/config/music-registry';
+
+/**
+ * Who stands on the Landing (doc 32 §3, H3) — as data.
+ *
+ * Doc 32 §3 sends **water, mail and leisure** south, and this is the water
+ * half of it: the pond, the trade post and the spring left the square for a
+ * beach camp with a ferry dock on it. Three rows, all of them the square's
+ * own keys — `pond`, `post`, `spring` — because this is a MOVE: the dialogs,
+ * the gates, the chatter cast and every i18n key under `story.square.pond.*`
+ * came along unchanged, and only the coordinates are new.
+ *
+ * Every row names a point on `south.json`'s own "Stations" layer (PMDO's
+ * `base_camp` interactables), so nothing here is typed against a screenshot.
+ * Kept free of Phaser and of Angular for the same reason
+ * `guild-grounds-stations.ts` is: `district-station-reach.spec.ts` walks
+ * every one of them to prove it can be reached.
+ */
+
+/** The Landing's station keys — the square's own, carried over verbatim. */
+export type SouthStationKey = 'pond' | 'post' | 'spring';
+
+/**
+ * The three that moved south.
+ *
+ * Laid out along the walk: a player coming down the square's south road
+ * meets the postmaster at the camp, passes the spring on the centre plinth,
+ * and ends on the dock with a rod. Coordinates come off the shipped obstacle
+ * layer (`district-station-reach.spec.ts` floods it from `entrance_north`):
+ * all three are stood-next-to, none is closer than 64px to another.
+ */
+export const SOUTH_STATIONS: readonly DistrictStationDef<SouthStationKey>[] = [
+    // Pelipper = mail by sea, and the Landing is the port (doc 32 §3). PMDO's
+    // camp signpost is the counter: the first thing off the road, where a
+    // courier would meet you.
+    {
+        key: 'post',
+        anchor: 'sign',
+        x: 324,
+        y: 220,
+        labelKey: 'story.district.south.station.post',
+        npcId: '0279',
+        npcName: 'Pelipper',
+        feature: 'post',
+        cast: 'post',
+    },
+    // The water Pokémon at the water: Manaphy takes the centre plinth, which
+    // is the one thing on this map that already looks like a shrine.
+    {
+        key: 'spring',
+        anchor: 'statue_center',
+        x: 252,
+        y: 324,
+        labelKey: 'story.district.south.station.spring',
+        npcId: '0490',
+        npcName: 'Manaphy',
+        cast: 'spring',
+    },
+    // The dock. Whiscash is IN the water at the end of the pier, so the line
+    // goes off the boards into the animated sea (doc 32 §2) rather than into
+    // a river the square had to pretend was a pond. Gated on `square.pond`
+    // exactly as it was in the square — and the forgotten rendering moves
+    // with it: the elder is still there, asleep and gray, not missing.
+    {
+        key: 'pond',
+        anchor: 'ferry',
+        x: 252,
+        y: 476,
+        labelKey: 'story.district.south.station.pond',
+        npcId: '0340',
+        npcName: 'Whiscash',
+        feature: 'pond',
+        forgottenAs: 'gray',
+        cast: 'pond',
+    },
+];
+
+/**
+ * The pier deck, which the painting does not have.
+ *
+ * PMDO draws `base_camp`'s dock deck as its own entity, and the converter
+ * carried the pier's posts and legs but not the boards between them — so
+ * both `south.png` AND every frame of `beach-waves.png` have an opaque black
+ * rectangle at x 224–280, y 440–472, which is precisely the walkable end of
+ * the pier the fishing station stands on (measured off the shipped art,
+ * 2026-09-15). The CDN's `feature/` prefix is hand-managed and cannot be
+ * re-cut from here, so the scene lays the boards itself: `slice` is a strip
+ * of the painting's OWN plank pixels — the posts at the shore end — tiled
+ * down the hole. Same palette, same grain, no new asset.
+ */
+export const PIER_DECK: { slice: MapRect; deck: MapRect } = {
+    slice: { x: 224, y: 432, w: 56, h: 8 },
+    deck: { x: 224, y: 440, w: 56, h: 32 },
+};
+
+/**
+ * What floats on the sea (doc 30 §3.2, A6 — moved here by doc 32 §6 H3).
+ *
+ * `Sea_Cradle.None` is the shimmer ring that used to sit on the square's
+ * river beside Whiscash. It came south with him, onto water that actually
+ * moves: two rings either side of the pier, out where the sea band is
+ * genuinely water — every one of these points is inside the map's own sea
+ * collider, which is what `district-station-reach.spec.ts` checks, because a
+ * cradle on the sand is the bug this table can have.
+ *
+ * Mounted through `mountMapDecorations` with the map's own flower beds, so
+ * each ring's index is its animation phase and the two are visibly out of
+ * step without a random draw anywhere.
+ */
+export const SOUTH_SEA_PROPS: readonly { name: string; x: number; y: number }[] = [
+    { name: 'Sea_Cradle', x: 176, y: 500 },
+    { name: 'Sea_Cradle', x: 344, y: 520 },
+];
+
+/**
+ * The Landing, as data (doc 32 §2/§6 H3).
+ *
+ * `south.json` is PMDO's `base_camp` / `BaseCamp` converted 1:1 — the
+ * painting IS the map — plus the one thing no other map in town has: an
+ * `animLayers` entry for the 10-frame sea filling the bottom band. Native
+ * 24px at zoom 3, like the Guild Grounds.
+ */
+export const SOUTH_DESCRIPTOR: DistrictDescriptor = {
+    key: Scenes.DistrictSouth,
+    // In-repo like the plot's and the north's: agents cannot upload to the
+    // CDN's hand-managed `feature/` prefix, and the converter wrote it here.
+    mapJson: 'maps/south.json',
+    image: 'feature/district/south.png',
+    zoom: 3,
+    bgm: SOUTH_BGM,
+    presence: 'south',
+    spawnDefault: { x: 252, y: 258 },
+    spawns: {
+        // Down the square's south road → in at the top of the beach path.
+        hub: 'entrance_north',
+        // PMDO's other two roads lead nowhere yet (doc 32 §6 parks the canyon
+        // riverside and the cliff picnic maps, both E–W corridors), and their
+        // markers are deliberately NOT listed here: `entrance_west` and
+        // `entrance_east` sit inside the log piles PMDO stacked beside each
+        // opening (28×32 colliders at x 8 and x 470, y 240 — measured, and
+        // `district-station-reach.spec.ts` says so). Whoever wires those
+        // roads picks a point on the road itself; pointing an arrival at a
+        // woodpile now would only bank the mistake.
+    },
+    exits: {
+        /**
+         * The north opening, as the converter emitted it — narrowed in
+         * `south.json` to the 56px gap the tree band actually leaves
+         * (x 224–280), because a full-width band at the top edge would send
+         * a player home from anywhere along the tree line. Walking INTO it
+         * (upward) departs; standing in it does not, which matters here:
+         * `entrance_north` is inside the rect, so arrivals land in it.
+         */
+        north_exit: {
+            to: Scenes.HubWorld,
+            spawnOnArrival: 'south',
+            intent: 'up',
+            portal: 'district-hub-portal',
+        },
+    },
+};

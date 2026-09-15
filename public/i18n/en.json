@@ -3145,6 +3145,18 @@
                     "body": "Dojo · Yard · Register",
                     "locked": "The dojo doors are still shut."
                 }
+            },
+            "south": {
+                "station": {
+                    "post": "Trade Post",
+                    "spring": "Luminous Spring",
+                    "pond": "Whiscash Pond"
+                },
+                "sign": {
+                    "title": "↓ The Landing",
+                    "body": "Fishing · Trade Post · Spring",
+                    "locked": "The old pond is still closed."
+                }
             }
         }
     },

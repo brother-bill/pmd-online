@@ -50,10 +50,11 @@ export type TownFeatureId = 'chat' | 'pond' | 'plot' | 'yard' | 'dojo' | 'post';
  * Town station keys owned by features (chat has no station).
  *
  * "Town", not "hub": doc 32 §3 moved `yard` and `dojo` onto the Guild
- * Grounds, so a station key now names a place in the TOWN and the map it
- * stands on is the district scene's business, not this table's. The keys
- * themselves did not change — the Guild Grounds' stations are the square's
- * own, carried over — which is exactly why nothing else here had to.
+ * Grounds and `pond` and `post` onto the Landing, so a station key now names
+ * a place in the TOWN and the map it stands on is the district scene's
+ * business, not this table's. The keys themselves did not change — the
+ * districts' stations are the square's own, carried over — which is exactly
+ * why nothing else here had to.
  */
 export type TownStationKey = Exclude<TownFeatureId, 'chat'>;
 

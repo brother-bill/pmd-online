@@ -64,13 +64,16 @@ export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
     { sheet: 'Flowers_Town_3.Flip', x: 815, y: 260, over: 'ground' },
     { sheet: 'Flowers_Town_4.Flip', x: 354, y: 484, over: 'ground' },
     { sheet: 'Flowers_Town_5.Flip', x: 670, y: 505, over: 'ground' },
-    // Luminous Spring, on the west bank
+    // The west bank, where Manaphy's spring used to stand (doc 32 §3 moved
+    // it south). The bed stays: it is a flower bed on a river bank, and H4
+    // re-homes the ones the move left pointing at nothing.
     { sheet: 'Flowers_Town_1.Flip', x: 90, y: 370, over: 'ground' },
 
-    // Whiscash Pond (doc 27): the shimmer ring ON the water, west of the
-    // station point and inside the river collider — a cradle floating on the
-    // bank would be the bug this spec's `over` field exists to catch.
-    { sheet: 'Sea_Cradle.None', x: 152, y: 396, over: 'water' },
+    // The shimmer ring that floated on the square's river went SOUTH with
+    // the pond (doc 32 §6 H3): `Sea_Cradle.None` is a water prop, the
+    // Landing has an animated sea to float it on, and the river here no
+    // longer has a station to belong to. Its new spots are
+    // `SOUTH_SEA_PROPS` in `district/landing-stations.ts`.
 
     // The dungeon gate: the updraft that carries a team out of the square.
     // Under the gate's own label and its "Start your adventure!" line, so it

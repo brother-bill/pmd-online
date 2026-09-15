@@ -1,6 +1,5 @@
-import type { TownFeatureId } from '../../../shared/config/town-features';
-import type { HubCastId } from '../../../shared/config/hub-chatter';
 import type { DistrictDescriptor } from './district-descriptor';
+import type { DistrictStationDef } from './district-stations';
 import { Scenes } from '../../../shared/enums/scenes';
 import { NORTH_BGM } from '../../../shared/config/music-registry';
 
@@ -32,43 +31,6 @@ export type NorthStationKey =
     | 'yard-memory'
     | 'rps';
 
-export interface DistrictStationDef {
-    key: NorthStationKey;
-    /**
-     * Point name on the map's "Stations" object layer. PMDO's own names are
-     * used where the place already exists on the painting (`shop` is the
-     * market stall, `entrance_post_office` the guild tree-hut's door); the
-     * rest were added to `north.json` by hand, marked as such.
-     */
-    anchor: string;
-    /** Fallback position — only used if the map loses its anchor point. */
-    x: number;
-    y: number;
-    /** i18n key for the walk-up label. */
-    labelKey: string;
-    /** Padded dex id of the keeper (omit for a table / a sign). */
-    npcId?: string;
-    /** Species name, for the sprite loader's cache key. */
-    npcName?: string;
-    /** Draw a table prop here (the Play Yard's three games, doc 26 §2). */
-    table?: boolean;
-    /**
-     * Town feature owning this station (doc 19). Declared, not enforced:
-     * the square renders a forgotten place only for rows that shipped with
-     * one (today just `plot`), and the dojo keeps its OWN gate
-     * (`isDojoUnlocked` — Act 1, or Silver rank). H2 is a move, so what is
-     * gated here is exactly what was gated in the square; the signpost's
-     * locked line reads the same gate the station does.
-     */
-    feature?: TownFeatureId;
-    /**
-     * Ambient-chatter identity (doc 20 §5). The cast id IS the station key
-     * wherever the square already had one, so the moved neighbours keep
-     * every line they had — see `district-chatter.ts`.
-     */
-    cast?: HubCastId;
-}
-
 /**
  * The Guild Grounds' eight stations (nine rows — the Play Yard is a notice
  * plus its three tables).
@@ -78,7 +40,7 @@ export interface DistrictStationDef {
  * octants, ≥64px from every other station, and clear of the map's own 29
  * NPC placements. `district-station-reach.spec.ts` re-judges all of it.
  */
-export const NORTH_STATIONS: readonly DistrictStationDef[] = [
+export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
     // The guild tree-hut's door IS the guild hall (doc 32 §3): Chansey's
     // desk moves onto PMDO's own `entrance_post_office` marker.
     {
