@@ -426,11 +426,23 @@ export class TestApiService {
              * handler, never the walk, and a station inside collision
              * geometry passes every offline assertion. Null outside a
              * district scene.
+             *
+             * `promptReady` is the gate a walk-up probe has to wait on, and
+             * the reason it is here rather than inferred: the station table
+             * lands with the map (`anchorStations`), but `DistrictScene`
+             * builds the `[E]` text object only AFTER `onDistrictCreate` has
+             * awaited a CDN sprite per keeper, and `updatePrompt` returns
+             * early while that object is missing. So for the first seconds on
+             * a district EVERY station reads as "no prompt" — a probe that
+             * walked up in the meantime would report the station unreachable
+             * when it is merely early (which is how `landing-round-trip`
+             * failed under `--workers=4` and passed alone).
              */
             districtStations: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     stationPoints?: Map<string, { x: number; y: number }>;
                     nearestTarget?: string | null;
+                    interactPrompt?: unknown;
                 };
                 if (!scene?.stationPoints) return null;
                 return {
@@ -440,6 +452,7 @@ export class TestApiService {
                         y: point.y,
                     })),
                     prompt: scene.nearestTarget ?? null,
+                    promptReady: !!scene.interactPrompt,
                 };
             },
 
@@ -832,6 +845,14 @@ export class TestApiService {
              *
              *   __pmdTestApi.homeInteract()
              *   // { where: 'interior', verb: 'sit', furnitureId: 'stump_chair', … }
+             *
+             * `swallowed` and `residentUnderCursor` are what a probe presses
+             * ON rather than sleeps past: the first is true while the door
+             * guard, the seat grace, a dialog, a visit or the editor would
+             * eat the key, the second while somebody is standing on the
+             * pointed cell and gets a word in first. Both are states a busy
+             * box holds for longer, which is why a fixed wait before a single
+             * `keyboard.press` is a race (see `PlotScene.interactSwallowed`).
              */
             homeInteract: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {

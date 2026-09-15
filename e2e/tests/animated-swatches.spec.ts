@@ -125,24 +125,33 @@ test.describe('animated swatches (doc 31 §2.2)', () => {
         expect(surface).toMatchObject({ sheet: SHEET, fps: 6 });
 
         // The atlas is fetched lazily on the commit, so the cells appear a
-        // moment after the swatch lands. A tier-1 room is 8×6: one wall row
-        // and forty floor cells.
+        // moment after the swatch lands — and they appear TWICE: the watcher
+        // draws what it has now (the swatch's still twin, a different
+        // texture) and draws again once the strip lands. A tier-1 room is
+        // 8×6: one wall row and forty floor cells.
+        //
+        // One poll for the whole shape, not a gate followed by a straight
+        // read: "at least eight cells exist" can be true of a floor whose
+        // sprites are mid-rebuild, and asserting on that snapshot is the
+        // frame-advance-read-too-soon-after-a-mount that fails under
+        // `--workers=4` and passes alone.
         await expect(async () => {
-            expect((await floorCells(page)).length).toBeGreaterThanOrEqual(8);
+            const cells = await floorCells(page);
+            expect(cells.length, 'the animated floor is not drawn yet').toBeGreaterThanOrEqual(8);
+            for (const cell of cells) {
+                expect(cell.visible, cell.texture).toBe(true);
+                expect(cell.alpha, cell.texture).toBeGreaterThan(0);
+                // Drawn from the namespaced sheet atlas, never the bare
+                // texture the dungeon queues for still props.
+                expect(cell.texture).toBe(`sheet:objects:${SHEET}`);
+                expect(cell.animPlaying, cell.texture).toBe(true);
+                // …at the rate the SWATCH ROW states, looping. A wall fill
+                // has no furniture row, so `ANIMATED_OBJECTS` never named it.
+                expect(cell.animKey).toBe(`sheet:objects:${SHEET}:down@6r-1`);
+            }
         }).toPass({ timeout: 60_000 });
 
         const first = await floorCells(page);
-        for (const cell of first) {
-            expect(cell.visible, cell.texture).toBe(true);
-            expect(cell.alpha, cell.texture).toBeGreaterThan(0);
-            // Drawn from the namespaced sheet atlas, never the bare texture
-            // the dungeon queues for still props.
-            expect(cell.texture).toBe(`sheet:objects:${SHEET}`);
-            expect(cell.animPlaying, cell.texture).toBe(true);
-            // …at the rate the SWATCH ROW states, looping. A wall fill has no
-            // furniture row, so `ANIMATED_OBJECTS` never named this one.
-            expect(cell.animKey).toBe(`sheet:objects:${SHEET}:down@6r-1`);
-        }
 
         // The frames moved. Poll rather than sleep-and-read once: the phase
         // offset holds a cell on frame 0 for up to one cycle before it
