@@ -6,6 +6,11 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { HomeDeedsService, deedRefusalKey } from '../../../../core/services/home/home-deeds.service';
 import type { DeedOffer } from '../../../../core/services/home/home-deeds.service';
 import { TranslationService } from '@singularity/ngx-utils';
+import { firstValueFrom } from 'rxjs';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
+import { TerrainPickerDialogComponent } from '../terrain-picker-dialog/terrain-picker-dialog.component';
+import type { TerrainId } from '../../../config/terrain-registry';
 
 /**
  * Persian Bank (doc 08): deposit carried Poké so it survives a team
@@ -225,6 +230,8 @@ export class PersianBankDialogComponent {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly deedsService = inject(HomeDeedsService);
+    private readonly terrains = inject(HomeTerrainService);
+    private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
 
     protected readonly deeds = signal<DeedOffer[]>([]);
@@ -274,6 +281,34 @@ export class PersianBankDialogComponent {
                 : this.t(deedRefusalKey(result.reason)),
         );
         await this.refresh();
+        if (result.ok) await this.maybeAskForGround();
+    }
+
+    /**
+     * "Which ground?" — the cabin deed's own question (doc 33 §3, W5a).
+     *
+     * Asked once and free, here rather than on a menu somewhere, because the
+     * deed IS the moment a campsite becomes a base and the counter you paid
+     * at is where a question about what you bought belongs. Re-picking is a
+     * Wares row afterwards.
+     *
+     * Only when the player has never been asked: a tier-2 deed is a bigger
+     * house on the ground they already chose, not a second move. And a
+     * failure to open the picker costs nothing — the default terrain is a
+     * real camp, and the Wares row can still move them.
+     */
+    private async maybeAskForGround(): Promise<void> {
+        try {
+            await this.terrains.load();
+            if (this.terrains.chosen()) return;
+            const ref = this.dialogs.open<TerrainPickerDialogComponent, TerrainId | undefined>(
+                TerrainPickerDialogComponent,
+                { backdropClass: 'cdk-overlay-transparent-backdrop' },
+            );
+            await firstValueFrom(ref.closed);
+        } catch (error) {
+            console.error('[Home] the deed could not ask which ground', error);
+        }
     }
 
     protected buyLabel(offer: DeedOffer): string {

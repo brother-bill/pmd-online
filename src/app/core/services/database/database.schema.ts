@@ -601,7 +601,7 @@ export const pmdTownRecordsSchema = {
  * T2a writes only `tier` and `visibility`.
  */
 export const pmdHomeSchema = {
-    version: 1,
+    version: 2,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -620,6 +620,38 @@ export const pmdHomeSchema = {
          */
         visibility: {
             type: 'string',
+        },
+        /**
+         * v2 (doc 33 §3, W5a): the camp the base stands on (`TerrainId`) and
+         * the structure standing on it (`HouseId`).
+         *
+         * These DID need the bump. `rooms` is a free-form array and `home` on
+         * `pmdProgress` is a free-form object, so both of those absorb new
+         * fields for nothing — but a new TOP-LEVEL property changes this
+         * schema's hash, and RxDB refuses to open a stored collection whose
+         * hash moved without the version moving too. Checked, not assumed:
+         * `database.schema.spec.ts` asserts the version.
+         *
+         * Plain strings rather than enums for the same reason `visibility`
+         * is: a save written by a later build may name a camp this one has
+         * never heard of, and the clamp that decides what we can draw belongs
+         * in `terrain-registry.ts`, not in a stored schema.
+         */
+        terrain: {
+            type: 'string',
+        },
+        house: {
+            type: 'string',
+        },
+        /**
+         * Camps whose own flower beds have already been handed over as yard
+         * placements (doc 33 §2, W5a). One-shot per terrain: without it,
+         * picking a bed up and walking out would plant it again on the way
+         * back in.
+         */
+        seededTerrains: {
+            type: 'array',
+            items: { type: 'string' },
         },
         /**
          * Room layout records (T2b): `{ id, w, h, wallpaper?, floor?,

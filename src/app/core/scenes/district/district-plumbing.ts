@@ -44,8 +44,18 @@ export const DISTRICT_DEPTHS = {
     prop: 8,
     /** `PMDAnimationDriver.initSprites`: shadow 9, sprite 10. */
     player: 10,
-    /** Art that draws OVER the player (cliffs, hut tops — doc 32 §2). */
-    above: 20,
+    /**
+     * Art that draws OVER the player (cliffs, hut tops — doc 32 §2).
+     *
+     * 30, not the 20 it shipped at: the plot's yard band is 24–25
+     * (`AMBIENT_DEPTH` and the ground band below it) and the walker is
+     * y-sorted into it since W5a, so an above-player layer at 20 would have
+     * been drawn UNDER the one thing it exists to cover. Only one map ships
+     * such a layer today — the snow camp's ice pillars, reachable for the
+     * first time as a base terrain — so this is the first build where the
+     * two bands could meet at all.
+     */
+    above: 30,
     /** Station keepers: above the map's own set dressing, below the labels. */
     stationNpc: 40,
     stationLabel: 50,

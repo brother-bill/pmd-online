@@ -2,22 +2,23 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * The west road still goes both ways (doc 22 §2, doc 32 §6 H1).
+ * The west road still goes both ways (doc 22 §2, doc 32 §6 H1, doc 33 §3 W5a).
  *
- * H1 moved the plot's whole map layer — anchors, colliders, camera, walker,
- * the `[E]` prompt, the exit zone and the fade-out handoff — onto
- * `DistrictScene`, on the promise of NO behaviour change. The unit specs cover
- * the numbers; the one thing they cannot cover is the handoff itself, because
- * it is a Phaser camera fade, a scene transition and a spawn point picked from
- * arrival data.
+ * H1 moved the plot's whole map layer onto `DistrictScene`; W5a moved the
+ * ground itself onto one of PMD's friend-area camps, chosen by the player. In
+ * both cases the promise is the same: the road home still works. The unit
+ * specs cover the numbers; what they cannot cover is the handoff, because it
+ * is a Phaser camera fade, a scene transition and a spawn point picked from
+ * arrival data — and after W5a it is also a MAP chosen from a save read
+ * between `preload` and the first `add.image`.
  *
- * So this walks it: down the road, across the plot, INTO the east exit, and
+ * So this walks it: down the road, across the camp, INTO its `hub` rect, and
  * checks the square catches the player at `spawn-west` rather than at the
  * square's middle. Deliberately a walk and not a hook — `openPlot()` is how
- * the player gets OUT to the plot here (the road itself is the hub's, already
- * covered), but coming home has to be the real trigger, since "walked into the
- * rect with intent" is exactly the rule that a rebase could drop while every
- * other assertion stayed green.
+ * the player gets OUT here (the road itself is the hub's, already covered),
+ * but coming home has to be the real trigger, since "walked into the rect
+ * with intent" is exactly the rule a rebase could drop while every other
+ * assertion stayed green.
  *
  * Canvas + CDN test, so it skips itself when the asset host is unreachable,
  * like the rest of the canvas suite.
@@ -93,27 +94,32 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
             { timeout: 60_000 },
         );
 
-        // The plot's spawn point, off its map's own "Stations" layer.
+        // The camp's own spawn point, off its "Stations" layer. Which camp
+        // that is belongs to the save, so this reads the base rather than
+        // carrying a copy of a coordinate that moves with the pick.
+        const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+        expect(base.terrain).toBe('forest'); // a fresh save has never picked
         await expect(async () => {
-            expect(await playerPos(page)).toEqual({ x: 600, y: 248 });
+            expect(await playerPos(page)).toEqual({ x: 252, y: 440 });
         }).toPass({ timeout: 30_000 });
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(4);
+        // The painted districts' framing (doc 32 §2), not the 16px maps' 4.
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
 
         // Walking AWAY does not depart, and the walker is actually walking —
         // otherwise a scene that never transitions would pass the same way a
         // frozen one does.
-        await walk(page, 'ArrowLeft', 500);
-        const west = await playerPos(page);
-        expect(west!.x).toBeLessThan(600);
+        await walk(page, 'ArrowUp', 500);
+        const north = await playerPos(page);
+        expect(north!.y).toBeLessThan(440);
         expect(await currentScene(page)).toBe('PlotScene');
 
-        // Now east, INTO the exit: the fade-out runs and the square takes
-        // over. (The other half of the rule — standing IN the rect without
-        // walking must not depart — cannot be staged from here: the rect is
-        // the only way east, so every body that reaches it walked in. It is
-        // the base class's `maybeDepart` intent check, and the plot's `[E]`
-        // prompt spec is where the rest of that gate is covered.)
-        await walk(page, 'ArrowRight', 2500);
+        // Now back down, INTO the exit: the fade-out runs and the square
+        // takes over. (The other half of the rule — standing IN the rect
+        // without walking must not depart — cannot be staged from here: the
+        // rect is the only way out, so every body that reaches it walked in.
+        // It is the base class's `maybeDepart` intent check, and the plot's
+        // `[E]` prompt spec is where the rest of that gate is covered.)
+        await walk(page, 'ArrowDown', 2500);
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
             { timeout: 60_000 },

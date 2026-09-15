@@ -129,6 +129,9 @@ class FakeHomes {
 function ownerHome(): HomeSnapshot {
     return {
         tier: 1,
+        // The ground and the structure ride the snapshot since W5a (doc 33 §3).
+        terrain: 'forest',
+        house: 'house',
         rooms: [
             {
                 id: 'main',

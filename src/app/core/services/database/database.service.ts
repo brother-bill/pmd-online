@@ -339,6 +339,23 @@ export interface PmdHome {
      * this needs no schema version bump (the stored type is `string`).
      */
     visibility?: 'private' | 'friends' | 'public';
+    /**
+     * The camp this base stands on and the structure on it (doc 33 §3, W5a) —
+     * `TerrainId` / `HouseId`, stored as plain strings.
+     *
+     * Deliberately NOT typed to the unions here. This is the STORED shape,
+     * which may have been written by a build that shipped a camp this one
+     * does not, and the clamps (`sanitizeTerrainId`/`sanitizeHouseId`) are
+     * what turn a stored string into a terrain we can actually draw — the
+     * same arrangement `PlacedItemState` has with `FlowerState`.
+     *
+     * Absent means "never picked": the deed asks at tier 1, and until then a
+     * campsite is a tent on the default ground.
+     */
+    terrain?: string;
+    house?: string;
+    /** Terrains whose own flower beds have already been seeded (doc 33 §2). */
+    seededTerrains?: string[];
     rooms?: Record<string, unknown>[];
     placed?: Record<string, unknown>[];
     /** Roster ids of the Pokémon living here (doc 22 §7). */
@@ -503,7 +520,12 @@ export class DatabaseService {
                     // ids. Nothing had written the field yet, so the
                     // identity passthrough every other collection uses is
                     // the whole migration.
-                    migrationStrategies: { 1: (d: unknown) => d },
+                    // v2 (W5a) added optional `terrain`/`house`. Absent = the
+                    // player has never been asked which ground they want,
+                    // which is exactly what every save that predates the
+                    // deed's question means — identity again, and the
+                    // registries' defaults do the rest.
+                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
                 },
                 pmdRunState: {
                     schema: pmdRunStateSchema,

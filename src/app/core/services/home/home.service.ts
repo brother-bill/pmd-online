@@ -9,7 +9,9 @@ import {
     sanitizeHomeSnapshot,
 } from '../../../shared/lib/home/home-snapshot';
 import type { HomeSnapshot, HomeVisibility } from '../../../shared/lib/home/home-snapshot';
-import { EXTERIOR_ID, EXTERIOR_SIZE, roomsForTier } from '../../../shared/lib/home/placement';
+import { EXTERIOR_ID, exteriorSize, roomsForTier } from '../../../shared/lib/home/placement';
+import { sanitizeTerrainId } from '../../../shared/config/terrain-registry';
+import { sanitizeHouseId } from '../../../shared/config/house-registry';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -120,16 +122,22 @@ export class HomeService {
         for (const raw of home.rooms ?? []) {
             if (typeof raw?.['id'] === 'string') saved.set(raw['id'] as string, raw);
         }
+        const yard = exteriorSize(tier);
         const rooms: RoomLayout[] = [
             ...shapes.map((shape, index) => {
                 const id = index === 0 ? 'main' : 'ext';
                 return roomFrom(saved.get(id), id, shape.w, shape.h);
             }),
-            roomFrom(saved.get(EXTERIOR_ID), EXTERIOR_ID, EXTERIOR_SIZE.w, EXTERIOR_SIZE.h),
+            roomFrom(saved.get(EXTERIOR_ID), EXTERIOR_ID, yard.w, yard.h),
         ];
 
         const draft: HomeSnapshot = {
             tier,
+            // The ground and the structure ride the snapshot (doc 33 §3, W5a):
+            // a visitor walks into the camp the owner picked, not into
+            // whichever one this client happens to be standing on.
+            terrain: sanitizeTerrainId(home.terrain),
+            house: sanitizeHouseId(home.house),
             rooms,
             residents: residents.map(entry => ({
                 species: entry.species,

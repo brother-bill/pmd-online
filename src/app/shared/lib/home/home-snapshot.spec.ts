@@ -30,6 +30,9 @@ import { resolveRoomEffects } from './room-effects';
 function validSnapshot(): HomeSnapshot {
     return {
         tier: 1,
+        // The ground and the structure ride the snapshot since W5a (doc 33 §3).
+        terrain: 'forest',
+        house: 'house',
         rooms: [
             {
                 id: 'main',
@@ -244,10 +247,15 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
         const out = sanitizeHomeSnapshot(validSnapshot())!;
         expect(Object.keys(out).sort()).toEqual([
             'badge',
+            // W5a's two (doc 33 §3) are ids out of this build's own
+            // registries, clamped below — a camp name and a structure name,
+            // neither of which is a path, a URL or a texture key.
+            'house',
             'leaderSpecies',
             'residents',
             'rooms',
             'teamName',
+            'terrain',
             'tier',
             'updatedAt',
             'visibility',

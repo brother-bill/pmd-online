@@ -932,6 +932,48 @@ export const BALANCE = {
     homeSlotsByTier: [4, 20, 40, 60, 60],
     /** Exterior (yard) slots per tier — `outdoors` furniture only. */
     homeExteriorSlotsByTier: [4, 4, 8, 8, 12],
+    /**
+     * How far the yard reaches from the door, in CELLS (doc 33 §3, W5a).
+     *
+     * The yard used to be a fixed 8×4 rectangle painted on `plot.json`; on
+     * real terrain it is "the ground around your house", so it is a radius
+     * instead — the square of cells within this chebyshev distance of the
+     * door, which makes the yard grid (2r+1)² and puts the house in the
+     * middle of its own garden.
+     *
+     * The numbers are chosen against `homeExteriorSlotsByTier`, not against
+     * the map: tier 1 grants 4 pieces on a 5×5 apron, tier 4 grants 12 on a
+     * 13×13. The grid is always roomier than the slot cap, deliberately —
+     * WHERE a piece goes should be the decision, not whether there is a free
+     * cell left. Capped by `MAX_ROOM_SIDE` (16) in the snapshot, which 13 is
+     * comfortably inside.
+     */
+    yardRadiusByTier: [2, 2, 3, 4, 6],
+    /**
+     * Re-picking the ground your base stands on, at the Wares counter
+     * (doc 33 §3: "chosen at the deed and re-choosable at Wares for a fee;
+     * the first choice is free").
+     *
+     * Priced between the cabin deed (3500) and the house deed (9000): moving
+     * a whole base is a real decision and should cost more than filling a
+     * yard with furniture, but it must never be the thing a player saves up
+     * for instead of the next tier. Paid from carried Poké at the counter,
+     * like every other Wares row — the deeds are the bank's business.
+     */
+    terrainRepickPrice: 5000,
+    /**
+     * How many of a camp's OWN flower beds are handed to the owner as placed
+     * pieces the first time they arrive on it (doc 33 §2, W5a).
+     *
+     * PMDO's `Decorations` points are real entities — `Flowers_Town_3` at
+     * (216,424) — and the ones that fall inside the yard grid become ordinary
+     * yard placements, so the owner can pick them up, move them or sell them
+     * like anything else they own. Two, not "all of them": they count against
+     * `homeExteriorSlotsByTier`, which is 4 at tier 1, and a camp that fills
+     * your whole yard before you have placed anything is a camp you have to
+     * clear before you can decorate.
+     */
+    terrainSeedFlowerCap: 2,
     /** Residents a house holds per tier (doc 22 §7); the tent holds none. */
     homeResidentsByTier: [0, 1, 3, 6, 8],
     /** Interior rooms per tier: [w, h] each. The tent has no interior grid. */

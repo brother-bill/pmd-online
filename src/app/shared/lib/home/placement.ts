@@ -75,13 +75,34 @@ export interface RoomLayout {
 export const EXTERIOR_ID = 'yard';
 
 /**
- * The yard grid (doc 22 §3.2): a fixed exterior plot, slot-capped by tier.
+ * The yard grid (doc 33 §3, W5a): the ground within `yardRadiusByTier` cells
+ * of the door, so the grid is (2r+1)² with the DOOR AT ITS CENTRE.
+ *
+ * It used to be a fixed 8×4 rectangle, which is what `plot.json` had painted
+ * on it; on real terrain there is no painted rectangle to be faithful to, and
+ * "the ground around your house" is a radius. The cell the door stands on is
+ * `yardDoorCell` below — dead centre — and the pieces are still slot-capped
+ * by tier exactly as before.
  *
  * Lives here rather than beside the editor because the snapshot builder
  * (doc 22 §6) needs it too, and a shared constant in a leaf module is the
  * difference between one import and an import cycle.
  */
-export const EXTERIOR_SIZE = { w: 8, h: 4 } as const;
+export function yardRadius(tier: number): number {
+    const table = BALANCE.yardRadiusByTier;
+    return table[Math.max(0, Math.min(table.length - 1, Math.floor(tier)))];
+}
+
+/** The yard's grid at a tier — always odd-sided, so the door has a centre. */
+export function exteriorSize(tier: number): { w: number; h: number } {
+    const side = yardRadius(tier) * 2 + 1;
+    return { w: side, h: side };
+}
+
+/** The cell the door stands on: the middle of the yard, whatever its size. */
+export function yardDoorCell(room: Pick<RoomLayout, 'w' | 'h'>): Cell {
+    return { x: Math.floor(room.w / 2), y: Math.floor(room.h / 2) };
+}
 
 export interface Cell {
     x: number;
@@ -105,7 +126,9 @@ export type PlacementReason =
     | 'yard-only'
     | 'bad-rotation'
     | 'slots-full'
-    | 'blocks-door';
+    | 'blocks-door'
+    /** The yard's grid says here, the TERRAIN says no (doc 33 §3, W5a). */
+    | 'not-your-ground';
 
 export type PlacementResult =
     | { ok: true }
@@ -259,6 +282,23 @@ export interface PlacementContext {
     placedInBucket: number;
     /** Editing an existing instance: it does not block or count against itself. */
     movingInstanceId?: string;
+    /**
+     * Cells of this room the GROUND refuses (doc 33 §3, W5a) — `"x,y"` keys.
+     *
+     * The yard is a square of cells around the door, and a real camp is not a
+     * square: a corner of it is in the river, or under the house, or inside
+     * the tree band the converter turned into collision. Those cells are in
+     * the grid (the grid is derived from the tier, not from the map) and they
+     * are not ground you own.
+     *
+     * Passed IN rather than read here on purpose. This module is pure and
+     * knows nothing about Tiled, and what "not ground" means is a fact about
+     * the terrain the scene is standing on — so the scene floods its own map
+     * and hands the answer over, and a spec can hand over a set by hand.
+     * Absent means "every cell in the grid is ground", which is what the old
+     * painted 8×4 yard was and what every interior room still is.
+     */
+    blockedGround?: ReadonlySet<string>;
 }
 
 /**
@@ -299,6 +339,15 @@ export function validatePlacement(
     const cells = footprintCells(def, candidate);
     for (const cell of cells) {
         if (!inBounds(room, cell)) return no('out-of-bounds');
+    }
+
+    // The terrain's own veto, before any rule about furniture: a cell under
+    // the house or out in the river is not somewhere a piece "does not fit",
+    // it is somewhere that is not the yard (doc 33 §3, W5a).
+    if (ctx.blockedGround) {
+        for (const cell of cells) {
+            if (ctx.blockedGround.has(cellKey(cell.x, cell.y))) return no('not-your-ground');
+        }
     }
 
     // (2) the wall row belongs to wall pieces, and only to them

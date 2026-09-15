@@ -108,10 +108,13 @@ describe('HomeEditorStore — opening', () => {
     it('grows with the tier', async () => {
         const { store } = setup(save => (save.home = { id: 'main', tier: 3 }));
         await store.openEditor();
+        // The yard grows with the tier too since W5a (doc 33 §3): it is the
+        // ground within `yardRadiusByTier` cells of the door, so tier 3's
+        // radius of 4 is a 9×9 grid with the door dead centre.
         expect(store.rooms().map(r => `${r.id}:${r.w}x${r.h}`)).toEqual([
             'main:12x8',
             'ext:8x6',
-            `${EXTERIOR_ID}:8x4`,
+            `${EXTERIOR_ID}:9x9`,
         ]);
     });
 

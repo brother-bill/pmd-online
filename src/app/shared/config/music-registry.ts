@@ -13,8 +13,39 @@ import type { DungeonDef, ThemeTag } from './dungeon-registry';
 
 export const HUB_BGM = 'explorers_of_sky/1-14-treasure-town';
 
-/** The west-road plot / home scene (doc 22): the Rescue Team Base theme. */
+/**
+ * The west-road plot / home scene (doc 22): the Rescue Team Base theme.
+ *
+ * Still the track for the interior overlay and for a terrain that somehow has
+ * none; W5a gives each CAMP its own (below), because the ground the base
+ * stands on changed and the music is part of the ground.
+ */
 export const PLOT_BGM = 'blue_rescue_team/1-10-rescue-team-base';
+
+/**
+ * The seven base terrains (doc 33 §2/§3, W5a).
+ *
+ * PMDO gives each camp a `music` map property — `Base Town.ogg`,
+ * `Canyon Camp.ogg`, `Snow Camp.ogg` … — naming tracks the gamerip library
+ * does not carry under those names. The translation is not a guess, though:
+ * these maps ARE Red/Blue Rescue Team's **friend areas**, and the library
+ * carries the friend-area themes verbatim. So `Base Town.ogg` over
+ * `forest_camp` is Friend Area - Forest, and so on down the list.
+ *
+ * Every file below was checked live on the CDN (2026-09-15) — a track that
+ * 404s is silence under a whole terrain, and `MusicService` has no way to
+ * tell us.
+ */
+export const FOREST_BGM = 'blue_rescue_team/1-17-friend-area-forest';
+export const CANYON_BGM = 'blue_rescue_team/1-18-friend-area-wilds';
+export const CLIFF_BGM = 'blue_rescue_team/1-16-friend-area-steppe';
+/** No friend area is a snowfield; DX's Rainbow Peak is the coldest calm we have. */
+export const SNOW_BGM = 'rescue_team_dx/1-66-friend-area-rainbow-peak';
+/** Shaymin's gracidea clearing — DX's Healing Forest, not RB's `Aftermath`. */
+export const GARDEN_BGM = 'rescue_team_dx/1-75-friend-area-healing-forest';
+/** The evolution pool: the friend area that is literally a pool. */
+export const SPRING_BGM = 'blue_rescue_team/1-20-friend-area-pond';
+export const CAVESTOP_BGM = 'blue_rescue_team/1-56-friend-area-caves';
 
 /**
  * The Guild Grounds — the town's north district (doc 32 §2, H2).

@@ -10,7 +10,7 @@
  "tileheight": 24,
  "infinite": false,
  "nextlayerid": 7,
- "nextobjectid": 116,
+ "nextobjectid": 121,
  "tilesets": [],
  "properties": [
   {
@@ -700,6 +700,17 @@
      "height": 528,
      "rotation": 0,
      "visible": true
+    },
+    {
+     "id": 120,
+     "name": "hub",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 775,
+     "y": 248,
+     "width": 8,
+     "height": 216
     }
    ],
    "visible": true,
@@ -882,6 +893,54 @@
        "value": 2
       }
      ]
+    },
+    {
+     "id": 116,
+     "name": "spawn",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 756,
+     "y": 348
+    },
+    {
+     "id": 117,
+     "name": "house",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 356,
+     "y": 248
+    },
+    {
+     "id": 118,
+     "name": "wares",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 456,
+     "y": 248
+    },
+    {
+     "id": 119,
+     "name": "sign",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 700,
+     "y": 348
     }
    ],
    "visible": true,

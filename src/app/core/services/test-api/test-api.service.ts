@@ -42,6 +42,8 @@ import { HomeService } from '../home/home.service';
 import { HomeVisitStore } from '../home/home-visit.store';
 import { GardenService } from '../home/garden.service';
 import { HomeEditorStore } from '../home/home-editor.store';
+import { HomeTerrainService } from '../home/home-terrain.service';
+import { sanitizeTerrainId } from '../../../shared/config/terrain-registry';
 import { resolveRoomEffects } from '../../../shared/lib/home/room-effects';
 import { InputBindingsService } from '../input/input-bindings.service';
 import { ALL_INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
@@ -153,6 +155,7 @@ export class TestApiService {
     private readonly homes = inject(HomeService);
     private readonly homeVisits = inject(HomeVisitStore);
     private readonly homeEditor = inject(HomeEditorStore);
+    private readonly terrains = inject(HomeTerrainService);
     private readonly garden = inject(GardenService);
     private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
@@ -808,11 +811,34 @@ export class TestApiService {
                     prefix === 'async'
                         ? ({ kind: 'async', userId: id, teamName: '' } as const)
                         : ({ kind: 'model', id, teamName: '' } as const);
+                // Through the SCENE when one is standing (doc 33 §3, W5a): a
+                // visit to a base on another camp is a scene restart, and a
+                // probe that begins the visit in the store alone would draw
+                // the host's layout on our own ground.
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugVisit?: (t: typeof target) => Promise<boolean>;
+                };
+                // `false` means the scene is still staging its walker, which
+                // a probe retries; the store fallback below is for a caller
+                // that is not standing on the plot at all.
+                if (scene?.openDebugVisit && (await scene.openDebugVisit(target))) {
+                    const live = this.homeVisits.visit();
+                    return live
+                        ? { status: live.status, source: live.source, plotKey: live.plotKey }
+                        : { status: 'empty', source: 'local', plotKey: '' };
+                }
+                if (scene?.openDebugVisit) {
+                    return { status: 'loading', source: 'local', plotKey: '' };
+                }
                 const state = await this.homeVisits.begin(target);
                 return { status: state.status, source: state.source, plotKey: state.plotKey };
             },
             /** Leave whatever house we are in and stand on our own plot. */
-            leaveHomeVisit: () => {
+            leaveHomeVisit: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    leaveDebugVisit?: () => Promise<boolean>;
+                };
+                if (scene?.leaveDebugVisit) return scene.leaveDebugVisit();
                 this.homeVisits.end();
                 return true;
             },
@@ -945,6 +971,30 @@ export class TestApiService {
                 };
                 return (await scene?.openDebugInterior?.()) ?? false;
             },
+
+            /**
+             * The base as the plot scene built it (doc 33 §3, W5a): which
+             * camp, where its house/sign/wares/pond anchors landed, the
+             * structure standing on it, and the yard grid with how many of
+             * its cells the ground refuses.
+             *
+             *   __pmdTestApi.plotBase()
+             *   // { terrain: 'forest', house: 'house', door: {x:228,y:204}, … }
+             */
+            plotBase: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugBase?: () => unknown;
+                };
+                return scene?.debugBase?.() ?? null;
+            },
+
+            /**
+             * Pick the ground without the deed and without the counter — the
+             * picker's own write, which is what a spec about ARRIVING on a
+             * camp should be skipping. Takes effect on the next entry to the
+             * plot, exactly as a pick made at Wares does.
+             */
+            pickTerrain: (id: string) => this.terrains.choose(sanitizeTerrainId(id)),
 
             /**
              * What the interact key would do where the player is pointing

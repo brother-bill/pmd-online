@@ -10,8 +10,10 @@
  *
  * Two map shapes are supported, because the town has both:
  *
- * - **the plot shape** — `tilelayer`s drawn through a tileset image
- *   (`plot.json`: "Below Player", "Above Player" over `5327.png`);
+ * - **the tile-layer shape** — `tilelayer`s drawn through a tileset image
+ *   (`square.json`: "Below Player", "World (Collide)", "Above Player" over
+ *   `5327.png`). The west road used to be one of these too; W5a moved it
+ *   onto doc 33's painted camps, so the square is the last of them;
  * - **the district shape** — an `imagelayer` below the player, optionally a
  *   second one above it, at whatever grid the painting was authored on.
  *   The painting IS the map (doc 32 §2): art layers are the identity
