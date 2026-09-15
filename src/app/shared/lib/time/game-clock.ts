@@ -31,10 +31,41 @@ import type Phaser from 'phaser';
  * failed on shard 3 of run 34937103082 while passing everywhere else.
  *
  * What we keep is the part that earns its keep: the spike guard one branch
- * further down, `delta > _min` (200ms, i.e. below `fps.min` = 5fps), which
- * substitutes the last sane delta. THAT is what stops a tab restored after a
- * minute from fast-forwarding the world in one frame — not the clamp above
- * it, which only makes a slow device play the game slowly.
+ * further down, `delta > _min`, which substitutes the last sane delta. THAT
+ * is what stops a tab restored after a minute from fast-forwarding the world
+ * in one frame — not the clamp above it, which only makes a slow device play
+ * the game slowly.
+ *
+ * We keep it, but not at the vendor's threshold, because at 200ms that guard
+ * is not a guard — it is a latch (fleet/job-660 follow-up). Read it again:
+ *
+ * ```js
+ * if (delta > this._min) {
+ *     delta = history[idx];            // the last 'sane' delta
+ *     delta = Math.min(delta, this._min);
+ * }
+ * history[idx] = delta;                // …which is then written BACK
+ * ```
+ *
+ * It does not clamp the frame, it *replaces* it with the smoothing history —
+ * and then stores the replacement. So the moment a machine's frame time stays
+ * above `_min`, every frame is substituted, every substitution is fed back,
+ * and the history can never learn a real delta again. It sticks at whatever
+ * seeded it, which `resetDelta` sets to one 60fps frame. There is no recovery
+ * path: the clock is latched at 16.67ms per frame for the life of the game,
+ * however long the frames actually take.
+ *
+ * `fps.min` defaults to 5, so the cliff is at 200ms — and a software renderer
+ * lands right on it. A GitHub runner sustaining 4fps reported
+ * `{fps: 4, rawDelta: 317, delta: 17, simSecondsPerSecond: 0.07}`: the world
+ * being told 7% of the time that passed, forever, with the window focused and
+ * the cool-down already spent. Both of the earlier fixes were in place and
+ * neither could help, because this is the third branch, not the first two.
+ *
+ * So the threshold moves to `SPIKE_FLOOR_MS`. A frame over a second is a real
+ * discontinuity — a restored tab, a suspended process, a long GC — and still
+ * gets substituted. A frame of 317ms is a slow computer, and the time on it
+ * genuinely elapsed, so the simulation is told so.
  *
  * A hidden tab is untouched: `HIDDEN` → `Game.onHidden` → `loop.pause()` +
  * the PAUSE event still pause the game, and the browser stops firing rAF
@@ -58,10 +89,25 @@ import type Phaser from 'phaser';
  */
 const PANIC_FRAMES = 0;
 
+/**
+ * How long a frame has to be before it is treated as a gap rather than a slow
+ * frame — `TimeStep#_min` after the fix, up from the vendor's 200ms.
+ *
+ * One second is chosen to sit above anything a renderer can do honestly and
+ * below anything that is really a discontinuity. The slowest frame measured on
+ * a software-rendered runner is ~320ms; a tab restored from the background
+ * comes back with seconds or minutes. Nothing legitimate lives in between.
+ */
+const SPIKE_FLOOR_MS = 1000;
+
 /** The slice of `Phaser.Core.TimeStep` this patch touches. */
 interface GameClock {
     blur(): void;
     panicMax: number;
+    /** `fps.min`; the vendor derives `_min` from it, once, in the constructor. */
+    minFps: number;
+    /** The spike guard's threshold in ms. Derived, so it is set directly. */
+    _min: number;
     resetDelta(): void;
 }
 
@@ -77,9 +123,16 @@ export function keepGameClockRealTime(game: Phaser.Game): () => void {
 
     const vendorBlur = loop.blur;
     const vendorPanicMax = loop.panicMax;
+    const vendorMinFps = loop.minFps;
+    const vendorMin = loop._min;
 
     loop.blur = () => undefined;
     loop.panicMax = PANIC_FRAMES;
+    // `_min` is computed from `minFps` in the constructor and never again, so
+    // setting the threshold means setting the derived field; `minFps` follows
+    // so anything reading the config back sees one answer, not two.
+    loop._min = SPIKE_FLOOR_MS;
+    loop.minFps = 1000 / SPIKE_FLOOR_MS;
     // `start()` already ran its own resetDelta with the vendor panicMax, so
     // the loop is mid-cool-down right now — on a slow box that is the first
     // several seconds of play, which is exactly when the player is walking
@@ -89,5 +142,7 @@ export function keepGameClockRealTime(game: Phaser.Game): () => void {
     return () => {
         loop.blur = vendorBlur;
         loop.panicMax = vendorPanicMax;
+        loop.minFps = vendorMinFps;
+        loop._min = vendorMin;
     };
 }

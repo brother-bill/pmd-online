@@ -24,8 +24,9 @@ class VendorTimeStep {
     deltaSmoothingMax = 10;
     panicMax = 120;
     inFocus = true;
-    /** 1000 / fps.min (5) — the spike guard's threshold. */
-    readonly _min = 200;
+    minFps = 5;
+    /** 1000 / fps.min — the spike guard's threshold, derived once, like the vendor. */
+    _min = 1000 / this.minFps;
     /** 1000 / fps.target (60). */
     readonly _target = 1000 / 60;
     _coolDown = 0;
@@ -118,6 +119,13 @@ function simTimeRatio(loop: VendorTimeStep, frameMs: number, frames = 30): numbe
 /** The runner's profile: software rendering at ~7fps. */
 const SLOW_FRAME_MS = 140;
 
+/**
+ * The profile that latched the clock: ~3fps, i.e. a frame LONGER than the
+ * vendor's 200ms spike threshold. The deploy of 2026-09-15 reported
+ * `{fps: 4, rawDelta: 317}` from a GitHub runner.
+ */
+const CRAWLING_FRAME_MS = 317;
+
 describe('game-clock', () => {
     it('reproduces the bug: unfocused and slow, the world barely moves', () => {
         const loop = new VendorTimeStep();
@@ -162,10 +170,35 @@ describe('game-clock', () => {
         keepGameClockRealTime(gameWith(loop));
         simTimeRatio(loop, 16, 20);
 
-        // A tab restored after 30 seconds: the guard below the clamp (delta
-        // over `fps.min`) is the one that matters, and it is untouched.
+        // A tab restored after 30 seconds: the guard below the clamp is the
+        // one that matters, and it still fires — at a threshold a renderer
+        // cannot reach by being slow, rather than one it reaches at 5fps.
         loop.step(30_000);
         expect(loop.delta).toBeLessThanOrEqual(loop._min);
+        expect(loop._min).toBe(1000);
+    });
+
+    it('reproduces the latch: below fps.min the spike guard never lets go', () => {
+        const loop = new VendorTimeStep();
+        // Focused, cool-down spent — neither earlier fix is even in play here.
+        loop.panicMax = 0;
+        loop.resetDelta();
+
+        // Every frame is over `_min` (200ms), so every frame is REPLACED by
+        // the smoothing history and the replacement is written back. Nothing
+        // real ever enters the history, so it stays at the 60fps frame
+        // `resetDelta` seeded it with — for good. Run it long enough that a
+        // recovering clock would obviously have recovered.
+        expect(simTimeRatio(loop, CRAWLING_FRAME_MS, 300)).toBeLessThan(0.1);
+        expect(loop.inFocus).toBe(true);
+    });
+
+    it('lets a slow computer be slow, not slow-motion', () => {
+        const loop = new VendorTimeStep();
+        keepGameClockRealTime(gameWith(loop));
+
+        simTimeRatio(loop, CRAWLING_FRAME_MS, loop.deltaSmoothingMax);
+        expect(simTimeRatio(loop, CRAWLING_FRAME_MS, 300)).toBeCloseTo(1, 2);
     });
 
     it('a hidden tab is still the browser pausing us, not this patch', () => {
