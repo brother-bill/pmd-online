@@ -8,7 +8,15 @@ import {
     rotatedFootprint,
 } from './furniture-registry';
 import { ITEM_REGISTRY } from './item-registry';
-import { SWATCH_LIST, unlockedSwatches } from './swatch-registry';
+import {
+    MAX_SWATCH_FPS,
+    SWATCH_LIST,
+    isSheetSwatch,
+    swatchForRef,
+    swatchRef,
+    unlockedSwatches,
+} from './swatch-registry';
+import type { SwatchDef } from './swatch-registry';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import { WARES_CATEGORIES, waresCategory } from './shop.config';
 
@@ -95,8 +103,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
     });
 
     it('unlocks the dump stills and the three statues as real art (doc 31 D1)', () => {
+        // 50 at D1 (6 originals + 10 flower strips + 34 unlocked), and the
+        // three D3 carpets since — every one of them real art on the CDN.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(50);
+        expect(real.length).toBe(53);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
             'stump_chair', 'stump_chair_indoors', 'stump_table', 'stump_table_indoors',
@@ -162,6 +172,31 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         expect(getFurnitureDef('house_normal')!.yardOnly).toBe(true);
     });
 
+    it('only lets a CARPET carry room effects, and only a walkable one', () => {
+        // doc 31 §2.2: carpets are `'rug'`-layer rows. Effects are a
+        // property of the room's SURFACES — the wallpaper, the floor and the
+        // rugs on it — so a sofa that changed the music would make every
+        // placement an effect decision (`room-effects.ts`'s resolver only
+        // looks at rugs, and a row it never reads is a dead declaration).
+        for (const def of all) {
+            if (!def.effects) continue;
+            expect(def.layer, def.id).toBe('rug');
+            expect(def.walkable, def.id).toBe(true);
+        }
+        // …and the three D3 carpets are there, one per declared footprint.
+        const carpets = all.filter(def => def.id.startsWith('carpet_'));
+        expect(carpets.length).toBe(3);
+        expect(carpets.map(c => `${c.footprint.w}x${c.footprint.h}`).sort()).toEqual([
+            '2x2',
+            '3x2',
+            '3x3',
+        ]);
+        for (const carpet of carpets) {
+            expect(carpet.animated, carpet.id).toBe(true);
+            expect(carpet.category, carpet.id).toBe('rugs');
+        }
+    });
+
     it('only lets surface pieces sit on something and only tables be tables', () => {
         for (const def of all) {
             if (def.surfaceSlots !== undefined) {
@@ -174,27 +209,96 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
 });
 
 describe('swatch registry (doc 22 §5.3)', () => {
+    const atlasSwatches = SWATCH_LIST.filter(s => s.art.kind === 'atlas');
+    const sheetSwatches = SWATCH_LIST.filter(
+        (s): s is SwatchDef & { art: { kind: 'sheet'; sheet: string; fps: number } } =>
+            s.art.kind === 'sheet',
+    );
+
     it('offers a wallpaper and a floor per distinct dungeon atlas', () => {
         const atlases = new Set(DUNGEON_REGISTRY.map(d => d.tileset));
-        expect(SWATCH_LIST.length).toBe(atlases.size * 2);
-        expect(SWATCH_LIST.filter(s => s.section === 'wall').length).toBe(atlases.size);
-        expect(SWATCH_LIST.filter(s => s.section === 'floor').length).toBe(atlases.size);
+        expect(atlasSwatches.length).toBe(atlases.size * 2);
+        expect(atlasSwatches.filter(s => s.section === 'wall').length).toBe(atlases.size);
+        expect(atlasSwatches.filter(s => s.section === 'floor').length).toBe(atlases.size);
     });
 
     it('gates every swatch on clearing the dungeon it remembers', () => {
         expect(unlockedSwatches(new Set())).toEqual([]);
 
+        // Tiny Woods has no animated fill, so its clear still unlocks the
+        // static pair and nothing else — the assertion this had before D3.
         const first = DUNGEON_REGISTRY[0];
         const unlocked = unlockedSwatches(new Set([first.id]));
         expect(unlocked.length).toBe(2);
-        expect(unlocked.every(s => s.tileset === first.tileset)).toBe(true);
+        expect(
+            unlocked.every(s => s.art.kind === 'atlas' && s.art.tileset === first.tileset),
+        ).toBe(true);
         expect(unlocked.map(s => s.section).sort()).toEqual(['floor', 'wall']);
     });
 
     it('hands a shared atlas to the EARLIEST dungeon that uses it', () => {
-        for (const swatch of SWATCH_LIST) {
-            const earliest = DUNGEON_REGISTRY.find(d => d.tileset === swatch.tileset)!;
+        for (const swatch of atlasSwatches) {
+            const tileset = swatch.art.kind === 'atlas' ? swatch.art.tileset : '';
+            const earliest = DUNGEON_REGISTRY.find(d => d.tileset === tileset)!;
             expect(swatch.dungeonId, swatch.id).toBe(earliest.id);
+        }
+    });
+
+    // ─── the animated shape (doc 31 §2.2, D3) ───
+
+    it('ships animated swatches for both sections, gated like the rest', () => {
+        expect(sheetSwatches.length).toBeGreaterThanOrEqual(6);
+        expect(sheetSwatches.some(s => s.section === 'wall')).toBe(true);
+        expect(sheetSwatches.some(s => s.section === 'floor')).toBe(true);
+        for (const swatch of sheetSwatches) {
+            // Unlocked by a real dungeon, exactly like a static theme — an
+            // animated wall is a nicer wall, never a second kind of thing.
+            expect(
+                DUNGEON_REGISTRY.some(d => d.id === swatch.dungeonId),
+                `${swatch.id} names a dungeon that does not exist`,
+            ).toBe(true);
+            expect(swatch.art.sheet.length, swatch.id).toBeGreaterThan(0);
+            expect(swatch.art.fps, swatch.id).toBeGreaterThan(0);
+            expect(swatch.art.fps, swatch.id).toBeLessThanOrEqual(MAX_SWATCH_FPS);
+        }
+    });
+
+    it('gives every animated swatch the still twin of its own dungeon', () => {
+        // The fallback is what makes the D5 pipeline upload a no-deploy
+        // change (swatch-registry.ts's header). A row that fell back to some
+        // OTHER dungeon's walls would be a theme that changes when the art
+        // lands, which is the one thing the fallback exists to avoid.
+        for (const swatch of sheetSwatches) {
+            const dungeon = DUNGEON_REGISTRY.find(d => d.id === swatch.dungeonId)!;
+            const ref = swatchRef(swatch);
+            expect(isSheetSwatch(ref), swatch.id).toBe(true);
+            expect((ref as { tileset?: string }).tileset, swatch.id).toBe(dungeon.tileset);
+        }
+    });
+
+    it('finds the row a stored ref came from, for both shapes', () => {
+        // How a room's EFFECTS are found again: the save carries the art,
+        // not the id (doc 22 §4), and a visitor resolves from the snapshot.
+        for (const swatch of [...sheetSwatches, ...atlasSwatches.slice(0, 4)]) {
+            expect(swatchForRef(swatch.section, swatchRef(swatch))?.id).toBe(swatch.id);
+        }
+        // Another section's ref is a different swatch, never this one.
+        const floor = atlasSwatches.find(s => s.section === 'floor')!;
+        expect(swatchForRef('wall', swatchRef(floor))?.id).not.toBe(floor.id);
+        expect(swatchForRef('floor', undefined)).toBeUndefined();
+    });
+
+    it('never declares a room effect that is not cosmetic', () => {
+        // The one rule doc 31 §2.2 states twice: room effects are ambience,
+        // music, a mood tag and a tint. If a fifth field ever appears here,
+        // this is where somebody has to argue for it.
+        for (const swatch of SWATCH_LIST) {
+            if (!swatch.effects) continue;
+            expect(Object.keys(swatch.effects).sort(), swatch.id).toEqual(
+                Object.keys(swatch.effects)
+                    .filter(k => ['ambience', 'bgm', 'mood', 'light'].includes(k))
+                    .sort(),
+            );
         }
     });
 

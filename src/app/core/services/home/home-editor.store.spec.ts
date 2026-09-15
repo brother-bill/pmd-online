@@ -4,7 +4,7 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, roomDoor } from '../../../shared/lib/home/placement';
-import { SWATCH_LIST } from '../../../shared/config/swatch-registry';
+import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
 
 /**
  * An in-memory stand-in for the save layer with the SAME cap semantics the
@@ -411,7 +411,7 @@ describe('HomeEditorStore — undo', () => {
         await store.openEditor();
         expect(store.room()!.wallpaper).toBeUndefined();
         expect(await store.applySwatch(wall.id)).toBe(true);
-        expect(store.room()!.wallpaper).toEqual({ tileset: wall.tileset, variant: wall.variant });
+        expect(store.room()!.wallpaper).toEqual(swatchRef(wall));
         expect(await store.undo()).toBe(true);
         expect(store.room()!.wallpaper).toBeUndefined();
     });

@@ -2,6 +2,7 @@ import { ObjectFrameType } from '../types/dungeon-object-types';
 import type { ObjectConfig } from '../types/dungeon-object-types';
 import { animatedObject, type AnimatedObject } from './animated-objects.config';
 import { BALANCE } from './balance.config';
+import type { RoomEffects } from './room-effects.config';
 
 /**
  * Placeable furniture (design doc 22 §5.1, T2b).
@@ -166,6 +167,19 @@ export interface FurnitureDef extends ObjectConfig {
      * `furnitureAnimation()` is the one lookup.
      */
     animated?: true;
+    /**
+     * Room-scoped effects this piece carries (doc 31 §2.2, D3).
+     *
+     * Only a `'rug'`-layer row may declare them — a carpet is a SURFACE, in
+     * the same sense a wallpaper and a floor are, and that is the whole set
+     * `room-effects.ts` resolves from. A sofa that changed the music would
+     * make every placement an effect decision; `furniture-registry.spec.ts`
+     * holds the layer rule.
+     *
+     * Cosmetic-plus, never a combat or economy stat — see the header of
+     * `room-effects.config.ts` for why that line is not negotiable.
+     */
+    effects?: RoomEffects;
     /** Placeholder fill (also the palette swatch); ignored once art lands. */
     tint: number;
     /** Bag icon — an existing CDN `item/` sprite until furniture icons land. */
@@ -214,6 +228,10 @@ const LABELS: Record<string, string> = {
     statue_friend: 'Friendship Statue',
     // Animated decorations (doc 30 A6). Named for what the art actually is —
     // the strips were viewed frame by frame, not guessed from their keys.
+    // Carpets (doc 31 §2.2, D3) — named for the art that backs them, which
+    // for two of the three is also a wallpaper/floor swatch.
+    carpet_blossom: 'Blossom Mat', carpet_gust: 'Gust Mat',
+    carpet_tidepool: 'Tidepool Mat',
     flowers_town_1: 'Yellow Blossoms', flowers_town_2: 'Red Blossoms',
     flowers_town_3: 'Flower Patch', flowers_town_4: 'Sprout Tuft',
     flowers_town_5: 'Bud Tuft', flowers_tropical_1: 'Sunset Blooms',
@@ -496,6 +514,67 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 3,
         tint: 0xd8813a,
         itemTexture: 'Seed_DarkBlue.None',
+    }),
+
+    // ─── carpets: rugs that move (doc 31 §2.2, D3) ───
+    //
+    // "Carpets are `'rug'`-layer `animatedProp()` rows, footprint 2×2 / 3×2 /
+    // round 3×3; walkable. No new machinery." — and that is literally all
+    // they are: the same builder the flower beds use, on the layer a rug
+    // already lives on, drawn by the same `drawPlacedItem` path.
+    //
+    // TWO of these share a sheet with a WALLPAPER/FLOOR swatch, which is doc
+    // §2.2's "Same art, different name, different effect": `Sea_Cradle` is
+    // the Stormy Sea Tidepool floor AND this tidepool mat, `Updraft` is the
+    // Sky Tower wall AND this gust mat. The row is what differs — a swatch
+    // fills every cell of the room, a carpet covers the cells you put it on,
+    // and each declares its own effects.
+    //
+    // The art is the dump's, not a carpet drawn as a carpet: doc 31 §4 D6 B3
+    // is where twelve real seamless carpets come from. These three are here
+    // now because the machinery and the effects model are testable against
+    // art that EXISTS, and a row swaps to its real sheet with one string.
+    animatedProp('carpet_blossom', 'Flowers_Town_2.Flip', {
+        footprint: { w: 2, h: 2 },
+        layer: 'rug',
+        rotations: 1,
+        walkable: true,
+        category: 'rugs',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 4,
+        effects: { ambience: 'petals', mood: 'cosy' },
+        tint: 0xd0563a,
+        itemTexture: 'Bow_Fuschia.None',
+    }),
+    animatedProp('carpet_gust', 'Updraft.None', {
+        footprint: { w: 3, h: 2 },
+        layer: 'rug',
+        rotations: 2,
+        walkable: true,
+        category: 'rugs',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 3,
+        effects: { mood: 'lively', light: 'dawn' },
+        tint: 0x9fc8e8,
+        itemTexture: 'Bow_Silver.None',
+    }),
+    animatedProp('carpet_tidepool', 'Sea_Cradle.None', {
+        // "round 3×3": the art is a ring, so the footprint is the square it
+        // is inscribed in — the editor has no round footprints and does not
+        // need one, because a rug is walkable and blocks nothing.
+        footprint: { w: 3, h: 3 },
+        layer: 'rug',
+        rotations: 1,
+        walkable: true,
+        category: 'rugs',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 3,
+        effects: { mood: 'restful', light: 'moonlit' },
+        tint: 0x4f8f8f,
+        itemTexture: 'Bow_Pink.None',
     }),
 
     // ─── the dump's unused stills, unlocked (doc 31 §4 D1) ───

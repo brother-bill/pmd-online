@@ -42,16 +42,20 @@ export function stillFrameName(sheetKey: string): string {
 }
 
 /**
- * Load a strip's atlas and register its animation at the rate this sheet is
- * played at. Resolves false for a still square, an unknown key, or a 404.
+ * Load a strip's atlas and register its animation at the rate the CALLER
+ * states. Resolves false for an unknown key or a 404.
+ *
+ * The rate is a parameter rather than a lookup because since D3 (doc 31
+ * §2.2) not every animated strip is a prop: a wallpaper or a floor is an
+ * `objects/` sheet too, and its rate lives on the swatch row — there is no
+ * furniture row for a wall to hang an `ANIMATED_OBJECTS` entry off.
  */
-export async function ensureAnimatedProp(
+export async function ensureSheetStrip(
     scene: Phaser.Scene,
     loader: SheetLoaderService,
     sheetKey: string,
+    spec: AnimatedObject,
 ): Promise<boolean> {
-    const spec = animatedObject(sheetKey);
-    if (!spec) return false;
     return loader.ensureLoaded(
         scene,
         'objects',
@@ -62,18 +66,32 @@ export async function ensureAnimatedProp(
 }
 
 /**
- * The handle for an ALREADY loaded strip — the synchronous half, for callers
- * (the interior set) that redraw inside a signal effect and cannot await.
- * Returns null until `ensureAnimatedProp` has resolved for this key.
+ * Load a strip's atlas and register its animation at the rate this sheet is
+ * played at. Resolves false for a still square, an unknown key, or a 404.
  */
-export function animatedPropHandle(
+export async function ensureAnimatedProp(
     scene: Phaser.Scene,
     loader: SheetLoaderService,
     sheetKey: string,
-): AnimatedPropHandle | null {
+): Promise<boolean> {
     const spec = animatedObject(sheetKey);
+    if (!spec) return false;
+    return ensureSheetStrip(scene, loader, sheetKey, spec);
+}
+
+/**
+ * The handle for an ALREADY loaded strip, at a stated rate — the synchronous
+ * half, for callers (the interior set) that redraw inside a signal effect and
+ * cannot await. Returns null until `ensureSheetStrip` has resolved.
+ */
+export function sheetStripHandle(
+    scene: Phaser.Scene,
+    loader: SheetLoaderService,
+    sheetKey: string,
+    spec: AnimatedObject,
+): AnimatedPropHandle | null {
     const sheet = loader.get('objects', sheetKey);
-    if (!spec || !sheet) return null;
+    if (!sheet) return null;
     const texture = loader.textureKey('objects', sheetKey);
     if (!scene.textures.exists(texture)) return null;
     return {
@@ -90,6 +108,41 @@ export function animatedPropHandle(
         frames: Math.max(1, sheet.frames_per_row),
         spec,
     };
+}
+
+/**
+ * The handle for an ALREADY loaded strip — the synchronous half, for callers
+ * (the interior set) that redraw inside a signal effect and cannot await.
+ * Returns null until `ensureAnimatedProp` has resolved for this key.
+ */
+export function animatedPropHandle(
+    scene: Phaser.Scene,
+    loader: SheetLoaderService,
+    sheetKey: string,
+): AnimatedPropHandle | null {
+    const spec = animatedObject(sheetKey);
+    return spec ? sheetStripHandle(scene, loader, sheetKey, spec) : null;
+}
+
+/**
+ * The A6 phase rule, in one place (doc 30 §3.2, doc 31 §2.2).
+ *
+ * The start offset for anything animated that sits on a CELL: a placed prop,
+ * and since D3 every cell of an animated wallpaper or floor. Derived from the
+ * cell and nothing else — not a random draw, not a counter, not the object's
+ * index in a list:
+ *
+ *  - a room is redrawn from scratch after every editor commit, and a bed of
+ *    flowers that re-rolled its phase would ripple every time you put down a
+ *    chair;
+ *  - a VISITOR computes it from the snapshot's cells, so the owner and the
+ *    guest see the same wall moving the same way.
+ *
+ * The two coefficients are coprime and different, which is what stops whole
+ * diagonals of a floor from sharing a phase.
+ */
+export function cellPhase(x: number, y: number): number {
+    return x * 3 + y * 5;
 }
 
 /**

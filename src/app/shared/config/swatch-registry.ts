@@ -1,8 +1,10 @@
 import { BALANCE } from './balance.config';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { THEME_BGM } from './music-registry';
+import type { RoomEffects } from './room-effects.config';
 
 /**
- * Wallpapers and floors (design doc 22 §5.3).
+ * Wallpapers and floors (design doc 22 §5.3, extended by doc 31 §2.2).
  *
  * Every one of the 104 dungeon atlases carries a complete `wall` and
  * `floor` autotile set, so a wallpaper is nothing but `{ tileset, variant }`
@@ -18,26 +20,74 @@ import { DUNGEON_REGISTRY } from './dungeon-registry';
  * Swatches are NOT part of the daily rotation. Like the mega counter, the
  * whole owned catalogue is always available: a decorating decision should
  * never be a week's wait on a dice roll.
+ *
+ * ## D3: a second shape, and what a room now stores
+ *
+ * A swatch's ART is one of two shapes (doc 31 §2.2). The `atlas` shape is
+ * the original: one static "solid middle" tile out of a dungeon atlas. The
+ * `sheet` shape is an ANIMATED `objects/` strip drawn once per cell, at the
+ * rate the row states — the row states it rather than `ANIMATED_OBJECTS`
+ * because these strips are wall and floor FILLS, not props, and a fill has
+ * no furniture row to hang a rate off.
+ *
+ * A sheet row may also carry the atlas pair of the dungeon it came from. It
+ * is not a second art choice and the player never sees it as one: it is what
+ * the room draws until the strip lands on the CDN, so a swatch whose sheet
+ * the pipeline has not exported yet looks exactly like its static twin and
+ * starts moving the day the upload happens, with no deploy. `SHADOW_SHEET`
+ * in `placed-props.ts` is the same pattern.
  */
 
 export type SwatchSection = 'wall' | 'floor';
 
-/** What a room stores for its wallpaper/floor choice (doc 22 §4 `Room`). */
-export interface SwatchRef {
+/** One static tile out of a dungeon atlas — the original shape (doc 22 §5.3). */
+export interface AtlasSwatchRef {
     tileset: string;
     variant: string;
 }
+
+/**
+ * An animated `objects/` strip, drawn per cell (doc 31 §2.2, D3).
+ *
+ * `tileset`/`variant` are the STILL FALLBACK described in the file header,
+ * not a second choice: `skinFor()` prefers the strip and falls back to them.
+ */
+export interface SheetSwatchRef {
+    /** `objects/manifest.json` key. */
+    sheet: string;
+    fps: number;
+    tileset?: string;
+    variant?: string;
+}
+
+/**
+ * What a room stores for its wallpaper/floor choice (doc 22 §4).
+ *
+ * Discriminated STRUCTURALLY, on the presence of `sheet`, rather than by a
+ * `kind` tag: every room already saved on every device carries the bare
+ * `{ tileset, variant }` pair, and a tag would mean either a save migration
+ * or a `kind` that is absent exactly where it is needed. `isSheetSwatch` is
+ * the one test.
+ */
+export type SwatchRef = AtlasSwatchRef | SheetSwatchRef;
+
+/** What the registry row declares — the ref, plus which shape it is. */
+export type SwatchArt =
+    | ({ kind: 'atlas' } & AtlasSwatchRef)
+    | ({ kind: 'sheet' } & SheetSwatchRef);
 
 export interface SwatchDef {
     /** ItemDef id: `swatch_<wall|floor>_<tileset lowercased>`. */
     id: string;
     section: SwatchSection;
-    tileset: string;
-    variant: string;
+    /** Where the cells are drawn from (doc 31 §2.2). */
+    art: SwatchArt;
     /** Dungeon whose clear unlocks this theme for purchase. */
     dungeonId: string;
-    /** Dungeon display name — the theme's name is the place's name. */
+    /** Display name — a static theme's name is the place's name. */
     themeName: string;
+    /** Room-scoped effects this surface carries (doc 31 §2.2). */
+    effects?: RoomEffects;
 }
 
 /** Variant '0' is every atlas's authored default (DungeonDataManager). */
@@ -53,7 +103,151 @@ export function swatchTexture(section: SwatchSection): string {
     return SECTION_TEXTURE[section];
 }
 
-function build(): SwatchDef[] {
+/** True for the animated shape — the one test, see `SwatchRef`. */
+export function isSheetSwatch(ref: SwatchRef | undefined): ref is SheetSwatchRef {
+    return !!ref && typeof (ref as SheetSwatchRef).sheet === 'string' && !!(ref as SheetSwatchRef).sheet;
+}
+
+/** The atlas pair a ref draws from, which for a sheet ref is its fallback. */
+export function atlasSwatch(ref: SwatchRef | undefined): AtlasSwatchRef | undefined {
+    if (!ref) return undefined;
+    const { tileset, variant } = ref as AtlasSwatchRef;
+    return tileset && variant ? { tileset, variant } : undefined;
+}
+
+// ─── the animated rows (doc 31 §2.2, D3) ───
+
+/**
+ * Rate bounds for a sheet swatch, shared with the sanitiser.
+ *
+ * The upper bound is `animated-objects.config.spec.ts`'s: 24 fps is already
+ * past what a 4-frame fill strip reads as, and a peer that sends 10,000 would
+ * otherwise have us register an animation nothing can see.
+ */
+export const MIN_SWATCH_FPS = 1;
+export const MAX_SWATCH_FPS = 24;
+
+/** The rate a sheet swatch plays at when a save carries none. */
+export const DEFAULT_SWATCH_FPS = 6;
+
+interface SheetSwatchRow {
+    /** Id tail: the row is `swatch_<section>_<slug>`. */
+    slug: string;
+    section: SwatchSection;
+    /** `objects/manifest.json` key. */
+    sheet: string;
+    fps: number;
+    /** Dungeon whose clear unlocks it; its atlas is the still fallback. */
+    dungeonId: string;
+    /** Display name — an animated theme says what it does, not just where. */
+    themeName: string;
+    effects?: RoomEffects;
+}
+
+/**
+ * The sheet-backed swatches, in two batches.
+ *
+ * **Batch 1 — live today.** Three strips the dump already ships under
+ * `objects/` and the game already loads (they are in `ANIMATED_OBJECTS` for
+ * their prop use). Tiled one frame per cell they read as a moving fill, and
+ * they are what makes an animated room something a player can have TODAY
+ * rather than after a pipeline run.
+ *
+ * **Batch 2 — pipeline (ticket D5).** The doc's first sources: "the animated
+ * dungeon tilesets (BeachCave water, Luminous Spring glow) via a small
+ * generator that exports their fill-tile strips as `objects/Wall_*.None` /
+ * `objects/Floor_*.None` sheets". Those keys do not exist on the CDN yet —
+ * D5 is the operator's ticket — so these rows are written against the NAMING
+ * RULE the doc states, and every one of them names its atlas twin. Until the
+ * exporter runs they draw as the static theme they came from; the day it
+ * runs they start moving. Nothing is gated on the upload and nothing 404s
+ * twice: `SheetLoaderService` only ever requests a key its live manifest
+ * lists.
+ *
+ * The sets are the ones PMD animates and that this registry can actually
+ * gate on (BeachCave and Luminous Spring are not in `DUNGEON_REGISTRY`):
+ * lava in Magma Cavern, water in Miracle Sea and Waterfall Pond, crystal
+ * glow in Crystal Cave, steam in Steam Cave. If the exporter's output
+ * disagrees — a different set animates, or the key is spelled otherwise —
+ * fix the `sheet` strings here; nothing else in the app knows them.
+ */
+const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
+    // ── batch 1: art that is on the CDN today ──
+    {
+        slug: 'tidepool',
+        section: 'floor',
+        sheet: 'Sea_Cradle.None',
+        fps: 6,
+        dungeonId: 'stormy-sea',
+        themeName: 'Stormy Sea Tidepool',
+        effects: { mood: 'restful', light: 'moonlit', bgm: THEME_BGM.water },
+    },
+    {
+        slug: 'updraft',
+        section: 'wall',
+        sheet: 'Updraft.None',
+        fps: 15,
+        dungeonId: 'sky-tower',
+        themeName: 'Sky Tower Updraft',
+        effects: { mood: 'lively', light: 'dawn' },
+    },
+    {
+        slug: 'signal',
+        section: 'floor',
+        sheet: 'Tile_Signal.None',
+        fps: 8,
+        dungeonId: 'electric-maze',
+        themeName: 'Electric Maze Signal',
+        effects: { ambience: 'sparkles', mood: 'lively' },
+    },
+    // ── batch 2: the D5 fill-strip exports ──
+    {
+        slug: 'lavaflow',
+        section: 'floor',
+        sheet: 'Floor_MagmaCavern2.None',
+        fps: 8,
+        dungeonId: 'magma-cavern',
+        themeName: 'Magma Cavern Lavaflow',
+        effects: { light: 'candle', mood: 'solemn' },
+    },
+    {
+        slug: 'tide',
+        section: 'floor',
+        sheet: 'Floor_MiracleSea.None',
+        fps: 6,
+        dungeonId: 'miracle-sea',
+        themeName: 'Miracle Sea Tide',
+        effects: { mood: 'restful' },
+    },
+    {
+        slug: 'shallows',
+        section: 'floor',
+        sheet: 'Floor_WaterfallPond.None',
+        fps: 6,
+        dungeonId: 'waterfall-pond',
+        themeName: 'Waterfall Pond Shallows',
+    },
+    {
+        slug: 'crystalglow',
+        section: 'wall',
+        sheet: 'Wall_CrystalCave1.None',
+        fps: 6,
+        dungeonId: 'crystal-cave',
+        themeName: 'Crystal Cave Glow',
+        effects: { ambience: 'sparkles', light: 'moonlit' },
+    },
+    {
+        slug: 'steam',
+        section: 'wall',
+        sheet: 'Wall_SteamCave.None',
+        fps: 8,
+        dungeonId: 'steam-cave',
+        themeName: 'Steam Cave Vents',
+        effects: { light: 'gloom', mood: 'solemn' },
+    },
+];
+
+function buildAtlasSwatches(): SwatchDef[] {
     const out: SwatchDef[] = [];
     const seen = new Set<string>();
     // Several dungeons share an atlas; the EARLIEST one owns the unlock, so
@@ -65,8 +259,7 @@ function build(): SwatchDef[] {
             out.push({
                 id: `swatch_${section}_${dungeon.tileset.toLowerCase()}`,
                 section,
-                tileset: dungeon.tileset,
-                variant: DEFAULT_VARIANT,
+                art: { kind: 'atlas', tileset: dungeon.tileset, variant: DEFAULT_VARIANT },
                 dungeonId: dungeon.id,
                 themeName: dungeon.displayName,
             });
@@ -75,8 +268,29 @@ function build(): SwatchDef[] {
     return out;
 }
 
+function buildSheetSwatches(): SwatchDef[] {
+    return SHEET_SWATCH_ROWS.map(row => {
+        // The still fallback is DERIVED from the unlock, never typed twice: a
+        // row cannot name one dungeon and fall back to another's walls.
+        const dungeon = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId);
+        return {
+            id: `swatch_${row.section}_${row.slug}`,
+            section: row.section,
+            art: {
+                kind: 'sheet' as const,
+                sheet: row.sheet,
+                fps: row.fps,
+                ...(dungeon ? { tileset: dungeon.tileset, variant: DEFAULT_VARIANT } : {}),
+            },
+            dungeonId: row.dungeonId,
+            themeName: row.themeName,
+            ...(row.effects ? { effects: row.effects } : {}),
+        };
+    });
+}
+
 export const SWATCH_REGISTRY: Record<string, SwatchDef> = Object.fromEntries(
-    build().map(s => [s.id, s]),
+    [...buildAtlasSwatches(), ...buildSheetSwatches()].map(s => [s.id, s]),
 );
 
 export const SWATCH_LIST: readonly SwatchDef[] = Object.values(SWATCH_REGISTRY);
@@ -99,7 +313,94 @@ export function unlockedSwatches(cleared: ReadonlySet<string>): SwatchDef[] {
     return SWATCH_LIST.filter(s => cleared.has(s.dungeonId));
 }
 
-/** The `{ tileset, variant }` a swatch writes onto a room. */
+/** The ref a swatch writes onto a room — the art, without the shape tag. */
 export function swatchRef(def: SwatchDef): SwatchRef {
-    return { tileset: def.tileset, variant: def.variant };
+    if (def.art.kind === 'sheet') {
+        const { sheet, fps, tileset, variant } = def.art;
+        return { sheet, fps, ...(tileset && variant ? { tileset, variant } : {}) };
+    }
+    return { tileset: def.art.tileset, variant: def.art.variant };
+}
+
+// ─── ref → row, for the effects resolver ───
+
+/**
+ * Index key for a ref. The SHEET alone identifies a sheet row — the still
+ * fallback is not part of the identity, so a save written before a row grew
+ * (or lost) its fallback still resolves to the same swatch.
+ */
+function refKey(section: SwatchSection, ref: SwatchRef): string {
+    if (isSheetSwatch(ref)) return `${section}|sheet|${ref.sheet}`;
+    const atlas = ref as AtlasSwatchRef;
+    return `${section}|atlas|${atlas.tileset}|${atlas.variant}`;
+}
+
+const BY_REF = new Map<string, SwatchDef>(
+    SWATCH_LIST.map(def => [refKey(def.section, swatchRef(def)), def]),
+);
+
+/**
+ * The row a room's stored ref came from, or undefined for a ref this build
+ * does not know (a save from a later build, a peer's snapshot).
+ *
+ * This is how a wallpaper's EFFECTS are found again: the room stores the art,
+ * not the swatch id — doc 22 §4's shape, and the reason a visitor computing
+ * effects from a snapshot gets the same answer as the owner computing them
+ * from the save.
+ */
+export function swatchForRef(
+    section: SwatchSection,
+    ref: SwatchRef | undefined,
+): SwatchDef | undefined {
+    return ref ? BY_REF.get(refKey(section, ref)) : undefined;
+}
+
+/** Effects carried by whatever row this ref came from (none if unknown). */
+export function swatchEffects(
+    section: SwatchSection,
+    ref: SwatchRef | undefined,
+): RoomEffects | undefined {
+    return swatchForRef(section, ref)?.effects;
+}
+
+// ─── sanitising ───
+
+const clampFps = (value: unknown): number => {
+    const n = typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : NaN;
+    if (!Number.isFinite(n)) return DEFAULT_SWATCH_FPS;
+    return Math.max(MIN_SWATCH_FPS, Math.min(MAX_SWATCH_FPS, n));
+};
+
+/**
+ * Read a swatch ref out of anything at all — a save row, a peer's snapshot,
+ * an api-time response body — or `undefined`.
+ *
+ * Shared by `home-snapshot.ts` (MP-1's gate) and the editor store's
+ * hydration, because "what is a legal swatch" is one question and having two
+ * answers is how a shape gets dropped on one path and trusted on the other.
+ *
+ * Never throws, never trusts: strings are truncated, the rate is clamped into
+ * the band an animation can actually play at, and a sheet key that is not in
+ * the live `objects/` manifest simply never loads (the loader only requests
+ * keys it has an entry for), so a hostile `sheet` cannot name a URL.
+ */
+export function sanitizeSwatchRef(value: unknown, maxLength = 32): SwatchRef | undefined {
+    if (typeof value !== 'object' || value === null) return undefined;
+    const raw = value as Record<string, unknown>;
+    const str = (key: string): string =>
+        typeof raw[key] === 'string' ? (raw[key] as string).slice(0, maxLength) : '';
+
+    const sheet = str('sheet');
+    const tileset = str('tileset');
+    const variant = str('variant');
+    if (sheet) {
+        return {
+            sheet,
+            fps: clampFps(raw['fps']),
+            ...(tileset && variant ? { tileset, variant } : {}),
+        };
+    }
+    // A swatch that names no atlas is not an error — the room just draws in
+    // flat colour, which `buildInteriorSet` already handles.
+    return tileset && variant ? { tileset, variant } : undefined;
 }

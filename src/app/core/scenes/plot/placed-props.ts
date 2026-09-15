@@ -1,6 +1,7 @@
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
+    cellPhase,
     playAnimatedProp,
     type AnimatedPropHandle,
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
@@ -139,7 +140,7 @@ export function drawPlacedItem(
             .setDisplaySize(box.w, box.h)
             .setDepth(depth);
         playAnimatedProp(sprite, animated, {
-            phase: item.x * 3 + item.y * 5,
+            phase: cellPhase(item.x, item.y),
             reducedMotion: options.reducedMotion,
         });
         out.push(sprite);
