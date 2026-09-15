@@ -79,7 +79,7 @@ south; **home goods** go west with the homes.
 |---|---|---|---|
 | dungeon gate | square E | square | the loop's exit; the Updraft column stays |
 | bulletin board | square | square | the loop's start |
-| Kecleon shop, TM shop | square (row) | square, **spread 64 px apart** | the loop's middle |
+| Kecleon shop, TM shop | square (row) | square, **one painted stall each** | the loop's middle |
 | Kangaskhan storage | square | square | the loop |
 | Persian bank | square | square | banking before a run |
 | Ampharos guild (charter) | square | square | early story beat must be found by a new player; §4 signposts point north from here |
@@ -100,6 +100,17 @@ After the move the square holds **11 stations** on 59×44 tiles, none closer
 than 64 px. North holds 8, south 3 (with room for the canyon riverside and
 the cliff picnic maps later — both are E–W corridors and the south map has
 west/east exits waiting).
+
+**H4 correction, measured off the painting.** "Spread 64 px apart" was not
+possible on the north-west stall: its red carpet — the ground a keeper can
+actually stand on behind the counter — is world x 279–320, **41 px wide**,
+which is why four brothers ended up 17 px apart on it in the first place. The
+square has a second, identical red-carpet market stall in the south-east
+quadrant with nobody behind it, so the TM counter took that one. The two
+Kecleons are 473 px apart: the walk-up radii do not merely stop overlapping,
+they stop touching. Ampharos also moved 16 px north, off 63.7 px from the
+bulletin board — the last pair still inside the 64 px rule once the knots were
+untied.
 
 ## 4. Wayfinding
 

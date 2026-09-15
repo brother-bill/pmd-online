@@ -7,10 +7,9 @@ import type { ColliderSpec } from './district-map';
  *
  * The hub and the plot had grown literal twins of all of this — colliders,
  * the fixed-zoom lerp-follow camera, the crisp world text rule. A third
- * outdoor map must not be a third copy, so the shapes live here and the
- * scenes call them: `DistrictScene` for the plot and the districts, and the
- * hub directly (it is rebased in H4, but it shares these helpers today so the
- * code is not tripled in the meantime).
+ * outdoor map must not be a third copy, so the shapes live here and
+ * `DistrictScene` calls them — for the plot, the two painted districts, and
+ * (since H4) the square itself.
  *
  * Deliberately `import type Phaser` only: nothing here reaches a Phaser
  * runtime symbol, so a spec can drive it against a scene double without

@@ -6,10 +6,11 @@ import { addCrispText } from './canvas-text';
  * text via addCrispText, anchored ABOVE a sprite — the container's origin
  * is the tail tip, so setPosition(x, y) glues it where a name label sits.
  *
- * Text follows the hub sizing rule (hub-world.scene.ts addHubText): the
- * Pokemon-MD face only shapes cleanly at its native 16px grid, so the text
- * rasterises at 16px and SCALES to the wanted world size. Callers pass the
- * raster `resolution` for their camera zoom (hub: HUB_ZOOM × scale × dpr).
+ * Text follows the outdoor world-text rule (`district-plumbing.ts`
+ * addWorldText): the Pokemon-MD face only shapes cleanly at its native 16px
+ * grid, so the text rasterises at 16px and SCALES to the wanted world size.
+ * Callers pass the raster `resolution` for their camera zoom — the map's own
+ * `DistrictDescriptor.zoom` × scale × dpr.
  */
 export interface SpeechBubbleOptions {
     /** World-px text size (hub rule: pick sizes where zoom×size/16 is an integer). */

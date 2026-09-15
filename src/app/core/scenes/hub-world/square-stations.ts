@@ -1,0 +1,369 @@
+import type { DistrictDescriptor, DistrictExit } from '../district/district-descriptor';
+import type { DistrictStationDef } from '../district/district-stations';
+import type { MapPoint, MapRect } from '../district/district-map';
+import { Scenes } from '../../../shared/enums/scenes';
+import { HUB_BGM } from '../../../shared/config/music-registry';
+import type { ColumnEvent } from '../../../shared/config/column-vfx.config';
+
+/**
+ * Pokémon Square after the move (doc 32 §3, H4) — as data.
+ *
+ * Doc 32 §1 measured the clutter: 24 stations on 59×44 tiles, with the four
+ * Kecleon brothers 17 px apart behind one counter and Munchlax and Pelipper
+ * sharing a tile. §3 sent training and guild business north (H2), water and
+ * mail south (H3) and home goods west with the homes (this ticket), and what
+ * is left is the daily loop — board → shops → storage → gate — plus the
+ * charter guild, the two daily hooks and the three roads out.
+ *
+ * Kept in its own module, free of Phaser and of Angular, exactly as
+ * `guild-grounds-stations.ts` and `landing-stations.ts` are:
+ * `hub-station-reach.spec.ts` walks every row below against the shipped
+ * obstacle layer and `hub-ambient-props.spec.ts` measures the scenery against
+ * it. Both used to read these coordinates by REGEX out of the scene source —
+ * the square was the only map whose table lived inside a Phaser class — and
+ * they import it now.
+ */
+
+/**
+ * The square's station keys.
+ *
+ * Eleven, and none of them renamed: the eight that went north
+ * (`district/guild-grounds-stations.ts`) and the three that went south
+ * (`district/landing-stations.ts`) kept their keys, their dialogs, their
+ * gates and their chatter cast, because doc 32 §3 is a MOVE. `wareshop` is
+ * the twelfth and the one this ticket relocated — it is on the plot now
+ * (`plot.scene.ts`, the `wares` anchor beside the homes), which is why it is
+ * not in this union.
+ */
+export type SquareStationKey =
+    | 'gate'
+    | 'shop'
+    | 'tmshop'
+    | 'storage'
+    | 'board'
+    | 'party'
+    | 'bank'
+    | 'guild'
+    | 'plot'
+    | 'coin'
+    | 'visitor';
+
+/**
+ * Where the day's visitor stands (doc 20 §8) — the north rim of the
+ * crossroads medallion, the one spot in the square everybody walks past on
+ * the way to everywhere else.
+ *
+ * Not in `SQUARE_STATIONS` because the row cannot exist until the daily cycle
+ * has resolved who is visiting; the scene pushes it in at runtime and the
+ * reach spec measures this point.
+ */
+export const VISITOR_POINT: MapPoint = { x: 505, y: 268 };
+
+/**
+ * The eleven counters left in the square.
+ *
+ * Every coordinate was read off the live painting (`?debug` click logger,
+ * then the art itself at 8× with a 10 px grid) and then held to the shipped
+ * `obstacles` layer by `hub-station-reach.spec.ts`: walkable from the spawn,
+ * approachable from every side unless it is a counter you are served across,
+ * and — doc 32 §3's closing line — none closer than 64 px to another.
+ *
+ * `anchor` names a point on a "Stations" object layer the square does not
+ * have (`stationsOnMap: false` below, verified by the same spec), so these
+ * coordinates ARE the source today. The names are picked anyway so that a
+ * later re-cut of the map can override them the way every other map does.
+ */
+export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = [
+    // The loop's exit, on the east road. Gold since doc 08 — it is the only
+    // station that is a way OFF the map, and the one a new player must find.
+    {
+        key: 'gate',
+        anchor: 'gate',
+        x: 881,
+        y: 318,
+        labelKey: 'story.square.station.gate',
+        labelColor: '#ffd54f',
+        sublabelKey: 'story.square.station.gate-sub',
+    },
+    // The loop's start.
+    { key: 'board', anchor: 'board', x: 430, y: 400, labelKey: 'story.square.station.board' },
+    // The loop's middle. ONE Kecleon behind the north-west stall now: the
+    // painted carpet he stands on is 41 px wide (world x 279–320), so four
+    // brothers were never going to fit on it 64 px apart — which is what
+    // doc 32 §1 was actually measuring. Centred on the carpet.
+    {
+        key: 'shop',
+        anchor: 'shop',
+        x: 299,
+        y: 237,
+        labelKey: 'story.square.station.shop',
+        npcId: '0352',
+        npcName: 'Kecleon',
+        cast: 'shop',
+    },
+    // …and his purple brother takes the square's OTHER painted market stall,
+    // the one in the south-east quadrant, which is the same red-carpet art
+    // and had nobody behind it. That is how "spread 64 px apart" is met
+    // without standing a shopkeeper on the grass: 473 px apart, so the two
+    // walk-up radii do not merely stop overlapping, they stop touching.
+    {
+        key: 'tmshop',
+        anchor: 'tmshop',
+        x: 653,
+        y: 470,
+        labelKey: 'story.square.station.tmshop',
+        npcId: '0352',
+        npcName: 'Kecleon',
+        npcVariant: '0001',
+        cast: 'tmshop',
+    },
+    {
+        key: 'storage',
+        anchor: 'storage',
+        x: 324,
+        y: 484,
+        labelKey: 'story.square.station.storage',
+        npcId: '0115',
+        npcName: 'Kangaskhan',
+        cast: 'storage',
+    },
+    // Banking before a run: the left of the two north-east counters.
+    {
+        key: 'bank',
+        anchor: 'bank',
+        x: 653,
+        y: 259,
+        labelKey: 'story.square.station.bank',
+        npcId: '0053',
+        npcName: 'Persian',
+        cast: 'bank',
+    },
+    // Party forming happens at the gate end of the square (doc 32 §3).
+    {
+        key: 'party',
+        anchor: 'party',
+        x: 388,
+        y: 264,
+        labelKey: 'story.square.station.party',
+        npcId: '0446',
+        npcName: 'Munchlax',
+        cast: 'party',
+    },
+    // Lampkeepers' Guild (doc 15 A1-4) — the early story beat a new player
+    // has to stumble into, so it stays on the busiest map, by the crossroads.
+    // Nudged 16 px north of its first pass: at (476,356) it was 63.7 px from
+    // the bulletin board, the only pair in the square still inside doc 32
+    // §3's 64 px rule once the knots were untied.
+    {
+        key: 'guild',
+        anchor: 'guild',
+        x: 476,
+        y: 340,
+        labelKey: 'story.square.station.guild',
+        npcId: '0181',
+        npcName: 'Ampharos',
+        cast: 'guild',
+    },
+    // Meowth's once-a-day coin toss (doc 21 §4), on the east arm of the
+    // crossroads. Its label states today's spent flip in WORDS — see
+    // `HubWorldScene.stationLabel`.
+    {
+        key: 'coin',
+        anchor: 'coin',
+        x: 575,
+        y: 305,
+        labelKey: 'story.daily.coin.station',
+        npcId: '0052',
+        npcName: 'Meowth',
+    },
+    // The west road's signpost — a forgotten place until Persian hands the
+    // deed over (doc 19). The label comes from the feature's own subtree.
+    {
+        key: 'plot',
+        anchor: 'plot',
+        x: 170,
+        y: 520,
+        labelKey: 'story.square.plot.name',
+        feature: 'plot',
+    },
+];
+
+/**
+ * The wayfinding sign at a road head (doc 32 §4).
+ *
+ * Says what is down there, and — in WORDS, never by colour alone (WCAG
+ * 1.4.1) — which of it is still shut. The locked line reads the SAME gate the
+ * station down there reads, so a sign can never claim a door is shut that
+ * opens.
+ */
+export interface RoadSignpost {
+    /** Where the TITLE's baseline sits; the other lines stack under it. */
+    x: number;
+    y: number;
+    titleKey: string;
+    bodyKey: string;
+    /** Line shown when something down this road is still shut. */
+    lockedKey?: string;
+    /** The live gate, asked of the scene — never a cached flag. */
+    isLocked?(gates: SquareRoadGates): Promise<boolean>;
+}
+
+/** What a signpost may ask the square about the districts behind it. */
+export interface SquareRoadGates {
+    isNorthGateShut(): Promise<boolean>;
+    isSouthGateShut(): Promise<boolean>;
+}
+
+/**
+ * One road leaving the square (doc 22 §2 T2a, doc 32 §4).
+ *
+ * The west road, the north road and the south road are the same seven facts,
+ * so they are one table and one handler rather than three copies of
+ * `createPlotGate`. The trigger rect, the walking intent, the destination and
+ * the portal column are the shared `DistrictExit`'s (built below); what is
+ * extra here is what the SQUARE has that the districts do not — a road that
+ * can be shut, with a keeper's line and a gray sign, and a signpost.
+ */
+export interface SquareRoad {
+    /** "Exits" rect name on the map; also this road's id. */
+    name: string;
+    exit: DistrictExit & { rect: MapRect; intent: NonNullable<DistrictExit['intent']> };
+    /** Where the player lands coming back; a "Stations" point overrides it. */
+    returnSpawn: MapPoint;
+    returnSpawnAnchor: string;
+    /** Story beat that opens the road. Absent = always walkable. */
+    beat?: string;
+    /** What the town says while the road is shut. */
+    closedLineKey?: string;
+    /** Stand a gray `Sign.None` this far right of the mouth while shut. */
+    forgottenSignOffsetX?: number;
+    signpost?: RoadSignpost;
+}
+
+/** How far off a shut road's mouth the closed line re-arms. */
+export const ROAD_REARM_DISTANCE = 96;
+
+const PLOT_PORTAL: ColumnEvent = 'hub-plot-portal';
+const NORTH_PORTAL: ColumnEvent = 'hub-north-portal';
+const SOUTH_PORTAL: ColumnEvent = 'hub-south-portal';
+
+export const SQUARE_ROADS: readonly SquareRoad[] = [
+    {
+        name: 'plot',
+        exit: {
+            to: Scenes.Plot,
+            spawnOnArrival: 'hub',
+            intent: 'left',
+            // Re-picked from doc 22's first pass (0,380): that spot sits in a
+            // pocket the shipped obstacle layer walls off completely — the
+            // only reachable west-edge ground is y 8–272 / 304–328 (BFS over
+            // the map's colliders, runtime-verified), so the road mouth lives
+            // at y 200–272, west of the Kecleon shop.
+            rect: { x: 0, y: 200, w: 12, h: 72 },
+            portal: PLOT_PORTAL,
+        },
+        returnSpawn: { x: 20, y: 236 },
+        returnSpawnAnchor: 'spawn-west',
+        beat: 'square.plot',
+        closedLineKey: 'story.home.closed.1',
+        forgottenSignOffsetX: 24,
+    },
+    {
+        // The north road to the Guild Grounds (doc 32 §2/§4). The square's
+        // painting has always had this road and never used it; the walkable
+        // band at the top edge is x 472–540 (same BFS), so the trigger is the
+        // mouth of it. Never gated: the district's own stations keep their
+        // gates and the signpost says which are shut.
+        name: 'north',
+        exit: {
+            to: Scenes.DistrictNorth,
+            spawnOnArrival: 'hub',
+            intent: 'up',
+            rect: { x: 472, y: 0, w: 68, h: 16 },
+            portal: NORTH_PORTAL,
+        },
+        returnSpawn: { x: 506, y: 96 },
+        returnSpawnAnchor: 'spawn-north',
+        signpost: {
+            // The painting already stands a signpost here (world ~542,66) —
+            // this hangs the words on it rather than a second prop in the
+            // grass. Lines stack UPWARD of the art, which starts at y 55.
+            x: 542,
+            y: 30,
+            titleKey: 'story.district.north.sign.title',
+            bodyKey: 'story.district.north.sign.body',
+            lockedKey: 'story.district.north.sign.locked',
+            isLocked: gates => gates.isNorthGateShut(),
+        },
+    },
+    {
+        // The south road to the Landing (doc 32 §2/§4, H3) — the square's
+        // other unused painted road. The sand runs from the crossroads down
+        // to the bottom edge between two rails (the colliders at x 490–504
+        // and x 544–560), so the mouth is the 40 px of road between them.
+        name: 'south',
+        exit: {
+            to: Scenes.DistrictSouth,
+            spawnOnArrival: 'hub',
+            intent: 'down',
+            rect: { x: 504, y: 688, w: 40, h: 16 },
+            portal: SOUTH_PORTAL,
+        },
+        returnSpawn: { x: 524, y: 656 },
+        returnSpawnAnchor: 'spawn-south',
+        signpost: {
+            // No painted signpost on this road (the north one has the only
+            // sign art in the square), so the words hang on the grass west of
+            // the road head, clear of the hedge row on its east side and
+            // above the tree line that starts at y 573.
+            x: 482,
+            y: 552,
+            titleKey: 'story.district.south.sign.title',
+            bodyKey: 'story.district.south.sign.body',
+            lockedKey: 'story.district.south.sign.locked',
+            isLocked: gates => gates.isSouthGateShut(),
+        },
+    },
+];
+
+/**
+ * Pokémon Square, as data (doc 32 §6 H4).
+ *
+ * The plot shape, not the district shape: `pokemon-square-final.json` draws
+ * `5327.png` as an image-as-tileset in three tile layers, and its "World
+ * (Collide)" layer is the IDENTITY render of that 944×704 painting (verified
+ * against the shipped map — 2596 of 2596 cells, gids 1…2596 in order). So the
+ * painting arrives through the tileset and the scene no longer also draws it
+ * as a background image underneath, which was a second copy of the same
+ * bytes on screen.
+ *
+ * Two things here are the square's alone, and both are flags rather than a
+ * fourth copy of the plumbing: the map is on the CDN's hand-managed
+ * `feature/` prefix (`mapOnCdn`), and it ships no "Stations" object layer at
+ * all (`stationsOnMap: false`), so every arrival and every station falls back
+ * to the coordinates in this file.
+ */
+export const HUB_DESCRIPTOR: DistrictDescriptor = {
+    key: Scenes.HubWorld,
+    mapJson: 'feature/hub-world/pokemon-square-final.json',
+    mapOnCdn: true,
+    tileset: {
+        name: 'pokemon-square-base',
+        textureKey: 'tiles',
+        imageUrl: 'feature/hub-world/5327.png',
+    },
+    /** Fixed camera zoom — square text rasterises 1:1 against it. */
+    zoom: 4,
+    bgm: HUB_BGM,
+    presence: 'hub',
+    stationsOnMap: false,
+    /** First visit, and anything with no road behind it: the square's middle. */
+    spawnDefault: { x: 300, y: 300 },
+    spawns: Object.fromEntries(
+        SQUARE_ROADS.map(road => [road.name, road.returnSpawnAnchor]),
+    ),
+    spawnFallbacks: Object.fromEntries(
+        SQUARE_ROADS.map(road => [road.name, road.returnSpawn]),
+    ),
+    exits: Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.exit])),
+};

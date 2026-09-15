@@ -1,14 +1,24 @@
-import type { GameObjects } from 'phaser';
 import { inject, isDevMode } from '@angular/core';
-import { BaseScene } from '../index';
-import { MenuControllerService } from '../../services/menu/menu-controller.service';
+import { DistrictScene } from '../district/district.scene';
+import type { DistrictStationNpc } from '../district/district.scene';
+import type { DistrictExit } from '../district/district-descriptor';
+import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
+import type { DistrictStationDef } from '../district/district-stations';
+import { DISTRICT_DEPTHS } from '../district/district-plumbing';
+import {
+    HUB_DESCRIPTOR,
+    ROAD_REARM_DISTANCE,
+    SQUARE_ROADS,
+    SQUARE_STATIONS,
+    VISITOR_POINT,
+} from './square-stations';
+import type { RoadSignpost, SquareRoad, SquareStationKey } from './square-stations';
 import { Scenes } from '../../../shared/enums/scenes';
 import { AppEvents } from '../../../shared/events';
-import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
-import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
-import { DungeonScene } from '../index';
-import { AssetService } from '../../services/asset.service';
-import { DialogService } from '../../services/dialog/dialog.service';
+import { DungeonScene } from '../dungeon/dungeon.scene';
+import { PlotScene } from '../plot/plot.scene';
+import { GuildGroundsScene } from '../district/guild-grounds.scene';
+import { LandingScene } from '../district/landing.scene';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { ProgressService } from '../../services/progress/progress.service';
@@ -28,8 +38,6 @@ import type {
     ExpeditionBoardResult,
     ExpeditionRow,
 } from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
-import { PartySessionService } from '../../services/party/party-session.service';
-import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
@@ -41,11 +49,8 @@ import { runDisplayName } from '../../../shared/config/run-display-name';
 import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
 import { RegistryService } from '../../services/registry/registry.service';
 import { resumeFrozenRaid } from './frozen-raid';
-import { MusicService } from '../../services/music/music.service';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
-import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import {
-    HUB_NPC_ANIMATIONS,
     HUB_PLAYER_ANIMATIONS,
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
@@ -55,14 +60,7 @@ import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
-import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
-import {
-    emitColumn,
-    fadeSpriteForColumn,
-    resolveBeamGeometry,
-} from '../../../shared/lib/dungeon/sheets/column-vfx';
-import type { ColumnEvent } from '../../../shared/config/column-vfx.config';
-import { worldToTile } from '../../../shared/config/dungeon.config';
+import { emitColumn, fadeSpriteForColumn } from '../../../shared/lib/dungeon/sheets/column-vfx';
 import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
 import {
@@ -71,35 +69,12 @@ import {
     playAnimatedProp,
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { AMBIENT_DEPTH, HUB_AMBIENT_PROPS } from './hub-ambient-props';
-// The plumbing every outdoor map carries (doc 32 §6 H1). The hub is rebased
-// onto `DistrictScene` itself in H4, after the stations move; until then it
-// shares these helpers so the shapes exist once rather than three times.
-import {
-    anchorPointsFrom,
-    collidersFrom,
-    exitRectsFrom,
-    nearestWithin,
-} from '../district/district-map';
-import type { MapRect } from '../district/district-map';
-import { GuildGroundsScene } from '../district/guild-grounds.scene';
-import { LandingScene } from '../district/landing.scene';
-import {
-    addWorldText,
-    buildColliders,
-    followWithFixedZoom,
-    keepLabelOnMap,
-} from '../district/district-plumbing';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { ChatService } from '../../services/chat/chat.service';
-import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
-import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type {
-    CutsceneAnimationDecl,
-    StagePoint,
-} from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import {
     playTeamAlakazamIntro,
     teamAlakazamAnimations,
@@ -121,33 +96,20 @@ import {
     BELL_CHOICE_ID,
 } from './vignette-bell-cutscene';
 import { playPlotGrant, PLOT_GRANT_DEX_NOS } from './plot-cutscene';
-import { PlotScene } from '../plot/plot.scene';
 import {
     playCharterScene,
     charterAnimations,
     CHARTER_DEX_NOS,
 } from './charter-cutscene';
-import { StoryStateService } from '../../services/story/story-state.service';
-import { HubChatterService } from '../../services/story/hub-chatter.service';
-import type { ChatterHost } from '../district/district-chatter';
-import { DistrictChatter, castWithinEarshot } from '../district/district-chatter';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { getTownFeature } from '../../../shared/config/town-features';
 import type { TownFeatureId } from '../../../shared/config/town-features';
-import { StoryScript } from '../../../shared/lib/story/story-script';
-import { TranslationService } from '@singularity/ngx-utils';
-import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type {
-    StoryLine,
-    StoryTextData,
-    StoryTextResult,
-} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../services/database/database.service';
-import type { PmdRunState } from '../../services/database/database.service';
-import { SaveService } from '../../services/save/save.service';
+import type { PmdRosterEntry, PmdRunState } from '../../services/database/database.service';
 import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
@@ -159,292 +121,72 @@ import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/da
 import type { Mission } from '@singularity/pmd-contracts';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 
-/**
- * The square's stations, after doc 32 §3 (H2).
- *
- * Eight of them are gone from this file, not renamed: the Marowak dojo, the
- * Play Yard and its three tables, the RPS Munchlax, Chansey's register, the
- * Wobbuffet quiz tent and the mega-stone Kecleon now stand on the Guild
- * Grounds (`district/guild-grounds.scene.ts`), which is where doc 32 §3 sends
- * training and guild business. What is left is the daily loop — board,
- * shops, storage, bank, gate — plus the charter guild, the daily hooks and
- * the two roads out.
- */
-type StationKey =
-    | 'gate'
-    | 'shop'
-    | 'tmshop'
-    | 'wareshop'
-    | 'storage'
-    | 'board'
-    | 'party'
-    | 'bank'
-    | 'guild'
-    | 'plot'
-    | 'coin'
-    | 'visitor';
-
-interface HubStation {
-    key: StationKey;
-    label: string;
-    /** i18n key that overrides `label` when present (keyed town content). */
-    labelKey?: string;
-    x: number;
-    y: number;
-    /** Padded dex id of the NPC sprite manning the station (omit for signs). */
-    npcId?: string;
-    npcName?: string;
-    /** Non-default sprite variant (purple Kecleon is 0352's '0001'). */
-    npcVariant?: string;
-    /** Extra label lift so side-by-side stations (the Kecleon brothers) stack instead of overlap. */
-    labelOffsetY?: number;
-    /**
-     * Town feature owning this station (doc 19): forgotten features render
-     * as a gray prop and play their keeper's closed line on walk-up.
-     */
-    feature?: TownFeatureId;
-}
-
-/** Walk-up interaction radius in pixels. */
-const STATION_RADIUS = 56;
-
-/** How far off a shut road's mouth the closed line re-arms. */
-const ROAD_REARM_DISTANCE = 96;
-
-/** The wayfinding sign at a road head (doc 32 §4). */
-interface RoadSignpost {
-    /** Where the TITLE's baseline sits; the other lines stack under it. */
-    x: number;
-    y: number;
-    titleKey: string;
-    bodyKey: string;
-    /** Line shown when something down this road is still shut. */
-    lockedKey?: string;
-    /** The live gate, asked of the scene — never a cached flag. */
-    isLocked?(scene: HubWorldScene): Promise<boolean>;
-}
-
-/**
- * One road leaving the square (doc 22 §2 T2a, doc 32 §4 H2).
- *
- * The west road and the north road are the same eight facts, so they are one
- * table and one handler rather than two copies of `createPlotGate`.
- */
-interface HubRoad {
-    /** "Exits" rect name on the map; also this road's id. */
-    name: string;
-    /** Fallback trigger rect — the shipped square has no "Exits" layer. */
-    rect: MapRect;
-    /** The direction the player must be WALKING for the road to take them. */
-    intent: 'left' | 'right' | 'up' | 'down';
-    to: Scenes;
-    /** The `from` value the target reads to pick its paired spawn point. */
-    spawnOnArrival: string;
-    /** The `from` value the TARGET sends back when the player returns. */
-    arrivalFrom: string;
-    /** Where the player lands coming back; a "Stations" point overrides it. */
-    returnSpawn: { x: number; y: number };
-    returnSpawnAnchor: string;
-    /** Column-VFX channel (doc 30 §3.3, A5). */
-    portal: ColumnEvent;
-    /** Story beat that opens the road. Absent = always walkable. */
-    beat?: string;
-    /** What the town says while the road is shut. */
-    closedLineKey?: string;
-    /** Stand a gray `Sign.None` this far right of the mouth while shut. */
-    forgottenSignOffsetX?: number;
-    signpost?: RoadSignpost;
-}
-
-const HUB_ROADS: readonly HubRoad[] = [
-    {
-        name: 'plot',
-        // Re-picked from doc 22's first-pass (0,380): that spot sits in a
-        // pocket the shipped obstacle layer walls off completely — the only
-        // reachable west-edge ground is y 8–272 / 304–328 (BFS over the map's
-        // colliders, runtime-verified), so the road mouth lives at y 200–272,
-        // west of the Kecleon shops.
-        rect: { x: 0, y: 200, w: 12, h: 72 },
-        intent: 'left',
-        to: Scenes.Plot,
-        spawnOnArrival: 'hub',
-        arrivalFrom: 'plot',
-        returnSpawn: { x: 20, y: 236 },
-        returnSpawnAnchor: 'spawn-west',
-        portal: 'hub-plot-portal',
-        beat: 'square.plot',
-        closedLineKey: 'story.home.closed.1',
-        forgottenSignOffsetX: 24,
-    },
-    {
-        // The north road to the Guild Grounds (doc 32 §2/§4). The square's
-        // painting has always had this road and never used it; the walkable
-        // band at the top edge is x 472–540 (same BFS), so the trigger is
-        // the mouth of it. Never gated: the district's own stations keep
-        // their gates and the signpost says which are shut.
-        name: 'north',
-        rect: { x: 472, y: 0, w: 68, h: 16 },
-        intent: 'up',
-        to: Scenes.DistrictNorth,
-        spawnOnArrival: 'hub',
-        arrivalFrom: 'north',
-        returnSpawn: { x: 506, y: 96 },
-        returnSpawnAnchor: 'spawn-north',
-        portal: 'hub-north-portal',
-        signpost: {
-            // The painting already stands a signpost here (world ~542,66) —
-            // this hangs the words on it rather than a second prop in the
-            // grass. Lines stack UPWARD of the art, which starts at y 55.
-            x: 542,
-            y: 30,
-            titleKey: 'story.district.north.sign.title',
-            bodyKey: 'story.district.north.sign.body',
-            lockedKey: 'story.district.north.sign.locked',
-            isLocked: scene => scene.isNorthGateShut(),
-        },
-    },
-    {
-        // The south road to the Landing (doc 32 §2/§4, H3) — the square's
-        // other unused painted road. The sand runs from the crossroads down
-        // to the bottom edge between two rails (the colliders at x 490–504
-        // and x 544–560), so the mouth is the 40px of road between them.
-        // Never gated: the pond behind it keeps its own beat and the
-        // signpost says so.
-        name: 'south',
-        rect: { x: 504, y: 688, w: 40, h: 16 },
-        intent: 'down',
-        to: Scenes.DistrictSouth,
-        spawnOnArrival: 'hub',
-        arrivalFrom: 'south',
-        returnSpawn: { x: 524, y: 656 },
-        returnSpawnAnchor: 'spawn-south',
-        portal: 'hub-south-portal',
-        signpost: {
-            // No painted signpost on this road (the north one has the only
-            // sign art in the square), so the words hang on the grass west
-            // of the road head, clear of the hedge row on its east side and
-            // above the tree line that starts at y 573.
-            x: 482,
-            y: 552,
-            titleKey: 'story.district.south.sign.title',
-            bodyKey: 'story.district.south.sign.body',
-            lockedKey: 'story.district.south.sign.locked',
-            isLocked: scene => scene.isSouthGateShut(),
-        },
-    },
-];
-
-/** A road's live state this visit. */
+/** A road's live state this visit — the parts the base class does not own. */
 interface RoadState {
-    road: HubRoad;
+    road: SquareRoad;
     /** The map's rect where it has one, the road's own otherwise. */
     rect: MapRect;
     remembered: boolean;
     /** Closed-line re-arm: shown once per approach, reset on walking away. */
     closedShown: boolean;
-    zone?: Phaser.GameObjects.Zone;
-    overlap?: Phaser.Physics.Arcade.Collider;
     sign?: Phaser.GameObjects.Image;
 }
 
 /**
- * Where the day's visitor stands (doc 20 §8) — the north rim of the
- * crossroads medallion, which is the one spot in the square everybody walks
- * past on the way to everywhere else.
+ * Pokémon Square — the town's home map (doc 08), after doc 32 §3's move (H4).
  *
- * Picked off the live map rather than guessed: the hub tilemap's `obstacles`
- * object layer is the only thing that collides here (`createColliders`), and
- * this point is >26px clear of every collider in it and >90px from every
- * other station, so the visitor never overlaps a prop or steals another
- * station's walk-up prompt. A Tiled "Stations" point named 'visitor'
- * overrides it, exactly like every hardcoded station coordinate.
+ * Eleven stations, three roads out, and no plumbing of its own. Everything
+ * that makes an outdoor map work — the map read, the colliders, the fixed-zoom
+ * camera, the walker, the `[E]` prompt, the exits with their walk-INTO intent,
+ * presence, the story-scene host, the crisp world text — is `DistrictScene`'s,
+ * which this file used to carry a literal twin of. H1 hoisted the shapes, H2
+ * and H3 moved eleven stations onto the two new maps, and this is the square
+ * finally standing on the same base as the west road and the districts.
+ *
+ * What is left here is what the square actually DOES for a living, and none of
+ * it belongs on any other map: the dungeon gate and the run-launch rules, the
+ * frozen-expedition board, Act 1's hub cutscenes, the daily cycle, the chat and
+ * gallery surfaces, the interpolated hub ghosts, and the three roads — which
+ * are the only exits in town that can be SHUT, carry a signpost, and lead to a
+ * scene that may not be registered yet.
+ *
+ * Its station table is `square-stations.ts`, free of Phaser, because two specs
+ * measure it offline.
  */
-const VISITOR_POINT = { x: 505, y: 268 } as const;
-
-export class HubWorldScene extends BaseScene {
-    private readonly menuController = inject(MenuControllerService);
-    private readonly assetService = inject(AssetService);
-    private readonly dialogService = inject(DialogService);
+export class HubWorldScene extends DistrictScene {
     private readonly grants = inject(ItemGrantService);
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
-    private readonly pokemonLoader = inject(PokemonLoaderService);
-    private readonly session = inject(PartySessionService);
     private readonly raidSchedule = inject(RaidScheduleService);
     private readonly dailyCycle = inject(DailyCycleService);
-    private readonly hubMenu = inject(HubMenuService);
     private readonly db = inject(DatabaseService);
-    private readonly save = inject(SaveService);
     private readonly rescue = inject(RescueService);
-    private readonly portraits = inject(PortraitLoaderService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
-    private readonly beamRenderer = inject(BeamRenderer);
     private readonly gallery = inject(AssetGalleryService);
-
-    /** The F3 gallery's preview stage while this visit is live (doc 30 §4). */
-    private galleryStage: HubGalleryStage | null = null;
-    private readonly musicService = inject(MusicService);
-    private readonly storyState = inject(StoryStateService);
     private readonly guildRegistry = inject(RegistryService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly homeDeeds = inject(HomeDeedsService);
-    private readonly trans = inject(TranslationService);
     private readonly chat = inject(ChatService);
-    private readonly chatter = inject(HubChatterService);
 
-    /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
-    private readonly stations: HubStation[] = [
-        { key: 'gate', label: 'Dungeon Gate', x: 881, y: 318 },
-        { key: 'shop', label: 'Kecleon Shop', x: 286, y: 237, npcId: '0352', npcName: 'Kecleon' },
-        { key: 'tmshop', label: 'Kecleon TMs', x: 303, y: 237, npcId: '0352', npcName: 'Kecleon', npcVariant: '0001', labelOffsetY: -18 },
-        // The cousin is the GREEN Kecleon (doc 22 §5.2) — the default variant,
-        // deliberately not a new one: only '0000'/'0001' are on the CDN today.
-        { key: 'wareshop', label: 'Kecleon Wares', x: 320, y: 237, npcId: '0352', npcName: 'Kecleon', labelOffsetY: -54 },
-        { key: 'storage', label: 'Kangaskhan Storage', x: 324, y: 484, npcId: '0115', npcName: 'Kangaskhan' },
-        { key: 'bank', label: 'Persian Bank', x: 653, y: 259, npcId: '0053', npcName: 'Persian' },
-        { key: 'board', label: 'Bulletin Board', x: 430, y: 400 },
-        // Meowth's coin toss (doc 21 §4): the once-a-day one-shot. He stands
-        // on the east arm of the crossroads, a few steps off the medallion
-        // the day's visitor takes. Coordinates read off the live map's
-        // obstacle layer (clear of every collider, >80px from every other
-        // station); a Tiled "Stations" point named 'coin' overrides them.
-        { key: 'coin', label: "Meowth's Coin Toss", labelKey: 'story.daily.coin.station', x: 575, y: 305, npcId: '0052', npcName: 'Meowth' },
-        { key: 'party', label: 'Play Together', x: 388, y: 264, npcId: '0446', npcName: 'Munchlax' },
-        // Lampkeepers' Guild (doc 15 A1-4) — Ampharos, the Light Pokémon.
-        // Coords are a first pass near the board; move via the Tiled
-        // "Stations" object layer (point named 'guild') when the map gets one.
-        { key: 'guild', label: "Lampkeepers' Guild", x: 476, y: 356, npcId: '0181', npcName: 'Ampharos' },
-        // Gone north with doc 32 §3 (H2): the Marowak dojo, the Play Yard
-        // notice and its three tables, the RPS Munchlax, Chansey's register,
-        // the Wobbuffet quiz tent and the mega-stone Kecleon, all in
-        // `district/guild-grounds-stations.ts` now. Gone SOUTH with H3, for
-        // the same reason and to the same shape: Whiscash's pond (off the
-        // ferry pier, where the water is animated instead of painted),
-        // Pelipper's trade post (the port IS the post office) and Manaphy's
-        // Luminous Spring (the centre plinth) are in
-        // `district/landing-stations.ts`. Neither map mounts them twice.
-        // Forgotten places (doc 19): sign props until each feature's ticket
-        // lands. PLACEHOLDER coords along the west/south edges (dev click
-        // logger first pass) — a Tiled "Stations" point per key overrides.
-        // Labels are re-resolved from each feature's `.name` i18n key at
-        // create time; the literals here are only the pre-create fallback.
-        { key: 'plot', label: 'The Overgrown Plot', x: 170, y: 520, feature: 'plot' },
-    ];
-    private interactPrompt?: Phaser.GameObjects.Text;
-    private nearestStation: HubStation | null = null;
+    /** The F3 gallery's preview stage while this visit is live (doc 30 §4). */
+    private galleryStage: HubGalleryStage | null = null;
+
+    /**
+     * The square's stations. `SQUARE_STATIONS` plus, once the daily cycle has
+     * resolved, today's visitor — which is why this is a mutable copy and not
+     * the frozen table itself.
+     */
+    private readonly stations: DistrictStationDef<SquareStationKey>[] = [...SQUARE_STATIONS];
+
+    /** Town-feature states, evaluated once per entry (doc 19). */
+    private remembered: Partial<Record<TownFeatureId, boolean>> = {};
     /** Rotates Ampharos's standing/ambient lines between visits (doc 23 §7). */
     private guildLineCursor = 0;
-    /** Static station NPC sprites by key — cutscenes hide one while a staged twin walks. */
-    private readonly stationNpcSprites = new Map<
-        string,
-        { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Sprite }
-    >();
-    private dialogBusy = false;
-    /** Every Tiled "Stations" point by name — see applyStationAnchors. */
-    private readonly stationAnchors = new Map<string, { x: number; y: number }>();
+    /** Today's flip already claimed, per the mirrored record (doc 21 §4). */
+    private coinFlipSpent = false;
     /**
      * Bumped on every hub entry. The scene INSTANCE is reused across
      * transitions (remove: false), so a visit's async tail can still be
@@ -452,10 +194,7 @@ export class HubWorldScene extends BaseScene {
      * after an await compares this and bails if the square has moved on.
      */
     private hubVisitId = 0;
-    /** Meowth's label, re-read after a flip so "done today" shows in-world. */
-    private coinLabel?: Phaser.GameObjects.Text;
-    /** Today's flip already claimed, per the mirrored record (doc 21 §4). */
-    private coinFlipSpent = false;
+
     /** Party members mirrored in the square (doc 10 §2 presence), by peer id. */
     private hubGhosts = new Map<
         string,
@@ -478,148 +217,84 @@ export class HubWorldScene extends BaseScene {
     private lastHubPresenceSync = 0;
     /** Chat bubbles over the leader + hub ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
-    /**
-     * Ambient town chatter (doc 20 §5) — a SECOND bubble layer, over the
-     * station NPCs. Separate from `chatBubbles` because the two have
-     * different anchors and different lifetimes, and because a teammate's
-     * message must never be evicted by Kecleon having an opinion. The layer
-     * itself is `DistrictChatter` (doc 32 §6 H2): the Guild Grounds mounts
-     * the same one, so the town talks the same way on both maps.
-     */
-    private chatterLayer?: DistrictChatter;
-    background!: GameObjects.Image;
-    camera!: Phaser.Cameras.Scene2D.Camera;
-    private obstacles!: Phaser.Physics.Arcade.StaticGroup;
-    /** Fixed hub camera zoom — hub text rasterises 1:1 against it. */
-    private static readonly HUB_ZOOM = 4;
-    /** Player↔obstacles collider — re-attached when the leader sprite swaps. */
-    private playerCollider?: Phaser.Physics.Arcade.Collider;
+
     /** Guards refreshLeaderSprite against overlapping dialog-close bursts. */
     private leaderRefreshInFlight = false;
-    private player!: HubWorldPlayer;
-    /** Map pixel size — station labels clamp inside it so edge stations stay readable. */
-    private mapWidthPx = 0;
-    private mapHeightPx = 0;
-    /** The map's authoring grid, read on create (doc 32 §2 — never a literal). */
-    private tileSizePx = 16;
 
-    // ─── The roads out (doc 22 §2 T2a, doc 32 §4 H2) ───
-    /** Live state per road, keyed by `HubRoad.name`. */
+    // ─── The roads out (doc 22 §2 T2a, doc 32 §4) ───
+    /** Live state per road, keyed by `SquareRoad.name`. */
     private readonly roads = new Map<string, RoadState>();
-    /** True while ANY road is handing off — the square takes no more input. */
-    private roadDeparting = false;
+
+    /**
+     * The evening hill over town (doc 15 A1-6). First-pass coords near the
+     * spring's rise; a "Stations" point named 'hill' overrides them.
+     */
+    private hillPoint: StagePoint = { x: 140, y: 150 };
 
     constructor() {
-        super(Scenes.HubWorld);
+        super(HUB_DESCRIPTOR);
     }
 
-    override onPreload() {
-        this.load.image('tiles', this.assetService.getAssetUrl('feature/hub-world/5327.png'));
-        // this.load.image('tiles', 'assets/feature/hub-world/5327-2.png');
-        this.load.tilemapTiledJSON(
-            'map',
-            this.assetService.getAssetUrl('feature/hub-world/pokemon-square-final.json'),
-        );
+    // ─── preload / create ───
 
-        // Preload the default Pokemon sprite data
-        const defaultPokemonId = '0000';
-        const pokemonIdPadded = defaultPokemonId.padStart(4, '0');
-
-        // Preload manifest for default Pokemon
+    protected override onDistrictPreload(): void {
+        // Preload manifest for the default Pokémon sprite
         this.load.json(
-            `pokemon_${pokemonIdPadded}_manifest`,
-            this.assetService.getAssetUrl(`sprites/${pokemonIdPadded}/manifest.json`),
+            'pokemon_0000_manifest',
+            this.assetService.getAssetUrl('sprites/0000/manifest.json'),
         );
-
         // Move-flourish particles (doc 08): same rig as the dungeon
         this.particleLoader.preloadManifest(this);
         // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the hub
         // gallery (A4) and the animated props (A6) read them from here.
         this.sheetLoader.preloadManifests(this);
-
         // Forgotten-place prop (doc 19): the same object-sprite family the
         // dungeon loads (Stairs_Down.None, Trap_*.None)
         this.load.image('Sign.None', this.assetService.getAssetUrl('objects/Sign.None.png'));
-
-        // West-road marker (doc 22 §2): a forgotten sign until square.plot
-        this.load.image('sign-none', this.assetService.getAssetUrl('objects/Sign.None.png'));
     }
 
-    override onInit() {}
-
-    override async onCreate(data?: { from?: string }) {
+    protected override resetVisitState(): void {
         this.hubVisitId++;
-        // Bulletin board Expeditions tab → reopen the frozen-run review
-        // (resume/abandon). EventBus so BOTH open paths (station walk-up
-        // and the e2e test-api hook) reach the scene the same way.
-        this.onBus(AppEvents.OPEN_EXPEDITION_REVIEW, () => {
-            if (this.scene.isActive() && !this.run.isActive()) {
-                void this.resolveFrozenRun();
-            }
-        });
-        // Hold the scene invisible until the square is fully staged: the
-        // map otherwise renders at zoom 1 ("tiny") until setupCamera runs,
-        // and NPCs pop in one by one after the leader. Camera alpha (not a
-        // fade effect) so not even the first frame leaks through; the
-        // reveal below fades in from black once createStations resolves.
-        this.cameras.main.setAlpha(0);
-        this.cameras.main.setZoom(4);
+        this.leaderRefreshInFlight = false;
+        this.roads.clear();
+        // Last visit's daily visitor is still in the table (the instance is
+        // reused across transitions) — drop it, or the square accumulates
+        // visitors one dungeon run at a time.
+        const stale = this.stations.findIndex(station => station.key === 'visitor');
+        if (stale >= 0) this.stations.splice(stale, 1);
+    }
 
-        // Hub theme loops for the whole square visit (crossfades from
-        // whatever the dungeon was playing)
-        this.musicService.play(HUB_BGM, { crossfadeMs: 600, fadeInMs: 600 });
+    /** Above every edge station's label; the gate sits at x=881 of 944. */
+    protected override clampLabelsToMap = true;
 
-        this.input.keyboard?.on('keydown-ENTER', () => void this.openDungeonSelect());
+    protected override districtStations(): readonly DistrictStationDef[] {
+        return this.stations;
+    }
 
-        // A party member started a shared-seed run (doc 10 §2) — follow them
-        this.session.onRunStart = payload => {
-            if (this.run.isActive()) return;
-            void this.followPartyRun(payload);
-        };
+    /** The square's own extra anchor: A1-6's evening rise. */
+    protected override onMapRead(map: DistrictMapData): void {
+        const hill = map.anchors.get('hill');
+        if (hill) this.hillPoint = hill;
+    }
 
-        // Add background image
-        this.background = this.add.image(0, 0, 'tiles');
-        this.background.setOrigin(0, 0);
+    /**
+     * The chat field and the gallery's filter box both own 'e'/space while
+     * focused: typing must never walk the leader or open a station.
+     */
+    protected override isUiCaptured(): boolean {
+        return super.isUiCaptured() || this.chat.inputCaptured() || this.gallery.open();
+    }
 
-        // Create tilemap
-        const map = this.make.tilemap({ key: 'map' });
-        this.mapWidthPx = map.widthInPixels;
-        this.mapHeightPx = map.heightInPixels;
-        this.tileSizePx = map.tileWidth;
-        const tileset = map.addTilesetImage('pokemon-square-base', 'tiles');
-        if (!tileset) {
-            console.error('Tileset not found');
-            return;
-        }
-
-        // Create layers
-        const _belowLayer = map.createLayer('Below Player', tileset, 0, 0);
-        const _worldLayer = map.createLayer('World (Collide)', tileset, 0, 0);
-        const _aboveLayer = map.createLayer('Above Player', tileset, 0, 0);
-
-        // Stations anchor to the map's "Stations" object layer when present
-        this.applyStationAnchors(map);
-        this.applyExitAnchors(map);
-
-        // Initialize player at spawn position — the mouth of whichever road
-        // we came back down, the square's center otherwise
-        const arrival = HUB_ROADS.find(road => road.arrivalFrom === data?.from);
-        const spawn = arrival
-            ? this.stationAnchors.get(arrival.returnSpawnAnchor) ?? arrival.returnSpawn
-            : { x: 300, y: 300 };
-        const spawnX = spawn.x;
-        const spawnY = spawn.y;
-
-        // Walk the square as the team leader (quiz starter / promoted member)
-        const leader = await this.save.getLeader();
-        const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
-
-        // Sprite eviction at the hub↔dungeon boundary, on the ENTRY side.
-        // A Phaser transition starts the incoming scene before the outgoing
-        // one shuts down, so sweeping on the way OUT would destroy managers
-        // the next scene had already begun loading. Here the run's cast —
-        // every enemy, boss, outlaw and escort of the floor just left — is
-        // still cached and nothing of this visit is loaded yet.
+    /**
+     * Sprite eviction at the hub↔dungeon boundary, on the ENTRY side.
+     *
+     * A Phaser transition starts the incoming scene before the outgoing one
+     * shuts down, so sweeping on the way OUT would destroy managers the next
+     * scene had already begun loading. Here the run's cast — every enemy,
+     * boss, outlaw and escort of the floor just left — is still cached and
+     * nothing of this visit is loaded yet.
+     */
+    protected override onLeaderResolved(leaderDexId: string, leader?: PmdRosterEntry): void {
         this.pokemonLoader.unloadAllExcept([leaderDexId]);
 
         // Guild Register (doc 28): hub entry is the checkpoint where anything
@@ -633,37 +308,28 @@ export class HubWorldScene extends BaseScene {
         // ghosts read it (cosmetic — MP-1 keeps the real gate on the
         // attestation, never on a peer's own claim).
         this.session.updateLocalStatus({ vf: leader?.registered === true ? 1 : 0 });
+    }
 
-        // Create player and wait for initialization. The walker idles, walks
-        // and flourishes the leader's own moves (doc 08) — nothing else — so
-        // it loads that set rather than the ~35-animation full manifest.
-        this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
-            this,
-            spawnX,
-            spawnY,
-            leaderDexId,
-            animationsForMoves(leader?.moves, HUB_PLAYER_ANIMATIONS),
-        ]);
+    /**
+     * The walker idles, walks and flourishes the leader's own moves (doc 08)
+     * — nothing else — so it loads that set rather than the ~35-animation full
+     * manifest. The square is the only map with a move flourish on it.
+     */
+    protected override playerAnimations(leader?: PmdRosterEntry): readonly string[] {
+        return animationsForMoves(leader?.moves, HUB_PLAYER_ANIMATIONS);
+    }
 
-        // Wait for player to be fully initialized. A fast dungeon entry can
-        // shut this scene down mid-wait — everything below touches torn-down
-        // Phaser systems (physics is null post-shutdown), so bail out.
-        await this.waitForPlayerInitialization();
+    protected override async onDistrictCreate(): Promise<void> {
+        // Town-feature states, evaluated once per hub entry (doc 19). A
+        // feature remembered mid-visit re-renders on the next entry.
+        this.remembered = await this.featureGates.refresh();
         if (!this.scene.isActive()) return;
 
-        // Handle collisions (needs player.sprite to exist)
-        this.createColliders(map);
+        this.particleLoader.initFromCache(this);
+        this.sheetLoader.initFromCache(this);
 
-        // Set up camera (needs player.sprite to exist)
-        this.setupCamera();
-
-        // Development mode controls
-        if (isDevMode()) {
-            this.setupDevControls();
-        }
-
-        // Pokémon Square stations: walk up + press E/Space (doc 08)
         await this.createStations();
+        if (!this.scene.isActive()) return;
 
         // The daily cycle (doc 20 §8 / doc 21 §4). Deliberately NOT awaited:
         // the visitor is one server round-trip behind the rest of the square
@@ -673,31 +339,43 @@ export class HubWorldScene extends BaseScene {
         void this.createDailyVisitor();
         void this.refreshCoinStation();
 
-        // The west road (doc 22 §2): forgotten sign or open exit to the plot
         await this.createRoads();
+    }
 
-        // Any open dialog OR the Tab menu OR a focused chat input owns
-        // input: the walker stops (Phaser reads key STATE, so only a shared
-        // gate can stop it — doc 10 input worlds)
-        this.player.isUiCaptured = () =>
-            this.dialogService.hasOpenDialogs() ||
-            this.hubMenu.open() ||
-            this.chat.inputCaptured() ||
-            // The asset gallery has a filter box: a typed 'd' must not also
-            // walk the leader out from under the preview stage (doc 30 §4).
-            this.gallery.open();
+    protected override async onDistrictReady(): Promise<void> {
+        this.installStationInput();
+        this.installColumnChannel();
+        this.installVfxChannels();
+        this.installChatBubbles();
+        this.mountChatter(this.stationChatterHost(), text =>
+            createSpeechBubble(this, text, {
+                textSizeWorldPx: 8,
+                resolution: Math.max(
+                    1,
+                    Math.round(HUB_DESCRIPTOR.zoom * 0.5 * (window.devicePixelRatio || 1)),
+                ),
+                depth: 62,
+                maxWidthPx: 130,
+                reducedMotion: prefersReducedMotion(),
+            }),
+        );
+
+        this.input.keyboard?.on('keydown-ENTER', () => void this.openDungeonSelect());
+        this.installAudioSettingsKey();
+        if (isDevMode()) this.setupDevZoomKeys();
+
+        // A party member started a shared-seed run (doc 10 §2) — follow them
+        this.session.onRunStart = payload => {
+            if (this.run.isActive()) return;
+            void this.followPartyRun(payload);
+        };
+        // A teammate flourished a move — replay it on their ghost
+        this.session.onEmote = (moveName, fromPeerId) =>
+            this.playGhostEmote(fromPeerId, moveName);
 
         // Hub Tab menu hooks (doc 08): the Angular overlay owns the menu;
         // move picks flourish here and replicate to the party as an emote
         this.hubMenu.canOpen = () => !this.cutsceneActive && !this.dialogBusy;
-        this.particleLoader.initFromCache(this);
-        this.sheetLoader.initFromCache(this);
-        this.installVfxChannels();
-        // Ambient props (doc 30 §3.2, A6). Deliberately NOT awaited, like the
-        // daily visitor: the square is scenery-complete without them and each
-        // one is a separate atlas fetch, so holding the fade-in on them would
-        // trade a visible delay for a flower.
-        void this.createAmbientProps();
         this.hubMenu.onUseMove = moveName => {
             const sprite = this.player?.sprite;
             if (sprite) {
@@ -706,28 +384,1060 @@ export class HubWorldScene extends BaseScene {
             }
             if (this.session.isActive()) this.session.sendEmote(moveName);
         };
-        // A teammate flourished a move — replay it on their ghost
-        this.session.onEmote = (moveName, fromPeerId) =>
-            this.playGhostEmote(fromPeerId, moveName);
+
+        // Ambient props (doc 30 §3.2, A6). Deliberately NOT awaited, like the
+        // daily visitor: the square is scenery-complete without them and each
+        // one is a separate atlas fetch, so holding the fade-in on them would
+        // trade a visible delay for a flower.
+        void this.createAmbientProps();
 
         // Home from an expedition (doc 30 §3.3, A5): the team materialises in
-        // the square the same white column it left the floor in. Emitted
-        // AFTER installVfxChannels — the beam channel is this scene's own
-        // subscription, and a column fired before it exists goes nowhere.
-        if (data?.from === 'dungeon') {
+        // the square the same white column it left the floor in. Emitted AFTER
+        // the beam channel is installed — this scene's own subscription, and a
+        // column fired before it exists goes nowhere.
+        if (this.arrivedFrom === 'dungeon') {
             emitColumn('hub-dungeon-return');
             fadeSpriteForColumn(this, this.player.sprite, 'hub-dungeon-return');
         }
 
-        // Everything is staged — reveal the square with a fade from black
-        this.cameras.main.setAlpha(1);
-        this.cameras.main.fadeIn(400, 0, 0, 0);
+        // Bulletin board Expeditions tab → reopen the frozen-run review
+        // (resume/abandon). EventBus so BOTH open paths (station walk-up and
+        // the e2e test-api hook) reach the scene the same way.
+        this.onBus(AppEvents.OPEN_EXPEDITION_REVIEW, () => {
+            if (this.scene.isActive() && !this.run.isActive()) {
+                void this.resolveFrozenRun();
+            }
+        });
 
-        this.input.keyboard?.on('keydown-E', () => this.interactWithNearestStation());
-        this.input.keyboard?.on('keydown-SPACE', () => this.interactWithNearestStation());
-        // ESC → audio settings, so volume is reachable without the main menu.
-        // The open-flag guard matters: ESC also closes the CDK dialog, and
-        // without it the same keypress would instantly reopen a fresh one.
+        // Hub-entry sequence — these each own the screen, so they must run
+        // one after another, never concurrently (a frozen-run Resume dialog
+        // once opened on top of a playing cutscene)
+        void this.runHubEntryFlow();
+    }
+
+    // ─── the stations (doc 08 / doc 32 §3) ───
+
+    /**
+     * The words over a station.
+     *
+     * Two of them state a live condition in WORDS rather than by colour alone
+     * (WCAG 1.4.1): Meowth, once today's flip is spent, and any forgotten
+     * town feature, whose name comes from its own i18n subtree.
+     */
+    protected override stationLabel(station: DistrictStationDef): string {
+        if (station.key === 'coin' && this.coinFlipSpent) {
+            return this.storyText('story.daily.coin.station-spent');
+        }
+        return super.stationLabel(station);
+    }
+
+    protected override stationForgotten(station: DistrictStationDef): boolean {
+        return station.feature !== undefined && !this.remembered[station.feature];
+    }
+
+    /**
+     * Forgotten-place prop (doc 19): a sign, grayed out. The label text plus
+     * the prop carry the state, never colour alone — and the walk-up line
+     * says it in words too.
+     */
+    protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
+        if (!station.feature) return;
+        this.add
+            .image(point.x, point.y, 'Sign.None')
+            .setAlpha(this.stationForgotten(station) ? 0.55 : 1)
+            .setDepth(30);
+    }
+
+    /**
+     * Team management / Luminous Spring can change WHO the leader is or what
+     * species they are — when any UI closes, re-check and swap the walking
+     * sprite in place (the evolution + leader-change sprite bug).
+     */
+    protected override onUiClosed(): void {
+        super.onUiClosed();
+        void this.refreshLeaderSprite();
+    }
+
+    /**
+     * Re-check the leader after any UI closes and swap the walking sprite in
+     * place when the species changed. The collider, the exit overlaps and the
+     * camera follow all reference the OLD sprite object, so all three
+     * re-attach to the rebuilt one (`reattachToPlayerSprite`).
+     */
+    private async refreshLeaderSprite(): Promise<void> {
+        if (this.leaderRefreshInFlight || !this.player) return;
+        this.leaderRefreshInFlight = true;
+        try {
+            const leader = await this.save.getLeader();
+            if (!leader || !this.scene.isActive()) return;
+            const dexId = String(leader.dexNo).padStart(4, '0');
+            if (dexId === this.player.currentPokemonId) return;
+            await this.player.switchPokemon(
+                dexId,
+                animationsForMoves(leader.moves, HUB_PLAYER_ANIMATIONS),
+            );
+            if (!this.scene.isActive() || !this.player?.sprite) return;
+            this.reattachToPlayerSprite();
+        } catch (error) {
+            console.error('[Hub] leader sprite refresh failed', error);
+        } finally {
+            this.leaderRefreshInFlight = false;
+        }
+    }
+
+    // ─── what walking up and pressing E does ───
+
+    protected override async openStation(key: string): Promise<void> {
+        switch (key as SquareStationKey) {
+            case 'gate':
+                await this.openDungeonSelect();
+                return;
+            case 'shop':
+                this.openSimpleDialog(KecleonShopDialogComponent);
+                return;
+            case 'tmshop':
+                this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'tms' });
+                return;
+            case 'bank':
+                this.openSimpleDialog(PersianBankDialogComponent);
+                return;
+            case 'storage':
+                this.openSimpleDialog(StorageDialogComponent);
+                return;
+            case 'board':
+                this.openSimpleDialog(BulletinBoardDialogComponent);
+                return;
+            case 'party':
+                this.openSimpleDialog(PartyDialogComponent);
+                return;
+            case 'guild':
+                await this.openGuildStation();
+                return;
+            case 'coin':
+                await this.openCoinFlipStation();
+                return;
+            case 'visitor':
+                await this.openVisitorStation();
+                return;
+            case 'plot':
+                await this.openTownStation('plot');
+                return;
+        }
+    }
+
+    /**
+     * A town-feature station (doc 19): forgotten places answer in the
+     * keeper's voice and stay shut; remembered ones open a keyed
+     * "coming soon" placeholder — the sibling feature tickets swap in the
+     * real dialog here and change nothing else.
+     */
+    private async openTownStation(id: TownFeatureId): Promise<void> {
+        const def = getTownFeature(id);
+        if (!(await this.featureGates.isRemembered(id))) {
+            await this.sayStory([this.storyText(`${def.keyBase}.closed`)]);
+            return;
+        }
+        const data: ConfirmData = {
+            title: this.storyText(`${def.keyBase}.name`),
+            body: this.storyText(`${def.keyBase}.soon`),
+            confirmLabel: this.storyText('story.square.soon.ok'),
+            cancelLabel: this.storyText('story.square.soon.close'),
+        };
+        this.openSimpleDialog(ConfirmDialogComponent, data);
+    }
+
+    /**
+     * Lampkeepers' Guild (doc 15 A1-4): the induction plays once the town
+     * has seen a real team walk through (A1-3); before that the desk is
+     * closed, after it the Guildmaster has a standing line.
+     */
+    private async openGuildStation(): Promise<void> {
+        try {
+            const script = await this.buildStoryScript();
+            if (!script) return;
+            const master = script.as({
+                species: 'Ampharos',
+                dexNo: 181,
+                name: this.storyState.speciesName('Ampharos'),
+            });
+            if (!(await this.storyState.hasBeat('act1.alakazam-sighting'))) {
+                await this.sayStory([master('story.act1.guild.closed.1')]);
+                return;
+            }
+            if (await this.storyState.hasBeat('act1.guild-induction')) {
+                // Chat badge beat (doc 23 §7): once, the Guildmaster hands
+                // the team its Quick Chat words; afterwards the standing
+                // line rotates with two chat-flavored ambient lines.
+                if (!(await this.storyState.hasBeat('square.chat-intro'))) {
+                    await this.sayStory([master('story.square.chat.badge')]);
+                    await this.storyState.markBeat('square.chat-intro');
+                    return;
+                }
+                const standingLines = [
+                    'story.act1.guild.done.1',
+                    'story.square.chat.ambient.1',
+                    'story.square.chat.ambient.2',
+                ] as const;
+                await this.sayStory([
+                    master(standingLines[this.guildLineCursor++ % standingLines.length]),
+                ]);
+                return;
+            }
+            await this.runStoryScene(
+                script,
+                [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                () =>
+                    playGuildInduction({
+                        scene: this,
+                        stage: this.sceneStage!,
+                        director: this.sceneDirector!,
+                        script,
+                        speciesName: s => this.storyState.speciesName(s),
+                        say: lines => this.sayStory(lines),
+                        setPlayerVisible: v => this.setPlayerVisible(v),
+                        playerSprite: this.player.sprite,
+                        playSfx: key => void this.battleSfx.play(key),
+                        playGuildTheme: () =>
+                            this.musicService.play(STORY_BGM.guild, {
+                                fadeInMs: 800,
+                                crossfadeMs: 500,
+                            }),
+                        crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1000),
+                        restoreCamera: () => this.restoreCameraFollow(),
+                    }),
+                guildInductionAnimations(script),
+            );
+            await this.storyState.markBeat('act1.guild-induction');
+        } catch (error) {
+            console.error('[Story] guild induction failed', error);
+        }
+    }
+
+    private openSimpleDialog(
+        component: Parameters<typeof this.dialogService.open>[0],
+        data?: unknown,
+    ): void {
+        this.dialogBusy = true;
+        const ref = this.dialogService.open(component, data === undefined ? undefined : { data });
+        ref.closed.subscribe(() => (this.dialogBusy = false));
+    }
+
+    // ─── the daily cycle (doc 20 §8 / doc 21 §4) ───
+
+    /**
+     * The Pokémon visiting the square today.
+     *
+     * Who it is comes from `DailyCycleService`: api-time's answer when it can
+     * be had, the identical pure function on the device clock when it cannot
+     * (doc 21 §6 fallback 1). Either way every player on a given UTC day gets
+     * the same visitor, which is the whole promise of the feature — and an
+     * offline player is never told anything is wrong, because from where they
+     * stand nothing is.
+     *
+     * Failures degrade one step at a time and never reach the player as an
+     * error: no persona for the species (a contract ahead of this client)
+     * means the square is simply empty today, which is doc 21 §6's third
+     * fallback — content that is genuinely optional does not happen, silently.
+     */
+    private async createDailyVisitor(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const day = await this.dailyCycle.resolve();
+        // A previous visit's resolve can still be in flight when the next one
+        // starts (a quick dungeon in and out beats the 4s day read), and two
+        // tails both pushing would stage two visitors on one square.
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+        if (this.stations.some(station => station.key === 'visitor')) return;
+
+        const persona = visitorPersona(day.visitor.species);
+        if (!persona) {
+            console.warn(
+                `[Daily] no persona for ${day.visitor.species} — no visitor in the square today`,
+            );
+            return;
+        }
+
+        const name = this.storyState.speciesName(day.visitor.species);
+        // Read straight off the map rather than through `stationPoints`: the
+        // anchor pass ran before this row existed, so a "Stations" point named
+        // 'visitor' would otherwise be the one anchor in town that silently
+        // did nothing.
+        const anchor = this.map.anchors.get('visitor') ?? VISITOR_POINT;
+        const station: DistrictStationDef<SquareStationKey> = {
+            key: 'visitor',
+            anchor: 'visitor',
+            x: anchor.x,
+            y: anchor.y,
+            // The visitor is named by SPECIES, which `speciesName` has
+            // localised already and which has no `story.*` key of its own.
+            label: name,
+            npcId: String(day.visitor.dexNo).padStart(4, '0'),
+            npcName: name,
+            shiny: day.visitor.shiny,
+        };
+        this.stations.push(station);
+        await this.createStation(station);
+    }
+
+    /**
+     * Today's visitor, in their own voice: a greeting, one want and one
+     * opinion (doc 20 §8 rule 2). Nothing here is a reward and nothing here
+     * gates anything, so it is identical offline.
+     */
+    private async openVisitorStation(): Promise<void> {
+        const day = this.dailyCycle.current() ?? this.dailyCycle.localDay();
+        const persona = visitorPersona(day.visitor.species);
+        if (!persona) return;
+        const speaker = {
+            dexNo: day.visitor.dexNo,
+            name: this.storyState.speciesName(day.visitor.species),
+            emotion: 'Normal',
+        };
+        const lines: StoryLine[] = VISITOR_LINE_SUFFIXES.map(suffix => ({
+            text: this.storyText(`${persona.keyBase}.${suffix}`),
+            speaker,
+        }));
+        // The shiny coat is a roughly-once-a-month flourish: SAY it as well
+        // as render it, or a player who can't make out the palette never
+        // learns that today's visitor was the rare one.
+        if (day.visitor.shiny) {
+            lines.unshift({ text: this.storyText('story.visitor.shiny') });
+        }
+        this.dialogBusy = true;
+        try {
+            await this.sayStory(lines);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
+    /**
+     * Re-read whether today's flip is spent and say so over Meowth's head.
+     *
+     * Local-only and total: the day key comes from the last resolution (or
+     * this device's clock) and the record is in the save, so this answers
+     * with the server down. A read that throws leaves the label alone rather
+     * than inventing an available flip.
+     */
+    private async refreshCoinStation(): Promise<void> {
+        try {
+            const day = this.dailyCycle.current() ?? this.dailyCycle.localDay();
+            this.coinFlipSpent = await this.townRecords.coinFlipSpentToday(day.dayKey);
+        } catch {
+            return;
+        }
+        if (!this.scene.isActive()) return;
+        this.refreshStationLabels();
+    }
+
+    /**
+     * Meowth's coin toss (doc 21 §4): one line in his voice, then the panel.
+     *
+     * The refusal path lives in the panel, not here — the toss is offered the
+     * same way whether or not the server can be reached, and the honest "it
+     * needs a connection" is said once the player has actually asked for it.
+     * Anything else would be a station that greys itself out for a player who
+     * is simply offline.
+     */
+    private async openCoinFlipStation(): Promise<void> {
+        const meowth = {
+            dexNo: 52,
+            name: this.storyState.speciesName('Meowth'),
+            emotion: 'Normal',
+        };
+        await this.refreshCoinStation();
+        this.dialogBusy = true;
+        try {
+            await this.sayStory([
+                {
+                    text: this.storyText(
+                        this.coinFlipSpent
+                            ? 'story.daily.coin.greet-spent'
+                            : 'story.daily.coin.greet',
+                    ),
+                    speaker: meowth,
+                },
+            ]);
+        } finally {
+            this.dialogBusy = false;
+        }
+        this.dialogBusy = true;
+        const ref = this.dialogService.open(CoinFlipDialogComponent);
+        ref.closed.subscribe(() => {
+            this.dialogBusy = false;
+            void this.refreshCoinStation();
+        });
+    }
+
+    /**
+     * The square's animated scenery (doc 30 §3.2, A6): flower beds around the
+     * stations, the gate's updraft, the assembly post.
+     *
+     * Each sheet is one atlas, fetched once per session and mounted wherever
+     * the table asks for it. Every failure is silent by design — a prop that
+     * does not load is a square with one less flower in it.
+     *
+     * The phase is the prop's INDEX in the table, so two beds of the same
+     * flower are visibly out of step and every player sees the same square.
+     * Under the reduced-motion opt-out every one of them holds frame 0.
+     */
+    private async createAmbientProps(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const reducedMotion = prefersReducedMotion();
+
+        for (const [index, prop] of HUB_AMBIENT_PROPS.entries()) {
+            const ok = await ensureAnimatedProp(this, this.sheetLoader, prop.sheet);
+            // The scene instance is reused across transitions: a load that
+            // lands after the player has walked into a dungeon must not add
+            // a sprite to the square they already left.
+            if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+            if (!ok) continue;
+            const handle = animatedPropHandle(this, this.sheetLoader, prop.sheet);
+            if (!handle) continue;
+            const sprite = this.add
+                .sprite(prop.x, prop.y, handle.texture, handle.stillFrame)
+                .setDepth(prop.depth ?? AMBIENT_DEPTH)
+                .setAlpha(prop.alpha ?? 1);
+            playAnimatedProp(sprite, handle, { phase: index, reducedMotion });
+        }
+    }
+
+    // ─── the roads out (doc 22 §2 T2a, doc 32 §4) ───
+
+    /**
+     * The three roads out of the square.
+     *
+     * The trigger rects, the walk-INTO intent, the portal column and the fade
+     * handoff are `DistrictScene`'s, the same as on every other map. What is
+     * stood up here is what only the square has: a road that can be SHUT,
+     * which answers with a keeper's line and a gray sign, and the wayfinding
+     * signposts that name what is down each one.
+     */
+    private async createRoads(): Promise<void> {
+        for (const road of SQUARE_ROADS) {
+            let remembered = !road.beat;
+            if (road.beat) {
+                try {
+                    remembered = await this.storyState.hasBeat(road.beat);
+                } catch {
+                    remembered = false; // unreadable save → keep the road shut
+                }
+            }
+            this.roads.set(road.name, {
+                road,
+                rect: this.exitRects.get(road.name) ?? road.exit.rect,
+                remembered,
+                closedShown: false,
+            });
+        }
+        if (!this.scene.isActive()) return;
+
+        for (const state of this.roads.values()) {
+            // Gray = the town's memory of the place has faded (doc 22 §2).
+            // Only for a road the painting has no signpost of its own on.
+            if (!state.remembered && state.road.forgottenSignOffsetX !== undefined) {
+                state.sign = this.add
+                    .image(
+                        state.rect.x + state.road.forgottenSignOffsetX,
+                        state.rect.y + state.rect.h / 2,
+                        'Sign.None',
+                    )
+                    .setDisplaySize(16, 16)
+                    .setTint(0x8a8a8a)
+                    .setDepth(DISTRICT_DEPTHS.prop);
+            }
+            if (state.road.signpost) this.createRoadSignpost(state.road.signpost);
+        }
+
+        // Re-arm a closed line once the player walks away from the mouth
+        this.events.on('update', () => {
+            const sprite = this.player?.sprite;
+            if (!sprite || this.dialogService.hasOpenDialogs()) return;
+            for (const state of this.roads.values()) {
+                if (!state.closedShown) continue;
+                const cx = state.rect.x + state.rect.w / 2;
+                const cy = state.rect.y + state.rect.h / 2;
+                if (Math.hypot(sprite.x - cx, sprite.y - cy) > ROAD_REARM_DISTANCE) {
+                    state.closedShown = false;
+                }
+            }
+        });
+    }
+
+    /**
+     * The wayfinding sign at a road (doc 32 §4): what is down there, and —
+     * in WORDS, never by colour — which of it is still shut.
+     *
+     * The square's painting already draws a signpost beside the north road,
+     * so this hangs the text on it rather than standing a second prop in the
+     * grass. The locked line reads the SAME gate the station does, so it can
+     * never claim a door is shut that opens.
+     */
+    private createRoadSignpost(sign: RoadSignpost): void {
+        this.keepOnMap(
+            this.addDistrictText(sign.x, sign.y, this.storyText(sign.titleKey), 12, {
+                color: '#ffd54f',
+            })
+                .setOrigin(0.5, 1)
+                .setDepth(DISTRICT_DEPTHS.stationLabel),
+        );
+        this.keepOnMap(
+            this.addDistrictText(sign.x, sign.y + 12, this.storyText(sign.bodyKey), 8, {
+                color: '#ffffff',
+            })
+                .setOrigin(0.5, 1)
+                .setDepth(DISTRICT_DEPTHS.stationLabel),
+        );
+        if (!sign.lockedKey || !sign.isLocked) return;
+        const locked = this.addDistrictText(sign.x, sign.y + 24, '', 8, { color: '#8892a8' })
+            .setOrigin(0.5, 1)
+            .setDepth(DISTRICT_DEPTHS.stationLabel)
+            .setVisible(false);
+        void sign.isLocked(this).then(shut => {
+            if (!shut || !this.scene.isActive() || !locked.scene) return;
+            locked.setText(this.storyText(sign.lockedKey!)).setVisible(true);
+            this.keepOnMap(locked);
+        });
+    }
+
+    /**
+     * A shut road refuses, in the keeper's voice, once per approach.
+     *
+     * Deliberately the `canDepart` veto and not a second overlap handler: the
+     * base class already runs this the moment the player touches the rect and
+     * BEFORE it asks whether they are walking, which is the behaviour the
+     * west road has always had — standing in a shut road's mouth is what
+     * gets you told why it is shut.
+     */
+    protected override canDepart(name: string): boolean {
+        if (this.hubMenu.open()) return false;
+        const state = this.roads.get(name);
+        if (!state) return false;
+        if (state.remembered) return true;
+        if (!state.closedShown && state.road.closedLineKey) {
+            state.closedShown = true;
+            void this.sayStory([this.storyText(state.road.closedLineKey)]);
+        }
+        return false;
+    }
+
+    /**
+     * The scene class per destination. A `Scenes` key alone is not enough
+     * here — unlike every road HOME, the square's roads lead to scenes that
+     * may never have been built, and `transitionTo` is what constructs one
+     * through the injector (`BaseScene`).
+     */
+    protected override departTo(exit: DistrictExit): Promise<void> {
+        switch (exit.to) {
+            case Scenes.Plot:
+                return this.transitionTo(Scenes.Plot, PlotScene, { from: exit.spawnOnArrival });
+            case Scenes.DistrictSouth:
+                return this.transitionTo(Scenes.DistrictSouth, LandingScene, {
+                    from: exit.spawnOnArrival,
+                });
+            default:
+                return this.transitionTo(Scenes.DistrictNorth, GuildGroundsScene, {
+                    from: exit.spawnOnArrival,
+                });
+        }
+    }
+
+    /**
+     * Take a road without walking it (`__pmdTestApi.openPlot` /
+     * `openRoad`, doc 11).
+     *
+     * The plot and the districts are the scenes an e2e cannot otherwise
+     * reach: getting there means holding a direction against an exit zone for
+     * as long as the fade takes, on a canvas, at whatever frame rate the
+     * runner manages. This is the same transition the exit fires —
+     * `openHubStation`'s sibling.
+     *
+     * Off the static table, NOT off `this.roads`. A probe can call this the
+     * moment `currentScene()` flips, and the scene key flips in `init()` — a
+     * frame before `create()` has read the map and built the per-visit road
+     * state. The road's DESTINATION does not depend on either, so this must
+     * not either.
+     */
+    openDebugRoad(name: string): void {
+        const road = SQUARE_ROADS.find(candidate => candidate.name === name);
+        if (road) void this.departTo(road.exit);
+    }
+
+    /** Back-compat alias for the west road's own probe hook (doc 11). */
+    openDebugPlot(): void {
+        this.openDebugRoad('plot');
+    }
+
+    /**
+     * Is anything up the north road still shut? (doc 32 §4's locked line.)
+     *
+     * Exactly one of the eight moved stations has a gate the game enforces:
+     * the Marowak dojo. The Play Yard's feature gate is declared in
+     * `town-features.ts` and not yet checked at the station — on the square
+     * it never was either — so the sign does not claim it is closed. Read
+     * through the SAME pure gate the station reads (`dojoDoorsOpen`), and
+     * an unreadable save keeps the sign honest by saying "shut".
+     */
+    async isNorthGateShut(): Promise<boolean> {
+        try {
+            const [beatenLugia, profile] = await Promise.all([
+                this.storyState.hasBeat('act1.lugia'),
+                this.save.getProfile(),
+            ]);
+            return !dojoDoorsOpen(beatenLugia, rankForRp(profile.rankPoints).tier);
+        } catch {
+            return true;
+        }
+    }
+
+    /**
+     * Is anything down the south road still shut? (doc 32 §4's locked line.)
+     *
+     * One of the three that moved south has a gate: Whiscash's pond, which
+     * opens on the `square.pond` beat its own unlock scene stamps — the same
+     * flag `LandingScene` reads to decide whether the elder is awake or gray
+     * in the mud, so the sign cannot claim a closed pier that is open. The
+     * trade post and the spring have never been gated at the station. An
+     * unreadable save keeps the sign honest by saying "shut".
+     */
+    async isSouthGateShut(): Promise<boolean> {
+        try {
+            return !(await this.storyState.hasBeat('square.pond'));
+        } catch {
+            return true;
+        }
+    }
+
+    /** Persian's grant just played — the road opens without a scene reload. */
+    private openPlotRoad(): void {
+        const state = this.roads.get('plot');
+        if (!state) return;
+        state.remembered = true;
+        state.sign?.destroy();
+        state.sign = undefined;
+    }
+
+    // ─── ambient chatter (doc 20 §5) ───
+
+    /**
+     * The chat panel is one more surface the town must not talk over.
+     *
+     * The rest of the square's chatter host — where a speaker's bubble hangs,
+     * who is in earshot, when somebody else owns the screen — is
+     * `DistrictScene.stationChatterHost()`, the same three facts every
+     * district states, over the same `DistrictChatter` layer.
+     */
+    protected override chatterBusy(): boolean {
+        return this.chat.panelOpen();
+    }
+
+    // ─── chat bubbles (doc 23 §2) ───
+
+    /**
+     * One bubble per speaker, above where the ghost name label sits, glued on
+     * postupdate like the interact prompt. A SECOND layer from the ambient
+     * chatter above: the two have different anchors and different lifetimes,
+     * and a teammate's message must never be evicted by Kecleon having an
+     * opinion.
+     */
+    private installChatBubbles(): void {
+        const reducedMotion = prefersReducedMotion();
+        this.chatBubbles = new ChatBubbleManager(this, text =>
+            createSpeechBubble(this, text, {
+                // World text rule (addWorldText): size 8 → zoom × 8/16 integer
+                textSizeWorldPx: 8,
+                resolution: Math.max(
+                    1,
+                    Math.round(HUB_DESCRIPTOR.zoom * 0.5 * (window.devicePixelRatio || 1)),
+                ),
+                depth: 61,
+                reducedMotion,
+            }),
+        );
+        const bubbleAnchor = (key: string): { x: number; y: number } | null => {
+            if (key === 'self') {
+                const s = this.player?.sprite;
+                return s ? { x: s.x, y: s.y - 26 } : null;
+            }
+            const ghost = this.hubGhosts.get(key);
+            return ghost ? { x: ghost.sprite.x, y: ghost.sprite.y - 26 } : null;
+        };
+        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text }) => {
+            if (!text || !this.chatBubbles || !this.scene.isActive()) return;
+            // Speaker not mirrored in the square (e.g. mid-dungeon) — log only
+            if (!bubbleAnchor(speakerId)) return;
+            this.chatBubbles.show(speakerId, text);
+            this.chatBubbles.updatePositions(bubbleAnchor);
+        });
+        this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
+    }
+
+    // ─── presence and ghosts (doc 10 §2) ───
+
+    /** Render ghosts this far in the past — buys jitter room over the ~50ms send tick. */
+    private static readonly GHOST_INTERP_DELAY_MS = 120;
+    /**
+     * Position broadcast tick — with the interp delay this is the felt
+     * latency floor. The base class has the same number for its own simpler
+     * ghosts; this one belongs to `syncPresence` below, which replaces it.
+     */
+    private static readonly SQUARE_PRESENCE_SEND_MS = 50;
+    /** A jump larger than this between reports is a warp — snap, don't glide. */
+    private static readonly GHOST_TELEPORT_DIST = 160;
+
+    /**
+     * Hub presence (doc 10 §2): broadcast our pixel position and mirror party
+     * members as walking ghosts.
+     *
+     * Deliberately NOT the base class's ghosts. A district is a place where
+     * people stand and talk and a direct lerp reads fine there; the square is
+     * where a party actually forms up and walks to the gate together, so its
+     * ghosts render the peer's timestamped snapshot stream a fixed delay in
+     * the past (netcode-style entity interpolation) and remote motion is as
+     * steady as local motion.
+     */
+    protected override syncPresence(): void {
+        if (!this.session.isActive()) {
+            if (this.hubGhosts.size > 0) this.destroyHubGhosts();
+            return;
+        }
+
+        this.reconcileHubGhosts();
+
+        const renderT = Date.now() - HubWorldScene.GHOST_INTERP_DELAY_MS;
+        for (const ghost of this.hubGhosts.values()) {
+            const snaps = ghost.snaps;
+            if (snaps.length === 0) continue;
+            // Drop history well behind the render time (keep one anchor)
+            while (snaps.length > 2 && snaps[1].t <= renderT) snaps.shift();
+
+            const s0 = snaps[0];
+            const s1 = snaps.length > 1 ? snaps[1] : undefined;
+            let x = s0.x;
+            let y = s0.y;
+            let moving = false;
+            if (s1 && renderT > s0.t) {
+                const f = Math.min(1, (renderT - s0.t) / Math.max(1, s1.t - s0.t));
+                x = s0.x + (s1.x - s0.x) * f;
+                y = s0.y + (s1.y - s0.y) * f;
+                moving = f < 1 && Math.hypot(s1.x - s0.x, s1.y - s0.y) > 0.5;
+            }
+            // Sender-reported walk state beats the positional guess: it can't
+            // flap idle/walk on buffer underruns or sub-pixel segments
+            const segMv = (s1 ?? s0).mv;
+            if (segMv !== undefined) moving = s0.mv === 1 || s1?.mv === 1;
+            ghost.sprite.setPosition(x, y);
+            ghost.shadow.setPosition(x, y);
+            ghost.label.setPosition(x, y - 26);
+
+            // Face what the segment we're rendering reported; fall back to
+            // inferring from the segment delta for peers without dir
+            const segDir =
+                (s1 ?? s0).dir ??
+                (s1
+                    ? this.hubDirectionFrom(s1.x - s0.x, s1.y - s0.y, ghost.direction)
+                    : ghost.direction);
+            if (moving) {
+                if (!ghost.walking || segDir !== ghost.direction) {
+                    ghost.driver.playWalk(segDir);
+                    ghost.walking = true;
+                    ghost.direction = segDir;
+                }
+            } else if (ghost.walking || segDir !== ghost.direction) {
+                ghost.direction = segDir;
+                ghost.driver.setIdle(segDir);
+                ghost.walking = false;
+            }
+        }
+
+        const now = Date.now();
+        if (now - this.lastHubPresenceSync < HubWorldScene.SQUARE_PRESENCE_SEND_MS) return;
+        this.lastHubPresenceSync = now;
+
+        const sprite = this.player?.sprite;
+        if (sprite) {
+            this.session.updateLocalStatus({
+                location: this.descriptor.presence,
+                x: Math.round(sprite.x),
+                y: Math.round(sprite.y),
+                dir: this.player.direction,
+                mv: this.player.isMoving ? 1 : 0,
+            });
+        }
+    }
+
+    private reconcileHubGhosts(): void {
+        const inHub = this.peersHere();
+        const present = new Set(inHub.map(p => p.peerId));
+
+        for (const [peerId, ghost] of this.hubGhosts) {
+            if (!present.has(peerId)) {
+                ghost.sprite.destroy();
+                ghost.shadow.destroy();
+                ghost.label.destroy();
+                this.hubGhosts.delete(peerId);
+            }
+        }
+
+        for (const peer of inHub) {
+            const existing = this.hubGhosts.get(peer.peerId);
+            if (existing) {
+                // One snapshot per presence report (lastSeen = receive time)
+                if (peer.lastSeen !== existing.lastSeen) {
+                    existing.lastSeen = peer.lastSeen;
+                    const prev = existing.snaps[existing.snaps.length - 1];
+                    const snap = {
+                        t: peer.lastSeen,
+                        x: peer.x,
+                        y: peer.y,
+                        dir: peer.dir as Direction8 | undefined,
+                        mv: peer.mv,
+                    };
+                    if (
+                        prev &&
+                        Math.hypot(snap.x - prev.x, snap.y - prev.y) >
+                            HubWorldScene.GHOST_TELEPORT_DIST
+                    ) {
+                        // Warp (station exit, scene staging): jump, don't glide
+                        existing.snaps.length = 0;
+                    }
+                    existing.snaps.push(snap);
+                    if (existing.snaps.length > 20) existing.snaps.shift();
+                }
+                // Cutscene marker (doc 13): teammates see why this player is idle
+                existing.label.setText(this.hubGhostLabel(peer));
+                // Splash edge (fs 2 = bite/landing): same '!' the owner sees
+                const fs = peer.fs ?? 0;
+                if (fs !== existing.fs) {
+                    existing.fs = fs;
+                    if (fs === 2) void new CutsceneDirector(this).emote(existing.sprite, '!');
+                }
+                continue;
+            }
+            if (this.hubGhostsLoading.has(peer.peerId)) continue;
+            this.hubGhostsLoading.add(peer.peerId);
+            void this.spawnHubGhost(
+                peer.peerId,
+                peer.species,
+                this.hubGhostLabel(peer),
+                peer.x,
+                peer.y,
+                (peer.dir as Direction8) || 'down',
+            );
+        }
+    }
+
+    /**
+     * A hub ghost's floating label: team name, the cutscene marker, and the
+     * guild seal (doc 28 §2).
+     *
+     * Canvas text can't host the SVG seal the Angular surfaces draw, so this
+     * is the emoji glyph AND the keyed word — the same "never colour or icon
+     * alone" rule, met with the only two ingredients Phaser text has.
+     * Unsealed peers get no marker: absence of a credential is the quiet
+     * state, and every roster/register surface spells it out in full.
+     */
+    private hubGhostLabel(peer: {
+        name: string;
+        inCutscene?: number;
+        vf?: number;
+        fs?: number;
+    }): string {
+        const seal =
+            peer.vf === 1
+                ? ` ${REGISTERED_SEAL_EMOJI} ${this.storyText(REGISTERED_LABEL_KEY)}`
+                : '';
+        if (peer.inCutscene) return `${peer.name} 🎬 in a scene…${seal}`;
+        // Fishing pose (doc 27, presence fs): the ghost shows the rod.
+        if ((peer.fs ?? 0) > 0) return `${peer.name} 🎣${seal}`;
+        return `${peer.name}${seal}`;
+    }
+
+    private async spawnHubGhost(
+        peerId: string,
+        species: string,
+        name: string,
+        x: number,
+        y: number,
+        dir: Direction8,
+    ): Promise<void> {
+        try {
+            const spriteInfo = getPMDSpriteInfo(species);
+            // A ghost walks and flourishes like the local player, but its
+            // owner's moveset is not ours to read — so it takes the WIDE
+            // hub-player set, not a guessed narrow one, and playGhostEmote's
+            // driver loads anything else the emote names on demand.
+            const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species, {
+                animations: HUB_PLAYER_ANIMATIONS,
+            });
+            if (!manager || this.hubGhosts.has(peerId) || !this.scene.isActive()) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(x, y);
+            driver.ensureAnimations();
+            driver.setIdle(dir);
+            // Slightly translucent so teammates read as remote, not local
+            sprites.sprite.setAlpha(0.85).setDepth(DISTRICT_DEPTHS.ghost);
+            sprites.shadow.setAlpha(0.4);
+            const label = this.addDistrictText(x, y - 26, name, 8, { color: '#80d8ff' })
+                .setOrigin(0.5, 1)
+                .setDepth(DISTRICT_DEPTHS.ghostLabel);
+            this.hubGhosts.set(peerId, {
+                sprite: sprites.sprite,
+                shadow: sprites.shadow,
+                label,
+                driver,
+                snaps: [{ t: Date.now(), x, y, dir }],
+                lastSeen: 0,
+                walking: false,
+                direction: dir,
+                fs: 0,
+            });
+        } catch {
+            /* ghost sprite is flavor — presence still shows in the sidebar */
+        } finally {
+            this.hubGhostsLoading.delete(peerId);
+        }
+    }
+
+    /** Inside the deadzone the current facing holds — never default to 'down'. */
+    private hubDirectionFrom(dx: number, dy: number, fallback: Direction8): Direction8 {
+        const sx = Math.abs(dx) > 4 ? Math.sign(dx) : 0;
+        const sy = Math.abs(dy) > 4 ? Math.sign(dy) : 0;
+        if (sy < 0) return sx < 0 ? 'up-left' : sx > 0 ? 'up-right' : 'up';
+        if (sy > 0) return sx < 0 ? 'down-left' : sx > 0 ? 'down-right' : 'down';
+        return sx < 0 ? 'left' : sx > 0 ? 'right' : fallback;
+    }
+
+    /** A teammate flourished a move (doc 08) — their ghost plays it, then idles. */
+    private playGhostEmote(peerId: string, moveName: string): void {
+        const ghost = this.hubGhosts.get(peerId);
+        if (!ghost) return;
+        // Particles show even mid-walk; the body anim only replaces idle
+        this.playMoveVfx(moveName, ghost.sprite.x, ghost.sprite.y, ghost.direction);
+        if (ghost.walking) return;
+        const anim = ghost.driver.resolveAttackAnim(
+            getPMDMove(moveName).animationType,
+            moveName,
+            ghost.direction,
+        );
+        if (anim === 'Attack') ghost.driver.playAttack(ghost.direction);
+        else ghost.driver.playNamed(anim, ghost.direction);
+        this.time.delayedCall(900, () => {
+            if (!ghost.walking && this.hubGhosts.has(peerId)) {
+                ghost.driver.setIdle(ghost.direction);
+            }
+        });
+    }
+
+    private destroyHubGhosts(): void {
+        for (const ghost of this.hubGhosts.values()) {
+            ghost.sprite.destroy();
+            ghost.shadow.destroy();
+            ghost.label.destroy();
+        }
+        this.hubGhosts.clear();
+        this.hubGhostsLoading.clear();
+    }
+
+    // ─── VFX channels and the gallery stage (doc 30 §3/§4) ───
+
+    /**
+     * Subscribe the square to the app's particle channel, and stand up the
+     * asset gallery's preview stage (design doc 30 §4, ticket A4).
+     *
+     * The beam channel is `DistrictScene.installColumnChannel()` — every
+     * outdoor map has one. This is the half only the square has: a particle
+     * anchor on the leader, because the gallery plays through these events
+     * precisely so a preview exercises the same code a move does.
+     */
+    private installVfxChannels(): void {
+        this.onBus(AppEvents.PLAY_PARTICLE, data => {
+            const sprite = this.player?.sprite;
+            if (!sprite) return;
+            const center = sprite.getCenter();
+            void playParticleEvent(this, this.particleLoader, data, {
+                x: center.x,
+                y: center.y,
+            });
+        });
+
+        this.galleryStage = new HubGalleryStage(this, {
+            particles: this.particleLoader,
+            sheets: this.sheetLoader,
+            pokemon: this.pokemonLoader,
+            assets: this.assetService,
+            leader: () => this.player?.sprite,
+        });
+        this.gallery.registerStage(this.galleryStage);
+    }
+
+    /**
+     * Combat-free move VFX (doc 08 flourish): the move's particle layers +
+     * use-SFX at a square position, shaped by animationType the same way the
+     * dungeon's emitParticleForCombat shapes real combat.
+     */
+    private playMoveVfx(moveName: string, x: number, y: number, dir: Direction8): void {
+        this.battleSfx.playMove(moveName);
+        const move = getPMDMove(moveName);
+        if (!move.particleKey) return;
+        const allKeys = this.particleLoader.resolveAllParticleKeys(move.particleKey);
+        const keys =
+            allKeys.length > 0
+                ? allKeys
+                : ([this.particleLoader.resolveParticleKey(move.particleKey)].filter(
+                      Boolean,
+                  ) as string[]);
+        if (keys.length === 0) return;
+
+        // The map's own grid, not a literal: doc 32 §2 puts a 24px district
+        // next to this 16px square, and "one tile ahead" has to mean the same
+        // thing on both. `map.tileWidth` is read off whichever map this scene
+        // drew (`DistrictScene.adoptMap`).
+        const TILE = this.map.tileWidth;
+        const v = this.hubDirToVec(dir);
+        for (const key of keys) {
+            switch (move.animationType) {
+                case 'projectile':
+                    void this.particleLoader.playTo(
+                        this,
+                        key,
+                        x,
+                        y,
+                        x + v.x * 3 * TILE,
+                        y + v.y * 3 * TILE,
+                        { dir, speed: 220 },
+                    );
+                    break;
+                case 'melee':
+                    // One tile ahead — where the swing would land
+                    void this.particleLoader.playOnceAt(
+                        this,
+                        key,
+                        x + v.x * TILE,
+                        y + v.y * TILE,
+                        dir,
+                    );
+                    break;
+                default:
+                    void this.particleLoader.playOnceAt(this, key, x, y, dir);
+                    break;
+            }
+        }
+    }
+
+    private hubDirToVec(d: Direction8): { x: number; y: number } {
+        const vx = d.includes('left') ? -1 : d.includes('right') ? 1 : 0;
+        const vy = d.includes('up') ? -1 : d.includes('down') ? 1 : 0;
+        return { x: vx, y: vy };
+    }
+
+    // ─── keys the square owns ───
+
+    /**
+     * ESC → audio settings, so volume is reachable without the main menu.
+     * The open-flag guard matters: ESC also closes the CDK dialog, and
+     * without it the same keypress would instantly reopen a fresh one.
+     */
+    private installAudioSettingsKey(): void {
         let audioDialogOpen = false;
         this.input.keyboard?.on('keydown-ESC', () => {
             if (
@@ -752,109 +1462,32 @@ export class HubWorldScene extends BaseScene {
             // flag already cleared (CDK and Phaser share the same event)
             ref.closed.subscribe(() => setTimeout(() => (audioDialogOpen = false)));
         });
-        this.events.on('update', () => this.updateStationPrompt());
-        // The prompt GLUES to the sprite on postupdate — after physics has
-        // moved it this frame (same pattern as the player shadow). Setting
-        // its position in update() lagged one physics step behind and the
-        // label visibly shook against the smooth sprite, worst on diagonals.
-        this.events.on('postupdate', () => {
-            const sprite = this.player?.sprite;
-            if (sprite && this.interactPrompt?.visible) {
-                this.interactPrompt.setPosition(sprite.x, sprite.y - 24);
-                this.keepLabelOnMap(this.interactPrompt);
-            }
-        });
-
-        // Chat bubbles (doc 23 §2): one per speaker, above where the ghost
-        // name label sits, glued on postupdate like the interact prompt.
-        const reducedMotion = prefersReducedMotion();
-        this.chatBubbles = new ChatBubbleManager(this, text =>
-            createSpeechBubble(this, text, {
-                // Hub text rule (addHubText): size 8 → HUB_ZOOM × 8/16 integer
-                textSizeWorldPx: 8,
-                resolution: Math.max(
-                    1,
-                    Math.round(HubWorldScene.HUB_ZOOM * 0.5 * (window.devicePixelRatio || 1)),
-                ),
-                depth: 61,
-                reducedMotion,
-            }),
-        );
-        const bubbleAnchor = (key: string): { x: number; y: number } | null => {
-            if (key === 'self') {
-                const s = this.player?.sprite;
-                return s ? { x: s.x, y: s.y - 26 } : null;
-            }
-            const ghost = this.hubGhosts.get(key);
-            return ghost ? { x: ghost.sprite.x, y: ghost.sprite.y - 26 } : null;
-        };
-        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text }) => {
-            if (!text || !this.chatBubbles || !this.scene.isActive()) return;
-            // Speaker not mirrored in the square (e.g. mid-dungeon) — log only
-            if (!bubbleAnchor(speakerId)) return;
-            this.chatBubbles.show(speakerId, text);
-            this.chatBubbles.updatePositions(bubbleAnchor);
-        });
-        this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
-
-        // Ambient chatter (doc 20 §5): the town talking without being asked.
-        // Same bubble craft as chat, anchored ABOVE the station sign so the
-        // label stays readable, and glued on postupdate for the same reason
-        // the interact prompt is — update() lags a physics step and the text
-        // visibly shakes. (The NPCs are static today; a wandering cast is
-        // coming, and an anchor that only works for furniture is a trap.)
-        this.chatterLayer = new DistrictChatter(this, this.chatter, this.chatterHost(), text =>
-            createSpeechBubble(this, text, {
-                textSizeWorldPx: 8,
-                resolution: Math.max(
-                    1,
-                    Math.round(HubWorldScene.HUB_ZOOM * 0.5 * (window.devicePixelRatio || 1)),
-                ),
-                depth: 62,
-                maxWidthPx: 130,
-                reducedMotion,
-            }),
-        );
-        this.events.on('postupdate', () => this.chatterLayer?.follow());
-        this.events.on('update', () => this.chatterLayer?.update());
-        // One cooldown of quiet on arrival: the square fades in, story beats
-        // get first refusal, and nobody bickers over a cutscene.
-        this.chatterLayer.quietForOneCooldown();
-        void this.chatter.refresh();
-
-        // Team management / Luminous Spring can change WHO the leader is or
-        // what species they are — when any UI closes, re-check and swap the
-        // walking sprite in place (evolution + leader-change sprite bug).
-        let uiWasCaptured = false;
-        this.events.on('update', () => {
-            const captured = this.dialogService.hasOpenDialogs() || this.hubMenu.open();
-            if (uiWasCaptured && !captured) {
-                void this.refreshLeaderSprite();
-                // A station visit can change rank, party or a story beat —
-                // all of them gate chatter, so re-snapshot on the way out.
-                void this.chatter.refresh();
-            }
-            uiWasCaptured = captured;
-        });
-
-        // Gamepad X (W3C button 2) = interact, the pad equivalent of E —
-        // stations were keyboard-only from a controller before.
-        // interactWithNearestStation self-guards (dialogs/cutscene/menu).
-        let prevPadInteract = false;
-        this.events.on('update', () => {
-            const pressed = padButtonPressed(activeGamepad(), 2);
-            if (pressed && !prevPadInteract) this.interactWithNearestStation();
-            prevPadInteract = pressed;
-        });
-
-        // Party presence: broadcast our square position, mirror teammates
-        this.events.on('update', () => this.syncHubPresence());
-
-        // Hub-entry sequence — these each own the screen, so they must run
-        // one after another, never concurrently (a frozen-run Resume dialog
-        // once opened on top of a playing cutscene)
-        void this.runHubEntryFlow();
     }
+
+    /**
+     * Zoom tuning only — brackets, NOT Q/E (E interacts) and no arrow-key
+     * camera scroll (arrows move the player; scrolling fought the follow).
+     * The `?debug` click logger is the base class's.
+     */
+    private setupDevZoomKeys(): void {
+        const zoomInKey = this.input.keyboard?.addKey(
+            Phaser.Input.Keyboard.KeyCodes.CLOSED_BRACKET,
+        );
+        const zoomOutKey = this.input.keyboard?.addKey(
+            Phaser.Input.Keyboard.KeyCodes.OPEN_BRACKET,
+        );
+        this.events.on('update', () => {
+            const camera = this.cameras.main;
+            if (zoomInKey && Phaser.Input.Keyboard.JustDown(zoomInKey)) {
+                camera.zoom = Phaser.Math.Clamp(camera.zoom + 0.1, 0.5, 5);
+            }
+            if (zoomOutKey && Phaser.Input.Keyboard.JustDown(zoomOutKey)) {
+                camera.zoom = Phaser.Math.Clamp(camera.zoom - 0.1, 0.5, 5);
+            }
+        });
+    }
+
+    // ─── Story cutscenes (doc 13) ───
 
     /**
      * Ordered hub-entry interactions: frozen-run resolution first (it can
@@ -895,47 +1528,34 @@ export class HubWorldScene extends BaseScene {
         await this.maybePlayStoryCutscenes();
     }
 
-    // ─── Story cutscenes (doc 13) ───
-
     /**
      * Named stage waypoints, resolved from the LIVE map at play time — the
-     * stations array is re-anchored from the Tiled object layer on create,
-     * so scripts survive hub redesigns (the answer to "what if a new shop
-     * opens where the actors used to walk").
+     * station table is re-anchored from the Tiled object layer on create, so
+     * scripts survive hub redesigns (the answer to "what if a new shop opens
+     * where the actors used to walk").
      */
     private storyWaypoint(name: 'gate' | 'spawn', dx = 0, dy = 0): StagePoint {
-        if (name === 'spawn') return { x: 300 + dx, y: 300 + dy };
-        const station = this.stations.find(s => s.key === name);
-        return { x: (station?.x ?? 300) + dx, y: (station?.y ?? 150) + dy };
+        if (name === 'spawn') {
+            return {
+                x: this.descriptor.spawnDefault.x + dx,
+                y: this.descriptor.spawnDefault.y + dy,
+            };
+        }
+        const point = this.stationAt(name);
+        return { x: (point?.x ?? 300) + dx, y: (point?.y ?? 150) + dy };
     }
-
-    /**
-     * The evening hill over town (doc 15 A1-6). First-pass coords near the
-     * spring's rise; a Tiled "Stations" point named 'hill' overrides them.
-     */
-    private hillPoint: StagePoint = { x: 140, y: 150 };
 
     /** Live position of a manned station's NPC (cutscene reaction targets). */
     private stationNpcAt(key: string): StagePoint | null {
         const station = this.stations.find(s => s.key === key && s.npcId);
-        return station ? { x: station.x, y: station.y } : null;
+        return station ? this.stationPoint(station) : null;
     }
 
     /** Hide/show a station's static NPC while a staged twin acts for it. */
     private setStationNpcVisible(key: string, visible: boolean): void {
-        const sprites = this.stationNpcSprites.get(key);
+        const sprites: DistrictStationNpc | undefined = this.stationNpcs.get(key);
         sprites?.sprite.setVisible(visible);
         sprites?.shadow.setVisible(visible);
-    }
-
-    /**
-     * One story key to prose for cast-less hub messages ({{param}} syntax,
-     * doc 14 §3). A missing key renders AS the key, same as StoryScript.t —
-     * authors see the gap instead of a silent blank.
-     */
-    private storyText(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /**
@@ -946,22 +1566,6 @@ export class HubWorldScene extends BaseScene {
     private runDisplayName(dungeonId: string): string {
         const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
         return runDisplayName(dungeonId, week.raid);
-    }
-
-    /** PMD story dialogue (portraits + emotions); resolves the choices made. */
-    private async sayStory(lines: (string | StoryLine)[]): Promise<StoryTextResult> {
-        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
-            StoryTextDialogComponent,
-            {
-                data: { lines },
-                disableClose: true,
-                backdropClass: 'cdk-overlay-transparent-backdrop',
-            },
-        );
-        const picks = (await firstValueFrom(ref.closed)) as unknown as
-            | StoryTextResult
-            | undefined;
-        return picks ?? {};
     }
 
     /**
@@ -1145,471 +1749,8 @@ export class HubWorldScene extends BaseScene {
         }
     }
 
-    /** True while a scripted scene owns input (gates stations/dungeon select). */
-    private cutsceneActive = false;
-    private sceneDirector?: CutsceneDirector;
-    private sceneStage?: CutsceneStage;
+    // ─── expeditions: parking, resuming and settling (doc 05 §4) ───
 
-    /** The keyed say-pipeline bound to the recorded cast; null pre-cast. */
-    private async buildStoryScript(): Promise<StoryScript | null> {
-        const cast = await this.storyState.cast();
-        if (!cast) return null;
-        return new StoryScript(this.trans, cast);
-    }
-
-    /**
-     * Degraded pipeline for scenes with no Partner lines: the leader fills
-     * both cast slots. Null pre-quiz (empty roster).
-     */
-    private async buildLeaderStandInScript(): Promise<StoryScript | null> {
-        const leader = await this.save.getLeader();
-        if (!leader) return null;
-        const stand = {
-            rosterId: leader.id,
-            species: leader.species,
-            dexNo: leader.dexNo,
-            name: this.storyState.speciesName(leader.species),
-        };
-        return new StoryScript(this.trans, { hero: stand, partner: stand });
-    }
-
-    /**
-     * Scene-entry helper (doc 15 §0): input/camera/status boilerplate,
-     * portrait pre-warm, and the once-per-act cast-swap garnish — when the
-     * live leader isn't the story hero, the Partner gets one aside before
-     * the scene ("Still you, though. I'd know you anywhere.").
-     *
-     * `animations` is the scene's up-front declaration (CutsceneStage):
-     * those animations are in place before the first beat, and the cast
-     * loads scoped to them. Omit it and the scene runs exactly as before —
-     * full sprite loads, missing animations caught by the driver's
-     * on-demand fallback.
-     */
-    private async runStoryScene<T>(
-        script: StoryScript,
-        portraitDexNos: number[],
-        scene: () => Promise<T>,
-        animations?: CutsceneAnimationDecl,
-    ): Promise<T | undefined> {
-        this.sceneDirector = new CutsceneDirector(this);
-        this.sceneStage = new CutsceneStage(this, this.pokemonLoader);
-        this.cutsceneActive = true;
-        this.player.inputLocked = true;
-        this.session.updateLocalStatus({ inCutscene: 1 });
-        try {
-            // Warm all portraits so emotion swaps never flash mid-dialogue
-            await this.portraits.preloadPortraitsFor(portraitDexNos);
-
-            const leader = await this.save.getLeader();
-            if (
-                leader &&
-                leader.id !== script.cast.hero.rosterId &&
-                !(await this.save.getStoryFlag('act1-castswap-said'))
-            ) {
-                await this.sayStory([script.partner('story.common.castswap.1', 'Happy')]);
-                await this.save.setStoryFlag('act1-castswap-said');
-            }
-
-            return await this.sceneStage.present(animations, scene);
-        } finally {
-            this.sceneStage.destroyAll();
-            this.sceneDirector = undefined;
-            this.sceneStage = undefined;
-            this.cutsceneActive = false;
-            this.player.inputLocked = false;
-            this.setPlayerVisible(true);
-            this.session.updateLocalStatus({ inCutscene: 0 });
-            this.restoreCameraFollow();
-        }
-    }
-
-    private restoreCameraFollow(): void {
-        if (this.player?.sprite) {
-            this.camera.startFollow(this.player.sprite, true, 0.1, 0.1);
-        }
-    }
-
-    /** Story scenes stage the cast as actors; the live player hides meanwhile. */
-    private setPlayerVisible(visible: boolean): void {
-        this.player?.sprite?.setVisible(visible);
-        this.player?.shadow?.setVisible(visible);
-    }
-
-    /** Render ghosts this far in the past — buys jitter room over the ~50ms send tick. */
-    private static readonly GHOST_INTERP_DELAY_MS = 120;
-    /** Position broadcast tick — with the interp delay this is the felt latency floor. */
-    private static readonly PRESENCE_SEND_MS = 50;
-    /** A jump larger than this between reports is a warp — snap, don't glide. */
-    private static readonly GHOST_TELEPORT_DIST = 160;
-
-    /**
-     * Hub presence (doc 10 §2): broadcast our pixel position and mirror
-     * party members as walking ghosts. Ghosts render the peer's timestamped
-     * snapshot stream a fixed delay in the past (netcode-style entity
-     * interpolation), so remote motion is as steady as local motion instead
-     * of the rubber-band lerp-to-latest it used to be.
-     */
-    private syncHubPresence(): void {
-        if (!this.session.isActive()) {
-            if (this.hubGhosts.size > 0) this.destroyHubGhosts();
-            return;
-        }
-
-        this.reconcileHubGhosts();
-
-        const renderT = Date.now() - HubWorldScene.GHOST_INTERP_DELAY_MS;
-        for (const ghost of this.hubGhosts.values()) {
-            const snaps = ghost.snaps;
-            if (snaps.length === 0) continue;
-            // Drop history well behind the render time (keep one anchor)
-            while (snaps.length > 2 && snaps[1].t <= renderT) snaps.shift();
-
-            const s0 = snaps[0];
-            const s1 = snaps.length > 1 ? snaps[1] : undefined;
-            let x = s0.x;
-            let y = s0.y;
-            let moving = false;
-            if (s1 && renderT > s0.t) {
-                const f = Math.min(1, (renderT - s0.t) / Math.max(1, s1.t - s0.t));
-                x = s0.x + (s1.x - s0.x) * f;
-                y = s0.y + (s1.y - s0.y) * f;
-                moving = f < 1 && Math.hypot(s1.x - s0.x, s1.y - s0.y) > 0.5;
-            }
-            // Sender-reported walk state beats the positional guess: it can't
-            // flap idle/walk on buffer underruns or sub-pixel segments
-            const segMv = (s1 ?? s0).mv;
-            if (segMv !== undefined) moving = s0.mv === 1 || s1?.mv === 1;
-            ghost.sprite.setPosition(x, y);
-            ghost.shadow.setPosition(x, y);
-            ghost.label.setPosition(x, y - 26);
-
-            // Face what the segment we're rendering reported; fall back to
-            // inferring from the segment delta for peers without dir
-            const segDir =
-                (s1 ?? s0).dir ??
-                (s1
-                    ? this.hubDirectionFrom(s1.x - s0.x, s1.y - s0.y, ghost.direction)
-                    : ghost.direction);
-            if (moving) {
-                if (!ghost.walking || segDir !== ghost.direction) {
-                    ghost.driver.playWalk(segDir);
-                    ghost.walking = true;
-                    ghost.direction = segDir;
-                }
-            } else if (ghost.walking || segDir !== ghost.direction) {
-                ghost.direction = segDir;
-                ghost.driver.setIdle(segDir);
-                ghost.walking = false;
-            }
-        }
-
-        const now = Date.now();
-        if (now - this.lastHubPresenceSync < HubWorldScene.PRESENCE_SEND_MS) return;
-        this.lastHubPresenceSync = now;
-
-        const sprite = this.player?.sprite;
-        if (sprite) {
-            this.session.updateLocalStatus({
-                location: 'hub',
-                x: Math.round(sprite.x),
-                y: Math.round(sprite.y),
-                dir: this.player.direction,
-                mv: this.player.isMoving ? 1 : 0,
-            });
-        }
-    }
-
-    private reconcileHubGhosts(): void {
-        const inHub = this.session.peersInHub();
-        const present = new Set(inHub.map(p => p.peerId));
-
-        for (const [peerId, ghost] of this.hubGhosts) {
-            if (!present.has(peerId)) {
-                ghost.sprite.destroy();
-                ghost.shadow.destroy();
-                ghost.label.destroy();
-                this.hubGhosts.delete(peerId);
-            }
-        }
-
-        for (const peer of inHub) {
-            const existing = this.hubGhosts.get(peer.peerId);
-            if (existing) {
-                // One snapshot per presence report (lastSeen = receive time)
-                if (peer.lastSeen !== existing.lastSeen) {
-                    existing.lastSeen = peer.lastSeen;
-                    const prev = existing.snaps[existing.snaps.length - 1];
-                    const snap = {
-                        t: peer.lastSeen,
-                        x: peer.x,
-                        y: peer.y,
-                        dir: peer.dir as Direction8 | undefined,
-                        mv: peer.mv,
-                    };
-                    if (
-                        prev &&
-                        Math.hypot(snap.x - prev.x, snap.y - prev.y) >
-                            HubWorldScene.GHOST_TELEPORT_DIST
-                    ) {
-                        // Warp (station exit, scene staging): jump, don't glide
-                        existing.snaps.length = 0;
-                    }
-                    existing.snaps.push(snap);
-                    if (existing.snaps.length > 20) existing.snaps.shift();
-                }
-                // Cutscene marker (doc 13): teammates see why this player is idle
-                existing.label.setText(this.hubGhostLabel(peer));
-                // Splash edge (fs 2 = bite/landing): same '!' the owner sees
-                const fs = peer.fs ?? 0;
-                if (fs !== existing.fs) {
-                    existing.fs = fs;
-                    if (fs === 2) void new CutsceneDirector(this).emote(existing.sprite, '!');
-                }
-                continue;
-            }
-            if (this.hubGhostsLoading.has(peer.peerId)) continue;
-            this.hubGhostsLoading.add(peer.peerId);
-            void this.spawnHubGhost(
-                peer.peerId,
-                peer.species,
-                this.hubGhostLabel(peer),
-                peer.x,
-                peer.y,
-                (peer.dir as Direction8) || 'down',
-            );
-        }
-    }
-
-    /**
-     * A hub ghost's floating label: team name, the cutscene marker, and the
-     * guild seal (doc 28 §2).
-     *
-     * Canvas text can't host the SVG seal the Angular surfaces draw, so this
-     * is the emoji glyph AND the keyed word — the same "never colour or icon
-     * alone" rule, met with the only two ingredients Phaser text has.
-     * Unsealed peers get no marker: absence of a credential is the quiet
-     * state, and every roster/register surface spells it out in full.
-     */
-    private hubGhostLabel(peer: {
-        name: string;
-        inCutscene?: number;
-        vf?: number;
-        fs?: number;
-    }): string {
-        const seal =
-            peer.vf === 1
-                ? ` ${REGISTERED_SEAL_EMOJI} ${this.storyText(REGISTERED_LABEL_KEY)}`
-                : '';
-        if (peer.inCutscene) return `${peer.name} 🎬 in a scene…${seal}`;
-        // Fishing pose (doc 27, presence fs): the ghost shows the rod.
-        if ((peer.fs ?? 0) > 0) return `${peer.name} 🎣${seal}`;
-        return `${peer.name}${seal}`;
-    }
-
-    private async spawnHubGhost(
-        peerId: string,
-        species: string,
-        name: string,
-        x: number,
-        y: number,
-        dir: Direction8,
-    ): Promise<void> {
-        try {
-            const spriteInfo = getPMDSpriteInfo(species);
-            // A ghost walks and flourishes like the local player, but its
-            // owner's moveset is not ours to read — so it takes the WIDE
-            // hub-player set, not a guessed narrow one, and playGhostEmote's
-            // driver loads anything else the emote names on demand.
-            const manager = await this.pokemonLoader.loadPokemon(
-                this,
-                spriteInfo.spriteId,
-                species,
-                { animations: HUB_PLAYER_ANIMATIONS },
-            );
-            if (!manager || this.hubGhosts.has(peerId)) return;
-            const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(x, y);
-            driver.ensureAnimations();
-            driver.setIdle(dir);
-            // Slightly translucent so teammates read as remote, not local
-            sprites.sprite.setAlpha(0.85).setDepth(40);
-            sprites.shadow.setAlpha(0.4);
-            const label = this.addHubText(x, y - 26, name, 8, { color: '#80d8ff' })
-                .setOrigin(0.5, 1)
-                .setDepth(60);
-            this.hubGhosts.set(peerId, {
-                sprite: sprites.sprite,
-                shadow: sprites.shadow,
-                label,
-                driver,
-                snaps: [{ t: Date.now(), x, y, dir }],
-                lastSeen: 0,
-                walking: false,
-                direction: dir,
-                fs: 0,
-            });
-        } catch {
-            /* ghost sprite is flavor — presence still shows in the sidebar */
-        } finally {
-            this.hubGhostsLoading.delete(peerId);
-        }
-    }
-
-    /** Inside the deadzone the current facing holds — never default to 'down'. */
-    private hubDirectionFrom(dx: number, dy: number, fallback: Direction8): Direction8 {
-        const sx = Math.abs(dx) > 4 ? Math.sign(dx) : 0;
-        const sy = Math.abs(dy) > 4 ? Math.sign(dy) : 0;
-        if (sy < 0) return sx < 0 ? 'up-left' : sx > 0 ? 'up-right' : 'up';
-        if (sy > 0) return sx < 0 ? 'down-left' : sx > 0 ? 'down-right' : 'down';
-        return sx < 0 ? 'left' : sx > 0 ? 'right' : fallback;
-    }
-
-    /** A teammate flourished a move (doc 08) — their ghost plays it, then idles. */
-    private playGhostEmote(peerId: string, moveName: string): void {
-        const ghost = this.hubGhosts.get(peerId);
-        if (!ghost) return;
-        // Particles show even mid-walk; the body anim only replaces idle
-        this.playMoveVfx(moveName, ghost.sprite.x, ghost.sprite.y, ghost.direction);
-        if (ghost.walking) return;
-        const anim = ghost.driver.resolveAttackAnim(
-            getPMDMove(moveName).animationType,
-            moveName,
-            ghost.direction,
-        );
-        if (anim === 'Attack') ghost.driver.playAttack(ghost.direction);
-        else ghost.driver.playNamed(anim, ghost.direction);
-        this.time.delayedCall(900, () => {
-            if (!ghost.walking && this.hubGhosts.has(peerId)) {
-                ghost.driver.setIdle(ghost.direction);
-            }
-        });
-    }
-
-    /**
-     * Subscribe the square to the app's two VFX channels, and stand up the
-     * asset gallery's preview stage (design doc 30 §4, ticket A4).
-     *
-     * The hub had neither subscription: its only effect path was
-     * `playMoveVfx`, which calls the particle loader directly, so nothing
-     * emitted from outside the scene could paint here. That is fine for the
-     * flourish and wrong for everything else — the gallery plays through
-     * these events precisely so a preview exercises the same code a move
-     * does, and A5's `Column_*` on dungeon entry/exit will arrive on the
-     * beam channel too.
-     *
-     * Both handlers anchor on the leader when the payload names no position,
-     * which is the hub's equivalent of the dungeon's player anchor.
-     */
-    private installVfxChannels(): void {
-        this.onBus(AppEvents.PLAY_PARTICLE, data => {
-            const sprite = this.player?.sprite;
-            if (!sprite) return;
-            const center = sprite.getCenter();
-            void playParticleEvent(this, this.particleLoader, data, {
-                x: center.x,
-                y: center.y,
-            });
-        });
-        this.onBus(AppEvents.PLAY_BEAM, data => {
-            const geometry = resolveBeamGeometry(data, () => {
-                const sprite = this.player?.sprite;
-                return sprite
-                    ? { x: worldToTile(sprite.x), y: worldToTile(sprite.y) }
-                    : null;
-            });
-            if (!geometry) return;
-            void this.beamRenderer.play(this, geometry.from, geometry.to, data.key, {
-                fps: data.fps,
-                holdMs: data.holdMs,
-                flashFrame: data.flashFrame,
-            });
-        });
-
-        this.galleryStage = new HubGalleryStage(this, {
-            particles: this.particleLoader,
-            sheets: this.sheetLoader,
-            pokemon: this.pokemonLoader,
-            assets: this.assetService,
-            leader: () => this.player?.sprite,
-        });
-        this.gallery.registerStage(this.galleryStage);
-    }
-
-    /**
-     * Combat-free move VFX (doc 08 flourish): the move's particle layers +
-     * use-SFX at a square position, shaped by animationType the same way the
-     * dungeon's emitParticleForCombat shapes real combat.
-     */
-    private playMoveVfx(moveName: string, x: number, y: number, dir: Direction8): void {
-        this.battleSfx.playMove(moveName);
-        const move = getPMDMove(moveName);
-        if (!move.particleKey) return;
-        const allKeys = this.particleLoader.resolveAllParticleKeys(move.particleKey);
-        const keys =
-            allKeys.length > 0
-                ? allKeys
-                : ([this.particleLoader.resolveParticleKey(move.particleKey)].filter(
-                      Boolean,
-                  ) as string[]);
-        if (keys.length === 0) return;
-
-        // The map's own grid, not a literal: doc 32 §2 puts a 24px district
-        // next to this 16px square, and "one tile ahead" has to mean the same
-        // thing on both. `tileSizePx` is read off whichever map this scene
-        // drew (see onCreate).
-        const TILE = this.tileSizePx;
-        const v = this.hubDirToVec(dir);
-        for (const key of keys) {
-            switch (move.animationType) {
-                case 'projectile':
-                    void this.particleLoader.playTo(
-                        this,
-                        key,
-                        x,
-                        y,
-                        x + v.x * 3 * TILE,
-                        y + v.y * 3 * TILE,
-                        { dir, speed: 220 },
-                    );
-                    break;
-                case 'melee':
-                    // One tile ahead — where the swing would land
-                    void this.particleLoader.playOnceAt(
-                        this,
-                        key,
-                        x + v.x * TILE,
-                        y + v.y * TILE,
-                        dir,
-                    );
-                    break;
-                default:
-                    void this.particleLoader.playOnceAt(this, key, x, y, dir);
-                    break;
-            }
-        }
-    }
-
-    private hubDirToVec(d: Direction8): { x: number; y: number } {
-        const vx = d.includes('left') ? -1 : d.includes('right') ? 1 : 0;
-        const vy = d.includes('up') ? -1 : d.includes('down') ? 1 : 0;
-        return { x: vx, y: vy };
-    }
-
-    private destroyHubGhosts(): void {
-        for (const ghost of this.hubGhosts.values()) {
-            ghost.sprite.destroy();
-            ghost.shadow.destroy();
-            ghost.label.destroy();
-        }
-        this.hubGhosts.clear();
-        this.hubGhostsLoading.clear();
-    }
-
-    /**
-     * Frozen-run resolution (doc 05 §4): a runState doc means the last run
-     * didn't end cleanly — a mid-run refresh ('active') or an SOS awaiting
-     * rescue. Offer resume / continue-from-floor / settle the collapse.
-     */
     /**
      * Hub expedition board (doc 05 §4 extension): EVERY parked run — story
      * dungeons and the pit — is listed for resume/abandon, so players can
@@ -1828,959 +1969,7 @@ export class HubWorldScene extends BaseScene {
         void this.changeScene();
     }
 
-    /**
-     * Anchor stations to a Tiled object layer named "Stations" (doc 08):
-     * point objects named by station key (gate, shop, storage, team, board,
-     * quiz, party, spring) override the hardcoded defaults. Maps without
-     * the layer keep the defaults, so annotation can land map-side later.
-     */
-    private applyStationAnchors(map: Phaser.Tilemaps.Tilemap): void {
-        for (const [name, point] of anchorPointsFrom(map.getObjectLayer('Stations'))) {
-            // Story-set anchors ride the same layer ('hill' = A1-6's evening rise)
-            if (name === 'hill') {
-                this.hillPoint = point;
-                continue;
-            }
-            // Remembered by name as well as applied: the road spawns
-            // (`spawn-west` / `spawn-north`) are read straight off this map
-            // by `HUB_ROADS`, and the day's visitor is
-            // added to `stations` AFTER create (its species isn't known until
-            // the daily cycle resolves), so by the time it exists the map is
-            // long out of scope. Without this its Tiled point would be the
-            // one anchor in the square that silently did nothing.
-            this.stationAnchors.set(name, point);
-            const station = this.stations.find(s => s.key === name);
-            if (station) {
-                station.x = point.x;
-                station.y = point.y;
-            }
-        }
-    }
-
-    /**
-     * Exit triggers from a Tiled "Exits" object layer (rects by name, the
-     * way applyStationAnchors reads "Stations"). The shipped hub JSON has
-     * no such layer yet, so each road's hardcoded fallback rect is live —
-     * annotation can land map-side later without a code change.
-     */
-    private applyExitAnchors(map: Phaser.Tilemaps.Tilemap): void {
-        const rects = exitRectsFrom(map.getObjectLayer('Exits'));
-        for (const road of HUB_ROADS) {
-            const rect = rects.get(road.name);
-            this.roads.set(road.name, {
-                road,
-                rect: rect ?? road.rect,
-                remembered: !road.beat,
-                closedShown: false,
-            });
-        }
-    }
-
-    /**
-     * The roads out of the square (doc 22 §2, doc 32 §4).
-     *
-     * There are two of them now — west to the plot, north to the Guild
-     * Grounds — and they are one shape, not two: a trigger rect, a walking
-     * INTENT, an optional beat that keeps it shut with a keeper's line, a
-     * portal column, and a signpost that names what is down there. Writing a
-     * second copy of `createPlotGate` for the north road would have been the
-     * third by the time the Landing lands (doc 32 §6 H3).
-     */
-    private async createRoads(): Promise<void> {
-        // Scene instances are reused across transitions (remove: false) —
-        // reset per-visit state or a return trip arrives pre-departed
-        this.roadDeparting = false;
-        for (const state of this.roads.values()) {
-            state.closedShown = false;
-            state.sign = undefined;
-            state.overlap = undefined;
-            state.zone = undefined;
-            if (!state.road.beat) continue;
-            try {
-                state.remembered = await this.storyState.hasBeat(state.road.beat);
-            } catch {
-                state.remembered = false; // unreadable save → keep the road shut
-            }
-        }
-        if (!this.scene.isActive()) return;
-
-        for (const state of this.roads.values()) {
-            // Gray = the town's memory of the place has faded (doc 22 §2).
-            // Only for a road the painting has no signpost of its own on.
-            if (!state.remembered && state.road.forgottenSignOffsetX !== undefined) {
-                state.sign = this.add
-                    .image(
-                        state.rect.x + state.road.forgottenSignOffsetX,
-                        state.rect.y + state.rect.h / 2,
-                        'sign-none',
-                    )
-                    .setDisplaySize(16, 16)
-                    .setTint(0x8a8a8a)
-                    .setDepth(8);
-            }
-            if (state.road.signpost) this.createRoadSignpost(state.road.signpost);
-        }
-
-        this.attachRoadOverlaps();
-
-        // Re-arm a closed line once the player walks away from the mouth
-        this.events.on('update', () => {
-            const sprite = this.player?.sprite;
-            if (!sprite || this.dialogService.hasOpenDialogs()) return;
-            for (const state of this.roads.values()) {
-                if (!state.closedShown) continue;
-                const cx = state.rect.x + state.rect.w / 2;
-                const cy = state.rect.y + state.rect.h / 2;
-                if (Math.hypot(sprite.x - cx, sprite.y - cy) > ROAD_REARM_DISTANCE) {
-                    state.closedShown = false;
-                }
-            }
-        });
-    }
-
-    /**
-     * The wayfinding sign at a road (doc 32 §4): what is down there, and —
-     * in WORDS, never by colour — which of it is still shut.
-     *
-     * The square's painting already draws a signpost beside the north road,
-     * so this hangs the text on it rather than standing a second prop in the
-     * grass. The locked line reads the SAME gate the station does, so it can
-     * never claim a door is shut that opens.
-     */
-    private createRoadSignpost(sign: RoadSignpost): void {
-        this.keepLabelOnMap(
-            this.addHubText(sign.x, sign.y, this.storyText(sign.titleKey), 12, {
-                color: '#ffd54f',
-            })
-                .setOrigin(0.5, 1)
-                .setDepth(50),
-        );
-        this.keepLabelOnMap(
-            this.addHubText(sign.x, sign.y + 12, this.storyText(sign.bodyKey), 8, {
-                color: '#ffffff',
-            })
-                .setOrigin(0.5, 1)
-                .setDepth(50),
-        );
-        if (!sign.lockedKey || !sign.isLocked) return;
-        const locked = this.addHubText(sign.x, sign.y + 24, '', 8, {
-            color: HubWorldScene.FORGOTTEN_LABEL_COLOR,
-        })
-            .setOrigin(0.5, 1)
-            .setDepth(50)
-            .setVisible(false);
-        void sign.isLocked(this).then(shut => {
-            if (!shut || !this.scene.isActive() || !locked.scene) return;
-            locked.setText(this.storyText(sign.lockedKey!)).setVisible(true);
-            this.keepLabelOnMap(locked);
-        });
-    }
-
-    /** (Re)attach every road overlap — the leader sprite can be rebuilt. */
-    private attachRoadOverlaps(): void {
-        for (const state of this.roads.values()) {
-            state.overlap?.destroy();
-            state.overlap = undefined;
-        }
-        if (!this.player?.sprite) return;
-        for (const state of this.roads.values()) {
-            if (!state.zone) {
-                const rect = state.rect;
-                state.zone = this.add.zone(
-                    rect.x + rect.w / 2,
-                    rect.y + rect.h / 2,
-                    rect.w,
-                    rect.h,
-                );
-                this.physics.add.existing(state.zone, true);
-            }
-            state.overlap = this.physics.add.overlap(this.player.sprite, state.zone, () =>
-                this.onRoadTouched(state),
-            );
-        }
-    }
-
-    private onRoadTouched(state: RoadState): void {
-        if (this.roadDeparting || this.cutsceneActive || this.dialogBusy) return;
-        if (this.dialogService.hasOpenDialogs() || this.hubMenu.open()) return;
-
-        if (!state.remembered) {
-            if (state.closedShown || !state.road.closedLineKey) return;
-            state.closedShown = true;
-            void this.sayStory([this.storyText(state.road.closedLineKey)]);
-            return;
-        }
-        // Walking INTO the exit departs; brushing past doesn't. Input INTENT,
-        // not body velocity: pressed against the world-bounds wall Arcade
-        // zeroes velocity every step, and both road mouths hug an edge.
-        if (!this.player?.isMoving || !this.player.direction.includes(state.road.intent)) return;
-        this.roadDeparting = true;
-        this.player.inputLocked = true;
-        // A road out reads as a portal (doc 30 §3.3, A5) — a white column on
-        // the leader, under the fade out.
-        emitColumn(state.road.portal);
-        fadeSpriteForColumn(this, this.player.sprite, state.road.portal);
-        this.cameras.main.fadeOut(300, 0, 0, 0);
-        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-            void this.takeRoad(state.road);
-        });
-    }
-
-    /**
-     * The scene class per destination. A `Scenes` key alone is not enough:
-     * the target may not be registered with the game yet, and `transitionTo`
-     * is what builds it through the injector (`BaseScene`).
-     */
-    private takeRoad(road: HubRoad): Promise<void> {
-        switch (road.to) {
-            case Scenes.Plot:
-                return this.transitionTo(Scenes.Plot, PlotScene, {
-                    from: road.spawnOnArrival,
-                });
-            case Scenes.DistrictSouth:
-                return this.transitionTo(Scenes.DistrictSouth, LandingScene, {
-                    from: road.spawnOnArrival,
-                });
-            default:
-                return this.transitionTo(Scenes.DistrictNorth, GuildGroundsScene, {
-                    from: road.spawnOnArrival,
-                });
-        }
-    }
-
-    /**
-     * Take a road without walking it (`__pmdTestApi.openPlot` /
-     * `openDistrict`, doc 11).
-     *
-     * The plot and the districts are the scenes an e2e cannot otherwise
-     * reach: getting there means holding a direction against an exit zone for
-     * as long as the fade takes, on a canvas, at whatever frame rate the
-     * runner manages. This is the same transition the exit fires —
-     * `openHubStation`'s sibling.
-     */
-    openDebugRoad(name: string): void {
-        // Off the static table, NOT off `this.roads`. A probe can call this
-        // the moment `currentScene()` flips, and the scene key flips in
-        // `init()` — a frame before `create()` has read the map and built the
-        // per-visit road state. The road's DESTINATION does not depend on
-        // either, so the hook must not either.
-        const road = HUB_ROADS.find(candidate => candidate.name === name);
-        if (road) void this.takeRoad(road);
-    }
-
-    /** Back-compat alias for the west road's own probe hook (doc 11). */
-    openDebugPlot(): void {
-        this.openDebugRoad('plot');
-    }
-
-    /**
-     * Is anything up the north road still shut? (doc 32 §4's locked line.)
-     *
-     * Exactly one of the eight moved stations has a gate the game enforces:
-     * the Marowak dojo. The Play Yard's feature gate is declared in
-     * `town-features.ts` and not yet checked at the station — on the square
-     * it never was either — so the sign does not claim it is closed. Read
-     * through the SAME pure gate the station reads (`dojoDoorsOpen`), and
-     * an unreadable save keeps the sign honest by saying "shut".
-     */
-    async isNorthGateShut(): Promise<boolean> {
-        try {
-            const [beatenLugia, profile] = await Promise.all([
-                this.storyState.hasBeat('act1.lugia'),
-                this.save.getProfile(),
-            ]);
-            return !dojoDoorsOpen(beatenLugia, rankForRp(profile.rankPoints).tier);
-        } catch {
-            return true;
-        }
-    }
-
-    /**
-     * Is anything down the south road still shut? (doc 32 §4's locked line.)
-     *
-     * One of the three that moved south has a gate: Whiscash's pond, which
-     * opens on the `square.pond` beat its own unlock scene stamps — the same
-     * flag `LandingScene` reads to decide whether the elder is awake or gray
-     * in the mud, so the sign cannot claim a closed pier that is open. The
-     * trade post and the spring have never been gated at the station. An
-     * unreadable save keeps the sign honest by saying "shut".
-     */
-    async isSouthGateShut(): Promise<boolean> {
-        try {
-            return !(await this.storyState.hasBeat('square.pond'));
-        } catch {
-            return true;
-        }
-    }
-
-    /** Persian's grant just played — the road opens without a scene reload. */
-    private openPlotRoad(): void {
-        const state = this.roads.get('plot');
-        if (!state) return;
-        state.remembered = true;
-        state.sign?.destroy();
-        state.sign = undefined;
-    }
-
-    /**
-     * Hub canvas text (2026-07-23) at this scene's fixed zoom. Both rules
-     * that make it look right — rasterise at the font's native 16px and scale
-     * down, and land the raster on integer device pixels — live in
-     * `addWorldText`, because the plot carried a literal twin of them
-     * (doc 32 §6 H1). Pick sizes where HUB_ZOOM × size/16 is an integer:
-     * 4, 8, 12, 16.
-     */
-    private addHubText(
-        x: number,
-        y: number,
-        text: string,
-        sizeWorldPx: number,
-        overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
-    ): Phaser.GameObjects.Text {
-        return addWorldText(this, HubWorldScene.HUB_ZOOM, x, y, text, sizeWorldPx, overrides);
-    }
-
-    /**
-     * The words over a station.
-     *
-     * `labelKey` wins over `label` wherever it is set — the literal is the
-     * pre-i18n fallback, not the shipped string. (It was declared and then
-     * never read, so the Play Yard's four keyed labels were rendering their
-     * English literals in every locale; honouring it here is that fix and
-     * the daily stations' only route to a keyed name.)
-     *
-     * One station also states a live condition in words rather than by
-     * colour: Meowth, once today's flip is spent. (The dojo's closed label
-     * went north with the dojo — doc 32 §3.)
-     */
-    private stationLabel(station: HubStation): string {
-        if (station.key === 'coin' && this.coinFlipSpent) {
-            return this.storyText('story.daily.coin.station-spent');
-        }
-        return station.labelKey ? this.storyText(station.labelKey) : station.label;
-    }
-
-    /** Muted label tint for forgotten places (the gray of doc 19's fiction). */
-    private static readonly FORGOTTEN_LABEL_COLOR = '#8892a8';
-
-    private async createStations(): Promise<void> {
-        // Town-feature states, evaluated once per hub entry (doc 19). A
-        // feature remembered mid-visit re-renders on the next entry.
-        const remembered = await this.featureGates.refresh();
-
-        for (const station of this.stations) {
-            const forgotten = station.feature !== undefined && !remembered[station.feature];
-            // Feature stations take their display name from the feature's
-            // i18n subtree; the hardcoded label is only the fallback.
-            const labelText = station.feature
-                ? this.storyText(`${getTownFeature(station.feature).keyBase}.name`)
-                : this.stationLabel(station);
-            const labelY = station.y - 30 + (station.labelOffsetY ?? 0);
-            const label = this.addHubText(station.x, labelY, labelText, 12, {
-                color:
-                    station.key === 'gate'
-                        ? '#ffd54f'
-                        : forgotten
-                          ? HubWorldScene.FORGOTTEN_LABEL_COLOR
-                          : '#ffffff',
-            })
-                .setOrigin(0.5, 1)
-                .setDepth(50);
-            this.keepLabelOnMap(label);
-            if (station.key === 'coin') this.coinLabel = label;
-
-            // Forgotten-place prop (doc 19): a sign, grayed out — the label
-            // text plus the prop carry the state, never colour alone (the
-            // walk-up line says it in words too).
-            if (station.feature) {
-                this.add
-                    .image(station.x, station.y, 'Sign.None')
-                    .setAlpha(forgotten ? 0.55 : 1)
-                    .setDepth(30);
-            }
-
-            if (station.key === 'gate') {
-                // Make the adventure entry point unmissable (doc 08 §1)
-                const sub = this.addHubText(station.x, station.y - 16, 'Start your adventure!', 8, {
-                    color: '#ffffff',
-                })
-                    .setOrigin(0.5, 1)
-                    .setDepth(50);
-                this.keepLabelOnMap(sub);
-            }
-
-            if (station.npcId && !forgotten) {
-                try {
-                    // Counter NPCs only idle — skip the ~30 combat/cutscene
-                    // atlases a full variant load would fetch per species.
-                    const manager = await this.pokemonLoader.loadPokemon(
-                        this,
-                        station.npcId,
-                        station.npcName ?? labelText,
-                        { animations: HUB_NPC_ANIMATIONS },
-                    );
-                    if (manager) {
-                        // The manager is cached per species, so a variant switch is
-                        // global — but an already-playing idle loop keeps its own
-                        // animation key. Switch, start the purple idle, switch back.
-                        if (station.npcVariant) await manager.switchVariant(station.npcVariant);
-                        const driver = new PMDAnimationDriver(this, manager);
-                        const sprites = driver.initSprites(station.x, station.y);
-                        driver.ensureAnimations();
-                        driver.setIdle('down');
-                        sprites.sprite.setDepth(40);
-                        this.stationNpcSprites.set(station.key, sprites);
-                        if (station.npcVariant) await manager.switchVariant('0000');
-                    }
-                } catch {
-                    /* NPC sprite is flavor — the station still works */
-                }
-            }
-        }
-        this.interactPrompt = this.addHubText(0, 0, '', 12, { color: '#ffd54f' })
-            .setOrigin(0.5, 1)
-            .setDepth(60)
-            .setVisible(false);
-    }
-
-    // ─── the daily cycle (doc 20 §8 / doc 21 §4) ───
-
-    /**
-     * The Pokémon visiting the square today.
-     *
-     * Who it is comes from `DailyCycleService`: api-time's answer when it can
-     * be had, the identical pure function on the device clock when it cannot
-     * (doc 21 §6 fallback 1). Either way every player on a given UTC day gets
-     * the same visitor, which is the whole promise of the feature — and an
-     * offline player is never told anything is wrong, because from where they
-     * stand nothing is.
-     *
-     * Failures degrade one step at a time and never reach the player as an
-     * error: no persona for the species (a contract ahead of this client) or
-     * no sprite on the CDN means the square is simply empty today, which is
-     * doc 21 §6's third fallback — content that is genuinely optional does
-     * not happen, silently.
-     */
-    /**
-     * The square's animated scenery (doc 30 §3.2, A6): flower beds around the
-     * stations, the pond's shimmer, the gate's updraft, the assembly post.
-     *
-     * Each sheet is one atlas, fetched once per session and mounted wherever
-     * the table asks for it. Every failure is silent by design — a prop that
-     * does not load is a square with one less flower in it.
-     *
-     * The phase is the prop's INDEX in the table, so two beds of the same
-     * flower are visibly out of step and every player sees the same square.
-     * Under the reduced-motion opt-out every one of them holds frame 0.
-     */
-    private async createAmbientProps(): Promise<void> {
-        const visitId = this.hubVisitId;
-        const reducedMotion = prefersReducedMotion();
-
-        for (const [index, prop] of HUB_AMBIENT_PROPS.entries()) {
-            const ok = await ensureAnimatedProp(this, this.sheetLoader, prop.sheet);
-            // The scene instance is reused across transitions: a load that
-            // lands after the player has walked into a dungeon must not add
-            // a sprite to the square they already left.
-            if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
-            if (!ok) continue;
-            const handle = animatedPropHandle(this, this.sheetLoader, prop.sheet);
-            if (!handle) continue;
-            const sprite = this.add
-                .sprite(prop.x, prop.y, handle.texture, handle.stillFrame)
-                .setDepth(prop.depth ?? AMBIENT_DEPTH)
-                .setAlpha(prop.alpha ?? 1);
-            playAnimatedProp(sprite, handle, { phase: index, reducedMotion });
-        }
-    }
-
-    private async createDailyVisitor(): Promise<void> {
-        const visitId = this.hubVisitId;
-        // The scene instance is reused across transitions, so last visit's
-        // entry is still in the array — drop it before adding today's, or the
-        // square accumulates visitors one dungeon run at a time.
-        const stale = this.stations.findIndex(s => s.key === 'visitor');
-        if (stale >= 0) this.stations.splice(stale, 1);
-        this.stationNpcSprites.delete('visitor');
-
-        const day = await this.dailyCycle.resolve();
-        // A previous visit's resolve can still be in flight when the next one
-        // starts (a quick dungeon in and out beats the 4s day read), and two
-        // tails both pushing would stage two visitors on one square.
-        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
-
-        const persona = visitorPersona(day.visitor.species);
-        if (!persona) {
-            console.warn(
-                `[Daily] no persona for ${day.visitor.species} — no visitor in the square today`,
-            );
-            return;
-        }
-
-        const name = this.storyState.speciesName(day.visitor.species);
-        const anchor = this.stationAnchors.get('visitor') ?? VISITOR_POINT;
-        const station: HubStation = {
-            key: 'visitor',
-            label: name,
-            x: anchor.x,
-            y: anchor.y,
-            npcId: String(day.visitor.dexNo).padStart(4, '0'),
-            npcName: name,
-        };
-        this.stations.push(station);
-
-        const label = this.addHubText(station.x, station.y - 30, name, 12, { color: '#ffffff' })
-            .setOrigin(0.5, 1)
-            .setDepth(50);
-        this.keepLabelOnMap(label);
-
-        try {
-            // A visitor stands and idles like any counter NPC, so it takes the
-            // same narrow set — never a FULL load (see sprite-animation-sets).
-            const manager = await this.pokemonLoader.loadPokemon(this, station.npcId!, name, {
-                shiny: day.visitor.shiny,
-                animations: HUB_NPC_ANIMATIONS,
-            });
-            if (!manager || !this.scene.isActive() || visitId !== this.hubVisitId) return;
-            const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(station.x, station.y);
-            driver.ensureAnimations();
-            driver.setIdle('down');
-            sprites.sprite.setDepth(40);
-            this.stationNpcSprites.set('visitor', sprites);
-        } catch {
-            /* The sprite is flavor — the visitor is still talkable */
-        }
-    }
-
-    /**
-     * Today's visitor, in their own voice: a greeting, one want and one
-     * opinion (doc 20 §8 rule 2). Nothing here is a reward and nothing here
-     * gates anything, so it is identical offline.
-     */
-    private async openVisitorStation(): Promise<void> {
-        const day = this.dailyCycle.current() ?? this.dailyCycle.localDay();
-        const persona = visitorPersona(day.visitor.species);
-        if (!persona) return;
-        const speaker = {
-            dexNo: day.visitor.dexNo,
-            name: this.storyState.speciesName(day.visitor.species),
-            emotion: 'Normal',
-        };
-        const lines: StoryLine[] = VISITOR_LINE_SUFFIXES.map(suffix => ({
-            text: this.storyText(`${persona.keyBase}.${suffix}`),
-            speaker,
-        }));
-        // The shiny coat is a roughly-once-a-month flourish: SAY it as well
-        // as render it, or a player who can't make out the palette never
-        // learns that today's visitor was the rare one.
-        if (day.visitor.shiny) {
-            lines.unshift({ text: this.storyText('story.visitor.shiny') });
-        }
-        this.dialogBusy = true;
-        try {
-            await this.sayStory(lines);
-        } finally {
-            this.dialogBusy = false;
-        }
-    }
-
-    /**
-     * Re-read whether today's flip is spent and say so over Meowth's head.
-     *
-     * Local-only and total: the day key comes from the last resolution (or
-     * this device's clock) and the record is in the save, so this answers
-     * with the server down. A read that throws leaves the label alone rather
-     * than inventing an available flip.
-     */
-    private async refreshCoinStation(): Promise<void> {
-        try {
-            const day = this.dailyCycle.current() ?? this.dailyCycle.localDay();
-            this.coinFlipSpent = await this.townRecords.coinFlipSpentToday(day.dayKey);
-        } catch {
-            return;
-        }
-        if (!this.scene.isActive() || !this.coinLabel?.scene) return;
-        const station = this.stations.find(s => s.key === 'coin');
-        if (!station) return;
-        this.coinLabel.setText(this.stationLabel(station));
-        this.keepLabelOnMap(this.coinLabel);
-    }
-
-    /**
-     * Meowth's coin toss (doc 21 §4): one line in his voice, then the panel.
-     *
-     * The refusal path lives in the panel, not here — the toss is offered the
-     * same way whether or not the server can be reached, and the honest "it
-     * needs a connection" is said once the player has actually asked for it.
-     * Anything else would be a station that greys itself out for a player who
-     * is simply offline.
-     */
-    private async openCoinFlipStation(): Promise<void> {
-        const meowth = {
-            dexNo: 52,
-            name: this.storyState.speciesName('Meowth'),
-            emotion: 'Normal',
-        };
-        await this.refreshCoinStation();
-        this.dialogBusy = true;
-        try {
-            await this.sayStory([
-                {
-                    text: this.storyText(
-                        this.coinFlipSpent
-                            ? 'story.daily.coin.greet-spent'
-                            : 'story.daily.coin.greet',
-                    ),
-                    speaker: meowth,
-                },
-            ]);
-        } finally {
-            this.dialogBusy = false;
-        }
-        this.dialogBusy = true;
-        const ref = this.dialogService.open(CoinFlipDialogComponent);
-        ref.closed.subscribe(() => {
-            this.dialogBusy = false;
-            void this.refreshCoinStation();
-        });
-    }
-
-    /**
-     * Nudge a world-space label fully inside the map so edge stations
-     * (the gate sits at x=881 of 944) don't run off the camera bounds.
-     */
-    private keepLabelOnMap(label: Phaser.GameObjects.Text, margin = 4): void {
-        keepLabelOnMap(label, this.mapWidthPx, this.mapHeightPx, margin);
-    }
-
-    private updateStationPrompt(): void {
-        const sprite = this.player?.sprite;
-        if (!sprite || !this.interactPrompt) return;
-
-        const nearest = nearestWithin(sprite.x, sprite.y, STATION_RADIUS, this.stations);
-        this.nearestStation = nearest;
-
-        if (nearest) {
-            // Position happens on postupdate (post-physics) — setting it
-            // here lagged the sprite by a step and shook while walking
-            this.interactPrompt.setText(`[E] ${this.stationLabel(nearest)}`).setVisible(true);
-        } else {
-            this.interactPrompt.setVisible(false);
-        }
-    }
-
-    // ─── Ambient chatter (doc 20 §5) ───
-
-    /**
-     * Who can be overheard in the square.
-     *
-     * The layer itself — the bubbles, the cooldown, the one pending line
-     * timer, the earshot scan — is `DistrictChatter`'s (doc 32 §6 H2), which
-     * the Guild Grounds mounts too. What the square states is the same three
-     * things every map states: where a speaker's bubble hangs, who is within
-     * earshot, and when somebody else owns the screen.
-     */
-    private chatterHost(): ChatterHost {
-        return {
-            // Above the NPC AND above its station sign (labels sit at y-30
-            // with a 12px box), so a line never covers the name of the shop
-            // it is about.
-            speakerAt: castId => {
-                const npc = this.stationNpcSprites.get(castId);
-                if (!npc || !npc.sprite.visible) return null;
-                return { x: npc.sprite.x, y: npc.sprite.y - 46 };
-            },
-            castInEarshot: () =>
-                castWithinEarshot(this.player?.sprite, this.stationNpcSprites),
-            busy: () =>
-                this.cutsceneActive ||
-                this.dialogBusy ||
-                this.dialogService.hasOpenDialogs() ||
-                this.hubMenu.open() ||
-                this.chat.panelOpen(),
-            alive: () => this.scene.isActive(),
-        };
-    }
-
-    private interactWithNearestStation(): void {
-        // cutsceneActive: Space/Enter advance dialogue, not stations
-        if (!this.nearestStation || this.dialogBusy || this.cutsceneActive) return;
-        if (this.dialogService.hasOpenDialogs() || this.hubMenu.open()) return;
-        // Typing 'e'/space into the gallery's filter box, same as the chat field
-        if (this.gallery.open()) return;
-        // Typing 'e'/space into the chat field must not open a station
-        if (this.chat.inputCaptured()) return;
-        void this.openStation(this.nearestStation.key);
-    }
-
-    private async openStation(key: StationKey): Promise<void> {
-        switch (key) {
-            case 'gate':
-                await this.openDungeonSelect();
-                return;
-            case 'shop':
-                this.openSimpleDialog(KecleonShopDialogComponent);
-                return;
-            case 'tmshop':
-                this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'tms' });
-                return;
-            case 'wareshop':
-                this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'wares' });
-                return;
-            case 'bank':
-                this.openSimpleDialog(PersianBankDialogComponent);
-                return;
-            case 'storage':
-                this.openSimpleDialog(StorageDialogComponent);
-                return;
-            case 'board':
-                this.openSimpleDialog(BulletinBoardDialogComponent);
-                return;
-            case 'party':
-                this.openSimpleDialog(PartyDialogComponent);
-                return;
-            case 'guild':
-                await this.openGuildStation();
-                return;
-            case 'coin':
-                await this.openCoinFlipStation();
-                return;
-            case 'visitor':
-                await this.openVisitorStation();
-                return;
-            case 'plot':
-                await this.openTownStation(key);
-                return;
-        }
-    }
-
-    /**
-     * A town-feature station (doc 19): forgotten places answer in the
-     * keeper's voice and stay shut; remembered ones open a keyed
-     * "coming soon" placeholder — the sibling feature tickets swap in the
-     * real dialog here and change nothing else.
-     */
-    private async openTownStation(id: TownFeatureId): Promise<void> {
-        const def = getTownFeature(id);
-        if (!(await this.featureGates.isRemembered(id))) {
-            await this.sayStory([this.storyText(`${def.keyBase}.closed`)]);
-            return;
-        }
-        const data: ConfirmData = {
-            title: this.storyText(`${def.keyBase}.name`),
-            body: this.storyText(`${def.keyBase}.soon`),
-            confirmLabel: this.storyText('story.square.soon.ok'),
-            cancelLabel: this.storyText('story.square.soon.close'),
-        };
-        this.openSimpleDialog(ConfirmDialogComponent, data);
-    }
-
-    /**
-     * Lampkeepers' Guild (doc 15 A1-4): the induction plays once the town
-     * has seen a real team walk through (A1-3); before that the desk is
-     * closed, after it the Guildmaster has a standing line.
-     */
-    private async openGuildStation(): Promise<void> {
-        try {
-            const script = await this.buildStoryScript();
-            if (!script) return;
-            const master = script.as({
-                species: 'Ampharos',
-                dexNo: 181,
-                name: this.storyState.speciesName('Ampharos'),
-            });
-            if (!(await this.storyState.hasBeat('act1.alakazam-sighting'))) {
-                await this.sayStory([master('story.act1.guild.closed.1')]);
-                return;
-            }
-            if (await this.storyState.hasBeat('act1.guild-induction')) {
-                // Chat badge beat (doc 23 §7): once, the Guildmaster hands
-                // the team its Quick Chat words; afterwards the standing
-                // line rotates with two chat-flavored ambient lines.
-                if (!(await this.storyState.hasBeat('square.chat-intro'))) {
-                    await this.sayStory([master('story.square.chat.badge')]);
-                    await this.storyState.markBeat('square.chat-intro');
-                    return;
-                }
-                const standingLines = [
-                    'story.act1.guild.done.1',
-                    'story.square.chat.ambient.1',
-                    'story.square.chat.ambient.2',
-                ] as const;
-                await this.sayStory([
-                    master(standingLines[this.guildLineCursor++ % standingLines.length]),
-                ]);
-                return;
-            }
-            await this.runStoryScene(script, [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
-                playGuildInduction({
-                    scene: this,
-                    stage: this.sceneStage!,
-                    director: this.sceneDirector!,
-                    script,
-                    speciesName: s => this.storyState.speciesName(s),
-                    say: lines => this.sayStory(lines),
-                    setPlayerVisible: v => this.setPlayerVisible(v),
-                    playerSprite: this.player.sprite,
-                    playSfx: key => void this.battleSfx.play(key),
-                    playGuildTheme: () =>
-                        this.musicService.play(STORY_BGM.guild, { fadeInMs: 800, crossfadeMs: 500 }),
-                    crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1000),
-                    restoreCamera: () => this.restoreCameraFollow(),
-                }),
-                guildInductionAnimations(script),
-            );
-            await this.storyState.markBeat('act1.guild-induction');
-        } catch (error) {
-            console.error('[Story] guild induction failed', error);
-        }
-    }
-
-    private openSimpleDialog(
-        component: Parameters<DialogService['open']>[0],
-        data?: unknown,
-    ): void {
-        this.dialogBusy = true;
-        const ref = this.dialogService.open(component, data === undefined ? undefined : { data });
-        ref.closed.subscribe(() => (this.dialogBusy = false));
-    }
-
-    private async waitForPlayerInitialization(): Promise<void> {
-        // Poll until sprite is ready (max 5 seconds)
-        const maxWait = 5000;
-        const pollInterval = 50;
-        let waited = 0;
-
-        while (!this.player?.sprite && waited < maxWait) {
-            // Leaving the hub (fast dungeon entry) cancels the wait — the
-            // sprite is being torn down, not failing
-            if (!this.scene.isActive()) return;
-            await new Promise(resolve => setTimeout(resolve, pollInterval));
-            waited += pollInterval;
-        }
-
-        if (!this.player?.sprite) {
-            if (!this.scene.isActive()) return;
-            throw new Error('Player sprite failed to initialize');
-        }
-    }
-
-    /**
-     * Object-layer colliders, through the shared builder (doc 32 §6 H1): the
-     * ellipse→circle rule and the dev-mode green outlines used to exist here
-     * AND in the plot scene, verbatim.
-     */
-    private createColliders(map: Phaser.Tilemaps.Tilemap) {
-        const layer = map.getObjectLayer('obstacles');
-        if (!layer?.objects?.length) {
-            console.warn('No obstacles layer found or it contains no objects.');
-        }
-        // The group is built either way: `refreshLeaderSprite` re-attaches the
-        // player collider to it after a leader swap, and an absent group there
-        // would throw rather than degrade to "nothing to collide with".
-        this.obstacles = buildColliders(this, collidersFrom(layer), { debug: isDevMode() });
-        if (this.player?.sprite) {
-            this.playerCollider = this.physics.add.collider(this.player.sprite, this.obstacles);
-        }
-    }
-
-    /**
-     * Re-check the leader after any UI closes and swap the walking sprite
-     * in place when the species changed (leader swap in team management,
-     * Luminous Spring evolution). The collider and camera follow reference
-     * the OLD sprite object, so both re-attach to the rebuilt one.
-     */
-    private async refreshLeaderSprite(): Promise<void> {
-        if (this.leaderRefreshInFlight || !this.player) return;
-        this.leaderRefreshInFlight = true;
-        try {
-            const leader = await this.save.getLeader();
-            if (!leader || !this.scene.isActive()) return;
-            const dexId = String(leader.dexNo).padStart(4, '0');
-            if (dexId === this.player.currentPokemonId) return;
-            await this.player.switchPokemon(
-                dexId,
-                animationsForMoves(leader.moves, HUB_PLAYER_ANIMATIONS),
-            );
-            if (!this.scene.isActive() || !this.player?.sprite) return;
-            this.playerCollider?.destroy();
-            this.playerCollider = this.physics.add.collider(this.player.sprite, this.obstacles);
-            // The west-exit overlap references the old sprite too
-            this.attachRoadOverlaps();
-            this.camera?.startFollow(this.player.sprite, true, 0.1, 0.1);
-        } catch (error) {
-            console.error('[Hub] leader sprite refresh failed', error);
-        } finally {
-            this.leaderRefreshInFlight = false;
-        }
-    }
-
-    private setupCamera() {
-        this.camera = this.cameras.main;
-        // Bounds, integer zoom, lerp follow, roundPixels and the variable
-        // physics step the lerp needs — all shared with every district
-        // (see followWithFixedZoom for why the step is variable).
-        followWithFixedZoom(this, this.player?.sprite, HubWorldScene.HUB_ZOOM, {
-            width: this.background.width,
-            height: this.background.height,
-        });
-    }
-
-    private setupDevControls() {
-        // Coordinate picker for placing cutscene actors/waypoints: click
-        // anywhere to log that spot's world coords (StagePoint units) plus
-        // the player's exact position — copy the numbers straight into
-        // storyWaypoint offsets or StagePoints.
-        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-            const p = this.player?.sprite;
-            console.info(
-                `[Hub dev] click { x: ${Math.round(pointer.worldX)}, y: ${Math.round(pointer.worldY)} }` +
-                    (p ? ` | player { x: ${Math.round(p.x)}, y: ${Math.round(p.y)} }` : ''),
-            );
-        });
-
-        // Zoom tuning only — brackets, NOT Q/E (E interacts) and no arrow-key
-        // camera scroll (arrows move the player; scrolling fought the follow)
-        const zoomInKey = this.input.keyboard?.addKey(
-            Phaser.Input.Keyboard.KeyCodes.CLOSED_BRACKET,
-        );
-        const zoomOutKey = this.input.keyboard?.addKey(
-            Phaser.Input.Keyboard.KeyCodes.OPEN_BRACKET,
-        );
-
-        this.events.on('update', () => {
-            if (zoomInKey && Phaser.Input.Keyboard.JustDown(zoomInKey)) {
-                this.camera.zoom = Phaser.Math.Clamp(this.camera.zoom + 0.1, 0.5, 5);
-            }
-            if (zoomOutKey && Phaser.Input.Keyboard.JustDown(zoomOutKey)) {
-                this.camera.zoom = Phaser.Math.Clamp(this.camera.zoom - 0.1, 0.5, 5);
-            }
-        });
-    }
-
-    protected override onShutdown(): void {
-        // Bubbles must never leak across scene visits (doc 23 §2)
-        this.chatBubbles?.destroyAll();
-        this.chatBubbles = undefined;
-        // …and neither may a half-finished argument: the pending line timer
-        // holds a closure over sprites this teardown is about to destroy.
-        this.chatterLayer?.destroy();
-        this.chatterLayer = undefined;
-        this.session.onRunStart = undefined;
-        this.session.onEmote = undefined;
-        this.hubMenu.canOpen = undefined;
-        this.hubMenu.onUseMove = undefined;
-        if (this.galleryStage) {
-            this.galleryStage.clear();
-            this.gallery.unregisterStage(this.galleryStage);
-            this.galleryStage = null;
-        }
-        this.stationNpcSprites.clear();
-        this.destroyHubGhosts();
-        this.player?.destroy();
-        this.obstacles?.destroy(true, true);
-    }
+    // ─── the dungeon gate (doc 08 §1) ───
 
     private selectOpen = false;
 
@@ -3032,5 +2221,22 @@ export class HubWorldScene extends BaseScene {
 
     async changeScene() {
         await this.transitionTo(Scenes.Dungeon, DungeonScene);
+    }
+
+    protected override onShutdown(): void {
+        // Bubbles must never leak across scene visits (doc 23 §2)
+        this.chatBubbles?.destroyAll();
+        this.chatBubbles = undefined;
+        this.session.onRunStart = undefined;
+        this.session.onEmote = undefined;
+        this.hubMenu.canOpen = undefined;
+        this.hubMenu.onUseMove = undefined;
+        if (this.galleryStage) {
+            this.galleryStage.clear();
+            this.gallery.unregisterStage(this.galleryStage);
+            this.galleryStage = null;
+        }
+        this.destroyHubGhosts();
+        super.onShutdown();
     }
 }

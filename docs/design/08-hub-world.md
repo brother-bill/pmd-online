@@ -6,6 +6,29 @@ to the dungeon after 2s. This doc turns it into the game's home base. All hub
 UI is **Angular overlay** (Aria patterns, WCAG 2.2 AA — repo requirement),
 not Phaser-drawn text; Phaser handles the town, NPCs, and walk-up triggers.
 
+## Layout
+
+**Where each station stands is written down once, in doc 32 §3's table** —
+which stations the square keeps, which went north to the Guild Grounds, which
+went south to the Landing, which went west to the plot, and why each. This doc
+describes what a station DOES; doc 32 describes where it is. Do not restate a
+coordinate here.
+
+Three facts that follow from it and are worth having in one place:
+
+- The square is one outdoor map among four, and all four run on
+  `core/scenes/district/district.scene.ts` — the square included since doc 32
+  §6 H4. A new station is a row in a map's station table plus an
+  `openStation` case; it is not scene plumbing.
+- The square's table is `hub-world/square-stations.ts` (eleven stations, three
+  roads, the descriptor). It is free of Phaser on purpose: `hub-station-reach`
+  walks every row against the shipped collision fixture, and
+  `hub-ambient-props` measures the scenery against the same points.
+- No two stations in town stand closer than **64 px**, and the walk-up radius
+  is one knob for every map (`BALANCE.walkUpPromptRadiusPx`). That rule is
+  what doc 32 §1's clutter measurement produced, and the reach specs enforce
+  it per map.
+
 ## Stations (walk up + interact key → overlay)
 
 ### 1. Dungeon gate / world map
