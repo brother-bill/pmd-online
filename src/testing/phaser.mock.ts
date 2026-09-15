@@ -114,6 +114,15 @@ export const PHASER_EVENTS = {
             ANIMATION_REPEAT: 'animationrepeat',
         },
     },
+    Cameras: {
+        Scene2D: {
+            Events: {
+                FADE_OUT_COMPLETE: 'camerafadeoutcomplete',
+                FADE_OUT_START: 'camerafadeoutstart',
+                FADE_IN_START: 'camerafadeinstart',
+            },
+        },
+    },
 } as const;
 
 /**

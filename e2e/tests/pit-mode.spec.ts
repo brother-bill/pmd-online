@@ -39,6 +39,22 @@ test.describe('the pit (endless mode)', () => {
         // and tiny-woods cleared so the gate lists the pit
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
         await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
+        // …and Act 1's Team Alakazam beat already seen. `markCleared` above is
+        // exactly what fires it (`A1-3: after Tiny Woods falls`), and
+        // `openDungeonSelect` refuses while `cutsceneActive` — so without this
+        // the gate stays shut for the whole walk-and-talk, measured at 39s of
+        // it even while a probe presses Enter once a second to advance the
+        // lines. Same line, same reason, as `expedition-board.spec.ts`.
+        //
+        // This spec used to get away with not saying it: until doc 32 §6 H4
+        // the square bound Enter→gate in the FIRST line of `onCreate`
+        // (`hub-world.scene.ts:572` at f269270), before the map was read, so
+        // the first press opened the dialog over a still-black screen and the
+        // beat never got to start. The rebased square binds it with the rest
+        // of its input in `onDistrictReady` (`hub-world.scene.ts:363`), after
+        // staging — which is the honest place for it, and leaves the beat
+        // first in the queue. Nothing about the pit was under test there.
+        await page.evaluate(() => (window as any).__pmdTestApi.setStoryFlag('team-alakazam-intro'));
         const before = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             const leader = (await api.getRoster()).find(
@@ -55,8 +71,19 @@ test.describe('the pit (endless mode)', () => {
         });
         expect(before.level).toBe(23);
 
-        // Enter through the real gate: hub → Enter → pit row (no confirm)
+        // Enter through the real gate: hub → Enter → pit row (no confirm).
+        // Wait for the square to be STAGED first (#102's rule — engine state,
+        // not a clock): `currentScene()` flips at scene START, which on a cold
+        // CDN is a map read, a walker and eleven keepers before any key is
+        // bound. `promptReady` (the `[E]` text object) is the last fact
+        // `onCreate` publishes before it hands off to `onDistrictReady`, where
+        // the gate key is installed — the retry loop below covers that last
+        // hop, rather than being the whole wait.
         await page.getByRole('option', { name: /^play/i }).click();
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.hubStations()?.promptReady === true,
+            { timeout: 90_000 },
+        );
         const pitRow = page.getByRole('button', { name: /pit of \d+ trials/i });
         await expect(async () => {
             await page.keyboard.press('Enter');
