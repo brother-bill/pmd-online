@@ -90,16 +90,29 @@ function hubStations(page: Page): Promise<{
  *
  * Deliberately NOT `walkTo`: this leg has no target point, it has a direction
  * and a collider, and `walkTo` calls a leg that stops moving "stalled" —
- * which is precisely the success condition here. Bounded in bursts and in
- * wall time all the same, and it reports what it last saw if it never settles.
+ * which is precisely the success condition here. An overlong hold cannot
+ * overshoot a wall, so the bound is generous and the early exit is only an
+ * optimisation.
+ *
+ * `MIN_BURSTS` is the part that had to be learned (this spec's first CI-profile
+ * run): a burst issued in the frame a dialog finishes closing can land before
+ * the scene is taking presses, and a walker that has not set off yet is
+ * indistinguishable from one already against the wall. So "came to rest" is
+ * only believed after the walker has been commanded far enough to have crossed
+ * the whole 26px alcove several times over.
  */
+const MIN_BURSTS = 4;
+const MAX_BURSTS = 12;
+
 async function leanInto(
     page: Page,
     key: string,
     label: string,
 ): Promise<{ x: number; y: number }> {
-    let at = await requirePlayerPos(page, label);
-    for (let burst = 0; burst < 8; burst++) {
+    const from = await requirePlayerPos(page, label);
+    const trail: string[] = [];
+    let at = from;
+    for (let burst = 0; burst < MAX_BURSTS; burst++) {
         await page.keyboard.down(key);
         try {
             await page.waitForTimeout(220);
@@ -108,10 +121,18 @@ async function leanInto(
         }
         await page.waitForTimeout(80);
         const next = await requirePlayerPos(page, label);
-        if (Math.hypot(next.x - at.x, next.y - at.y) < 1) return next;
+        trail.push(`(${next.x},${next.y})`);
+        const moved = Math.hypot(next.x - at.x, next.y - at.y);
         at = next;
+        if (burst + 1 >= MIN_BURSTS && moved < 1) return at;
     }
-    throw new Error(`${label}: never came to rest against the wall; at (${at.x},${at.y})`);
+    if (Math.hypot(at.x - from.x, at.y - from.y) < 1) {
+        throw new Error(
+            `${label}: holding ${key} moved the walker nowhere at all — ` +
+                `trail ${trail.join(' → ')}`,
+        );
+    }
+    return at;
 }
 
 test.describe('the square after the owner corrections (doc 32 §3)', () => {
@@ -173,7 +194,12 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         );
 
         // ── the west wall is the green brother's ───────────────────────────
+        const split = (shop!.x + tms!.x) / 2;
         const west = await leanInto(page, 'ArrowLeft', 'the stall alcove west wall');
+        // State what the WALK had to achieve separately from what the prompt
+        // then says, so a lean that stopped short fails as a lean that stopped
+        // short rather than as nearest-wins picking the wrong brother.
+        expect(west.x, 'the walker reached the west half of the alcove').toBeLessThan(split);
         expect(Math.hypot(west.x - shop!.x, west.y - shop!.y)).toBeLessThan(STATION_RADIUS);
         await expect
             .poll(async () => (await hubStations(page)).prompt, { timeout: 20_000 })
@@ -190,7 +216,7 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         // between two keepers, and the prompt still changes hands when the
         // player crosses the middle of the street in front of them.
         const east = await leanInto(page, 'ArrowRight', 'the stall alcove east wall');
-        expect(east.x, 'the walker actually crossed the alcove').toBeGreaterThan(west.x);
+        expect(east.x, 'the walker actually crossed the alcove').toBeGreaterThan(split);
         expect(Math.hypot(east.x - tms!.x, east.y - tms!.y)).toBeLessThan(STATION_RADIUS);
         await expect
             .poll(async () => (await hubStations(page)).prompt, { timeout: 20_000 })
