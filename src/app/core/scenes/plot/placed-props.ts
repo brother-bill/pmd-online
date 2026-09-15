@@ -35,18 +35,6 @@ export interface ShadowArt {
     frame: string;
 }
 
-/**
- * `objects/` manifest key for the blob every standing prop sits on (doc 31
- * §1: "`Shadows.png`: the drop shadows every placed prop should sit on").
- *
- * Resolved through `SheetLoaderService`, which reads the LIVE manifest, so
- * until the operator uploads `objects/Shadow_Blob.None.png` this key is
- * simply not in the catalogue and nothing is ever requested for it — the
- * fallback ellipse is drawn instead and the network stays quiet. The day it
- * lands, the same code picks it up with no deploy.
- */
-export const SHADOW_SHEET = 'Shadow_Blob.None';
-
 export interface PlacedPropOptions {
     scene: Phaser.Scene;
     /** Room origin in world pixels (top-left of cell 0,0). */

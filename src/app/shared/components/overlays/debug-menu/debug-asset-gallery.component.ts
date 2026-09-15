@@ -35,6 +35,7 @@ const KIND_LABELS: Record<GalleryKind, string> = {
     icons: 'Icons',
     beams: 'Beams',
     bg: 'BG',
+    placeholders: 'Placeholders',
 };
 
 /**
@@ -62,6 +63,13 @@ const KIND_LABELS: Record<GalleryKind, string> = {
  * Verdicts (`good` / `wrong split` / `unused`) persist to localStorage like
  * the music moods, and ride the Asset-map export so an LLM pass can consume
  * the whole judgement in one file.
+ *
+ * The seventh tab, **Placeholders** (doc 31 §7, ticket W4), inverts all of
+ * that: it lists the art that is NOT there — the furniture rows still drawing
+ * a labelled primitive and the `objects/` keys the app names that the
+ * manifest lacks — so the owner reads the ledger beside the verdict marks
+ * instead of in a terminal. It needs no preview stage and nothing plays;
+ * pressing a row selects it, which is what the verdict buttons act on.
  */
 @Component({
     selector: 'app-debug-asset-gallery',
@@ -129,6 +137,13 @@ const KIND_LABELS: Record<GalleryKind, string> = {
                             (click)="play(row)">
                             <span class="key">{{ row.key }}</span>
                             <span class="geom">{{ row.geometry }}</span>
+                            <!-- The ledger's shelf + recommended source
+                                 (doc 31 §7). Only this tab has one, and it
+                                 is the row's whole payload — there is no
+                                 geometry to read off art that is not drawn. -->
+                            @if (row.kind === 'placeholders') {
+                                <span class="badge todo">{{ row.note }}</span>
+                            }
                             @if (verdictOf(row); as v) {
                                 <span class="badge verdict">{{ verdictLabel(v) }}</span>
                             }
@@ -385,6 +400,14 @@ const KIND_LABELS: Record<GalleryKind, string> = {
                 color: #ffd8d8;
             }
 
+            /* Amber, not red: a placeholder is scheduled work, not a fault
+               (doc 22 §8). The word in the badge carries it either way —
+               colour is never the only signal (WCAG 1.4.1). */
+            .badge.todo {
+                background: #4a3c1c;
+                color: #ffd76a;
+            }
+
             .foot {
                 margin-top: 6px;
             }
@@ -440,15 +463,23 @@ export class DebugAssetGalleryComponent {
         filterGalleryRows(this.rows(), this.gallery.query()),
     );
 
-    protected readonly listLabel = computed(
-        () => `${this.label(this.kind())} — ${this.visible().length} assets`,
-    );
+    protected readonly listLabel = computed(() => {
+        const noun = this.kind() === 'placeholders' ? 'rows awaiting art' : 'assets';
+        return `${this.label(this.kind())} — ${this.visible().length} ${noun}`;
+    });
 
     protected readonly status = computed(() => {
         const exported = this.exportStatus();
         if (exported) return exported;
-        if (!this.gallery.ready()) return '✖ no preview stage — walk into the hub square';
         const total = this.rows().length;
+        // The placeholders tab needs no stage and never will: it lists the
+        // art that is NOT there (doc 31 §7), so it works over any scene —
+        // and its empty state is the good one, not a failed manifest load.
+        if (this.kind() === 'placeholders') {
+            if (total === 0) return '✔ nothing renders a stand-in';
+            return `${this.visible().length} / ${total} · no art yet — see doc 31 §7`;
+        }
+        if (!this.gallery.ready()) return '✖ no preview stage — walk into the hub square';
         if (total === 0) return 'manifest not loaded for this category';
         return `${this.visible().length} / ${total} · select a row to play it`;
     });
