@@ -1,5 +1,13 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import {
+    INPUT_STEP_PX,
+    playerPos,
+    waitForPlayerControl,
+    walkIntoExit,
+    walkRoute,
+    walkTo,
+} from '../helpers/walk';
 
 /**
  * The north road goes both ways, and the dojo is up it (doc 32 §2–§4, H2).
@@ -27,6 +35,11 @@ import type { Page } from '@playwright/test';
  *
  * Canvas + CDN test, so it skips itself when the asset host is unreachable,
  * like the rest of the canvas suite.
+ *
+ * Every leg goes through `helpers/walk.ts`, which is this spec's own `approach`
+ * with the bounds job-608 had to add after the two Landing specs — same walk,
+ * one copy, and a leg that cannot be walked now says so in twenty seconds with
+ * the trail and the game clock rather than timing out at 240s three times.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -60,6 +73,18 @@ const CROSS_LANE_Y = 360;
  * to thread x 136–168, and 152 is the middle of it.
  */
 const SOUTH_LANE_X = 152;
+/**
+ * Below the huts and above the carved opening (`north-obstacles.json`: the
+ * gap's walls run to y 568, the opening's own rect is x 112–208 at y 680).
+ *
+ * This is where the walk down is ASSERTED, and the assertion is that the
+ * walker is here at all: y 640 with the huts behind it is only reachable
+ * through the 48px gap, so arriving proves the thread. The spec used to prove
+ * it by demanding ±10px of alignment at the top of the lane instead — a
+ * precision no key press has on a slow box (`INPUT_STEP_PX`), which is why
+ * this leg failed two runs in three on two pinned cores.
+ */
+const BELOW_THE_HUTS = { x: SOUTH_LANE_X, y: 640 };
 
 async function waitForTestApi(page: Page): Promise<void> {
     await page.goto('/');
@@ -83,77 +108,27 @@ function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
 
-function playerPos(page: Page): Promise<{ x: number; y: number } | null> {
-    return page.evaluate(() => (window as any).__pmdTestApi.playerPos());
-}
-
-/** Hold a direction for a while, letting the scene's own update loop run. */
-async function walk(page: Page, key: string, ms: number): Promise<void> {
-    await page.keyboard.down(key);
-    await page.waitForTimeout(ms);
-    await page.keyboard.up(key);
-}
-
-/** `HubWorldPlayer.WALK_SPEED` — what a burst's length converts to px. */
-const WALK_SPEED_PX_PER_S = 160;
-
-/**
- * Close the last stretch to a point: burst along whichever axis is further
- * out, for roughly the distance still to cover, until the target radius is
- * reached.
- *
- * A single straight leg cannot do this. A leg that stops at "past the target"
- * lands anywhere inside one burst's travel, and both places this is used care
- * about landing precisely: the north road's mouth is 52px of walkable road,
- * and the lane down to the carved south opening is 48px between the mission
- * board's hut and the market wall. Timing each burst to what is left is what
- * makes the last few pixels reachable instead of oscillated over.
- */
-async function approach(
-    page: Page,
-    target: { x: number; y: number },
-    radius: number,
-    bursts = 30,
-): Promise<{ x: number; y: number }> {
-    let pos = (await playerPos(page))!;
-    for (let i = 0; i < bursts; i++) {
-        const dx = target.x - pos.x;
-        const dy = target.y - pos.y;
-        if (Math.hypot(dx, dy) < radius) break;
-        const horizontal = Math.abs(dx) > Math.abs(dy);
-        const delta = horizontal ? dx : dy;
-        const key = horizontal
-            ? delta > 0
-                ? 'ArrowRight'
-                : 'ArrowLeft'
-            : delta > 0
-              ? 'ArrowDown'
-              : 'ArrowUp';
-        // Floor of 60ms so a slow frame still moves; ceiling so one burst
-        // cannot cross the whole map and start the next one from a wall.
-        const ms = Math.max(
-            60,
-            Math.min(400, Math.round((Math.abs(delta) / WALK_SPEED_PX_PER_S) * 1000)),
-        );
-        await walk(page, key, ms);
-        pos = (await playerPos(page))!;
-    }
-    return pos;
-}
-
 test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
     test('square → north road → the dojo → back down to spawn-north', async ({ page }) => {
-        test.setTimeout(240_000); // quiz + two scene stagings + a painted map
+        // Quiz, two scene stagings and a painted map off the CDN, on a runner
+        // that renders in software. Not 240s: every walk below is bounded and
+        // fails inside 20s with its trail (`helpers/walk.ts`), so what is left
+        // to wait for is staging.
+        test.setTimeout(150_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         await page.evaluate(() =>
             (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
         );
+        // Act 1's opening beat owns the input on hub entry, and a probe
+        // pressing into a cutscene stands still exactly like one pressing into
+        // a wall (the pit spec, #606).
+        await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
         await page.getByRole('option', { name: /^play/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
+            { timeout: 60_000 },
         );
 
         // Open the dojo's Gate before we get there (doc 19 §3.1 row 5 — Act 1,
@@ -167,10 +142,11 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         await expect(async () => {
             expect(await playerPos(page)).not.toBeNull();
         }).toPass({ timeout: 30_000 });
-        // `approach`, not a single leg: the mouth is 52px of walkable road
-        // and a burst long enough to survive a slow frame covers 48px, so a
-        // "walk right until past 490" lands outside it about half the time.
-        const atRoad = await approach(page, { x: ROAD_MOUTH_X, y: HUB_SPAWN.y }, 16);
+        await waitForPlayerControl(page, 30_000);
+        // A closed-loop leg, not a single hold: the mouth is 52px of walkable
+        // road and a burst long enough to survive a slow frame covers 48px, so
+        // a "walk right until past 490" lands outside it about half the time.
+        const atRoad = await walkTo(page, { x: ROAD_MOUTH_X, y: HUB_SPAWN.y }, 'the road mouth', 16);
         expect(atRoad.x).toBeGreaterThan(HUB_SPAWN.x);
         // Inside the road mouth's walkable band, or the north leg walks into
         // a wall and the test would fail for the wrong reason.
@@ -178,12 +154,7 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         expect(atRoad.x).toBeLessThan(532);
         expect(await currentScene(page)).toBe('HubWorldScene');
 
-        await page.keyboard.down('ArrowUp');
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'DistrictNorthScene',
-            { timeout: 60_000 },
-        );
-        await page.keyboard.up('ArrowUp');
+        await walkIntoExit(page, 'ArrowUp', 'DistrictNorthScene');
 
         // ── the Guild Grounds ──────────────────────────────────────────────
         // Arrived at the carved south opening, not at the descriptor's
@@ -202,11 +173,15 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         // North up the lane to the cross lane FIRST, and land on it: the pine
         // tree fills x 272–336 / y 248–320, so an overshoot of 40px turns the
         // eastward leg into a walk into a tree.
-        const crossing = await approach(page, { x: SOUTH_LANE_X, y: CROSS_LANE_Y }, 12);
+        await waitForPlayerControl(page, 30_000);
+        const crossing = await walkRoute(page, [
+            { point: { x: SOUTH_LANE_X, y: 560 }, label: 'up the south lane' },
+            { point: { x: SOUTH_LANE_X, y: CROSS_LANE_Y }, label: 'the cross lane' },
+        ]);
         expect(crossing.y).toBeLessThan(SPAWN_SOUTH.y);
-        expect(Math.abs(crossing.y - CROSS_LANE_Y)).toBeLessThan(12);
+        expect(Math.abs(crossing.y - CROSS_LANE_Y)).toBeLessThanOrEqual(INPUT_STEP_PX);
         // …then east along it and onto the plaza.
-        const atDojo = await approach(page, DOJO, 40);
+        const atDojo = await walkTo(page, DOJO, 'the dojo', 40);
 
         // Within the walk-up radius, with Marowak's name under the `[E]`.
         expect(Math.hypot(atDojo.x - DOJO.x, atDojo.y - DOJO.y)).toBeLessThan(56);
@@ -239,15 +214,19 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         // x 216–336 / y 384–408 sits between the plaza and the west lane, so
         // a straight walk west off the dojo walks into it. Up to the cross
         // lane first, then west, then down the carved opening.
-        await approach(page, { x: DOJO.x, y: CROSS_LANE_Y }, 8);
-        const atOpening = await approach(page, { x: SOUTH_LANE_X, y: CROSS_LANE_Y }, 10);
-        expect(Math.abs(atOpening.x - SOUTH_LANE_X)).toBeLessThan(10);
-        await page.keyboard.down('ArrowDown');
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
-        await page.keyboard.up('ArrowDown');
+        await waitForPlayerControl(page, 30_000);
+        const atOpening = await walkRoute(page, [
+            { point: { x: DOJO.x, y: CROSS_LANE_Y }, label: 'north off the plaza' },
+            { point: { x: SOUTH_LANE_X, y: CROSS_LANE_Y }, label: 'the west end of the cross lane' },
+            { point: BELOW_THE_HUTS, label: 'down the south lane, through the gap' },
+        ]);
+        // Through the gap, by geometry rather than by alignment: only the 48px
+        // thread between the mission hut and the market's west wall reaches
+        // this row, and the carved opening is the 96px band below it.
+        expect(atOpening.y).toBeGreaterThan(600);
+        expect(atOpening.x).toBeGreaterThan(112);
+        expect(atOpening.x).toBeLessThan(208);
+        await walkIntoExit(page, 'ArrowDown', 'HubWorldScene');
 
         // The square catches the player below its north road — `spawn-north`,
         // the whole point of `{ from: 'north' }` reaching the hub's arrival

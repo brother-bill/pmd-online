@@ -391,6 +391,76 @@ export class TestApiService {
                 return sprite ? { x: Math.round(sprite.x), y: Math.round(sprite.y) } : null;
             },
 
+            /**
+             * The game clock, as the simulation sees it (fleet/job-608).
+             *
+             * `simSecondsPerSecond` is the number that matters: the world's
+             * own delta times the frames it gets, i.e. how many seconds the
+             * simulation is told have passed per second that really does. 1
+             * means a held key covers the ground it should; 0.2 is the slow
+             * motion Phaser's unfocused/cool-down clamp used to put a
+             * software renderer into, and the reason a walk probe on a GitHub
+             * runner crept 3px a step (see `game-clock.ts`). A walk helper
+             * that gives up prints this, so "the route is blocked" and "the
+             * clock is wrong" never look alike again.
+             *
+             * Both averages, deliberately: `actualFps` is Phaser's own EMA and
+             * `delta` is smoothed over ten frames, so the product is steady
+             * enough to read, where raw-delta-over-delta for one frame is
+             * noise (a frame that ran long divided by an average of ten).
+             */
+            frameStats: () => {
+                const game = (
+                    this.scenes.getCurrentScene() as unknown as {
+                        game?: {
+                            loop?: {
+                                actualFps: number;
+                                rawDelta: number;
+                                delta: number;
+                                inFocus: boolean;
+                            };
+                        };
+                    }
+                )?.game;
+                const loop = game?.loop;
+                if (!loop) return null;
+                return {
+                    fps: Math.round(loop.actualFps),
+                    rawDelta: Math.round(loop.rawDelta),
+                    delta: Math.round(loop.delta),
+                    inFocus: loop.inFocus,
+                    simSecondsPerSecond:
+                        Math.round(((loop.actualFps * loop.delta) / 1000) * 100) / 100,
+                };
+            },
+
+            /**
+             * Who owns the arrow keys right now (fleet/job-608).
+             *
+             * A walk probe pressing into a cutscene looks exactly like a walk
+             * probe pressing into a wall — both stand still — and the pond's
+             * unlock scene plays on ARRIVAL at the Landing, which is where
+             * those probes start walking. So they wait on this instead of
+             * guessing, the way the pit spec (#606) had to for Act 1's.
+             * Null outside a scene that has a walker.
+             */
+            walkerInput: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: { inputLocked?: boolean };
+                    cutsceneActive?: boolean;
+                    dialogBusy?: boolean;
+                    departing?: boolean;
+                };
+                if (!scene?.player) return null;
+                return {
+                    inputLocked: !!scene.player.inputLocked,
+                    cutsceneActive: !!scene.cutsceneActive,
+                    dialogBusy: !!scene.dialogBusy,
+                    departing: !!scene.departing,
+                    uiOpen: this.dialogs.hasOpenDialogs(),
+                };
+            },
+
             /** Main-camera zoom of the active scene — pinch/wheel zoom asserts. */
             cameraZoom: () =>
                 this.scenes.getCurrentScene()?.cameras.main.zoom ?? null,
