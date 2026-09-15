@@ -1819,6 +1819,8 @@
             "location": {
                 "hub": "Plaza",
                 "plot": "Camino del Oeste",
+                "north": "Recinto del Gremio",
+                "south": "El Embarcadero",
                 "floor": "B{{floor}}F"
             },
             "in-scene": "🎬 en una escena",

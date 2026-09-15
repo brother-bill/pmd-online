@@ -11,6 +11,7 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
 import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
+import { locationKeyFor } from '../../../config/scene-registry';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
@@ -341,10 +342,16 @@ export class PartySidebarComponent {
         return String(this.trans.instant(key, params));
     }
 
-    /** Where a teammate is: the Square, the West Road, or a dungeon floor. */
+    /**
+     * Where a teammate is: the Square, the West Road, a district, or a dungeon
+     * floor. Every named place comes from the scene registry (doc 32 §6) —
+     * this used to be a switch that a new map had to be added to by hand, and
+     * a missing branch showed a teammate standing in the square as "B0F".
+     * The floor is the one label with a parameter, so it stays the fallback.
+     */
     protected locationLabel(peer: PeerPresence): string {
-        if (peer.location === 'hub') return this.t('story.party.location.hub');
-        if (peer.location === 'plot') return this.t('story.party.location.plot');
+        const key = locationKeyFor(peer.location);
+        if (key) return this.t(key);
         return this.t('story.party.location.floor', { floor: peer.floor });
     }
 

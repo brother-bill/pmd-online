@@ -11,7 +11,7 @@
  * `hub-ambient-props.spec.ts`: a ground prop may not stand inside a collider
  * (a flower growing through a roof), a water prop must, and none of them may
  * sit close enough to a station to cover its NPC or its label. Re-run
- * `pnpm emit:hub-obstacles` when the map is re-cut and that spec re-judges
+ * `pnpm run emit:map-obstacles hub` when the map is re-cut and that spec re-judges
  * every one of them.
  *
  * `sheet` is the `objects/manifest.json` key; its rate lives in

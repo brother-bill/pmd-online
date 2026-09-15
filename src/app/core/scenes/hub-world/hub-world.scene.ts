@@ -79,7 +79,21 @@ import {
     playAnimatedProp,
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { AMBIENT_DEPTH, HUB_AMBIENT_PROPS } from './hub-ambient-props';
-import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
+// The plumbing every outdoor map carries (doc 32 §6 H1). The hub is rebased
+// onto `DistrictScene` itself in H4, after the stations move; until then it
+// shares these helpers so the shapes exist once rather than three times.
+import {
+    anchorPointsFrom,
+    collidersFrom,
+    exitRectsFrom,
+    nearestWithin,
+} from '../district/district-map';
+import {
+    addWorldText,
+    buildColliders,
+    followWithFixedZoom,
+    keepLabelOnMap,
+} from '../district/district-plumbing';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { ChatService } from '../../services/chat/chat.service';
@@ -455,6 +469,8 @@ export class HubWorldScene extends BaseScene {
     /** Map pixel size — station labels clamp inside it so edge stations stay readable. */
     private mapWidthPx = 0;
     private mapHeightPx = 0;
+    /** The map's authoring grid, read on create (doc 32 §2 — never a literal). */
+    private tileSizePx = 16;
 
     // ─── The west road (doc 22 §2, T2a) ───
     /** Return spawn when arriving from the plot; 'spawn-west' point overrides. */
@@ -552,6 +568,7 @@ export class HubWorldScene extends BaseScene {
         const map = this.make.tilemap({ key: 'map' });
         this.mapWidthPx = map.widthInPixels;
         this.mapHeightPx = map.heightInPixels;
+        this.tileSizePx = map.tileWidth;
         const tileset = map.addTilesetImage('pokemon-square-base', 'tiles');
         if (!tileset) {
             console.error('Tileset not found');
@@ -1579,7 +1596,11 @@ export class HubWorldScene extends BaseScene {
                   ) as string[]);
         if (keys.length === 0) return;
 
-        const TILE = 16;
+        // The map's own grid, not a literal: doc 32 §2 puts a 24px district
+        // next to this 16px square, and "one tile ahead" has to mean the same
+        // thing on both. `tileSizePx` is read off whichever map this scene
+        // drew (see onCreate).
+        const TILE = this.tileSizePx;
         const v = this.hubDirToVec(dir);
         for (const key of keys) {
             switch (move.animationType) {
@@ -1857,18 +1878,15 @@ export class HubWorldScene extends BaseScene {
      * the layer keep the defaults, so annotation can land map-side later.
      */
     private applyStationAnchors(map: Phaser.Tilemaps.Tilemap): void {
-        const layer = map.getObjectLayer('Stations');
-        if (!layer) return;
-        for (const obj of layer.objects) {
-            if (typeof obj.x !== 'number' || typeof obj.y !== 'number') continue;
+        for (const [name, point] of anchorPointsFrom(map.getObjectLayer('Stations'))) {
             // Story-set anchors ride the same layer ('hill' = A1-6's evening rise)
-            if (obj.name === 'hill') {
-                this.hillPoint = { x: Math.round(obj.x), y: Math.round(obj.y) };
+            if (name === 'hill') {
+                this.hillPoint = point;
                 continue;
             }
             // Return spawn from the west-road plot (doc 22 §2)
-            if (obj.name === 'spawn-west') {
-                this.westSpawn = { x: Math.round(obj.x), y: Math.round(obj.y) };
+            if (name === 'spawn-west') {
+                this.westSpawn = point;
                 continue;
             }
             // Remembered by name as well as applied: the day's visitor is
@@ -1876,11 +1894,11 @@ export class HubWorldScene extends BaseScene {
             // the daily cycle resolves), so by the time it exists the map is
             // long out of scope. Without this its Tiled point would be the
             // one anchor in the square that silently did nothing.
-            this.stationAnchors.set(obj.name, { x: Math.round(obj.x), y: Math.round(obj.y) });
-            const station = this.stations.find(s => s.key === obj.name);
+            this.stationAnchors.set(name, point);
+            const station = this.stations.find(s => s.key === name);
             if (station) {
-                station.x = Math.round(obj.x);
-                station.y = Math.round(obj.y);
+                station.x = point.x;
+                station.y = point.y;
             }
         }
     }
@@ -1892,18 +1910,8 @@ export class HubWorldScene extends BaseScene {
      * annotation can land map-side later without a code change.
      */
     private applyExitAnchors(map: Phaser.Tilemaps.Tilemap): void {
-        const layer = map.getObjectLayer('Exits');
-        if (!layer) return;
-        for (const obj of layer.objects) {
-            if (obj.name === 'plot' && typeof obj.x === 'number' && typeof obj.y === 'number') {
-                this.plotExitRect = {
-                    x: obj.x,
-                    y: obj.y,
-                    w: obj.width ?? 12,
-                    h: obj.height ?? 60,
-                };
-            }
-        }
+        const plot = exitRectsFrom(map.getObjectLayer('Exits')).get('plot');
+        if (plot) this.plotExitRect = plot;
     }
 
     /**
@@ -2019,15 +2027,12 @@ export class HubWorldScene extends BaseScene {
     }
 
     /**
-     * Hub canvas text (2026-07-23). Two rules make it look right:
-     * 1. Pokemon-MD shapes cleanly ONLY at its native 16px grid — smaller
-     *    fontSizes break its advances ("Kec leon"). So every label
-     *    rasterises at 16px and SCALES down to the wanted world size.
-     * 2. The raster must land on integer device pixels: resolution =
-     *    HUB_ZOOM × (size/16) × dpr. (The old 5× default was NEAREST-
-     *    minified 4/5 at the zoom-4 camera and chewed the glyphs.)
-     * Pick sizes where HUB_ZOOM × size/16 is an integer: 4, 8, 12, 16.
-     * The gray pill backgrounds became a PMD-style dark outline.
+     * Hub canvas text (2026-07-23) at this scene's fixed zoom. Both rules
+     * that make it look right — rasterise at the font's native 16px and scale
+     * down, and land the raster on integer device pixels — live in
+     * `addWorldText`, because the plot carried a literal twin of them
+     * (doc 32 §6 H1). Pick sizes where HUB_ZOOM × size/16 is an integer:
+     * 4, 8, 12, 16.
      */
     private addHubText(
         x: number,
@@ -2036,17 +2041,7 @@ export class HubWorldScene extends BaseScene {
         sizeWorldPx: number,
         overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
     ): Phaser.GameObjects.Text {
-        const scale = sizeWorldPx / 16;
-        return addCrispText(this, x, y, text, {
-            fontSize: '16px',
-            resolution: Math.max(
-                1,
-                Math.round(HubWorldScene.HUB_ZOOM * scale * (window.devicePixelRatio || 1)),
-            ),
-            stroke: '#1d1f3e',
-            strokeThickness: 3,
-            ...overrides,
-        }).setScale(scale);
+        return addWorldText(this, HubWorldScene.HUB_ZOOM, x, y, text, sizeWorldPx, overrides);
     }
 
     /** Resolved on create: false while the dojo is still a forgotten place. */
@@ -2408,30 +2403,14 @@ export class HubWorldScene extends BaseScene {
      * (the gate sits at x=881 of 944) don't run off the camera bounds.
      */
     private keepLabelOnMap(label: Phaser.GameObjects.Text, margin = 4): void {
-        if (!this.mapWidthPx) return;
-        const halfW = label.displayWidth / 2;
-        label.x = Phaser.Math.Clamp(label.x, halfW + margin, this.mapWidthPx - halfW - margin);
-        // Origin (0.5, 1): y is the label's bottom edge
-        label.y = Phaser.Math.Clamp(
-            label.y,
-            label.displayHeight + margin,
-            this.mapHeightPx - margin,
-        );
+        keepLabelOnMap(label, this.mapWidthPx, this.mapHeightPx, margin);
     }
 
     private updateStationPrompt(): void {
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt) return;
 
-        let nearest: HubStation | null = null;
-        let nearestDist = STATION_RADIUS;
-        for (const station of this.stations) {
-            const dist = Phaser.Math.Distance.Between(sprite.x, sprite.y, station.x, station.y);
-            if (dist < nearestDist) {
-                nearest = station;
-                nearestDist = dist;
-            }
-        }
+        const nearest = nearestWithin(sprite.x, sprite.y, STATION_RADIUS, this.stations);
         this.nearestStation = nearest;
 
         if (nearest) {
@@ -3055,78 +3034,22 @@ export class HubWorldScene extends BaseScene {
         }
     }
 
+    /**
+     * Object-layer colliders, through the shared builder (doc 32 §6 H1): the
+     * ellipse→circle rule and the dev-mode green outlines used to exist here
+     * AND in the plot scene, verbatim.
+     */
     private createColliders(map: Phaser.Tilemaps.Tilemap) {
-        const obstaclesLayer = map.getObjectLayer('obstacles');
-
-        if (obstaclesLayer && obstaclesLayer.objects) {
-            this.obstacles = this.physics.add.staticGroup();
-
-            const debugGraphics = isDevMode() ? this.add.graphics().setAlpha(0.75) : null;
-
-            obstaclesLayer.objects.forEach((object: Phaser.Types.Tilemaps.TiledObject) => {
-                let collider: Phaser.GameObjects.Arc | Phaser.GameObjects.Rectangle;
-
-                if (object.ellipse) {
-                    const radius = object.width ? object.width / 2 : 32;
-
-                    collider = this.add.circle(
-                        object.x! + radius,
-                        object.y! + radius,
-                        radius,
-                        0xff0000,
-                        isDevMode() ? 0 : 0,
-                    );
-
-                    this.physics.add.existing(collider, true);
-
-                    const body = collider.body as Phaser.Physics.Arcade.StaticBody;
-                    body.setCircle(radius);
-                } else {
-                    collider = this.add.rectangle(
-                        object.x! + (object.width ?? 0) / 2,
-                        object.y! + (object.height ?? 0) / 2,
-                        object.width!,
-                        object.height!,
-                        0xff0000,
-                        isDevMode() ? 0 : 0,
-                    );
-
-                    this.physics.add.existing(collider, true);
-                }
-
-                this.obstacles.add(collider);
-
-                if (debugGraphics) {
-                    debugGraphics.lineStyle(2, 0x00ff00, 1); // Green outline
-                    if (collider instanceof Phaser.GameObjects.Arc) {
-                        const ellipse = new Phaser.Geom.Ellipse(
-                            collider.x,
-                            collider.y,
-                            collider.radius * 2,
-                            collider.radius * 2,
-                        );
-                        debugGraphics.strokeEllipseShape(ellipse);
-                    } else if (collider instanceof Phaser.GameObjects.Rectangle) {
-                        const geomRect = new Phaser.Geom.Rectangle(
-                            collider.x - collider.width / 2,
-                            collider.y - collider.height / 2,
-                            collider.width,
-                            collider.height,
-                        );
-                        debugGraphics.strokeRectShape(geomRect);
-                    }
-                }
-            });
-
-            // Add collision between player and obstacles
-            if (this.player?.sprite) {
-                this.playerCollider = this.physics.add.collider(
-                    this.player.sprite,
-                    this.obstacles,
-                );
-            }
-        } else {
+        const layer = map.getObjectLayer('obstacles');
+        if (!layer?.objects?.length) {
             console.warn('No obstacles layer found or it contains no objects.');
+        }
+        // The group is built either way: `refreshLeaderSprite` re-attaches the
+        // player collider to it after a leader swap, and an absent group there
+        // would throw rather than degrade to "nothing to collide with".
+        this.obstacles = buildColliders(this, collidersFrom(layer), { debug: isDevMode() });
+        if (this.player?.sprite) {
+            this.playerCollider = this.physics.add.collider(this.player.sprite, this.obstacles);
         }
     }
 
@@ -3163,26 +3086,13 @@ export class HubWorldScene extends BaseScene {
 
     private setupCamera() {
         this.camera = this.cameras.main;
-        this.camera.setBounds(0, 0, this.background.width, this.background.height);
-
-        // The lerp follow needs the sprite to move smoothly PER RENDER FRAME:
-        // with the default fixed 60Hz physics step, any refresh rate ≠ 60fps
-        // packs 0/1/2 steps into a rendered frame (uneven walk deltas) while
-        // the lerped camera glides through the average — the followed sprite
-        // visibly oscillates a few px back/forth whenever the camera moves.
-        // Variable step makes walk deltas uniform at any refresh rate; hub
-        // physics is just walking + static colliders, nothing needs the
-        // determinism of a fixed step.
-        this.physics.world.fixedStep = false;
-
-        if (this.player?.sprite) {
-            this.camera.startFollow(this.player.sprite, true, 0.1, 0.1);
-            // Tight PMD-style framing on the leader. Integer zoom: every
-            // texel maps to exactly 4 screen px, so sprites stay uniform
-            // and roundPixels never steps unevenly (fractional zooms did).
-            this.camera.setZoom(HubWorldScene.HUB_ZOOM);
-            this.camera.roundPixels = true;
-        }
+        // Bounds, integer zoom, lerp follow, roundPixels and the variable
+        // physics step the lerp needs — all shared with every district
+        // (see followWithFixedZoom for why the step is variable).
+        followWithFixedZoom(this, this.player?.sprite, HubWorldScene.HUB_ZOOM, {
+            width: this.background.width,
+            height: this.background.height,
+        });
     }
 
     private setupDevControls() {
