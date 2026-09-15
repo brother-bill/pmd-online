@@ -36,7 +36,7 @@ import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { runDisplayName } from '../../../shared/config/run-display-name';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
-import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
+import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
@@ -67,7 +67,11 @@ import {
  * moved the training-and-guild-business half up here, onto a painting that
  * already has the places to put them — a plaza for the dojo, a fenced lawn
  * for the yard, a market stall for the mega stones, and a guild tree-hut
- * whose door is the register.
+ * whose door opens the team's own book.
+ *
+ * (That door held Chansey's register until the owner's 2026-09-15 playtest
+ * sent it back to the square — parties are made and dispatched at the
+ * dungeon gate. The door itself stayed: see `guildhall` below.)
  *
  * Everything that makes an outdoor map work — the painting, the colliders,
  * the camera, the walker, the `[E]` prompt, the exits, presence and ghosts,
@@ -293,8 +297,13 @@ export class GuildGroundsScene extends DistrictScene {
 
     protected override async openStation(key: string): Promise<void> {
         switch (key as NorthStationKey) {
-            case 'team':
-                this.openSimpleDialog(TeamManagementDialogComponent);
+            // The tree-hut door. Chansey's register went back to the square
+            // (owner playtest 2026-09-15) and the door stayed: the guild
+            // keeps the team's book, so this opens the Team Log — the
+            // Charter page of what the town has and has not remembered, and
+            // the transcript of what it has been saying (doc 19, doc 20 §5).
+            case 'guildhall':
+                this.openSimpleDialog(TeamLogDialogComponent);
                 return;
             case 'megashop':
                 this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'megas' });

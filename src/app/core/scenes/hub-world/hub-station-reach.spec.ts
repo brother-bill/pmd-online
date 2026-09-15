@@ -41,6 +41,9 @@ function pointOf(x: number, y: number): { x: number; y: number } {
     return { x, y };
 }
 
+/** The pair served across one painted stall — see their own describe below. */
+const BROTHERS: ReadonlySet<string> = new Set(['shop', 'tmshop']);
+
 describe('hub stations are reachable on foot (doc 08)', () => {
     it('the square ships no Stations layer, so the table IS the source', () => {
         // The premise of `stationsOnMap: false`, asserted rather than assumed:
@@ -51,20 +54,22 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         expect(HUB_DESCRIPTOR.stationsOnMap).toBe(false);
     });
 
-    it('holds the eleven stations doc 32 §3 left in the square', () => {
+    it('holds the twelve stations doc 32 §3 leaves in the square', () => {
         // Eight went north with H2 (dojo, yard and its three tables, rps,
         // team, quiz, megashop), three went south with H3 (pond, post,
         // spring) and `wareshop` went WEST with H4, onto the plot map beside
-        // the homes. What is left is the daily loop plus the charter guild,
-        // the two daily hooks and the west road's signpost.
+        // the homes. The owner's 2026-09-15 playtest sent `team` back — the
+        // register belongs where parties are made and dispatched — so what is
+        // here is the daily loop, the register, the charter guild, the two
+        // daily hooks and the west road's signpost.
         expect(SQUARE_STATIONS.map(station => station.key).sort()).toEqual(
             [
                 'bank', 'board', 'coin', 'gate', 'guild', 'party',
-                'plot', 'shop', 'storage', 'tmshop',
+                'plot', 'shop', 'storage', 'team', 'tmshop',
             ].sort(),
         );
-        expect(SQUARE_STATIONS).toHaveLength(11 - 1); // the visitor is the 11th
-        expect(ALL_STATIONS).toHaveLength(11);
+        expect(SQUARE_STATIONS).toHaveLength(12 - 1); // the visitor is the 12th
+        expect(ALL_STATIONS).toHaveLength(12);
     });
 
     it.each(ALL_STATIONS.map(station => [station.key, station] as const))(
@@ -114,10 +119,16 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // Doc 32 §3's closing line: "none closer than 64px". At the 56px
         // walk-up radius that is what stops two prompts fighting — which is
         // the bug §1 measured (four Kecleon radii 17px apart).
+        //
+        // ONE declared exception, and the test below is what earns it: the
+        // two Kecleon brothers are served across the same painted stall, so
+        // the rule they are held to is not distance but that the alcove in
+        // front of the counter splits cleanly between them.
         for (let i = 0; i < ALL_STATIONS.length; i++) {
             for (let j = i + 1; j < ALL_STATIONS.length; j++) {
                 const a = ALL_STATIONS[i];
                 const b = ALL_STATIONS[j];
+                if (BROTHERS.has(a.key) && BROTHERS.has(b.key)) continue;
                 const distance = Math.hypot(a.x - b.x, a.y - b.y);
                 expect(
                     distance,
@@ -127,22 +138,81 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         }
     });
 
-    it('spreads the two Kecleons far enough that their radii never overlap', () => {
-        // H4's own bar, stricter than the 64px rule above: the brothers were
-        // 17px apart behind one 41px-wide carpet, and the doc asks for the
-        // prompt radius to stop overlapping at all. Two 56px circles only
-        // stop overlapping at 112px, which is why the TM counter took the
-        // square's other painted stall rather than a spot on the same one.
+    describe('the two Kecleons share one stall (owner playtest 2026-09-15)', () => {
+        // "The TM Kecleon store should also be next to the Kecleon shop in its
+        // old position." H4 had read doc 32 §1 as "no two keepers on this
+        // carpet" and sent the TM counter 473px away to the square's other
+        // painted stall; the owner's correction is that the bug was FOUR
+        // brothers on it, not two.
+        //
+        // So the bar changes rather than relaxes. The 64px rule cannot apply
+        // to a pair standing behind one 41px counter, and what has to hold
+        // instead is that the street in front of that counter splits between
+        // them — which is geometry, and asserted here against the shipped
+        // collider layer, not against the radius arithmetic that let four
+        // stacked prompts pass in the first place.
         const shop = SQUARE_STATIONS.find(station => station.key === 'shop')!;
         const tms = SQUARE_STATIONS.find(station => station.key === 'tmshop')!;
-        expect(Math.hypot(shop.x - tms.x, shop.y - tms.y)).toBeGreaterThan(
-            2 * STATION_RADIUS,
-        );
-        // …and neither carries a label offset any more: the offsets only ever
-        // existed to un-stack the row's four labels (doc 32 §1).
-        for (const station of SQUARE_STATIONS) {
-            expect(station, `${station.key} label offset`).not.toHaveProperty('labelOffsetY');
-        }
+
+        it('stands them 20–24px apart on the carpet, both served across it', () => {
+            expect(shop.y, 'same counter, same row').toBe(tms.y);
+            const gap = Math.abs(tms.x - shop.x);
+            expect(gap, 'brothers 20–24px apart').toBeGreaterThanOrEqual(20);
+            expect(gap, 'brothers 20–24px apart').toBeLessThanOrEqual(24);
+            // The painted carpet is world x 279–320 (doc 32 §3), and the two
+            // props on it — a sack at its west end, a barrel at its east —
+            // leave x 280–305 clear. Both keepers stand in that strip.
+            for (const station of [shop, tms]) {
+                expect(station.x, `${station.key} is on the carpet`).toBeGreaterThanOrEqual(280);
+                expect(station.x, `${station.key} is on the carpet`).toBeLessThanOrEqual(305);
+            }
+        });
+
+        it('gives each brother his own label, clear of the other', () => {
+            expect(shop.labelKey).not.toBe(tms.labelKey);
+            // Two 12px labels centred 24px apart print through each other, so
+            // exactly one of the pair is lifted, by more than a line.
+            const offsets = [shop.labelOffsetY ?? 0, tms.labelOffsetY ?? 0];
+            expect(Math.abs(offsets[0] - offsets[1]), 'label rows').toBeGreaterThanOrEqual(12);
+            // …and nothing else in the square carries one: the offsets only
+            // ever existed for keepers sharing a counter (doc 32 §1).
+            for (const station of SQUARE_STATIONS) {
+                if (BROTHERS.has(station.key)) continue;
+                expect(station, `${station.key} label offset`).not.toHaveProperty('labelOffsetY');
+            }
+        });
+
+        it('splits the alcove in front of the counter between them', () => {
+            // The street in front of the stall is a pocket 26px wide: a 16px
+            // body can stand at sprite x 281…305 and no further either way.
+            // Those two walls are what a player actually ends a walk against,
+            // which is why they are the assertion — `e2e/tests/kecleon-
+            // brothers.spec.ts` walks into each one and reads the prompt.
+            const y = 267;
+            expect(REACH.standable({ x: 281, y }), 'west wall').toBe(true);
+            expect(REACH.standable({ x: 279, y }), 'west of the west wall').toBe(false);
+            expect(REACH.standable({ x: 305, y }), 'east wall').toBe(true);
+            expect(REACH.standable({ x: 307, y }), 'east of the east wall').toBe(false);
+
+            const nearest = (x: number): string => {
+                const toShop = Math.hypot(x - shop.x, y - shop.y);
+                const toTms = Math.hypot(x - tms.x, y - tms.y);
+                // Both have to be offered at all before "nearest" means
+                // anything — a brother outside the radius is not a tie broken,
+                // he is a station with no prompt.
+                expect(Math.min(toShop, toTms), `x=${x}`).toBeLessThan(STATION_RADIUS);
+                return toShop <= toTms ? 'shop' : 'tmshop';
+            };
+            expect(nearest(281), 'against the west wall').toBe('shop');
+            expect(nearest(305), 'against the east wall').toBe('tmshop');
+            // The midpoint of the pair sits inside the alcove rather than off
+            // one end of it, or one brother owns the whole frontage and the
+            // other is unreachable in practice (which is what sending the TM
+            // counter 24px east of centre would have done).
+            const split = (shop.x + tms.x) / 2;
+            expect(split).toBeGreaterThan(281 + 8);
+            expect(split).toBeLessThan(305 - 8);
+        });
     });
 
     it('every road out starts and lands on ground a player can stand on', () => {

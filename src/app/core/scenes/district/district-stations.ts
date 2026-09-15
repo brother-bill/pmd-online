@@ -61,6 +61,19 @@ export interface DistrictStationDef<Key extends string = string> {
     labelColor?: string;
     /** Second, smaller line under the label (the gate's "Start your adventure!"). */
     sublabelKey?: string;
+    /**
+     * Lift this station's label clear of its neighbour's, in world px.
+     *
+     * Only ever needed by two counters served across the SAME stall, which is
+     * one pair in town: doc 32 §3's owner correction (playtest 2026-09-15) put
+     * the TM Kecleon back beside his brother on the square's north-west
+     * carpet, 24px apart, and two 12px labels centred 24px apart overlap for
+     * the whole length of both words. Anything further apart than a stall does
+     * not need this — the 64px rule the reach specs enforce already keeps
+     * labels from touching, which is why H4 could delete the four-brother
+     * offsets outright.
+     */
+    labelOffsetY?: number;
     /** Draw a table prop here (the Play Yard's three games, doc 26 §2). */
     table?: boolean;
     /**

@@ -32,6 +32,7 @@ import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import type {
     ExpeditionBoardData,
@@ -509,6 +510,12 @@ export class HubWorldScene extends DistrictScene {
                 return;
             case 'party':
                 this.openSimpleDialog(PartyDialogComponent);
+                return;
+            // The Team Register, back from the Guild Grounds with Chansey
+            // (owner playtest 2026-09-15) — the same dialog the tree-hut door
+            // opened there, because doc 32 §3's corrections are MOVES too.
+            case 'team':
+                this.openSimpleDialog(TeamManagementDialogComponent);
                 return;
             case 'guild':
                 await this.openGuildStation();

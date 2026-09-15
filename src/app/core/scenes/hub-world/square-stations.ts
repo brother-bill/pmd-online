@@ -27,13 +27,18 @@ import type { ColumnEvent } from '../../../shared/config/column-vfx.config';
 /**
  * The square's station keys.
  *
- * Eleven, and none of them renamed: the eight that went north
+ * Twelve, and none of them renamed: the ones that went north
  * (`district/guild-grounds-stations.ts`) and the three that went south
  * (`district/landing-stations.ts`) kept their keys, their dialogs, their
  * gates and their chatter cast, because doc 32 §3 is a MOVE. `wareshop` is
- * the twelfth and the one this ticket relocated — it is on the plot now
+ * the thirteenth and the one H4 relocated — it is on the plot now
  * (`plot.scene.ts`, the `wares` anchor beside the homes), which is why it is
  * not in this union.
+ *
+ * `team` is back (owner playtest 2026-09-15, doc 32 §3): H2 sent Chansey's
+ * register to the guild tree-hut door and the owner sent it home, because
+ * parties are made and dispatched at the dungeon gate and that is where the
+ * desk that signs them off belongs.
  */
 export type SquareStationKey =
     | 'gate'
@@ -42,6 +47,7 @@ export type SquareStationKey =
     | 'storage'
     | 'board'
     | 'party'
+    | 'team'
     | 'bank'
     | 'guild'
     | 'plot'
@@ -60,13 +66,14 @@ export type SquareStationKey =
 export const VISITOR_POINT: MapPoint = { x: 505, y: 268 };
 
 /**
- * The eleven counters left in the square.
+ * The twelve counters in the square.
  *
  * Every coordinate was read off the live painting (`?debug` click logger,
  * then the art itself at 8× with a 10 px grid) and then held to the shipped
  * `obstacles` layer by `hub-station-reach.spec.ts`: walkable from the spawn,
  * approachable from every side unless it is a counter you are served across,
- * and — doc 32 §3's closing line — none closer than 64 px to another.
+ * and — doc 32 §3's closing line — none closer than 64 px to another, the two
+ * Kecleon brothers excepted (they share one stall; see `shop`/`tmshop`).
  *
  * `anchor` names a point on a "Stations" object layer the square does not
  * have (`stationsOnMap: false` below, verified by the same spec), so these
@@ -87,31 +94,46 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
     },
     // The loop's start.
     { key: 'board', anchor: 'board', x: 430, y: 400, labelKey: 'story.square.station.board' },
-    // The loop's middle. ONE Kecleon behind the north-west stall now: the
-    // painted carpet he stands on is 41 px wide (world x 279–320), so four
-    // brothers were never going to fit on it 64 px apart — which is what
-    // doc 32 §1 was actually measuring. Centred on the carpet.
+    // The loop's middle, and TWO brothers behind the north-west stall again
+    // (owner playtest 2026-09-15): "The TM Kecleon store should also be next
+    // to the Kecleon shop in its old position."
+    //
+    // H4 had sent the TM counter to the square's other painted stall, in the
+    // south-east quadrant, because the carpet here is only 41 px wide (world
+    // x 279–320) and doc 32 §3 asked for 64 px between stations. The owner's
+    // correction is that the bug §1 measured was FOUR keepers on that carpet,
+    // not two — so the pair comes back, as far apart as the art allows:
+    //
+    // - The painting puts a sack on the carpet's west end (world x 265–280)
+    //   and a barrel on its east (305–314). The clear strip between them is
+    //   x 280–305, and these two stand at its ends, 24 px apart.
+    // - The street in front of the counter is an alcove the same width: a
+    //   16 px body can stand at x 281…305, centre 293. The brothers' midpoint
+    //   is 292, so nearest-wins splits the frontage almost in half — walk to
+    //   the west wall and it is `shop`, to the east wall and it is `tmshop`,
+    //   by ~8 px of margin either way. `hub-station-reach.spec.ts` measures
+    //   that split and `e2e/tests/kecleon-brothers.spec.ts` walks it.
+    // - Their labels are the one pair in town that needs an offset (see
+    //   `DistrictStationDef.labelOffsetY`): 24 px apart, two 12 px labels
+    //   would print through each other.
     {
         key: 'shop',
         anchor: 'shop',
-        x: 299,
+        x: 280,
         y: 237,
         labelKey: 'story.square.station.shop',
         npcId: '0352',
         npcName: 'Kecleon',
         cast: 'shop',
     },
-    // …and his purple brother takes the square's OTHER painted market stall,
-    // the one in the south-east quadrant, which is the same red-carpet art
-    // and had nobody behind it. That is how "spread 64 px apart" is met
-    // without standing a shopkeeper on the grass: 473 px apart, so the two
-    // walk-up radii do not merely stop overlapping, they stop touching.
+    // …and his purple brother, back on the spot he kept until H4 (x 303).
     {
         key: 'tmshop',
         anchor: 'tmshop',
-        x: 653,
-        y: 470,
+        x: 304,
+        y: 237,
         labelKey: 'story.square.station.tmshop',
+        labelOffsetY: -18,
         npcId: '0352',
         npcName: 'Kecleon',
         npcVariant: '0001',
@@ -148,6 +170,25 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         npcId: '0446',
         npcName: 'Munchlax',
         cast: 'party',
+    },
+    // Chansey's Team Register, back on the east road (owner playtest
+    // 2026-09-15): "It makes sense to move the Team Register chansey back to
+    // their original spot near the dungeon entrance since that's where
+    // parties are usually made/dispatched." H2 had moved the desk to the
+    // guild tree-hut door on the Guild Grounds; this is the pre-H2 spot,
+    // behind the open-air counter the painting draws in front of the east
+    // house, 108 px up the road from the gate. The Munchlax party post stays
+    // where H4 put it — the two are 385 px apart and neither moved for the
+    // other.
+    {
+        key: 'team',
+        anchor: 'team',
+        x: 773,
+        y: 260,
+        labelKey: 'story.square.station.team',
+        npcId: '0113',
+        npcName: 'Chansey',
+        cast: 'team',
     },
     // Lampkeepers' Guild (doc 15 A1-4) — the early story beat a new player
     // has to stumble into, so it stays on the busiest map, by the crossroads.

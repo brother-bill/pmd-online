@@ -16,9 +16,11 @@
  *
  * A bed marks a COUNTER, not a keeper — which is what decides where one goes
  * when a station moves districts (doc 32 §3): the beds that flanked the
- * north-west stall stayed when three of its four Kecleons left, and the two
+ * north-west stall stayed when two of its four Kecleons left, and the ones
  * that flanked stations now standing on other maps followed the counters
- * rather than the Pokémon.
+ * rather than the Pokémon. The owner's 2026-09-15 corrections brought two
+ * counters home (the TM Kecleon to the north-west stall, Chansey's register
+ * to the east road) and the same rule brought their beds with them.
  *
  * `sheet` is the `objects/manifest.json` key; its rate lives in
  * ANIMATED_OBJECTS and its frame count in the manifest.
@@ -56,12 +58,21 @@ export const AMBIENT_DEPTH = 25;
  * are out of step with each other without a random draw anywhere.
  */
 export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
-    // The north-west market stall. Three brothers left it in doc 32 §3 (the
-    // mega stones north with H2, the wares west with H4) and Kecleon himself
-    // still keeps this counter, so its beds stay where they were.
+    // The north-west market stall. Two brothers left it in doc 32 §3 (the
+    // mega stones north with H2, the wares west with H4) and two keep it
+    // again since the owner's 2026-09-15 playtest brought the TM counter
+    // back, so these three beds have never moved.
     { sheet: 'Flowers_Town_1.Flip', x: 294, y: 272, over: 'ground' },
     { sheet: 'Flowers_Town_2.Flip', x: 333, y: 267, over: 'ground' },
     { sheet: 'Flowers_Town_3.Flip', x: 240, y: 245, over: 'ground' },
+    // …and a fourth, on the path at the stall's north-west shoulder. This is
+    // the bed H4 sent to the south-east stall WITH the TM counter (it was the
+    // quiz tent's before that, and the quiz tent is on the Guild Grounds).
+    // The counter came home; the bed follows it, because a bed marks a
+    // counter — leaving it behind would have left it decorating a painted
+    // stall with nobody behind it, which is exactly the state H4 re-homed it
+    // out of.
+    { sheet: 'Flowers_Town_5.Flip', x: 245, y: 208, over: 'ground' },
     // The bulletin board and the guild
     { sheet: 'Flowers_Town_4.Flip', x: 460, y: 400, over: 'ground' },
     { sheet: 'Flowers_Town_5.Flip', x: 506, y: 356, over: 'ground' },
@@ -69,14 +80,14 @@ export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
     { sheet: 'Flowers_Town_1.Flip', x: 611, y: 305, over: 'ground' },
     { sheet: 'Flowers_Town_2.Flip', x: 683, y: 289, over: 'ground' },
     { sheet: 'Flowers_Town_4.Flip', x: 354, y: 484, over: 'ground' }, // Kangaskhan storage
-    // The south-east market stall — H4's new home for the TM counter, and so
-    // for these two. The first bed used to flank Chansey's team desk at
-    // (815,260), which went north with doc 32 §3 and left it decorating an
-    // empty stretch of the east road; the second was the quiz tent's, which
-    // went north in the same move. Both follow the counters, which is what
-    // the square's beds have always marked.
-    { sheet: 'Flowers_Town_3.Flip', x: 612, y: 502, over: 'ground' },
-    { sheet: 'Flowers_Town_5.Flip', x: 670, y: 505, over: 'ground' },
+    // Chansey's Team Register, on the green in front of the east house.
+    // This bed flanked her desk until doc 32 §3 sent the register north and
+    // H4 moved the bed to the south-east stall with the TM counter; the
+    // owner's 2026-09-15 playtest sent the register back to the gate end of
+    // the square, so the bed is back beside it too. The south-east stall is
+    // once again a painted counter with nobody behind it — the state it was
+    // in before H4, and no bed marks it.
+    { sheet: 'Flowers_Town_3.Flip', x: 815, y: 260, over: 'ground' },
     // The west river bank, where Manaphy's spring used to stand (doc 32 §3
     // moved it south). Judged and KEPT by H4 rather than re-homed: it is a
     // flower bed on a river bank and it never marked the spring — the bank is
