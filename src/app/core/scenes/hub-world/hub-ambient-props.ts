@@ -134,8 +134,9 @@ export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
     // which is the big tree west of the crossroads — the owner's "some flower
     // placements are appearing over tree textures" (playtest 2026-09-15), and
     // what `canopy` in `square.json` now states in geometry. It follows its
-    // counter to the crossroads' south arm, on the verge east of the board.
-    { sheet: 'Flowers_Town_4.Flip', x: 552, y: 386, over: 'ground' },
+    // counter to the crossroads' south arm, on the paving north-east of the
+    // board and clear of the hedge row that starts 10px further down.
+    { sheet: 'Flowers_Town_4.Flip', x: 554, y: 368, over: 'ground' },
     { sheet: 'Flowers_Town_5.Flip', x: 506, y: 356, over: 'ground' },
     // Meowth's coin toss and Persian's bank
     { sheet: 'Flowers_Town_1.Flip', x: 611, y: 305, over: 'ground' },
