@@ -19,13 +19,21 @@ import {
     SHOP_PRICING,
     WARES_CATEGORIES,
     dailyShopStock,
+    gardenShelf,
     swatchShelf,
     waresCategory,
 } from '../../../config/shop.config';
 import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
-import { ITEM_REGISTRY, describeItem, getItemDef } from '../../../config/item-registry';
+import {
+    ITEM_REGISTRY,
+    WATERING_CAN_ID,
+    describeItem,
+    getItemDef,
+} from '../../../config/item-registry';
+import { unlockedWildRows } from '../../../lib/home/garden';
+import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../lib/dungeon/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../lib/pokemon-data';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -406,6 +414,7 @@ export class KecleonShopDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly data = inject<KecleonShopDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly progress = inject(ProgressService);
+    private readonly records = inject(TownRecordsService);
     private readonly trans = inject(TranslateService);
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
@@ -476,9 +485,17 @@ export class KecleonShopDialogComponent {
      * a roll at all. One list, so a tab is a FILTER rather than a third
      * source, and `act()` has one place to look a row's id up.
      */
+    /**
+     * The garden shelf (doc 31 §2.1, D4): the Watering Can until you own one,
+     * plus the Wild variants the Garden Ledger has earned. Refreshed with the
+     * bag, because owning the can is what takes it off the shelf.
+     */
+    protected readonly garden = signal<ShopStockEntry[]>([]);
+
     protected readonly buyable = computed<ShopStockEntry[]>(() => [
         ...this.pricedStock(),
         ...this.swatches(),
+        ...this.garden(),
     ]);
 
     /** The current tab's rows, in the one shape the cursor list renders. */
@@ -706,6 +723,18 @@ export class KecleonShopDialogComponent {
                     sellPrice: SHOP_PRICING[entry.itemId]?.sellPrice ?? 10,
                     stickyQty: entry.stickyQty,
                 })),
+        );
+        if (this.kind !== 'wares') return;
+        // Owning the can is what takes it off the shelf, so this is read from
+        // the bag AND the storeroom — a can put away in Kangaskhan's box is
+        // still a can you own (doc 31 §2.1's "one-time buy").
+        const stored = await this.save.getStorage();
+        const ownsWateringCan =
+            bag.some(entry => entry.itemId === WATERING_CAN_ID && entry.qty > 0) ||
+            stored.some(entry => entry.itemId === WATERING_CAN_ID && entry.qty > 0);
+        const record = await this.records.garden();
+        this.garden.set(
+            gardenShelf({ ownsWateringCan, wildRows: unlockedWildRows(record) }),
         );
     }
 }

@@ -2,6 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { sanitizeSwatchRef } from '../../config/swatch-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
+import { sanitizeFlowerState } from './garden';
 import { EXTERIOR_ID } from './placement';
 import type { PlacedItem, RoomLayout } from './placement';
 
@@ -133,6 +134,13 @@ function sanitizePlaced(value: unknown, room: { w: number; h: number }): PlacedI
     if (x < 0 || y < 0 || x >= room.w || y >= room.h) return null;
 
     const rot = int(raw['rot'], 0);
+    // Per-instance state (doc 31 §2.1, D4). Clamped, never trusted: an
+    // unparseable genotype, a stage outside the union or a day key that is
+    // not a date are all dropped by `sanitizeFlowerState`, and state on
+    // anything that is not a flower is dropped entirely. A visitor SEES the
+    // owner's stages (doc 31 §2.1's "visitors see stages") because the state
+    // rides the snapshot — they simply cannot write one back (MP-1).
+    const state = sanitizeFlowerState(raw['state'], def.id);
     return {
         instanceId: str(raw['instanceId'], 64) || `${def.id}-0`,
         furnitureId: def.id,
@@ -143,6 +151,7 @@ function sanitizePlaced(value: unknown, room: { w: number; h: number }): PlacedI
         // a bookshelf would let them draw a floor you can walk through.
         rot: (rot >= 0 && rot < def.rotations ? rot : 0) as 0 | 1 | 2 | 3,
         layer: def.layer,
+        ...(state ? { state } : {}),
     };
 }
 

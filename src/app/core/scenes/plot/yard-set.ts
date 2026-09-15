@@ -51,6 +51,15 @@ export interface YardSetOptions {
     animatedProp?: (def: FurnitureDef) => AnimatedPropHandle | null;
     reducedMotion?: boolean;
     shadow?: ShadowArt | null;
+    /**
+     * The garden's day key and the glint art (doc 31 §2.1, D4) — read at
+     * every draw through a callback rather than captured once, because the
+     * day pointer moves under a yard that is already on screen (the roll runs
+     * when the scene comes up, and again when the player sleeps) and a
+     * captured value would leave yesterday's glints lit.
+     */
+    gardenDay?: () => string | undefined;
+    glintArt?: () => { texture: string; frame: string } | null;
 }
 
 export interface YardSet {
@@ -115,6 +124,8 @@ export function buildYardSet(options: YardSetOptions): YardSet {
                     nameOf: options.nameOf,
                     propKey: options.propKey,
                     labelDepth: YARD_LABEL_DEPTH,
+                    gardenDay: options.gardenDay?.(),
+                    glintArt: options.glintArt?.(),
                 }),
             );
         }

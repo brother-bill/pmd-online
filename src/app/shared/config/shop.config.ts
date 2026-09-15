@@ -1,5 +1,5 @@
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
-import { ITEM_REGISTRY } from './item-registry';
+import { ITEM_REGISTRY, WATERING_CAN_ID } from './item-registry';
 import { BALANCE } from './balance.config';
 import { getSwatchDef, unlockedSwatches } from './swatch-registry';
 import { getFurnitureDef } from './furniture-registry';
@@ -76,6 +76,12 @@ export const WARES_CATEGORIES: readonly { key: WaresCategory; label: string }[] 
 export function waresCategory(itemKey: string): WaresCategory | undefined {
     const swatch = getSwatchDef(itemKey);
     if (swatch) return swatch.section === 'wall' ? 'wallpaper' : 'floor';
+    // The Watering Can is the one Wares row that is neither furniture nor a
+    // swatch (doc 31 §2.1, D4): a tool you keep in the bag, sold on the shelf
+    // it belongs to — next to the flowers it is for. Answered here rather
+    // than by giving the item a furniture category, which would also have put
+    // it in the editor's palette and the daily roll.
+    if (itemKey === WATERING_CAN_ID) return 'plants';
     return getFurnitureDef(itemKey)?.category;
 }
 
@@ -219,4 +225,55 @@ export function swatchShelf(cleared: ReadonlySet<string>): ShopStockEntry[] {
             };
         })
         .sort((a, b) => a.itemKey.localeCompare(b.itemKey));
+}
+
+/**
+ * The garden shelf at the Wares counter (doc 31 §2.1, D4) — the Watering Can
+ * and whichever Wild variants the Garden Ledger has earned.
+ *
+ * Not a daily roll, for the two reasons the swatch shelf is not one. The can
+ * is a TOOL the whole feature is gated on ("one-time buy"), and a tool you
+ * might have to wait a week for is a feature you might have to wait a week
+ * for. The Wild rows are a REWARD — what varies between players is what they
+ * have bred, which is the fiction gating the list, not a dice roll they have
+ * to sit out.
+ *
+ * `owned` is what makes "one-time" true: a player holding the can is not
+ * offered a second, and the row simply leaves the shelf. Sorted by id, so two
+ * saves with the same ledger render the same shelf.
+ */
+export function gardenShelf(options: {
+    /** The bag/storage already holds a Watering Can. */
+    ownsWateringCan: boolean;
+    /** Wild furniture ids unlocked (`unlockedWildRows` off the ledger). */
+    wildRows: readonly string[];
+}): ShopStockEntry[] {
+    const entries: ShopStockEntry[] = [];
+    if (!options.ownsWateringCan) {
+        const can = ITEM_REGISTRY[WATERING_CAN_ID];
+        entries.push({
+            itemKey: WATERING_CAN_ID,
+            name: ITEM_CONFIGS[WATERING_CAN_ID]?.name ?? can.name,
+            qty: 1,
+            buyPrice: can.buyPrice,
+            sellPrice: can.sellPrice,
+            unique: true,
+        });
+    }
+    for (const rowId of options.wildRows) {
+        const pricing = SHOP_PRICING[rowId];
+        const def = getFurnitureDef(rowId);
+        if (!pricing || !def) continue;
+        entries.push({
+            itemKey: rowId,
+            name: ITEM_CONFIGS[rowId]?.name ?? def.label,
+            qty: 1,
+            buyPrice: pricing.buyPrice,
+            sellPrice: pricing.sellPrice,
+            // Unlike the can, a Wild bed is something you plant a bed OF —
+            // the shelf keeps stocking it, so it is not one-of-a-kind and
+            // shows its count like any other flower row.
+        });
+    }
+    return entries.sort((a, b) => a.itemKey.localeCompare(b.itemKey));
 }

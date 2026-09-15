@@ -299,7 +299,8 @@
                 "close": "Close",
                 "tab": {
                     "charter": "Charter",
-                    "town": "Town"
+                    "town": "Town",
+                    "garden": "にわ"
                 },
                 "state": {
                     "remembered": "Remembered",
@@ -1409,7 +1410,13 @@
                 "tile_wonder": "ワンダータイル",
                 "statue_guild": "ギルドのぞう",
                 "statue_dungeon": "ダンジョンのぞう",
-                "statue_friend": "ともだちのぞう"
+                "statue_friend": "ともだちのぞう",
+                "weeds": "ざっそう",
+                "flowers_daisy_wild": "やせいのデイジー",
+                "flowers_tulip_wild": "やせいのチューリップ",
+                "flowers_pansy_wild": "やせいのパンジー",
+                "flowers_hibiscus_wild": "やせいのハイビスカス",
+                "flowers_lily_wild": "やせいのユリ"
             },
             "editor": {
                 "title": "Home Editor",
@@ -1606,6 +1613,53 @@
                 },
                 "slept": "You sleep the night through. Morning comes to the west road, and the day is yours again.",
                 "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
+            },
+            "garden": {
+                "species": {
+                    "daisy": "デイジー",
+                    "tulip": "チューリップ",
+                    "pansy": "パンジー",
+                    "hibiscus": "ハイビスカス",
+                    "lily": "ユリ"
+                },
+                "colour": {
+                    "white": "しろ",
+                    "yellow": "きいろ",
+                    "red": "あか",
+                    "orange": "オレンジ",
+                    "gold": "きんいろ",
+                    "purple": "むらさき",
+                    "blue": "あお",
+                    "black": "くろ"
+                },
+                "stage": {
+                    "seed": "たね",
+                    "sprout": "め",
+                    "bud": "つぼみ",
+                    "bloom": "かいか",
+                    "wilted": "しおれかけ"
+                },
+                "ledger": {
+                    "hint": "このつちで そだつ はなの すべて。にわで はじめて ひらいた いろが ここに かきとめられる。めずらしい いろが はじめて さいた ときは、あそびばの チケットが もらえる。",
+                    "found": "そだてた",
+                    "unfound": "まだ",
+                    "hybrid": "レア",
+                    "complete": "コンプリート"
+                },
+                "water": {
+                    "no-can": "てで みずを すくおうとして、やめた。これには じょうろが いる。カクレオンの いとこが たねの たなに おいていた。",
+                    "already": "これは きょう もう みずを のんだ。つちは まだ しめっている。あしたまで そっとしておこう。"
+                },
+                "roll": {
+                    "rain": "よるのうちに あめが とおった。にわの はなは みんな かってに みずを のんだ。",
+                    "grew": "みずを あげた はなが ひとばんで すこし そだった。",
+                    "bloomed": "ひとばんで なにかが ひらいた。にわに あたらしい いろが ある。",
+                    "seeded": "だれも うえていない たねが つちに ある。ふたつの はなが となりあい、あとは あさが やってくれた。",
+                    "wilted": "はなの ふちが はいいろに なった。みっかかん みずが ないと こうなる。あと いちにちで だめになる。",
+                    "died": "はなの あった ところに ざっそうが はえている。かわきすぎたのだ。",
+                    "hybrid": "めずらしい はなが、ここで はじめて さいた。うわさは はやい。あそびばに チケットが まっている。",
+                    "set-complete": "ひとつの はなの いろが すべて、ここで そろった。カクレオンの いとこの たなに やせいしゅが ならぶだろう。"
+                }
             }
         },
         "fishing": {

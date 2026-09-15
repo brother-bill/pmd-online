@@ -12,6 +12,7 @@ import {
     shadowBox,
     type RoomOrigin,
 } from '../../../shared/lib/home/furniture-draw';
+import { flowerLook } from '../../../shared/lib/home/garden';
 import type { PlacedItem } from '../../../shared/lib/home/placement';
 
 /**
@@ -86,6 +87,19 @@ export interface PlacedPropOptions {
     propKey: (def: FurnitureDef) => string;
     /** Depth for the PLACEHOLDER caption above a labelled primitive. */
     labelDepth: number;
+    /**
+     * The garden's current day key (doc 31 §2.1, D4). Absent means "the roll
+     * has not been read yet", which draws every flower at its stage with no
+     * glint — the right picture for a scene that does not yet know what day
+     * the garden thinks it is.
+     */
+    gardenDay?: string;
+    /**
+     * `Aqua_Ring` frame 0, for the watered-bloom glint. Null until the sheet
+     * has loaded (or forever, if the CDN does not have it): nothing is gated
+     * on it, a flower without it is simply a flower.
+     */
+    glintArt?: { texture: string; frame: string } | null;
 }
 
 /**
@@ -132,18 +146,33 @@ export function drawPlacedItem(
     // drawn six times. The phase is the piece's CELL, not a random draw — a
     // room has to redraw the same way after every editor commit, and a
     // visitor has to see the bed the owner sees.
+    // A flower is the same animated strip with three facts laid over it
+    // (doc 31 §2.1, D4): how far along it is (size), what colour its genotype
+    // says it wears (tint), and whether it drank today (the glint). All three
+    // come out of `flowerLook`, which is pure — this file only paints them.
+    const look = flowerLook(item, options.gardenDay);
+
     const animated = def.animated ? options.animatedProp?.(def) : null;
     if (animated) {
+        const scale = look?.scale ?? 1;
         const sprite = scene.add
             .sprite(box.x, box.y, animated.texture, animated.stillFrame)
             .setOrigin(0.5, 1)
-            .setDisplaySize(box.w, box.h)
+            // Scaled about the FEET, because that is where the origin is: a
+            // seed shrinks toward the ground it is in rather than toward the
+            // middle of the cell, which is what makes a bed of mixed stages
+            // read as one bed.
+            .setDisplaySize(box.w * scale, box.h * scale)
             .setDepth(depth);
+        if (look) {
+            sprite.setTint(look.tint).setAlpha(look.alpha);
+        }
         playAnimatedProp(sprite, animated, {
             phase: cellPhase(item.x, item.y),
-            reducedMotion: options.reducedMotion,
+            reducedMotion: options.reducedMotion || look?.still,
         });
         out.push(sprite);
+        if (look?.glint) out.push(...drawGlint(options, box, depth));
         return out;
     }
 
@@ -192,6 +221,47 @@ export function drawPlacedItem(
         );
     }
     return out;
+}
+
+/**
+ * The watered-bloom glint (doc 31 §2.1: "a watered flower carries `Aqua_Ring`
+ * frame 0 as a glint until the day rolls").
+ *
+ * Frame 0 and held there — not the 21-frame animation, which is a combat
+ * effect and would have a yard of watered flowers pulsing like a boss room.
+ * A still frame at low alpha over the piece's feet reads as "damp" and costs
+ * one sprite.
+ *
+ * The art is the `particle/` sheet's, resolved by the scene; with none loaded
+ * this draws a small translucent disc instead, so the STATE is always visible
+ * even where the CDN is not. A player must be able to see which of twelve
+ * flowers they have already watered without keeping a list.
+ */
+function drawGlint(
+    options: PlacedPropOptions,
+    box: { x: number; y: number; w: number; h: number },
+    depth: number,
+): Phaser.GameObjects.GameObject[] {
+    const { scene } = options;
+    const size = Math.min(box.w, CELL_PX);
+    const y = box.y - size * 0.35;
+    const art = options.glintArt;
+    if (art && scene.textures.exists(art.texture)) {
+        return [
+            scene.add
+                .image(box.x, y, art.texture, art.frame)
+                .setOrigin(0.5)
+                .setDisplaySize(size, size)
+                .setAlpha(0.55)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setDepth(depth + 0.001),
+        ];
+    }
+    return [
+        scene.add
+            .ellipse(box.x, y, size * 0.5, size * 0.3, 0x8fd8ff, 0.45)
+            .setDepth(depth + 0.001),
+    ];
 }
 
 /** Centre and size of a piece's footprint, in world px (the primitive box). */

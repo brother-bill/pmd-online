@@ -10,6 +10,9 @@ import { TOWN_FEATURES } from '../../../config/town-features';
 import type { TownFeatureId } from '../../../config/town-features';
 import { HubChatterService } from '../../../../core/services/story/hub-chatter.service';
 import type { OverheardLine } from '../../../../core/services/story/hub-chatter.service';
+import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { bloomKey, emptyGardenRecord } from '../../../lib/home/garden';
+import type { PmdGardenRecord } from '../../../lib/home/garden';
 
 /**
  * The real en.json, so the Charter page also fails when a feature's
@@ -49,7 +52,21 @@ function gatesStub(rememberedIds: TownFeatureId[]) {
     return { snapshot: async () => rows };
 }
 
-async function render(rememberedIds: TownFeatureId[], overheard: OverheardLine[] = []) {
+/**
+ * Stub TownRecordsService: just the Garden Ledger the page reads (doc 31
+ * §2.1, D4). A stub and not the real service because the real one reaches
+ * SaveService → RxDB, and this dialog's subject is what it DRAWS from a
+ * record, not where the record is kept.
+ */
+function recordsStub(garden: PmdGardenRecord = emptyGardenRecord()) {
+    return { garden: async () => garden };
+}
+
+async function render(
+    rememberedIds: TownFeatureId[],
+    overheard: OverheardLine[] = [],
+    garden: PmdGardenRecord = emptyGardenRecord(),
+) {
     await TestBed.configureTestingModule({
         imports: [TeamLogDialogComponent],
         providers: [
@@ -57,6 +74,7 @@ async function render(rememberedIds: TownFeatureId[], overheard: OverheardLine[]
             { provide: TranslationService, useValue: transStub },
             { provide: FeatureGateService, useValue: gatesStub(rememberedIds) },
             { provide: HubChatterService, useValue: { overheard: signal(overheard) } },
+            { provide: TownRecordsService, useValue: recordsStub(garden) },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(TeamLogDialogComponent);
@@ -98,12 +116,15 @@ describe('TeamLogDialogComponent', () => {
         expect(el.textContent).toContain(lookup('story.square.log.state.forgotten'));
     });
 
-    it('has a Charter/Town tablist; the Town tab shows the keyed placeholder', async () => {
+    it('has a Charter/Garden/Town tablist; the Town tab shows the keyed placeholder', async () => {
         const { fixture, el } = await render([]);
         const tabs = el.querySelectorAll('[role="tablist"] [role="tab"]');
-        expect(tabs.length).toBe(2);
+        // Three since D4 added the Garden Ledger (doc 31 §2.1), and Town is
+        // the LAST one — asserting the index rather than the label is what
+        // makes a re-ordered strip fail here instead of in a player's hands.
+        expect(tabs.length).toBe(3);
         expect(el.querySelector('.town-placeholder')).toBeNull();
-        (tabs[1] as HTMLButtonElement).click();
+        (tabs[2] as HTMLButtonElement).click();
         fixture.detectChanges();
         expect(el.querySelector('.town-placeholder')?.textContent).toContain(
             lookup('story.square.log.town.placeholder'),
@@ -117,7 +138,7 @@ describe('TeamLogDialogComponent', () => {
             { speaker: 'tmshop', speakerName: 'Kecleon (TMs)', text: 'It is seventy-five.' },
         ]);
         const tabs = el.querySelectorAll('[role="tablist"] [role="tab"]');
-        (tabs[1] as HTMLButtonElement).click();
+        (tabs[2] as HTMLButtonElement).click();
         fixture.detectChanges();
         // The timed bubbles are gone; the words are still readable here.
         expect(el.querySelector('.town-placeholder')).toBeNull();
@@ -126,6 +147,61 @@ describe('TeamLogDialogComponent', () => {
         expect(log?.querySelectorAll('li').length).toBe(2);
         expect(log?.textContent).toContain('Kecleon (Provisions)');
         expect(log?.textContent).toContain('It is seventy-five.');
+    });
+
+    it('the Garden page lists every species-colour, found and unfound (doc 31 §2.1)', async () => {
+        const record: PmdGardenRecord = {
+            ...emptyGardenRecord(),
+            firstBloom: { [bloomKey('daisy', 'red')]: '2026-09-14' },
+        };
+        const { fixture, el } = await render([], [], record);
+        (el.querySelectorAll('[role="tablist"] [role="tab"]')[1] as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        // Five species headings, and nineteen rows — the whole catalogue,
+        // not just what has been grown. A collection page that hid its gaps
+        // could not tell a player what is left (the fish record's rule).
+        expect(el.querySelectorAll('.garden-species').length).toBe(5);
+        expect(el.querySelectorAll('.garden-row').length).toBe(19);
+
+        const found = [...el.querySelectorAll('.garden-row')].filter(row =>
+            row.textContent?.includes(lookup('story.home.garden.ledger.found')),
+        );
+        expect(found.length).toBe(1);
+        // State is text plus a glyph, never colour alone (WCAG 1.4.1) —
+        // which matters twice over on a page whose rows ARE colours.
+        expect(found[0].textContent).toContain(lookup('story.home.garden.colour.red'));
+        expect(found[0].textContent).toContain('2026-09-14');
+
+        // The four hybrids are marked as rare, and none of them is found.
+        const rare = [...el.querySelectorAll('.garden-hybrid')];
+        expect(rare.length).toBe(4);
+        // Nothing is a full set yet, so no species wears the completion mark.
+        expect(el.querySelector('.garden-complete')).toBeNull();
+    });
+
+    it('marks a species complete only when every one of its colours is grown', async () => {
+        // Hibiscus is the three-colour species and has no hybrid — the short
+        // set, and the one a spec can finish without breeding to `222`.
+        const record: PmdGardenRecord = {
+            ...emptyGardenRecord(),
+            firstBloom: {
+                [bloomKey('hibiscus', 'white')]: '2026-09-12',
+                [bloomKey('hibiscus', 'red')]: '2026-09-13',
+                [bloomKey('hibiscus', 'orange')]: '2026-09-14',
+            },
+        };
+        const { fixture, el } = await render([], [], record);
+        (el.querySelectorAll('[role="tablist"] [role="tab"]')[1] as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        const marks = el.querySelectorAll('.garden-complete');
+        expect(marks.length).toBe(1);
+        expect(marks[0].textContent).toContain(lookup('story.home.garden.ledger.complete'));
+        const heading = [...el.querySelectorAll('.garden-species')].find(h =>
+            h.textContent?.includes(lookup('story.home.garden.species.hibiscus')),
+        );
+        expect(heading?.textContent).toContain('3 / 3');
     });
 
     it('rows are focusable buttons (keyboard/pad walkable, touch tappable)', async () => {

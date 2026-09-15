@@ -237,6 +237,12 @@ const LABELS: Record<string, string> = {
     flowers_town_5: 'Bud Tuft', flowers_tropical_1: 'Sunset Blooms',
     flowers_tropical_2: 'Tropical Cluster', flowers_tropical_3: 'Seaside Blooms',
     flowers_tropical_4: 'Island Garden', flowers_tropical_5: 'Coral Blooms',
+    // The garden (doc 31 §2.1, D4): what a thirsty flower becomes, and the
+    // five Wild variants a completed species set puts on the Wares shelf.
+    weeds: 'Weeds',
+    flowers_daisy_wild: 'Wild Daisy', flowers_tulip_wild: 'Wild Tulip',
+    flowers_pansy_wild: 'Wild Pansy', flowers_hibiscus_wild: 'Wild Hibiscus',
+    flowers_lily_wild: 'Wild Lily',
 };
 
 type FurnitureRow = Omit<
@@ -514,6 +520,112 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 3,
         tint: 0xd8813a,
         itemTexture: 'Seed_DarkBlue.None',
+    }),
+
+    // ─── the garden's two new kinds of row (doc 31 §2.1, D4) ───
+    //
+    // WEEDS is what a flower that died of thirst leaves behind ("one more day
+    // dies to a `Weeds` prop"). It is a real placement, not a deletion: the
+    // slot stays yours and the yard keeps its shape, so what you come home to
+    // is a patch that needs clearing rather than a gap where a flower used to
+    // be. `shopWeight: 0` — nobody sells weeds — and it is the one `plants`
+    // row with no `water` verb, because watering weeds is not a mechanic.
+    //
+    // Art: the dump has no weed sheet, so this is a labelled placeholder
+    // (doc 22 §8) until D6 draws one. A brown-green box captioned "Weeds" is
+    // an honest picture of a dead flowerbed, which is more than most
+    // placeholders manage.
+    placeholder('weeds', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        category: 'plants',
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 0,
+        tint: 0x6b7a42,
+        itemTexture: 'Stick_White.None',
+    }),
+
+    // The five WILD variants: doc 31 §2.1's "a full species set unlocks the
+    // species' *Wild* variant as a Wares item". They are ordinary flower rows
+    // in every respect — same art as the species' first bed, same verb, same
+    // band — and differ in exactly two facts: they are never in the daily
+    // roll (`shopWeight: 0`; `gardenShelf()` stocks them, gated on the
+    // ledger), and `FLOWER_ROW_SEED_GENES` sells them already carrying `222`,
+    // the hybrid genotype. That is the reward: not a trophy in a case, but
+    // the plant itself, so the hybrid you bred once can be planted again.
+    animatedProp('flowers_daisy_wild', 'Flowers_Town_1.Flip', {
+        footprint: { w: 2, h: 2 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        interact: 'water',
+        outdoors: true,
+        category: 'plants',
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 0,
+        tint: 0xffd76b,
+        itemTexture: 'Seed_Yellow.None',
+    }),
+    animatedProp('flowers_tulip_wild', 'Flowers_Town_3.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        interact: 'water',
+        outdoors: true,
+        category: 'plants',
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 0,
+        tint: 0x9a5fc4,
+        itemTexture: 'Seed_DarkBlue.None',
+    }),
+    animatedProp('flowers_pansy_wild', 'Flowers_Town_4.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        interact: 'water',
+        outdoors: true,
+        category: 'plants',
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 0,
+        tint: 0x5a86e0,
+        itemTexture: 'Seed_DarkBlue.None',
+    }),
+    animatedProp('flowers_hibiscus_wild', 'Flowers_Tropical_1.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        interact: 'water',
+        outdoors: true,
+        category: 'plants',
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 0,
+        tint: 0xe8873a,
+        itemTexture: 'Seed_Red.None',
+    }),
+    animatedProp('flowers_lily_wild', 'Flowers_Tropical_2.Flip', {
+        footprint: { w: 2, h: 2 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        interact: 'water',
+        outdoors: true,
+        category: 'plants',
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 0,
+        tint: 0x4a4459,
+        itemTexture: 'Seed_Green.None',
     }),
 
     // ─── carpets: rugs that move (doc 31 §2.2, D3) ───
