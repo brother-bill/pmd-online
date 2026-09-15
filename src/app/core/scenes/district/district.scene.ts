@@ -51,9 +51,21 @@ import { worldToTile } from '../../../shared/config/dungeon.config';
 import {
     DISTRICT_DEPTHS,
     addWorldText,
+    fadeCameraToBlack,
     followWithFixedZoom,
     keepLabelOnMap,
 } from './district-plumbing';
+import type { CameraFadeEvents } from './district-plumbing';
+
+/**
+ * The camera-fade event names, read off the real bundle here so
+ * `district-plumbing` can stay `import type Phaser` only (a spec drives it
+ * with plain strings against a camera double).
+ */
+const CAMERA_FADE_EVENTS: CameraFadeEvents = {
+    outComplete: Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
+    inStart: Phaser.Cameras.Scene2D.Events.FADE_IN_START,
+};
 
 /** One walk-up target for the `[E]` prompt. */
 export interface DistrictPromptTarget extends MapPoint {
@@ -1066,13 +1078,14 @@ export abstract class DistrictScene extends BaseScene {
 
     // ─── helpers ───
 
+    /**
+     * Awaitable fade to black. Settles on the arrival fade-in taking the
+     * effect over as well as on its own completion — read `fadeCameraToBlack`
+     * before touching this; waiting on `FADE_OUT_COMPLETE` alone wedges the
+     * scene for good.
+     */
     protected fadeOut(ms: number): Promise<void> {
-        return new Promise(resolve => {
-            this.cameras.main.fadeOut(ms, 0, 0, 0);
-            this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () =>
-                resolve(),
-            );
-        });
+        return fadeCameraToBlack(this.cameras.main, ms, CAMERA_FADE_EVENTS);
     }
 
     /** One story key to prose (a missing key renders AS the key, doc 14 §3). */
