@@ -1047,6 +1047,38 @@ export const BALANCE = {
     /** Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs. */
     chatBubbleMinMs: 2500,
     chatBubblePerCharMs: 40,
+
+    // ─── Emotes (doc 23 §11, W7b) ───
+    /**
+     * Wheel slots. Eight is the ask's number, and it is also the radial
+     * limit worth having: sixteen spokes on a phone are sixteen targets
+     * under 44 CSS px, which fails 2.5.8 before it fails taste.
+     */
+    emoteWheelSlots: 8,
+    /**
+     * What a Wares emote costs, by tier. An animation moves your whole body
+     * for a second; a glyph is a glyph — one flat price would say they were
+     * the same purchase. Anchored against `wallpaperPrice` (300), which is
+     * the other cosmetic-only Wares row.
+     */
+    emotePrice: {
+        glyph: 150,
+        reaction: 300,
+        performance: 600,
+    },
+    /**
+     * How long an `anim` emote holds before the sprite returns to idle.
+     * `playGhostEmote`'s move flourish holds 900 ms and is the gesture this
+     * one sits beside; an emote gets a beat longer because it is meant to
+     * be SEEN, where a flourish only has to land before the next turn.
+     */
+    emoteAnimHoldMs: 1200,
+    /** ...and under reduced motion, where the hold is one loop and no more. */
+    emoteAnimReducedMs: 400,
+    /** Reaction bubble (portrait/glyph) lifetime — shorter than a sentence. */
+    emoteBubbleMs: 2200,
+    /** Portrait size in world px inside the bubble. The source art is 40×40. */
+    emotePortraitWorldPx: 40,
     // ─── Ambient hub chatter (doc 20 §5) ───
     /**
      * How close the player must be to EVERY speaker of an entry before it can
