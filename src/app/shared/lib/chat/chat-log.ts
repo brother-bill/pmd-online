@@ -1,4 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
+import { getEmoteDef } from '../../config/emote-registry';
 import { findQuickChatGroup } from '../../config/quick-chat.config';
 import { filterChatText } from './chat-filter';
 import {
@@ -7,7 +8,7 @@ import {
     hashTeamName,
     parseChatPayload,
 } from './chat-protocol';
-import type { ChatEntry } from './chat-protocol';
+import type { ChatEntry, ChatKind } from './chat-protocol';
 
 export interface ChatSenderInfo {
     name: string;
@@ -24,6 +25,9 @@ export interface ChatSenderInfo {
  *   the switch is default ON, so this drops nothing until they touch it)
  * - Team Talk from a muted sender is dropped entirely
  * - Quick Chat from a muted sender keeps only its group glyph
+ * - an emote from a muted sender is dropped ENTIRELY, unlike Quick Chat:
+ *   the glyph-only compromise exists so a muted teammate can still say
+ *   "Stairs here", and an emote has nothing of that kind to say (§11.3)
  * - free text is filtered on receive even though senders filter too
  * - duplicate (peerId, seq) deliveries are dropped
  */
@@ -43,6 +47,13 @@ export class ChatLog {
         /** Resolves a Quick Chat phrase id to display text (i18n lookup). */
         private readonly phraseText: (phraseId: string) => string,
         private readonly cap: number = BALANCE.chatLogCap,
+        /**
+         * Resolves an emote's `story.emote.*` key to its name. Defaults to
+         * the key itself so a log built without one still produces a line
+         * rather than an empty string — the log is the accessible channel
+         * (doc 23 §11.5), and a blank there is worse than a raw key.
+         */
+        private readonly emoteName: (nameKey: string) => string = key => key,
     ) {}
 
     /** Ordered, capped entries (do not mutate). */
@@ -60,12 +71,16 @@ export class ChatLog {
 
     /** Our own send — already validated/filtered by the send path. */
     addLocal(
-        kind: 'q' | 't',
+        kind: ChatKind,
         body: { phraseId?: string; text?: string },
         sender: ChatSenderInfo,
         ts: number,
         seq: number,
     ): ChatEntry | null {
+        if (kind === 'e') {
+            const entry = this.emoteEntry(CHAT_SELF, body.phraseId ?? '', sender, ts, seq);
+            return entry ? this.insert(entry) : null;
+        }
         if (kind === 'q') {
             const phraseId = body.phraseId ?? '';
             const group = findQuickChatGroup(phraseId);
@@ -105,6 +120,17 @@ export class ChatLog {
         if (this.seen.has(dedupeKey)) return null;
         const muted = this.isMutedName(sender.name);
 
+        if (payload.k === 'e') {
+            // No glyph-only compromise here: Quick Chat keeps its glyph so a
+            // muted teammate can still point at the stairs, and an emote has
+            // nothing of that kind to say (doc 23 §11.3).
+            if (muted) return null;
+            const entry = this.emoteEntry(peerId, payload.p, sender, payload.ts, payload.seq);
+            if (!entry) return null; // unknown emote id — modified client
+            this.seen.add(dedupeKey);
+            return this.insert(entry);
+        }
+
         if (payload.k === 't') {
             // Both-sides switch: free text we switched off never renders
             if (!this.teamTalkEnabled || muted) return null;
@@ -142,6 +168,36 @@ export class ChatLog {
     clear(): void {
         this.entries = [];
         this.seen.clear();
+    }
+
+    /**
+     * One emote log line, for either side of the wire (doc 23 §11).
+     *
+     * `text` is the emote's NAME, not its glyph: §11.5 makes the log the
+     * accessible channel, and "Team Rascal: Dance" is what a player who
+     * cannot see a sprite animation gets instead. Null for an id this build
+     * does not know, which is the receive-side drop.
+     */
+    private emoteEntry(
+        peerId: string,
+        emoteId: string,
+        sender: ChatSenderInfo,
+        ts: number,
+        seq: number,
+    ): ChatEntry | null {
+        const def = getEmoteDef(emoteId);
+        if (!def) return null;
+        return {
+            peerId,
+            name: sender.name,
+            badge: sender.badge,
+            kind: 'e',
+            phraseId: emoteId,
+            text: this.emoteName(def.nameKey),
+            glyph: def.glyph,
+            ts,
+            seq,
+        };
     }
 
     private insert(entry: ChatEntry): ChatEntry {

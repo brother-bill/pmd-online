@@ -226,8 +226,16 @@ export interface EventMap {
      */
     [AppEvents.SWITCH_DUNGEON_LEADER]: { allyId: string };
     /** Chat bubble over a speaker: 'self' or a peer id (doc 23 §2).
-     *  Text is display-ready (filtered/translated); '' = glyph-only line. */
-    [AppEvents.CHAT_BUBBLE]: { speakerId: string; text: string };
+     *  Text is display-ready (filtered/translated); '' = glyph-only line.
+     *
+     *  `emoteId` (doc 23 §11) names an `emote-registry.ts` row when the line
+     *  is an emote. A scene with a sprite for the speaker PERFORMS it — the
+     *  body animation, the portrait bubble or the PMD particle — and one
+     *  without falls back to bubbling `text`, which for an emote is its
+     *  name. The field is optional precisely so every existing listener
+     *  keeps working unchanged: an emote degrades to a chat bubble, never
+     *  to nothing. */
+    [AppEvents.CHAT_BUBBLE]: { speakerId: string; text: string; emoteId?: string };
 }
 
 export interface TypedEventEmitter<T> {

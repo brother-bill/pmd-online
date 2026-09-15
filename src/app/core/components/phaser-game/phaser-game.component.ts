@@ -19,6 +19,7 @@ import { TouchDeviceService } from '../../services/touch-device/touch-device.ser
 import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
+import { EmoteWheelComponent } from '../../../shared/components/overlays/emote-wheel/emote-wheel.component';
 import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser-gamepad';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
@@ -28,7 +29,14 @@ import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
     templateUrl: 'phaser-game.component.html',
     styleUrls: ['./phaser-game.component.scss'],
     standalone: true,
-    imports: [CommonModule, BaseUiOverlayComponent, TouchControlsComponent, DungeonMoveWheelComponent, ChatWidgetComponent],
+    imports: [
+        CommonModule,
+        BaseUiOverlayComponent,
+        TouchControlsComponent,
+        DungeonMoveWheelComponent,
+        ChatWidgetComponent,
+        EmoteWheelComponent,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PhaserGameComponent implements OnInit, OnDestroy {

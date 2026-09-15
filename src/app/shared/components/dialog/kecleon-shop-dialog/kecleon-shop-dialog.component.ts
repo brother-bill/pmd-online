@@ -19,10 +19,13 @@ import {
     SHOP_PRICING,
     WARES_CATEGORIES,
     dailyShopStock,
+    emoteShelf,
     gardenShelf,
     swatchShelf,
     waresCategory,
 } from '../../../config/shop.config';
+import { getEmoteDef } from '../../../config/emote-registry';
+import { EmoteService } from '../../../../core/services/emote/emote.service';
 import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
 import { isPlaceholderFurniture } from '../../../config/furniture-registry';
 import { rankForRp } from '../../../lib/dungeon/progression';
@@ -447,6 +450,7 @@ export class KecleonShopDialogComponent {
     private readonly data = inject<KecleonShopDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly progress = inject(ProgressService);
     private readonly records = inject(TownRecordsService);
+    private readonly emotes = inject(EmoteService);
     private readonly trans = inject(TranslateService);
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
@@ -494,6 +498,15 @@ export class KecleonShopDialogComponent {
         this.kind === 'wares' ? swatchShelf(this.progress.clearedIds()) : [],
     );
 
+    /**
+     * The emote shelf (doc 23 §11.4): the whole catalogue minus what you
+     * already own, never a daily roll. Reads the service's `owned` signal,
+     * so a purchase takes its own row off the shelf without a refresh.
+     */
+    protected readonly emoteRows = computed(() =>
+        this.kind === 'wares' ? emoteShelf(this.emotes.owned()) : [],
+    );
+
     /** Haggler IQ (doc 16): 0.2 while the team leader has it unlocked. */
     private readonly hagglerDiscount = signal(0);
     /** Stock with the Haggler buy discount applied (what buy() charges). */
@@ -528,6 +541,7 @@ export class KecleonShopDialogComponent {
         ...this.pricedStock(),
         ...this.swatches(),
         ...this.garden(),
+        ...this.emoteRows(),
     ]);
 
     /** The current tab's rows, in the one shape the cursor list renders. */
@@ -552,7 +566,10 @@ export class KecleonShopDialogComponent {
         );
         return buyable.map(entry => ({
             key: entry.itemKey,
-            name: entry.name,
+            // An emote's row carries its id; its NAME is an i18n key, and
+            // the shelf is built by a pure config function that cannot
+            // translate. This is the one place that can.
+            name: this.rowName(entry.itemKey),
             qty: entry.qty,
             // A swatch is one-of-a-kind; "×1" on every row is noise. The
             // ENTRY says so, not the tab: the Floor shelf mixes floor
@@ -594,6 +611,11 @@ export class KecleonShopDialogComponent {
                       'me the memory of it — that’s how a floor gets made.”';
             return shelf;
         }
+        // The emote shelf is never a daily roll, so "come back tomorrow" would
+        // be a lie: empty means you own every one of them.
+        if (tab === 'emotes') {
+            return 'Kecleon: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”';
+        }
         if (this.kind === 'wares') {
             return `Kecleon: “No ${this.tabLabel().toLowerCase()} on that shelf today — come back tomorrow!”`;
         }
@@ -610,7 +632,13 @@ export class KecleonShopDialogComponent {
         const rows = this.rows();
         if (rows.length === 0) return '';
         const key = rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)]?.key ?? '';
-        return key ? describeItem(key) : '';
+        if (!key) return '';
+        // An emote is not in ITEM_REGISTRY, so describeItem has nothing to
+        // say about it — the pane says what KIND it is instead, which is the
+        // thing a buyer is actually choosing between.
+        const emote = getEmoteDef(key);
+        if (emote) return this.trans.instant(`story.emote.kind.${emote.kind}`);
+        return describeItem(key);
     });
 
     constructor() {
@@ -670,6 +698,13 @@ export class KecleonShopDialogComponent {
 
     protected async buy(entry: ShopStockEntry): Promise<void> {
         if (entry.qty <= 0) return;
+        // An emote is NOT a bag item (doc 23 §11.4): it takes no slot, so
+        // none of the bag-cap dance below applies to it, and what it grants
+        // is a row in profile.settings rather than an inventory stack.
+        if (getEmoteDef(entry.itemKey)) {
+            await this.buyEmote(entry);
+            return;
+        }
         // Rank bag cap applies to hub buys too (doc 04 DoD) — but a full
         // bag OFFERS the make-room panel rather than just saying no (owner,
         // 2026-09-12). Checked before any money moves, and re-checked after,
@@ -698,6 +733,31 @@ export class KecleonShopDialogComponent {
         );
         this.notice.set(bundle > 1 ? `Bought ${entry.name} ×${bundle}!` : `Bought ${entry.name}!`);
         await this.refresh();
+    }
+
+    /**
+     * Buy an emote. Same wallet, different grant: `spendMoney` first (so a
+     * player who is short is never granted), then `EmoteService` records it
+     * and drops it on the first free wheel slot — a purchase that then needs
+     * a second trip to an arranging panel before it does anything reads as
+     * broken.
+     */
+    private async buyEmote(entry: ShopStockEntry): Promise<void> {
+        if (this.emotes.isOwned(entry.itemKey)) return;
+        const paid = await this.save.spendMoney(entry.buyPrice);
+        if (!paid) {
+            this.notice.set("Kecleon: “You're a little short on Poké, friend!”");
+            return;
+        }
+        await this.emotes.grantPurchase(entry.itemKey);
+        this.notice.set(`Bought ${this.rowName(entry.itemKey)}!`);
+        await this.refresh();
+    }
+
+    /** Emote rows carry an id; everything else already carries a name. */
+    private rowName(itemKey: string): string {
+        const emote = getEmoteDef(itemKey);
+        return emote ? this.trans.instant(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
     }
 
     protected readonly emptyBagMessage =

@@ -31,6 +31,17 @@ export class DungeonPlayer {
     private currentDirection = 'down';
 
     /** Facing for presence broadcasts — ghosts mirror the real rotation. */
+    /**
+     * The animation driver, for the emote stage (doc 23 §11.3).
+     *
+     * `swapVisual` can replace it (a mega evolution mid-run), so this is a
+     * getter and never a cached reference — an emote played after a forme
+     * change must animate the body actually on screen.
+     */
+    public get driver(): IDungeonAnimationDriver | undefined {
+        return this.animationDriver;
+    }
+
     public get direction(): Direction8 {
         return this.currentDirection as Direction8;
     }

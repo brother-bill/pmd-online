@@ -26,16 +26,30 @@ export class ChatBubbleManager {
 
     constructor(
         private readonly scene: BubbleTimerScene,
-        private readonly createBubble: (text: string) => BubbleLike,
+        /** `iconKey` draws a loaded texture instead of the text (doc 23 §11). */
+        private readonly createBubble: (text: string, iconKey?: string) => BubbleLike,
     ) {}
 
-    /** Show (or replace) the bubble for a speaker key ('self' or a peer id). */
-    show(key: string, text: string): void {
+    /**
+     * Show (or replace) the bubble for a speaker key ('self' or a peer id).
+     *
+     * `iconKey` is the portrait-reaction seam (doc 23 §11.1): hand it a
+     * loaded texture and the frame holds a 40x40 portrait instead of text.
+     * The text is still passed, and is still what the bubble falls back to
+     * when the texture is not in the scene.
+     *
+     * `lifetimeMs` overrides the per-character reading time, because an
+     * emote is not read — it is seen. A glyph would otherwise get the
+     * shortest possible bubble on a formula meant for sentences.
+     */
+    show(key: string, text: string, options?: { iconKey?: string; lifetimeMs?: number }): void {
         this.destroyOne(key);
-        const bubble = this.createBubble(text);
+        const bubble = this.createBubble(text, options?.iconKey);
         const token = {};
         this.bubbles.set(key, { bubble, text, token });
-        const lifetime = BALANCE.chatBubbleMinMs + text.length * BALANCE.chatBubblePerCharMs;
+        const lifetime =
+            options?.lifetimeMs ??
+            BALANCE.chatBubbleMinMs + text.length * BALANCE.chatBubblePerCharMs;
         this.scene.time.delayedCall(lifetime, () => {
             // A replacement message re-keyed this slot — only expire our own
             if (this.bubbles.get(key)?.token === token) this.destroyOne(key);

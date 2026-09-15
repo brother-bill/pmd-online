@@ -18,7 +18,7 @@ import {
 } from './swatch-registry';
 import type { SwatchDef } from './swatch-registry';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
-import { WARES_CATEGORIES, waresCategory } from './shop.config';
+import { WARES_ART_CATEGORIES, waresCategory } from './shop.config';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
@@ -142,7 +142,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
     });
 
     it('files every piece on a Wares shelf, and leaves Wallpaper to the swatches', () => {
-        const shelves = new Set(WARES_CATEGORIES.map(c => c.key));
+        // The ART shelves: the counter's Emotes tab sells no furniture and
+        // never will (doc 23 §11.4), so holding it to "something is filed
+        // here" would be holding it to the wrong promise.
+        const shelves = new Set(WARES_ART_CATEGORIES.map(c => c.key));
         const used = new Set<string>();
         for (const def of all) {
             expect(shelves.has(def.category), `${def.id} → ${def.category}`).toBe(true);

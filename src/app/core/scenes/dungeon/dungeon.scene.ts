@@ -167,6 +167,9 @@ import type { PmdPitPartyMember } from '../../services/database/database.service
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import { getEmoteDef } from '../../../shared/config/emote-registry';
+import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
+import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
 import { ChatService } from '../../services/chat/chat.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
@@ -363,6 +366,8 @@ export class DungeonScene extends BaseScene {
     private ghostsLoading = new Set<string>();
     /** Chat bubbles over the local player + same-floor ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
+    /** Performs the three emote kinds over the same speakers (doc 23 §11). */
+    private emoteStage?: EmoteStage;
     /** '…' markers over players who spent their round allowance ('self' | peerId). */
     private waitMarkers = new Map<string, Phaser.GameObjects.Text>();
     /** Status glyphs floated over teammate ghosts (presence-fed). */
@@ -728,7 +733,7 @@ export class DungeonScene extends BaseScene {
         // ghosts. postupdate glue keeps them on the 160ms glide tweens;
         // cleanupTurnSystem destroys them (floor advance AND shutdown).
         const reducedMotion = prefersReducedMotion();
-        this.chatBubbles = new ChatBubbleManager(this, text =>
+        this.chatBubbles = new ChatBubbleManager(this, (text, iconKey) =>
             createSpeechBubble(this, text, {
                 // Read at CREATE time, not build time: the dungeon camera is
                 // the one the player can pinch (1..10), and the raster rule
@@ -737,6 +742,11 @@ export class DungeonScene extends BaseScene {
                 textSizeWorldPx: 8,
                 depth: 61,
                 reducedMotion,
+                // Portrait reactions (doc 23 §11.1). A key the scene has not
+                // loaded simply falls back to the text.
+                ...(iconKey
+                    ? { icon: { key: iconKey, sizeWorldPx: BALANCE.emotePortraitWorldPx } }
+                    : {}),
             }),
         );
         const bubbleAnchor = (key: string): { x: number; y: number } | null => {
@@ -752,11 +762,37 @@ export class DungeonScene extends BaseScene {
                   }
                 : null;
         };
-        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text }) => {
+        // Emotes (doc 23 §11.3) ride the same speakers and the same bubbles.
+        this.emoteStage = createSceneEmoteStage({
+            scene: this,
+            bubbles: this.chatBubbles,
+            portraits: this.portraitLoader,
+            particles: this.particleLoader,
+            reducedMotion,
+            speaker: key => {
+                // 'self' is our own body; anything else is a same-floor
+                // ghost. A peer's emote can only ever reach THEIR ghost —
+                // MP-1 and §11.5's 2.2.2 in one line.
+                const driver =
+                    key === 'self' ? this.player?.driver : this.ghostSprites.get(key)?.driver;
+                return {
+                    driver: driver ?? null,
+                    head: bubbleAnchor(key),
+                    spriteId: driver?.spriteId ?? null,
+                    // The MANIFEST, not what has loaded — see the accessor's
+                    // own comment in pmd-animation-driver.ts.
+                    hasAnimation: name => driver?.hasAnimationInManifest?.(name) ?? false,
+                };
+            },
+        });
+        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text, emoteId }) => {
             if (!text || !this.chatBubbles || !this.scene.isActive()) return;
             // Speaker not on this floor (hub, other floor) — log line only
             if (!bubbleAnchor(speakerId)) return;
-            this.chatBubbles.show(speakerId, text);
+            const def = emoteId ? getEmoteDef(emoteId) : undefined;
+            // An emote is PERFORMED (doc 23 §11.3); everything else bubbles.
+            if (def) this.emoteStage?.perform(speakerId, def, text);
+            else this.chatBubbles.show(speakerId, text);
             this.chatBubbles.updatePositions(bubbleAnchor);
         });
         this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
@@ -2855,6 +2891,9 @@ export class DungeonScene extends BaseScene {
         // Bubble anchors (ghosts + player) die with the floor — the bubbles
         // must die with them, and never leak across scene visits (doc 23 §2)
         this.chatBubbles?.destroyAll();
+        // The stage holds the bubble manager and resolves speakers against
+        // maps this teardown is about to empty; drop it with them.
+        this.emoteStage = undefined;
         this.destroyGhosts();
         // The engine's enemy list is authoritative: it gains reinforcements
         // and gets reassigned on kills, so this.enemies is a stale spawn-time
