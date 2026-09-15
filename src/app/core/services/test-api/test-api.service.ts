@@ -1413,6 +1413,16 @@ export class TestApiService {
                                 isPlaying?: boolean;
                                 currentAnim?: { key?: string; frames?: unknown[] };
                             };
+                            /**
+                             * TileSprite: how far its fill has scrolled. A
+                             * scrolling fill is an animation with no frames
+                             * in it — the square's river (W6) moves by this
+                             * and nothing else on this record changes — so
+                             * without it "the water is running" is not a
+                             * question the census can answer.
+                             */
+                            tilePositionX?: number;
+                            tilePositionY?: number;
                         };
                         return {
                             // A TileSprite renders through its own canvas
@@ -1436,6 +1446,8 @@ export class TestApiService {
                             animPlaying: s.anims?.isPlaying,
                             animKey: s.anims?.currentAnim?.key,
                             animFrames: s.anims?.currentAnim?.frames?.length,
+                            tilePositionX: s.tilePositionX,
+                            tilePositionY: s.tilePositionY,
                             camScroll: cam ? { x: Math.round(cam.scrollX), y: Math.round(cam.scrollY), zoom: cam.zoom } : null,
                         };
                     });

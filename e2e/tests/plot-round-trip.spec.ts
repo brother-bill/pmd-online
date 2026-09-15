@@ -26,8 +26,12 @@ import type { Page } from '@playwright/test';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-/** HubWorldScene's `westSpawn` — the plot-arrival spawn point. */
-const WEST_SPAWN = { x: 20, y: 236 };
+/**
+ * The square's `spawn-west` — the plot-arrival spawn point, in the middle of
+ * the fence gap the west road runs out through (W1 moved it down from y 236,
+ * which was beside the bush above the upper fence).
+ */
+const WEST_SPAWN = { x: 20, y: 306 };
 /** The square's own centre spawn, for the "it was NOT a cold start" check. */
 const CENTRE_SPAWN = { x: 300, y: 300 };
 

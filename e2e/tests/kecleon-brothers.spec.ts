@@ -26,7 +26,7 @@ import { requirePlayerPos, waitForPlayerControl, walkRoute, walkTo } from '../he
  * loaded box (`INPUT_STEP_PX`), and each brother owns ~12px of frontage — so
  * a probe that walked "to the tile in front of the TM counter" would be
  * asserting on a number the input layer cannot deliver. What it CAN deliver
- * is a wall: the alcove is 26px wide, the walker parks against each side of
+ * is a wall: the alcove is 24px wide, the walker parks against each side of
  * it, and which brother is nearest from there is decided by the collider
  * geometry rather than by how loaded the box is.
  *
@@ -42,21 +42,22 @@ const STATION_RADIUS = 56;
 
 /**
  * The alcove in front of the north-west stall, from `hub-obstacles.json`: a
- * 16px body can stand at sprite x 281…305 and nowhere either side of that,
+ * 16px body can stand at sprite x 280…303 and nowhere either side of that,
  * from the counter down to the road at y 296. The walk aims for its middle
  * and then leans on each wall in turn.
  */
 const ALCOVE = { x: 293, y: 272 };
 
-/** The east–west road along the square's south side, clear from x 280 to 780. */
+/** The east–west road along the square's south side, clear from x 280 to 800. */
 const ROAD_Y = 300;
 
 /**
  * Where the register is approached from: the counter Chansey stands behind is
- * a collider whose bottom edge is y 284, so the walkable ground in front of
- * her starts just below it — 22px from the anchor, well inside the radius.
+ * a collider whose bottom edge is y 288 once W1 traced the square's hitboxes
+ * off the painting, so the walkable ground in front of her starts there — 28px
+ * from the anchor, well inside the radius.
  */
-const REGISTER_FRONT = { x: 773, y: 282 };
+const REGISTER_FRONT = { x: 773, y: 288 };
 
 async function waitForTestApi(page: Page): Promise<void> {
     await page.goto('/');
@@ -99,7 +100,7 @@ function hubStations(page: Page): Promise<{
  * the scene is taking presses, and a walker that has not set off yet is
  * indistinguishable from one already against the wall. So "came to rest" is
  * only believed after the walker has been commanded far enough to have crossed
- * the whole 26px alcove several times over.
+ * the whole 24px alcove several times over.
  */
 const MIN_BURSTS = 4;
 const MAX_BURSTS = 12;
