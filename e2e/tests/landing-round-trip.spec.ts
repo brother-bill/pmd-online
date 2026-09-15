@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import type { Leg } from '../helpers/walk';
+import { playerPos, waitForPlayerControl, walkIntoExit, walkRoute } from '../helpers/walk';
 
 /**
  * The south road goes both ways, and the pier is down it (doc 32 §2–§4, H3).
@@ -22,6 +24,13 @@ import type { Page } from '@playwright/test';
  * the rect with intent" is the rule that passes every offline assertion and
  * still ships broken. Canvas + CDN test, so it skips itself when the asset
  * host is unreachable, like the rest of the canvas suite.
+ *
+ * Every leg of that walk goes through `helpers/walk.ts` (fleet/job-608). This
+ * spec used to hold a key for a computed number of milliseconds and keep
+ * whatever ground that covered; on a GitHub runner it covered a twelfth of it
+ * (the game clock ran in slow motion — `shared/lib/time/game-clock.ts`), and
+ * because no leg ever FAILED, the test died three times at a 240s timeout
+ * instead of once in twenty seconds with the trail in the error.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -53,11 +62,37 @@ const PLINTH_DETOUR_X = 312;
 const DETOUR_ENTER_Y = 280;
 const DETOUR_LEAVE_Y = 360;
 /**
- * As far down the pier as a 16px body fits: the boards end at y 472, so the
- * walking sprite parks at y 456 — 20px off the `ferry` point, well inside the
- * 56px walk-up radius.
+ * Down the beach to the boards, around the plinth. Named legs, because the
+ * bend is the interesting part: "around the plinth (312,360)" in a failure
+ * says something "stopped at (293,245)" never did.
  */
-const PIER_END = { x: 252, y: 452 };
+const TO_THE_PIER: readonly Leg[] = [
+    { point: { x: SPAWN_NORTH.x, y: DETOUR_ENTER_Y }, label: 'down the beach path' },
+    { point: { x: PLINTH_DETOUR_X, y: DETOUR_ENTER_Y }, label: 'east of the spring plinth' },
+    { point: { x: PLINTH_DETOUR_X, y: DETOUR_LEAVE_Y }, label: 'past the spring plinth' },
+    { point: { x: SPAWN_NORTH.x, y: DETOUR_LEAVE_Y }, label: 'back onto the path' },
+    // The station point itself, at a tolerance inside the 56px walk-up radius
+    // — NOT a point 24px short of it at a tolerance of 12. The boards end at
+    // y 472 (`south-obstacles.json`), so the walk is stopped by the map at
+    // y ~456 whatever it was aiming at, and asking for ±12px of a spot the
+    // geometry already decides is asking a real key press for a precision it
+    // does not have (`INPUT_STEP_PX`).
+    { point: FERRY, label: 'the end of the pier', tolerance: 40 },
+];
+
+/**
+ * And home. Back onto the path BEFORE heading north: the detour lane is
+ * inside the tree band above y 200 (the band leaves only x 200–304 open up
+ * there), so a leg straight from the detour to the opening walks into the
+ * trees and stalls against them.
+ */
+const TO_THE_OPENING: readonly Leg[] = [
+    { point: { x: SPAWN_NORTH.x, y: DETOUR_LEAVE_Y }, label: 'off the boards' },
+    { point: { x: PLINTH_DETOUR_X, y: DETOUR_LEAVE_Y }, label: 'east of the plinth again' },
+    { point: { x: PLINTH_DETOUR_X, y: DETOUR_ENTER_Y }, label: 'north past the plinth' },
+    { point: { x: SPAWN_NORTH.x, y: DETOUR_ENTER_Y }, label: 'back onto the path' },
+    { point: { x: SPAWN_NORTH.x, y: 60 }, label: 'the north opening' },
+];
 
 async function waitForTestApi(page: Page): Promise<void> {
     await page.goto('/');
@@ -81,116 +116,59 @@ function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
 
-function playerPos(page: Page): Promise<{ x: number; y: number } | null> {
-    return page.evaluate(() => (window as any).__pmdTestApi.playerPos());
-}
-
-/** Hold a direction for a while, letting the scene's own update loop run. */
-async function walk(page: Page, key: string, ms: number): Promise<void> {
-    await page.keyboard.down(key);
-    await page.waitForTimeout(ms);
-    await page.keyboard.up(key);
-}
-
-/** `HubWorldPlayer.WALK_SPEED` — what a burst's length converts to px. */
-const WALK_SPEED_PX_PER_S = 160;
-
-/**
- * Close the last stretch to a point: burst along whichever axis is further
- * out, for roughly the distance still to cover, until the target radius is
- * reached. (Same shape as `guild-grounds-round-trip`'s; both roads end in a
- * mouth narrower than one burst's travel.)
- *
- * The burst length is aimed at the rate the walker MEASURABLY moves at, not
- * at its nominal 160px/s: a burst is `keyboard.down`, a wait, `keyboard.up`,
- * and the key stays down across that last CDP round trip — on a loaded box
- * another ~200ms of walking, so a burst commanded for 30px travels 60 and the
- * walk oscillates across its own target until it runs out of bursts. Dividing
- * by what the last burst actually achieved folds the latency in and the steps
- * shrink as they should (the same correction `landing-pond-reach`'s `walkTo`
- * carries, for the same reason).
- *
- * Returns where it got to; callers assert on that rather than assuming.
- */
-async function approach(
-    page: Page,
-    target: { x: number; y: number },
-    radius: number,
-    bursts = 30,
-): Promise<{ x: number; y: number }> {
-    let pos = (await playerPos(page))!;
-    /** Measured px per commanded ms — starts at the walker's nominal speed. */
-    let pxPerMs = WALK_SPEED_PX_PER_S / 1000;
-    for (let i = 0; i < bursts; i++) {
-        const dx = target.x - pos.x;
-        const dy = target.y - pos.y;
-        if (Math.hypot(dx, dy) < radius) break;
-        const horizontal = Math.abs(dx) > Math.abs(dy);
-        const delta = horizontal ? dx : dy;
-        const key = horizontal
-            ? delta > 0
-                ? 'ArrowRight'
-                : 'ArrowLeft'
-            : delta > 0
-              ? 'ArrowDown'
-              : 'ArrowUp';
-        const ms = Math.max(60, Math.min(400, Math.round(Math.abs(delta) / pxPerMs)));
-        await walk(page, key, ms);
-        const next = (await playerPos(page))!;
-        const moved = Math.hypot(next.x - pos.x, next.y - pos.y);
-        // Only learn from a burst that actually moved: a burst spent against
-        // a collider would teach the walk that it is infinitely slow.
-        if (moved > 4) pxPerMs = moved / ms;
-        pos = next;
-    }
-    return pos;
-}
-
 test.describe('the Landing round trip (doc 32 §6 H3)', () => {
     test('square → south road → the pier → a cast → back up to spawn-south', async ({ page }) => {
-        test.setTimeout(240_000); // quiz + two scene stagings + a painted map
+        // The quiz, two scene stagings and a painted map, off the CDN, on a
+        // runner that renders in software. Not 240s: every walk below is
+        // bounded and fails inside 20s with its trail (`helpers/walk.ts`), so
+        // what is left to wait for is staging — and three retries of it still
+        // have to fit in a shard (job-608: this spec and its neighbour cost
+        // shard 3 twelve of its 24.5 minutes).
+        test.setTimeout(150_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         await page.evaluate(() =>
             (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
         );
+        // Act 1's opening beat owns the input on hub entry, and the pond's own
+        // unlock scene (doc 27 §1) plays on ARRIVAL at the Landing. Both are
+        // spent up front: a walk probe pressing into a cutscene stands still
+        // and looks exactly like one pressing into a wall. The pond one is
+        // also what this spec WANTS spent — with the elder still asleep in the
+        // mud the walk-up is his closed line, which is correct and proves
+        // less; we want the rod in the water.
+        await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
         await page.getByRole('option', { name: /^play/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
+            { timeout: 60_000 },
         );
-
-        // Open the pond before we get there (doc 27 §1). Otherwise the elder
-        // is asleep in the mud and the walk-up is his closed line — also
-        // correct, but it proves less: we want the rod in the water.
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('square.pond'));
 
         // ── down the south road ────────────────────────────────────────────
         await expect(async () => {
             expect(await playerPos(page)).not.toBeNull();
         }).toPass({ timeout: 30_000 });
-        // East to the road's lane FIRST, then down it. In that order, and not
-        // as one diagonal `approach`: from the spawn the vertical distance is
-        // the larger one, so a single call walks south into the hedge row at
-        // y 545 and wedges there. The lane itself is clear — x 525 runs from
-        // the crossroads to the bottom edge (a flood over the square's
-        // shipped obstacle layer says so, and that is the only route).
-        await approach(page, { x: ROAD_MOUTH_X, y: HUB_SPAWN.y }, 16);
-        // `approach`, not a single leg: the mouth is 40px of walkable road and
-        // a burst long enough to survive a slow frame covers 48px.
-        const atRoad = await approach(page, { x: ROAD_MOUTH_X, y: 620 }, 16);
+        await waitForPlayerControl(page, 30_000);
+        // East to the road's lane FIRST, then down it — in that order, and not
+        // as one diagonal leg: from the spawn the vertical distance is the
+        // larger one, so a single call walks south into the hedge row at y 545
+        // and wedges there. The lane itself is clear — x 525 runs from the
+        // crossroads to the bottom edge (a flood over the square's shipped
+        // obstacle layer says so, and that is the only route).
+        const atRoad = await walkRoute(page, [
+            { point: { x: ROAD_MOUTH_X, y: HUB_SPAWN.y }, label: 'the road lane' },
+            { point: { x: ROAD_MOUTH_X, y: 620 }, label: 'the mouth of the south road' },
+        ]);
         expect(atRoad.y).toBeGreaterThan(HUB_SPAWN.y);
         expect(atRoad.x).toBeGreaterThan(504);
         expect(atRoad.x).toBeLessThan(544);
         expect(await currentScene(page)).toBe('HubWorldScene');
 
-        await page.keyboard.down('ArrowDown');
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'DistrictSouthScene',
-            { timeout: 60_000 },
-        );
-        await page.keyboard.up('ArrowDown');
+        // Held INTO the rect, which is the rule under test — `maybeDepart`
+        // wants input intent and a moving body, not a player standing in it.
+        await walkIntoExit(page, 'ArrowDown', 'DistrictSouthScene');
 
         // ── the Landing ────────────────────────────────────────────────────
         // Arrived at the top of the beach path, not at the descriptor's
@@ -229,17 +207,13 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
                     page.evaluate(
                         () => (window as any).__pmdTestApi.districtStations()?.promptReady,
                     ),
-                { message: 'the Landing never built its walk-up prompt', timeout: 60_000 },
+                { message: 'the Landing never built its walk-up prompt', timeout: 30_000 },
             )
             .toBe(true);
+        await waitForPlayerControl(page, 30_000);
 
         // ── down the beach to the end of the pier ──────────────────────────
-        await approach(page, { x: SPAWN_NORTH.x, y: DETOUR_ENTER_Y }, 12);
-        // Around the centre plinth: east, down past it, back west.
-        await approach(page, { x: PLINTH_DETOUR_X, y: DETOUR_ENTER_Y }, 12);
-        await approach(page, { x: PLINTH_DETOUR_X, y: DETOUR_LEAVE_Y }, 12);
-        await approach(page, { x: SPAWN_NORTH.x, y: DETOUR_LEAVE_Y }, 12);
-        const atPier = await approach(page, PIER_END, 12);
+        const atPier = await walkRoute(page, TO_THE_PIER);
 
         // Standing on the boards, inside the walk-up radius, with the prompt
         // resolved to the pond — the walk this whole ticket is about.
@@ -270,22 +244,10 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         await expect(page.locator('app-pond-dialog')).toBeHidden({ timeout: 15_000 });
 
         // ── and back up the beach path ─────────────────────────────────────
-        await approach(page, { x: SPAWN_NORTH.x, y: DETOUR_LEAVE_Y }, 12);
-        await approach(page, { x: PLINTH_DETOUR_X, y: DETOUR_LEAVE_Y }, 12);
-        await approach(page, { x: PLINTH_DETOUR_X, y: DETOUR_ENTER_Y }, 12);
-        // Back onto the path BEFORE heading north: the detour lane is inside
-        // the tree band above y 200 (the band leaves only x 200–304 open up
-        // there), so an `approach` straight from the detour to the opening
-        // walks north into the trees and oscillates against them.
-        await approach(page, { x: SPAWN_NORTH.x, y: DETOUR_ENTER_Y }, 12);
-        const atOpening = await approach(page, { x: SPAWN_NORTH.x, y: 60 }, 16);
+        await waitForPlayerControl(page, 30_000);
+        const atOpening = await walkRoute(page, TO_THE_OPENING);
         expect(Math.abs(atOpening.x - SPAWN_NORTH.x)).toBeLessThan(20);
-        await page.keyboard.down('ArrowUp');
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
-        await page.keyboard.up('ArrowUp');
+        await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
 
         // The square catches the player above its south road — `spawn-south`,
         // the whole point of `{ from: 'south' }` reaching the hub's arrival

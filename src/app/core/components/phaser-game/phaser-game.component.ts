@@ -21,6 +21,7 @@ import { TouchControlsComponent } from '../../../shared/components/overlays/touc
 import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
 import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser-gamepad';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
+import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
 
 @Component({
     selector: 'app-phaser-game',
@@ -141,10 +142,12 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
     };
     private resizeDebounce = 0;
     private releaseKeyboardScope?: () => void;
+    private restoreGameClock?: () => void;
 
     ngOnDestroy() {
         window.removeEventListener('resize', this.onViewportResize);
         this.releaseKeyboardScope?.();
+        this.restoreGameClock?.();
         clearTimeout(this.resizeDebounce);
     }
 
@@ -163,6 +166,11 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
         // the moment a scene builds its player; scope the preventDefault so
         // a focused control keeps its own keyboard behaviour (2.1.1)
         this.releaseKeyboardScope = scopeGameKeyboardCapture(this.game);
+        // …and the clock the walker moves on tracks wall time at any frame
+        // rate: Phaser clamps its delta to one 60fps frame while the window
+        // is unfocused and for its first 120 frames, which below 60fps is a
+        // slow-motion switch on the whole simulation (see game-clock.ts)
+        this.restoreGameClock = keepGameClockRealTime(this.game);
         // The effect above only re-fires on slider changes — apply the
         // persisted gain to the freshly created game once here
         this.game.sound.volume = this.audioSettings.sfxGain();
