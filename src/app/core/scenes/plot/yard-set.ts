@@ -74,6 +74,43 @@ export interface YardSet {
 const YARD_LABEL_DEPTH = AMBIENT_DEPTH + 10;
 
 /**
+ * The band a piece you WALK ON draws in — flowers, rugs, floor decals.
+ *
+ * The interior has had this since D2: `interior-set.ts` stacks `floor` and
+ * `rug` under the `object` band the residents share, so nobody is ever drawn
+ * behind the rug they are standing on. The yard flattened every layer into
+ * one band and sorted the lot by row, which is right for a hedge and wrong
+ * for a flowerbed: a 2x2 flower's feet are on its BOTTOM row, so a walker
+ * standing anywhere in its top row sorted behind it and the owner "appears
+ * underneath flowers" (playtest 2026-09-15).
+ *
+ * A whole band below rather than a tie-break, because this is not a close
+ * call to settle: `walkable` says the piece is ground, and ground is never in
+ * front of what stands on it, at any row. One below AMBIENT_DEPTH is free —
+ * the plot's own fence and set dressing sit at 8, the station labels at 50 —
+ * and a room's worth of rows moves a piece by at most 0.12 (`ROW_DEPTH_STEP`),
+ * so the two bands cannot meet.
+ */
+const YARD_GROUND_DEPTH = AMBIENT_DEPTH - 1;
+
+/**
+ * Is this piece part of the ground rather than a thing standing on it?
+ *
+ * `walkable` is the placement rules' own word for it (the door-path rule
+ * reads the same flag), and the two floor-ish LAYERS are included so a
+ * non-walkable floor decal still sorts as ground — the interior bands them
+ * that way too.
+ */
+function isGround(def: FurnitureDef): boolean {
+    return def.walkable === true || def.layer === 'floor' || def.layer === 'rug';
+}
+
+/** Depth for one placed yard piece — the band, refined by the row it stands on. */
+export function yardPropDepth(def: FurnitureDef, bottomRow: number): number {
+    return propDepth(isGround(def) ? YARD_GROUND_DEPTH : AMBIENT_DEPTH, bottomRow);
+}
+
+/**
  * Depth for a walker whose feet are at `worldY`, on the props' own scale.
  *
  * A prop that stands on row R has its feet on the BOTTOM of that row, one
@@ -87,6 +124,11 @@ const YARD_LABEL_DEPTH = AMBIENT_DEPTH + 10;
  * feet level with a prop's feet reads as standing in front of it — and is
  * deliberately much smaller than half a row, so it decides ties and never an
  * ordering.
+ *
+ * This is the STANDING band (`AMBIENT_DEPTH`), so the row comparison above is
+ * against hedges, stools and statues only. Ground — a flowerbed, a rug — is a
+ * whole band below (`YARD_GROUND_DEPTH`) and is never in front of the walker
+ * at any row, which is what "you are standing ON it" means.
  */
 export function yardWalkerDepth(originY: number, worldY: number): number {
     return propDepth(AMBIENT_DEPTH, (worldY - originY) / CELL_PX - 1) + WALKER_TIE_BREAK;
@@ -106,8 +148,8 @@ export function buildYardSet(options: YardSetOptions): YardSet {
         objects = [];
     };
 
-    const depthFor = (_def: FurnitureDef, _item: PlacedItem, bottomRow: number): number =>
-        propDepth(AMBIENT_DEPTH, bottomRow);
+    const depthFor = (def: FurnitureDef, _item: PlacedItem, bottomRow: number): number =>
+        yardPropDepth(def, bottomRow);
 
     const draw = () => {
         for (const item of room.placed) {

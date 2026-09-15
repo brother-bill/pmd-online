@@ -35,6 +35,9 @@ export interface ShadowArt {
     frame: string;
 }
 
+/** World-px size of a placeholder's name label (see the draw call below). */
+const PLACEHOLDER_LABEL_PX = 5;
+
 export interface PlacedPropOptions {
     scene: Phaser.Scene;
     /** Room origin in world pixels (top-left of cell 0,0). */
@@ -183,6 +186,14 @@ export function drawPlacedItem(
     // hidden behind ?debug the way the dev markers are. The box is the
     // footprint and not the art: a diagram of where a piece goes is more
     // useful than a diagram of how tall it will be.
+    //
+    // It has to read as a DIAGRAM and not as bad art (playtest 2026-09-15 —
+    // the palette's own placeholder swatch said the bare word "art", which is
+    // what a piece with no picture must never be reduced to). Two devices,
+    // both cheap: a second inset outline, which no real prop has and which
+    // says "this is a box drawn around where something goes"; and the name
+    // WRAPPED to the footprint, so a two-word piece on a 1x1 cell reads down
+    // the box instead of spilling across its neighbours.
     const rect = footprintRect(def, item, options.origin);
     out.push(
         scene.add
@@ -191,11 +202,26 @@ export function drawPlacedItem(
             .setStrokeStyle(1, 0x1d1f3e),
     );
     out.push(
+        scene.add
+            // No fill colour at all, so the rectangle is stroke-only and the
+            // tinted box below shows through.
+            .rectangle(rect.x, rect.y, rect.w - 6, rect.h - 6)
+            .setStrokeStyle(1, 0xffffff, 0.45)
+            .setDepth(depth + 0.25),
+    );
+    out.push(
         options
-            .text(rect.x, rect.y, options.nameOf(def), 5, {
+            .text(rect.x, rect.y, options.nameOf(def), PLACEHOLDER_LABEL_PX, {
                 color: '#10121c',
                 stroke: '#00000000',
                 strokeThickness: 0,
+                align: 'center',
+                // `addWorldText` rasterises at 16px and scales the label down
+                // to the world size it was asked for, so a wrap width has to
+                // be stated in that 16px space — the world width divided by
+                // the same scale factor — or the text wraps three times too
+                // early.
+                wordWrap: { width: (rect.w - 4) * (16 / PLACEHOLDER_LABEL_PX) },
             })
             .setOrigin(0.5)
             .setDepth(depth + 0.5),

@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibGamepadInputDevice } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../../../core/services/home/home-editor.store';
+import type { CatalogueRow } from '../../../../core/services/home/home-editor.store';
 import { getFurnitureDef } from '../../../config/furniture-registry';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -32,6 +33,13 @@ import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directiv
 import { HomeResidentsDialogComponent } from '../../dialog/home-residents-dialog/home-residents-dialog.component';
 
 type Pane = 'cursor' | 'palette' | 'swatches';
+
+/**
+ * U+200B, the character that makes a repeated live-region message a NEW
+ * string. Named because it is invisible in source as well as on screen, and
+ * an unexplained one is indistinguishable from a paste accident.
+ */
+const ZERO_WIDTH_SPACE = '\u200B';
 
 /**
  * The home placement editor's Angular half (design doc 22 §5.4/§5.5).
@@ -94,9 +102,6 @@ type Pane = 'cursor' | 'palette' | 'swatches';
         }
         @if (store.open()) {
         <div class="editor-root">
-            <!-- Every result is spoken, not only drawn (WCAG 4.1.3) -->
-            <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
-
             <app-pmd-dialog-frame
                 class="palette-frame"
                 role="region"
@@ -108,11 +113,6 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                         {{ roomName() }} ·
                         {{ t('story.home.editor.slots', slotParams()) }}
                     </p>
-                    <!-- The loop in one sentence, above the tabs. The key
-                         list in the footer says which buttons; this says
-                         what the buttons are FOR, and the editor opens on
-                         the palette, where neither used to be visible. -->
-                    <p class="how">{{ t('story.home.editor.how') }}</p>
                     <div class="tabs" role="tablist">
                         @for (pane of panes; track pane) {
                         <button
@@ -127,6 +127,19 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                         }
                     </div>
                 </div>
+
+                <!-- The loop in one sentence. It lives in the BODY, not in
+                     the header slot, and that is a layout decision rather
+                     than a cosmetic one: the header is capped and CLIPS, so a
+                     wrapped sentence in there is a sentence cut in half at
+                     whatever line the cap lands on — the playtest's "text is
+                     clipping over each other" (2026-09-15). Down here it is a
+                     flex item that YIELDS: it shows in full when there is
+                     room and gives its space to the list when there is not,
+                     which is the right order of importance on a phone whose
+                     whole game area is ~220px tall. The key list in the
+                     footer says which buttons; this says what they are FOR. -->
+                <p class="how">{{ t('story.home.editor.how') }}</p>
 
                 @switch (activePane()) { @case ('palette') {
                 <!-- A list of BUTTONS, not a listbox: role="option" may not
@@ -154,10 +167,10 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                             [attr.tabindex]="slot.active ? 0 : -1"
                             [attr.aria-current]="slot.active ? 'true' : null"
                             [attr.aria-pressed]="row.furnitureId === store.heldFurnitureId()"
-                            [attr.aria-label]="rowLabel(row.def.nameKey, row.def.layer, row.owned)"
+                            [attr.aria-label]="rowLabel(row)"
                             (focus)="list.pointTo(slot.index)"
                             (click)="selectRow(row.furnitureId)">
-                            @if (row.def.baseTexture && !isBroken(row.furnitureId)) {
+                            @if (!isArtPending(row)) {
                             <!-- An animated row's PNG is the whole strip —
                                  up to ten frames side by side (doc 30 §3.2).
                                  The span clips it to its own height, which
@@ -171,21 +184,43 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                                     (error)="onBrokenAsset(row.furnitureId)" />
                             </span>
                             } @else {
-                            <!-- No art yet: a labelled swatch, never a broken
-                                 image (doc 22 §8 — the placeholder is a
-                                 first-class state) -->
-                            <span class="thumb placeholder" [style.background]="tint(row.def.tint)">
-                                {{ t('story.home.editor.art-pending-short') }}
+                            <!-- No art yet: a tinted SWATCH, never a broken
+                                 image and never the bare word "art" (doc 22
+                                 §8 — the placeholder is a first-class state,
+                                 and the owner read "Wooden Chair … art" as a
+                                 rendering bug, playtest 2026-09-15). The
+                                 swatch carries the piece's tint; the badge on
+                                 the meta line below carries the WORDS, so the
+                                 state is never colour alone (1.4.1). -->
+                            <span
+                                class="thumb placeholder"
+                                aria-hidden="true"
+                                [style.background]="tint(row.def.tint)"></span>
+                            }
+                            <span class="row-text">
+                                <span class="row-name">{{ t(row.def.nameKey) }}</span>
+                                <!-- One line box for every count of badges, so
+                                     the rows stay pixel-uniform — which is
+                                     what pageSize="auto" measures one stride
+                                     for (doc 29 §3.6). -->
+                                <span class="row-meta">
+                                    <span class="row-layer">{{ layerLabel(row.def.layer) }}</span>
+                                    <span class="row-count">×{{ row.owned }}</span>
+                                    @if (isArtPending(row)) {
+                                    <span class="row-pending">
+                                        {{ t('story.home.editor.art-pending') }}
+                                    </span>
+                                    }
+                                    <!-- Which row is selected was carried by a
+                                         blue tint alone (1.4.1). The word is
+                                         the state. -->
+                                    @if (row.furnitureId === store.heldFurnitureId()) {
+                                    <span class="row-held">
+                                        {{ t('story.home.editor.in-hand') }}
+                                    </span>
+                                    }
+                                </span>
                             </span>
-                            }
-                            <span class="row-name">{{ t(row.def.nameKey) }}</span>
-                            <!-- Which row is selected was carried by a blue
-                                 tint alone (1.4.1). The word is the state. -->
-                            @if (row.furnitureId === store.heldFurnitureId()) {
-                            <span class="row-held">{{ t('story.home.editor.in-hand') }}</span>
-                            }
-                            <span class="row-layer">{{ layerLabel(row.def.layer) }}</span>
-                            <span class="row-count">×{{ row.owned }}</span>
                         </button>
                     </li>
                     } @empty {
@@ -213,9 +248,13 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                             [attr.aria-label]="swatchLabel(row.def.themeName, row.def.section)"
                             (focus)="list.pointTo(slot.index)"
                             (click)="applySwatch(row.swatchId)">
-                            <span class="row-name">{{ row.def.themeName }}</span>
-                            <span class="row-layer">
-                                {{ sectionLabel(row.def.section) }}
+                            <span class="row-text">
+                                <span class="row-name">{{ row.def.themeName }}</span>
+                                <span class="row-meta">
+                                    <span class="row-layer">
+                                        {{ sectionLabel(row.def.section) }}
+                                    </span>
+                                </span>
                             </span>
                         </button>
                     </li>
@@ -244,6 +283,21 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 } }
 
                 <div class="footer" pmdDialogFooter>
+                    <!-- What the editor just DID or just refused, on screen
+                         and in the live region at once (WCAG 4.1.3). It used
+                         to be sr-only, so a sighted player clicking a cell
+                         that the rules refuse got a cursor tint on the canvas
+                         and nothing else — and the tint is on the pane they
+                         are not looking at. Playtest 2026-09-15: "it just
+                         dead clicks a lot". A refusal that says why is the
+                         difference between a rule and a bug. -->
+                    <p
+                        class="announce"
+                        [class.bad]="announcementIsRefusal()"
+                        role="status"
+                        aria-live="polite">
+                        {{ announcement() }}
+                    </p>
                     <!-- Moved out of the cursor pane: the editor OPENS on the
                          palette, so a control list only that pane showed was
                          a control list nobody read. -->
@@ -334,6 +388,15 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 inset: 0;
                 pointer-events: none;
                 z-index: 40;
+                /* The query container for SHORT_BOX below. This element is
+                   the design box exactly (inset: 0 inside .overlay-wrapper,
+                   which is --ui-box-w x --ui-box-h), so a container query on
+                   it asks "how tall is the design box", in design px — the
+                   only honest way to ask from inside a transformed subtree,
+                   since a media query would read the real viewport and dvh
+                   would be scaled on top. */
+                container-type: size;
+                container-name: pmd-editor-box;
             }
 
             .house-dock {
@@ -351,15 +414,6 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 min-height: 28px;
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
-            }
-
             /* Docked to one edge of the DESIGN box so the room stays visible
                while decorating it.
 
@@ -370,32 +424,144 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                only font sizes take --ui-font-scale, and "a share of the
                screen" is a share of --ui-box-h/w — the design box, which IS
                the container measured in design px. Raw dvh/vw would measure
-               the real viewport and then get scaled on top. */
+               the real viewport and then get scaled on top.
+
+               THE WIDTH. 300px was authored as if --ui-font-scale were 1. It
+               is 3 (UI_DESIGN_FONT_SCALE), so a "10px" row label draws at 30
+               design px in a 300px panel — ten characters to a line, with a
+               20px thumb beside them and a 400px-wide pager underneath. The
+               pager is what the owner saw first (playtest 2026-09-15: "the
+               page 1/1 has horizontal scroll"), but the whole panel was
+               out of proportion with its own text. The width is now stated
+               against the same magnified text it holds.
+
+               THE HEIGHT IS DEFINITE, and that is load-bearing rather than
+               tidy: pageSize="auto" measures the box the list was given
+               (doc 29 §3.6), and a content-sized panel makes that circular —
+               fewer rows, shorter panel, fewer rows, settling wherever the
+               first paint landed. top + bottom together give a used
+               height with no such loop; measured on a portrait phone before
+               this, the list's box was ZERO and the palette showed no rows at
+               all. The frame's own dvw/dvh caps are overridden here for the
+               same reason CLAUDE.md gives: they are the screen-space (CDK
+               pane) idiom, and out here dvh measures the real viewport and
+               then gets scaled on top of that. */
             .palette-frame {
                 position: absolute;
                 top: 16px;
+                /* 96px, not 16: app-chat-widget is a screen-space SIBLING
+                   of this overlay (phaser-game.component.html) and floats
+                   over whatever the palette puts in the bottom-right corner.
+                   Measured, its pill is 167 x 63 design px with a 12px gap
+                   below — constant in DESIGN px at every magnification,
+                   because the widget sizes itself off --ui-magnification and
+                   the design box is divided by the same number — and with
+                   the panel running to the bottom it sat squarely on Done
+                   and the second room button. A control you cannot press is
+                   a worse trade than a row. */
+                bottom: 96px;
                 right: 16px;
-                width: 300px;
-                max-height: calc(var(--ui-box-h, 1080px) * 0.8);
+                width: min(560px, calc(var(--ui-box-w, 1920px) - 32px));
+                max-width: calc(var(--ui-box-w, 1920px) - 32px);
+                max-height: calc(var(--ui-box-h, 1080px) - 32px);
+                /* NOT a raised cap — the same 30% the frame already means,
+                   expressed in the units this mount point uses. The frame's
+                   default is 30dvh * --ui-dialog-zoom-inv, which is the
+                   screen-space (CDK pane) way of writing "30% of the
+                   viewport": inside a pane, zoom multiplies dvh and the inv
+                   factor undoes it. Out here in design space nothing
+                   multiplied the dvh, so that expression evaluates to 30% /
+                   UI_DESIGN_FONT_SCALE = TEN percent of the design box, and
+                   the header — title, room/slots line, the "what this is for"
+                   sentence, the tab strip — overflowed the cap by 208px and
+                   was CLIPPED mid-sentence right where the list begins. That
+                   is the playtest's "text is clipping over each other".
+                   dialog-chrome-budget.spec.ts keeps the list of dialogs
+                   that RAISE this empty, and that rule is untouched: this
+                   restores the documented share rather than asking for more
+                   of it, for the same reason max-width/max-height above are
+                   restated in design-box units. */
+                --pmd-dialog-chrome-max: calc(var(--ui-box-h, 1080px) * 0.3);
                 pointer-events: auto;
             }
 
             .title {
                 margin: 0;
                 font-size: calc(15px * var(--ui-font-scale, 1));
+                /* Every text box in this panel states its line box, because
+                   the panel's height arithmetic is what decides how many rows
+                   the cursor list is given. normal is resolved per font and
+                   per used size — fine to look at, useless to budget with —
+                   and the prose lines below carry · and ×, glyphs
+                   Pokemon-MD does not have and the fallback face draws
+                   taller, so UI_FONT_LINE_HEIGHT's 0.625 is NOT the number
+                   for them (CLAUDE.md's line-box note says exactly this). */
+                line-height: 1.1;
             }
 
             .status {
                 margin: 2px 0 6px;
                 color: var(--pmd-gold-bright);
                 font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.3;
             }
 
+            /* Yields to the list. A body flex item with an auto basis takes
+               its content height while there is room and shrinks when there
+               is not, so on a short design box the list keeps its rows and
+               this sentence gives up lines instead of the other way round. */
             .how {
+                flex: 0 1 auto;
+                min-height: 0;
+                overflow: hidden;
                 margin: 0 0 6px;
                 color: rgba(255, 255, 255, 0.8);
                 font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: 1.4;
+                line-height: 1.35;
+            }
+
+            /* SHORT_BOX. A portrait phone's game area is 16:9 inside a tall
+               screen, so the design box is about 505 design px tall — the
+               palette gets ~473 of it, and the chrome alone (title, room
+               line, tabs; announcement, hint, five buttons) is most of that.
+               Shrinking the explanation is not enough there: flex distributes
+               a NEGATIVE free space by basis, and the list's basis is 0, so
+               it absorbs none of the overflow and ends at zero rows while the
+               sentence keeps a few lines. Measured: 0 rows visible in a 12px
+               window.
+               So below the threshold the sentence goes entirely and the list
+               takes the body. The controls it describes are all still on
+               screen — the tab strip above, the named buttons below, and the
+               footer's key list — which is why this one is droppable and they
+               are not. Doc 29 §3.5 already records that a phone-sized box is
+               where this pattern is tightest; this is that limit handled
+               rather than hidden. */
+            @container pmd-editor-box (max-height: 700px) {
+                /* …and the chat pill's reserve comes back, because on a box
+                   this shape the pill is not in the design box at all: the
+                   game area is 16:9 inside a taller screen, so the widget
+                   docks BELOW it (measured on a 390x844 phone — wrapper
+                   390x219 at y 312, pill at y 780). Paying for a collision
+                   that cannot happen costs a row where rows are scarcest. */
+                .palette-frame {
+                    bottom: 16px;
+                }
+
+                .how {
+                    display: none;
+                }
+
+                /* And the footer's key list, for the same reason at the other
+                   end of the panel: the footer region is capped and clips
+                   from the BOTTOM, which is where the room buttons are, so
+                   two lines of prose about which key does what were costing
+                   the button that switches to the yard. Measured: the footer
+                   over-ran its cap by 24px with this line in and fits
+                   without it. Every verb it names is a named button an inch
+                   below it; the yard is not reachable any other way. */
+                .hint {
+                    display: none;
+                }
             }
 
             .tabs {
@@ -423,12 +589,23 @@ type Pane = 'cursor' | 'palette' | 'swatches';
             /* The list's box, and it has to be DEFINITE: pageSize="auto"
                measures what the container gave the list, and a box derived
                from the list's own rows is circular and settles on one row
-               (doc 29 §3.6). Design space, so the share is of --ui-box-h —
-               the design box — never dvh. */
+               (doc 29 §3.6).
+
+               It takes the space the frame body has LEFT rather than a fixed
+               share of the design box, which is what it used to ask for
+               (--ui-box-h * 0.42). That share is not what is available: the
+               frame is capped, the header and footer are capped above and
+               below it, and on a portrait phone 0.42 of the box was larger
+               than the whole panel — the list was handed a zero box, declined
+               the measurement, and rendered its six fallback rows into
+               nothing. The chain that makes flex: 1 1 0 definite here is
+               the panel's own used height (top + bottom, above) → the frame's
+               .frame-body { flex: 1; min-height: 0 } → this. */
             .pane {
                 display: flex;
                 flex-direction: column;
-                height: calc(var(--ui-box-h, 1080px) * 0.42);
+                flex: 1 1 0;
+                min-height: 0;
             }
 
             .rows {
@@ -450,11 +627,19 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 color: rgba(255, 255, 255, 0.75);
             }
 
+            /* Two lines — the name, then the badges — rather than six spans
+               competing for one. At --ui-font-scale 3 a row is ~30px of text
+               in a panel whose whole width used to be 300px, so "Bookshelf"
+               plus "Floor" plus "×2" plus "in hand" on one line either
+               wrapped (breaking the uniform stride pageSize="auto" needs)
+               or overflowed sideways. Every row draws both lines whatever
+               badges it has, so the stride is one number. */
             .row-button {
                 display: flex;
                 align-items: center;
                 gap: 6px;
                 width: 100%;
+                box-sizing: border-box;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
@@ -464,6 +649,33 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 padding: 3px 6px;
                 cursor: pointer;
                 text-align: left;
+                /* Not an accident of the content: a uniform row is the one
+                   thing pageSize="auto" asks of a consumer (doc 29 §3.6).
+                   In em off the row's OWN font size, not in design px: this
+                   box exists to hold two lines of magnified text, so it has
+                   to track them. (Design space authors geometry in raw px —
+                   the exception is a length whose whole job is to fit text,
+                   and em is how ui-scale.config.ts says to write one.) */
+                min-height: 2.4em;
+            }
+
+            .row-text {
+                display: flex;
+                flex-direction: column;
+                gap: 1px;
+                flex: 1 1 auto;
+                /* A flex item's min-width is auto — its content — so a long
+                   piece name would push the row wider than the pane instead
+                   of ellipsing inside it. */
+                min-width: 0;
+            }
+
+            .row-meta {
+                display: flex;
+                align-items: baseline;
+                gap: 6px;
+                min-width: 0;
+                overflow: hidden;
             }
 
             /* The visible focus indicator (2.4.7/2.4.11) is the one in
@@ -490,8 +702,11 @@ type Pane = 'cursor' | 'palette' | 'swatches';
             }
 
             .thumb {
-                width: 20px;
-                height: 20px;
+                /* Sized off the row's font, for the reason .row-button's
+                   min-height is: a 20px swatch beside 30px text reads as a
+                   mistake, and this panel's proportions are its text's. */
+                width: 1.8em;
+                height: 1.8em;
                 flex: 0 0 auto;
                 image-rendering: pixelated;
                 object-fit: contain;
@@ -517,31 +732,55 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 height: 100%;
             }
 
+            /* A colour SWATCH, with no text in it. The word that used to be
+               here ("ART") was the only thing a player saw for a piece with
+               no picture yet — "Wooden Chair just says art on it". The state
+               is spelled out on the meta line instead, where it reads as a
+               sentence and where a screen reader gets it too. The dashed edge
+               is what says "not final", the way the plot's placeholder box
+               does. */
             .thumb.placeholder {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                border: 1px solid rgba(255, 255, 255, 0.4);
+                border: 1px dashed rgba(255, 255, 255, 0.55);
                 border-radius: 2px;
-                font-size: calc(6px * var(--ui-font-scale, 1));
-                color: #10121c;
             }
 
             .row-name {
-                flex: 1;
+                flex: 1 1 auto;
+                min-width: 0;
+                line-height: 1.15;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .row-layer,
+            .row-count,
+            .row-pending,
+            .row-held {
+                flex: 0 0 auto;
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                line-height: 1.25;
+                white-space: nowrap;
             }
 
             .row-layer,
             .row-count {
                 color: rgba(255, 255, 255, 0.7);
-                font-size: calc(8px * var(--ui-font-scale, 1));
             }
 
             .row-held {
-                flex: 0 0 auto;
                 color: #80d8ff;
-                font-size: calc(8px * var(--ui-font-scale, 1));
                 border: 1px solid rgba(128, 216, 255, 0.6);
+                border-radius: 3px;
+                padding: 0 3px;
+            }
+
+            /* "no art yet", in words. A badge rather than a tint, because a
+               state carried by colour alone is 1.4.1 — and because the tint
+               IS the piece's own colour here, so there is no spare one. */
+            .row-pending {
+                color: #f0c987;
+                border: 1px dashed rgba(240, 201, 135, 0.6);
                 border-radius: 3px;
                 padding: 0 3px;
             }
@@ -561,8 +800,36 @@ type Pane = 'cursor' | 'palette' | 'swatches';
 
             .hint,
             .cursor-pos {
+                /* Shrinks before the buttons do: the footer is capped and
+                   clips too, and a clipped Place button is worse than a
+                   clipped sentence about which key Place is on. */
+                flex: 0 1 auto;
+                min-height: 0;
+                overflow: hidden;
                 color: rgba(255, 255, 255, 0.7);
                 font-size: calc(9px * var(--ui-font-scale, 1));
+                /* Its own line box, stated (see .title). The hint separates
+                   its clauses with ·, which Pokemon-MD does not have — the
+                   fallback face draws it, so normal here is resolved off a
+                   different face than the rest of the panel and 0.625 would
+                   crush it. */
+                line-height: 1.35;
+            }
+
+            /* The editor talking back, visible. Reserves its line whether or
+               not there is anything to say, so the footer — and therefore the
+               list above it — does not resize every time the editor speaks. */
+            .announce {
+                margin: 0;
+                flex: 0 0 auto;
+                min-height: calc(11px * var(--ui-font-scale, 1));
+                color: #8fe08f;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+
+            .announce.bad {
+                color: #ff9a8f;
             }
 
             .footer {
@@ -577,6 +844,9 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 display: flex;
                 flex-wrap: wrap;
                 gap: 3px;
+                /* The buttons are the last thing to give: the footer region
+                   is capped and clips, and the prose above yields first. */
+                flex: 0 0 auto;
             }
 
             .action {
@@ -690,10 +960,36 @@ export class HomeEditorComponent {
      */
     protected readonly highlight = computed(() => this.list()?.cursor() ?? 0);
 
+    /**
+     * The editor's last word, for the one line that is both the visible
+     * feedback and the live region.
+     *
+     * The zero-width space is not decoration. A live region only speaks when
+     * its CONTENT CHANGES, and the announcement a player hears twice in a row
+     * is precisely the interesting one — clicking the same blocked cell again
+     * is what a confused player does, and "Something is already there."
+     * written over the identical string is a no-op to every screen reader.
+     * `seq` is bumped on every announcement, so alternating an invisible
+     * character by its parity makes the string differ when the message does
+     * not. The line itself is unchanged to look at.
+     */
     protected readonly announcement = computed(() => {
         const next = this.store.announcement();
-        return next ? this.t(next.key, next.params) : '';
+        if (!next) return '';
+        // The store names a piece by KEY, never by the registry's English
+        // label — this line is on screen now, so an English noun inside a
+        // Japanese sentence would be visible rather than merely spoken.
+        const params = next.itemKey
+            ? { ...next.params, item: this.t(next.itemKey) }
+            : next.params;
+        const text = this.t(next.key, params);
+        return next.seq % 2 === 0 ? text : `${text}${ZERO_WIDTH_SPACE}`;
     });
+
+    /** Is the editor currently saying no? The line is drawn differently. */
+    protected readonly announcementIsRefusal = computed(
+        () => this.store.announcement()?.tone === 'refusal',
+    );
 
     protected readonly validOk = computed(() => this.store.validity()?.ok !== false);
 
@@ -1032,6 +1328,16 @@ export class HomeEditorComponent {
         return this.brokenAssets().has(furnitureId);
     }
 
+    /**
+     * Does this row still have no picture? Either the registry never gave it
+     * one (doc 22 §8's labelled placeholder) or the CDN 404'd the one it
+     * named. The player does not care which; both draw the swatch and both
+     * say "no art yet" in words.
+     */
+    protected isArtPending(row: CatalogueRow): boolean {
+        return !row.def.baseTexture || this.isBroken(row.furnitureId);
+    }
+
     protected tint(value: number): string {
         return `#${value.toString(16).padStart(6, '0')}`;
     }
@@ -1052,13 +1358,22 @@ export class HomeEditorComponent {
         return this.t(`story.home.room.${roomId}`);
     }
 
-    /** Accessible name carries the piece AND its layer, not the image (1.1.1). */
-    protected rowLabel(nameKey: string, layer: string, owned: number): string {
-        return this.t('story.home.editor.row-label', {
-            item: this.t(nameKey),
-            layer: this.layerLabel(layer),
-            count: String(owned),
+    /**
+     * Accessible name carries the piece AND its layer, not the image (1.1.1)
+     * — and, for a row with no art yet, the same words the badge shows. An
+     * `aria-label` REPLACES the row's inner text for a screen reader, so a
+     * state that lives only in the badge would be a state only sighted
+     * players get.
+     */
+    protected rowLabel(row: CatalogueRow): string {
+        const label = this.t('story.home.editor.row-label', {
+            item: this.t(row.def.nameKey),
+            layer: this.layerLabel(row.def.layer),
+            count: String(row.owned),
         });
+        return this.isArtPending(row)
+            ? `${label}, ${this.t('story.home.editor.art-pending')}`
+            : label;
     }
 
     protected swatchLabel(themeName: string, section: string): string {
