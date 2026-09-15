@@ -123,6 +123,19 @@ const PLOT_DESCRIPTOR: DistrictDescriptor = {
 const RESIDENT_WANDER_MS = 4200;
 
 /**
+ * The two grace windows that stop ONE press from meaning two things: the
+ * keypress that opened the door must not instantly close it, and the keypress
+ * that sat the leader down is still being delivered to the other listeners
+ * when they would otherwise stand straight back up.
+ *
+ * Named rather than inline because `interactSwallowed` reports them to a
+ * probe: a spec waits for the key to mean something instead of sleeping past
+ * a number it cannot see.
+ */
+const INTERIOR_DOOR_GUARD_MS = 400;
+const STAND_UP_GRACE_MS = 250;
+
+/**
  * The watering sequence (doc 31 §2.1: "`Water_Spout_Drop` ×3 then
  * `Water_Spout_Splash` through the particle event; a watered bloom shows an
  * `Aqua_Ring` frame-0 glint until the day rolls").
@@ -943,6 +956,10 @@ export class PlotScene extends DistrictScene {
         adjacent: boolean;
         refused: boolean;
         sitting: boolean;
+        /** The interact key would be SWALLOWED right now — see the getter. */
+        swallowed: boolean;
+        /** Somebody is standing on the pointed cell and gets the key first. */
+        residentUnderCursor: boolean;
         yardOrigin: { x: number; y: number };
         yardPieces: number;
     } {
@@ -950,19 +967,48 @@ export class PlotScene extends DistrictScene {
             ? this.interiorInteraction()
             : this.yardInteraction;
         const room = this.interiorOpen ? this.viewRoom() : this.yardRoom();
+        const cursor = this.cursorCell();
         return {
             where: interaction ? (this.interiorOpen ? 'interior' : 'yard') : 'none',
             inside: this.interiorOpen,
             roomId: room?.id ?? null,
-            cursor: { ...this.cursorCell() },
+            cursor: { ...cursor },
             verb: interaction?.target.verb.verb ?? null,
             furnitureId: interaction?.target.item.furnitureId ?? null,
             adjacent: interaction?.target.adjacent ?? false,
             refused: interaction?.kind === 'refused',
             sitting: !!this.sitting,
+            swallowed: this.interactSwallowed,
+            residentUnderCursor: this.houseOpen && !!this.residentAt(cursor.x, cursor.y),
             yardOrigin: { ...this.yardOrigin },
             yardPieces: this.yardSet?.count() ?? 0,
         };
+    }
+
+    /**
+     * True while a press of the interact key would be SWALLOWED rather than
+     * acted on — every early return in `interact()`, plus the two grace
+     * windows that exist so a press cannot both open a thing and close it.
+     *
+     * This is here so a probe can WAIT for the key to mean something instead
+     * of sleeping for longer than the guard and hoping (doc 11). The guards
+     * are wall-clock (`interiorEnteredAt`'s 400ms, `sitting.at`'s 250ms) but
+     * they are measured from a moment a Playwright spec cannot see, so
+     * "sleep 700ms and press" is a race against whatever else the loaded box
+     * put between the door opening and the press — which is how
+     * `furniture-anchoring`'s sit case failed at `--workers=4` and passed
+     * alone.
+     */
+    private get interactSwallowed(): boolean {
+        // Seated, the ONLY thing any key does is stand up, and the keydown
+        // handler asks that first — so the seat grace is the whole answer.
+        if (this.sitting) return Date.now() - this.sitting.at < STAND_UP_GRACE_MS;
+        if (this.dialogBusy || this.departing || this.dialogService.hasOpenDialogs()) return true;
+        if (this.visitBusy) return true;
+        if (this.editor.open()) return true;
+        return (
+            this.interiorOpen && Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS
+        );
     }
 
     /**
@@ -1056,7 +1102,7 @@ export class PlotScene extends DistrictScene {
         if (this.editor.open()) return;
         if (this.interiorOpen) {
             // The keypress that opened the door must not instantly close it
-            if (Date.now() - this.interiorEnteredAt <= 400) return;
+            if (Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS) return;
             // Somebody standing where the cursor points gets a word first
             if (this.houseOpen && this.talkToResidentUnderCursor()) return;
             // Then the piece under the hand — a chair you press E at is a
@@ -1204,7 +1250,7 @@ export class PlotScene extends DistrictScene {
      * listeners, and without it the leader would stand up in the same frame.
      */
     private standUpOnInput(): boolean {
-        if (!this.sitting || Date.now() - this.sitting.at < 250) return false;
+        if (!this.sitting || Date.now() - this.sitting.at < STAND_UP_GRACE_MS) return false;
         this.standUp();
         return true;
     }
