@@ -1,6 +1,7 @@
 import type { DistrictDescriptor, DistrictExit } from '../district/district-descriptor';
 import type { DistrictStationDef } from '../district/district-stations';
 import type { MapPoint, MapRect } from '../district/district-map';
+import type { PaintedWaterSpec } from '../district/district-painted-water';
 import { Scenes } from '../../../shared/enums/scenes';
 import { HUB_BGM } from '../../../shared/config/music-registry';
 import type { ColumnEvent } from '../../../shared/config/column-vfx.config';
@@ -389,6 +390,51 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
         },
     },
 ];
+
+/**
+ * The square's river (W6) — "it would be nice if we could animate the water
+ * in the main hub world section (to the left of the kecleon shop and runs
+ * down the map)" (owner, 2026-09-15).
+ *
+ * Every number here was measured off the shipped 944×704 painting and is
+ * locked by `square-river.spec.ts`; `district-painted-water.ts` says what the
+ * fields mean and why the water is cut from the painting rather than fetched.
+ *
+ * - **mask** — hue 175…215° at saturation ≥ 0.55 and lightness ≥ 0.35 is the
+ *   river's lit surface and nothing else on the map. Two neighbours in that
+ *   hue family have to be kept out and each is excluded by a different floor:
+ *   the shade band along the far bank (and the shadow under the north ledge)
+ *   is rgb 72,120,144 → s 0.33, and the dark water line against the near bank
+ *   is rgb 24,96,120 → l 0.28. Run over the shipped painting the threshold
+ *   alone comes back as exactly TWO regions — the reach above the bridge and
+ *   the reach below it — and the erosion is then purely the shoreline guard,
+ *   leaving 14608px whose every pixel is one of the water's own four colours.
+ * - **tile** — a 16×128 crop of the river's own surface out of the long
+ *   straight reach below the bridge, at 2.25% sparkle. Power-of-two because
+ *   a `TileSprite` stretches a non-POT frame; its border row and column are
+ *   flat water, so neither wrap cuts a sparkle.
+ * - **scroll** — down the map, which is the way this river runs.
+ * - **above** — the bridge and the shadow it casts on the water, re-laid over
+ *   the moving surface. The mask already spares both (wood is not blue, and
+ *   the cast shadow is the same desaturated slate as the bank), so this is
+ *   belt AND braces: it puts the bridge above the water by depth, so a later
+ *   widening of the colour window cannot walk the river over it.
+ */
+export const SQUARE_RIVER: PaintedWaterSpec = {
+    textureKey: 'tiles',
+    imageUrl: 'feature/hub-world/5327.png',
+    mask: {
+        hue: [175, 215],
+        minSaturation: 0.55,
+        minLightness: 0.35,
+        maxLightness: 0.95,
+        erode: 1,
+        minRegionPx: 64,
+    },
+    tile: { x: 134, y: 364, w: 16, h: 128 },
+    scroll: { dx: 0, dy: 1 },
+    above: [{ x: 107, y: 296, w: 84, h: 65 }],
+};
 
 /**
  * Pokémon Square, as data (doc 32 §6 H4).
