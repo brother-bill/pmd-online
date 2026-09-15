@@ -1,0 +1,443 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.10.2",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "width": 17,
+ "height": 28,
+ "tilewidth": 24,
+ "tileheight": 24,
+ "infinite": false,
+ "nextlayerid": 7,
+ "nextobjectid": 35,
+ "tilesets": [],
+ "properties": [
+  {
+   "name": "source",
+   "type": "string",
+   "value": "PMDODump garden_end.rsground / GardenEnd"
+  },
+  {
+   "name": "music",
+   "type": "string",
+   "value": "Aftermath 2.ogg"
+  },
+  {
+   "name": "animLayers",
+   "type": "string",
+   "value": "[]"
+  }
+ ],
+ "layers": [
+  {
+   "type": "imagelayer",
+   "name": "Below Player",
+   "image": "feature/district/garden.png",
+   "x": 0,
+   "y": 0,
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "obstacles",
+   "objects": [
+    {
+     "id": 1,
+     "name": "",
+     "x": 0,
+     "y": 0,
+     "width": 408,
+     "height": 176,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "",
+     "x": 0,
+     "y": 176,
+     "width": 192,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "",
+     "x": 216,
+     "y": 176,
+     "width": 192,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "",
+     "x": 0,
+     "y": 184,
+     "width": 160,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 5,
+     "name": "",
+     "x": 248,
+     "y": 184,
+     "width": 160,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 6,
+     "name": "",
+     "x": 0,
+     "y": 192,
+     "width": 152,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 7,
+     "name": "",
+     "x": 0,
+     "y": 208,
+     "width": 144,
+     "height": 464,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 8,
+     "name": "",
+     "x": 264,
+     "y": 208,
+     "width": 144,
+     "height": 464,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 9,
+     "name": "",
+     "x": 144,
+     "y": 264,
+     "width": 8,
+     "height": 408,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 10,
+     "name": "",
+     "x": 248,
+     "y": 264,
+     "width": 16,
+     "height": 408,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 11,
+     "name": "",
+     "x": 152,
+     "y": 272,
+     "width": 8,
+     "height": 400,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 12,
+     "name": "",
+     "x": 160,
+     "y": 280,
+     "width": 8,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 13,
+     "name": "",
+     "x": 240,
+     "y": 280,
+     "width": 8,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 14,
+     "name": "",
+     "x": 160,
+     "y": 408,
+     "width": 8,
+     "height": 264,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 15,
+     "name": "",
+     "x": 240,
+     "y": 408,
+     "width": 8,
+     "height": 264,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 16,
+     "name": "",
+     "x": 168,
+     "y": 416,
+     "width": 8,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 17,
+     "name": "",
+     "x": 232,
+     "y": 416,
+     "width": 8,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 18,
+     "name": "",
+     "x": 168,
+     "y": 552,
+     "width": 8,
+     "height": 120,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 19,
+     "name": "",
+     "x": 232,
+     "y": 552,
+     "width": 8,
+     "height": 120,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 20,
+     "name": "",
+     "x": 176,
+     "y": 560,
+     "width": 8,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 21,
+     "name": "",
+     "x": 224,
+     "y": 560,
+     "width": 8,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 22,
+     "name": "Cutscene_Trigger",
+     "x": 168,
+     "y": 288,
+     "width": 72,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 23,
+     "name": "Berry_Basket_Red",
+     "x": 196,
+     "y": 188,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 24,
+     "name": "Berry_Basket_Blue_1",
+     "x": 176,
+     "y": 196,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 25,
+     "name": "Berry_Basket_Blue_2",
+     "x": 216,
+     "y": 196,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 26,
+     "name": "Berry_Basket_Blue_3",
+     "x": 212,
+     "y": 200,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 27,
+     "name": "Berry_Basket_Blue_4",
+     "x": 185,
+     "y": 234,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 28,
+     "name": "South_Exit",
+     "x": 176,
+     "y": 664,
+     "width": 56,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 29,
+     "name": "Gracidea",
+     "x": 196,
+     "y": 216,
+     "width": 16,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Exits",
+   "objects": [
+    {
+     "id": 1,
+     "name": "cutscene_trigger",
+     "x": 168,
+     "y": 288,
+     "width": 72,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "south_exit",
+     "x": 176,
+     "y": 664,
+     "width": 56,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Stations",
+   "objects": [
+    {
+     "id": 1,
+     "name": "gracidea",
+     "x": 204.0,
+     "y": 224.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "start",
+     "x": 204,
+     "y": 656,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "NPCs",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Shaymin",
+     "x": 204,
+     "y": 232,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "shaymin"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Decorations",
+   "objects": [],
+   "visible": true,
+   "opacity": 1
+  }
+ ]
+}
