@@ -7,7 +7,9 @@ import { NORTH_BGM } from '../../../shared/config/music-registry';
  * Who stands on the Guild Grounds (doc 32 §3, H2) — as data.
  *
  * Doc 32 §1 measured the square's clutter and §3 decided where each knot
- * goes; these are the eight rows that left. Nothing here is a coordinate
+ * goes; these are the rows that left — seven of the original eight, since the
+ * owner's 2026-09-15 playtest sent Chansey's register home to the square and
+ * left the tree-hut door behind as `guildhall`. Nothing here is a coordinate
  * typed against a screenshot: every row names a point on `north.json`'s own
  * "Stations" object layer (the painted maps ship their anchors, unlike the
  * square), and `x`/`y` are only the fallback for a map that loses one.
@@ -19,9 +21,19 @@ import { NORTH_BGM } from '../../../shared/config/music-registry';
  * whole graph into a jsdom worker.
  */
 
-/** The Guild Grounds' station keys — the hub's own, carried over verbatim. */
+/**
+ * The Guild Grounds' station keys — the hub's own, carried over verbatim,
+ * plus the one that is this map's alone.
+ *
+ * `guildhall` is the tree-hut door. It was `team` until the owner's playtest
+ * (2026-09-15) sent Chansey's register back to the square, and the door is a
+ * station rather than a hole in the table because a painted door with a
+ * walk-up prompt that vanished is a dead door: doc 32 §3's correction keeps
+ * "the guild" here and has it open what the guild actually holds for you, the
+ * Team Log.
+ */
 export type NorthStationKey =
-    | 'team'
+    | 'guildhall'
     | 'megashop'
     | 'quiz'
     | 'dojo'
@@ -32,8 +44,8 @@ export type NorthStationKey =
     | 'rps';
 
 /**
- * The Guild Grounds' eight stations (nine rows — the Play Yard is a notice
- * plus its three tables).
+ * The Guild Grounds' stations (nine rows — the Play Yard is a notice plus its
+ * three tables, and the guild tree-hut is a door with no keeper).
  *
  * Coordinates were picked by flooding the shipped obstacle layer from the
  * south gate, not by eye: every row below is stood-next-to from all eight
@@ -41,17 +53,22 @@ export type NorthStationKey =
  * NPC placements. `district-station-reach.spec.ts` re-judges all of it.
  */
 export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
-    // The guild tree-hut's door IS the guild hall (doc 32 §3): Chansey's
-    // desk moves onto PMDO's own `entrance_post_office` marker.
+    // The guild tree-hut's door, on PMDO's own `entrance_post_office` marker.
+    //
+    // H2 stood Chansey's register here; the owner's playtest (2026-09-15)
+    // sent the register back to the square, because parties are made and
+    // dispatched at the dungeon gate. What is left is the DOOR — no keeper,
+    // and deliberately still a station: the guild hall is the one building on
+    // this map a player walks up to, and a door whose prompt disappeared with
+    // the clerk reads as scenery. The label says whose it is and the sublabel
+    // says what it opens (doc 32 §3), which is the dungeon gate's idiom.
     {
-        key: 'team',
+        key: 'guildhall',
         anchor: 'entrance_post_office',
         x: 416,
         y: 176,
-        labelKey: 'story.district.north.station.team',
-        npcId: '0113',
-        npcName: 'Chansey',
-        cast: 'team',
+        labelKey: 'story.district.north.station.guildhall',
+        sublabelKey: 'story.district.north.station.guildhall-sub',
     },
     // Battle gear by the dojo: the mega-stone brother takes the market
     // stall PMDO already painted a Kecleon behind.
