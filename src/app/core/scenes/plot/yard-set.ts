@@ -111,6 +111,20 @@ export function yardPropDepth(def: FurnitureDef, bottomRow: number): number {
 }
 
 /**
+ * Depth for the STRUCTURE standing on the yard (doc 33 §3, W5a).
+ *
+ * A house is a tall yard prop that the player did not place: its feet are on
+ * the door cell, its art overhangs upward, and it sorts against the walker by
+ * that row like any hedge. So it is the standing band, refined by the door's
+ * row — deliberately NOT `yardWalkerDepth`, whose tie-break settles a draw in
+ * the WALKER's favour and would put the leader in front of a house they are
+ * standing level with.
+ */
+export function yardStructureDepth(doorRow: number): number {
+    return propDepth(AMBIENT_DEPTH, doorRow);
+}
+
+/**
  * Depth for a walker whose feet are at `worldY`, on the props' own scale.
  *
  * A prop that stands on row R has its feet on the BOTTOM of that row, one

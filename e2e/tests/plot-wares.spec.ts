@@ -133,14 +133,19 @@ test.describe('Kecleon Wares on the west road (doc 32 §6 H4)', () => {
             () => (window as any).__pmdTestApi.currentScene() === 'PlotScene',
             { timeout: 60_000 },
         );
-        // The camp's own arrival point, off its "Stations" layer.
+        // The camp's own arrival point, off its "Stations" layer. The walker
+        // is a CDN fetch behind the map, so both the anchors and the leader
+        // are polled for rather than slept past.
         let base = await plotBase(page);
+        let spawn!: { x: number; y: number };
         await expect(async () => {
             base = await plotBase(page);
             expect(base?.anchors?.['wares']).toBeTruthy();
+            const at = await playerPos(page);
+            expect(at).not.toBeNull();
+            spawn = at!;
         }).toPass({ timeout: 30_000 });
         const wares = base.anchors['wares'];
-        const spawn = (await playerPos(page))!;
 
         // ─── across the camp to the stall ───
         // One axis at a time, the long one first: a diagonal run into a tree

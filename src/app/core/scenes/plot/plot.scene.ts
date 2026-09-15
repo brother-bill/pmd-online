@@ -67,6 +67,7 @@ import {
     itemAt,
     roomDoor,
     slotCap,
+    yardDoorCell,
 } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 import { resolveHomeInteract, seatCell } from '../../../shared/lib/home/home-interact';
@@ -81,7 +82,7 @@ import {
     worldToCell,
 } from './interior-set';
 import type { InteriorSet } from './interior-set';
-import { buildYardSet, yardWalkerDepth } from './yard-set';
+import { buildYardSet, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
 import { SHADOW_SHEET } from '../../../shared/lib/home/furniture-draw';
@@ -751,31 +752,31 @@ export class PlotScene extends DistrictScene {
             .sprite(at.x, at.y, texture, stillFrameName(house.sheet))
             .setOrigin(0.5, 1)
             .setDisplaySize(house.art.w, house.art.h)
-            .setDepth(yardWalkerDepth(this.yardOrigin.y, at.y));
+            // Its feet are on the door cell — the middle of its own yard.
+            .setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
     }
 
     /**
      * The camp's own set dressing and its animated water.
      *
-     * PMDO's `Decorations` are the camp's flower beds; the ones that fell
-     * inside the yard grid are the OWNER's now (`seedCampFlowers` handed them
-     * over as placements), so they are filtered out here or the same bed
-     * would be drawn twice — once by the map and once by the yard.
+     * PMDO's `Decorations` are the camp's flower beds. The map draws the ones
+     * OUTSIDE the yard grid; everything inside it is the owner's ground, and
+     * the map draws none of it.
+     *
+     * "Inside the grid", not "still standing there": a bed handed over by
+     * `seedCampFlowers` and then picked up has to STAY picked up. Keying this
+     * on the placements would resurrect it as scenery the moment it was
+     * sold — the same bed, in the same cell, that the owner just cleared, and
+     * now not even something they can pick up again.
      */
     private async createCampScenery(): Promise<void> {
         const reducedMotion = prefersReducedMotion();
         const alive = () => this.scene.isActive();
-        const owned = new Set(
-            (this.yardRoom()?.placed ?? [])
-                .filter(item => item.instanceId.includes('-camp-'))
-                .map(item => item.instanceId),
-        );
         const size = this.yardSize();
         const decorations = this.map.decorations.filter(decoration => {
             const cx = Math.floor((decoration.x - this.yardOrigin.x) / CELL_PX);
             const cy = Math.floor((decoration.y - this.yardOrigin.y) / CELL_PX);
-            if (cx < 0 || cy < 0 || cx >= size.w || cy >= size.h) return true;
-            return !owned.has(`${decoration.name.toLowerCase()}-camp-${cx}-${cy}`);
+            return cx < 0 || cy < 0 || cx >= size.w || cy >= size.h;
         });
         this.campProps = await mountMapDecorations(this, this.sheetLoader, decorations, {
             reducedMotion,
@@ -1149,7 +1150,13 @@ export class PlotScene extends DistrictScene {
     private updateYardWalkerDepth(): void {
         const sprite = this.player?.sprite;
         if (!sprite || this.sitting || this.interiorOpen) return;
-        if (!this.yardSet || this.yardSet.count() === 0) return;
+        // Always, now — not "only when the yard has something in it".
+        // Before W5a the plot had nothing tall on it but a 48px tent, so an
+        // empty yard could leave the walker on `PMDAnimationDriver`'s own
+        // depth of 10 and nothing looked wrong. There is a house standing in
+        // the middle of the yard now, drawn in this band, and a walker left
+        // at 10 would be behind it from every direction — including standing
+        // at its own front door.
         const depth = yardWalkerDepth(this.yardOrigin.y, sprite.y);
         sprite.setDepth(depth);
         this.player.shadow?.setDepth(depth - 0.001);
@@ -1769,6 +1776,12 @@ export class PlotScene extends DistrictScene {
      * an error dialog (doc 19 §7).
      */
     private async beginVisit(target: Parameters<HomeVisitStore['begin']>[0]): Promise<void> {
+        // The scene stages asynchronously — the leader's sprite sheet is a
+        // CDN fetch — and `openDebugVisit` can be called the moment the scene
+        // key goes active. Bail rather than half-visit: the same guard, and
+        // the same reason, as `enterInterior`'s. A caller that gets nothing
+        // retries (doc 11's probes all do).
+        if (!this.player?.sprite) return;
         this.visitBusy = true;
         this.player.inputLocked = true;
         try {
@@ -1848,12 +1861,16 @@ export class PlotScene extends DistrictScene {
      * directly would leave the visited layout drawn on our own ground, which
      * is precisely the bug these hooks exist to catch.
      */
-    async openDebugVisit(target: Parameters<HomeVisitStore['begin']>[0]): Promise<void> {
+    async openDebugVisit(target: Parameters<HomeVisitStore['begin']>[0]): Promise<boolean> {
+        if (!this.player?.sprite) return false;
         await this.beginVisit(target);
+        return !!this.visits.visit();
     }
 
-    async leaveDebugVisit(): Promise<void> {
+    async leaveDebugVisit(): Promise<boolean> {
+        if (!this.player?.sprite) return false;
         await this.returnToOwnPlot();
+        return !this.visits.visit();
     }
 
     /** A live visit is somebody's actual house; a copy says so honestly. */

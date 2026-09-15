@@ -115,7 +115,11 @@ async function plantAPair(page: Page): Promise<{ placed: number; roomId: string 
             if (editor.state().roomId === 'yard') break;
         }
         let placed = 0;
-        for (const [x, y] of [[2, 1], [3, 1]]) {
+        // The bottom row of a tier-1 yard. Since W5a (doc 33 §3) the yard is
+        // the ground AROUND the door — a 5×5 grid with the house standing in
+        // the middle of it — so the rows above the door cell are wall, and a
+        // pair planted there is refused with `not-your-ground`.
+        for (const [x, y] of [[1, 4], [2, 4]]) {
             editor.select('flowers_town_3');
             editor.cursor(x, y);
             if (await editor.place()) placed++;
@@ -216,8 +220,21 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         expect(seed.species).toBe('tulip');
         expect(seed.genes).toMatch(/^[0-2]{3}$/);
         expect(seed.roomId).toBe('yard');
-        expect([2, 3]).toContain(seed.x);
-        expect([0, 2]).toContain(seed.y);
+        // Adjacent to a parent, stated as the RULE rather than as the two
+        // cells the rule happened to leave free: the pair moved when W5a
+        // (doc 33 §3) made the yard the ground around the door, and a spec
+        // that pins coordinates has to be re-derived every time the grid does.
+        const parents = [
+            { x: 1, y: 4 },
+            { x: 2, y: 4 },
+        ];
+        expect(
+            parents.some(
+                parent =>
+                    Math.abs(parent.x - seed.x) + Math.abs(parent.y - seed.y) === 1,
+            ),
+            `the seed landed at ${seed.x},${seed.y}, next to neither parent`,
+        ).toBe(true);
         // …and the roll SAID so, rather than the seed simply appearing.
         expect(seeded.lastRoll.rolled).toBe(true);
         expect(seeded.lastRoll.events.map((e: any) => e.kind)).toContain('seeded');
@@ -287,7 +304,9 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
                 if (editor.state().roomId === 'yard') break;
             }
             editor.select('flowers_town_3');
-            editor.cursor(2, 1);
+            // Bottom row again — the house stands in the middle of the yard
+            // since W5a (doc 33 §3), so row 1 is wall.
+            editor.cursor(2, 4);
             const placed = await editor.place();
             editor.close();
             if (!placed) return { opened: true, placed: false };

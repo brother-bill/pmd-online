@@ -147,6 +147,11 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
             base = await plotBase(page);
             expect(base?.terrain).toBe('forest');
             expect(base?.door).toBeTruthy();
+            // The structure is resolved in `onDistrictCreate`, a beat after
+            // the map is read — so this is what "staged" means here, and
+            // polling for it keeps the walk below off a half-built scene
+            // rather than sleeping past one.
+            expect(base?.house).toBeTruthy();
         }).toPass({ timeout: 40_000 });
 
         // The camp's own music, not the old west road's Rescue Team Base.
@@ -237,16 +242,25 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         });
         await openPlot(page);
         await expect(async () => {
-            expect((await plotBase(page))?.terrain).toBe('forest');
+            const home = await plotBase(page);
+            expect(home?.terrain).toBe('forest');
+            expect(home?.house).toBeTruthy();
         }).toPass({ timeout: 40_000 });
 
         // Chansey's model home is on the garden (model-homes.ts). A visit is
         // a scene restart now, because the host's base is a different MAP —
         // which is the whole thing this case exists to prove.
-        await page.evaluate(() => (window as any).__pmdTestApi.visitHome('model:chansey'));
+        // ONCE, then poll: the visit restarts the scene, and re-issuing it
+        // on every retry would restart it again and the poll would never see
+        // a settled camp.
+        const state = await page.evaluate(() =>
+            (window as any).__pmdTestApi.visitHome('model:chansey'),
+        );
+        expect(state.status).toBe('ready');
         await expect(async () => {
             const visited = await plotBase(page);
             expect(visited?.terrain).toBe('garden');
+            expect(visited?.house).toBeTruthy();
         }).toPass({ timeout: 60_000 });
 
         // Their tier, their structure, their yard grid — and ours untouched
@@ -256,6 +270,7 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         expect([visited.yard.w, visited.yard.h]).toEqual([7, 7]);
 
         await page.evaluate(() => (window as any).__pmdTestApi.leaveHomeVisit());
+        // Same rule coming back: one call, then poll for the camp to settle.
         await expect(async () => {
             const home = await plotBase(page);
             expect(home?.terrain).toBe('forest');

@@ -816,14 +816,19 @@ export class TestApiService {
                 // probe that begins the visit in the store alone would draw
                 // the host's layout on our own ground.
                 const scene = this.scenes.getCurrentScene() as unknown as {
-                    openDebugVisit?: (t: typeof target) => Promise<void>;
+                    openDebugVisit?: (t: typeof target) => Promise<boolean>;
                 };
-                if (scene?.openDebugVisit) {
-                    await scene.openDebugVisit(target);
+                // `false` means the scene is still staging its walker, which
+                // a probe retries; the store fallback below is for a caller
+                // that is not standing on the plot at all.
+                if (scene?.openDebugVisit && (await scene.openDebugVisit(target))) {
                     const live = this.homeVisits.visit();
                     return live
                         ? { status: live.status, source: live.source, plotKey: live.plotKey }
                         : { status: 'empty', source: 'local', plotKey: '' };
+                }
+                if (scene?.openDebugVisit) {
+                    return { status: 'loading', source: 'local', plotKey: '' };
                 }
                 const state = await this.homeVisits.begin(target);
                 return { status: state.status, source: state.source, plotKey: state.plotKey };
@@ -831,10 +836,10 @@ export class TestApiService {
             /** Leave whatever house we are in and stand on our own plot. */
             leaveHomeVisit: async () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
-                    leaveDebugVisit?: () => Promise<void>;
+                    leaveDebugVisit?: () => Promise<boolean>;
                 };
-                if (scene?.leaveDebugVisit) await scene.leaveDebugVisit();
-                else this.homeVisits.end();
+                if (scene?.leaveDebugVisit) return scene.leaveDebugVisit();
+                this.homeVisits.end();
                 return true;
             },
 

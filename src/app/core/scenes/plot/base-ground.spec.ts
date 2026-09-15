@@ -25,6 +25,8 @@ import {
     seedYardPlacements,
     yardOrigin,
 } from './base-ground';
+import { yardStructureDepth, yardWalkerDepth } from './yard-set';
+import { DISTRICT_DEPTHS } from '../district/district-plumbing';
 
 /**
  * The ground a base owns, and what rides to a visitor (doc 33 §3, W5a).
@@ -224,6 +226,33 @@ describe('the structure stands on the yard without sealing it (doc 33 §3)', () 
                 candidate,
             ),
         ).toEqual({ ok: false, reason: 'not-your-ground' });
+    });
+});
+
+describe('the house sorts against the walker, and under the camp roof (doc 33 §3)', () => {
+    it('stands in the walker band, so the leader can be in front of it', () => {
+        const doorRow = yardRadius(2);
+        const house = yardStructureDepth(doorRow);
+        const origin = yardOrigin(DOOR, 2);
+        // At the door's own y the leader is level with the house's feet, so
+        // the house wins — feet-anchoring's usual reading.
+        expect(yardWalkerDepth(origin.y, DOOR.y)).toBeLessThan(house);
+        // One cell further down and they are standing in front of it.
+        expect(yardWalkerDepth(origin.y, DOOR.y + CELL_PX)).toBeGreaterThan(house);
+        // …and one cell up, behind it.
+        expect(yardWalkerDepth(origin.y, DOOR.y - CELL_PX)).toBeLessThan(house);
+    });
+
+    it('stays under a map layer that draws OVER the player', () => {
+        // The snow camp's ice pillars are an `Above Player` imagelayer, and
+        // W5a is the first build where a base can stand on a map that has
+        // one — so the two bands meet here for the first time. A roof drawn
+        // under the house it is a roof for is the regression this pins.
+        const tallest = yardStructureDepth(yardRadius(4));
+        expect(DISTRICT_DEPTHS.above).toBeGreaterThan(tallest);
+        expect(DISTRICT_DEPTHS.above).toBeGreaterThan(
+            yardWalkerDepth(yardOrigin(DOOR, 4).y, DOOR.y + 4 * CELL_PX),
+        );
     });
 });
 

@@ -33,10 +33,13 @@ import {
  * - `wares`  — Kecleon's furniture stall, by the house (doc 32 §3 put it on
  *              the west road; it goes wherever the west road now is);
  * - `sign`   — the visiting signpost, at the exit;
- * - `pond`   — only on a camp that HAS water. Forest, cliff, snow, garden and
- *              the rest simply do not, and the honest thing is to say so in
- *              copy (`story.home.terrain.<id>.pond-elsewhere`) rather than
- *              paint a puddle in: Whiscash keeps his pier on the Landing.
+ * - `pond`   — only on a camp that HAS water: the canyon's river and the
+ *              spring's pool. The other five simply do not have any, and the
+ *              honest thing is to say so in the PICKER
+ *              (`story.home.terrain.pond-elsewhere`) rather than paint a
+ *              puddle in — Whiscash keeps his pier on the Landing, and a
+ *              station that vanishes with a choice has to be named in the
+ *              choice (doc 19 §7).
  *
  * ## Why the exit is not PMDO's own rect
  *
