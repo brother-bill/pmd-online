@@ -1,0 +1,122 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.10.2",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "width": 22,
+ "height": 26,
+ "tilewidth": 24,
+ "tileheight": 24,
+ "infinite": false,
+ "nextlayerid": 7,
+ "nextobjectid": 3,
+ "tilesets": [],
+ "properties": [
+  {
+   "name": "source",
+   "type": "string",
+   "value": "PMDODump end_treacherous_mountain.rsground / MountainPeak"
+  },
+  {
+   "name": "music",
+   "type": "string",
+   "value": "Cave Camp.ogg"
+  },
+  {
+   "name": "animLayers",
+   "type": "string",
+   "value": "[]"
+  }
+ ],
+ "layers": [
+  {
+   "type": "imagelayer",
+   "name": "Below Player",
+   "image": "feature/district/peak.png",
+   "x": 0,
+   "y": 0,
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "obstacles",
+   "objects": [],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Exits",
+   "objects": [],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Stations",
+   "objects": [
+    {
+     "id": 1,
+     "name": "entrance",
+     "x": 252,
+     "y": 448,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "NPCs",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Salamence",
+     "x": 252,
+     "y": 168,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "salamence"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Decorations",
+   "objects": [],
+   "visible": true,
+   "opacity": 1
+  }
+ ]
+}
