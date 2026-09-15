@@ -9,8 +9,12 @@ import {
     nextRotation,
 } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
-import type { SwatchDef } from '../../../shared/config/swatch-registry';
+import {
+    getSwatchDef,
+    sanitizeSwatchRef,
+    swatchRef,
+} from '../../../shared/config/swatch-registry';
+import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
 import {
     EXTERIOR_ID,
     EXTERIOR_SIZE,
@@ -66,12 +70,7 @@ export interface EditorAnnouncement {
 type UndoStep =
     | { kind: 'place'; roomId: string; item: PlacedItem }
     | { kind: 'pick-up'; roomId: string; item: PlacedItem }
-    | { kind: 'swatch'; roomId: string; section: 'wall' | 'floor'; previous?: PlacedRoomSwatch };
-
-interface PlacedRoomSwatch {
-    tileset: string;
-    variant: string;
-}
+    | { kind: 'swatch'; roomId: string; section: 'wall' | 'floor'; previous?: SwatchRef };
 
 /** Re-exported for the T2b call sites; the constant lives in `placement`. */
 export { EXTERIOR_SIZE } from '../../../shared/lib/home/placement';
@@ -600,8 +599,13 @@ export class HomeEditorStore {
             id,
             w,
             h,
-            wallpaper: raw?.['wallpaper'] as PlacedRoomSwatch | undefined,
-            floor: raw?.['floor'] as PlacedRoomSwatch | undefined,
+            // Read, never cast: since D3 a surface has two shapes (doc 31
+            // §2.2) and a save written by a later build — or by a build
+            // whose sheet row has since been retuned — must hydrate into
+            // one of them or into nothing, not into a half-shaped object
+            // the renderer then has to defend against.
+            wallpaper: sanitizeSwatchRef(raw?.['wallpaper']),
+            floor: sanitizeSwatchRef(raw?.['floor']),
             placed,
         };
     }

@@ -48,9 +48,29 @@ const itemTextures = [
     ...new Set([
         ...[...read('item-registry.ts').matchAll(/\btexture:\s*'([A-Za-z0-9_.]+)'/g)],
         ...[...read('furniture-registry.ts').matchAll(/\bitemTexture:\s*'([A-Za-z0-9_.]+)'/g)],
-        ...[...read('swatch-registry.ts').matchAll(/'([A-Za-z0-9_]+\.None)'/g)],
+        ...[...swatchSectionTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
     ].map(m => m[1])),
 ];
+
+/**
+ * A swatch's two bag icons, read out of `SECTION_TEXTURE` and nowhere else.
+ *
+ * This used to be a blanket `'*.None'` sweep of the whole file, which was
+ * correct while the only such strings in it WERE the two icons. Doc 31 §2.2
+ * (D3) put `sheet: 'Floor_MagmaCavern2.None'` in the same file and the sweep
+ * reported eight `item/` icons missing that were never icons — and the D5
+ * rows among them name art the pipeline has not exported yet, which is a
+ * state the registry is designed for and CI must not fail on. Same lesson as
+ * the comment above: match by FIELD, not by shape.
+ */
+function swatchSectionTextures(): string {
+    const block = read('swatch-registry.ts').match(/SECTION_TEXTURE[^=]*=\s*{([^}]*)}/)?.[1];
+    if (!block) {
+        console.error('✗ SECTION_TEXTURE not found in swatch-registry.ts — the scanner is stale');
+        process.exit(1);
+    }
+    return block;
+}
 
 /**
  * Furniture props name their art `<Name>.None` or `<Name>.Flip` under

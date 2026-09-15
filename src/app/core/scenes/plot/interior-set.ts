@@ -1,6 +1,13 @@
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import type { AnimatedPropHandle } from '../../../shared/lib/dungeon/sheets/animated-prop';
+import type { RoomEffects } from '../../../shared/config/room-effects.config';
+import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-registry';
+import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
+import {
+    cellPhase,
+    playAnimatedProp,
+    type AnimatedPropHandle,
+} from '../../../shared/lib/dungeon/sheets/animated-prop';
 import {
     CELL_PX,
     cellToWorld,
@@ -10,6 +17,7 @@ import {
 } from '../../../shared/lib/home/furniture-draw';
 import { roomDoor, surfaceHostAt } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
+import { resolveRoomEffects } from '../../../shared/lib/home/room-effects';
 import { drawPlacedItem, type ShadowArt } from './placed-props';
 
 /**
@@ -114,6 +122,14 @@ export interface InteriorSetOptions {
      * still": the sheet has not landed yet, or there is no art at all.
      */
     animatedProp?: (def: FurnitureDef) => AnimatedPropHandle | null;
+    /**
+     * Animated wallpapers and floors (doc 31 §2.2, D3) — the same bargain as
+     * `animatedProp`, for the SURFACE rather than the props on it: the scene
+     * owns the loader and has already awaited the atlas, and returning null
+     * means "the strip is not in yet", which falls back to the swatch's still
+     * twin and then to flat colour.
+     */
+    swatchSkin?: (ref: SheetSwatchRef) => AnimatedPropHandle | null;
     /** Hold every animation on frame 0 (the app reduced-motion opt-out). */
     reducedMotion?: boolean;
     /** Drop-shadow art if the operator has uploaded it (doc 31 §2.3, D2). */
@@ -131,8 +147,24 @@ export type { RoomOrigin };
 export interface InteriorSet {
     /** Re-render after an editor commit (cheap: a room is ≤ 96 cells). */
     refresh(room: RoomLayout): void;
+    /**
+     * What this room DOES, resolved from the wallpaper, the floor and the
+     * rugs currently in it (doc 31 §2.2: "resolved by `interior-set.ts` from
+     * the room's current wall + floor + rugs").
+     *
+     * Re-resolved on every `refresh`, so the scene reads the room it is
+     * looking at rather than the one it opened. The maths is
+     * `shared/lib/home/room-effects.ts` — pure, so a visitor computing the
+     * same thing from a snapshot needs no scene at all.
+     */
+    effects(): RoomEffects;
     destroy(): void;
 }
+
+/** A cell's surface art: an atlas tile, or a frame of an animated strip. */
+type Skin =
+    | { kind: 'atlas'; key: string; frame: string }
+    | { kind: 'sheet'; handle: AnimatedPropHandle };
 
 /**
  * Build the room. Everything is created into one list and destroyed
@@ -151,18 +183,73 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
 
     const origin: RoomOrigin = { x: options.originX, y: options.originY };
 
-    const skinFrame = (
-        swatch: { tileset: string; variant: string } | undefined,
-        section: 'wall' | 'floor',
-    ): { key: string; frame: string } | null => {
+    /**
+     * How one section's cells are drawn, in preference order (doc 31 §2.2).
+     *
+     *  1. the ANIMATED strip, when the swatch names one and its atlas is in;
+     *  2. the swatch's still twin out of a dungeon atlas — which for a sheet
+     *     swatch is the fallback that makes the pipeline's upload a no-deploy
+     *     change (see `swatch-registry.ts`), and for an atlas swatch is the
+     *     whole thing;
+     *  3. null, and the caller paints flat colour.
+     *
+     * All three are correct; the first is prettiest.
+     */
+    const skinFor = (swatch: SwatchRef | undefined, section: 'wall' | 'floor'): Skin | null => {
         if (!swatch) return null;
-        const key = `${swatch.tileset}-atlas`;
+        if (isSheetSwatch(swatch)) {
+            const handle = options.swatchSkin?.(swatch);
+            if (handle) return { kind: 'sheet', handle };
+        }
+        const atlas = atlasSwatch(swatch);
+        if (!atlas) return null;
+        const key = `${atlas.tileset}-atlas`;
         if (!scene.textures.exists(key)) return null;
         // Index 0 is every atlas's "solid middle" tile — the one a flat
         // wall or floor fill wants. The autotiled edges are doc 22 §3.3's
         // Final; this is the interim skin, and it is still 104 themes.
-        const frame = `tileset_${swatch.variant}_${section}_0`;
-        return scene.textures.get(key).has(frame) ? { key, frame } : null;
+        const frame = `tileset_${atlas.variant}_${section}_0`;
+        return scene.textures.get(key).has(frame) ? { kind: 'atlas', key, frame } : null;
+    };
+
+    /**
+     * One cell of wall or floor. A sheet skin is a SPRITE per cell, phased by
+     * `cellPhase` — never a random offset: the room is redrawn from scratch
+     * on every editor commit, and a visitor draws the same wall from the
+     * snapshot's cells.
+     */
+    const drawCell = (skin: Skin | null, x: number, y: number, isWall: boolean): void => {
+        const world = cellToWorld(origin, x, y);
+        const depth = isWall ? DEPTH.wallSkin : DEPTH.floorSkin;
+        if (skin?.kind === 'sheet') {
+            const sprite = scene.add
+                .sprite(world.x, world.y, skin.handle.texture, skin.handle.stillFrame)
+                .setOrigin(0)
+                .setDisplaySize(CELL_PX, CELL_PX)
+                .setDepth(depth);
+            playAnimatedProp(sprite, skin.handle, {
+                phase: cellPhase(x, y),
+                reducedMotion: options.reducedMotion,
+            });
+            objects.push(sprite);
+            return;
+        }
+        if (skin) {
+            objects.push(
+                scene.add
+                    .image(world.x, world.y, skin.key, skin.frame)
+                    .setOrigin(0)
+                    .setDisplaySize(CELL_PX, CELL_PX)
+                    .setDepth(depth),
+            );
+            return;
+        }
+        objects.push(
+            scene.add
+                .rectangle(world.x, world.y, CELL_PX, CELL_PX, isWall ? 0x6b5a48 : 0xd9b06a)
+                .setOrigin(0)
+                .setDepth(depth),
+        );
     };
 
     const draw = () => {
@@ -179,36 +266,15 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
         );
 
         // Floor and back wall, skinned from the chosen swatches when their
-        // atlas is loaded and flat-coloured when it is not.
-        const floorSkin = skinFrame(room.floor, 'floor');
-        const wallSkin = skinFrame(room.wallpaper, 'wall');
+        // art is loaded and flat-coloured when it is not. Resolved ONCE per
+        // draw, not per cell: a 12×8 room is 96 cells and the answer is the
+        // same for every one of them.
+        const floorSkin = skinFor(room.floor, 'floor');
+        const wallSkin = skinFor(room.wallpaper, 'wall');
         for (let y = 0; y < room.h; y++) {
             for (let x = 0; x < room.w; x++) {
-                const world = cellToWorld(origin, x, y);
                 const isWall = y === 0;
-                const skin = isWall ? wallSkin : floorSkin;
-                if (skin) {
-                    objects.push(
-                        scene.add
-                            .image(world.x, world.y, skin.key, skin.frame)
-                            .setOrigin(0)
-                            .setDisplaySize(CELL_PX, CELL_PX)
-                            .setDepth(isWall ? DEPTH.wallSkin : DEPTH.floorSkin),
-                    );
-                } else {
-                    objects.push(
-                        scene.add
-                            .rectangle(
-                                world.x,
-                                world.y,
-                                CELL_PX,
-                                CELL_PX,
-                                isWall ? 0x6b5a48 : 0xd9b06a,
-                            )
-                            .setOrigin(0)
-                            .setDepth(isWall ? DEPTH.wallSkin : DEPTH.floorSkin),
-                    );
-                }
+                drawCell(isWall ? wallSkin : floorSkin, x, y, isWall);
             }
         }
 
@@ -273,6 +339,7 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
             clear();
             draw();
         },
+        effects: () => resolveRoomEffects(room),
         destroy: clear,
     };
 }
