@@ -288,6 +288,8 @@ export interface PmdTownRecords {
      * that makes "today's flip is spent" survive a reload.
      */
     daily?: PmdDailyRecord;
+    /** The west-road home's non-layout facts (doc 31 §2.3): the day you slept. */
+    home?: PmdHomeRecord;
     pendingRegistrations: QueuedRegistration[];
     pendingReleases: QueuedRelease[];
     pendingRunReports: QueuedRunReport[];
@@ -298,6 +300,18 @@ export interface PmdTownRecords {
     /** Cached signed attestation; honoured until its payload.expiresAt. */
     attestation?: SignedAttestation | null;
     updatedAt?: string;
+}
+
+/**
+ * What the home records that is NOT its layout (doc 31 §2.3, D2).
+ *
+ * One field today. `sleptDay` is the LOCAL day key (doc 24's per-player
+ * pacing rule, `localDayKey`) the player last slept through in their own
+ * bed — the only in-home day advance there is, and what D4's garden tick
+ * reads to decide a night has passed for this player.
+ */
+export interface PmdHomeRecord {
+    sleptDay?: string;
 }
 
 /**
@@ -449,7 +463,11 @@ export class DatabaseService {
                     // claim row). Absent = never flipped, which is exactly
                     // what a save that predates the daily cycle means, so
                     // the identity transform IS the migration.
-                    migrationStrategies: { 1: (d: unknown) => d },
+                    // v2 added optional `home` (doc 31 §2.3: the day you last
+                    // slept in your own bed). Absent = never slept, which is
+                    // what every save that predates the bed means — identity
+                    // again.
+                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
                 },
                 pmdBag: {
                     schema: pmdBagSchema,
