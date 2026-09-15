@@ -65,13 +65,14 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
  * says so and offers the Play Together dialog, which is the only thing a
  * player in that state can usefully do.
  *
- * Team Talk being party-scoped is the RULE (doc 23 §party room only), not a
- * gap — but the 2026-09-14 playtest asked "do i need to have someone else in
- * my lobby?", which is the widget failing to say so where the player was
- * looking. So solo renders the field it cannot offer: disabled, placeholder
- * "Team Talk needs a party", Start Party directly beneath it, and one line
- * naming Play Together's 6-character party code as how anyone else gets in.
- * The pill's own name and tooltip carry the same one-liner.
+ * **Solo can type** (owner, 2026-09-15; doc 23 §7). The 2026-09-14 pass
+ * rendered the field disabled with "Team Talk needs a party" because that was
+ * the rule; the owner has since changed the rule — "Team Talk can just
+ * include talking to yourself. Makes the world feel more lively when playing
+ * alone." So the field is live in both states and the only difference solo is
+ * what the copy says: your line bubbles over your own Pokemon and lands in
+ * the log, nothing goes on the wire, and Start Party sits under it. The
+ * pill's name and tooltip carry the same one-liner.
  *
  * Input worlds (doc 10): keyboard Y or / opens it (NOT Enter — the hub
  * gate owns Enter), Esc closes; pad SELECT toggles, RB opens the wheel, B
@@ -163,71 +164,67 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                                     {{
                                         inParty()
                                             ? t('story.chat.empty')
-                                            : t('story.chat.noParty')
+                                            : t('story.chat.emptySolo')
                                     }}
                                 </p>
                             }
                         </div>
 
-                        @if (inParty()) {
-                            <p class="notice">{{ t('story.chat.sessionNotice') }}</p>
+                        <p class="notice">{{ t('story.chat.sessionNotice') }}</p>
 
-                            <div class="input-row">
-                                <button type="button" class="pmd-button" (click)="openQuick()">
-                                    {{ t('story.chat.quick') }}
-                                </button>
-                                @if (chat.teamTalkOn()) {
-                                    <input
-                                        #talkInput
-                                        class="talk-input"
-                                        type="text"
-                                        [attr.maxlength]="maxChars"
-                                        [attr.placeholder]="t('story.chat.teamtalk.placeholder')"
-                                        [attr.aria-label]="t('story.chat.teamtalk.placeholder')"
-                                        (focus)="chat.setInputFocused(true)"
-                                        (blur)="chat.setInputFocused(false)"
-                                        (keydown)="onInputKeydown($event)" />
-                                    <button
-                                        type="button"
-                                        class="pmd-button"
-                                        (click)="sendTeamTalk()"
-                                        [attr.aria-label]="t('story.chat.teamtalk.send')">
-                                        ➤
-                                    </button>
-                                } @else {
-                                    <!-- Switched off in the audio settings' Chat
-                                         row; Quick Chat still works, and saying
-                                         so beats an input row that silently
-                                         isn't there. -->
-                                    <p class="notice off-notice">
-                                        {{ t('story.chat.teamtalk.offNotice') }}
-                                    </p>
-                                }
-                            </div>
-                        } @else {
-                            <!-- Solo. The 2026-09-14 playtest asked "how do I
-                                 even chat to my team? no input box" — and the
-                                 answer WAS "you need a party", but the widget
-                                 only said so by leaving the field out. An
-                                 absent input reads as broken; a disabled one
-                                 carrying its own reason reads as a rule.
-                                 It is natively 'disabled' so Tab walks
-                                 straight past it to the button that fixes the
-                                 state, and 'aria-disabled' + the reason via
-                                 'aria-describedby' are what make the state and
-                                 the why reach AT (WCAG 4.1.2). -->
-                            <div class="input-row">
+                        <div class="input-row">
+                            <button type="button" class="pmd-button" (click)="openQuick()">
+                                {{ t('story.chat.quick') }}
+                            </button>
+                            @if (chat.teamTalkOn()) {
                                 <input
+                                    #talkInput
                                     class="talk-input"
                                     type="text"
-                                    disabled
-                                    aria-disabled="true"
-                                    [attr.placeholder]="t('story.chat.needsParty')"
-                                    [attr.aria-label]="t('story.chat.teamtalk.label')"
-                                    [attr.aria-describedby]="noPartyReasonId" />
-                            </div>
-                            <!-- Directly beneath the field it explains: the
-                                 next step is one button away. -->
+                                    [attr.maxlength]="maxChars"
+                                    [attr.placeholder]="talkPlaceholder()"
+                                    [attr.aria-label]="talkPlaceholder()"
+                                    [attr.aria-describedby]="
+                                        inParty() ? null : noPartyReasonId
+                                    "
+                                    (focus)="chat.setInputFocused(true)"
+                                    (blur)="chat.setInputFocused(false)"
+                                    (keydown)="onInputKeydown($event)" />
+                                <button
+                                    type="button"
+                                    class="pmd-button"
+                                    (click)="sendTeamTalk()"
+                                    [attr.aria-label]="t('story.chat.teamtalk.send')">
+                                    ➤
+                                </button>
+                            } @else {
+                                <!-- Switched off in the audio settings' Chat
+                                     row; Quick Chat still works, and saying
+                                     so beats an input row that silently
+                                     isn't there. -->
+                                <p class="notice off-notice">
+                                    {{ t('story.chat.teamtalk.offNotice') }}
+                                </p>
+                            }
+                        </div>
+
+                        @if (!inParty()) {
+                            <!-- Solo, and the field above is LIVE (owner,
+                                 2026-09-15: "Team Talk can just include
+                                 talking to yourself"). The previous pass
+                                 disabled it and explained the rule; the rule
+                                 changed, so what is left to say is what solo
+                                 sending does and does not do — the line lands
+                                 over your Pokemon, and nobody else hears it
+                                 until there is a party. 'aria-describedby' on
+                                 the field points here, so AT gets the same
+                                 caveat the sighted player reads (WCAG 3.3.2). -->
+                            <p class="notice" [attr.id]="noPartyReasonId">
+                                {{ t('story.chat.soloHint') }}
+                            </p>
+                            <!-- ...and the way out of it is one button away,
+                                 naming the flow that already ships (Play
+                                 Together's 6-character party code). -->
                             <div class="input-row">
                                 <button
                                     type="button"
@@ -237,13 +234,6 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                                     {{ t('story.chat.startParty') }}
                                 </button>
                             </div>
-                            <!-- ...and the one line about how anyone ELSE gets
-                                 in, naming the flow that already ships (Play
-                                 Together's 6-character party code) rather than
-                                 inventing one. -->
-                            <p class="notice" [attr.id]="noPartyReasonId">
-                                {{ t('story.chat.noPartyHint') }}
-                            </p>
                         }
                         <p class="notice hint-row">{{ hintText() }}</p>
                     }
@@ -560,17 +550,9 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 padding: 0.25em 0.4em;
             }
 
-            /* The solo state's field. A UA-greyed disabled control drops its
-               placeholder well under 4.5:1, and this one is CARRYING the
-               reason Team Talk is unavailable — so it keeps full-strength
-               text (1.4.3) and only the cursor says "not for you". */
-            .talk-input:disabled {
-                opacity: 1;
-                color: #fff;
-                background: rgba(255, 255, 255, 0.06);
-                cursor: not-allowed;
-            }
-
+            /* The placeholder is the field's own label in both states (it
+               names who hears the line), so it is body copy at full strength
+               rather than the UA's grey — 1.4.3 applies to it. */
             .talk-input::placeholder {
                 color: #e8e8f2;
                 opacity: 1;
@@ -674,8 +656,8 @@ export class ChatWidgetComponent {
     protected readonly maxChars = 140;
 
     /**
-     * `aria-describedby` target for the solo state's disabled field: the one
-     * line naming Play Together's party code. A constant rather than a
+     * `aria-describedby` target for the solo state's field: the one line
+     * saying a solo send is heard by nobody else. A constant rather than a
      * generated id because exactly one chat widget is mounted per document
      * (phaser-game.component.html) — two would already be fighting over the
      * pill's fixed corner.
@@ -718,8 +700,8 @@ export class ChatWidgetComponent {
     protected readonly pillLabel = computed(() => {
         const unread = this.chat.unread();
         if (unread > 0) return this.t('story.chat.openUnread', { unread });
-        // Solo carries the same one-liner the panel's disabled field does,
-        // so "why can't I type?" is answerable without opening anything.
+        // Solo carries the same one-liner the panel's notice does, so "is
+        // there anyone to talk to?" is answerable without opening anything.
         return this.inParty()
             ? this.t('story.chat.open')
             : this.t('story.chat.openNoParty');
@@ -733,7 +715,18 @@ export class ChatWidgetComponent {
     protected readonly pillTitle = computed(() =>
         this.inParty()
             ? this.hintText()
-            : `${this.t('story.chat.needsParty')} ${this.hintText()}`,
+            : `${this.t('story.chat.solo')} ${this.hintText()}`,
+    );
+
+    /**
+     * The field's own label. Solo it says whose ear the line reaches (its
+     * own), which is the difference the player has to know BEFORE typing —
+     * the `aria-describedby` notice under it carries the rest.
+     */
+    protected readonly talkPlaceholder = computed(() =>
+        this.inParty()
+            ? this.t('story.chat.teamtalk.placeholder')
+            : this.t('story.chat.teamtalk.placeholderSolo'),
     );
 
     /**
@@ -849,15 +842,9 @@ export class ChatWidgetComponent {
             }
         });
 
-        // Walking out of the party with the panel open: the Quick Chat
-        // wheel and the text field both just stopped existing, so drop the
-        // wheel rather than leave the movement gate held by a dead menu.
-        effect(() => {
-            if (!this.inParty()) {
-                this.quickOpen.set(false);
-                this.chat.setInputFocused(false);
-            }
-        });
+        // (Leaving a party used to tear the wheel and the field down here.
+        // Both survive solo now — doc 23 §7 — so there is nothing to drop:
+        // the panel renders the same controls either side of the transition.)
 
         // Wheel arrows navigate phrases — mirror into the movement gate so
         // browsing the wheel never walks the player (doc 23 §4)
@@ -1028,10 +1015,10 @@ export class ChatWidgetComponent {
     }
 
     /**
-     * `/` means "take me to typing". Solo there is nothing to type into —
-     * the field is disabled and correctly unfocusable — so it lands on the
-     * button that makes typing possible instead of dropping focus on the
-     * floor.
+     * `/` means "take me to typing" — and since W7a that works solo too. The
+     * fallback is still here for the one state with no field at all: Team
+     * Talk switched off in Settings ▸ Chat, where the next best thing is the
+     * button that gets you a party rather than dropping focus on the floor.
      */
     private focusTalkInput(): void {
         if (this.dialogService.hasOpenDialogs()) return;

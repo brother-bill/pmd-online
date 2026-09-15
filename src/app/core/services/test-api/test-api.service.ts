@@ -559,6 +559,24 @@ export class TestApiService {
             },
 
             /**
+             * The same bubbles, each with the numbers that decide whether it
+             * is CRISP (W7a — owner playtest 2026-09-15, "a little blurry").
+             * `metrics.rasterGlyphPx === metrics.canvasGlyphPx` is the whole
+             * rule: one texel of the text raster covering one pixel of the
+             * game's fixed 1920x1080 backing store. Also carries the camera
+             * zoom the bubble was rasterised for and its whole-pixel
+             * position. Empty array when the scene has no bubble layer.
+             */
+            chatBubbles: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    chatBubbles?: {
+                        describe(): { speakerId: string; text: string; metrics: unknown }[];
+                    };
+                } | null;
+                return scene?.chatBubbles?.describe() ?? [];
+            },
+
+            /**
              * Ambient town chatter (doc 20 §5): what the square has said in
              * earshot this session, in order. The bubbles are timed canvas
              * text, so this — like the Team Log page it mirrors — is the
