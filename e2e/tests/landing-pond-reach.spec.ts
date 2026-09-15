@@ -64,6 +64,7 @@ function playerPos(page: Page): Promise<{ x: number; y: number }> {
 function districtStations(page: Page): Promise<{
     stations: { key: string; x: number; y: number }[];
     prompt: string | null;
+    promptReady: boolean;
 }> {
     return page.evaluate(() => (window as any).__pmdTestApi.districtStations());
 }
@@ -181,6 +182,12 @@ async function enterHub(page: Page): Promise<void> {
  * seconds on a district EVERY station reads as "no prompt". Without the gate
  * the probe would race the warm-up and report the pier unreachable when it is
  * merely early.
+ *
+ * That gate is `promptReady` — the scene saying the text object exists —
+ * rather than a walk that happens to end near a station: the spring stroll
+ * below still proves the prompt RESOLVES, but it no longer has to double as
+ * the answer to "is the layer up at all", which is a question about staging
+ * that a walk on a loaded box answers slowly and ambiguously.
  */
 async function goToTheLanding(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.openRoad('south'));
@@ -194,6 +201,13 @@ async function goToTheLanding(page: Page): Promise<void> {
             !!(window as any).__pmdTestApi.districtStations(),
         { timeout: 90_000 },
     );
+    // The `[E]` layer itself, straight from the scene — see the header.
+    await expect
+        .poll(async () => (await districtStations(page)).promptReady, {
+            message: 'the Landing never built its walk-up prompt',
+            timeout: 60_000,
+        })
+        .toBe(true);
     // …and the fade-in has to finish before a keypress is the player's
     await expect(async () => {
         const before = await playerPos(page);
