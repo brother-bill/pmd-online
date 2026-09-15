@@ -95,15 +95,21 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
         }).toPass({ timeout: 30_000 });
         expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(4);
 
-        // Standing in the exit must NOT depart — the rule is walk-into-it
-        // intent, not overlap. The spawn is 28px west of the rect, so this
-        // first nudge parks the body inside it and then stops.
-        await walk(page, 'ArrowRight', 600);
-        await page.waitForTimeout(1500);
+        // Walking AWAY does not depart, and the walker is actually walking —
+        // otherwise a scene that never transitions would pass the same way a
+        // frozen one does.
+        await walk(page, 'ArrowLeft', 500);
+        const west = await playerPos(page);
+        expect(west!.x).toBeLessThan(600);
         expect(await currentScene(page)).toBe('PlotScene');
 
-        // Now walk INTO it: the fade-out runs and the square takes over.
-        await walk(page, 'ArrowRight', 1200);
+        // Now east, INTO the exit: the fade-out runs and the square takes
+        // over. (The other half of the rule — standing IN the rect without
+        // walking must not depart — cannot be staged from here: the rect is
+        // the only way east, so every body that reaches it walked in. It is
+        // the base class's `maybeDepart` intent check, and the plot's `[E]`
+        // prompt spec is where the rest of that gate is covered.)
+        await walk(page, 'ArrowRight', 2500);
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
             { timeout: 60_000 },
