@@ -3069,6 +3069,26 @@
                 "blew-out": "The wind blew you out of the dungeon!",
                 "banner-label": "Floor warning"
             }
+        },
+        "district": {
+            "north": {
+                "station": {
+                    "team": "Team Register",
+                    "megashop": "Mega Stones",
+                    "quiz": "Quiz Tent",
+                    "dojo": "Marowak Dojo"
+                },
+                "quiz": {
+                    "retake": "Retake the personality quiz? The result joins your roster as a new starter — your progress is never reset.",
+                    "yes": "Take the quiz",
+                    "no": "Not now"
+                },
+                "sign": {
+                    "title": "↑ Guild Grounds",
+                    "body": "Dojo · Yard · Register",
+                    "locked": "The dojo doors are still shut."
+                }
+            }
         }
     },
     "species": {
