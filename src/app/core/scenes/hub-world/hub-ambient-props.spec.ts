@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import OBSTACLES from '../../../../testing/fixtures/hub-obstacles.json';
 import MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
+import SQUARE from '../../../../../public/maps/square.json';
 import { ANIMATED_OBJECTS } from '../../../shared/config/animated-objects.config';
-import { AMBIENT_DEPTH, HUB_AMBIENT_PROPS } from './hub-ambient-props';
+import { DISTRICT_DEPTHS } from '../district/district-plumbing';
+import {
+    AMBIENT_DEPTH,
+    HUB_AMBIENT_PROPS,
+    WALKER_FEET_DY,
+    ambientPropDepth,
+    ambientWalkerDepth,
+} from './hub-ambient-props';
 import { SQUARE_STATIONS, VISITOR_POINT } from './square-stations';
 
 /**
@@ -42,6 +50,43 @@ type Collider =
 const COLLIDERS = OBSTACLES.colliders as Collider[];
 const { mapWidth: MAP_W, mapHeight: MAP_H } = OBSTACLES;
 const SHEETS = new Map(MANIFEST.sheets.map(sheet => [sheet.key, sheet]));
+
+/**
+ * Every tree crown and hedge on the painting, as rects — the `canopy` object
+ * layer W1 added to `square.json` beside `obstacles` (both were traced from
+ * `feature/hub-world/5327.png` at 8px).
+ *
+ * It exists for exactly one question, and the owner asked it (playtest
+ * 2026-09-15): "some flower placements are appearing over tree textures". A
+ * collider answers "could a player stand here", which is not the same
+ * question — the two beds that were wrong were on tree crowns, and a crown is
+ * a collider, but so is a wall the flowers were never near.
+ */
+const CANOPY = (
+    SQUARE.layers.find(layer => layer.name === 'canopy')?.objects ?? []
+) as { x: number; y: number; width: number; height: number }[];
+
+/**
+ * How much of a bed is judged against the canopy: a quarter of the frame
+ * either way from its anchor, i.e. its middle half.
+ *
+ * Not the whole frame. PMDO pads object frames (`Flowers_Town_1.Flip` is a
+ * 32² frame holding a clump about half that), and a full-frame test would
+ * refuse a bed planted a perfectly good 20px clear of a tree.
+ */
+function canopyHalf(frame: number): number {
+    return frame / 4;
+}
+
+function onCanopy(x: number, y: number, half: number): boolean {
+    return CANOPY.some(
+        rect =>
+            x + half > rect.x &&
+            x - half < rect.x + rect.width &&
+            y + half > rect.y &&
+            y - half < rect.y + rect.height,
+    );
+}
 
 /** Is this point inside a collider (a building, the rail, the river)? */
 function insideCollider(x: number, y: number): boolean {
@@ -121,6 +166,61 @@ describe('hub ambient props (doc 30 §3.2, A6)', () => {
                 ).toBeGreaterThanOrEqual(MIN_STATION_DISTANCE);
             }
         }
+    });
+
+    it('plants every bed on grass, never on a tree canopy', () => {
+        // Owner playtest 2026-09-15: "Some flower placements are appearing
+        // over tree textures." Two were — `Flowers_Town_4` at (460,400) sat
+        // on the big tree west of the crossroads and `Flowers_Town_1` at
+        // (90,370) under the south-west one — and neither could be caught by
+        // anything the suite measured, because a flower on a tree is not a
+        // flower in a wall.
+        expect(CANOPY.length, 'square.json ships a canopy layer').toBeGreaterThan(100);
+        for (const prop of HUB_AMBIENT_PROPS) {
+            if (prop.over !== 'ground') continue;
+            const sheet = SHEETS.get(prop.sheet);
+            const half = canopyHalf(sheet?.frame_width ?? 16);
+            expect(
+                onCanopy(prop.x, prop.y, half),
+                `${prop.sheet} at ${prop.x},${prop.y} is drawn over a tree`,
+            ).toBe(false);
+        }
+    });
+
+    describe('scenery sorts against the walker by its row (W1)', () => {
+        // "I am appearing underneath flowers around the kecleon shop" (owner
+        // playtest 2026-09-15). Every bed drew at a flat 25 and the leader at
+        // DISTRICT_DEPTHS.player, so the square's flowers were in front of
+        // them everywhere, including where the player was standing below the
+        // bed. The yard has sorted by row since D2; this is the same rule.
+        it('puts the walker in front of what is above them, behind what is below', () => {
+            const bedFeet = 400;
+            const bed = ambientPropDepth(bedFeet);
+            expect(ambientWalkerDepth(bedFeet + 16), 'standing below the bed').toBeGreaterThan(bed);
+            expect(ambientWalkerDepth(bedFeet - 16), 'standing above the bed').toBeLessThan(bed);
+            // Feet level with the bed's reads as standing in front of it.
+            expect(ambientWalkerDepth(bedFeet)).toBeGreaterThan(bed);
+        });
+
+        it('keeps the whole band clear of the layers either side of it', () => {
+            // A map's worth of rows must not reach the next band up, or a
+            // flower at the bottom of the square outranks a station keeper.
+            const lowest = ambientWalkerDepth(MAP_H);
+            expect(ambientPropDepth(0)).toBeGreaterThan(DISTRICT_DEPTHS.prop);
+            expect(lowest).toBeLessThan(AMBIENT_DEPTH + 1);
+            expect(lowest).toBeLessThan(DISTRICT_DEPTHS.stationNpc);
+        });
+
+        it('measures the walker from its feet, not its middle', () => {
+            // `HubWorldPlayer`'s 16×16 body sits at offset (8,16) on a 32²
+            // frame, so the leader's feet are a whole tile below `sprite.y` —
+            // sorting on the sprite's own y would put them behind a bed they
+            // have already walked past.
+            expect(WALKER_FEET_DY).toBe(16);
+            expect(ambientWalkerDepth(300 + WALKER_FEET_DY)).toBeGreaterThan(
+                ambientWalkerDepth(300),
+            );
+        });
     });
 
     it('keeps the beds apart, so no two props overlap each other', () => {

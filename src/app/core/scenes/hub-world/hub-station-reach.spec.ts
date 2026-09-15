@@ -45,6 +45,19 @@ function pointOf(x: number, y: number): { x: number; y: number } {
 const BROTHERS: ReadonlySet<string> = new Set(['shop', 'tmshop']);
 
 describe('hub stations are reachable on foot (doc 08)', () => {
+    it('reads its hitboxes out of the repo, not off the CDN', () => {
+        // W1's premise: the square's map is `public/maps/square.json` now, so
+        // a hitbox change is a diff and this fixture is a re-emit of a file in
+        // the same commit. It used to be fetched from the CDN's hand-managed
+        // `feature/` prefix, which made the square the one map in town whose
+        // collision could not be reviewed or changed here.
+        expect(HUB_DESCRIPTOR.mapJson).toBe('maps/square.json');
+        expect(HUB_DESCRIPTOR.mapOnCdn ?? false).toBe(false);
+        expect(FIXTURE.source).toBe('public/maps/square.json');
+        // The PAINTING stays on the CDN — it is art, and 350KB of it.
+        expect(HUB_DESCRIPTOR.tileset?.imageUrl).toBe('feature/hub-world/5327.png');
+    });
+
     it('the square ships no Stations layer, so the table IS the source', () => {
         // The premise of `stationsOnMap: false`, asserted rather than assumed:
         // the moment the square's map gains a "Stations" layer, the anchors in
@@ -92,22 +105,20 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // direction. The pond itself is the Landing's now (doc 32 §6 H3) and
         // `district-station-reach.spec.ts` holds it to the same rule there.
         //
-        // The two market counters are the declared exception, and the same one
-        // the Guild Grounds' stall gets: `shop` and `tmshop` stand on a
-        // painted stall's carpet with the counter between them and the
-        // street, so they are approached across it and not from behind.
-        const acrossACounter = new Set(['shop', 'tmshop', 'bank']);
+        // FIVE counters are the declared exception, and it is the same one the
+        // Guild Grounds' stall gets: a keeper the painting puts behind a
+        // counter is served across it and not from behind. W1 re-cut the
+        // obstacle layer from the painting itself, and that is what grew this
+        // set from three to five — the Kangaskhan storage and Chansey's
+        // register have always been drawn standing inside a building and
+        // behind a desk respectively, and until the hitboxes said so a player
+        // could walk through both. What the rule still forbids is a counter
+        // nobody can reach at all, which is the bug it was written for.
+        const acrossACounter = new Set(['shop', 'tmshop', 'bank', 'team', 'storage']);
         for (const station of ALL_STATIONS) {
             const { octants, closest } = REACH.approach(station);
             expect(closest, station.key).toBeLessThan(STATION_RADIUS);
             if (acrossACounter.has(station.key)) {
-                expect(octants.length, station.key).toBeGreaterThan(0);
-                continue;
-            }
-            if (station.key === 'plot') {
-                // The west road's signpost stands in the tree line beside the
-                // road mouth — reachable from the road, and from nowhere else,
-                // which is what a roadside sign is.
                 expect(octants.length, station.key).toBeGreaterThan(0);
                 continue;
             }
@@ -183,16 +194,21 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         });
 
         it('splits the alcove in front of the counter between them', () => {
-            // The street in front of the stall is a pocket 26px wide: a 16px
-            // body can stand at sprite x 281…305 and no further either way.
+            // The street in front of the stall is a pocket 24px wide: a 16px
+            // body can stand at sprite x 280…303 and no further either way.
             // Those two walls are what a player actually ends a walk against,
             // which is why they are the assertion — `e2e/tests/kecleon-
             // brothers.spec.ts` walks into each one and reads the prompt.
+            //
+            // W1 moved both walls a pixel or two (281…305 before it): the
+            // alcove used to be bounded by whatever the old hand-drawn
+            // colliders happened to say, and is now bounded by the stall's
+            // painted brickwork and the hedge rows either side of it.
             const y = 267;
-            expect(REACH.standable({ x: 281, y }), 'west wall').toBe(true);
+            expect(REACH.standable({ x: 280, y }), 'west wall').toBe(true);
             expect(REACH.standable({ x: 279, y }), 'west of the west wall').toBe(false);
-            expect(REACH.standable({ x: 305, y }), 'east wall').toBe(true);
-            expect(REACH.standable({ x: 307, y }), 'east of the east wall').toBe(false);
+            expect(REACH.standable({ x: 303, y }), 'east wall').toBe(true);
+            expect(REACH.standable({ x: 304, y }), 'east of the east wall').toBe(false);
 
             const nearest = (x: number): string => {
                 const toShop = Math.hypot(x - shop.x, y - shop.y);
@@ -203,16 +219,45 @@ describe('hub stations are reachable on foot (doc 08)', () => {
                 expect(Math.min(toShop, toTms), `x=${x}`).toBeLessThan(STATION_RADIUS);
                 return toShop <= toTms ? 'shop' : 'tmshop';
             };
-            expect(nearest(281), 'against the west wall').toBe('shop');
-            expect(nearest(305), 'against the east wall').toBe('tmshop');
+            expect(nearest(280), 'against the west wall').toBe('shop');
+            expect(nearest(303), 'against the east wall').toBe('tmshop');
             // The midpoint of the pair sits inside the alcove rather than off
             // one end of it, or one brother owns the whole frontage and the
             // other is unreachable in practice (which is what sending the TM
             // counter 24px east of centre would have done).
             const split = (shop.x + tms.x) / 2;
-            expect(split).toBeGreaterThan(281 + 8);
-            expect(split).toBeLessThan(305 - 8);
+            expect(split).toBeGreaterThan(280 + 8);
+            expect(split).toBeLessThan(303 - 8);
         });
+    });
+
+    it('puts the west road in the fence gap, not beside the bush', () => {
+        // Owner playtest 2026-09-15: "the hitbox for it needs to be shifted
+        // down between the fences instead of by the bush. It's misaligned
+        // center."
+        //
+        // The west edge of the painting carries two fences with the road out
+        // between them. What that means in the OBSTACLE layer is one blocked
+        // band, then a clear run, then another blocked band — and the road
+        // mouth has to be centred in the clear run. Measured, rather than
+        // written down as a number: an edge the painting re-cuts moves, and a
+        // spec that hard-codes 292 would go green on a mouth that had drifted
+        // back onto the fence.
+        const plot = SQUARE_ROADS.find(road => road.name === 'plot')!;
+        const atEdge = (y: number): boolean => REACH.standable({ x: 8, y });
+        let top = plot.exit.rect.y;
+        while (top > 0 && atEdge(top - 2)) top -= 2;
+        let bottom = plot.exit.rect.y + plot.exit.rect.h;
+        while (bottom < FIXTURE.mapHeight && atEdge(bottom + 2)) bottom += 2;
+        // A gap with fence either side of it, and not simply "the west edge".
+        expect(atEdge(top - 2), 'fence above the gap').toBe(false);
+        expect(atEdge(bottom + 2), 'fence below the gap').toBe(false);
+        // Centred in it, within a tile — "misaligned center" is the bug.
+        const rectMid = plot.exit.rect.y + plot.exit.rect.h / 2;
+        expect(Math.abs(rectMid - (top + bottom) / 2), 'mouth off centre').toBeLessThanOrEqual(8);
+        // …and the road home lands in the same gap, on its own middle.
+        expect(REACH.standable(plot.returnSpawn), 'spawn-west').toBe(true);
+        expect(Math.abs(plot.returnSpawn.y - rectMid)).toBeLessThanOrEqual(8);
     });
 
     it('every road out starts and lands on ground a player can stand on', () => {

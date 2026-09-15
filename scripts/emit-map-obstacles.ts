@@ -3,11 +3,10 @@
  * `station-reach.ts`).
  *
  * "Can a player actually walk to this station?" is a question only the map's
- * real geometry can answer, and the maps are not all in this repo — Pokémon
- * Square lives on the asset CDN — so the honest arrangement is to freeze each
- * map's `obstacles` object layer next to the spec and re-emit it whenever the
- * map is re-cut. Same deal as `sprite-load-meter.spec.ts` and its real-byte
- * fixture.
+ * real geometry can answer, and a spec must not read `public/` at runtime, so
+ * each map's `obstacles` object layer is frozen next to the spec and re-emitted
+ * whenever the map is re-cut. Same deal as `sprite-load-meter.spec.ts` and its
+ * real-byte fixture.
  *
  * Every number written here is read off the shipped map — nothing is
  * modelled, rounded or hand-typed. `Stations` points and `Exits` rects ride
@@ -30,12 +29,12 @@ import {
 } from '../src/app/core/scenes/district/district-map.ts';
 
 /**
- * Where each map's JSON lives. `local` paths are in-repo (the converter wrote
- * them there — agents cannot upload to the CDN's hand-managed `feature/`
- * prefix); `url` maps are on the asset CDN.
+ * Where each map's JSON lives. Every one of them is in-repo since W1 brought
+ * the square's map home off the CDN's hand-managed `feature/` prefix; `url`
+ * is kept for a map that has to be read off the CDN again.
  */
 const MAPS: Record<string, { url?: string; local?: string }> = {
-    hub: { url: 'https://assets.tahatime.com/feature/hub-world/pokemon-square-final.json' },
+    hub: { local: 'public/maps/square.json' },
     plot: { local: 'public/maps/plot.json' },
     north: { local: 'public/maps/north.json' },
     south: { local: 'public/maps/south.json' },
