@@ -135,6 +135,10 @@ const MEASURE = fontScale => {
     for (const vp of [
         { label: 'desktop 1920x1080', width: 1920, height: 1080 },
         { label: 'portrait phone 390x844', width: 390, height: 844 },
+        // Landscape is its own layout since job 607: under 500px tall the
+        // row states its facts on ONE line, so it is a different row to
+        // clip and a different band for its text to land on.
+        { label: 'landscape phone 844x390', width: 844, height: 390 },
     ]) {
         const context = await browser.newContext({
             viewport: { width: vp.width, height: vp.height },
