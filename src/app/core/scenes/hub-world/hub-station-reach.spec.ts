@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import OBSTACLES from '../../../../testing/fixtures/hub-obstacles.json';
+import { KECLEON_ALCOVE, REGISTER_FRONT } from '../../../../testing/square-approaches';
+import type { MapArea } from '../../../../testing/square-approaches';
 import { OCTANTS, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { HUB_DESCRIPTOR, SQUARE_ROADS, SQUARE_STATIONS, VISITOR_POINT } from './square-stations';
@@ -39,6 +41,30 @@ const ALL_STATIONS = [
 
 function pointOf(x: number, y: number): { x: number; y: number } {
     return { x, y };
+}
+
+/** Every sprite position in `area` a player can actually be standing at. */
+function standableIn(area: MapArea): { x: number; y: number }[] {
+    const points: { x: number; y: number }[] = [];
+    for (let y = area.minY; y <= area.maxY; y++) {
+        for (let x = area.minX; x <= area.maxX; x++) {
+            if (REACH.standable({ x, y })) points.push({ x, y });
+        }
+    }
+    return points;
+}
+
+/**
+ * Where holding one direction from `from` comes to rest.
+ *
+ * A px at a time until the next one is not standable, which is what a held
+ * arrow key does to a body Arcade separates from a static collider — and the
+ * only kind of arrival an e2e probe can place precisely (`INPUT_STEP_PX`).
+ */
+function leanFrom(from: { x: number; y: number }, dx: number, dy = 0): { x: number; y: number } {
+    let at = from;
+    while (REACH.standable({ x: at.x + dx, y: at.y + dy })) at = { x: at.x + dx, y: at.y + dy };
+    return at;
 }
 
 /** The pair served across one painted stall — see their own describe below. */
@@ -228,6 +254,83 @@ describe('hub stations are reachable on foot (doc 08)', () => {
             const split = (shop.x + tms.x) / 2;
             expect(split).toBeGreaterThan(280 + 8);
             expect(split).toBeLessThan(303 - 8);
+        });
+
+        it('parks a lean from anywhere in the alcove on the right brother', () => {
+            // What `e2e/tests/kecleon-brothers.spec.ts` asserts after walking:
+            // hold west and the shop keeper is the nearest and in reach, hold
+            // east and it is his brother. The e2e probe cannot choose where in
+            // the alcove it ends up — a key press places the walker to ~32px
+            // at best, and to far less than that on a 3fps runner — so the
+            // guarantee has to hold from EVERY square of it, which is a
+            // question about the collider layer and is answered here.
+            const points = standableIn(KECLEON_ALCOVE);
+            expect(points.length, 'the alcove has no standable ground').toBeGreaterThan(0);
+            const split = (shop.x + tms.x) / 2;
+            for (const from of points) {
+                const west = leanFrom(from, -1);
+                expect(west.x, `west from (${from.x},${from.y})`).toBe(280);
+                expect(west.x, `west of the split from (${from.x},${from.y})`).toBeLessThan(split);
+                expect(
+                    Math.hypot(west.x - shop.x, west.y - shop.y),
+                    `the shop, west from (${from.x},${from.y})`,
+                ).toBeLessThan(STATION_RADIUS);
+
+                const east = leanFrom(from, 1);
+                expect(east.x, `east from (${from.x},${from.y})`).toBe(303);
+                expect(east.x, `east of the split from (${from.x},${from.y})`).toBeGreaterThan(
+                    split,
+                );
+                expect(
+                    Math.hypot(east.x - tms.x, east.y - tms.y),
+                    `the TM counter, east from (${from.x},${from.y})`,
+                ).toBeLessThan(STATION_RADIUS);
+            }
+        });
+    });
+
+    describe('the areas an e2e walk has to end inside (`square-approaches.ts`)', () => {
+        // A probe presses arrow keys, so it cannot arrive at a POINT — it
+        // arrives somewhere, and `walkInside` is what makes "somewhere" a
+        // place the colliders bound rather than a tolerance that grows with
+        // the runner (the 2026-09-15 deploy's shard-3 failure). That only
+        // works while the areas mean what they say about the shipped hitboxes,
+        // which is a fixture question, which is this file's.
+        const team = SQUARE_STATIONS.find(station => station.key === 'team')!;
+
+        it('lets nothing but the alcove inside the alcove area', () => {
+            // The slack on the walled sides is what makes the containment test
+            // immune to a px of physics wobble; it is only free if no OTHER
+            // ground on the map lies in it, or "inside the area" would stop
+            // meaning "in the alcove" — which is the whole assertion.
+            for (const at of standableIn(KECLEON_ALCOVE)) {
+                expect(at.x, `(${at.x},${at.y}) is in the alcove`).toBeGreaterThanOrEqual(280);
+                expect(at.x, `(${at.x},${at.y}) is in the alcove`).toBeLessThanOrEqual(303);
+                expect(at.y, `(${at.x},${at.y}) is in the alcove`).toBeGreaterThanOrEqual(264);
+            }
+        });
+
+        it('keeps every corner of the register approach inside her radius', () => {
+            const points = standableIn(REGISTER_FRONT);
+            expect(points.length, 'no ground in front of the counter').toBeGreaterThan(0);
+            for (const at of points) {
+                expect(
+                    Math.hypot(at.x - team.x, at.y - team.y),
+                    `(${at.x},${at.y}) to the register`,
+                ).toBeLessThan(STATION_RADIUS);
+            }
+        });
+
+        it('has the counter stop a walk that overshoots north into it', () => {
+            // The other half of what `walkInside` needs: a walk aimed at the
+            // middle of this strip cannot sail out of the top of it, because
+            // the top of it is Chansey's counter.
+            for (const at of standableIn(REGISTER_FRONT)) {
+                const north = leanFrom(at, 0, -1);
+                expect(north.y, `north from (${at.x},${at.y})`).toBeGreaterThanOrEqual(
+                    REGISTER_FRONT.minY,
+                );
+            }
         });
     });
 

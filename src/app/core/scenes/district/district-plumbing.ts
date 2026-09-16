@@ -106,6 +106,53 @@ export function buildColliders(
 }
 
 /**
+ * The longest frame the walker may cross in ONE physics step.
+ *
+ * Arcade separates bodies by testing the AABB it lands on, not the ground it
+ * swept — so a step long enough to put the whole body past a collider walks
+ * through it. That takes `bodyWidth + thickness`: 16px of walker plus the
+ * thinnest hitbox any map ships (4px, the canyon's rails) is 20px, which a
+ * running walker covers in 83ms.
+ *
+ * 32ms is a quarter of that: at `RUN_SPEED` a step is then 7.7px, and every
+ * collider on every map is thicker than the slack. It is also comfortably
+ * longer than a 60Hz frame, which is what keeps the variable step below.
+ */
+const MAX_VARIABLE_STEP_MS = 32;
+
+/**
+ * Keep the colliders solid however slow the frames get.
+ *
+ * The variable step `followWithFixedZoom` wants (see below) hands Arcade the
+ * whole frame as one step, and that was harmless while the clock clamped every
+ * delta to one 60fps frame. It is not harmless now: `game-clock.ts` makes the
+ * simulation advance in REAL time at any frame rate, deliberately, so a
+ * software-rendered box at 7fps moves the walker ~24px per step — past the
+ * stall's 8px brickwork in a single frame, through it rather than into it.
+ * Measured on a SwiftShader run of `e2e/tests/kecleon-brothers.spec.ts`: from
+ * inside the Kecleon alcove, holding west parked the walker at x=248 and
+ * holding east at x=456, both of them through a wall; with sub-stepping on,
+ * the same two holds park at the alcove's own walls, x=280 and x=304.
+ *
+ * So the step is variable while a frame is short enough to be safe, and
+ * Phaser's fixed 1/60 sub-stepping — which catches up over as many sub-steps
+ * as the frame needs, i.e. still real time — takes over when it is not. The
+ * fast path is every real display; the slow path is the renderer that cannot
+ * keep up, where a few px of camera jitter is not the problem worth having.
+ */
+export function keepCollidersSolid(scene: Phaser.Scene): void {
+    const adapt = (_time: number, delta: number): void => {
+        scene.physics.world.fixedStep = delta > MAX_VARIABLE_STEP_MS;
+    };
+    // `'preupdate'`, because the physics world runs on `'update'` — the flag
+    // has to be set for the frame it is about to step. Event names as strings,
+    // not `Phaser.Scenes.Events`: this file reaches no Phaser runtime symbol
+    // on purpose (see the header), so a spec can drive it under jsdom.
+    scene.events.on('preupdate', adapt);
+    scene.events.once('shutdown', () => scene.events.off('preupdate', adapt));
+}
+
+/**
  * The outdoor camera: bounded to the map, fixed integer zoom, lerp-following
  * the player, `roundPixels`, and — the non-obvious half — a VARIABLE physics
  * step.
@@ -115,6 +162,10 @@ export function buildColliders(
  * glides through the average, so the followed sprite visibly oscillates a few
  * px whenever the camera moves. Outdoor physics is walking plus static
  * colliders; nothing here needs a fixed step's determinism.
+ *
+ * It needs its SOLIDITY, though, which is what a long frame takes away —
+ * `keepCollidersSolid` is the other half of this setting and why the flag is
+ * no longer simply false.
  */
 export function followWithFixedZoom(
     scene: Phaser.Scene,
@@ -125,6 +176,7 @@ export function followWithFixedZoom(
     const camera = scene.cameras.main;
     camera.setBounds(0, 0, bounds.width, bounds.height);
     scene.physics.world.fixedStep = false;
+    keepCollidersSolid(scene);
     if (!sprite) return;
     camera.startFollow(sprite, true, 0.1, 0.1);
     // Integer zoom: every texel maps to a whole number of screen px, so

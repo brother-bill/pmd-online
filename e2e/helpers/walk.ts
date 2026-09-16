@@ -33,6 +33,10 @@ import type { Page } from '@playwright/test';
  *    has already proved standable (`district-station-reach.spec.ts` /
  *    `src/testing/station-reach.ts`) and asserts each one is REACHED before
  *    starting the next leg, so a failure names the leg that broke.
+ * 5. A walk a spec then ASSERTS on ends inside an area, not near a point.
+ *    `walkTo`'s arrival band grows with the box (rule below, `INPUT_STEP_PX`),
+ *    so on a slow runner "arrived" can be a long way off — use `walkInside`,
+ *    whose arrival test is the measured position against the area itself.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -41,6 +45,25 @@ import type { Page } from '@playwright/test';
 export interface Point {
     x: number;
     y: number;
+}
+
+/**
+ * A rectangle of the map in sprite coordinates — what `playerPos()` reads, and
+ * what a walk that is going to be asserted on has to end inside.
+ *
+ * Bounds are inclusive. The square's are in `src/testing/square-approaches.ts`,
+ * where the unit suite pins them against the shipped collider layer.
+ */
+export interface Area {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+}
+
+/** Is the walker in `area`? Inclusive, like the area's own bounds. */
+export function inside(area: Area, at: Point): boolean {
+    return at.x >= area.minX && at.x <= area.maxX && at.y >= area.minY && at.y <= area.maxY;
 }
 
 /**
@@ -86,6 +109,23 @@ const MIN_BURST_MS = 20;
  * that need a tight position assert something the GEOMETRY guarantees — that
  * the walker threaded a 32px gap, say — rather than a number the input layer
  * cannot deliver.
+ *
+ * The band that buys that is a trap for the caller AFTER the walk, though.
+ * The Kecleon brothers spec walked to the stall alcove with `tolerance: 24`
+ * and then asserted 56px to a keeper: at 3fps the measured step is bigger than
+ * that tolerance, so "arrived at the alcove" can be satisfied out on the open
+ * road, where there is no wall to lean on and the assertion is meaningless.
+ *
+ * (That is NOT what reddened the 2026-09-15 deploy — the walker was inside the
+ * alcove and walked THROUGH its wall, which is `keepCollidersSolid` in
+ * `core/scenes/district/district-plumbing.ts`. Measured while fixing it: with
+ * the collisions solid and the walk still ending on a tolerance, the same spec
+ * entered at y=290, five px from the pocket's mouth. The band was the next
+ * failure, not this one, and it would have been just as silent.)
+ *
+ * `walkInside` is the arrival test for a walk something is asserted about: an
+ * area, tested against the position actually read back, which no amount of
+ * latency can widen.
  */
 export const INPUT_STEP_PX = 32;
 
@@ -182,8 +222,28 @@ export async function waitForPlayerControl(page: Page, timeout = 60_000): Promis
         .toBe(true);
 }
 
+/** What one walk is aiming at, and what counts as having got there. */
+interface WalkPlan {
+    /** Where the bursts are aimed. */
+    target: Point;
+    /**
+     * Has the walk arrived? `stepPx` is the shortest step this box managed,
+     * measured — an arrival test may use it (`walkTo`) or refuse to
+     * (`walkInside`).
+     */
+    done(at: Point, stepPx: number): boolean;
+    /** The walk's name, and what it was reaching for, both for the error. */
+    label: string;
+    goal: string;
+}
+
 /**
  * Walk to a point, in closed-loop bursts, and return where it got to.
+ *
+ * "Got to" is within `tolerance` OR within one measured step, whichever is
+ * larger — see `INPUT_STEP_PX` for why it cannot be otherwise, and use
+ * `walkInside` when what follows the walk is an assertion about where the
+ * walker ended up.
  *
  * Throws with the trail, the clock and the input owner the moment the walk
  * stalls or runs out of budget — never silently returns short, because "it
@@ -195,6 +255,43 @@ export async function walkTo(
     label: string,
     tolerance = ARRIVED_PX,
 ): Promise<Point> {
+    return walkBursts(page, {
+        target,
+        done: (at, stepPx) =>
+            Math.hypot(target.x - at.x, target.y - at.y) <= Math.max(tolerance, stepPx),
+        label,
+        goal: `${target.x},${target.y}`,
+    });
+}
+
+/**
+ * Walk until the walker is measurably INSIDE `area`, and return where it is.
+ *
+ * The difference from `walkTo` is the arrival test and nothing else: this one
+ * is the position that was read back, tested against the area, so it cannot be
+ * widened by a slow box the way a tolerance is (`INPUT_STEP_PX`). A spec that
+ * is about to assert a tight position — which brother is nearest, that a
+ * counter is in reach — walks with this one and asserts afterwards.
+ *
+ * The area has to be one a walk cannot overshoot, for the same reason the
+ * tolerance has a floor: either the colliders close it (the Kecleon stall's
+ * alcove, where the walls stop the walker wherever the burst was aimed) or it
+ * is comfortably wider than a step. Aim this at a 12px circle of open ground
+ * and it will oscillate until the budget runs out — which is still the right
+ * failure, because the walk really did not get there.
+ */
+export async function walkInside(page: Page, area: Area, label: string): Promise<Point> {
+    return walkBursts(page, {
+        target: { x: (area.minX + area.maxX) / 2, y: (area.minY + area.maxY) / 2 },
+        done: at => inside(area, at),
+        label,
+        goal: `x ${area.minX}…${area.maxX}, y ${area.minY}…${area.maxY}`,
+    });
+}
+
+/** The closed loop both walks run: press, re-read, re-aim, bounded. */
+async function walkBursts(page: Page, plan: WalkPlan): Promise<Point> {
+    const { target, label } = plan;
     const trail: string[] = [];
     const deadline = Date.now() + LEG_BUDGET_MS;
     let last = await requirePlayerPos(page, label);
@@ -210,7 +307,7 @@ export async function walkTo(
 
     const give = async (why: string, at: Point) => {
         throw new Error(
-            `${why} walking to ${label} (${target.x},${target.y}); at (${at.x},${at.y}) — ` +
+            `${why} walking to ${label} (${plan.goal}); at (${at.x},${at.y}) — ` +
                 `trail ${trail.slice(-12).join(' → ')} — ${await diagnostics(page)}`,
         );
     };
@@ -220,10 +317,11 @@ export async function walkTo(
         trail.push(`(${at.x},${at.y})`);
         const dx = target.x - at.x;
         const dy = target.y - at.y;
-        // Arrived, or as close as one key press can put us — asking for
-        // better than the input layer's own granularity is asking the walk to
-        // oscillate until it times out.
-        if (Math.hypot(dx, dy) <= Math.max(tolerance, stepPx)) return at;
+        // Arrived — for `walkTo` that means within one key press of the point,
+        // because asking for better than the input layer's own granularity is
+        // asking the walk to oscillate until it times out; for `walkInside` it
+        // means inside the area, measured.
+        if (plan.done(at, stepPx)) return at;
         if (Date.now() > deadline) await give('out of time', at);
 
         // Not moving at all for several bursts means something is in the way.

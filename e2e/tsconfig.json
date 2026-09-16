@@ -6,7 +6,8 @@
         "types": ["node", "@playwright/test"],
         "baseUrl": ".",
         "paths": {
-            "@pmd-app/*": ["../src/app/*"]
+            "@pmd-app/*": ["../src/app/*"],
+            "@pmd-testing/*": ["../src/testing/*"]
         }
     },
     "include": ["**/*.ts"],

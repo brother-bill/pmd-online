@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { requirePlayerPos, waitForPlayerControl, walkRoute, walkTo } from '../helpers/walk';
+import { requirePlayerPos, waitForPlayerControl, walkInside, walkRoute } from '../helpers/walk';
+import { KECLEON_ALCOVE, REGISTER_FRONT } from '@pmd-testing/square-approaches';
 
 /**
  * Two Kecleons behind one counter, and Chansey back by the gate (doc 32 §3,
@@ -40,24 +41,32 @@ import { requirePlayerPos, waitForPlayerControl, walkRoute, walkTo } from '../he
 /** Walk-up interaction radius — `BALANCE.walkUpPromptRadiusPx`. */
 const STATION_RADIUS = 56;
 
-/**
- * The alcove in front of the north-west stall, from `hub-obstacles.json`: a
- * 16px body can stand at sprite x 280…303 and nowhere either side of that,
- * from the counter down to the road at y 296. The walk aims for its middle
- * and then leans on each wall in turn.
- */
-const ALCOVE = { x: 293, y: 272 };
-
 /** The east–west road along the square's south side, clear from x 280 to 800. */
 const ROAD_Y = 300;
 
 /**
- * Where the register is approached from: the counter Chansey stands behind is
- * a collider whose bottom edge is y 288 once W1 traced the square's hitboxes
- * off the painting, so the walkable ground in front of her starts there — 28px
- * from the anchor, well inside the radius.
+ * The two places this spec's assertions rest on the walker being — the alcove
+ * in front of the stall, and the ground on the player's side of Chansey's
+ * counter — are AREAS the colliders close, imported from
+ * `src/testing/square-approaches.ts` and pinned against the shipped hitboxes
+ * by `hub-station-reach.spec.ts`. `walkInside` is what ends a walk in one.
+ *
+ * They are areas rather than points because that is the only kind of arrival
+ * a key press can promise: `walkTo`'s band is a tolerance OR one measured
+ * step, whichever is larger, and on a 3fps shard the step is the larger one —
+ * so "arrived at the alcove" could be satisfied out on the road, where there
+ * is nothing to lean on. See `e2e/helpers/walk.ts`, `INPUT_STEP_PX`.
+ *
+ * What actually reddened the 2026-09-15 `main` deploy was NOT that, and this
+ * spec was right to press arrow keys about it: the walker reached the alcove
+ * and then walked out through its wall. Arcade separates on the box a step
+ * LANDS on, a software-rendered shard was stepping ~24px at a time, and the
+ * stall's brickwork is 8px thick — so the west lean crossed it and kept going
+ * to the map edge, 320px from the keeper it was meant to be standing at. The
+ * game fix is `keepCollidersSolid` (`core/scenes/district/district-plumbing.ts`);
+ * without it, no arrival test here could have made this assertion mean
+ * anything, and a player on a slow machine walked through walls.
  */
-const REGISTER_FRONT = { x: 773, y: 288 };
 
 async function waitForTestApi(page: Page): Promise<void> {
     await page.goto('/');
@@ -188,8 +197,11 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
 
         // ── into the alcove ────────────────────────────────────────────────
         // The spawn is 30px east and 28px south of it, so this is one short
-        // leg, and the mouth is the only way in.
-        await walkTo(page, ALCOVE, 'the Kecleon stall alcove', 24);
+        // leg, and the mouth is the only way in. The walk ends when the walker
+        // is measurably inside the pocket — bursts aimed at its middle from
+        // the road slide along the stall's face and in through the mouth, and
+        // it is the walls that stop them, not a tolerance.
+        await walkInside(page, KECLEON_ALCOVE, 'the Kecleon stall alcove');
         expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe(
             'HubWorldScene',
         );
@@ -216,6 +228,11 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         // This is the assertion the whole ticket turns on: 24px of carpet
         // between two keepers, and the prompt still changes hands when the
         // player crosses the middle of the street in front of them.
+        //
+        // The same containment first, for the same reason — the dialog that
+        // just closed does not move the walker, so this returns without
+        // pressing anything, and says so out loud if it ever does not.
+        await walkInside(page, KECLEON_ALCOVE, 'the alcove, before the east wall');
         const east = await leanInto(page, 'ArrowRight', 'the stall alcove east wall');
         expect(east.x, 'the walker actually crossed the alcove').toBeGreaterThan(split);
         expect(Math.hypot(east.x - tms!.x, east.y - tms!.y)).toBeLessThan(STATION_RADIUS);
@@ -272,12 +289,19 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         // Down onto the road that runs along the square's south side, east
         // along it, then up to the counter. Legs rather than one call so a
         // failure names the stretch that broke.
-        const at = await walkRoute(page, [
+        await walkRoute(page, [
             { point: { x: 300, y: ROAD_Y }, label: 'down to the south road', tolerance: 24 },
             { point: { x: 520, y: ROAD_Y }, label: 'east past the crossroads', tolerance: 32 },
             { point: { x: 740, y: ROAD_Y }, label: 'east to the register', tolerance: 32 },
-            { point: REGISTER_FRONT, label: 'up to Chansey’s counter', tolerance: 24 },
         ]);
+        // Those three are staging and nothing is asserted about them, so a
+        // tolerance is the right currency. The last leg is the one the radius
+        // assertion rests on, so it ends on CONTAINMENT instead: the ground
+        // between the road and Chansey's counter, every corner of which is
+        // inside her walk-up radius (`square-approaches.ts`). A tolerance here
+        // would grow with the runner and put the assertion back outside it —
+        // the Kecleon alcove's bug, on the other side of the square.
+        const at = await walkInside(page, REGISTER_FRONT, 'up to Chansey’s counter');
         expect(Math.hypot(at.x - team!.x, at.y - team!.y)).toBeLessThan(STATION_RADIUS);
         await expect
             .poll(async () => (await hubStations(page)).prompt, { timeout: 20_000 })
