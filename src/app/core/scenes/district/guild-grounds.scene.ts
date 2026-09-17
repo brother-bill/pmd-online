@@ -163,15 +163,15 @@ export class GuildGroundsScene extends DistrictScene {
     // ─── the stations (doc 32 §3) ───
 
     /**
-     * The words over a station. The dojo states its live condition in WORDS
+     * The walk-up prompt states the dojo's live condition in WORDS
      * rather than by colour while its doors are shut (WCAG 1.4.1) — the
      * square's rule, carried over with the station.
      */
-    protected override stationLabel(station: DistrictStationDef): string {
+    protected override stationPromptLabel(station: DistrictStationDef): string {
         if (station.key === 'dojo' && !this.dojoUnlocked) {
             return this.storyText('story.square.dojo.label.closed');
         }
-        return super.stationLabel(station);
+        return super.stationPromptLabel(station);
     }
 
     protected override stationForgotten(station: DistrictStationDef): boolean {
@@ -189,12 +189,12 @@ export class GuildGroundsScene extends DistrictScene {
         this.tableStandIns.set(station.key as NorthStationKey, new TableProp(this, point.x, point.y));
     }
 
-    /** Re-read the labels whose text states a live condition (the dojo's). */
+    /** Re-read the dojo gate for its walk-up prompt and keeper tint. */
     protected override onUiClosed(): void {
         void this.isDojoUnlocked().then(unlocked => {
             if (!this.scene.isActive() || unlocked === this.dojoUnlocked) return;
             this.dojoUnlocked = unlocked;
-            this.refreshStationLabels();
+            this.refreshStationTints();
         });
     }
 

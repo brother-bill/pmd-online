@@ -56,9 +56,8 @@ export const DISTRICT_DEPTHS = {
      * two bands could meet at all.
      */
     above: 30,
-    /** Station keepers: above the map's own set dressing, below the labels. */
+    /** Station keepers: above the map's own set dressing. */
     stationNpc: 40,
-    stationLabel: 50,
     /** Ghost sprites and their name labels. */
     ghost: 40,
     ghostLabel: 60,

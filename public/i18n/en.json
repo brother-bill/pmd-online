@@ -1286,7 +1286,6 @@
             },
             "station": {
                 "gate": "Dungeon Gate",
-                "gate-sub": "Start your adventure!",
                 "board": "Bulletin Board",
                 "shop": "Kecleon Shop",
                 "tmshop": "Kecleon TMs",
@@ -3329,11 +3328,9 @@
             }
         },
         "district": {
-            "interaction-hint": "Labels mark interactions. Other Pokémon are scenery.",
             "north": {
                 "station": {
                     "guildhall": "The Guild",
-                    "guildhall-sub": "Read the Team Log",
                     "megashop": "Mega Stones",
                     "quiz": "Quiz Tent",
                     "dojo": "Marowak Dojo"
@@ -3342,11 +3339,6 @@
                     "retake": "Retake the personality quiz? The result joins your roster as a new starter — your progress is never reset.",
                     "yes": "Take the quiz",
                     "no": "Not now"
-                },
-                "sign": {
-                    "title": "↑ Guild Grounds",
-                    "body": "Dojo · Yard · Guild",
-                    "locked": "The dojo doors are still shut."
                 }
             },
             "south": {
@@ -3354,11 +3346,6 @@
                     "post": "Trade Post",
                     "spring": "Luminous Spring",
                     "pond": "Whiscash Pond"
-                },
-                "sign": {
-                    "title": "↓ The Landing",
-                    "body": "Fishing · Trade Post · Spring",
-                    "locked": "The old pond is still closed."
                 }
             }
         },

@@ -1,20 +1,6 @@
 .ui-overlay {
 }
 
-.district-hint {
-    position: absolute;
-    top: 16px;
-    left: 16px;
-    max-width: min(960px, calc(100% - 32px));
-    box-sizing: border-box;
-    margin: 0;
-    padding: 8px 12px;
-    color: #fff;
-    background: var(--hud-panel-bg);
-    border-radius: 4px;
-    font-size: calc(12px * var(--ui-font-scale, 3));
-}
-
 :host {
     position: absolute;
     top: 0;

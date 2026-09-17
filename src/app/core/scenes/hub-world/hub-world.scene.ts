@@ -16,7 +16,7 @@ import {
     SQUARE_STATIONS,
     VISITOR_POINT,
 } from './square-stations';
-import type { RoadSignpost, SquareRoad, SquareStationKey } from './square-stations';
+import type { SquareRoad, SquareStationKey } from './square-stations';
 import { Scenes } from '../../../shared/enums/scenes';
 import { AppEvents } from '../../../shared/events';
 import { DungeonScene } from '../dungeon/dungeon.scene';
@@ -127,8 +127,6 @@ import { DatabaseService } from '../../services/database/database.service';
 import type { PmdRosterEntry, PmdRunState } from '../../services/database/database.service';
 import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
-import { dojoDoorsOpen } from '../../../shared/config/dojo.config';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
@@ -172,7 +170,7 @@ interface RoadState {
  * it belongs on any other map: the dungeon gate and the run-launch rules, the
  * frozen-expedition board, Act 1's hub cutscenes, the daily cycle, the chat and
  * gallery surfaces, the interpolated hub ghosts, and the three roads — which
- * are the only exits in town that can be SHUT, carry a signpost, and lead to a
+ * are the only exits in town that can be SHUT and lead to a
  * scene that may not be registered yet.
  *
  * Its station table is `square-stations.ts`, free of Phaser, because two specs
@@ -311,7 +309,7 @@ export class HubWorldScene extends DistrictScene {
         if (stale >= 0) this.stations.splice(stale, 1);
     }
 
-    /** Above every edge station's label; the gate sits at x=881 of 944. */
+    /** Keep the walk-up prompt on the map; the gate sits at x=881 of 944. */
     protected override clampLabelsToMap = true;
 
     protected override districtStations(): readonly DistrictStationDef[] {
@@ -473,9 +471,8 @@ export class HubWorldScene extends DistrictScene {
 
     /**
      * The art a counter stands on: the town's notice board, and — for a
-     * forgotten place (doc 19) — a sign, grayed out. The label text plus the
-     * prop carry that state, never colour alone, and the walk-up line says it
-     * in words too.
+     * forgotten place (doc 19) — a sign, grayed out. The walk-up dialog
+     * also explains that state in words, never colour alone.
      */
     protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
         if (station.key === 'board') {
@@ -512,7 +509,7 @@ export class HubWorldScene extends DistrictScene {
      * The prompt is not moved to it — the prompt measures the STATION point,
      * and the point is what moved (see `SQUARE_STATIONS`): the board now
      * stands exactly where the walk-up radius is centred, so "[E] Bulletin
-     * Board" names the thing under the label for the first time.
+     * Board" names the prop in the walk-up prompt.
      */
     private createMissionBoard(point: MapPoint): void {
         if (!this.textures.exists(MISSION_BOARD_KEY)) return;
@@ -901,8 +898,7 @@ export class HubWorldScene extends DistrictScene {
      * The trigger rects, the walk-INTO intent, the portal column and the fade
      * handoff are `DistrictScene`'s, the same as on every other map. What is
      * stood up here is what only the square has: a road that can be SHUT,
-     * which answers with a keeper's line and a gray sign, and the wayfinding
-     * signposts that name what is down each one.
+     * which answers with a keeper's line and a gray sign.
      */
     private async createRoads(): Promise<void> {
         for (const road of SQUARE_ROADS) {
@@ -937,7 +933,6 @@ export class HubWorldScene extends DistrictScene {
                     .setTint(0x8a8a8a)
                     .setDepth(DISTRICT_DEPTHS.prop);
             }
-            if (state.road.signpost) this.createRoadSignpost(state.road.signpost);
         }
 
         // Re-arm a closed line once the player walks away from the mouth
@@ -952,42 +947,6 @@ export class HubWorldScene extends DistrictScene {
                     state.closedShown = false;
                 }
             }
-        });
-    }
-
-    /**
-     * The wayfinding sign at a road (doc 32 §4): what is down there, and —
-     * in WORDS, never by colour — which of it is still shut.
-     *
-     * The square's painting already draws a signpost beside the north road,
-     * so this hangs the text on it rather than standing a second prop in the
-     * grass. The locked line reads the SAME gate the station does, so it can
-     * never claim a door is shut that opens.
-     */
-    private createRoadSignpost(sign: RoadSignpost): void {
-        this.keepOnMap(
-            this.addDistrictText(sign.x, sign.y, this.storyText(sign.titleKey), 12, {
-                color: '#ffd54f',
-            })
-                .setOrigin(0.5, 1)
-                .setDepth(DISTRICT_DEPTHS.stationLabel),
-        );
-        this.keepOnMap(
-            this.addDistrictText(sign.x, sign.y + 12, this.storyText(sign.bodyKey), 8, {
-                color: '#ffffff',
-            })
-                .setOrigin(0.5, 1)
-                .setDepth(DISTRICT_DEPTHS.stationLabel),
-        );
-        if (!sign.lockedKey || !sign.isLocked) return;
-        const locked = this.addDistrictText(sign.x, sign.y + 24, '', 8, { color: '#8892a8' })
-            .setOrigin(0.5, 1)
-            .setDepth(DISTRICT_DEPTHS.stationLabel)
-            .setVisible(false);
-        void sign.isLocked(this).then(shut => {
-            if (!shut || !this.scene.isActive() || !locked.scene) return;
-            locked.setText(this.storyText(sign.lockedKey!)).setVisible(true);
-            this.keepOnMap(locked);
         });
     }
 
@@ -1057,46 +1016,6 @@ export class HubWorldScene extends DistrictScene {
     /** Back-compat alias for the west road's own probe hook (doc 11). */
     openDebugPlot(): void {
         this.openDebugRoad('plot');
-    }
-
-    /**
-     * Is anything up the north road still shut? (doc 32 §4's locked line.)
-     *
-     * Exactly one of the eight moved stations has a gate the game enforces:
-     * the Marowak dojo. The Play Yard's feature gate is declared in
-     * `town-features.ts` and not yet checked at the station — on the square
-     * it never was either — so the sign does not claim it is closed. Read
-     * through the SAME pure gate the station reads (`dojoDoorsOpen`), and
-     * an unreadable save keeps the sign honest by saying "shut".
-     */
-    async isNorthGateShut(): Promise<boolean> {
-        try {
-            const [beatenLugia, profile] = await Promise.all([
-                this.storyState.hasBeat('act1.lugia'),
-                this.save.getProfile(),
-            ]);
-            return !dojoDoorsOpen(beatenLugia, rankForRp(profile.rankPoints).tier);
-        } catch {
-            return true;
-        }
-    }
-
-    /**
-     * Is anything down the south road still shut? (doc 32 §4's locked line.)
-     *
-     * One of the three that moved south has a gate: Whiscash's pond, which
-     * opens on the `square.pond` beat its own unlock scene stamps — the same
-     * flag `LandingScene` reads to decide whether the elder is awake or gray
-     * in the mud, so the sign cannot claim a closed pier that is open. The
-     * trade post and the spring have never been gated at the station. An
-     * unreadable save keeps the sign honest by saying "shut".
-     */
-    async isSouthGateShut(): Promise<boolean> {
-        try {
-            return !(await this.storyState.hasBeat('square.pond'));
-        } catch {
-            return true;
-        }
     }
 
     /** Persian's grant just played — the road opens without a scene reload. */
