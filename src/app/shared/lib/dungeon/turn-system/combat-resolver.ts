@@ -19,6 +19,7 @@ import {
     mapDexStatus,
     mistBlocksStatDrop,
     screenScalarFor,
+    statusUnaffectedMessage,
 } from './status-engine';
 import {
     resolveDefenderOnHit,
@@ -946,7 +947,9 @@ export class CombatResolver {
         // One chokepoint for damage and status alike: status moves resolve
         // through here as well, and the secondaries never get reached.
         if (target.id !== attacker.id && isMoveProof(target)) {
-            const blocked = `${target.speciesName} protected itself!`;
+            const blocked = move?.category === 'Status'
+                ? statusUnaffectedMessage(target, context.translate)
+                : `${target.speciesName} protected itself!`;
             context.addMessage(blocked);
             return {
                 hit: false,
@@ -1532,7 +1535,7 @@ export class CombatResolver {
         if (status === 'encore') {
             const locked = target.stats.lastMoveUsed;
             if (!locked) {
-                onFail('...but it failed!');
+                onFail(statusUnaffectedMessage(target, context.translate));
                 return false;
             }
             return (
