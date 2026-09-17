@@ -1,0 +1,85 @@
+<a class="skip-link" href="/wiki#wiki-content">Skip to wiki content</a>
+<div class="page">
+    <header id="wiki-top" tabindex="-1">
+        <a class="game-link" href="/">Play PMD Online</a>
+        <p class="eyebrow">PMD Online · Player handbook</p>
+        <h1 id="wiki-title" tabindex="-1">How our world works</h1>
+        <p class="intro">Plan your next expedition, grow a garden, or find out why that move hit so hard.
+            This guide describes PMD Online’s code, including its differences from the original games.</p>
+        <p>English edition · Mechanics reviewed 17 September 2026. Contains progression spoilers.
+            Known gaps are called out where they matter.</p>
+    </header>
+    <div class="layout">
+        <nav aria-label="Wiki sections">
+            <h2>On this page</h2>
+            <ul>
+                @for (section of sections; track section.id) {
+                    <li><a [href]="'/wiki#' + section.id">{{ section.title }}</a></li>
+                }
+            </ul>
+        </nav>
+        <main id="wiki-content" tabindex="-1">
+            @for (section of sections; track section.id) {
+                <section [attr.aria-labelledby]="section.id">
+                    <h2 [id]="section.id" tabindex="-1">{{ section.title }}</h2>
+                    <p class="summary">{{ section.summary }}</p>
+                    @for (topic of section.topics; track topic.title) {
+                        <h3>{{ topic.title }}</h3>
+                        @for (paragraph of topic.paragraphs; track $index) {
+                            <p>{{ paragraph }}</p>
+                        }
+                        @if (topic.bullets) {
+                            <ul>
+                                @for (bullet of topic.bullets; track $index) {
+                                    <li>{{ bullet }}</li>
+                                }
+                            </ul>
+                        }
+                        @if (topic.note) {
+                            <p class="note"><strong>Current limitation:</strong> {{ topic.note }}</p>
+                        }
+                        @if (topic.table; as table) {
+                            <div class="table-scroll" role="region" [attr.aria-label]="table.caption" tabindex="0">
+                                <table>
+                                    <caption>{{ table.caption }}</caption>
+                                    <thead><tr>
+                                        @for (heading of table.headings; track $index) {
+                                            <th scope="col">{{ heading }}</th>
+                                        }
+                                    </tr></thead>
+                                    <tbody>
+                                        @for (row of table.rows; track $index) {
+                                            <tr>
+                                                @for (cell of row; track $index) {
+                                                    @if ($first) { <th scope="row">{{ cell }}</th> }
+                                                    @else { <td>{{ cell }}</td> }
+                                                }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        @if (topic.links) {
+                            <ul class="links">
+                                @for (link of topic.links; track link.href) {
+                                    <li><a [href]="link.href">{{ link.label }}</a></li>
+                                }
+                            </ul>
+                        }
+                    }
+                    <details>
+                        <summary>Code sources for {{ section.title }}</summary>
+                        <ul class="sources">
+                            @for (source of section.sources; track source) {
+                                <li><code>{{ source }}</code></li>
+                            }
+                        </ul>
+                    </details>
+                    <a class="back-link" href="/wiki#wiki-top">Back to top</a>
+                </section>
+            }
+        </main>
+    </div>
+    <footer><p>This is an unofficial fan game. Thanks to the artists, tool makers, and players who make it possible.</p></footer>
+</div>
