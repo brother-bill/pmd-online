@@ -210,9 +210,10 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.round()).toBe(0);
         expect(sync.selfSharedPos()).toEqual({ x: 5, y: 5 });
 
-        // The host's snapshot is adopted, because that is the resync path.
-        session.onSnapshot!({ ...forgedState, hostId: 'aaa-host' }, 'aaa-host');
-        expect(sync.round()).toBe(42);
+        // The host can repair the same point in history. A snapshot may
+        // not skip rounds (it has no personal combat state to replay them).
+        session.onSnapshot!({ ...forgedState, hostId: 'aaa-host', seq: 0, round: 0 }, 'aaa-host');
+        expect(sync.round()).toBe(0);
         expect(sync.selfSharedPos()).toEqual({ x: 1, y: 1 });
     });
 
@@ -241,4 +242,138 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         );
         expect(events).toEqual([1]);
     });
+
+    it('holds every later event behind the busy round, retaining historical engagement and effects', async () => {
+        followFloor('aaa-host');
+        const release: (() => void)[] = [];
+        const played: { round: number; engaged: boolean; hp: number }[] = [];
+        let hp = 10;
+        sync.onEnemyHpSet = (_id, value) => { hp = value; };
+        sync.onRoundAdvanced = (round, engaged) => {
+            played.push({ round, engaged, hp });
+            return new Promise<void>(resolve => release.push(resolve));
+        };
+        let seq = 0;
+        const send = (body: FloorEvent['body']) => session.onFloorEvent!({ seq: ++seq, floor: 1, body }, 'aaa-host');
+        // A spent action engages us even with no enemy nearby. The advance
+        // resets spent, so reading the post-advance state would lose this.
+        send({ kind: 'peerWaited', peerId: SELF });
+        for (let round = 1; round <= 5; round++) {
+            send({ kind: 'roundAdvanced', round });
+            send({ kind: 'enemyHpSet', enemyId: 'enemy', hp: 10 - round });
+        }
+        expect(played).toEqual([{ round: 1, engaged: true, hp: 10 }]);
+        expect(sync.myTurn()).toBe(false);
+        for (let i = 0; i < 5; i++) {
+            release[i]();
+            await vi.advanceTimersByTimeAsync(0);
+        }
+        expect(played).toEqual([
+            { round: 1, engaged: true, hp: 10 },
+            { round: 2, engaged: false, hp: 9 },
+            { round: 3, engaged: false, hp: 8 },
+            { round: 4, engaged: false, hp: 7 },
+            { round: 5, engaged: false, hp: 6 },
+        ]);
+        expect(sync.round()).toBe(5);
+        expect(hp).toBe(5);
+        expect(sync.isCatchingUp()).toBe(false);
+    });
+
+    it('waits for replicated combat effects before advancing the next round', async () => {
+        followFloor('aaa-host');
+        let finish!: () => void;
+        sync.onEnemyActed = () => new Promise<void>(resolve => { finish = resolve; });
+        const tick = vi.fn();
+        sync.onRoundAdvanced = tick;
+        session.onFloorEvent!({ seq: 1, floor: 1, body: {
+            kind: 'enemyActed', enemyId: 'enemy', action: 'attack', direction: 'down',
+        } }, 'aaa-host');
+        session.onFloorEvent!({ seq: 2, floor: 1, body: { kind: 'roundAdvanced', round: 1 } }, 'aaa-host');
+        expect(tick).not.toHaveBeenCalled();
+        finish();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(tick).toHaveBeenCalledWith(1, false);
+    });
+
+    it('defers peer intents while the host simulates a round, but publishes that round’s enemy outcomes', async () => {
+        hostFloor();
+        let finish!: () => void;
+        sync.onRoundAdvanced = () => new Promise<void>(resolve => { finish = resolve; });
+        for (const peer of [SELF, PEER, VICTIM]) {
+            session.onFloorIntent!({ from: peer, intent: { kind: 'wait' }, sentAt: 0 }, peer);
+        }
+        expect(sync.round()).toBe(1);
+        session.sent = [];
+        session.onFloorIntent!({ from: PEER, intent: { kind: 'wait' }, sentAt: 0 }, PEER);
+        expect(session.sent).toEqual([]);
+        sync.hostSetEnemyHp('enemy', 7);
+        sync.reportEnemyEffect('enemy', ['burn'], {});
+        expect(sync.enemyStates()['enemy'].hp).toBe(7);
+        finish();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(session.sent.map(event => event.body.kind)).toEqual(['enemyHpSet', 'enemyEffectSet', 'peerWaited', 'roundAdvanced']);
+        finish();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(sync.desync()).toBeNull();
+    });
+
+    it('finishes a host event batch before validating an intent submitted by a scene callback', () => {
+        hostFloor();
+        sync.reportMove({ x: 20, y: 20 });
+        sync.reportMove({ x: 21, y: 20 });
+        sync.onPeerStepped = () => sync.submitIntent({ kind: 'wait' });
+        session.onFloorIntent!({ from: PEER, intent: { kind: 'move', to: { x: 30, y: 30 } }, sentAt: 0 }, PEER);
+        expect(sync.desync()).toBeNull();
+        expect(session.sent.map(event => event.seq)).toEqual([1, 2, 3, 4, 5, 6]);
+        expect(session.sent.map(event => event.body.kind)).toEqual([
+            'peerMoved', 'peerMoved', 'peerMoved', 'roundAdvanced', 'peerWaited', 'roundAdvanced',
+        ]);
+    });
+
+    it.each(['sequence', 'round', 'snapshot'])('halts on an unrecoverable %s gap', kind => {
+        followFloor('aaa-host');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const halted = vi.fn();
+        const tick = vi.fn();
+        sync.onDesync = halted;
+        sync.onRoundAdvanced = tick;
+        try {
+            if (kind === 'snapshot') {
+                session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 9, round: 5 }, 'aaa-host');
+            } else {
+                session.onFloorEvent!({ seq: kind === 'sequence' ? 2 : 1, floor: 1,
+                    body: { kind: 'roundAdvanced', round: 2 } }, 'aaa-host');
+            }
+            expect(halted).toHaveBeenCalledOnce();
+            expect(error).toHaveBeenCalledOnce();
+            expect(sync.desync()).not.toBeNull();
+            expect(sync.myTurn()).toBe(false);
+            session.onFloorEvent!({ seq: 1, floor: 1, body: { kind: 'roundAdvanced', round: 1 } }, 'aaa-host');
+            expect(tick).not.toHaveBeenCalled();
+        } finally {
+            error.mockRestore();
+        }
+    });
+
+    it('does not replay duplicate effects or let an old floor’s completion drain a new floor', async () => {
+        followFloor('aaa-host');
+        const tick = vi.fn();
+        sync.onRoundAdvanced = tick;
+        const event: FloorEvent = { seq: 1, floor: 1, body: { kind: 'roundAdvanced', round: 1 } };
+        session.onFloorEvent!(event, 'aaa-host');
+        session.onFloorEvent!(event, 'aaa-host');
+        expect(tick).toHaveBeenCalledOnce();
+        let finish!: () => void;
+        sync.onRoundAdvanced = () => new Promise<void>(resolve => { finish = resolve; });
+        session.onFloorEvent!({ ...event, seq: 2, body: { kind: 'roundAdvanced', round: 2 } }, 'aaa-host');
+        session.onFloorEvent!({ ...event, seq: 3, body: { kind: 'roundAdvanced', round: 3 } }, 'aaa-host');
+        sync.startFloor(2);
+        finish();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(sync.round()).toBe(0);
+        expect(sync.isCatchingUp()).toBe(false);
+        expect(sync.desync()).toBeNull();
+    });
+
 });
