@@ -36,6 +36,7 @@ import type {
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
 import { nearestWithin } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
+import { releaseCollider } from './collider-swap';
 import {
     aboveTextureKey,
     belowTextureKey,
@@ -460,8 +461,16 @@ export abstract class DistrictScene extends BaseScene {
      * the OLD sprite object.
      */
     protected attachPlayerCollider(): void {
-        this.playerCollider?.destroy();
+        // Cleared BEFORE the destroy, and the destroy guarded on the collider
+        // still belonging to a world. Phaser's `Collider.destroy()` calls
+        // `this.world.removeCollider(this)` and then nulls `world`, so a second
+        // destroy — or one after the physics world was torn down — dereferences
+        // null and takes the scene down with it. That is a whole class of bug
+        // rather than one call site, so it is refused here rather than policed
+        // at each caller.
+        const stale = this.playerCollider;
         this.playerCollider = undefined;
+        releaseCollider(stale);
         if (!this.player?.sprite || !this.obstacles) return;
         this.playerCollider = this.physics.add.collider(this.player.sprite, this.obstacles);
     }
