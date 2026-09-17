@@ -220,6 +220,48 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.isEliminated(VICTIM)).toBe(true);
     });
 
+    it.each([true, false])('publishes each game transition before its callback (host=%s)', hosting => {
+        const host = hosting ? SELF : '000-host';
+        session.presence = [dungeonPresence(hosting ? PEER : host, 1)];
+        sync.startFloor(1, {
+            ruleset: { ...DOJO_DEFAULT_RULESET, bestOf: 3 },
+            seats: hosting ? [SELF, PEER] : [host, SELF],
+        });
+        sync.seedExpectedPeers([
+            { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
+            { peerId: hosting ? PEER : host, pos: { x: 6, y: 5 }, roomIndex: 0 },
+        ]);
+        const ended = vi.fn(() => expect(sync.match()).toMatchObject({
+            game: 1, wins: { a: 1 }, result: { winnerTeam: 'a', reason: 'forfeit' },
+        }));
+        const restarted = vi.fn(() => {
+            expect(sync.match()).toMatchObject({ game: 2, wins: { a: 1 }, fainted: [], forfeited: [] });
+            expect(sync.match()?.result).toBeUndefined();
+            expect(sync.myTurn()).toBe(true);
+        });
+        sync.onMatchEnded = ended;
+        sync.onMatchRestarted = restarted;
+        if (hosting) {
+            sync.submitIntent({ kind: 'wait' });
+            session.onFloorIntent!({ from: PEER, intent: { kind: 'forfeit' }, sentAt: 0 }, PEER);
+            expect(sync.requestRematch()).toBe(true);
+        } else {
+            session.onFloorEvent!({ floor: 1, seq: 1, body: {
+                kind: 'matchEnded', game: 1, winnerTeam: 'a', reason: 'forfeit',
+            } }, host);
+            const restart: FloorEvent = { floor: 1, seq: 2, body: {
+                kind: 'matchRestarted', game: 2, round: 0,
+            } };
+            session.onFloorEvent!(restart, host);
+            session.onFloorEvent!({ ...restart, seq: 3 }, host);
+        }
+        expect(ended).toHaveBeenCalledOnce();
+        expect(restarted).toHaveBeenCalledExactlyOnceWith(2);
+        sync.stopFloor();
+        expect(sync.onMatchEnded).toBeUndefined();
+        expect(sync.onMatchRestarted).toBeUndefined();
+    });
+
     // ─── F3: host → peer ───
 
     it('F3: an event from a peer who is not the host changes nothing', () => {

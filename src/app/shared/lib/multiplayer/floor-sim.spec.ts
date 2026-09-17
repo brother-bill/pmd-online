@@ -991,6 +991,23 @@ describe('sparring: best-of series (doc 25 §6)', () => {
         expect(state.match?.wins).toEqual({ a: 1, b: 1 });
     });
 
+    it('gives every seat a fresh action budget after a partial final round', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar({ bestOf: 3 });
+        state = {
+            ...state,
+            peers: {
+                ...state.peers,
+                [HOST]: { ...state.peers[HOST], spent: 3, allowance: 3 },
+                [PEER]: { ...state.peers[PEER], spent: 1, allowance: 1 },
+            },
+        };
+        for (const event of host.faintPeer(state, PEER, HOST, 0)) state = applyEvent(state, event);
+        for (const event of host.restartMatch(state)) state = applyEvent(state, event);
+        expect(state.peers[HOST]).toMatchObject({ spent: 0, allowance: 1 });
+        expect(state.peers[PEER]).toMatchObject({ spent: 0, allowance: 1 });
+    });
+
     it('a duplicate matchEnded never double-counts a win', () => {
         const host = new FloorHost(2);
         let state = seedSpar();
