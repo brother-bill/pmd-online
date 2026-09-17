@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { PmdDialogLists } from '../../cursor-list/pmd-dialog-lists';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 
 /**
@@ -82,6 +84,8 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 @Component({
     selector: 'app-pmd-dialog-frame',
     standalone: true,
+    imports: [PmdCursorRailComponent],
+    providers: [PmdDialogLists],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.scroll-child]': "scroll() === 'child'",
@@ -101,6 +105,14 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
             <ng-content />
         </div>
         <div class="frame-foot">
+            @if (lists.multiple()) {
+                @if (lists.active(); as active) {
+                    <app-pmd-cursor-rail
+                        [list]="active"
+                        [label]="active.ariaLabel()"
+                        [consolidated]="true" />
+                }
+            }
             <ng-content select="[pmdDialogFooter]" />
         </div>
     `,
@@ -267,6 +279,8 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
     ],
 })
 export class PmdDialogFrameComponent {
+    /** Multiple lists share one footer; Left/Right switches their focus. */
+    protected readonly lists = inject(PmdDialogLists);
     /** Convenience plain-text title; use the header slot for anything richer. */
     readonly title = input<string>('');
     /**

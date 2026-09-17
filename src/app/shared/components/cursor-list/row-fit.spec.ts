@@ -6,9 +6,8 @@ import { measureRowFit } from './row-fit';
  *
  * jsdom has no layout — every box is 0 — so the only way to fence these
  * numbers in a unit suite is to hand the function the geometry directly.
- * That is not a compromise here: `measureRowFit` reads exactly four values
- * (`clientHeight`, and the first two children's `offsetHeight`/`offsetTop`),
- * and each of the cases below is a bug that shipped once.
+ * The one-row spacing case also supplies real CSS, which jsdom can resolve
+ * even though it cannot lay out the resulting boxes.
  */
 function list(clientHeight: number, rows: { height: number; top: number }[]): HTMLElement {
     return {
@@ -46,6 +45,18 @@ describe('measureRowFit', () => {
 
     it('falls back to the row height when there is only one row', () => {
         expect(measureRowFit(list(101, rows(1, 50)))).toBe(2);
+    });
+
+    it('includes spacing when only one row is rendered, avoiding a one/two-row loop', () => {
+        const host = document.createElement('ul');
+        const row = document.createElement('li');
+        host.append(row);
+        host.style.rowGap = '2px';
+        row.style.marginBottom = '2px';
+        Object.defineProperty(host, 'clientHeight', { value: 42 });
+        Object.defineProperty(row, 'offsetHeight', { value: 20 });
+        // Two rows require 44px, not just two 20px heights.
+        expect(measureRowFit(host)).toBe(1);
     });
 
     it('never reports fewer than one row', () => {
