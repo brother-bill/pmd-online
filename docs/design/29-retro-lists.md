@@ -22,6 +22,41 @@ Prizes row), which is an answer this rule is allowed to give and had not been
 asked for before. One row is outstanding on purpose — the Trade Post's
 Parcels desk, which is the grid case — and §7b says what closing it takes._
 
+### Shared dialog foundation (2026-09-17)
+
+`pageSize` now defaults to `"auto"`; the existing explicit numeric form is
+still supported for independently bounded surfaces. Give the list a bounded
+flex column and uniform rows. Its measured window follows resizing without
+losing the focused cursor, and observes row sizes as well as the list box
+so font loading can trigger a new measurement. A one-row window includes
+its CSS spacing when measuring the next fit, preventing a one/two-row
+oscillation in a box that fits two row heights but not their gap.
+
+`PmdDialogFrameComponent` now coordinates all cursor lists projected into it.
+When more than one exists, **Left/Right switches between lists and Up/Down
+moves within the focused list**. Each list retains its cursor and its own
+accessible page description. At the outer edges Left/Right returns to the
+normal dialog focus walk, so the controller can reach the header and Close;
+Tab remains native. Empty lists are focusable too. Removing a conditional
+list unregisters it, and each frame has its own coordinator.
+
+There is **one visible pager in the frame footer** for multiple lists. It
+names the active list and pages only that list; the existing local rails
+collapse automatically. A single list keeps its local rail. Consumers keep
+using `appPmdCursorList` and `app-pmd-cursor-rail` without dialog-specific
+paging glue. The frame's `consolidated` rail input is internal to this
+composition, not an option each dialog needs to configure.
+
+The shared arrows now have a 24px minimum authored target (scaled by
+`--ui-font-scale` in design space), down from 44px, with explicit line boxes
+and the existing inset focus ring. This preserves the WCAG 2.2 AA 24 CSS-pixel
+minimum target through both supported mounting contexts. The rail retains a
+stable height at page boundaries to avoid a resize/pagination feedback loop.
+
+The historical inventory and measurements below describe the original sweep.
+The storage and trade-post follow-ups still own their panel proportions and
+row content; this foundation changes only the shared behavior and controls.
+
 **The owner's words:**
 
 > I realize that the browser scrollbars feel out of shape with the rest of

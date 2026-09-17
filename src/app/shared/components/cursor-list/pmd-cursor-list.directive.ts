@@ -17,6 +17,7 @@ import { BALANCE } from '../../config/balance.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { measureRowFit } from './row-fit';
+import { PmdDialogLists } from './pmd-dialog-lists';
 
 /** One rendered row: the item, its ABSOLUTE index, and cursor state. */
 export interface PmdCursorSlot<T> {
@@ -99,7 +100,8 @@ const padHolders = new WeakMap<LibGamepadService, number>();
  *   that page's first row, so the window and the counter agree afterwards.
  * - At the ends: no move and no sound. An edge blip on every repeat of a
  *   held key is audio spam.
- * - **Left/Right are declined** back to the dialog's walk. If the cursor
+ * - **Left/Right switch lists** inside a frame with multiple lists. At the
+ *   outer edges they are declined back to the dialog's walk. If the cursor
  *   clamps AND the list ate all four arrows, a pad user could never reach
  *   the tab strip or the Leave button — a 2.1.1 keyboard trap. A list
  *   outside a dialog says `arrowsOut="pass"` instead and the event is left
@@ -138,6 +140,8 @@ const padHolders = new WeakMap<LibGamepadService, number>();
         // fallback in place.
         '[style.flex]': 'auto() ? "1 1 0" : null',
         '[style.min-height]': 'auto() ? "0" : null',
+        '[attr.tabindex]': 'total() === 0 ? 0 : -1',
+        '(focusin)': 'dialogLists?.activate(this)',
         '(keydown)': 'onKeydown($event)',
     },
 })
@@ -146,16 +150,9 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     /**
      * Rows rendered at once — a count, or `"auto"` to measure it.
      *
-     * A declared count is the retro shape (a PMD menu shows a fixed small
-     * number of entries) and stays the default. Its cost is stated in doc
-     * 29 §3.5 and was measured on 2026-09-12: nothing scrolls, so a count
-     * larger than the frame can hold CLIPS rows away with no way to reach
-     * them — the dungeon gate rendered its six and showed two, on a 1080p
-     * desktop, and the cursor could walk onto a row nobody can see.
-     *
-     * `"auto"` (doc 29 ticket R1) makes the window what actually fits: the
-     * list becomes the growing child of its flex column and reports
-     * `floor(its own height / one row's stride)`.
+     * Available height is the default. A numeric count is an explicit opt-out
+     * for an independently bounded surface; it must not be used as a guess
+     * at how many rows a dialog can show.
      *
      * Two things the consumer owes it. Rows must be pixel-uniform — that is
      * what makes one measured stride speak for all of them. And the
@@ -165,14 +162,14 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      * dungeon gate states a definite panel height in list mode for exactly
      * this reason.
      */
-    readonly pageSize = input<number | 'auto'>(BALANCE.cursorListWindow);
+    readonly pageSize = input<number | 'auto'>('auto');
     readonly ariaLabel = input('');
     /**
      * What happens to Left/Right, which this list never uses (it is
      * one-dimensional).
      *
-     * `'walk'` — the default and the dialog answer: hand the direction to
-     * `DialogService.walkFocus`, so a pad (which has no Tab) can always
+     * `'walk'` — the default: switch to the adjacent list in this frame,
+     * or hand the direction to `DialogService.walkFocus`, so a pad can always
      * leave the list. A cursor list that CLAMPS and eats all four arrows is
      * a 2.1.1 keyboard trap, which is why this is the default rather than
      * an opt-in.
@@ -191,6 +188,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      */
     readonly arrowsOut = input<'walk' | 'pass'>('walk');
 
+    protected readonly dialogLists = inject(PmdDialogLists, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly documentRef = inject(DOCUMENT);
     private readonly gamepad = inject(LibGamepadService);
@@ -246,7 +244,12 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     /** Likewise clamped — a stale offset would render a blank window. */
     private readonly offset = computed(() => {
         const max = Math.max(0, this.total() - this.windowSize());
-        return Math.min(Math.max(0, this.rawOffset()), max);
+        const offset = Math.min(Math.max(0, this.rawOffset()), max);
+        // A resize must keep the cursor in the rendered window too.
+        return Math.max(
+            0,
+            Math.min(this.cursor(), Math.max(offset, this.cursor() - this.windowSize() + 1)),
+        );
     });
 
     readonly window = computed<readonly PmdCursorSlot<T>[]>(() => {
@@ -276,6 +279,8 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     readonly atEnd = computed(() => this.offset() + this.windowSize() >= this.total());
 
     constructor() {
+        const unregister = this.dialogLists?.register(this);
+        this.destroyRef.onDestroy(() => unregister?.());
         // After render, not synchronously: a move that shifts the window
         // focuses a row that did not exist when the key was pressed. The
         // roving tabindex makes the cursor row the tab stop, so a move that
@@ -328,7 +333,13 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
                 observer?.disconnect();
                 return;
             }
+            observer?.disconnect();
             observer?.observe(this.host.nativeElement);
+            // A loaded font or wrapped label can change row height without
+            // resizing the bounded list itself.
+            for (const row of Array.from(this.element.children).slice(0, 2)) {
+                observer?.observe(row);
+            }
             untracked(() => this.remeasure());
         });
 
@@ -360,7 +371,11 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      */
     private remeasure(): void {
         const fits = measureRowFit(this.host.nativeElement);
-        if (fits !== null && fits !== this.measuredSize()) this.measuredSize.set(fits);
+        if (fits !== null && fits !== this.measuredSize()) {
+            this.requestFocus();
+            this.measuredSize.set(fits);
+            this.rawOffset.set(this.offset());
+        }
     }
 
     // ─── Commands ───
@@ -481,7 +496,14 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
                 // no walk to hand it to, and the right answer is to touch the
                 // event at all: leave it to bubble.
                 if (this.arrowsOut() === 'pass') return;
-                this.dialog.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
+                {
+                    const direction = event.key === 'ArrowRight' ? 1 : -1;
+                    if (!this.dialogLists?.switchFrom(this, direction)) {
+                        this.dialog.walkFocus(direction);
+                    } else {
+                        this.blip();
+                    }
+                }
                 break;
             default:
                 // Enter/Space belong to the focused row button; intercepting
@@ -493,9 +515,9 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     }
 
     private setCursor(index: number): void {
-        this.rawCursor.set(index);
         const size = this.windowSize();
         const offset = this.offset();
+        this.rawCursor.set(index);
         if (index < offset) this.rawOffset.set(index);
         else if (index >= offset + size) this.rawOffset.set(index - size + 1);
         this.requestFocus();
@@ -518,9 +540,13 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         for (const row of this.rows) {
             if (row.index() === cursor) {
                 row.focus();
+                if (!this.holdsFocus()) this.element.focus();
                 return;
             }
         }
+        // Empty lists (or a list whose rows are all disabled) still need a
+        // focus destination, so Left/Right can leave them on a controller.
+        this.element.focus();
     }
 
     /** The same navigate blip the dialog walk and the game menus play. */
