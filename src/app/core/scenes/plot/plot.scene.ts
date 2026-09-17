@@ -2038,7 +2038,12 @@ export class PlotScene extends DistrictScene {
     /** Physics and the editor use the same saved footprints and door path. */
     private refreshRoomPhysics(room: RoomLayout, respawn = false): void {
         if (!this.roomScene || !this.player?.sprite) return;
-        this.playerCollider?.destroy();
+        // The collider is NOT destroyed here. `attachPlayerCollider` below owns
+        // it and destroys the old one itself; doing it here as well left
+        // `this.playerCollider` pointing at a destroyed object, and Phaser's
+        // `Collider.destroy()` nulls its own `world` on the way out — so the
+        // second destroy threw `Cannot read properties of null (reading
+        // 'removeCollider')` and left the base on a black screen.
         this.obstacles?.destroy(true, true);
         this.obstacles = buildColliders(this, roomColliders(room));
         this.attachPlayerCollider();
