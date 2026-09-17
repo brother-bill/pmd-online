@@ -223,6 +223,7 @@ export class HubWorldScene extends DistrictScene {
     private hubGhosts = new Map<
         string,
         {
+            species: string;
             sprite: Phaser.GameObjects.Sprite;
             shadow: Phaser.GameObjects.Sprite;
             label: Phaser.GameObjects.Text;
@@ -1309,7 +1310,13 @@ export class HubWorldScene extends DistrictScene {
 
         for (const peer of inHub) {
             const existing = this.hubGhosts.get(peer.peerId);
-            if (existing) {
+            if (existing && existing.species !== peer.species) {
+                // Rebuild after a leader change, just like dungeon ghosts.
+                existing.sprite.destroy();
+                existing.shadow.destroy();
+                existing.label.destroy();
+                this.hubGhosts.delete(peer.peerId);
+            } else if (existing) {
                 existing.driver.setAccessories(parseAccessoryIds(peer.accessories));
                 // One snapshot per presence report (lastSeen = receive time)
                 if (peer.lastSeen !== existing.lastSeen) {
@@ -1411,6 +1418,7 @@ export class HubWorldScene extends DistrictScene {
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.ghostLabel);
             this.hubGhosts.set(peerId, {
+                species,
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 label,
