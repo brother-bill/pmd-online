@@ -2,7 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
-import { cellKey, yardRadius } from '../../../shared/lib/home/placement';
+import { cellKey, exteriorSize, yardDoorCell } from '../../../shared/lib/home/placement';
 import type { PlacedItem } from '../../../shared/lib/home/placement';
 import type { ColliderSpec, DistrictObject, MapPoint } from '../district/district-map';
 
@@ -32,13 +32,14 @@ import type { ColliderSpec, DistrictObject, MapPoint } from '../district/distric
  */
 
 /** The yard grid's top-left in world px, given the door and the tier. */
-export function yardOrigin(door: MapPoint, tier: number): MapPoint {
-    const radius = yardRadius(tier);
+export function yardOrigin(door: MapPoint, tier: number, size = exteriorSize(tier)): MapPoint {
+    const centre = yardDoorCell(size);
     // The door point is the CENTRE of the middle cell, so the grid's top-left
-    // is half a cell further out than `radius` whole cells.
+    // is half a cell further out than the centre cell. Saved dimensions
+    // may exceed the tier minimum; they still share the same doorway.
     return {
-        x: Math.round(door.x - radius * CELL_PX - CELL_PX / 2),
-        y: Math.round(door.y - radius * CELL_PX - CELL_PX / 2),
+        x: Math.round(door.x - centre.x * CELL_PX - CELL_PX / 2),
+        y: Math.round(door.y - centre.y * CELL_PX - CELL_PX / 2),
     };
 }
 

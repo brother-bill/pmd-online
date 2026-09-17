@@ -108,6 +108,7 @@ describe('SaveService — furniture transfer', () => {
         const reload = save.getHome();
         release();
         await failed;
-        expect((await reload).rooms).toEqual([ROOM]);
+        // The read upgrades the legacy room list after compensation finishes.
+        expect((await reload).rooms).toEqual([ROOM, { id: 'yard', w: 5, h: 5, placed: [] }]);
     });
 });

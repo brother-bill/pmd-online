@@ -2312,6 +2312,7 @@
                 "surface": "Tabletop"
             },
             "room": {
+                "travel": "Rooms and outside",
                 "main": "Main Room",
                 "ext": "Back Room",
                 "yard": "Yard"
@@ -2496,6 +2497,11 @@
                 }
             },
             "deed": {
+                "benefit1": "Cabin: {{w}} by {{h}} cells, including the back wall.",
+                "benefit2": "Expand the main room to {{w}} by {{h}} cells. Keep your furnishings.",
+                "benefit3": "Add a separate {{w}} by {{h}} back room. Choose a room at the doorway.",
+                "benefit4": "Expand the yard to {{w}} by {{h}} cells around your door.",
+                "save-failed": "The deed could not be saved. Please try again.",
                 "title": "West-road deeds",
                 "buy": "Buy",
                 "buy-label": "Buy the {{item}} deed for {{price}} Poké",
