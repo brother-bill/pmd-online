@@ -248,6 +248,8 @@ export interface PmdRunState {
     turnsOnFloor?: number;
     /** Hostility on the saved floor; absent on older saves, which resume calm. */
     shopHostile?: boolean;
+    /** Cumulative stolen value for the run-end rank penalty; legacy saves default to zero. */
+    shopTheftValue?: number;
     status: PmdRunStatus;
     rescueJobId?: number | null;
     /** SOS thank-you item (v4): deducted at post, refunded on expiry/cancel. */
@@ -537,7 +539,8 @@ export class DatabaseService {
                     // v4 added optional rescueRewardItem (SOS thank-you);
                     // v5 added optional raidWeekKey (weekly raid staleness);
                     // v6 added optional turnsOnFloor (floor turn limit, G6);
-                    // v7 added optional shopHostile (keep retaliation on resume)
+                    // v7 added optional shopHostile (keep retaliation on resume);
+                    // v8 added optional shopTheftValue (keep the run-end rank penalty)
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
@@ -546,6 +549,7 @@ export class DatabaseService {
                         5: (d: unknown) => d,
                         6: (d: unknown) => d,
                         7: (d: unknown) => d,
+                        8: (d: unknown) => d,
                     },
                 },
             });
