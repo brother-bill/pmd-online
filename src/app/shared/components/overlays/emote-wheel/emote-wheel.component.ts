@@ -30,6 +30,7 @@ const PAD = {
     PREV: 'emoteWheelPrev',
     PLAY: 'emoteWheelPlay',
     CLOSE: 'emoteWheelClose',
+    ARRANGE: 'emoteWheelArrange',
 } as const;
 
 /** One spoke, ready to render. */
@@ -63,7 +64,8 @@ interface Spoke {
  *   Home/End move; Enter/Space plays; Esc cancels. Releasing `V` plays the
  *   focused slot, which is the fast path — but the press-arrow-Enter path
  *   always exists, so nothing here is a timed gesture (2.5.1, 2.5.7).
- * - **Gamepad** — hold LB; d-pad/stick move, A plays, B cancels.
+ * - **Gamepad** — hold LB; d-pad/stick move, A plays, B cancels. X opens
+ *   the slot picker; d-pad chooses, A assigns, B returns to the wheel.
  * - **Touch** — tap a spoke to play it, tap the backdrop to cancel. The
  *   hold-and-release gesture is impossible one-handed on a phone, which is
  *   the lesson `dungeon-move-wheel` already learned the hard way.
@@ -115,7 +117,9 @@ interface Spoke {
                         </div>
                     }
                     <div class="hint">
-                        <p class="hint-text">{{ hint() }}</p>
+                        @if (!picking()) {
+                            <p class="hint-text">{{ hint() }}</p>
+                        }
                         <!-- The arrange affordance is a BUTTON, not a hidden
                              key: 'E' works for a keyboard player, but touch
                              has no modifier to hide it behind, and a feature
@@ -148,11 +152,13 @@ interface Spoke {
                         role="listbox"
                         tabindex="0"
                         [attr.aria-label]="t('story.emote.wheel.pickerLabel')"
+                        aria-describedby="emote-picker-hint"
                         [attr.aria-activedescendant]="'emote-pick-' + pickCursor()"
                         (keydown)="onPickerKeyDown($event)">
                         <p class="picker-title">
                             {{ t('story.emote.wheel.pickerFor', { n: slotNumber() }) }}
                         </p>
+                        <p id="emote-picker-hint" class="picker-hint hint-text">{{ hint() }}</p>
                         @for (choice of choices(); track choice.id; let i = $index) {
                             <div
                                 class="choice"
@@ -286,6 +292,10 @@ interface Spoke {
                 color: var(--pmd-gold-bright, #ffd54f);
                 text-align: center;
             }
+            .picker-hint {
+                grid-column: 1 / -1;
+                text-align: center;
+            }
             .choice {
                 /* 2.5.8 again: the picker is the surface a finger uses most. */
                 min-height: 44px;
@@ -400,7 +410,7 @@ export class EmoteWheelComponent {
     protected readonly hint = computed(() => {
         if (this.inputDevice.isTouch()) return this.t('story.emote.wheel.hintTouch');
         if (this.inputDevice.device() === 'gamepad') {
-            return this.picking() ? '' : this.t('story.emote.wheel.hintPad');
+            return this.t(this.picking() ? 'story.emote.wheel.hintPickerPad' : 'story.emote.wheel.hintPad');
         }
         return this.t(this.picking() ? 'story.emote.wheel.hintPicker' : 'story.emote.wheel.hintKeys');
     });
@@ -447,10 +457,18 @@ export class EmoteWheelComponent {
                     return;
                 }
                 if (e.type !== 'down' || !this.open()) return;
+                if (this.picking()) {
+                    if (e.action === PAD.NEXT) this.movePick(1);
+                    else if (e.action === PAD.PREV) this.movePick(-1);
+                    else if (e.action === PAD.PLAY) this.commitPick();
+                    else if (e.action === PAD.CLOSE) this.picking.set(false);
+                    return;
+                }
                 if (e.action === PAD.NEXT) this.move(1);
                 else if (e.action === PAD.PREV) this.move(-1);
                 else if (e.action === PAD.PLAY) this.playFocused();
                 else if (e.action === PAD.CLOSE) this.close();
+                else if (e.action === PAD.ARRANGE) this.openPicker();
             });
 
         // The stick picks a spoke by ANGLE rather than stepping — on a ring
@@ -460,7 +478,9 @@ export class EmoteWheelComponent {
             .analog()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(a => {
-                if (!this.open()) return;
+                // The picker uses the d-pad; a held stick must not change
+                // the destination slot behind it.
+                if (!this.open() || this.picking()) return;
                 const { x, y } = a.leftStick;
                 const DEAD = 0.6;
                 if (Math.hypot(x, y) < DEAD) return;
@@ -483,6 +503,14 @@ export class EmoteWheelComponent {
             if (target) untracked(() => target.focus());
         });
 
+        // Keep controller/keyboard selection visible in a scrollable collection.
+        effect(() => {
+            const picker = this.pickerBox()?.nativeElement;
+            const index = this.pickCursor();
+            picker?.querySelector<HTMLElement>(`#emote-pick-${index}`)
+                ?.scrollIntoView?.({ block: 'nearest' });
+        });
+
         this.destroyRef.onDestroy(() => {
             this.document.removeEventListener('keydown', this.onDocumentKeyDown, true);
             this.document.removeEventListener('keyup', this.onDocumentKeyUp, true);
@@ -503,6 +531,7 @@ export class EmoteWheelComponent {
         });
         this.gamepad.registerAction(PAD.PLAY, { gamepad: { buttons: [LibGamepadButton.A] } });
         this.gamepad.registerAction(PAD.CLOSE, { gamepad: { buttons: [LibGamepadButton.B] } });
+        this.gamepad.registerAction(PAD.ARRANGE, { gamepad: { buttons: [LibGamepadButton.X] } });
     }
 
     // ─── keyboard ───
@@ -659,9 +688,9 @@ export class EmoteWheelComponent {
         const key = event.key;
         const count = this.choices().length;
         if (key === 'ArrowDown' || key === 'ArrowRight') {
-            this.pickCursor.update(c => (c + 1) % count);
+            this.movePick(1);
         } else if (key === 'ArrowUp' || key === 'ArrowLeft') {
-            this.pickCursor.update(c => (c - 1 + count) % count);
+            this.movePick(-1);
         } else if (key === 'Home') this.pickCursor.set(0);
         else if (key === 'End') this.pickCursor.set(count - 1);
         else if (key === 'Enter' || key === ' ' || key === 'Spacebar') this.commitPick();
@@ -669,6 +698,11 @@ export class EmoteWheelComponent {
         else return;
         event.preventDefault();
         event.stopPropagation();
+    }
+
+    private movePick(delta: number): void {
+        const count = this.choices().length;
+        this.pickCursor.update(c => (c + delta + count) % count);
     }
 
     protected onChoice(event: PointerEvent, index: number): void {

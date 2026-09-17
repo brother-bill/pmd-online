@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { EmoteService } from '../../../../core/services/emote/emote.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -139,6 +139,13 @@ function setup(
         press,
         holdV,
         releaseV,
+        pressPad: (button: number, type = 'down') => {
+            TestBed.inject(InputDeviceService).use('gamepad');
+            for (const [action, buttons] of pad.registered) {
+                if (buttons.includes(button)) pad.events.next({ type, action });
+            }
+            fixture.detectChanges();
+        },
         pressPicker: (key: string) => {
             root
                 .querySelector<HTMLElement>('.picker')
@@ -429,6 +436,92 @@ describe('EmoteWheelComponent — the pad (doc 23 §11.2)', () => {
 
 
 describe('EmoteWheelComponent — arranging the slots (doc 23 §11.2)', () => {
+    it('opens, navigates and assigns with only the controller, keeping the destination slot fixed', () => {
+        const h = setup();
+        h.pressPad(LibGamepadButton.LB);
+        expect(h.root.querySelector('.hint-text')?.textContent).toContain('story.emote.wheel.hintPad');
+        h.pressPad(LibGamepadButton.DPAD_LEFT); // empty last slot
+        h.pressPad(LibGamepadButton.X);
+        expect(document.activeElement).toBe(h.picker());
+        expect(h.pickActive()).toBe('emote-pick-0');
+        expect(h.picker()?.getAttribute('aria-describedby')).toBe('emote-picker-hint');
+        expect(h.picker()?.querySelector('#emote-picker-hint')?.textContent)
+            .toBe('story.emote.wheel.hintPickerPad');
+
+        h.pressPad(LibGamepadButton.LB, 'up'); // arranging is not a hold gesture
+        h.pressPad(LibGamepadButton.DPAD_DOWN);
+        expect(h.pickActive()).toBe('emote-pick-1');
+        expect(h.choices()[1].getAttribute('aria-selected')).toBe('true');
+        h.pad.analog$.next({ leftStick: { x: 0, y: 1 } });
+        h.fixture.detectChanges();
+        expect(h.active()).toBe(`emote-slot-${EMOTE_SLOT_COUNT - 1}`);
+        expect(h.pickActive()).toBe('emote-pick-1');
+
+        h.pressPad(LibGamepadButton.A);
+        expect(h.emotes.assigned).toEqual([{
+            index: EMOTE_SLOT_COUNT - 1,
+            id: h.emotes.ownedDefs()[0].id,
+        }]);
+        expect(h.emotes.played).toEqual([]);
+        expect(h.picker()).toBeNull();
+        expect(document.activeElement).toBe(h.box());
+        expect(h.emotes.wheelOpen()).toBe(true);
+    });
+
+    it('wraps in both directions on the d-pad and clears a filled slot', () => {
+        const h = setup();
+        h.pressPad(LibGamepadButton.LB);
+        h.pressPad(LibGamepadButton.X);
+        const initial = Number(h.pickActive()!.replace('emote-pick-', ''));
+        for (let i = 0; i < initial; i++) h.pressPad(LibGamepadButton.DPAD_UP);
+        expect(h.pickActive()).toBe('emote-pick-0');
+        h.pressPad(LibGamepadButton.DPAD_LEFT);
+        expect(h.pickActive()).toBe(`emote-pick-${h.choices().length - 1}`);
+        h.pressPad(LibGamepadButton.DPAD_RIGHT);
+        expect(h.pickActive()).toBe('emote-pick-0');
+        h.pressPad(LibGamepadButton.A);
+        expect(h.emotes.assigned).toEqual([{ index: 0, id: null }]);
+        expect(h.emotes.played).toEqual([]);
+    });
+
+    it('B returns from the picker to the same wheel slot, then closes the wheel', () => {
+        const h = setup();
+        h.pressPad(LibGamepadButton.LB);
+        h.pressPad(LibGamepadButton.DPAD_RIGHT);
+        h.pressPad(LibGamepadButton.X);
+        h.pressPad(LibGamepadButton.DPAD_DOWN);
+        h.pressPad(LibGamepadButton.B);
+        expect(h.picker()).toBeNull();
+        expect(h.active()).toBe('emote-slot-1');
+        expect(document.activeElement).toBe(h.box());
+        expect(h.emotes.assigned).toEqual([]);
+        expect(h.emotes.played).toEqual([]);
+        expect(h.emotes.wheelOpen()).toBe(true);
+        h.pressPad(LibGamepadButton.B);
+        expect(h.box()).toBeNull();
+        expect(h.emotes.wheelOpen()).toBe(false);
+    });
+
+    it('ignores arrange while closed and repeated arrange or button releases inside the picker', () => {
+        const h = setup();
+        h.pressPad(LibGamepadButton.X);
+        expect(h.picker()).toBeNull();
+        h.pressPad(LibGamepadButton.LB);
+        h.pressPad(LibGamepadButton.X);
+        h.pressPad(LibGamepadButton.DPAD_DOWN);
+        const selected = h.pickActive();
+        h.pressPad(LibGamepadButton.X);
+        h.pressPad(LibGamepadButton.DPAD_DOWN, 'up');
+        h.pressPad(LibGamepadButton.A, 'up');
+        h.pressPad(LibGamepadButton.B, 'up');
+        expect(h.pickActive()).toBe(selected);
+        expect(h.emotes.assigned).toEqual([]);
+        expect(h.emotes.played).toEqual([]);
+        h.fixture.destroy();
+        expect(h.pad.registered.size).toBe(0);
+        expect(h.emotes.wheelOpen()).toBe(false);
+    });
+
     it('opens a SECOND listbox rather than changing what the first one means', () => {
         const h = setup();
         h.holdV();
