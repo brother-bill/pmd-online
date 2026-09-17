@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { MarketService } from './market.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { MARKET } from '../../../shared/config/balance.config';
 
 /**
  * Trade Post client (doc 24 §5–§7). Four properties this covers:
@@ -97,6 +98,7 @@ describe('MarketService (doc 24 §5)', () => {
 
     afterEach(() => {
         vi.unstubAllGlobals();
+        vi.restoreAllMocks();
     });
 
     describe('sign-in gating', () => {
@@ -172,6 +174,7 @@ describe('MarketService (doc 24 §5)', () => {
             fetchMock.mockResolvedValue(jsonResponse(serverPage));
             await market.browse();
 
+            vi.spyOn(Date, 'now').mockReturnValue(Date.now() + MARKET.readCacheMs);
             fetchMock.mockRejectedValue(new Error('offline'));
             const offline = await market.browse();
             expect(offline.source).toBe('local');
@@ -209,10 +212,32 @@ describe('MarketService (doc 24 §5)', () => {
             await market.browse();
             expect(market.degraded()).toBe(true);
 
+            vi.spyOn(Date, 'now').mockReturnValue(Date.now() + MARKET.readCacheMs);
             fetchMock.mockResolvedValue(jsonResponse(serverPage));
             await market.browse();
             expect(market.degraded()).toBe(false);
         });
+    });
+
+    it('shares the vault across callers, then refetches after a successful mutation', async () => {
+        fetchMock.mockResolvedValue(jsonResponse(serverVault));
+        await Promise.all([market.vault(), market.vault(), market.vault(), market.vault()]);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        fetchMock.mockResolvedValueOnce(jsonResponse(withdrawal));
+        await market.withdrawItem('reviver_seed', 1);
+        await market.vault();
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps a previously loaded vault visible with local provenance during a cooldown', async () => {
+        fetchMock.mockResolvedValueOnce(jsonResponse(serverVault));
+        await market.vault();
+        vi.spyOn(Date, 'now').mockReturnValue(Date.now() + MARKET.readCacheMs);
+        fetchMock.mockResolvedValueOnce(new Response('', { status: 429 }));
+        expect(await market.vault()).toEqual({ data: serverVault, source: 'local' });
+        expect(await market.vault()).toEqual({ data: serverVault, source: 'local' });
+        expect(market.rateLimited()).toBe(true);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     describe('writes', () => {
