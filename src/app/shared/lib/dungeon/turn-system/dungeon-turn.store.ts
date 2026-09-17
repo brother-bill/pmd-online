@@ -1,3 +1,5 @@
+import type { FatalDamage } from './defeat-report';
+import { BALANCE } from '../../../config/balance.config';
 import { computed } from '@angular/core';
 import { isEnemy } from './entity-queries';
 import { randInt } from '../rng';
@@ -91,6 +93,8 @@ export interface DungeonTurnState {
     statusEffects: StatusEffect[];
     weather: WeatherState | null;
     endReason: DungeonEndReason | null;
+    fatalDamage: FatalDamage | null;
+    defeatMessages: TurnMessage[];
     exploredTiles: string[];
     /** Minimap POIs (engine-synced): stairs + uncollected floor items.
      *  `hidden` marks the secret-room staircase (doc 30 §1.3), which only
@@ -165,6 +169,8 @@ const initialState: DungeonTurnState = {
     statusEffects: [],
     weather: null,
     endReason: null,
+    fatalDamage: null,
+    defeatMessages: [],
     exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
@@ -255,6 +261,8 @@ export const DungeonTurnStore = signalStore(
                 statusEffects: [],
                 weather: null,
                 endReason: null,
+                fatalDamage: null,
+                defeatMessages: [],
                 exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
@@ -711,12 +719,12 @@ export const DungeonTurnStore = signalStore(
         clearWeather() {
             patchState(store, { weather: null });
         },
-        setEndReason(reason: DungeonEndReason) {
-            patchState(store, { endReason: reason });
+        setEndReason(reason: DungeonEndReason, fatalDamage: FatalDamage | null = null) {
+            patchState(store, { endReason: reason, fatalDamage });
         },
         /** MP co-op revive (doc 10 §5): cancel a defeat and rejoin the floor. */
         resumeDungeon() {
-            patchState(store, { dungeonActive: true, endReason: null, phase: 'player' as TurnPhase });
+            patchState(store, { dungeonActive: true, endReason: null, fatalDamage: null, defeatMessages: [], phase: 'player' as TurnPhase });
         },
         markExplored(tiles: { x: number; y: number }[]) {
             patchState(store, s => {
@@ -731,7 +739,14 @@ export const DungeonTurnStore = signalStore(
             patchState(store, { terrainData: terrain });
         },
         endDungeon() {
-            patchState(store, { dungeonActive: false, phase: 'idle' as TurnPhase });
+            // Combat messages are synchronous; capture only after the final faint line.
+            patchState(store, {
+                dungeonActive: false,
+                phase: 'idle' as TurnPhase,
+                defeatMessages: store.endReason() === 'defeat'
+                    ? store.messages().slice(-BALANCE.defeatLogLines).map(message => ({ ...message }))
+                    : [],
+            });
         },
     })),
 );
