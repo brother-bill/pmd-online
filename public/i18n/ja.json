@@ -1632,11 +1632,11 @@
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
-                    "confirm": "The bedding is turned down and the lamp is low. Sleeping passes the rest of the day.",
+                    "confirm": "ふとんが しいてあり、あかりは ひかえめだ。すこし やすもう。はなは UTCの 0じに あたらしい いちにちを むかえる。",
                     "yes": "Sleep",
                     "no": "Not yet"
                 },
-                "slept": "You sleep the night through. Morning comes to the west road, and the day is yours again.",
+                "slept": "ゆっくり やすんで めが さめた。にわは まいにちの リズムを まもっている。",
                 "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
             },
             "garden": {
@@ -1679,7 +1679,7 @@
                     "rain": "よるのうちに あめが とおった。にわの はなは みんな かってに みずを のんだ。",
                     "grew": "みずを あげた はなが ひとばんで すこし そだった。",
                     "bloomed": "ひとばんで なにかが ひらいた。にわに あたらしい いろが ある。",
-                    "seeded": "だれも うえていない たねが つちに ある。ふたつの はなが となりあい、あとは あさが やってくれた。",
+                    "seeded": "みずを あげた はなの そばに あたらしい たねが できた。同じ しゅるいの はなが となりに あると、いろを うけつぐことが ある。",
                     "wilted": "はなの ふちが はいいろに なった。みっかかん みずが ないと こうなる。あと いちにちで だめになる。",
                     "died": "はなの あった ところに ざっそうが はえている。かわきすぎたのだ。",
                     "hybrid": "めずらしい はなが、ここで はじめて さいた。うわさは はやい。あそびばに チケットが まっている。",
