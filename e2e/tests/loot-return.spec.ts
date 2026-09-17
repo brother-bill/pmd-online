@@ -46,7 +46,7 @@ test.describe('expedition loot comes home to the bag', () => {
             await api.addToBag('apple_red', 2);
         });
 
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
         await expect(async () => {
             await page.keyboard.press('Enter');

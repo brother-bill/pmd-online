@@ -74,7 +74,7 @@ test.describe('animated objects (doc 30 §3.2)', () => {
         await page.evaluate(() =>
             (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
         );
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
             { timeout: 90_000 },

@@ -29,7 +29,7 @@ async function bootToHub(page: Page): Promise<void> {
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play/i }).click();
+    await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForTimeout(1500);
 }
 
@@ -126,7 +126,7 @@ test.describe('portrait HUD fits and stays legible', () => {
         await page.evaluate(() =>
             (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
         );
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         const tinyWoods = page.getByRole('button', { name: /tiny woods/i });

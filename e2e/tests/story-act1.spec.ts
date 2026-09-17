@@ -39,7 +39,7 @@ test.describe('act 1 awakening scene', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
 
         // Enter the hub — the cold open owns the screen
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
 
         const dialog = page.locator('app-story-text-dialog');
         await expect(dialog).toBeVisible({ timeout: 90_000 });

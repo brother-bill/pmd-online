@@ -79,7 +79,7 @@ function homeInteract(page: Page): Promise<{
 async function standOnThePlot(page: Page): Promise<void> {
     await waitForTestApi(page);
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play/i }).click();
+    await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
         { timeout: 90_000 },

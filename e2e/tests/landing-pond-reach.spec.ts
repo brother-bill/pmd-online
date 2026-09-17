@@ -75,7 +75,7 @@ async function enterHub(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('square.pond'));
     await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
 
-    await page.getByRole('option', { name: /^play/i }).click();
+    await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
         { timeout: 60_000 },

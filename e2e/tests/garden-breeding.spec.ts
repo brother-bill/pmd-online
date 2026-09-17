@@ -58,7 +58,7 @@ async function assetsReachable(page: Page): Promise<boolean> {
 async function standOnThePlot(page: Page): Promise<void> {
     await waitForTestApi(page);
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play/i }).click();
+    await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
         { timeout: 90_000 },
@@ -328,7 +328,7 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         await page.reload();
         await page.waitForSelector('app-root');
         await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
             { timeout: 90_000 },
