@@ -83,6 +83,8 @@ export interface RunStartPayload {
  * and ride snapshots, so a late spectator resyncs into the same match.
  */
 export interface DojoStartPayload {
+    /** Binds this arena to its pre-match pool; absent for ordinary spars. */
+    bettingPoolId?: string;
     seed: number;
     ruleset: DojoRuleset;
     /** Seated fighters, in seat order — teams derive from this (teamsForSeats). */

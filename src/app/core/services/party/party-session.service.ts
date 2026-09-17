@@ -52,7 +52,10 @@ import type {
     TableIntentEnvelope,
     TableSnapshot,
 } from '../../../shared/lib/multiplayer/seq-table';
+import type { SparBetMessage } from '../../../shared/lib/multiplayer/spar-betting';
+import { parseSparBetMessage } from '../../../shared/lib/multiplayer/spar-betting';
 import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
+
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
@@ -333,6 +336,15 @@ export class PartySessionService {
     onEmote?: (moveName: string, fromPeerId: string) => void;
     /** A party member toggled ready in the Spar lobby (doc 25 §6). */
     onSparReady?: (ready: boolean, fromPeerId: string) => void;
+    onSparBetMessage?: (message: SparBetMessage, fromPeerId: string) => void;
+    onSparDisconnect?: (peerId: string) => void;
+    onSparArenaState?: (poolId: string, state: FloorSimState | null) => void;
+    private sendSparBetAction?: (message: SparBetMessage) => void;
+
+    sendSparBet(message: SparBetMessage): void {
+        this.sendSparBetAction?.(message);
+    }
+
     /**
      * A party member opened a spar. Carries the seed, the ruleset and the
      * seat order — everything needed to build an identical arena, exactly
@@ -447,6 +459,12 @@ export class PartySessionService {
         };
 
         // Sparring lobby (doc 25 §6): ready toggles up, dojoStart down
+        const sparBets = this.room.makeAction('sparBets');
+        this.sendSparBetAction = message => void sparBets.send(message as never);
+        sparBets.onMessage = (payload, context) => {
+            const message = parseSparBetMessage(payload);
+            if (message) this.onSparBetMessage?.(message, context.peerId);
+        };
         const sparReady = this.room.makeAction<SparSeatPayload>('sparRdy');
         const dojoStart = this.room.makeAction('dojoStart');
         this.sendSparReadyAction = payload => void sparReady.send(payload);
@@ -522,6 +540,7 @@ export class PartySessionService {
         };
 
         this.room.onPeerLeave = peerId => {
+            this.onSparDisconnect?.(peerId);
             const next = new Map(this._peers());
             next.delete(peerId);
             this._peers.set(next);
@@ -534,6 +553,8 @@ export class PartySessionService {
     }
 
     leaveParty(): void {
+        this.onSparDisconnect?.(this.selfId);
+        this.sendSparBetAction = undefined;
         if (this.heartbeat) {
             clearInterval(this.heartbeat);
             this.heartbeat = undefined;

@@ -736,6 +736,22 @@
             }
         },
         "dojo": {
+            "betting": {
+                "title": "Apuestas de combate",
+                "rules": "Un fondo para una partida individual de 1 contra 1. El ganador recibe {{payout}}× su apuesta, incluida la cantidad apostada. Solo apuestan los espectadores; ni los luchadores ni el anfitrión pueden hacerlo. Se usan los Poké que llevas y los límites del casino.",
+                "trust": "Confía en tu grupo: el anfitrión acepta apuestas y decide el resultado. Los empates, abandonos, desconexiones, apuestas sin aceptar o un límite de {{minutes}} minutos devuelven la apuesta. No se pueden controlar las partidas guardadas ni la colusión.",
+                "open": "Abrir apuestas",
+                "match": "A: {{a}} · B: {{b}}",
+                "choose": "Apostar por {{name}}",
+                "cancel": "Cancelar y devolver apuestas",
+                "window": "Apuestas abiertas. Los puestos y las reglas están bloqueados hasta que cierre este fondo.",
+                "locked": "Apuestas cerradas: esperando el resultado del anfitrión.",
+                "settled": "Apuestas resueltas.",
+                "refunded": "Apuesta devuelta.",
+                "accepted": "Tu apuesta está reservada y el anfitrión la ha aceptado.",
+                "pending": "Apuesta reservada: esperando aceptación. Las apuestas no aceptadas se devuelven.",
+                "error": "No se pudo guardar la apuesta. Recarga el juego para recuperar las apuestas pendientes."
+            },
             "tab": {
                 "mazes": "Mazes",
                 "spar": "Spar",
@@ -759,6 +775,7 @@
                 "team-label": "Team {{team}}",
                 "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
                 "tickets-shared": "One ledger: the training mazes win these tickets, sparring spends them.",
+                "blocked-betting-host": "Solo el anfitrión puede iniciar este combate, una vez.",
                 "blocked-no-party": "Sparring needs a party. Create or join one first.",
                 "blocked-seats": "That is not a full match yet — fill every seat.",
                 "blocked-not-ready": "Waiting for everyone to say they are ready.",

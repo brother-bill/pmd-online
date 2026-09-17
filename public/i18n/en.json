@@ -1621,6 +1621,22 @@
             }
         },
         "dojo": {
+            "betting": {
+                "title": "Sparring bets",
+                "rules": "One pool for a single 1v1 game. Winners receive {{payout}}× their stake, including the stake. Only spectators may bet; fighters and the host cannot. Use carried Poké, with the casino’s stake limits.",
+                "trust": "Trust your party: the host accepts bets and decides the result. Draws, forfeits, disconnects, missing acceptance, or a {{minutes}}-minute timeout refund the stake. Local saves and colluding peers cannot be policed.",
+                "open": "Open betting window",
+                "match": "A: {{a}} · B: {{b}}",
+                "choose": "Bet on {{name}}",
+                "cancel": "Cancel pool and refund",
+                "window": "Betting is open. Seats and rules are locked until this pool closes.",
+                "locked": "Betting closed — waiting for the host’s result.",
+                "settled": "Pool settled.",
+                "refunded": "Stake refunded.",
+                "accepted": "Your stake is reserved and the host has accepted your bet.",
+                "pending": "Stake reserved — waiting for host acceptance. Unaccepted bets are refunded.",
+                "error": "Could not save your wager. Reload the game to recover any unfinished stake."
+            },
             "tab": {
                 "mazes": "Mazes",
                 "spar": "Spar",
@@ -1644,6 +1660,7 @@
                 "team-label": "Team {{team}}",
                 "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
                 "tickets-shared": "One ledger: the training mazes win these tickets, sparring spends them.",
+                "blocked-betting-host": "Only the pool host can start this match, once.",
                 "blocked-no-party": "Sparring needs a party. Create or join one first.",
                 "blocked-seats": "That is not a full match yet — fill every seat.",
                 "blocked-not-ready": "Waiting for everyone to say they are ready.",

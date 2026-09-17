@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import type { DojoRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
@@ -19,6 +20,7 @@ import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 
 /** Why the lobby will not start a match yet — each maps to a keyed line. */
 export type SparBlockReason =
+    | 'betting-host'
     | 'no-party'
     | 'seats'
     | 'not-ready'
@@ -48,6 +50,8 @@ export type SparBlockReason =
  */
 @Injectable({ providedIn: 'root' })
 export class DojoSessionService {
+    readonly betting = inject(SparBettingService);
+    private starting = false;
     private readonly session = inject(PartySessionService);
     private readonly records = inject(TownRecordsService);
 
@@ -117,7 +121,10 @@ export class DojoSessionService {
             else next.delete(fromPeerId);
             this._ready.set(next);
         };
-        this.session.onDojoStart = payload => {
+        this.session.onDojoStart = (payload, from) => {
+            const pool = this.betting.pool();
+            if (this.betting.active() && (from !== pool?.host || payload.bettingPoolId !== pool.id))
+                return;
             // A peer's payload is untrusted JSON: normalize the ruleset and
             // keep only seats we can actually see, so a malformed opener
             // cannot seat a ghost or smuggle an out-of-range level cap
@@ -126,6 +133,7 @@ export class DojoSessionService {
                 ...this.session.peers().map(p => p.peerId),
             ]);
             this._pending.set({
+                bettingPoolId: payload.bettingPoolId,
                 seed: Math.floor(payload.seed) || 1,
                 ruleset: normalizeRuleset(payload.ruleset),
                 seats: (payload.seats ?? []).filter(id => known.has(id)),
@@ -139,6 +147,7 @@ export class DojoSessionService {
     }
 
     setRuleset(patch: Partial<DojoRuleset>): void {
+        if (this.betting.active()) return;
         const next = normalizeRuleset({ ...this._ruleset(), ...patch });
         this._ruleset.set(next);
         // A mode change can invalidate the seating (1v1 ← 2v2): trim rather
@@ -149,6 +158,7 @@ export class DojoSessionService {
 
     /** Take a seat (self or a peer). Refused when the seats are full. */
     takeSeat(peerId: string): boolean {
+        if (this.betting.active()) return false;
         if (this.isSeated(peerId)) return false;
         if (this._seats().length >= this.seatRange().max) return false;
         this._seats.set([...this._seats(), peerId]);
@@ -156,6 +166,7 @@ export class DojoSessionService {
     }
 
     leaveSeat(peerId: string): void {
+        if (this.betting.active()) return;
         this._seats.set(this._seats().filter(id => id !== peerId));
     }
 
@@ -176,6 +187,13 @@ export class DojoSessionService {
      */
     blockReason(): SparBlockReason | null {
         if (!this.session.isActive()) return 'no-party';
+        if (
+            this.starting ||
+            (this.betting.active() &&
+                (this.betting.pool()?.host !== this.session.selfId ||
+                    this.betting.pool()?.phase !== 'open'))
+        )
+            return 'betting-host';
         const seats = this._seats();
         if (!seatCountValid(seats, this._ruleset().mode)) return 'seats';
         if (seats.some(id => !this.seatAttested(id))) return 'unattested';
@@ -197,17 +215,26 @@ export class DojoSessionService {
      */
     async start(seed: number): Promise<DojoStartPayload | null> {
         if (this.blockReason() !== null) return null;
-        const { record, spent } = await this.records.spendDojoTickets();
-        this._tickets.set(record);
-        if (!spent) return null;
-        const payload: DojoStartPayload = {
-            seed,
-            ruleset: this._ruleset(),
-            seats: [...this._seats()],
-        };
-        this.session.broadcastDojoStart(payload);
-        this._pending.set(payload);
-        return payload;
+        this.starting = true;
+        const pool = this.betting.active() ? this.betting.pool() : null;
+        try {
+            const { record, spent } = await this.records.spendDojoTickets();
+            this._tickets.set(record);
+            if (!spent) return null;
+            const bettingPoolId = pool ? this.betting.lock(this._seats(), this._ruleset()) : null;
+            if (pool && !bettingPoolId) return null;
+            const payload: DojoStartPayload = {
+                ...(bettingPoolId ? { bettingPoolId } : {}),
+                seed,
+                ruleset: this._ruleset(),
+                seats: [...this._seats()],
+            };
+            this.session.broadcastDojoStart(payload);
+            this._pending.set(payload);
+            return payload;
+        } finally {
+            this.starting = false;
+        }
     }
 
     /** The arena consumed the pending start — clear it and the ready flags. */
