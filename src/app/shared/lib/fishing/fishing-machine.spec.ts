@@ -28,7 +28,7 @@ function simulateReel(
     stepMs = 10,
     maxMs = 10_000,
 ): string {
-    let holding = false;
+    let holding = true; // The strike press is still held when the reel starts.
     for (let t = startMs; t < startMs + maxMs; t += stepMs) {
         const phase = machine.tick(t);
         if (phase !== 'reel') return phase;
@@ -115,6 +115,39 @@ describe('fishing machine (doc 27 §3)', () => {
         const machine = new FishingMachine(cfg(), 0);
         const start = reachReel(machine);
         expect(simulateReel(machine, start, () => false)).toBe('escaped');
+    });
+
+    it('accounts for pulls crossed by a long frame just like 10ms updates', () => {
+        const run = (stepMs: number) => {
+            seedGameplayRng(0xf15);
+            const machine = new FishingMachine(cfg(), 0);
+            const start = reachReel(machine);
+            machine.press(start);
+            for (let t = start + stepMs; t <= start + 600; t += stepMs) machine.tick(t);
+            return machine.snapshot().phase;
+        };
+        expect(run(10)).toBe('escaped');
+        expect(run(600)).toBe('escaped');
+    });
+
+    it('gives a delayed bite its reaction window and starts reeling on the strike hold', () => {
+        const machine = new FishingMachine(cfg({ pullBursts: 0 }), 0);
+        expect(machine.tick(10_000)).toBe('bite');
+        expect(machine.press(10_010)).toBe('reel');
+        expect(machine.tick(10_610)).toBe('landed');
+    });
+
+    it('turns a press after a stalled bite window into a dismissible missed result', () => {
+        const machine = new FishingMachine(cfg(), 0);
+        expect(machine.tick(250)).toBe('bite');
+        expect(machine.press(10_000)).toBe('missed');
+        expect(machine.tick(20_000)).toBe('missed');
+    });
+
+    it('credits a completed reel before a long frame crosses the timeout', () => {
+        const machine = new FishingMachine(cfg({ pullBursts: 0 }), 0);
+        const start = reachReel(machine);
+        expect(machine.tick(start + 10_000)).toBe('landed');
     });
 
     it('tension recovers on slack — a near-break player can still land it', () => {

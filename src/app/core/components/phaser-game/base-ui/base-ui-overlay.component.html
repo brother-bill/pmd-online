@@ -7,13 +7,15 @@
         <app-dungeon-hud-overlay *ngSwitchCase="Scenes.Dungeon"></app-dungeon-hud-overlay>
         <ng-container *ngSwitchCase="Scenes.HubWorld">
             <app-hub-menu></app-hub-menu>
-            <app-fishing-overlay></app-fishing-overlay>
         </ng-container>
         <!-- The home placement editor's palette half (doc 22 §5.4); it
              renders nothing until the plot scene opens the editor -->
         <app-home-editor *ngSwitchCase="Scenes.Plot"></app-home-editor>
         <app-home-editor *ngSwitchCase="Scenes.HomeRoom"></app-home-editor>
     </ng-container>
+    <!-- Fishing owns its visibility. Keep its cancel handlers mounted across
+         scene changes: the pond now lives in the southern district. -->
+    <app-fishing-overlay></app-fishing-overlay>
     <!-- Both maps use the same ambient NPC layer. Station labels and the
          walk-up prompt are the interaction cue; scenery gets neither. -->
     @let sceneKey = (currentScene$ | async)?.scene?.key;

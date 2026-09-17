@@ -2758,6 +2758,7 @@
                 "aquarium": "Aquarium (placeholder)"
             },
             "ui": {
+                "active": "Fishing",
                 "title": "Whiscash Pond",
                 "tickets": "tickets",
                 "tab": {
@@ -2803,6 +2804,7 @@
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
                 "phase": {
+                    "starting": "Preparing your line…",
                     "wait": "The bobber drifts…",
                     "bite": "NOW! Set the hook!",
                     "reel": "Reel it in!",
