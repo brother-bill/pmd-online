@@ -1843,6 +1843,12 @@
             }
         },
         "register": {
+            "sync": {
+                "http_error": "Guild Register could not sync (HTTP {{status}}). Your Pokémon remain playable; pending seals and releases will retry at the next sync.",
+                "unavailable": "Guild Register is unavailable. Your Pokémon remain playable; pending seals and releases will retry at the next sync.",
+                "missing_context": "An older registration lacks its quiz nature or raid week. It remains pending; the Pokémon can still be played without a seal.",
+                "invalid_response": "Guild Register could not confirm this seal or release. It remains pending; your local Pokémon are unchanged."
+            },
             "title": "Team & Guild Register",
             "tabs_label": "Team desk sections",
             "tab": {
