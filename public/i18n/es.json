@@ -2492,14 +2492,15 @@
                 "label": "Rueda de gestos",
                 "empty": "Ranura vacía {{n}}",
                 "hintKeys": "Flechas para elegir · Intro para enviar · E para ordenar · Esc para cancelar",
-                "hintPad": "Cruceta / palanca para elegir · Ⓐ para enviar · Ⓑ para cancelar",
+                "hintPad": "Cruceta / palanca para elegir · Ⓐ para enviar · Ⓧ para ordenar · Ⓑ para cancelar",
                 "hintTouch": "Toca un gesto · toca fuera para cancelar",
                 "pickerLabel": "Elige un gesto para esta ranura",
                 "pickerFor": "Ranura {{n}}",
                 "clear": "(dejar vacía)",
                 "arrange": "Ordenar",
                 "arrangePick": "Elige una ranura",
-                "hintPicker": "Flechas para elegir · Intro para asignar · Esc para volver"
+                "hintPicker": "Flechas para elegir · Intro para asignar · Esc para volver",
+                "hintPickerPad": "Cruceta para elegir · Ⓐ para asignar · Ⓑ para volver"
             },
             "kind": {
                 "anim": "Tu Pokémon lo representa.",
