@@ -413,7 +413,9 @@ export abstract class DistrictScene extends BaseScene {
             },
         });
         // Presence: peers see us HERE, never as a ghost on another map.
-        this.events.on('update', () => this.syncPresence());
+        const syncPresence = () => this.syncPresence();
+        this.events.on('update', syncPresence);
+        this.events.once('shutdown', () => this.events.off('update', syncPresence));
 
         await this.onDistrictReady();
         if (!this.scene.isActive()) return;
@@ -737,21 +739,27 @@ export abstract class DistrictScene extends BaseScene {
         this.input.keyboard?.on('keydown-SPACE', () => this.interactWithNearestStation());
         // Gamepad X (W3C button 2) = interact, the pad equivalent of E.
         let prevPadInteract = false;
-        this.events.on('update', () => {
+        const updatePadInteract = () => {
             const pressed = padButtonPressed(activeGamepad(), LibGamepadButton.X);
             if (pressed && !prevPadInteract) this.interactWithNearestStation();
             prevPadInteract = pressed;
-        });
+        };
         // A station visit can change rank, party or a story beat — all of
         // them gate chatter, so re-snapshot on the way out.
         let uiWasCaptured = false;
-        this.events.on('update', () => {
+        const updateUiCapture = () => {
             const captured = this.dialogService.hasOpenDialogs() || this.hubMenu.open();
             if (uiWasCaptured && !captured) {
                 void this.chatterService.refresh();
                 this.onUiClosed();
             }
             uiWasCaptured = captured;
+        };
+        this.events.on('update', updatePadInteract);
+        this.events.on('update', updateUiCapture);
+        this.events.once('shutdown', () => {
+            this.events.off('update', updatePadInteract);
+            this.events.off('update', updateUiCapture);
         });
     }
 
@@ -1091,8 +1099,14 @@ export abstract class DistrictScene extends BaseScene {
         this.chatterLayer = new DistrictChatter(this, this.chatterService, host, createBubble);
         // Glued on postupdate for the same reason the prompt is: update()
         // lags a physics step and the text shakes against the sprite.
-        this.events.on('postupdate', () => this.chatterLayer?.follow());
-        this.events.on('update', () => this.chatterLayer?.update());
+        const followChatter = () => this.chatterLayer?.follow();
+        const updateChatter = () => this.chatterLayer?.update();
+        this.events.on('postupdate', followChatter);
+        this.events.on('update', updateChatter);
+        this.events.once('shutdown', () => {
+            this.events.off('postupdate', followChatter);
+            this.events.off('update', updateChatter);
+        });
         // One cooldown of quiet on arrival: the map fades in, story beats get
         // first refusal, and nobody bickers over a cutscene.
         this.chatterLayer.quietForOneCooldown();
