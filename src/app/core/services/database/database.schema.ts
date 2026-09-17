@@ -387,7 +387,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 6,
+    version: 7,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -426,6 +426,10 @@ export const pmdRunStateSchema = {
          *  its wind warnings (doc 30 §1.3) survive a park. */
         turnsOnFloor: {
             type: 'number',
+        },
+        /** The saved floor's shop remains hostile after a resume (v7). */
+        shopHostile: {
+            type: 'boolean',
         },
         status: {
             type: 'string',
