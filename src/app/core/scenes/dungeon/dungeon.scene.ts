@@ -1,3 +1,5 @@
+import { AppearanceService } from '../../services/appearance/appearance.service';
+import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
 import type { GameObjects } from 'phaser';
 import { tileToWorld } from '../../../shared/config/dungeon.config';
@@ -296,6 +298,8 @@ export class DungeonScene extends BaseScene {
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
     private readonly saveService = inject(SaveService);
+    private readonly appearance = inject(AppearanceService);
+    private releaseAppearance?: () => void;
     private readonly grants = inject(ItemGrantService);
     private readonly syncService = inject(SyncService);
     private readonly session = inject(PartySessionService);
@@ -1207,6 +1211,7 @@ export class DungeonScene extends BaseScene {
                 existing.shadow.destroy();
                 this.ghostSprites.delete(peer.peerId);
             } else if (existing) {
+                existing.driver.setAccessories(parseAccessoryIds(peer.accessories));
                 // During boss intros the party is staged as cutscene
                 // stand-ins — hide the live ghost so nobody appears twice
                 const hidden = this.bossIntroActive || peer.inCutscene === 1;
@@ -1594,6 +1599,17 @@ export class DungeonScene extends BaseScene {
         freshEntry = true,
     ): Promise<void> {
         if (!this.player) return;
+
+        this.releaseAppearance?.();
+        if (this.leaderEntry) {
+            const player = this.player;
+            this.releaseAppearance = await this.appearance.bind(this, this.leaderEntry.id, ids => {
+                player.driver?.setAccessories?.(ids);
+                this.session.updateLocalStatus({ accessories: ids.join(',') });
+            });
+        } else {
+            this.session.updateLocalStatus({ accessories: '' });
+        }
 
         // Ground menu (Tab / START) owns arrows, d-pad, and A while open —
         // the player must not walk or attack underneath it.
@@ -4390,6 +4406,7 @@ export class DungeonScene extends BaseScene {
             applyPermanentBoosts(stats, entry.statBoosts);
             applyIqStatSkills(stats);
         }
+        const accessoryIds = await this.appearance.get(entry.id);
         // The tile was picked BEFORE the sprite load above — anything else
         // spawning in that window could have taken it. Re-check now, right
         // before the placement, so the ally never lands on an occupied tile.
@@ -4401,6 +4418,7 @@ export class DungeonScene extends BaseScene {
         }
 
         const driver = new PMDAnimationDriver(this, manager);
+        driver.setAccessories(accessoryIds);
         const ally = new EnemyEntity(
             entry.id,
             entry.species,

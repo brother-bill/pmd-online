@@ -1,3 +1,4 @@
+import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import type { Mission } from '@singularity/pmd-contracts';
 import { joinRoom, selfId } from 'trystero';
@@ -72,6 +73,8 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
 export type { PresenceLocation };
 
 export interface PeerPresence {
+    /** Validated catalogue ids, comma-joined; absent on older peers = bare. */
+    accessories?: string;
     peerId: string;
     name: string;
     species: string;
@@ -163,6 +166,7 @@ interface PresencePayload {
     name: string;
     species: string;
     badge: string;
+    accessories: string;
     location: PresenceLocation;
     /** Whose plot this peer is on ('' = none) — see PeerPresence.homeOwner. */
     homeOwner: string;
@@ -271,6 +275,7 @@ export class PartySessionService {
     private sendRunStartAction?: (payload: RunStartPayload) => void;
     private heartbeat?: ReturnType<typeof setInterval>;
     private localStatus: PresencePayload = {
+        accessories: '',
         name: 'Rescue Team',
         species: 'Unknown',
         badge: '⚪',
@@ -413,8 +418,13 @@ export class PartySessionService {
         this.sendRunStartAction = payload => void runStart.send(payload as never);
 
         presence.onMessage = (payload, context) => {
+            if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
             const next = new Map(this._peers());
-            next.set(context.peerId, { ...payload, peerId: context.peerId, lastSeen: Date.now() });
+            next.set(context.peerId, {
+                ...payload,
+                accessories: parseAccessoryIds(payload.accessories).join(','),
+                peerId: context.peerId, lastSeen: Date.now(),
+            });
             this._peers.set(next);
         };
 
@@ -606,6 +616,7 @@ export class PartySessionService {
         patch: Partial<
             Pick<
                 PresencePayload,
+                | 'accessories'
                 | 'location'
                 | 'homeOwner'
                 | 'homeRoom'
@@ -636,6 +647,7 @@ export class PartySessionService {
         for (const [key, value] of Object.entries(patch)) {
             if (value !== undefined) next[key] = value;
         }
+        next.accessories = parseAccessoryIds(next.accessories).join(',');
         this.localStatus = next;
         this.broadcastPresence();
     }
