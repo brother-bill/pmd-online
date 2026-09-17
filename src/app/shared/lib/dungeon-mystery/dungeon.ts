@@ -1,3 +1,4 @@
+import { BALANCE, getSecondaryTerrainRiverAttempts } from '../../config/balance.config';
 import * as Constants from './constants';
 import type { MissionSubtype, GenerationType } from './enums';
 import {
@@ -4284,8 +4285,16 @@ function SetSecondaryTerrainOnWall(tile: Tile) {
 function GenerateSecondaryTerrainFormations(test_flag: boolean, floor_props: FloorProperties) {
     if (!floor_props.room_flags.f_secondary_terrain_generation || !test_flag) return;
 
-    //Generate 1-3 "river+lake" formations
-    const num_to_gen = [1, 1, 1, 2, 2, 2, 3, 3][dungeonRand.RandInt(8)];
+    // A dry dungeon suppresses both rivers and standalone lakes, without a draw.
+    if (floor_props.secondary_terrain_density <= 0) return;
+
+    const river_attempts = floor_props.secondary_terrain_river_attempts
+        ?? getSecondaryTerrainRiverAttempts(BALANCE.secondaryTerrainDefaultDL);
+    // Exactly one seeded draw for a nonempty table, including a zero result.
+    // An explicitly empty table suppresses rivers while still allowing lakes.
+    const num_to_gen = river_attempts.length > 0
+        ? river_attempts[dungeonRand.RandInt(river_attempts.length)]
+        : 0;
 
     for (let i = 0; i < num_to_gen; i++) {
         //Randomly pick between starting from the bottom going up, or from the top going down

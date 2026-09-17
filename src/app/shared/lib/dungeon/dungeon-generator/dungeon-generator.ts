@@ -21,6 +21,7 @@ import {
     BALANCE,
     getFloorItemDensity,
     getSecondaryTerrainDensity,
+    getSecondaryTerrainRiverAttempts,
 } from '../../../config/balance.config';
 
 /** How many fresh layouts to try before repairing the last one by carving. */
@@ -46,8 +47,9 @@ export function floorGenerationProps(dl: number): Partial<FloorProperties> {
     // pour out the same 4–7 items per floor as the endgame (see
     // BALANCE.floorItemDensityByDL).
     const item_density = getFloorItemDensity(dl);
-    // Rivers and lakes thicken with depth too (BALANCE.secondaryTerrainDensityByDL).
+    // Lake density and river frequency both scale with dungeon level.
     const secondary_terrain_density = getSecondaryTerrainDensity(dl);
+    const secondary_terrain_river_attempts = getSecondaryTerrainRiverAttempts(dl);
     if (dl <= 5) {
         return {
             layout: FloorLayout.LAYOUT_SMALL,
@@ -56,6 +58,7 @@ export function floorGenerationProps(dl: number): Partial<FloorProperties> {
             num_extra_hallways: 4,
             item_density,
             secondary_terrain_density,
+            secondary_terrain_river_attempts,
         };
     }
     if (dl <= 14) {
@@ -65,10 +68,11 @@ export function floorGenerationProps(dl: number): Partial<FloorProperties> {
             num_extra_hallways: 6,
             item_density,
             secondary_terrain_density,
+            secondary_terrain_river_attempts,
         };
     }
     // otherwise full-size LAYOUT_LARGE defaults
-    return { item_density, secondary_terrain_density };
+    return { item_density, secondary_terrain_density, secondary_terrain_river_attempts };
 }
 
 /**
@@ -177,7 +181,10 @@ export class DungeonGenerator {
             fixed_room_id: 1,
             // Free-roam/debug default: the mid-game full-size figure. A
             // registry run overrides it per DL (floorGenerationProps).
-            secondary_terrain_density: getSecondaryTerrainDensity(20),
+            secondary_terrain_density: getSecondaryTerrainDensity(BALANCE.secondaryTerrainDefaultDL),
+            secondary_terrain_river_attempts: getSecondaryTerrainRiverAttempts(
+                BALANCE.secondaryTerrainDefaultDL,
+            ),
             hidden_stairs_spawn_chance: 100,
             // Caller overrides (e.g. small early-dungeon layouts) win
             ...overrides,

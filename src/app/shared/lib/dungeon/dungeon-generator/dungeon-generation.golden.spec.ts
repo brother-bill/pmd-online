@@ -13,6 +13,10 @@ import { floorSeedFrom, gameplayRng, seedGameplayRng } from '../rng';
  * literals here — this golden asserts self-consistency — so the update is
  * this note plus the `secondary` invariant below, which is what would go
  * red if the switch were ever flipped back.
+ *
+ * 2026-09-17: depth-based river attempts and fewer lakes deliberately change
+ * these fingerprints again. Dry floors are now valid; the fixed midgame
+ * seed below still guards the presence of secondary terrain.
  */
 function terrainChecksum(seed: number): {
     checksum: number;
@@ -47,9 +51,8 @@ describe('deterministic floor generation (docs 10 §2 / 11 golden)', () => {
     });
 
     it('the floor carries secondary terrain (doc 30 §1.3 — the 2026-09-14 diff)', () => {
-        // The single behavioural change this golden records. Rivers and
-        // lakes are ON; a floor with none at all means the generation flag
-        // was turned back off and every checksum above silently reverted.
+        // This midgame seed retains terrain after the river/lake retune.
+        // Other seeds (especially starter floors) may legitimately be dry.
         expect(terrainChecksum(123456789).secondary).toBeGreaterThan(0);
     });
 
