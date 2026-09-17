@@ -2418,6 +2418,8 @@
                 "move-left": "Move the cursor left",
                 "move-right": "Move the cursor right",
                 "holding": "Holding {{item}}.",
+                "save-failed": "Could not save {{item}}. It is still in your hand. Try again.",
+                "saving": "Finishing the previous change. Please wait.",
                 "empty-hands": "Nothing in hand. Pick something from the palette.",
                 "pick-something": "Pick a piece from the palette to place it.",
                 "selected": "{{item}} in hand.",
