@@ -57,6 +57,7 @@ const emptyVault: VaultResponse = {
 function marketStub(overrides: Partial<Record<string, unknown>> = {}) {
     return {
         signedIn: false,
+        rateLimited: () => false,
         browse: async () => ({ data: emptyMarketPage, source: 'local' as const }),
         myListings: async () => ({ data: emptyMarketPage, source: 'local' as const }),
         vault: async () => ({ data: emptyVault, source: 'local' as const }),
@@ -105,6 +106,42 @@ describe('Trade Post dialog (doc 24 §8)', () => {
     beforeEach(async () => {
         const fixture = await render(marketStub());
         host = fixture.nativeElement as HTMLElement;
+    });
+
+    it('announces a rate limit and does not let an older tab hide it', async () => {
+        const browse = vi.fn().mockResolvedValue({ data: emptyMarketPage, source: 'server' });
+        const fixture = await render(marketStub({ signedIn: true, browse, rateLimited: () => true }));
+        const element = fixture.nativeElement as HTMLElement;
+        let resolve!: (result: { data: MarketPage; source: string }) => void;
+        browse.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+        element.querySelector<HTMLButtonElement>('th button')!.click();
+        element.querySelector<HTMLButtonElement>('#post-tab-vault')!.click();
+        await flush(fixture);
+        resolve({ data: emptyMarketPage, source: 'server' });
+        await flush(fixture);
+        const message = element.querySelector('.delayed');
+        expect(message?.textContent).toContain(lookup('story.market.rateLimited'));
+        expect(message?.closest('[role="status"]')).not.toBeNull();
+    });
+
+    it('fetches only the market page on pagination and ignores repeated selection of its tab', async () => {
+        const browse = vi.fn().mockResolvedValue({
+            data: { items: [], nextCursor: 'next-page', hasMore: true }, source: 'server',
+        });
+        const vault = vi.fn();
+        const imports = vi.fn();
+        const parcels = vi.fn();
+        const myListings = vi.fn();
+        const fixture = await render(marketStub({ browse, vault, imports, parcels, myListings }));
+        const element = fixture.nativeElement as HTMLElement;
+        element.querySelector<HTMLButtonElement>('#post-tab-market')!.click();
+        await flush(fixture);
+        expect(browse).toHaveBeenCalledTimes(1);
+        element.querySelector<HTMLButtonElement>('.pager button:last-child')!.click();
+        await flush(fixture);
+        expect(browse).toHaveBeenCalledTimes(2);
+        expect(browse.mock.calls[1][0]).toMatchObject({ cursor: 'next-page' });
+        for (const read of [vault, imports, parcels, myListings]) expect(read).not.toHaveBeenCalled();
     });
 
     it('is a tablist with one counter per tab, exactly one selected', () => {
