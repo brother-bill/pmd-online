@@ -1,3 +1,4 @@
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -107,7 +108,7 @@ const PAD_ACTIONS = {
                             {{ t('story.fishing.ui.leave') }}
                         </button>
                     </div>
-                    <p class="hint">{{ t('story.fishing.ui.hint') }}</p>
+                    <p class="hint">{{ t('story.fishing.ui.hint', { strike: inputDevice.choose('Space/E', 'Ⓐ', t('story.fishing.ui.strike')), leave: inputDevice.choose('Esc', 'Ⓑ', t('story.fishing.ui.leave')) }) }}</p>
                 </div>
             </div>
         }
@@ -254,6 +255,7 @@ const PAD_ACTIONS = {
     ],
 })
 export class FishingOverlayComponent {
+    protected readonly inputDevice = inject(InputDeviceService);
     protected readonly fishing = inject(FishingService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly dialogService = inject(DialogService);

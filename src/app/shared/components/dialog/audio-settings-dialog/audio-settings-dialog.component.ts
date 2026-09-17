@@ -1,3 +1,4 @@
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -149,13 +150,13 @@ import {
 
             <h2 class="title controls-title">Controls</h2>
             <ul class="controls" aria-label="Control reference">
-                <li><span class="ctrl">Move</span><span class="desc">Arrow keys / WASD · left stick / d-pad</span></li>
-                <li><span class="ctrl">Attack</span><span class="desc">Space · A button</span></li>
-                <li><span class="ctrl">Quick moves</span><span class="desc">Hold Q / LT / RT → direction, d-pad, stick, or A·B·X·Y</span></li>
-                <li><span class="ctrl">Menu / Items</span><span class="desc">Tab or Esc · Start / X</span></li>
-                <li><span class="ctrl">Aim / target</span><span class="desc">Hold Z, C, or R · Y button</span></li>
-                <li><span class="ctrl">Run</span><span class="desc">Shift or B · B button</span></li>
-                <li><span class="ctrl">Message history</span><span class="desc">T</span></li>
+                <li><span class="ctrl">Move</span><span class="desc">{{ inputDevice.choose('Arrow keys / WASD', 'Left stick / d-pad', 'On-screen stick') }}</span></li>
+                <li><span class="ctrl">Attack</span><span class="desc">{{ inputDevice.choose('Space', 'Ⓐ', 'A') }}</span></li>
+                <li><span class="ctrl">Quick moves</span><span class="desc">{{ inputDevice.choose('Hold Q → direction', 'Hold LT / RT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ', 'L / R → tap a move') }}</span></li>
+                <li><span class="ctrl">Menu / Items</span><span class="desc">{{ inputDevice.choose('Tab / Esc', 'START / Ⓧ', 'Menu / X') }}</span></li>
+                <li><span class="ctrl">Aim / target</span><span class="desc">{{ inputDevice.choose('Hold Z / C / R', 'Ⓨ', 'Y') }}</span></li>
+                <li><span class="ctrl">Run</span><span class="desc">{{ inputDevice.choose('Shift / B', 'Ⓑ', 'B') }}</span></li>
+                <li><span class="ctrl">Message history</span><span class="desc">{{ inputDevice.choose('T', '', '') }}</span></li>
             </ul>
 
             <div class="actions" pmdDialogFooter>
@@ -268,6 +269,7 @@ import {
     ],
 })
 export class AudioSettingsDialogComponent {
+    protected readonly inputDevice = inject(InputDeviceService);
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly settings = inject(AudioSettingsService);
     protected readonly uiSettings = inject(UiSettingsService);
