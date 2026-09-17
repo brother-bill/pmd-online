@@ -1,15 +1,20 @@
 import type { TypeName } from '@pkmn/data';
 
 /**
- * PMD type effectiveness multipliers.
+ * Declared PMD type effectiveness multipliers.
  *
  * PMD uses different multipliers than mainline:
  * - Super effective:     1.4x  (mainline: 2.0x)
  * - Not very effective:  0.7x  (mainline: 0.5x)
- * - Immune:              0.5x  (mainline: 0.0x) — most immunities still deal reduced damage
+ * - Immune:              0.5x  (mainline: 0.0x)
  * - True immunity:       0.0x  (only a few cases, like Ghost vs Normal)
  *
  * With "Erratic Player" IQ skill: 1.7x / 0.5x / 0.25x
+ *
+ * These factors describe the type chart, not guaranteed damage. The damage
+ * calculator cannot recover half damage from a mainline zero and clamps its
+ * final rolls to at least 1, including declared true immunities. See the
+ * player wiki's type-chart note and its damage regression examples.
  */
 
 export const PMD_SUPER_EFFECTIVE = 1.4;
@@ -24,8 +29,9 @@ export const PMD_ERRATIC_NOT_EFFECTIVE = 0.5;
 export const PMD_ERRATIC_IMMUNE = 0.25;
 
 /**
- * True immunities in PMD (deal 0 damage, not just reduced).
- * Most mainline immunities become 0.5x in PMD, but these remain 0.
+ * Pairings declared as true immunities (a zero type-effectiveness factor).
+ * Most mainline immunities map to 0.5x, but these remain 0. This declaration
+ * does not bypass the damage calculator's minimum of 1.
  */
 const TRUE_IMMUNITIES: ReadonlySet<string> = new Set([
     'Normal>Ghost',

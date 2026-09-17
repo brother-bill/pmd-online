@@ -109,6 +109,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The PMD type chart', paragraphs: [
                 'A super-effective pairing is ×1.4; a resistance is ×0.7; most mainline immunities are declared ×0.5. Neutral pairings are ×1. For two defending types, convert each pairing first and multiply: two weaknesses give ×1.96, two resistances ×0.49, and a weakness plus resistance ×0.98.',
                 'Erratic Player IQ sharpens these factors to ×1.7, ×0.5, and ×0.25 respectively. The declared zero pairings remain zero.',
+                'For example, Pikachu’s Thunder Shock against Sandshrew is declared ×0, while Sandshrew’s Earthquake against Pidgey is declared ×0.5. The current calculator returns a 1–1 damage range for both, before later combat modifiers.',
             ], table: TYPE_CHART,
             note: '*The chart declares Normal → Ghost, Ghost → Normal, Electric → Ground, and Fighting → Ghost as zero. However, the current damage routine floors its rolls at 1. Also, a mainline immunity makes the base calculator return zero, so even a declared ×0.5 pairing cannot recover a normal half-damage roll and usually reaches that minimum instead. Do not read either column as a guarantee of zero damage or half damage in combat. Ability absorption and move protection have separate blocking paths.' },
             { title: 'Same-type moves and the regular attack', paragraphs: [
