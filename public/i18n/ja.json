@@ -2052,7 +2052,7 @@
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
                 "scaleReset": "Reset to default",
                 "motionLabel": "画面の動きをおさえる",
-                "motionHint": "画面のゆれとフラッシュを止めます。はじめはシステムの設定にしたがい、ここで変えると記憶されます。",
+                "motionHint": "画面全体の衝撃フラッシュを止めます。はじめはシステムの設定にしたがい、ここで変えると記憶されます。",
                 "motionOn": "オン",
                 "motionOff": "オフ"
             }

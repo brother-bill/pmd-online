@@ -89,9 +89,8 @@ export const COLUMN_FADE_MS = 450;
 
 /**
  * Reduced motion (WCAG 2.2 SC 2.3.3): the column does not rise, travel or
- * cycle — one frame is shown still, briefly, and removed. Same decision the
- * screen shake makes (screen-shake.ts): "less motion" is answered by not
- * moving, never by moving more slowly.
+ * cycle — one frame is shown still, briefly, and removed. "Less motion" is
+ * answered by not moving, never by moving more slowly.
  */
 export const COLUMN_FLASH_FRAME = 6;
 export const COLUMN_FLASH_MS = 180;

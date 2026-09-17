@@ -2937,7 +2937,7 @@
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
                 "scaleReset": "Reset to default",
                 "motionLabel": "Reduce motion",
-                "motionHint": "Turns off screen shake and screen flashes. Starts from your system setting; changing it here is remembered.",
+                "motionHint": "Turns off full-screen impact flashes. Starts from your system setting; changing it here is remembered.",
                 "motionOn": "On",
                 "motionOff": "Off"
             }
