@@ -26,6 +26,8 @@ import type {
 import { environment } from '../../../../environments/environment';
 import { MARKET } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { PmdReadService } from '../pmd-read/pmd-read.service';
+import type { PmdReadResult } from '../pmd-read/pmd-read.service';
 
 /** Where an answer came from — carried through exactly like RaidScheduleService. */
 export type MarketSource = 'server' | 'local';
@@ -89,6 +91,8 @@ function emptyVault(): VaultResponse {
 @Injectable({ providedIn: 'root' })
 export class MarketService {
     private readonly auth = inject(PmdAuthService);
+    private readonly reads = inject(PmdReadService);
+    readonly rateLimited = this.reads.rateLimited.asReadonly();
 
     /** Last page the server actually served — the offline face (doc 19 §7). */
     readonly cachedPage = signal<MarketPage | null>(this.readCache());
@@ -107,15 +111,15 @@ export class MarketService {
      */
     private async request<T>(
         path: string,
-        method: 'GET' | 'POST',
+        method: 'POST',
         parse: (body: unknown) => T | null,
         body?: unknown,
     ): Promise<T | null> {
-        const token = await this.auth.getValidAccessToken();
-        if (!token) return null;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), MARKET.requestTimeoutMs);
         try {
+            const token = await this.auth.getValidAccessToken();
+            if (!token) return null;
             const res = await fetch(this.apiUrl(path), {
                 method,
                 headers: {
@@ -129,6 +133,7 @@ export class MarketService {
                 this.degraded.set(true);
                 return null;
             }
+            this.reads.invalidate();
             const parsed = parse(await res.json());
             if (parsed === null) {
                 console.warn(`[Market] unexpected ${path} shape — showing the cached Post`);
@@ -144,8 +149,10 @@ export class MarketService {
     }
 
     /** A read: GET, parsed by the contract schema, null on any failure. */
-    private read<T>(path: string, parse: (body: unknown) => T | null): Promise<T | null> {
-        return this.request(path, 'GET', parse);
+    private async read<T>(path: string, parse: (body: unknown) => T | null): Promise<PmdReadResult<T>> {
+        const result = await this.reads.read(path, parse);
+        this.degraded.set(result.source === 'local');
+        return result;
     }
 
     /** A write with no payload at all — the id is in the path (cancel, accept). */
@@ -198,15 +205,14 @@ export class MarketService {
         if (query.kind) params.set('kind', query.kind);
         if (query.itemId) params.set('itemId', query.itemId);
         if (query.species) params.set('species', query.species);
-        const page = await this.read(`/pmd/market?${params}`, body => {
+        const { data: page, source } = await this.read(`/pmd/market?${params}`, body => {
             const parsed = MarketPageSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
         });
         if (page) {
-            this.degraded.set(false);
             this.cachedPage.set(page);
             this.writeCache(page);
-            return { data: page, source: 'server' };
+            return { data: page, source };
         }
         return { data: this.cachedPage() ?? emptyPage(), source: 'local' };
     }
@@ -220,11 +226,11 @@ export class MarketService {
 
     /** My listings, all statuses (`GET /pmd/market/mine`). */
     async myListings(): Promise<MarketResult<MarketPage>> {
-        const page = await this.read('/pmd/market/mine', body => {
+        const { data: page, source } = await this.read('/pmd/market/mine', body => {
             const parsed = MarketPageSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
         });
-        return page ? { data: page, source: 'server' } : { data: emptyPage(), source: 'local' };
+        return page ? { data: page, source } : { data: emptyPage(), source: 'local' };
     }
 
     /**
@@ -244,12 +250,12 @@ export class MarketService {
 
     /** The whole vault (`GET /pmd/vault`): items, Pokémon, wallet, standing. */
     async vault(): Promise<MarketResult<VaultResponse>> {
-        const result = await this.read('/pmd/vault', body => {
+        const { data: result, source } = await this.read('/pmd/vault', body => {
             const parsed = VaultSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
         });
         return result
-            ? { data: result, source: 'server' }
+            ? { data: result, source }
             : { data: emptyVault(), source: 'local' };
     }
 
@@ -285,12 +291,12 @@ export class MarketService {
 
     /** Today's stall (`GET /pmd/import`) — a public read, rolled from the day key. */
     async imports(): Promise<MarketResult<ImportStockResponse>> {
-        const stall = await this.read('/pmd/import', body => {
+        const { data: stall, source } = await this.read('/pmd/import', body => {
             const parsed = ImportStockSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
         });
         return stall
-            ? { data: stall, source: 'server' }
+            ? { data: stall, source }
             : { data: { dayKey: '', serverTime: '', rows: [] }, source: 'local' };
     }
 
@@ -308,12 +314,12 @@ export class MarketService {
 
     /** Both sides of the parcel office (`GET /pmd/parcels`). */
     async parcels(): Promise<MarketResult<{ inbox: Parcel[]; outbox: Parcel[] }>> {
-        const list = await this.read('/pmd/parcels', body => {
+        const { data: list, source } = await this.read('/pmd/parcels', body => {
             const parsed = ParcelsSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
         });
         return list
-            ? { data: list, source: 'server' }
+            ? { data: list, source }
             : { data: { inbox: [], outbox: [] }, source: 'local' };
     }
 
