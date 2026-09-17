@@ -33,6 +33,12 @@ export interface DungeonShopEntry {
 /** The shopkeeper's sprite (Kecleon, dex 352). */
 export const KECLEON_SPRITE_ID = '0352';
 export const KECLEON_SPECIES = 'Kecleon';
+export const KECLEON_SHOPKEEPER_ID = 'kecleon-shopkeeper';
+
+/** The keeper and posse share combat tuning; ordinary/recruited Kecleon do not. */
+export function isKecleonShopEnemy(id: string): boolean {
+    return id === KECLEON_SHOPKEEPER_ID || id.startsWith('kecleon-thief-hunter-');
+}
 
 /**
  * The purple brother is the sprite's second coat — the same variant slot a
