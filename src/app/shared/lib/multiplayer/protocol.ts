@@ -46,6 +46,7 @@
  */
 
 import type { Mission } from '@singularity/pmd-contracts';
+import type { PMDBeamShape } from '../pokemon-data';
 import type { DojoRuleset } from './dojo-ruleset';
 
 export interface GridPos {
@@ -100,7 +101,11 @@ export interface PeerVfxHit {
     /** Cosmetic timing of a multi-hit strike relative to the first. */
     replayDelayMs?: number;
     particleKey?: string;
+    fallbackKey?: string;
     animationType?: string;
+    beamKey?: string;
+    beamFallbackKey?: string;
+    beamShape?: PMDBeamShape;
     attacker?: GridPos;
     target?: GridPos;
 }
