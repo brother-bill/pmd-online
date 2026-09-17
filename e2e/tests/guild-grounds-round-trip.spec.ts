@@ -125,7 +125,7 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         // pressing into a cutscene stands still exactly like one pressing into
         // a wall (the pit spec, #606).
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
             { timeout: 60_000 },

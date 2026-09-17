@@ -59,7 +59,7 @@ test.describe('expedition board (multi-run parking)', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.setStoryFlag('team-alakazam-intro'));
 
         // Run 1: enter Tiny Woods and Rest on floor 1
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
         await expect(async () => {
             await page.keyboard.press('Enter');

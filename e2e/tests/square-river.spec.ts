@@ -1,36 +1,14 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-/**
- * The square's river runs (W6).
- *
- * `district-water-mask.spec.ts` proves the rule that finds the water and
- * `square-river.spec.ts` proves the square's own numbers, but neither can
- * prove the thing the owner asked for — "animate the water in the main hub
- * world section" — because every part of that is runtime: a 350KB painting
- * fetched from the CDN, a mask derived from its pixels, a bitmap mask the
- * canvas renderer cannot do, and a Phaser clock stepping the surface
- * downstream. So this walks into the square and reads the display list.
- *
- * Three assertions, and the last two are the ones with teeth:
- *
- *  1. the water is there, drawn from the painting, over the river and
- *     nothing else — the layer's box is the mask's bounds, not the map's;
- *  2. it MOVED: `tilePositionY` is the only field on the census that changes
- *     when a scrolling fill runs, which is why `sceneSprites` reports it;
- *  3. the bridge is ABOVE it, by depth. The mask already spares the planks
- *     and the shadow they throw, so this is the assertion that would catch a
- *     widened colour window walking the river over the bridge.
- *
- * Requires the asset CDN (the painting the mask is cut from) and skips
- * itself when it is unreachable, like the rest of the canvas suite.
- */
+/** The square's water changes shimmer frames at a fixed position and keeps the bridge above it. */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
 interface SpriteSnap {
     texture?: string;
+    frame?: string | number;
     name?: string;
     x: number;
     y: number;
@@ -98,7 +76,7 @@ test.describe('the square river (W6)', () => {
         await page.evaluate(() =>
             (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
         );
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
             { timeout: 90_000 },
@@ -115,10 +93,8 @@ test.describe('the square river (W6)', () => {
             expect(water, 'the river layer is not mounted yet').toBeTruthy();
             expect(water!.visible).toBe(true);
             expect(water!.alpha).toBeGreaterThan(0);
-            // Cut from the painting the map itself is drawn from — a
-            // TileSprite reports its SOURCE art as `texture` (see
-            // `sceneSprites`), never the internal fill canvas.
-            expect(water!.texture).toBe('tiles');
+            // A cached atlas cut from the painting the map itself is drawn from.
+            expect(water!.texture).toBe('district:HubWorldScene:water-shimmer');
             expect(water!.depth).toBe(WATER_DEPTH);
             // Top-left anchored on the mask's bounds, at native size: no
             // scaling stands between the painting's pixels and the water's.
@@ -137,21 +113,14 @@ test.describe('the square river (W6)', () => {
         const before = await riverSprites(page);
         const waterBefore = before.find(sprite => sprite.name === 'HubWorldScene:water')!;
 
-        // …and it is MOVING. The surface steps one painting pixel at a time
-        // on the scene clock (`BALANCE.districtWaterScrollFps`), so this is
-        // the one field on the census that changes while the river runs.
+        // The glints change brightness while the surface stays at its painted coordinates.
         await expect(async () => {
             const now = await riverSprites(page);
             const water = now.find(sprite => sprite.name === 'HubWorldScene:water')!;
-            expect(
-                water.tilePositionY,
-                'the river is mounted but standing still',
-            ).not.toBe(waterBefore.tilePositionY);
-            // Downstream only — the square's river has no cross-current.
-            expect(water.tilePositionX).toBe(0);
-            // A whole pixel at a time: a fractional offset at the square's
-            // fixed ×4 zoom is a shimmer, not a current.
-            expect(Number.isInteger(water.tilePositionY!)).toBe(true);
+            expect(water.frame, 'the river is mounted but not shimmering').not.toBe(waterBefore.frame);
+            expect({ x: water.x, y: water.y }).toEqual({ x: waterBefore.x, y: waterBefore.y });
+            expect(water.tilePositionX).toBeUndefined();
+            expect(water.tilePositionY).toBeUndefined();
         }).toPass({ timeout: 30_000 });
 
         // The bridge, and the shadow it throws on the water, re-laid ABOVE

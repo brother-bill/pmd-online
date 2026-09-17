@@ -92,7 +92,7 @@ test.describe('turn pacing probe', () => {
             if (api.recruitPartner) await api.recruitPartner('Piplup');
         });
 
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
         await expect(async () => {
             await page.keyboard.press('Enter');

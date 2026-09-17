@@ -45,7 +45,7 @@ test.describe('room-wide moves warn before they catch the team', () => {
             await api.updateRosterEntry(leader.id, { moves: ['Surf', 'Tackle'] });
         });
 
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
         await expect(async () => {
             await page.keyboard.press('Enter');

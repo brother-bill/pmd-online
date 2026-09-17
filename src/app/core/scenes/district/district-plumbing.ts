@@ -114,7 +114,8 @@ export function buildColliders(
  * steps into a rendered frame (uneven walk deltas) while the lerped camera
  * glides through the average, so the followed sprite visibly oscillates a few
  * px whenever the camera moves. Outdoor physics is walking plus static
- * colliders; nothing here needs a fixed step's determinism.
+ * colliders; nothing here needs a fixed step's determinism. Long frames are
+ * divided by `installDistrictPhysics`, without carrying a fixed-step remainder.
  */
 export function followWithFixedZoom(
     scene: Phaser.Scene,

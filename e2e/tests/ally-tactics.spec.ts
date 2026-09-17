@@ -326,7 +326,7 @@ test.describe('ally tactics move the ally, not just a flag', () => {
             await api.recruitPartner('Charmander');
         });
 
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
         await expect(async () => {
             await page.keyboard.press('Enter');

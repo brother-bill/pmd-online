@@ -139,7 +139,7 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         // mud the walk-up is his closed line, which is correct and proves
         // less; we want the rod in the water.
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
             { timeout: 60_000 },

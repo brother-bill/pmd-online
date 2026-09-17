@@ -3,6 +3,30 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { joinRoom, selfId } from 'trystero';
 import type { Room } from 'trystero';
 
+/**
+ * How this service opens a room, as an injectable rather than a direct import.
+ *
+ * The default IS `joinRoom` — nothing about production changes. What changes is
+ * that a test can supply a fake transport by providing this token, instead of
+ * module-mocking `trystero`.
+ *
+ * That distinction is worth a token because module mocking is not reliable
+ * here. `@angular/build:unit-test` runs vitest with `isolate: false` and
+ * bundles specs into shared chunks, so a `vi.fn()` is ONE object for every spec
+ * in the same worker — and eleven specs in this repository call
+ * `vi.restoreAllMocks()`, which strips its implementation. Which specs share a
+ * worker depends on the host's core count, so the result is a test that passes
+ * alone and fails about two runs in three inside the suite. That is exactly
+ * what `party-session-emote.spec.ts` did on the day it landed.
+ *
+ * A seam removes the nondeterminism rather than tolerating it: no shared
+ * mutable mock, nothing for another spec to clobber, and the fake is scoped to
+ * the injector that asked for it.
+ */
+export const JOIN_ROOM = new InjectionToken<typeof joinRoom>('trystero joinRoom', {
+    providedIn: 'root',
+    factory: () => joinRoom,
+});
 import { SaveService } from '../save/save.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { generateShareCode } from './share-code';
@@ -32,11 +56,6 @@ import type { SparBetMessage } from '../../../shared/lib/multiplayer/spar-bettin
 import { parseSparBetMessage } from '../../../shared/lib/multiplayer/spar-betting';
 import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 
-/** Per-injector transport seam: specs must not mock shared bundled modules. */
-export const PARTY_JOIN_ROOM = new InjectionToken<typeof joinRoom>('PARTY_JOIN_ROOM', {
-    providedIn: 'root',
-    factory: () => joinRoom,
-});
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
@@ -243,8 +262,9 @@ const PRESENCE_INTERVAL_MS = 3000;
  */
 @Injectable({ providedIn: 'root' })
 export class PartySessionService {
-    private readonly joinRoom = inject(PARTY_JOIN_ROOM);
     private readonly save = inject(SaveService);
+    /** See `JOIN_ROOM`: the real `joinRoom` in production, a fake under test. */
+    private readonly joinRoom = inject(JOIN_ROOM);
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;

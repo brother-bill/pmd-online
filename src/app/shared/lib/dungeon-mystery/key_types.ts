@@ -82,7 +82,9 @@ export class FloorProperties {
     fixed_room_id = 0;
     num_extra_hallways = 0;
     buried_item_density = 0; //Density of buried items (in walls)
-    secondary_terrain_density = 10; //Controls how much secondary terrain is spawned
+    secondary_terrain_density = 10; // Standalone lake passes; zero also suppresses rivers
+    /** Weighted river-attempt counts; omitted callers use the BALANCE midgame profile. */
+    secondary_terrain_river_attempts?: readonly number[];
 
     itemless_monster_house_chance = 0; //Chance that a monster house will be itemless
     hidden_stairs_type: HiddenStairsType = HiddenStairsType.HIDDEN_STAIRS_NONE;

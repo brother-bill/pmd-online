@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import OBSTACLES from '../../../../testing/fixtures/hub-obstacles.json';
 import SQUARE from '../../../../../public/maps/square.json';
 import type { MapRect } from '../district/district-map';
 import { isWaterPixel } from '../district/district-water-mask';
@@ -14,7 +13,7 @@ import { HUB_DESCRIPTOR, SQUARE_RIVER } from './square-stations';
  * (`public/maps/square.json`) and the frozen obstacle layer
  * (`pnpm run emit:map-obstacles hub`). The painting itself is on the CDN and
  * cannot be read offline, so every claim here is one that survives without
- * it: the crop is inside the map and inside water the player cannot walk on,
+ * it: the bridge is inside the map,
  * the colour window admits the river's palette and refuses everything the
  * shoreline is made of, and the slice re-laid over the water covers the whole
  * stretch of river the player CAN walk across.
@@ -39,15 +38,6 @@ const PALETTE = {
     grass: [136, 224, 112],
 } as const;
 
-const rects = (OBSTACLES.colliders as { kind: string; x?: number; y?: number; w?: number; h?: number }[])
-    .filter(collider => collider.kind === 'rect')
-    .map(collider => ({
-        x: collider.x ?? 0,
-        y: collider.y ?? 0,
-        w: collider.w ?? 0,
-        h: collider.h ?? 0,
-    }));
-
 const contains = (outer: MapRect, inner: MapRect): boolean =>
     inner.x >= outer.x &&
     inner.y >= outer.y &&
@@ -69,39 +59,8 @@ describe('the river belongs to the map the square actually draws', () => {
         expect(SQUARE_RIVER.imageUrl).toBe(HUB_DESCRIPTOR.tileset?.imageUrl);
     });
 
-    it('takes its crop from inside the painting', () => {
-        expect(contains(PAINTING, SQUARE_RIVER.tile)).toBe(true);
-    });
-
-    it('takes it from water, not from a bank', () => {
-        // A collider over the river is the map's own statement that the
-        // player cannot stand there — which is exactly where open water is.
-        expect(rects.some(rect => contains(rect, SQUARE_RIVER.tile))).toBe(true);
-        expect(contains(REACH_BELOW_BRIDGE, SQUARE_RIVER.tile)).toBe(true);
-    });
-
-    it('runs down the map, the way this river does', () => {
-        expect(SQUARE_RIVER.scroll).toEqual({ dx: 0, dy: 1 });
-    });
-});
-
-describe('the crop a TileSprite can actually repeat', () => {
-    /**
-     * Both axes power-of-two. On WebGL a `TileSprite` redraws its frame into
-     * a POT fill canvas, so a 19×191 crop — the full width of the river and
-     * its longest straight reach, which is what you reach for first — would
-     * be stretched to 32×256 and every sparkle in it smeared. This is the
-     * same trap `LandingScene.createPierDeck` documents from the other side.
-     */
-    it('is power-of-two on both axes', () => {
-        const isPot = (value: number) => value > 0 && (value & (value - 1)) === 0;
-        expect(isPot(SQUARE_RIVER.tile.w)).toBe(true);
-        expect(isPot(SQUARE_RIVER.tile.h)).toBe(true);
-    });
-
-    it('is narrower than the river it repeats across', () => {
-        // The lit core is 19px wide; a wider crop could not sit inside it.
-        expect(SQUARE_RIVER.tile.w).toBeLessThanOrEqual(19);
+    it('uses the painting’s flat water colour beneath stationary glints', () => {
+        expect(SQUARE_RIVER.surface).toEqual(PALETTE.water);
     });
 });
 

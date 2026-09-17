@@ -106,7 +106,7 @@ test.describe('secondary terrain: a Water-type leader in a water dungeon', () =>
             (window as any).__pmdTestApi.completeQuiz('Docile', 'Piplup'),
         );
 
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
 
         // The hub binds Enter → dungeon select; scene creation is async, so
         // keep knocking until the dialog answers.

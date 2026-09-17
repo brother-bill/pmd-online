@@ -79,7 +79,7 @@ test.describe('the pit (endless mode)', () => {
         // `onCreate` publishes before it hands off to `onDistrictReady`, where
         // the gate key is installed — the retry loop below covers that last
         // hop, rather than being the whole wait.
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.hubStations()?.promptReady === true,
             { timeout: 90_000 },

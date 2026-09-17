@@ -1,20 +1,29 @@
 import { TestBed } from '@angular/core/testing';
 import type { joinRoom } from 'trystero';
-import { PARTY_JOIN_ROOM, PartySessionService } from './party-session.service';
+import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { playHubGhostMove } from '../../scenes/hub-world/hub-ghost-animation';
-
-const joinRoomMock = vi.fn<typeof joinRoom>();
 
 interface Action {
     send: ReturnType<typeof vi.fn>;
     onMessage?: (payload: unknown, context: { peerId: string }) => void;
 }
 
-/** Same party broadcast contract as Trystero, without signaling or a host. */
+/**
+ * Same party broadcast contract as Trystero, without signaling or a host.
+ *
+ * Provided through `JOIN_ROOM` rather than by module-mocking `trystero`, and
+ * that is load-bearing rather than tidy. A `vi.fn()` is shared across every
+ * spec in the same worker (the builder runs vitest with `isolate: false`), and
+ * eleven specs here call `vi.restoreAllMocks()` — which strips its
+ * implementation. Which specs share a worker depends on the host's core count,
+ * so the module-mocked version of this file passed alone and failed about two
+ * runs in three inside the suite. Nothing about this fake is shared, so nothing
+ * can clobber it.
+ */
 function partyBus() {
     const rooms: { peerId: string; actions: Map<string, Action> }[] = [];
-    joinRoomMock.mockImplementation(() => {
+    const fake: typeof joinRoom = (() => {
         const room = { peerId: `peer-${rooms.length}`, actions: new Map<string, Action>() };
         rooms.push(room);
         return {
@@ -35,7 +44,8 @@ function partyBus() {
             },
             leave: vi.fn(),
         } as unknown as ReturnType<typeof joinRoom>;
-    });
+    }) as unknown as typeof joinRoom;
+    TestBed.overrideProvider(JOIN_ROOM, { useValue: fake });
     return rooms;
 }
 
@@ -44,7 +54,6 @@ describe('party hub move broadcast', () => {
     beforeEach(() => {
         TestBed.configureTestingModule({
             providers: [
-                { provide: PARTY_JOIN_ROOM, useValue: joinRoomMock },
                 {
                     provide: SaveService,
                     useValue: {

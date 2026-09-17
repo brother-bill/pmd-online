@@ -511,31 +511,24 @@ export const BALANCE = {
     moneyPileMin: 5,
 
     // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
+    /** Free-roam/debug uses the midgame terrain profile. */
+    secondaryTerrainDefaultDL: 20,
     /**
-     * Generator `secondary_terrain_density` by dungeon level — the number of
-     * standalone-lake passes made after the 1–3 rivers. Each pass carves a
-     * blob of up to ~64 tiles, and it only ever converts WALL tiles
-     * (`SetSecondaryTerrainOnWall`), so density buys "how much of the rock
-     * between the rooms is water" and can never flood a room or a corridor.
+     * Standalone lake passes and weighted river-attempt counts by dungeon
+     * level. One seeded draw selects a river count; duplicates are weights.
+     * Starter floors skip this pass. Early/midgame floors attempt one river on
+     * 25%/50% of passes; deep floors can attempt up to three, but half of
+     * passes still skip rivers. Lakes grow more slowly too (was 0/2/4/6).
      *
-     * The generator's own default was 50, which is a swamp. Depth scales it
-     * instead: a starter dungeon gets a stream, the endgame gets a network,
-     * and the traversal advantage of a Water-type leader grows with the
-     * dungeons that are worth bringing one to.
-     *
-     * Density 0 does NOT mean "no water" — the 1–3 rivers run regardless,
-     * and on a DL-3 small floor they alone put ~10 shoreline tiles in front
-     * of the player. It means "a brook, no lakes", which is the right first
-     * impression of the mechanic. Measured shoreline tiles (secondary tiles
-     * a walkable tile actually touches, 12 seeds each): DL 3 → 10, DL 10 at
-     * density 2 → 42, DL 20 at density 4 → 46, DL 60 at density 6 → 64,
-     * against ~160/310/360/400 walkable tiles respectively.
+     * Density zero suppresses the whole river/lake pass, including its RNG
+     * draw, even if a caller supplies a nonzero river-attempt table. These
+     * settings leave room secondary structures and traversal rules alone.
      */
     secondaryTerrainDensityByDL: [
-        { maxDL: 5, density: 0 },
-        { maxDL: 14, density: 2 },
-        { maxDL: 30, density: 4 },
-        { maxDL: 100, density: 6 },
+        { maxDL: 5, density: 0, riverAttempts: [0] },
+        { maxDL: 14, density: 1, riverAttempts: [0, 0, 0, 1] },
+        { maxDL: 30, density: 2, riverAttempts: [0, 0, 1, 1] },
+        { maxDL: 100, density: 3, riverAttempts: [0, 0, 0, 1, 2, 3] },
     ],
     /**
      * Per-floor chance a hidden staircase spawns alongside the real one.
@@ -1343,18 +1336,14 @@ export const BALANCE = {
      * without re-cutting a map file.
      */
     districtAnimLayerFps: 6,
-    /**
-     * Steps a second for water DERIVED from a painting (W6) — the square's
-     * river, which has no strip to read a `frameLength` off.
-     *
-     * One step is one painting pixel downstream (`PaintedWaterSpec.scroll`),
-     * so this is also the flow in px/second: at the square's fixed ×4 zoom,
-     * eight of them read as a gentle current rather than a millrace. Kept
-     * apart from `districtAnimLayerFps` because the two count different
-     * things — that one is frames of an authored sheet, this one is pixels —
-     * and averaging them would make one of the two lie.
-     */
-    districtWaterScrollFps: 8,
+    /** At run speed (240px/s), each collision step travels at most 4px. */
+    districtPhysicsMaxStepMs: 1000 / 60,
+    /** Stationary glints fade over a two-second cycle. */
+    districtWaterShimmerFps: 6,
+    districtWaterShimmerFrames: 12,
+    districtWaterShimmerMin: 0.25,
+    /** Neighbouring patches shimmer at different phases, in painting pixels. */
+    districtWaterShimmerCellPx: 16,
 } as const;
 
 /**
@@ -1487,6 +1476,15 @@ export function getSecondaryTerrainDensity(dungeonLevel: number): number {
     }
     return BALANCE.secondaryTerrainDensityByDL[BALANCE.secondaryTerrainDensityByDL.length - 1]
         .density;
+}
+
+/** Weighted river-attempt counts for a DL; selected with one dungeon RNG draw. */
+export function getSecondaryTerrainRiverAttempts(dungeonLevel: number): readonly number[] {
+    for (const entry of BALANCE.secondaryTerrainDensityByDL) {
+        if (dungeonLevel <= entry.maxDL) return entry.riverAttempts;
+    }
+    return BALANCE.secondaryTerrainDensityByDL[BALANCE.secondaryTerrainDensityByDL.length - 1]
+        .riverAttempts;
 }
 
 /** Base-power cap for enemy AI move selection at a given dungeon level. */
