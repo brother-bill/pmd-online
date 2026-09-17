@@ -4,6 +4,7 @@ import type { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { selectAccessories } from '../../../config/accessories.config';
 import { PokemonAccessoryRig } from './pokemon-accessory-rig';
 import type { AccessoryDefinition } from './accessory-pose';
+import { hasLiveAnimationFrames } from './animation-lifetime';
 
 export interface IDungeonAnimationDriver {
     /** Local visual preview only; returns the supported ids equipped in distinct slots. */
@@ -149,6 +150,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     setDirection(direction: Direction8): void {
+        if (!this.spritesAlive()) return;
         this.currentDirection = direction;
         // Update sprite facing if idle
         if (!this.sprite.anims.isPlaying) {
@@ -157,20 +159,21 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     playWalk(direction: Direction8, fast = false): void {
+        if (!this.spritesAlive()) return;
         const animName = this.resolveLoadedAnim('Walk', direction);
         const d = this.resolvePlayableDirection(animName, direction);
         this.currentDirection = d;
         const ak = this.manager.getAnimationKey(animName, d);
         const sk = this.manager.getShadowAnimationKey(animName, d);
         const timeScale = fast ? 2.5 : 1;
-        if (this.scene.anims.exists(ak)) {
+        if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             // Don't restart if already playing the same walk direction
             if (this.sprite.anims.currentAnim?.key !== ak || !this.sprite.anims.isPlaying) {
                 this.sprite.play({ key: ak, repeat: -1 }, true);
             }
             this.sprite.anims.timeScale = timeScale;
         }
-        if (this.scene.anims.exists(sk)) {
+        if (hasLiveAnimationFrames(this.scene.anims.get(sk))) {
             if (this.shadow.anims.currentAnim?.key !== sk || !this.shadow.anims.isPlaying) {
                 this.shadow.play({ key: sk, repeat: -1 }, true);
             }
@@ -179,6 +182,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     setIdle(direction: Direction8): void {
+        if (!this.spritesAlive()) return;
         // Prefer dedicated Idle animation, fall back to Walk played slowly
         // (or, on a set that loaded neither, whatever this sprite does have)
         const animName = this.resolveLoadedAnim('Idle', direction);
@@ -190,7 +194,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const ak = this.manager.getAnimationKey(animName, d);
         const sk = this.manager.getShadowAnimationKey(animName, d);
 
-        if (this.scene.anims.exists(ak)) {
+        if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             const current = this.sprite.anims.currentAnim;
             const alreadyPlaying = current?.key === ak && this.sprite.anims.isPlaying;
             if (!alreadyPlaying) {
@@ -207,7 +211,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             }
         }
 
-        if (this.scene.anims.exists(sk)) {
+        if (hasLiveAnimationFrames(this.scene.anims.get(sk))) {
             const currentShadow = this.shadow.anims.currentAnim;
             const alreadyPlaying = currentShadow?.key === sk && this.shadow.anims.isPlaying;
             if (!alreadyPlaying) {
@@ -273,16 +277,17 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     playAttack(direction: Direction8): void {
+        if (!this.spritesAlive()) return;
         const animName = this.resolveLoadedAnim('Attack', direction);
         const d = this.resolvePlayableDirection(animName, direction);
         this.currentDirection = d;
         const ak = this.manager.getAnimationKey(animName, d);
         const sk = this.manager.getShadowAnimationKey(animName, d);
-        if (this.scene.anims.exists(ak)) {
+        if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             this.sprite.anims.timeScale = 1;
             this.sprite.play(ak);
         }
-        if (this.scene.anims.exists(sk)) {
+        if (hasLiveAnimationFrames(this.scene.anims.get(sk))) {
             this.shadow.anims.timeScale = 1;
             this.shadow.play(sk);
         }
@@ -303,6 +308,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     playNamed(animName: string, direction: Direction8): void {
+        if (!this.spritesAlive()) return;
         // Use current direction as fallback, then resolve to an animation
         // that is actually loaded, then to a playable direction of it
         const targetDirection = direction || this.currentDirection;
@@ -311,12 +317,12 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const ak = this.manager.getAnimationKey(resolved, d);
         const sk = this.manager.getShadowAnimationKey(resolved, d);
 
-        if (this.scene.anims.exists(ak)) {
+        if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             this.sprite.anims.timeScale = 1;
             this.sprite.play(ak);
         }
 
-        if (this.scene.anims.exists(sk)) {
+        if (hasLiveAnimationFrames(this.scene.anims.get(sk))) {
             this.shadow.anims.timeScale = 1;
             this.shadow.play(sk);
         }
@@ -359,6 +365,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             }
         }
         return available;
+    }
+
+    private spritesAlive(): boolean {
+        return !!this.sprite?.scene && !!this.sprite.anims &&
+            !!this.shadow?.scene && !!this.shadow.anims;
     }
 
     private hasFrame(scene: Phaser.Scene, atlas: string, frame: string): boolean {

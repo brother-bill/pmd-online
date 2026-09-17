@@ -323,6 +323,7 @@ export function fakePhaserScene(
     const sceneEvents = new Map<string, (() => void)[]>();
     const textures = new Set<string>();
     const anims = new Set<string>();
+    const animationFrames = new Map<string, { frames: { frame: { data: object | null; source: object | null } }[] }>();
     const jsonCache = new Map<string, unknown>();
     const seededJson = new Map<string, unknown>();
     const xmlCache = new Set<string>();
@@ -420,8 +421,15 @@ export function fakePhaserScene(
         },
         anims: {
             exists: (key: string) => anims.has(key),
-            remove: (key: string) => anims.delete(key),
-            create: (config: { key: string }) => {
+            get: (key: string) => animationFrames.get(key),
+            remove: (key: string) => {
+                anims.delete(key);
+                animationFrames.delete(key);
+            },
+            create: (config: { key: string; frames: unknown[] }) => {
+                animationFrames.set(config.key, {
+                    frames: config.frames.map(() => ({ frame: { data: {}, source: {} } })),
+                });
                 anims.add(config.key);
                 createdAnims.push(config.key);
                 return config;
