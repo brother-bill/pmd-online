@@ -258,8 +258,8 @@ export function dojoHeadCount(bout: DojoBout): number {
  * record or a parked-run slot belonging to a real dungeon (the mistake
  * raid-config documents from the other direction).
  */
-export function dojoDungeonDef(bout: DojoBout): DungeonDef {
-    const headline = bout.team[0];
+export function dojoDungeonDef(bout?: DojoBout): DungeonDef {
+    const headline = bout?.team[0] ?? { species: 'Marowak', dexNo: 105 };
     return {
         id: DOJO_ID,
         index: 0,

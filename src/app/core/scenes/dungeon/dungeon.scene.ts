@@ -151,7 +151,7 @@ import {
     PIT_NAME,
 } from '../../../shared/config/pit-config';
 import { RAID_ID, pickRaidRecruit } from '../../../shared/config/raid-config';
-import { DOJO_TRAP_POOL, dojoHeadCount, getDojoRuleset } from '../../../shared/config/dojo.config';
+import { DOJO_TRAP_POOL, dojoHeadCount } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
 import { buildDojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
 import type { DojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
@@ -498,8 +498,7 @@ export class DungeonScene extends BaseScene {
                 // persistLeader/quicksave are gated off in pit mode below
                 this.leaderEntry = await this.pitCopyOf(this.leaderEntry);
             }
-            const dojoBout = this.run.dojoBout();
-            if (this.leaderEntry && dojoBout) {
+            if (this.leaderEntry && this.run.isDojo()) {
                 // Same shape in the dojo: a level-capped copy (dojo-config).
                 // `dojoLevelCap()` is null on the open mat — nothing to clamp.
                 this.leaderEntry = this.dojoCopyOf(this.leaderEntry, this.run.dojoLevelCap());
@@ -1314,6 +1313,52 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /** Start arbitration only once arena tiles, spawns and local vitals exist. */
+    private startMultiplayerFloor(): void {
+        this.floorSync.startFloor(
+            this.dungeonTurnStore.floorNumber(),
+            this.run.sparring() ?? undefined,
+        );
+        // Round lockstep roster: every expected party member is seeded
+        // at their deterministic spawn tile BEFORE anyone can act, so a
+        // fast-loading client can't advance rounds solo while teammates
+        // are still in the scene transition (the join-race desync).
+        // Peers who never arrive are swept out by presence in seconds.
+        if (this.mpSeededSpawn) {
+            const assignments = this.mpSpawnAssignments(
+                this.mpSeededSpawn.x,
+                this.mpSeededSpawn.y,
+            );
+            this.floorSync.seedExpectedPeers(
+                [...assignments.entries()].map(([peerId, pos]) => ({
+                    peerId,
+                    pos,
+                    roomIndex: this.roomIndexAt(pos),
+                })),
+            );
+        }
+        this.seedFloorSyncEnemies();
+        // Sparring (doc 25 §5): the host validates a KO against HP it can
+        // see, and presence never carries our OWN entry — so hand it the
+        // live pair straight from the engine.
+        this.floorSync.selfVitals = () => ({
+            hp: this.playerAdapter?.stats.hp ?? 0,
+            maxHp: this.playerAdapter?.stats.maxHp ?? 0,
+        });
+        this.floorSync.onMatchEnded = result => void this.showSparResult(result);
+    }
+
+    private leaveSparArena(): void {
+        // Forfeiting can synchronously produce a verdict; don't reopen results on exit.
+        this.floorSync.onMatchEnded = undefined;
+        this.floorSync.forfeitMatch();
+        this.run.endRun();
+        this.cleanupTurnSystem();
+        this.dojoArena = undefined;
+        this.dungeonTurnStore.endDungeon();
+        this.changeScene();
+    }
+
     /**
      * Sparring result (doc 25 §6). Offered to everyone — fighters and
      * spectators alike — but only the host can actually open the next game
@@ -1337,6 +1382,7 @@ export class DungeonScene extends BaseScene {
             ).closed,
         );
         if ((choice as unknown as string) === 'rematch') this.floorSync.requestRematch();
+        else if (this.run.sparring()) this.leaveSparArena();
     }
 
     /**
@@ -1668,7 +1714,7 @@ export class DungeonScene extends BaseScene {
                 // a belt has to say something about the fighter, and a
                 // pocketful of Reviver Seeds says something about the shop.
                 if (this.run.isDojo()) {
-                    if (this.run.dojoUnrestricted()) {
+                    if (this.run.dojoUsesBag()) {
                         // The OPEN MAT takes your bag — as a copy. Nothing is
                         // removed from the home bag and nothing is written
                         // back, so a Reviver Seed spent here is spent out of a
@@ -1693,9 +1739,7 @@ export class DungeonScene extends BaseScene {
                             /* no bag yet */
                         }
                     } else {
-                        for (const item of getDojoRuleset(
-                            this.run.dojoBout()?.ruleset ?? '',
-                        ).kit) {
+                        for (const item of this.run.dojoArenaRules().kit) {
                             this.dungeonTurnStore.addToInventory(item.itemId, item.qty);
                         }
                     }
@@ -1923,14 +1967,14 @@ export class DungeonScene extends BaseScene {
                 this.armBossScript(enemyPool, spawnOptions);
             }
             this.bossCarry = null;
-        } else if (dojoBout) {
+        } else if (this.dojoArena) {
             // The bout's authored team, on the mat's east slots. No spawner
             // context: a dojo bout has no reinforcements — the fight is
             // exactly the fighters both sides walked in with.
-            this.turnEngine.setAnnihilationVictory(true);
+            this.turnEngine.setAnnihilationVictory(!!dojoBout);
             this.turnEngine.setXpDisabled(true);
             this.turnEngine.setBellyDisabled(true);
-            this.enemies = await this.spawnDojoOpponents(dojoBout);
+            this.enemies = dojoBout ? await this.spawnDojoOpponents(dojoBout) : [];
         } else if (this.secretRoom) {
             // The secret room is the one safe room in the game (doc 30
             // §1.3): nothing is spawned and no spawner context is set, so
@@ -1993,7 +2037,7 @@ export class DungeonScene extends BaseScene {
         // Set AFTER the spawn branch on purpose: setSpawnerContext restarts
         // the clock, so a carried count has to land on the far side of it.
         this.turnEngine.setFloorTurnLimit(
-            bossFloor || dojoBout
+            bossFloor || this.dojoArena
                 ? 0
                 : this.run.isPit()
                   ? BALANCE.pitFloorTurnLimit
@@ -2171,7 +2215,7 @@ export class DungeonScene extends BaseScene {
         // A dojo bout is excluded wholesale: no missions (there is no
         // dungeon to complete one in) and no weather (the mat is indoors,
         // and a sandstorm would break the symmetry the arena promises).
-        if (runActive && !bossFloor && !dojoBout) {
+        if (runActive && !bossFloor && !this.dojoArena) {
             if (!this.run.isPit() && !this.run.isRaid()) {
                 if (freshEntry) {
                     await this.loadActiveMissions();
@@ -2278,34 +2322,7 @@ export class DungeonScene extends BaseScene {
 
         // Multiplayer floor sync (doc 10 §2): arbitration + combat lock
         if (this.session.isActive()) {
-            this.floorSync.startFloor(this.dungeonTurnStore.floorNumber());
-            // Round lockstep roster: every expected party member is seeded
-            // at their deterministic spawn tile BEFORE anyone can act, so a
-            // fast-loading client can't advance rounds solo while teammates
-            // are still in the scene transition (the join-race desync).
-            // Peers who never arrive are swept out by presence in seconds.
-            if (this.mpSeededSpawn) {
-                const assignments = this.mpSpawnAssignments(
-                    this.mpSeededSpawn.x,
-                    this.mpSeededSpawn.y,
-                );
-                this.floorSync.seedExpectedPeers(
-                    [...assignments.entries()].map(([peerId, pos]) => ({
-                        peerId,
-                        pos,
-                        roomIndex: this.roomIndexAt(pos),
-                    })),
-                );
-            }
-            this.seedFloorSyncEnemies();
-            // Sparring (doc 25 §5): the host validates a KO against HP it can
-            // see, and presence never carries our OWN entry — so hand it the
-            // live pair straight from the engine.
-            this.floorSync.selfVitals = () => ({
-                hp: this.playerAdapter?.stats.hp ?? 0,
-                maxHp: this.playerAdapter?.stats.maxHp ?? 0,
-            });
-            this.floorSync.onMatchEnded = result => void this.showSparResult(result);
+            this.startMultiplayerFloor();
             // A teammate robbed the stall (or we did, and the host ordered
             // it): every client agrees the brothers are hostile from here
             this.floorSync.onShopTurnedHostile = () => {
@@ -2434,7 +2451,9 @@ export class DungeonScene extends BaseScene {
                     .some(p => p.hp > 0 && (p.location ?? 'dungeon') === 'dungeon');
             };
             // Waiting on the stairs = done with the floor: idle safely aside
-            this.turnEngine.mpFloorDone = () => this.waitingAtStairs;
+            this.turnEngine.mpFloorDone = () =>
+                this.waitingAtStairs || this.floorSync.isSpectator() ||
+                this.floorSync.isEliminated(this.session.selfId);
             this.turnEngine.onEnemyActed = (enemy, action, hits) => {
                 if (!this.floorSync.isHosting()) return;
                 if (action.type === 'move' && action.targetPosition) {
@@ -3128,6 +3147,10 @@ export class DungeonScene extends BaseScene {
             // state (forbidden) and would let a losing fighter walk out and
             // come back at full HP, which is the one thing a belt must mean
             // you did not do. Leaving the mat forfeits — same door, no save.
+            if (this.run.sparring()) {
+                this.leaveSparArena();
+                return;
+            }
             if (this.run.isDojo()) {
                 // Same order the engine's own defeat uses: set the reason,
                 // THEN stop — stopping first would leave the fight running
@@ -3170,6 +3193,10 @@ export class DungeonScene extends BaseScene {
         });
 
         this.onBus(AppEvents.RETURN_TO_HUB, async () => {
+            if (this.run.sparring()) {
+                this.leaveSparArena();
+                return;
+            }
             // A dojo bout leaves by its own door: none of the expedition
             // settlement below applies to it (no money, no RP, no clear
             // record, no loot, no parked run), and running any of it would
@@ -3780,9 +3807,8 @@ export class DungeonScene extends BaseScene {
 
         // A dojo bout replaces PIGO generation outright — one symmetric mat,
         // no stairs, no items, no monster house (dojo-arena-builder).
-        const bout = this.run.dojoBout();
-        if (bout) {
-            this.buildDojoFloor(mapName, bout);
+        if (this.run.isDojo()) {
+            this.buildDojoFloor(mapName);
             return;
         }
         // Phaser reuses the scene INSTANCE across entries, so a mat left
@@ -4245,10 +4271,11 @@ export class DungeonScene extends BaseScene {
      * OWNS the rng stream while it runs (it re-seeds per attempt), so the
      * floor's own gameplay stream is seeded AFTER it, never before.
      */
-    private buildDojoFloor(mapName: string, bout: DojoBout): void {
+    private buildDojoFloor(mapName: string): void {
         this.secretRoom = undefined;
-        const ruleset = getDojoRuleset(bout.ruleset);
-        this.dojoArena = buildDojoArena(this.run.runSeed(), dojoHeadCount(bout), ruleset);
+        const bout = this.run.dojoBout();
+        const headCount = this.run.sparring()?.seats.length ?? (bout ? dojoHeadCount(bout) : 2);
+        this.dojoArena = buildDojoArena(this.run.runSeed(), headCount, this.run.dojoArenaRules());
 
         const floorSeed = this.run.floorSeed(1);
         seedGameplayRng(floorSeed ^ 0x9e3779b9);
@@ -5656,6 +5683,28 @@ export class DungeonScene extends BaseScene {
             .map(p => p.peerId)
             .concat(this.session.selfId);
         const data = this.dungeonRenderer.getDataManager();
+        const spar = this.run.sparring();
+        const arena = this.dojoArena;
+        if (spar && arena) {
+            const assignments = new Map<string, { x: number; y: number }>();
+            const sideSize = spar.ruleset.mode === '2v2' ? 2 : 1;
+            spar.seats.forEach((id, index) => {
+                const side = Math.floor(index / sideSize) % 2;
+                const slot = Math.floor(index / (sideSize * 2)) * sideSize + index % sideSize;
+                const spawns = side === 0 ? arena.westSpawns : arena.eastSpawns;
+                assignments.set(id, { ...spawns[slot] });
+            });
+            const occupied = new Set([...assignments.values()].map(pos => `${pos.x},${pos.y}`));
+            const spectators = assignSpawnTiles(
+                ids.filter(id => !assignments.has(id)),
+                { x: Math.floor(arena.width / 2), y: 1 },
+                (tx, ty) => {
+                    const tile = data.getTileAt(tx, ty);
+                    return !!tile && tile.type !== 0 && !occupied.has(`${tx},${ty}`);
+                },
+            );
+            return new Map([...assignments, ...spectators]);
+        }
         return assignSpawnTiles(ids, { x, y }, (tx, ty) => {
             const tile = data.getTileAt(tx, ty);
             return !!tile && tile.type !== 0;
@@ -5894,7 +5943,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private beginFloorEntry(floor: number): void {
-        if (this.run.dojoBout()) return;
+        if (this.run.isDojo()) return;
         this.floorEntry.begin(
             this.run.dungeon()?.displayName ?? this.currentMapName,
             floor,
