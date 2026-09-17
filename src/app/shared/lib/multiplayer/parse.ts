@@ -237,14 +237,23 @@ function vfx(value: unknown): PeerVfxHit[] | null {
             int(v, 0, BALANCE.maxCombatReplayDelayMs),
         );
         const particleKey = optional(entry['particleKey'], v => id(v));
+        const fallbackKey = optional(entry['fallbackKey'], v => id(v));
         const animationType = optional(entry['animationType'], v => id(v));
+        const beamKey = optional(entry['beamKey'], v => id(v));
+        const beamFallbackKey = optional(entry['beamFallbackKey'], v => id(v));
+        const beamShape = optional(entry['beamShape'], v => oneOf(v, ['line', 'column'] as const));
         const attacker = optional(entry['attacker'], tile);
         const target = optional(entry['target'], tile);
         if (bad(replayDelayMs) || bad(particleKey) || bad(animationType) || bad(attacker) || bad(target)) return null;
+        if (bad(fallbackKey) || bad(beamKey) || bad(beamFallbackKey) || bad(beamShape)) return null;
         return {
             replayDelayMs: replayDelayMs ?? undefined,
             particleKey: particleKey ?? undefined,
+            fallbackKey: fallbackKey ?? undefined,
             animationType: animationType ?? undefined,
+            beamKey: beamKey ?? undefined,
+            beamFallbackKey: beamFallbackKey ?? undefined,
+            beamShape: beamShape ?? undefined,
             attacker: attacker ?? undefined,
             target: target ?? undefined,
         };
