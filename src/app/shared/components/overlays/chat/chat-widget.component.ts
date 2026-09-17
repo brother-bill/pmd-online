@@ -1,8 +1,8 @@
 import {
+    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
-    HostListener,
     computed,
     effect,
     inject,
@@ -27,6 +27,8 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { QUICK_CHAT_GROUPS, quickChatKey } from '../../../config/quick-chat.config';
+import { BALANCE } from '../../../config/balance.config';
+import { ChatTranscript, type TranscriptLine } from '../../../lib/chat/chat-transcript';
 import { CHAT_SELF } from '../../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../../lib/chat/chat-protocol';
 /**
@@ -51,200 +53,174 @@ const PAD_ACTIONS = {
 type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
 
 /**
- * Party chat corner widget (doc 23 §3): collapsed pill with unread count
- * bottom-right (the dungeon message log owns bottom-left), expanding to a
- * session log + Quick Chat wheel + Team Talk input. Touch portrait: docks
- * across the touch-controls deck so the canvas is never covered; touch
- * landscape: translucent panel toggled by the corner pill.
- *
- * **The pill is shown whether or not you are in a party** (doc 23 §1's
- * offline face). T1 gated the whole widget on `session.isActive()`, which
- * meant a solo player saw no sign chat existed and had nothing to click on
- * the way to having one — the 2026-09-12 playtest report ("no way to start
- * a chat, no chat appears") is exactly that hole. With no party the panel
- * says so and offers the Play Together dialog, which is the only thing a
- * player in that state can usefully do.
- *
- * **Solo can type** (owner, 2026-09-15; doc 23 §7). The 2026-09-14 pass
- * rendered the field disabled with "Team Talk needs a party" because that was
- * the rule; the owner has since changed the rule — "Team Talk can just
- * include talking to yourself. Makes the world feel more lively when playing
- * alone." So the field is live in both states and the only difference solo is
- * what the copy says: your line bubbles over your own Pokemon and lands in
- * the log, nothing goes on the wire, and Start Party sits under it. The
- * pill's name and tooltip carry the same one-liner.
- *
- * Input worlds (doc 10): keyboard Y or / opens it (NOT Enter — the hub
- * gate owns Enter), Esc closes; pad SELECT toggles, RB opens the wheel, B
- * closes; touch uses the on-screen buttons. The text field is a native
- * <input> (party-dialog precedent) so mobile keyboards work, and focusing
- * it flips ChatService.inputCaptured() — the scenes' isUiCaptured gate.
- *
- * Opening moves focus into the panel and closing puts it back on the pill
- * (WCAG 2.4.3, doc 23 §9); a message that arrives while the panel is shut
- * is announced through the `role="status"` line, since the panel's own
- * `role="log"` cannot speak for a panel that is not rendered.
+ * Screen-space chat bar, shared with the dungeon's combat transcript.
+ * T (also Y or /) opens typing; Escape returns to gameplay. The transcript
+ * is readable on demand; only peer chat gets a polite live announcement.
  */
 @Component({
     selector: 'app-chat-widget',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameMenuComponent],
+    host: { '(document:keydown)': 'onDocumentKeydown($event)' },
     template: `
-        @if (visible()) {
-            @if (!chat.panelOpen()) {
-                <button
-                    #pillButton
-                    type="button"
-                    class="chat-pill"
-                    [class.has-unread]="chat.unread() > 0"
-                    (click)="openPanel()"
-                    [attr.title]="pillTitle()"
-                    [attr.aria-label]="pillLabel()">
-                    <!-- A bare 💬 was the entire affordance in T1, and in the
+        @if (visible()) { @if (!chat.panelOpen() && !store.dungeonActive()) {
+        <button
+            #pillButton
+            type="button"
+            class="chat-pill"
+            [class.has-unread]="chat.unread() > 0"
+            (click)="openPanel()"
+            aria-keyshortcuts="T"
+            [attr.title]="pillTitle()"
+            [attr.aria-label]="pillLabel()">
+            <!-- A bare 💬 was the entire affordance in T1, and in the
                          corner of a busy tileset it reads as scenery. The word
                          is what makes it a button; both are aria-hidden because
                          pillLabel is the accessible name. -->
-                    <span class="pill-glyph" aria-hidden="true">💬</span>
-                    <span class="pill-text" aria-hidden="true">{{ t('story.chat.pill') }}</span>
-                    <!-- The badge is decorative: the count it draws is already
+            <span class="pill-glyph" aria-hidden="true">💬</span>
+            <span class="pill-text" aria-hidden="true">{{ t('story.chat.pill') }}</span>
+            <!-- The badge is decorative: the count it draws is already
                          in the button's accessible name (pillLabel), which is
                          the only place a player who cannot see it can get it. -->
-                    @if (chat.unread() > 0) {
-                        <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
+            @if (chat.unread() > 0) {
+            <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
+            }
+        </button>
+        } @else {
+        <section
+            #panelBox
+            class="chat-panel"
+            tabindex="-1"
+            (keydown)="onPanelKeydown($event)"
+            (focusin)="chat.setInputFocused(true)"
+            (focusout)="onPanelFocusOut($event)"
+            [attr.aria-label]="panelTitle()">
+            <h2 class="panel-title sr-only">{{ panelTitle() }}</h2>
+            @if (quickOpen()) {
+            <lib-game-menu
+                class="quick-menu"
+                [options]="quickOptions()"
+                [(activeIndex)]="quickIndex"
+                [ariaLabel]="t('story.chat.quickTitle')"
+                [keyboardEnabled]="!dialogService.hasOpenDialogs()"
+                [gamepadEnabled]="!dialogService.hasOpenDialogs()"
+                (selected)="onQuickSelected($event)"
+                (back)="onQuickBack()" />
+            <button type="button" class="pmd-button" (click)="closePanel()">
+                {{ t('story.chat.close') }}
+            </button>
+            } @else {
+            <div
+                #logBox
+                class="chat-log"
+                role="log"
+                aria-live="off"
+                (scroll)="onLogScroll($event)"
+                tabindex="0"
+                [attr.aria-label]="panelTitle()">
+                @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
+                <p class="message" [attr.aria-label]="line.message.text">
+                    {{ line.message.text }}
+                </p>
+                } @else { @let entry = line.entry;
+                <button
+                    type="button"
+                    class="line"
+                    [class.self]="entry.peerId === 'self'"
+                    [class.muted]="isMutedEntry(entry)"
+                    [disabled]="entry.peerId === 'self'"
+                    (click)="toggleMute(entry)"
+                    [attr.aria-label]="muteLabel(entry)">
+                    <span class="badge" aria-hidden="true">{{ entry.badge }}</span>
+                    <span class="name">{{ entry.name }}</span>
+                    <span class="text">{{ entry.text || entry.glyph }}</span>
+                    @if (isMutedEntry(entry)) {
+                    <span class="mute-chip">{{ t('story.chat.mutedChip') }}</span>
                     }
                 </button>
-            } @else {
-                <section
-                    #panelBox
-                    class="chat-panel"
-                    tabindex="-1"
-                    [attr.aria-label]="t('story.chat.title')">
-                    <header class="panel-header">
-                        <span class="panel-title">{{ t('story.chat.title') }}</span>
-                        <button
-                            type="button"
-                            class="pmd-button close-btn"
-                            (click)="closePanel()"
-                            [attr.aria-label]="t('story.chat.close')">
-                            ✕
-                        </button>
-                    </header>
+                } } @empty {
+                <p class="empty">
+                    {{ inParty() ? t('story.chat.empty') : t('story.chat.emptySolo') }}
+                </p>
+                }
+            </div>
 
-                    @if (quickOpen()) {
-                        <lib-game-menu
-                            class="quick-menu"
-                            [options]="quickOptions()"
-                            [(activeIndex)]="quickIndex"
-                            [ariaLabel]="t('story.chat.quickTitle')"
-                            [keyboardEnabled]="!dialogService.hasOpenDialogs()"
-                            [gamepadEnabled]="!dialogService.hasOpenDialogs()"
-                            (selected)="onQuickSelected($event)"
-                            (back)="onQuickBack()" />
-                    } @else {
-                        <div #logBox class="chat-log" role="log" aria-live="polite">
-                            @for (entry of chat.entries(); track trackEntry(entry)) {
-                                <button
-                                    type="button"
-                                    class="line"
-                                    [class.self]="entry.peerId === 'self'"
-                                    [class.muted]="isMutedEntry(entry)"
-                                    [disabled]="entry.peerId === 'self'"
-                                    (click)="toggleMute(entry)"
-                                    [attr.aria-label]="muteLabel(entry)">
-                                    <span class="badge" aria-hidden="true">{{ entry.badge }}</span>
-                                    <span class="name">{{ entry.name }}</span>
-                                    <span class="text">{{ entry.text || entry.glyph }}</span>
-                                    @if (isMutedEntry(entry)) {
-                                        <span class="mute-chip">{{ t('story.chat.mutedChip') }}</span>
-                                    }
-                                </button>
-                            } @empty {
-                                <p class="empty">
-                                    {{
-                                        inParty()
-                                            ? t('story.chat.empty')
-                                            : t('story.chat.emptySolo')
-                                    }}
-                                </p>
-                            }
-                        </div>
+            @if (chat.panelOpen()) {
+            <div class="input-row">
+                <button type="button" class="pmd-button" (click)="openQuick()">
+                    {{ t('story.chat.quick') }}
+                </button>
+                @if (chat.teamTalkOn()) {
+                <input
+                    #talkInput
+                    class="talk-input"
+                    type="text"
+                    [attr.maxlength]="maxChars"
+                    [attr.placeholder]="talkPlaceholder()"
+                    [attr.aria-label]="talkPlaceholder()"
+                    [attr.aria-describedby]="inParty() ? null : noPartyReasonId"
+                    (keydown)="onInputKeydown($event)" />
+                <button
+                    type="button"
+                    class="pmd-button"
+                    (click)="sendTeamTalk()"
+                    [attr.aria-label]="t('story.chat.teamtalk.send')">
+                    ➤
+                </button>
+                } @else {
+                <!-- Switched off in the audio settings' Chat
+                                         row; Quick Chat still works, and saying
+                                         so beats an input row that silently
+                                         isn't there. -->
+                <p class="notice off-notice">
+                    {{ t('story.chat.teamtalk.offNotice') }}
+                </p>
+                }
+                <button
+                    type="button"
+                    class="pmd-button close-btn"
+                    (click)="closePanel()"
+                    [attr.aria-label]="t('story.chat.close')">
+                    ✕
+                </button>
+            </div>
 
-                        <p class="notice">{{ t('story.chat.sessionNotice') }}</p>
-
-                        <div class="input-row">
-                            <button type="button" class="pmd-button" (click)="openQuick()">
-                                {{ t('story.chat.quick') }}
-                            </button>
-                            @if (chat.teamTalkOn()) {
-                                <input
-                                    #talkInput
-                                    class="talk-input"
-                                    type="text"
-                                    [attr.maxlength]="maxChars"
-                                    [attr.placeholder]="talkPlaceholder()"
-                                    [attr.aria-label]="talkPlaceholder()"
-                                    [attr.aria-describedby]="
-                                        inParty() ? null : noPartyReasonId
-                                    "
-                                    (focus)="chat.setInputFocused(true)"
-                                    (blur)="chat.setInputFocused(false)"
-                                    (keydown)="onInputKeydown($event)" />
-                                <button
-                                    type="button"
-                                    class="pmd-button"
-                                    (click)="sendTeamTalk()"
-                                    [attr.aria-label]="t('story.chat.teamtalk.send')">
-                                    ➤
-                                </button>
-                            } @else {
-                                <!-- Switched off in the audio settings' Chat
-                                     row; Quick Chat still works, and saying
-                                     so beats an input row that silently
-                                     isn't there. -->
-                                <p class="notice off-notice">
-                                    {{ t('story.chat.teamtalk.offNotice') }}
-                                </p>
-                            }
-                        </div>
-
-                        @if (!inParty()) {
-                            <!-- Solo, and the field above is LIVE (owner,
-                                 2026-09-15: "Team Talk can just include
-                                 talking to yourself"). The previous pass
-                                 disabled it and explained the rule; the rule
-                                 changed, so what is left to say is what solo
-                                 sending does and does not do — the line lands
-                                 over your Pokemon, and nobody else hears it
-                                 until there is a party. 'aria-describedby' on
-                                 the field points here, so AT gets the same
-                                 caveat the sighted player reads (WCAG 3.3.2). -->
-                            <p class="notice" [attr.id]="noPartyReasonId">
-                                {{ t('story.chat.soloHint') }}
-                            </p>
-                            <!-- ...and the way out of it is one button away,
-                                 naming the flow that already ships (Play
-                                 Together's 6-character party code). -->
-                            <div class="input-row">
-                                <button
-                                    type="button"
-                                    class="pmd-button start-party"
-                                    #startPartyButton
-                                    (click)="openPartyDialog()">
-                                    {{ t('story.chat.startParty') }}
-                                </button>
-                            </div>
-                        }
-                        <p class="notice hint-row">{{ hintText() }}</p>
+            <div class="chat-help">
+                <p class="notice hint-row">{{ hintText() }}</p>
+                <details>
+                    <summary>{{ t('story.chat.help') }}</summary>
+                    <p class="notice">{{ t('story.chat.sessionNotice') }}</p>
+                    @if (!inParty()) {
+                    <p class="notice" [attr.id]="noPartyReasonId">
+                        {{ t('story.chat.soloHint') }}
+                    </p>
+                    <button
+                        type="button"
+                        class="pmd-button start-party"
+                        (click)="openPartyDialog()">
+                        {{ t('story.chat.startParty') }}
+                    </button>
                     }
-                </section>
-            }
+                </details>
+            </div>
+            } @else {
+            <button
+                #pillButton
+                type="button"
+                class="pmd-button dungeon-chat-open"
+                aria-keyshortcuts="T"
+                (click)="openPanel()"
+                [attr.aria-label]="pillLabel()"
+                [attr.title]="pillTitle()">
+                {{ t('story.chat.pill') }} · {{ hintText() }}
+            </button>
+            } }
+        </section>
+        }
 
-            <!-- Arrivals while the panel is SHUT. The unread bubble is the
-                 sighted cue and the pill's name carries the count, but
-                 neither speaks on its own — the panel's role="log" only
-                 covers messages that land while it is rendered. -->
-            <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+        <!-- Combat stays quiet. One latest peer line is announced politely. -->
+        <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
         }
     `,
     styles: [
@@ -380,17 +356,12 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 right: 12px;
                 bottom: 12px;
                 z-index: 45;
-                width: 18.5em;
-                /* The caps stay in REAL viewport units (no zoom to undo), so
-                   the panel is held inside the visible screen at any
-                   magnification the way a dialog pane is. They are CAPS on an
-                   auto height, so at ordinary magnifications the panel is
-                   still exactly as tall as its content; raising the old 46vh
-                   is what keeps the tail (input row, Start Party, the reason
-                   line) reachable once the text is 2x bigger, and the panel
-                   scrolls rather than clipping if it ever runs out. */
+                left: 12px;
+                width: auto;
+                /* Real viewport caps: help and controls remain reachable at
+                   high magnification by scrolling the bar if necessary. */
                 max-width: calc(100dvw - 24px);
-                max-height: 70dvh;
+                max-height: 45dvh;
                 overflow-y: auto;
                 display: flex;
                 flex-direction: column;
@@ -416,16 +387,27 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 --lib-game-menu-cursor-offset-left: 0.5em;
             }
 
-            .panel-header {
+            .chat-help {
                 display: flex;
-                justify-content: space-between;
-                align-items: center;
-                gap: 0.35em;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 0.25em 1em;
+                font-size: 0.85em;
             }
 
-            .panel-title {
-                font-size: 1.1em;
-                color: var(--pmd-gold, #ffd76a);
+            summary {
+                cursor: pointer;
+            }
+
+            .chat-panel :focus-visible {
+                outline: max(2px, 0.06em) solid var(--pmd-gold, #ffd76a);
+                outline-offset: 2px;
+            }
+
+            .message {
+                margin: 0;
+                padding: 0.1em 0.35em;
+                overflow-wrap: anywhere;
             }
 
             /* The global .pmd-button is authored in real px (padding
@@ -445,13 +427,15 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
 
             .chat-log {
                 flex: 1 1 auto;
-                /* min(), so a short viewport at a high magnification cannot
-                   let the log's floor push the panel past its max-height. */
-                min-height: min(3em, 18vh);
+                /* A few lines across the screen, with full history on scroll. */
+                min-height: 0;
+                max-height: min(3.8em, 18dvh);
+                flex-shrink: 0;
                 overflow-y: auto;
                 display: flex;
                 flex-direction: column;
                 gap: 0.15em;
+                overscroll-behavior: contain;
             }
 
             .line {
@@ -483,7 +467,8 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
 
             .name {
                 color: #80d8ff;
-                flex-shrink: 0;
+                overflow-wrap: anywhere;
+                max-width: 35%;
             }
 
             .text {
@@ -500,9 +485,7 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
             .notice {
                 margin: 0;
                 font-size: max(12px, 0.85em);
-                /* 0.65 put the solo state's own explanation at ~3.5:1 on the
-                   panel fill. These lines now carry the reason the input is
-                   disabled, so they are body copy and have to pass 1.4.3. */
+                /* Help text is body copy: keep its contrast above 4.5:1. */
                 opacity: 0.85;
             }
 
@@ -531,13 +514,15 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
 
             .input-row {
                 display: flex;
+                flex-wrap: wrap;
                 gap: 0.35em;
                 align-items: stretch;
             }
 
             .talk-input {
-                flex: 1;
+                flex: 1 1 6em;
                 min-width: 0;
+                width: 0;
                 background: rgba(255, 255, 255, 0.1);
                 border: max(1px, 0.03em) solid rgba(255, 255, 255, 0.35);
                 border-radius: 0.2em;
@@ -578,9 +563,12 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                     top: calc(100vw / var(--pmd-game-aspect, 1.78) + 8px);
                     left: 8px;
                     right: 8px;
-                    bottom: calc(8px + env(safe-area-inset-bottom));
+                    bottom: auto;
                     width: auto;
-                    max-height: none;
+                    max-height: calc(
+                        100dvh - 100vw / var(--pmd-game-aspect, 1.78) - 16px -
+                            env(safe-area-inset-bottom)
+                    );
                 }
             }
 
@@ -599,9 +587,10 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 .chat-panel {
                     top: calc(12px + env(safe-area-inset-top));
                     bottom: auto;
+                    left: calc(12px + env(safe-area-inset-left));
                     right: calc(12px + env(safe-area-inset-right));
                     background: rgba(10, 10, 18, 0.88);
-                    max-height: 70dvh;
+                    max-height: 45dvh;
                 }
             }
 
@@ -647,30 +636,31 @@ export class ChatWidgetComponent {
     protected readonly session = inject(PartySessionService);
     protected readonly dialogService = inject(DialogService);
     protected readonly touchDevice = inject(TouchDeviceService);
-    private readonly store = inject(DungeonTurnStore);
+    protected readonly store = inject(DungeonTurnStore);
     private readonly scenes = inject(SceneService);
     private readonly trans = inject(TranslationService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly destroyRef = inject(DestroyRef);
 
-    protected readonly maxChars = 140;
+    protected readonly maxChars = BALANCE.chatMaxChars;
+    private readonly history = new ChatTranscript();
+    protected readonly transcript = signal<TranscriptLine[]>([]);
+    protected readonly panelTitle = computed(() =>
+        this.t(this.store.dungeonActive() ? 'story.chat.dungeonTitle' : 'story.chat.title'),
+    );
 
     /**
      * `aria-describedby` target for the solo state's field: the one line
      * saying a solo send is heard by nobody else. A constant rather than a
      * generated id because exactly one chat widget is mounted per document
-     * (phaser-game.component.html) — two would already be fighting over the
-     * pill's fixed corner.
+     * (phaser-game.component.html).
      */
     protected readonly noPartyReasonId = 'pmd-chat-no-party-reason';
 
-    private readonly talkInput =
-        viewChild<ElementRef<HTMLInputElement>>('talkInput');
+    private readonly talkInput = viewChild<ElementRef<HTMLInputElement>>('talkInput');
     private readonly logBox = viewChild<ElementRef<HTMLDivElement>>('logBox');
     private readonly panelBox = viewChild<ElementRef<HTMLElement>>('panelBox');
     private readonly pillButton = viewChild<ElementRef<HTMLButtonElement>>('pillButton');
-    private readonly startPartyButton =
-        viewChild<ElementRef<HTMLButtonElement>>('startPartyButton');
 
     /** Current Phaser scene key — the pill is world-scenes-only (WORLD_SCENES). */
     private readonly sceneKey = toSignal(
@@ -680,31 +670,22 @@ export class ChatWidgetComponent {
 
     /**
      * The widget is up in any world scene, party or not (doc 23 §1). Chat
-     * only SENDS inside a party, but a player with no party is exactly the
-     * player who needs to be told chat exists and how to get one.
+     * sends locally when solo and to peers when in a party.
      */
     protected readonly visible = computed(
         () => this.chat.chatEnabled && WORLD_SCENES.includes(this.sceneKey() ?? ''),
     );
 
-    /** In a party = the send paths exist (there is no global/lobby chat). */
+    /** In a party = peers can hear us (there is no global/lobby chat). */
     protected readonly inParty = computed(() => this.session.isActive());
 
-    /**
-     * The closed pill's accessible name. The unread badge is `aria-hidden`
-     * (it is a decorative bubble), so the count has to live in the NAME or
-     * it is sighted-only — the panel's `role="log"` covers messages that
-     * arrive while it is open, which is exactly the case the badge is not
-     * for (WCAG 1.3.1 / 4.1.2).
-     */
+    /** The badge is decorative, so the accessible name also carries the count. */
     protected readonly pillLabel = computed(() => {
         const unread = this.chat.unread();
         if (unread > 0) return this.t('story.chat.openUnread', { unread });
         // Solo carries the same one-liner the panel's notice does, so "is
         // there anyone to talk to?" is answerable without opening anything.
-        return this.inParty()
-            ? this.t('story.chat.open')
-            : this.t('story.chat.openNoParty');
+        return this.inParty() ? this.t('story.chat.open') : this.t('story.chat.openNoParty');
     });
 
     /**
@@ -713,9 +694,7 @@ export class ChatWidgetComponent {
      * clicked as well as after.
      */
     protected readonly pillTitle = computed(() =>
-        this.inParty()
-            ? this.hintText()
-            : `${this.t('story.chat.solo')} ${this.hintText()}`,
+        this.inParty() ? this.hintText() : `${this.t('story.chat.solo')} ${this.hintText()}`,
     );
 
     /**
@@ -740,8 +719,9 @@ export class ChatWidgetComponent {
             : this.t('story.chat.hint'),
     );
 
-    /** Spoken when a peer's line lands while the panel is closed. */
+    /** Only the latest peer line is spoken, never the combat transcript. */
     protected readonly announcement = signal('');
+    private followLatest = true;
 
     protected readonly quickOpen = signal(false);
     private readonly quickGroup = signal<string | null>(null);
@@ -809,25 +789,30 @@ export class ChatWidgetComponent {
                 }
             });
 
-        // Keep the newest line in view (chat log reads bottom-up)
         effect(() => {
-            this.chat.entries();
-            const box = this.logBox()?.nativeElement;
-            if (box) setTimeout(() => (box.scrollTop = box.scrollHeight));
+            this.transcript.set(
+                this.history.update(
+                    this.chat.entries(),
+                    this.store.dungeonActive() ? this.store.messages() : [],
+                ),
+            );
         });
 
-        // Announce an arrival the closed pill can only draw as a number.
-        // Tracks the log ONLY: reading panelOpen() reactively here would
-        // re-announce the last message every time the panel is toggled.
+        // Rendering must finish before measuring the newly appended lines.
+        afterRenderEffect(() => {
+            this.transcript();
+            this.chat.panelOpen();
+            const box = this.logBox()?.nativeElement;
+            if (box && this.followLatest) box.scrollTop = box.scrollHeight;
+        });
+
+        // Track arrivals only: opening history must not re-announce old lines.
         effect(() => {
             const entries = this.chat.entries();
             const latest = entries[entries.length - 1];
             untracked(() => {
                 if (!latest || latest.peerId === CHAT_SELF) return;
-                if (this.chat.panelOpen()) return;
-                this.announcement.set(
-                    `${latest.name}: ${latest.text || latest.glyph}`,
-                );
+                this.announcement.set(`${latest.name}: ${latest.text || latest.glyph}`);
             });
         });
 
@@ -872,73 +857,79 @@ export class ChatWidgetComponent {
         });
     }
 
-    @HostListener('document:keydown', ['$event'])
     onDocumentKeydown(event: KeyboardEvent): void {
         if (!this.visible() || this.dialogService.hasOpenDialogs()) return;
+        if (
+            event.defaultPrevented ||
+            event.isComposing ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey
+        )
+            return;
         const target = event.target as HTMLElement | null;
         const editable =
             !!target &&
             (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.isContentEditable);
-        if (event.key === 'Escape') {
-            // The Team Talk input's own Esc handler stops propagation, so
-            // reaching here means no text field owns the key
-            if (this.quickOpen()) {
-                event.preventDefault();
-                this.quickOpen.set(false);
-                this.chat.noteUiClose();
-            } else if (this.chat.panelOpen() && !editable) {
-                event.preventDefault();
-                this.closePanel();
-                this.chat.noteUiClose();
-            }
+        if (event.key === 'Escape' && this.chat.panelOpen() && !editable) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.closePanel();
             return;
         }
-        if (editable) return;
-        if (event.key === 'y' || event.key === 'Y') {
+        if (editable || event.repeat || this.store.groundMenuOpen() || this.store.moveWheelOpen())
+            return;
+        if (['t', 'y', '/'].includes(event.key.toLowerCase())) {
             event.preventDefault();
-            if (this.chat.panelOpen()) this.closePanel();
-            else this.openPanel();
-        } else if (event.key === '/') {
-            // The chat convention: slash goes straight to typing
-            event.preventDefault();
+            event.stopPropagation();
             this.openPanel();
-            this.focusTalkInput();
         }
     }
 
     protected openPanel(): void {
-        const wasOpen = this.chat.panelOpen();
+        if (this.dialogService.hasOpenDialogs()) return;
+        this.quickOpen.set(false);
         this.chat.panelOpen.set(true);
+        this.followLatest = true;
         this.chat.markRead();
-        // Reading the log is the point of opening it, so put focus on the
-        // panel (not its first button): AT reads the panel's name, then Tab
-        // walks log → input → Quick Chat (2.4.3). `/` overrides this by
-        // focusing the input itself a tick later.
-        if (!wasOpen) {
-            setTimeout(() => this.panelBox()?.nativeElement.focus());
-        }
+        this.focusTalkInput();
     }
 
-    /** `restoreFocus` is false only when nothing asked for the close (the
-     *  panel is being torn down), where there is no pill to focus. */
+    /** Return focus to the canvas so Space/Enter act on the game after closing. */
     protected closePanel(restoreFocus = true): void {
         this.quickOpen.set(false);
         this.quickGroup.set(null);
         this.chat.panelOpen.set(false);
         this.chat.setInputFocused(false);
-        if (restoreFocus) setTimeout(() => this.pillButton()?.nativeElement.focus());
+        this.chat.noteUiClose();
+        if (restoreFocus)
+            setTimeout(() => {
+                if (
+                    this.destroyRef.destroyed ||
+                    this.chat.panelOpen() ||
+                    this.dialogService.hasOpenDialogs()
+                )
+                    return;
+                const canvas = this.scenes.getCurrentScene()?.game.canvas;
+                if (canvas) {
+                    canvas.tabIndex = -1;
+                    canvas.focus({ preventScroll: true });
+                } else {
+                    this.pillButton()?.nativeElement.focus();
+                }
+            });
     }
 
-    /** No party, no send path — this is the button that gets you one. */
+    /** Invite peers through the existing Play Together flow. */
     protected openPartyDialog(): void {
         // Don't hand focus back to the pill: the CDK dialog about to open
         // traps focus, and the two would race for it.
         this.closePanel(false);
         // Lazy: PartyDialogComponent drags the spar lobby and the dojo
         // session in, and this widget is mounted for the whole session.
-        void import(
-            '../../dialog/party-dialog/party-dialog.component'
-        ).then(m => this.dialogService.open(m.PartyDialogComponent));
+        void import('../../dialog/party-dialog/party-dialog.component').then(m =>
+            this.dialogService.open(m.PartyDialogComponent),
+        );
     }
 
     protected openQuick(): void {
@@ -959,6 +950,7 @@ export class ChatWidgetComponent {
         this.chat.sendQuickChat(pick.id);
         this.quickOpen.set(false);
         this.quickGroup.set(null);
+        this.focusTalkInput();
     }
 
     protected onQuickBack(): void {
@@ -967,19 +959,46 @@ export class ChatWidgetComponent {
             this.quickIndex.set(0);
         } else {
             this.quickOpen.set(false);
+            this.focusTalkInput();
         }
+    }
+
+    protected onLogScroll(event: Event): void {
+        const box = event.target as HTMLElement;
+        this.followLatest = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+    }
+
+    protected onPanelFocusOut(event: FocusEvent): void {
+        const panel = event.currentTarget as HTMLElement;
+        if (!(event.relatedTarget instanceof Node) || !panel.contains(event.relatedTarget)) {
+            this.chat.setInputFocused(false);
+        }
+    }
+
+    protected onPanelKeydown(event: KeyboardEvent): void {
+        if (this.dialogService.hasOpenDialogs()) return;
+        // Keep Tab native and stop scene/global menu hotkeys from the whole bar,
+        // including a collapsed dungeon transcript being read with the keyboard.
+        // Keyup still reaches Phaser so a key held before opening cannot stick.
+        if (event.key === 'Escape' && !event.isComposing) {
+            event.preventDefault();
+            this.closePanel();
+        } else if (!this.quickOpen()) {
+            this.onDocumentKeydown(event);
+        }
+        event.stopPropagation();
     }
 
     protected onInputKeydown(event: KeyboardEvent): void {
         // Keys typed into the field must never leak to scene hotkeys
         event.stopPropagation();
+        if (event.isComposing) return;
         if (event.key === 'Enter') {
             event.preventDefault();
             this.sendTeamTalk();
         } else if (event.key === 'Escape') {
             event.preventDefault();
-            (event.target as HTMLInputElement).blur();
-            this.chat.noteUiClose();
+            this.closePanel();
         }
     }
 
@@ -1006,27 +1025,21 @@ export class ChatWidgetComponent {
         return `${entry.name}: ${entry.text || entry.glyph} — ${action}`;
     }
 
-    protected trackEntry(entry: ChatEntry): string {
-        return `${entry.peerId}:${entry.seq}:${entry.ts}`;
-    }
-
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
     }
 
-    /**
-     * `/` means "take me to typing" — and since W7a that works solo too. The
-     * fallback is still here for the one state with no field at all: Team
-     * Talk switched off in Settings ▸ Chat, where the next best thing is the
-     * button that gets you a party rather than dropping focus on the floor.
-     */
+    /** Wait for the conditional input, and never steal focus from a newer dialog. */
     private focusTalkInput(): void {
-        if (this.dialogService.hasOpenDialogs()) return;
-        // The input renders on the next tick when the panel just opened
         setTimeout(() => {
-            if (this.dialogService.hasOpenDialogs()) return;
-            const target =
-                this.talkInput()?.nativeElement ?? this.startPartyButton()?.nativeElement;
+            if (
+                this.destroyRef.destroyed ||
+                !this.chat.panelOpen() ||
+                this.quickOpen() ||
+                this.dialogService.hasOpenDialogs()
+            )
+                return;
+            const target = this.talkInput()?.nativeElement ?? this.panelBox()?.nativeElement;
             target?.focus();
         });
     }
