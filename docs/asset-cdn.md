@@ -13,6 +13,13 @@ docker bind mount are vestigial). Raw asset *sources* for regeneration live
 outside the repo at `~/pokemon-assets` (SpriteCollab, PMDODump, generator
 scripts).
 
+Attribution sidecars ship with the client under `/asset-attribution/` and are
+linked from `/wiki#credits`. The [inventory and publishing procedure](asset-attribution.md)
+also places a copy under the CDN's `meta/attribution/` during the operator's
+asset upload. It records pinned artist credits and explicitly unresolved
+audio/UI contributors; do not replace those records with links to upstream
+`master` or assume a source-repo code license covers the art.
+
 ## Topology
 
 ```

@@ -22,6 +22,8 @@
         "generate:market-items": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-market-items.ts",
         "validate:market-items": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-market-items.ts --check",
         "audit:sprites": "node --experimental-strip-types scripts/audit-sprite-coverage.ts",
+        "generate:asset-attribution": "node --experimental-strip-types scripts/generate-asset-attribution.ts",
+        "test:asset-attribution": "node --experimental-strip-types --test scripts/assets/*.spec.ts",
         "measure:sprite-load": "node --experimental-strip-types scripts/measure-sprite-load.ts",
         "emit:map-obstacles": "node --experimental-strip-types scripts/emit-map-obstacles.ts",
         "emit:objects-manifest": "node --experimental-strip-types scripts/emit-sheet-manifest.ts objects",
