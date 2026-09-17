@@ -95,6 +95,8 @@ export interface DojoStartPayload {
 /** Serializable move-VFX geometry (grid tiles) riding attack intents/events
  *  so observers replay the attacker's real particles — see combat-vfx.ts. */
 export interface PeerVfxHit {
+    /** Cosmetic timing of a multi-hit strike relative to the first. */
+    replayDelayMs?: number;
     particleKey?: string;
     animationType?: string;
     attacker?: GridPos;

@@ -46,6 +46,20 @@ const HOSTILE: unknown[] = [
 ];
 
 describe('parse gate — floor intents', () => {
+    it('preserves multi-hit visual timing through both wire directions', () => {
+        const vfx = [0, 240, 480].map(replayDelayMs => ({ particleKey: 'normal', replayDelayMs }));
+        const intent = { kind: 'attack', direction: 'right', moveName: 'Fury Attack', vfx };
+        expect(parseFloorIntent(JSON.parse(JSON.stringify(intent)))).toEqual(intent);
+        const event = {
+            seq: 1, floor: 1,
+            body: { kind: 'peerActed', peerId: 'peer-a', direction: 'right', moveName: 'Fury Attack', vfx },
+        };
+        expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        for (const replayDelayMs of [-1, NaN, Infinity, 30001, '240']) {
+            expect(parseFloorIntent({ ...intent, vfx: [{ replayDelayMs }] })).toBeNull();
+        }
+    });
+
     it('passes every intent kind the game actually sends, unchanged', () => {
         const intents: FloorIntent[] = [
             { kind: 'move', to: { x: 4, y: 9 }, roomIndex: 2, spd: 1, swap: true },

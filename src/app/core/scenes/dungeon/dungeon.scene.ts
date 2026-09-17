@@ -4879,7 +4879,27 @@ export class DungeonScene extends BaseScene {
         direction: string;
         moveName?: string;
         vfx?: MoveVfxHit[];
-    }): void {
+    }, finishAnimation = true): void {
+        // One intent contains all of a multi-hit cast. Replay each resolved
+        // strike (including misses) at its recorded offset, without rolls.
+        if (act.vfx?.some(hit => (hit.replayDelayMs ?? 0) > 0)) {
+            const groups = new Map<number, MoveVfxHit[]>();
+            for (const hit of act.vfx) {
+                const delay = hit.replayDelayMs ?? 0;
+                const group = groups.get(delay) ?? [];
+                group.push({ ...hit, replayDelayMs: undefined });
+                groups.set(delay, group);
+            }
+            const entries = [...groups.entries()];
+            entries.forEach(([delay, vfx], index) => {
+                const render = () => this.renderPeerAttack(
+                    { ...act, vfx }, index === entries.length - 1,
+                );
+                if (delay === 0) render();
+                else this.time.delayedCall(delay, render);
+            });
+            return;
+        }
         // Weather moves change the floor for EVERYONE — apply the flip even
         // when the caster's ghost isn't visible on this screen
         if (act.moveName) this.turnEngine?.applyWeatherMove(act.moveName);
@@ -4898,7 +4918,7 @@ export class DungeonScene extends BaseScene {
             ghost.direction = dir;
             if (anim === 'Attack') ghost.driver.playAttack(dir);
             else ghost.driver.playNamed(anim, dir);
-            this.time.delayedCall(900, () => {
+            if (finishAnimation) this.time.delayedCall(900, () => {
                 if (!ghost.walking && this.ghostSprites.has(act.peerId)) {
                     ghost.driver.setIdle(ghost.direction);
                 }
