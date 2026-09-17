@@ -180,6 +180,18 @@ function fakeScene(opts: { tileset?: boolean } = {}): FakeScene {
 const north = NORTH as unknown as TiledMapJson;
 
 describe('a district scene reads its map (doc 32 §2)', () => {
+    it.each([
+        ['north', NORTH_DESCRIPTOR, NORTH],
+        ['south', SOUTH_DESCRIPTOR, SOUTH],
+        ['square', HUB_DESCRIPTOR, SQUARE],
+    ] as const)('%s: the descriptor loads the below-player image its map declares', (name, descriptor, json) => {
+        const map = readDistrictMap(json as unknown as TiledMapJson);
+        expect(descriptor.mapJson).toBe(`maps/${name}.json`);
+        // The tile-based square has neither image; painted districts must
+        // load the exact art version declared by their committed map.
+        expect(descriptor.image).toBe(map.belowImage);
+    });
+
     it('the Guild Grounds mounts its painting, colliders, exits and stations', () => {
         const scene = fakeScene();
         const mounted = mountDistrictMap(scene as never, NORTH_DESCRIPTOR, north);
