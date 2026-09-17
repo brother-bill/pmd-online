@@ -50,6 +50,8 @@ export interface RunResume {
     turnCount?: number;
     /** Turns already spent on the saved FLOOR (doc 30 §1.3 floor clock). */
     turnsOnFloor?: number;
+    /** Hostility on the saved floor; absent on older saves, which resume calm. */
+    shopHostile?: boolean;
     /** Looted "x,y" tiles on the saved floor — no respawn on resume. */
     lootedTiles?: string[];
     /** Run-locked money found before the park. */

@@ -2032,6 +2032,7 @@ export class HubWorldScene extends DistrictScene {
             party: state.party,
             turnCount: state.turnCount,
             turnsOnFloor: state.turnsOnFloor,
+            shopHostile: state.shopHostile,
             pitParty: state.pitParty,
             lootedTiles: state.lootedTiles,
         });
@@ -2084,6 +2085,7 @@ export class HubWorldScene extends DistrictScene {
             party: state.party,
             turnCount: state.turnCount,
             turnsOnFloor: state.turnsOnFloor,
+            shopHostile: state.shopHostile,
             lootedTiles: state.lootedTiles,
         });
         if (this.session.isActive()) {

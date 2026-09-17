@@ -353,8 +353,9 @@ export const DungeonTurnStore = signalStore(
             inventory: InventoryItem[],
             turnNumber = 0,
             runMoney = 0,
+            shopHostile = false,
         ) {
-            patchState(store, { floorNumber, belly, inventory, turnNumber, runMoney });
+            patchState(store, { floorNumber, belly, inventory, turnNumber, runMoney, shopHostile });
         },
         setBagCap(cap: number) {
             patchState(store, { bagCap: cap });

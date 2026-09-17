@@ -1,4 +1,12 @@
-import { pmdHomeSchema } from './database.schema';
+import { pmdHomeSchema, pmdRunStateSchema } from './database.schema';
+
+describe('pmdRunStateSchema', () => {
+    it('versions shop hostility without requiring it on legacy saves', () => {
+        expect(pmdRunStateSchema.version).toBe(7);
+        expect(pmdRunStateSchema.properties.shopHostile).toEqual({ type: 'boolean' });
+        expect(pmdRunStateSchema.required).not.toContain('shopHostile');
+    });
+});
 
 describe('pmdHomeSchema (doc 22 §4)', () => {
     it('is version 2 with id as the only required field', () => {

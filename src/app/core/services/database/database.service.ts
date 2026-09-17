@@ -246,6 +246,8 @@ export interface PmdRunState {
      * floor clock; that is a gift, not a bug.
      */
     turnsOnFloor?: number;
+    /** Hostility on the saved floor; absent on older saves, which resume calm. */
+    shopHostile?: boolean;
     status: PmdRunStatus;
     rescueJobId?: number | null;
     /** SOS thank-you item (v4): deducted at post, refunded on expiry/cancel. */
@@ -534,7 +536,8 @@ export class DatabaseService {
                     // v3 added optional lootedTiles (no floor-loot respawn);
                     // v4 added optional rescueRewardItem (SOS thank-you);
                     // v5 added optional raidWeekKey (weekly raid staleness);
-                    // v6 added optional turnsOnFloor (floor turn limit, G6)
+                    // v6 added optional turnsOnFloor (floor turn limit, G6);
+                    // v7 added optional shopHostile (keep retaliation on resume)
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
@@ -542,6 +545,7 @@ export class DatabaseService {
                         4: (d: unknown) => d,
                         5: (d: unknown) => d,
                         6: (d: unknown) => d,
+                        7: (d: unknown) => d,
                     },
                 },
             });
