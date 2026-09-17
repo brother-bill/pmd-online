@@ -1,0 +1,105 @@
+import type { Direction8 } from './pmd-animation-driver';
+import { DIR_ORDER } from '../grid-util';
+
+export interface SnapPoint { x: number; y: number }
+export type AccessoryAnchor = 'head' | 'body' | 'leftHand' | 'rightHand';
+export type OffsetFrame = Partial<Record<'black' | 'green' | 'red' | 'blue', readonly SnapPoint[]>>;
+export type OffsetData = readonly { direction: number; frames: readonly OffsetFrame[] }[];
+
+const ANCHOR_COLOR = { head: 'black', body: 'green', leftHand: 'red', rightHand: 'blue' } as const;
+
+export interface AccessoryPlacement {
+    /** Untrimmed body-frame pixels, added to the anchor before body transforms. */
+    offset: SnapPoint;
+    /** Authored degrees, clockwise. The dots themselves encode no angle. */
+    rotation: number;
+    layer: 'front' | 'behind';
+    hidden: boolean;
+}
+
+export interface AccessoryFrameRule {
+    animation: string;
+    direction?: Direction8;
+    /** Zero-based atlas frame numbers. Omit for the whole animation. */
+    frames?: readonly number[];
+    placement: Partial<AccessoryPlacement>;
+}
+
+export interface AccessoryDefinition {
+    id: string;
+    slot: 'hat' | 'neck';
+    anchor: AccessoryAnchor;
+    placement: AccessoryPlacement;
+    directions?: Partial<Record<Direction8, Partial<AccessoryPlacement>>>;
+    /** Applied in order after the direction override. */
+    frameRules?: readonly AccessoryFrameRule[];
+    /** Attachment point in the accessory's pixel art. */
+    pivot: SnapPoint;
+    /** Small original pixel art, baked once into a shared Phaser texture. */
+    pixels: readonly string[];
+}
+
+export interface AccessoryFrame {
+    animation: string;
+    direction: Direction8;
+    directionIndex: number;
+    index: number;
+}
+
+/** Read the DISPLAYED atlas frame, including animation/direction fallbacks. */
+export function accessoryFrame(name: string | number): AccessoryFrame | null {
+    const match = /^(.*)-Anim_(\d{3})_(\d{3})\.png$/.exec(String(name));
+    if (!match) return null;
+    const directionIndex = Number(match[2]);
+    if (directionIndex > 7) return null;
+    // PMD starts at down and runs the reverse of grid-util's up-first order.
+    const direction = DIR_ORDER[(12 - directionIndex) % 8];
+    return { animation: match[1], direction, directionIndex, index: Number(match[3]) };
+}
+
+/** Multiple coloured pixels are one marker cluster; use its centroid. */
+function anchorPoint(frame: OffsetFrame | undefined, anchor: AccessoryAnchor): SnapPoint | null {
+    const points = frame?.[ANCHOR_COLOR[anchor]];
+    if (!points?.length) return null;
+    let x = 0;
+    let y = 0;
+    for (const point of points) {
+        if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+        x += point.x;
+        y += point.y;
+    }
+    return { x: x / points.length, y: y / points.length };
+}
+
+export interface AccessoryPose extends SnapPoint {
+    rotation: number;
+    layer: 'front' | 'behind';
+}
+
+export function resolveAccessoryPose(
+    definition: AccessoryDefinition,
+    frame: AccessoryFrame,
+    offsets: OffsetData | undefined,
+): AccessoryPose | null {
+    const placement = { ...definition.placement, ...definition.directions?.[frame.direction] };
+    for (const rule of definition.frameRules ?? []) {
+        if (rule.animation === frame.animation &&
+            (!rule.direction || rule.direction === frame.direction) &&
+            (!rule.frames || rule.frames.includes(frame.index))) {
+            Object.assign(placement, rule.placement);
+        }
+    }
+    if (placement.hidden) return null;
+    // Select by explicit row id, not array position: sparse direction sheets are legal.
+    const point = anchorPoint(
+        offsets?.find(row => row.direction === frame.directionIndex)?.frames[frame.index],
+        definition.anchor,
+    );
+    if (!point) return null; // Never leave yesterday's hat floating at an old anchor.
+    return {
+        x: point.x + placement.offset.x,
+        y: point.y + placement.offset.y,
+        rotation: placement.rotation * Math.PI / 180,
+        layer: placement.layer,
+    };
+}
