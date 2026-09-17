@@ -1,3 +1,4 @@
+import { WardrobeDialogComponent } from '../wardrobe-dialog/wardrobe-dialog.component';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -288,6 +289,9 @@ const PAD = {
                 @if (d.held) {
                 <p class="detail-line"><span class="detail-label">Held</span>{{ d.held }}</p>
                 }
+                <button type="button" class="pmd-button action" (click)="openWardrobe()">
+                    {{ t('story.wardrobe.title') }}
+                </button>
                 <ul class="detail-moves">
                     @for (mv of d.moves; track mv.name) {
                     <li>
@@ -1736,6 +1740,14 @@ export class TeamManagementDialogComponent {
     protected openDetails(member: PmdRosterEntry): void {
         this.panelDetails.set(this.buildDetails(member));
         this.openPanel('details', member);
+    }
+
+    protected openWardrobe(): void {
+        const member = this.panelMember();
+        if (!member) return;
+        this.dialogs.open(WardrobeDialogComponent, {
+            data: { rosterId: member.id, species: member.species },
+        });
     }
 
     protected openGive(member: PmdRosterEntry): void {

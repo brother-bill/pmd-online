@@ -109,6 +109,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The PMD type chart', paragraphs: [
                 'A super-effective pairing is ×1.4; a resistance is ×0.7; most mainline immunities are declared ×0.5. Neutral pairings are ×1. For two defending types, convert each pairing first and multiply: two weaknesses give ×1.96, two resistances ×0.49, and a weakness plus resistance ×0.98.',
                 'Erratic Player IQ sharpens these factors to ×1.7, ×0.5, and ×0.25 respectively. The declared zero pairings remain zero.',
+                'For example, Pikachu’s Thunder Shock against Sandshrew is declared ×0, while Sandshrew’s Earthquake against Pidgey is declared ×0.5. The current calculator returns a 1–1 damage range for both, before later combat modifiers.',
             ], table: TYPE_CHART,
             note: '*The chart declares Normal → Ghost, Ghost → Normal, Electric → Ground, and Fighting → Ghost as zero. However, the current damage routine floors its rolls at 1. Also, a mainline immunity makes the base calculator return zero, so even a declared ×0.5 pairing cannot recover a normal half-damage roll and usually reaches that minimum instead. Do not read either column as a guarantee of zero damage or half damage in combat. Ability absorption and move protection have separate blocking paths.' },
             { title: 'Same-type moves and the regular attack', paragraphs: [
@@ -322,7 +323,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'credits', title: 'Credits & asset sources',
         summary: 'PMD Online is an unofficial fan project built on the work of many artists, researchers, and open-source contributors.',
-        sources: ['docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/iq skill.txt', 'package.json', 'src/styles.scss', 'public/fonts/PKMN-Mystery-Dungeon.ttf'],
+        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/iq skill.txt', 'package.json', 'src/styles.scss', 'public/fonts/PKMN-Mystery-Dungeon.ttf'],
         topics: [
             { title: 'Pokémon and the original games', paragraphs: [
                 'Pokémon and the original Pokémon Mystery Dungeon characters, designs, art and audio belong to their respective creators and rights holders, including Nintendo, Creatures, GAME FREAK, The Pokémon Company, and Chunsoft / Spike Chunsoft. This fan game is not an official Pokémon release or an endorsement by those companies.',
@@ -335,13 +336,34 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 { label: 'SpriteCollab asset viewer and artist credits', href: 'https://sprites.pmdcollab.org/' },
                 { label: 'SpriteCollab contributor names', href: 'https://github.com/PMDCollab/SpriteCollab/blob/master/credit_names.txt' },
                 { label: 'SpriteCollab attribution and license', href: 'https://github.com/PMDCollab/SpriteCollab/blob/master/LICENSE.md' },
-            ], note: 'The client does not ship a complete artist-to-file manifest for the exact CDN snapshot. Upstream records may be newer than the art served here; a complete snapshot-specific attribution inventory remains to be assembled.' },
+                { label: 'Download the captured sprite and portrait artist inventory (JSON)', href: '/asset-attribution/spritecollab.json' },
+            ], note: 'The inventory records artists for each CDN-listed variant from two pinned SpriteCollab snapshots. The pipeline notes and CDN provenance stamp disagree about the shipped source commit, so both candidate credit records are retained. These are not yet verified matches to the served image bytes; today’s upstream credits may differ again.' },
             { title: 'World art and effects: PMDO', paragraphs: [
                 'The asset pipeline takes dungeon tiles, particles, item images, backgrounds, icons, objects and beam effects from PMDODump’s RawAsset collection. PMD: Origins and its content-generation tools are developed by Audino (audinowho) and contributors.',
                 'PMDO’s collection is an upstream source, not a claim that Audino personally drew every asset. It includes material with its own provenance; original PMD art and fan additions must retain their respective credits.',
                 'PMD Online converts these sources into Phaser atlases and serves them through assets.tahatime.com on Cloudflare R2. Hosting and conversion do not transfer authorship.',
             ], links: [{ label: 'Audino and contributors — PMD: Origins / PMDODump', href: 'https://github.com/audinowho/PMDODump' }],
-            note: 'The repository’s pipeline notes label feature/UI art as hand-made and audio as manually managed, but do not provide a complete per-file artist, composer, ripper, or editor inventory. Those individual credits are unverified here.' },
+            note: 'The source collection does not establish every world-art contributor. The manual inventory records individual attribution gaps for UI images, title art and converted district paintings; “manually managed” does not establish who drew them.' },
+            { title: 'Audio and manually managed assets', paragraphs: [
+                'The downloadable soundtrack inventory preserves artist, composer and encoder credits embedded in the shipped MP3 files, where present. These tags may describe the whole album; they do not prove who composed a particular track. Missing roles remain listed separately.',
+                'The manual inventory records menu and quiz music, UI art, district paintings and sound effects by CDN path. Original artists, sound designers, rippers and editors still need source records where no individual credit is established. An empty contributor list means unknown, not uncredited public-domain work.',
+            ], table: {
+                caption: 'Credits embedded in the served audio files (album-level metadata)',
+                headings: ['Recording group', 'Credited names', 'Role recorded in the file'],
+                rows: [
+                    ['Blue Rescue Team', 'Arata Iiyoshi; Atsuhiro Ishizuna', 'Composer / artist'],
+                    ['Explorers of Sky', 'Arata Iiyoshi; Hideki Sakamoto; Keisuke Ito; Ken-ichi Saito; Yoshihiro Maeda', 'Composer / artist'],
+                    ['Rescue Team DX', 'Keisuke Ito; Arata Iiyoshi; Atsuhiro Ishizuna', 'Composer / artist'],
+                    ['Explorers of Sky MP3s', 'Rat +_+', 'Encoder'],
+                    ['Menu theme', '@ShinxHijinx', 'Artist'],
+                    ['Quiz theme', 'Arata Iiyoshi; Rat +_+', 'Artist; encoder (Vorbis comments)'],
+                ],
+            }, links: [
+                { label: 'Download soundtrack credits and missing roles (JSON)', href: '/asset-attribution/audio.json' },
+                { label: 'Download UI, feature art and sound-effect attribution gaps (JSON)', href: '/asset-attribution/manual.json' },
+                { label: 'Captured CDN source versions (JSON)', href: '/asset-attribution/versions.lock.json' },
+                { label: 'Captured manifest fingerprints (JSON)', href: '/asset-attribution/evidence.json' },
+            ], note: 'This is an inventory of public manifests and runtime references, not a complete bucket listing. It captures tags from 297 soundtrack files; 24 fanfare entries in the sound manifest returned 404. Battle sound effects are dynamically named and remain a prefix-level inventory gap. The asset owner’s upload and acquisition records are needed to resolve the remaining credits.' },
             { title: 'The game font', paragraphs: [
                 'The bundled Pokémon-MD font credits David Fens (2013) in its own font metadata, which also identifies FontStruct and a FontStruct Non-Commercial License. The wiki uses your system font for longer reading.',
             ], links: [{ label: 'David Fens — original FontStruct entry recorded in the font', href: 'https://fontstruct.com/fontstructions/show/877600' }] },

@@ -13,6 +13,20 @@
         "status_raid_claimed": "Incursión reclamada"
     },
     "story": {
+        "wardrobe": {
+            "title": "Vestuario",
+            "hint": "Elige un sombrero y un collar para este Pokémon. Guarda para llevarlos.",
+            "hat": "Sombrero",
+            "neck": "Collar",
+            "none_hat": "Sin sombrero",
+            "none_neck": "Sin collar",
+            "save": "Guardar apariencia",
+            "cancel": "Cancelar",
+            "error": "No se pudo cargar o guardar la apariencia. Inténtalo de nuevo.",
+            "straw-hat": "Sombrero de paja",
+            "ribbon-hat": "Sombrero de cinta azul",
+            "gold-pendant": "Colgante dorado"
+        },
         "casino": {
             "daily": "Lanzamiento diario gratis",
             "station": "Casino de Meowth",
@@ -2498,14 +2512,15 @@
                 "label": "Rueda de gestos",
                 "empty": "Ranura vacía {{n}}",
                 "hintKeys": "Flechas para elegir · Intro para enviar · E para ordenar · Esc para cancelar",
-                "hintPad": "Cruceta / palanca para elegir · Ⓐ para enviar · Ⓑ para cancelar",
+                "hintPad": "Cruceta / palanca para elegir · Ⓐ para enviar · Ⓧ para ordenar · Ⓑ para cancelar",
                 "hintTouch": "Toca un gesto · toca fuera para cancelar",
                 "pickerLabel": "Elige un gesto para esta ranura",
                 "pickerFor": "Ranura {{n}}",
                 "clear": "(dejar vacía)",
                 "arrange": "Ordenar",
                 "arrangePick": "Elige una ranura",
-                "hintPicker": "Flechas para elegir · Intro para asignar · Esc para volver"
+                "hintPicker": "Flechas para elegir · Intro para asignar · Esc para volver",
+                "hintPickerPad": "Cruceta para elegir · Ⓐ para asignar · Ⓑ para volver"
             },
             "kind": {
                 "anim": "Tu Pokémon lo representa.",

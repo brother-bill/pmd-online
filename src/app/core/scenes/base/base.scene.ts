@@ -126,7 +126,7 @@ export class BaseScene extends Scene {
      * onInit/onCreate (Phaser transition data) — e.g. `{ from: 'plot' }`
      * so the hub can pick the matching spawn point.
      */
-    protected async transitionTo<T extends Phaser.Scene>(
+    async transitionTo<T extends Phaser.Scene>(
         key: Scenes,
         SceneClass: new (...args: any[]) => T,
         data?: object,

@@ -23,7 +23,11 @@ describe('player wiki reference integrity', () => {
                     }
                 }
                 for (const link of topic.links ?? []) {
-                    expect(new URL(link.href).protocol).toBe('https:');
+                    if (link.href.startsWith('/asset-attribution/')) {
+                        expect(existsSync(join(nodeProcess?.cwd() ?? '', 'public', link.href)), link.href).toBe(true);
+                    } else {
+                        expect(new URL(link.href).protocol).toBe('https:');
+                    }
                 }
             }
         }

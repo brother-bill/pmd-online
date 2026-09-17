@@ -21,13 +21,21 @@ to the CDN, and keep the game's registries in sync.
 | `icon/` | PMDODump `RawAsset/Icon/` | RawAsset updated | `sheet.py --category icon` (2026-09-14): PNGs copied byte-identical + one Phaser atlas JSON per strip (`W % H == 0` square frames) + `icon/manifest.json`. Shapes in design doc 30 §3.1 |
 | `objects/` | PMDODump `RawAsset/Object/` | RawAsset updated | `sheet.py --category object` (2026-09-14): PNGs byte-identical + atlas JSON using the particle suffix rules (`None`/`Flip`/`<int>`) + `objects/manifest.json`; 22 of 89 are animated strips (flowers, portals, updraft, sea cradle). Doc 30 §3.2 |
 | `beam/` | PMDODump `RawAsset/Beam/<Name>/` | RawAsset updated | `sheet.py --category beam` (2026-09-14): `beam/<Name>/{Head,Body,Tail}.png+.json`, each layer split by `BeamData.xml` `<TotalFrames>` along the width (Body is a 1px-tall stretch segment except `Lightning`), + `beam/manifest.json`. Doc 30 §3.3 |
-| `sound/` | `local-assets/sound/` (this repo) | — | managed by hand + `sound/manifest.json` |
-| `feature/`, `ui/` | hand-made art | — | managed by hand |
+| `sound/` | manually acquired audio (the old local-assets folder is retired) | — | managed by hand + `sound/manifest.json`; embedded credits and missing roles in the attribution inventory |
+| `feature/`, `ui/` | manually managed images and audio, including converted PMDO district maps | — | managed by hand; management/conversion does not establish original authorship |
 
 All of this is wrapped by `pipeline/bin/ingest.sh [categories…]` — it runs the
 right generator per category into `pipeline/staging/` (exact CDN layout) and
 stamps `staging/meta/versions.lock.json` with the source commits, so you never
 lose track of which repo versions the CDN assets came from.
+
+Keep [attribution sidecars](asset-attribution.md) with each upload: capture the
+exact source credit records, review the manual audio/UI entries, and copy the
+reviewed `public/asset-attribution/` directory to `staging/meta/attribution/`
+before the `meta` upload below. The current CDN stamp and this runbook name
+different SpriteCollab commits; the inventory preserves both candidates until
+the upload records and served art have been reconciled. A provenance timestamp
+alone does not settle that conflict.
 
 ## The runbook
 

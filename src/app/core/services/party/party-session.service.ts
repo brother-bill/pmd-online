@@ -1,3 +1,4 @@
+import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import type { Mission } from '@singularity/pmd-contracts';
 import { joinRoom, selfId } from 'trystero';
@@ -33,11 +34,15 @@ import { generateShareCode } from './share-code';
 import type {
     DojoStartPayload,
     FloorEvent,
+    FloorHistoryRequest,
+    FloorHistoryPage,
     IntentEnvelope,
     RunStartPayload,
 } from '../../../shared/lib/multiplayer/protocol';
 import {
     parseFloorEvent,
+    parseFloorHistoryRequest,
+    parseFloorHistoryPage,
     parseHubEmote,
     parseFloorSnapshot,
     parseIntentEnvelope,
@@ -72,6 +77,8 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
 export type { PresenceLocation };
 
 export interface PeerPresence {
+    /** Validated catalogue ids, comma-joined; absent on older peers = bare. */
+    accessories?: string;
     peerId: string;
     name: string;
     species: string;
@@ -163,6 +170,7 @@ interface PresencePayload {
     name: string;
     species: string;
     badge: string;
+    accessories: string;
     location: PresenceLocation;
     /** Whose plot this peer is on ('' = none) — see PeerPresence.homeOwner. */
     homeOwner: string;
@@ -271,6 +279,7 @@ export class PartySessionService {
     private sendRunStartAction?: (payload: RunStartPayload) => void;
     private heartbeat?: ReturnType<typeof setInterval>;
     private localStatus: PresencePayload = {
+        accessories: '',
         name: 'Rescue Team',
         species: 'Unknown',
         badge: '⚪',
@@ -323,6 +332,8 @@ export class PartySessionService {
     /** Everyone applies ordered floor events through the pure reducer.
      *  `fromPeerId` lets the consumer check the sender is the host (F3). */
     onFloorEvent?: (event: FloorEvent, fromPeerId: string) => void;
+    onFloorHistoryRequest?: (request: FloorHistoryRequest, fromPeerId: string) => void;
+    onFloorHistoryPage?: (page: FloorHistoryPage, fromPeerId: string) => void;
     /** Host answers snapshot requests (seq-gap / desync resync, doc 10 §4). */
     onSnapshotRequest?: (fromPeerId: string) => void;
     /** Requester applies the host's authoritative snapshot — after checking
@@ -377,6 +388,8 @@ export class PartySessionService {
 
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
+    private sendFloorHistoryRequestAction?: (payload: FloorHistoryRequest, to: string) => void;
+    private sendFloorHistoryPageAction?: (payload: FloorHistoryPage, to: string) => void;
     private sendStairsVoteAction?: (payload: StairsVotePayload) => void;
     private sendStairsReadyAction?: (payload: StairsVotePayload) => void;
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
@@ -413,8 +426,13 @@ export class PartySessionService {
         this.sendRunStartAction = payload => void runStart.send(payload as never);
 
         presence.onMessage = (payload, context) => {
+            if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
             const next = new Map(this._peers());
-            next.set(context.peerId, { ...payload, peerId: context.peerId, lastSeen: Date.now() });
+            next.set(context.peerId, {
+                ...payload,
+                accessories: parseAccessoryIds(payload.accessories).join(','),
+                peerId: context.peerId, lastSeen: Date.now(),
+            });
             this._peers.set(next);
         };
 
@@ -522,6 +540,21 @@ export class PartySessionService {
             this.onChat?.(payload, context.peerId);
         };
 
+        const historyRequests = this.room.makeAction('floorHistReq');
+        const historyPages = this.room.makeAction('floorHist');
+        this.sendFloorHistoryRequestAction = (payload, to) =>
+            void historyRequests.send(payload as never, { target: to } as never);
+        this.sendFloorHistoryPageAction = (payload, to) =>
+            void historyPages.send(payload as never, { target: to } as never);
+        historyRequests.onMessage = (payload, context) => {
+            const request = parseFloorHistoryRequest(payload);
+            if (request) this.onFloorHistoryRequest?.(request, context.peerId);
+        };
+        historyPages.onMessage = (payload, context) => {
+            const page = parseFloorHistoryPage(payload);
+            if (page) this.onFloorHistoryPage?.(page, context.peerId);
+        };
+
         const snapshotRequests = this.room.makeAction('snapReq');
         const snapshots = this.room.makeAction('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
@@ -567,6 +600,8 @@ export class PartySessionService {
         this.sendEventAction = undefined;
         this.sendStairsVoteAction = undefined;
         this.sendStairsReadyAction = undefined;
+        this.sendFloorHistoryRequestAction = undefined;
+        this.sendFloorHistoryPageAction = undefined;
         this.sendSnapshotRequestAction = undefined;
         this.sendSnapshotAction = undefined;
         this.sendEmoteAction = undefined;
@@ -606,6 +641,7 @@ export class PartySessionService {
         patch: Partial<
             Pick<
                 PresencePayload,
+                | 'accessories'
                 | 'location'
                 | 'homeOwner'
                 | 'homeRoom'
@@ -636,6 +672,7 @@ export class PartySessionService {
         for (const [key, value] of Object.entries(patch)) {
             if (value !== undefined) next[key] = value;
         }
+        next.accessories = parseAccessoryIds(next.accessories).join(',');
         this.localStatus = next;
         this.broadcastPresence();
     }
@@ -689,6 +726,14 @@ export class PartySessionService {
         for (const event of events) {
             this.sendEventAction?.(event);
         }
+    }
+
+    requestFloorHistory(request: FloorHistoryRequest, hostId: string): void {
+        this.sendFloorHistoryRequestAction?.(request, hostId);
+    }
+
+    sendFloorHistoryPage(page: FloorHistoryPage, toPeerId: string): void {
+        this.sendFloorHistoryPageAction?.(page, toPeerId);
     }
 
     /** Ask the current floor host for an authoritative snapshot (doc 10 §4). */

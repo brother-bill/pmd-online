@@ -16,6 +16,7 @@ import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table
 import { initialTableState } from './seq-table';
 import { DOJO_DEFAULT_RULESET } from './dojo-ruleset';
 import { startSparringMatch } from './floor-state';
+import type { MoveVfxHit } from '../dungeon/turn-system/combat-vfx';
 
 /**
  * F1 — the parse gate (doc 19 §1, MP-1).
@@ -44,6 +45,77 @@ const HOSTILE: unknown[] = [
     true,
     NaN,
 ];
+
+describe('parse gate — move VFX', () => {
+    // Both co-op attacks and peer hits carry the same geometry in each direction.
+    function messages(vfx: unknown[]) {
+        return [
+            {
+                parse: parseFloorIntent,
+                payload: { kind: 'attack', direction: 'right', moveName: 'Thunder', vfx },
+            },
+            {
+                parse: parseFloorIntent,
+                payload: { kind: 'attackHitPeer', targetPeerId: 'peer-b', damage: 12, vfx },
+            },
+            {
+                parse: parseFloorEvent,
+                payload: { seq: 1, floor: 1, body: {
+                    kind: 'peerActed', peerId: 'peer-a', direction: 'right', moveName: 'Thunder', vfx,
+                } },
+            },
+            {
+                parse: parseFloorEvent,
+                payload: { seq: 1, floor: 1, body: {
+                    kind: 'peerAttackApplied', byPeerId: 'peer-a', targetPeerId: 'peer-b', damage: 12, vfx,
+                } },
+            },
+        ];
+    }
+
+    it('preserves beam geometry and per-client fallbacks through JSON', () => {
+        const hits: MoveVfxHit[] = [
+            {
+                replayDelayMs: 240,
+                particleKey: 'Thunder',
+                fallbackKey: 'electric',
+                animationType: 'projectile',
+                beamKey: 'Lightning',
+                beamFallbackKey: 'Lightning_RSE',
+                beamShape: 'column',
+                attacker: { x: 1, y: 1 },
+                target: { x: 3, y: 1 },
+            },
+            { beamKey: 'Beam', beamShape: 'line', attacker: { x: 1, y: 1 } },
+            { particleKey: 'Ember', fallbackKey: 'fire' },
+            { particleKey: 'Thunder', beamFallbackKey: 'Lightning_RSE' },
+            // Older clients omit every beam/fallback field.
+            { particleKey: 'normal', attacker: { x: 1, y: 1 }, target: { x: 2, y: 1 } },
+        ];
+        for (const { parse, payload } of messages(hits)) {
+            expect(parse(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
+        }
+    });
+
+    it.each(['fallbackKey', 'beamKey', 'beamFallbackKey'])(
+        'refuses a malformed %s instead of silently dropping it',
+        field => {
+            for (const value of [null, '', 'x'.repeat(65), 1, true, [], {}]) {
+                for (const { parse, payload } of messages([{ [field]: value }])) {
+                    expect(parse(payload)).toBeNull();
+                }
+            }
+        },
+    );
+
+    it('refuses any beam shape other than line or column', () => {
+        for (const beamShape of [null, '', 'cone', 'LINE', 1, true, [], {}]) {
+            for (const { parse, payload } of messages([{ beamShape }])) {
+                expect(parse(payload)).toBeNull();
+            }
+        }
+    });
+});
 
 describe('parse gate — floor intents', () => {
     it('preserves multi-hit visual timing through both wire directions', () => {
