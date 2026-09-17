@@ -9,6 +9,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { Scenes } from '../../../enums/scenes';
 import { ChatWidgetComponent } from './chat-widget.component';
 
@@ -91,7 +92,9 @@ async function setup(scene: string = Scenes.HubWorld) {
     const session = new FakeSession();
     const save = new FakeSave();
     const scene$ = new BehaviorSubject<unknown>({ scene: { key: scene } });
+    const canvas = document.createElement('canvas');
     const opened: unknown[] = [];
+    const modalOpen = signal(false);
 
     TestBed.configureTestingModule({
         imports: [ChatWidgetComponent],
@@ -100,11 +103,17 @@ async function setup(scene: string = Scenes.HubWorld) {
             { provide: SaveService, useValue: save },
             { provide: TranslationService, useValue: fakeTranslate },
             { provide: LibGamepadService, useValue: new FakePad() },
-            { provide: SceneService, useValue: { getSceneChanges: () => scene$ } },
+            {
+                provide: SceneService,
+                useValue: {
+                    getSceneChanges: () => scene$,
+                    getCurrentScene: () => ({ game: { canvas } }),
+                },
+            },
             {
                 provide: DialogService,
                 useValue: {
-                    hasOpenDialogs: () => false,
+                    hasOpenDialogs: modalOpen,
                     open: (component: unknown) => {
                         opened.push(component);
                         return { closed: new Subject() };
@@ -122,9 +131,14 @@ async function setup(scene: string = Scenes.HubWorld) {
     const fixture = TestBed.createComponent(ChatWidgetComponent);
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
+    root.append(canvas);
 
     return {
         fixture,
+        root,
+        canvas,
+        modalOpen,
+        store: TestBed.inject(DungeonTurnStore),
         chat,
         session,
         save,
@@ -246,9 +260,7 @@ describe('ChatWidgetComponent — solo talks to itself', () => {
         expect(input?.disabled, 'solo Team Talk is a real field now').toBe(false);
         expect(input?.getAttribute('aria-disabled')).toBeNull();
         // The label names who hears it BEFORE anything is typed...
-        expect(input?.getAttribute('placeholder')).toBe(
-            'story.chat.teamtalk.placeholderSolo',
-        );
+        expect(input?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholderSolo');
         // ...and the caveat resolves to a real element, not a dangling id.
         expect(ui.inputReason()?.textContent).toContain('story.chat.soloHint');
     });
@@ -317,31 +329,27 @@ describe('ChatWidgetComponent — solo talks to itself', () => {
 });
 
 describe('ChatWidgetComponent — keyboard round trip (WCAG 2.1.1 / 2.4.3)', () => {
-    it('Y opens, Esc closes, and focus lands back on the pill', async () => {
+    it('Y opens, Esc closes, and focus returns to the game canvas', async () => {
         const ui = await setup();
         ui.press('y');
         expect(ui.panel()).not.toBeNull();
 
-        // Focus moves INTO the panel so a screen reader reads it
+        // Opening is immediately ready to type.
         await new Promise(resolve => setTimeout(resolve));
         ui.detect();
-        expect(document.activeElement).toBe(ui.panel());
+        expect(document.activeElement).toBe(ui.input());
 
         ui.press('Escape');
         expect(ui.panel()).toBeNull();
         await new Promise(resolve => setTimeout(resolve));
         ui.detect();
-        expect(document.activeElement).toBe(ui.pill());
+        expect(document.activeElement).toBe(ui.canvas);
     });
 
     it('the gamepad SELECT/RB/B actions are registered', async () => {
         await setup();
         const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
-        expect([...pad.registered.keys()]).toEqual([
-            'chatToggle',
-            'chatQuickWheel',
-            'chatClose',
-        ]);
+        expect([...pad.registered.keys()]).toEqual(['chatToggle', 'chatQuickWheel', 'chatClose']);
     });
 });
 
@@ -352,17 +360,226 @@ describe('ChatWidgetComponent — an arrival you can hear', () => {
         ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
         ui.detect();
 
-        ui.session.onChat?.(
-            { k: 't', p: '', t: 'on my way', ts: 1000, seq: 0 },
-            'peer-a',
-        );
+        ui.session.onChat?.({ k: 't', p: '', t: 'on my way', ts: 1000, seq: 0 }, 'peer-a');
         ui.detect();
 
-        const status = (ui.fixture.nativeElement as HTMLElement).querySelector(
-            '[role="status"]',
-        );
+        const status = (ui.fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
         expect(status?.textContent).toContain('Team Ember');
         expect(status?.textContent).toContain('on my way');
         expect(ui.chat.unread()).toBe(1);
+    });
+});
+
+describe('ChatWidgetComponent — typing and shared dungeon log', () => {
+    it('click and T focus the labelled input and capture input before rendering', async () => {
+        const ui = await setup();
+        ui.pill()!.click();
+        expect(ui.chat.inputCaptured()).toBe(true);
+        ui.detect();
+        await ui.fixture.whenStable();
+        await new Promise(resolve => setTimeout(resolve));
+        expect(document.activeElement).toBe(ui.input());
+        expect(ui.input()!.getAttribute('aria-label')).toBeTruthy();
+
+        ui.press('Escape');
+        expect(ui.chat.panelOpen()).toBe(false);
+        await new Promise(resolve => setTimeout(resolve));
+        ui.press('T');
+        await new Promise(resolve => setTimeout(resolve));
+        expect(document.activeElement).toBe(ui.input());
+    });
+
+    it('does not open from another text field, editable region, modal, or modified shortcut', async () => {
+        const ui = await setup();
+        for (const tag of ['input', 'textarea', 'select', 'div']) {
+            const field = document.createElement(tag);
+            if (tag === 'div') Object.defineProperty(field, 'isContentEditable', { value: true });
+            document.body.append(field);
+            field.dispatchEvent(new KeyboardEvent('keydown', { key: 't', bubbles: true }));
+            expect(ui.chat.panelOpen(), tag).toBe(false);
+            field.remove();
+        }
+        ui.modalOpen.set(true);
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(false);
+        ui.modalOpen.set(false);
+        for (const modifier of ['ctrlKey', 'metaKey', 'altKey', 'isComposing', 'repeat']) {
+            document.body.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 't',
+                    bubbles: true,
+                    [modifier]: true,
+                }),
+            );
+            expect(ui.chat.panelOpen(), modifier).toBe(false);
+        }
+        ui.store.setGroundMenuOpen(true);
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('never steals focus if a dialog opens before the input renders', async () => {
+        const ui = await setup();
+        ui.press('t');
+        ui.modalOpen.set(true);
+        const dialogField = document.createElement('input');
+        document.body.append(dialogField);
+        dialogField.focus();
+        await new Promise(resolve => setTimeout(resolve));
+        expect(document.activeElement).toBe(dialogField);
+        dialogField.remove();
+    });
+
+    it('keeps typing and panel navigation away from document/game handlers, but releases keyup', async () => {
+        const ui = await setup();
+        ui.press('t');
+        await new Promise(resolve => setTimeout(resolve));
+        const gameKey = vi.fn();
+        const gameKeyUp = vi.fn();
+        window.addEventListener('keydown', gameKey);
+        window.addEventListener('keyup', gameKeyUp);
+        try {
+            for (const key of ['w', 'a', 's', 'd', ' ', 'ArrowUp', 'p', 't', 'Enter'])
+                ui.press(key);
+            expect(gameKey).not.toHaveBeenCalled();
+            ui.input()!.dispatchEvent(new KeyboardEvent('keyup', { key: 'w', bubbles: true }));
+            expect(gameKeyUp).toHaveBeenCalledTimes(1);
+            // Tab stays native, including when focus moves off the text field.
+            const button = ui.root.querySelector<HTMLButtonElement>('.close-btn')!;
+            button.focus();
+            const clockWhileBrowsing = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 201);
+            try {
+                expect(ui.chat.inputCaptured()).toBe(true);
+            } finally {
+                clockWhileBrowsing.mockRestore();
+            }
+            const tab = new KeyboardEvent('keydown', {
+                key: 'Tab',
+                bubbles: true,
+                cancelable: true,
+            });
+            button.dispatchEvent(tab);
+            expect(tab.defaultPrevented).toBe(false);
+            ui.press('Escape');
+            expect(ui.chat.panelOpen()).toBe(false);
+            expect(gameKey).not.toHaveBeenCalled();
+            expect(ui.chat.inputCaptured(), 'closing key has a grace period').toBe(true);
+            const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 201);
+            try {
+                expect(ui.chat.inputCaptured(), 'gameplay resumes after the closing key').toBe(
+                    false,
+                );
+            } finally {
+                clock.mockRestore();
+            }
+        } finally {
+            window.removeEventListener('keydown', gameKey);
+            window.removeEventListener('keyup', gameKeyUp);
+        }
+    });
+
+    it('does not send an IME composition confirmation as a chat message', async () => {
+        const ui = await setup();
+        ui.press('t');
+        ui.input()!.value = 'こんにちは';
+        ui.input()!.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: 'Enter',
+                isComposing: true,
+                bubbles: true,
+                cancelable: true,
+            }),
+        );
+        expect(ui.chat.entries()).toEqual([]);
+        expect(ui.input()!.value).toBe('こんにちは');
+    });
+
+    it('prints combat and chat into one quiet log, with the same panel surviving Escape', async () => {
+        const ui = await setup(Scenes.Dungeon);
+        ui.store.startDungeon();
+        ui.store.addMessage('Pikachu used Thunder Shock!');
+        ui.detect();
+        const panel = ui.panel();
+        expect(ui.root.querySelectorAll('[role="log"]')).toHaveLength(1);
+        expect(panel?.textContent).toContain('Pikachu used Thunder Shock!');
+        expect(ui.input()).toBeNull();
+        ui.press('t');
+        await new Promise(resolve => setTimeout(resolve));
+        expect(document.activeElement).toBe(ui.input());
+        ui.input()!.value = 'Nice hit!';
+        ui.press('Enter');
+        ui.store.addMessage('The foe fainted.');
+        ui.detect();
+        const lines = [...ui.root.querySelectorAll('.message, .line')].map(el => el.textContent);
+        expect(lines).toHaveLength(3);
+        expect(lines[0]).toContain('Thunder Shock');
+        expect(lines[1]).toContain('Nice hit!');
+        expect(lines[2]).toContain('The foe fainted.');
+        expect(ui.root.querySelector('[role="log"]')?.getAttribute('aria-live')).toBe('off');
+        expect(ui.root.querySelector('[role="status"]')?.textContent).toBe('');
+        ui.press('Escape');
+        expect(ui.input()).toBeNull();
+        expect(ui.panel()).toBe(panel);
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('captures gameplay while reading the collapsed dungeon log and T starts typing there', async () => {
+        const ui = await setup(Scenes.Dungeon);
+        ui.store.startDungeon();
+        ui.store.addMessage('A readable combat line');
+        ui.detect();
+        const log = ui.root.querySelector<HTMLElement>('[role="log"]')!;
+        log.focus();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.chat.inputCaptured()).toBe(true);
+        const gameKey = vi.fn();
+        window.addEventListener('keydown', gameKey);
+        try {
+            ui.press('ArrowUp');
+            expect(gameKey).not.toHaveBeenCalled();
+            ui.press('t');
+            await new Promise(resolve => setTimeout(resolve));
+            expect(document.activeElement).toBe(ui.input());
+        } finally {
+            window.removeEventListener('keydown', gameKey);
+        }
+    });
+
+    it('SELECT focuses typing, B closes, and a modal blocks the pad shortcut', async () => {
+        const ui = await setup();
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.events.next({ type: 'down', action: 'chatToggle' });
+        ui.detect();
+        await new Promise(resolve => setTimeout(resolve));
+        expect(document.activeElement).toBe(ui.input());
+        pad.events.next({ type: 'down', action: 'chatClose' });
+        ui.detect();
+        await new Promise(resolve => setTimeout(resolve));
+        expect(document.activeElement).toBe(ui.canvas);
+        ui.modalOpen.set(true);
+        pad.events.next({ type: 'down', action: 'chatToggle' });
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('falls back to the named panel when Team Talk is disabled', async () => {
+        const ui = await setup();
+        await ui.chat.setTeamTalkOn(false);
+        ui.press('t');
+        await new Promise(resolve => setTimeout(resolve));
+        expect(ui.input()).toBeNull();
+        expect(document.activeElement).toBe(ui.panel());
+        expect(ui.chat.inputCaptured()).toBe(true);
+        ui.press('Escape');
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('releases capture and cancels pending focus when the widget disappears', async () => {
+        const ui = await setup();
+        ui.press('t');
+        ui.scene$.next({ scene: { key: Scenes.MainMenu } });
+        ui.detect();
+        await new Promise(resolve => setTimeout(resolve));
+        expect(ui.panel()).toBeNull();
+        expect(ui.chat.panelOpen()).toBe(false);
     });
 });

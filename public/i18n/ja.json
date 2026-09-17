@@ -1530,7 +1530,7 @@
                     "decorate": "Decorate"
                 },
                 "hint": {
-                    "keyboard": "Arrows choose · Enter picks or places · R turns · P switches pane · Backspace undoes · Esc is done",
+                    "controls": "{{move}}で選択 · {{confirm}}で取る・置く · {{rotate}}で回転 · {{pane}}で切替 · {{undo}}で戻す · {{back}}で終了",
                     "touch": "Tap a square to move the cursor, then use the buttons below."
                 },
                 "blocked": {
@@ -1666,11 +1666,11 @@
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
-                    "confirm": "The bedding is turned down and the lamp is low. Sleeping passes the rest of the day.",
+                    "confirm": "ふとんが しいてあり、あかりは ひかえめだ。すこし やすもう。はなは UTCの 0じに あたらしい いちにちを むかえる。",
                     "yes": "Sleep",
                     "no": "Not yet"
                 },
-                "slept": "You sleep the night through. Morning comes to the west road, and the day is yours again.",
+                "slept": "ゆっくり やすんで めが さめた。にわは まいにちの リズムを まもっている。",
                 "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
             },
             "garden": {
@@ -1713,7 +1713,7 @@
                     "rain": "よるのうちに あめが とおった。にわの はなは みんな かってに みずを のんだ。",
                     "grew": "みずを あげた はなが ひとばんで すこし そだった。",
                     "bloomed": "ひとばんで なにかが ひらいた。にわに あたらしい いろが ある。",
-                    "seeded": "だれも うえていない たねが つちに ある。ふたつの はなが となりあい、あとは あさが やってくれた。",
+                    "seeded": "みずを あげた はなの そばに あたらしい たねが できた。同じ しゅるいの はなが となりに あると、いろを うけつぐことが ある。",
                     "wilted": "はなの ふちが はいいろに なった。みっかかん みずが ないと こうなる。あと いちにちで だめになる。",
                     "died": "はなの あった ところに ざっそうが はえている。かわきすぎたのだ。",
                     "hybrid": "めずらしい はなが、ここで はじめて さいた。うわさは はやい。あそびばに チケットが まっている。",
@@ -1864,7 +1864,7 @@
                 "tension": "Line tension",
                 "release": "It's pulling — let go!",
                 "log": "Pond log",
-                "hint": "Space/E or pad A: strike & reel · hold to reel, release on pulls · Esc/B: leave",
+                "hint": "{{strike}}：合わせる・巻く · 長押しで巻き、引かれたら離す · {{leave}}：終了",
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
                 "phase": {
@@ -1878,7 +1878,7 @@
                 "how": {
                     "title": "How to fish",
                     "1": "Cast, then watch the bobber. Something down there is making up its mind.",
-                    "2": "The moment it dips, strike: Space or E, pad A, or the Strike button.",
+                    "2": "沈んだら「合わせる」ボタンで合わせよう。",
                     "3": "Then hold the same button to reel — and let go the instant the line pulls, or it snaps.",
                     "4": "What you land is recorded in the Log, and pays a pond ticket."
                 },
@@ -1961,6 +1961,8 @@
             "open": "Open chat",
             "openUnread": "Open chat, {{unread}} unread",
             "title": "Team Chat",
+            "help": "チャットのヘルプ",
+            "dungeonTitle": "ダンジョンログとチャット",
             "close": "Close chat",
             "quick": "Quick Chat",
             "quickTitle": "Quick Chat phrases",
@@ -1989,7 +1991,7 @@
                 "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
             },
             "pill": "Chat",
-            "hint": "Press Y (or SELECT on a gamepad) to open chat.",
+            "hint": "{{key}}でチャットを開きます。",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
@@ -2366,6 +2368,7 @@
             }
         },
         "district": {
+            "interaction-hint": "ラベルがある場所で交流できます。他のポケモンは町の風景の一部です。",
             "north": {
                 "station": {
                     "guildhall": "ギルド",
@@ -2456,6 +2459,7 @@
                 "label": "エモートホイール",
                 "empty": "あいている わく {{n}}",
                 "hintKeys": "やじるしで えらぶ・Enterで おくる・Eで ならべる・Escで やめる",
+                "hintPad": "十字キー・スティックで選択 · Ⓐで送信 · Ⓑでキャンセル",
                 "hintTouch": "エモートを タップ・そとを タップで やめる",
                 "pickerLabel": "この わくの エモートを えらぶ",
                 "pickerFor": "わく {{n}}",

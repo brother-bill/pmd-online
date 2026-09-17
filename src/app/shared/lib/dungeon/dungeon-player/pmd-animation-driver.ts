@@ -1,8 +1,13 @@
 import { isDevMode } from '@angular/core';
 import type { Scene } from 'phaser';
 import type { PokemonSpriteManager } from './pokemon-sprite-manager';
+import { selectAccessories } from '../../../config/accessories.config';
+import { PokemonAccessoryRig } from './pokemon-accessory-rig';
+import type { AccessoryDefinition } from './accessory-pose';
 
 export interface IDungeonAnimationDriver {
+    /** Local visual preview only; returns the supported ids equipped in distinct slots. */
+    setAccessories?(ids: readonly string[]): string[];
     initSprites(
         startWorldX: number,
         startWorldY: number,
@@ -72,6 +77,8 @@ const dirIndex = (d: Direction8) => DIRS.indexOf(d);
 const FALLBACK_ANIMS = ['Idle', 'Walk'];
 
 export class PMDAnimationDriver implements IDungeonAnimationDriver {
+    private accessoryDefinitions: AccessoryDefinition[] = [];
+    private accessoryRig?: PokemonAccessoryRig;
     private sprite!: Phaser.GameObjects.Sprite;
     private shadow!: Phaser.GameObjects.Sprite;
     private currentDirection: Direction8 = 'down';
@@ -104,9 +111,27 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     initSprites(x: number, y: number) {
+        this.accessoryRig?.destroy();
         this.shadow = this.scene.add.sprite(x, y, '').setDepth(9);
         this.sprite = this.scene.add.sprite(x, y, '').setDepth(10);
+        this.mountAccessories();
         return { sprite: this.sprite, shadow: this.shadow };
+    }
+
+    setAccessories(ids: readonly string[]): string[] {
+        this.accessoryDefinitions = selectAccessories(ids);
+        this.accessoryRig?.destroy();
+        this.accessoryRig = undefined;
+        this.mountAccessories();
+        return this.accessoryDefinitions.map(def => def.id);
+    }
+
+    private mountAccessories(): void {
+        if (!this.sprite?.scene || !this.accessoryDefinitions.length) return;
+        this.accessoryRig = new PokemonAccessoryRig(
+            this.scene, this.sprite, this.accessoryDefinitions,
+            (animation, texture) => this.manager.getFrameOffsetData(animation, texture),
+        );
     }
 
     ensureAnimations(): void {

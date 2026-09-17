@@ -6,7 +6,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { EmoteService } from '../../../../core/services/emote/emote.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { Scenes } from '../../../enums/scenes';
 import { getEmoteDef, starterEmoteIds } from '../../../config/emote-registry';
@@ -108,10 +108,10 @@ function setup(
                     groundMenuOpen: signal(false),
                 },
             },
-            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(!!options.touch) } },
         ],
     });
 
+    TestBed.inject(InputDeviceService).use(options.touch ? 'touch' : 'keyboard');
     const fixture = TestBed.createComponent(EmoteWheelComponent);
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;

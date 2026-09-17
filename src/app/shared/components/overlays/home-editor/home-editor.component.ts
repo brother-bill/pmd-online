@@ -19,7 +19,7 @@ import type { CatalogueRow } from '../../../../core/services/home/home-editor.st
 import { getFurnitureDef } from '../../../config/furniture-registry';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import {
     HOME_EDITOR_ACTIONS,
@@ -88,15 +88,14 @@ const ZERO_WIDTH_SPACE = '\u200B';
         PmdCursorRailComponent,
     ],
     template: `
-        <!-- Standing in the house with the editor closed: the two verbs a
-             touch device cannot press F or G for (doc 22 §5.5) -->
+        <!-- The single house action row for keyboard, pad and touch. -->
         @if (store.insideHouse() && !store.open()) {
         <div class="house-dock">
             <button type="button" class="pmd-button dock-button" (click)="openEditor()">
-                {{ t('story.home.editor.action.decorate') }}
+                {{ inputDevice.binding(actions.HOME_EDITOR) }} {{ t('story.home.editor.action.decorate') }}
             </button>
             <button type="button" class="pmd-button dock-button" (click)="openResidents()">
-                {{ t('story.home.residents.title') }}
+                {{ inputDevice.binding(actions.HOME_RESIDENTS) }} {{ t('story.home.residents.title') }}
             </button>
         </div>
         }
@@ -301,7 +300,7 @@ const ZERO_WIDTH_SPACE = '\u200B';
                     <!-- Moved out of the cursor pane: the editor OPENS on the
                          palette, so a control list only that pane showed was
                          a control list nobody read. -->
-                    <p class="hint">{{ t(hintKey()) }}</p>
+                    <p class="hint">{{ t(hintKey(), hintParams()) }}</p>
                     <!-- Touch action bar: every pad face button has a visible
                          twin, so no operation is pad- or drag-only (2.5.7) -->
                     <div class="actions" [class.touch]="isTouch()">
@@ -913,7 +912,8 @@ export class HomeEditorComponent {
     private readonly dialogService = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly assets = inject(AssetService);
-    private readonly touch = inject(TouchDeviceService);
+    protected readonly inputDevice = inject(InputDeviceService);
+    protected readonly actions = INPUT_ACTIONS;
     private readonly destroyRef = inject(DestroyRef);
 
     /**
@@ -923,7 +923,7 @@ export class HomeEditorComponent {
      */
     protected readonly panes: Pane[] = ['palette', 'cursor', 'swatches'];
     protected readonly activePane = signal<Pane>('palette');
-    protected readonly isTouch = this.touch.isTouchDevice;
+    protected readonly isTouch = this.inputDevice.isTouch;
 
     /**
      * The list pane that is showing, if either is. It owns the cursor, the
@@ -1023,8 +1023,17 @@ export class HomeEditorComponent {
     protected readonly hintKey = computed(() =>
         this.isTouch()
             ? 'story.home.editor.hint.touch'
-            : 'story.home.editor.hint.keyboard',
+            : 'story.home.editor.hint.controls',
     );
+
+    protected readonly hintParams = computed(() => ({
+        move: this.inputDevice.binding(INPUT_ACTIONS.HOME_UP) + '/' + this.inputDevice.binding(INPUT_ACTIONS.HOME_DOWN),
+        confirm: this.inputDevice.binding(INPUT_ACTIONS.HOME_CONFIRM),
+        rotate: this.inputDevice.binding(INPUT_ACTIONS.HOME_ROTATE),
+        pane: this.inputDevice.binding(INPUT_ACTIONS.HOME_PANE_NEXT),
+        undo: this.inputDevice.binding(INPUT_ACTIONS.HOME_UNDO),
+        back: this.inputDevice.binding(INPUT_ACTIONS.HOME_BACK),
+    }));
 
     protected readonly roomName = computed(() => {
         const room = this.store.room();
@@ -1065,13 +1074,13 @@ export class HomeEditorComponent {
             });
 
         this.destroyRef.onDestroy(() => {
-            for (const action of HOME_EDITOR_ACTIONS) this.gamepad.unregisterAction(action);
+            for (const action of [...HOME_EDITOR_ACTIONS, INPUT_ACTIONS.HOME_RESIDENTS]) this.gamepad.unregisterAction(action);
         });
     }
 
     /** Every editor action, with the buttons the PLAYER has on it. */
     private registerPadActions(): void {
-        for (const action of HOME_EDITOR_ACTIONS) {
+        for (const action of [...HOME_EDITOR_ACTIONS, INPUT_ACTIONS.HOME_RESIDENTS]) {
             this.gamepad.registerAction(action, {
                 gamepad: { buttons: [...this.bindings.buttonsFor(action)] },
             });
@@ -1123,6 +1132,10 @@ export class HomeEditorComponent {
      */
     private dispatch(action: InputAction, source: 'key' | 'pad'): boolean {
         if (!this.store.open()) {
+            if (action === INPUT_ACTIONS.HOME_RESIDENTS && source === 'pad' && this.store.insideHouse()) {
+                this.openResidents();
+                return true;
+            }
             // The editor key/button also OPENS the editor from inside the
             // house. Nothing else reaches a closed overlay.
             if (action === INPUT_ACTIONS.HOME_EDITOR && this.store.insideHouse()) {

@@ -1,3 +1,5 @@
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { InputDeviceService } from '../../services/input/input-device.service';
 import { inject, isDevMode } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { BaseScene } from '../base/base.scene';
@@ -15,6 +17,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { StoryStateService } from '../../services/story/story-state.service';
+import { ChatService } from '../../services/chat/chat.service';
 import { HubChatterService } from '../../services/story/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -123,6 +126,8 @@ interface DistrictGhost {
  * and hooks here rather than a fourth copy of the plumbing over there.
  */
 export abstract class DistrictScene extends BaseScene {
+    protected readonly inputDevice = inject(InputDeviceService);
+
     protected readonly assetService = inject(AssetService);
     protected readonly dialogService = inject(DialogService);
     protected readonly save = inject(SaveService);
@@ -133,6 +138,7 @@ export abstract class DistrictScene extends BaseScene {
     protected readonly pokemonLoader = inject(PokemonLoaderService);
     protected readonly portraits = inject(PortraitLoaderService);
     protected readonly storyState = inject(StoryStateService);
+    private readonly chatCapture = inject(ChatService);
     protected readonly chatterService = inject(HubChatterService);
     protected readonly beamRenderer = inject(BeamRenderer);
 
@@ -484,7 +490,8 @@ export abstract class DistrictScene extends BaseScene {
 
     /** The shared input gate; a subclass ORs its own overlays onto it. */
     protected isUiCaptured(): boolean {
-        return this.dialogService.hasOpenDialogs() || this.hubMenu.open() || this.cutsceneActive;
+        return this.dialogService.hasOpenDialogs() || this.hubMenu.open() ||
+            this.cutsceneActive || this.chatCapture.inputCaptured();
     }
 
     // ─── the stations (doc 32 §3) ───
@@ -688,7 +695,7 @@ export abstract class DistrictScene extends BaseScene {
         // Gamepad X (W3C button 2) = interact, the pad equivalent of E.
         let prevPadInteract = false;
         this.events.on('update', () => {
-            const pressed = padButtonPressed(activeGamepad(), 2);
+            const pressed = padButtonPressed(activeGamepad(), LibGamepadButton.X);
             if (pressed && !prevPadInteract) this.interactWithNearestStation();
             prevPadInteract = pressed;
         });
@@ -770,6 +777,10 @@ export abstract class DistrictScene extends BaseScene {
         return station ? this.stationLabel(station) : '';
     }
 
+    protected interactionPrompt(label: string): string {
+        return this.inputDevice.prompt(label, ['E'], [LibGamepadButton.X]);
+    }
+
     protected updatePrompt(): void {
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt) return;
@@ -781,7 +792,7 @@ export abstract class DistrictScene extends BaseScene {
         );
         this.nearestTarget = nearest?.key ?? null;
         if (nearest) {
-            this.interactPrompt.setText(`[E] ${this.promptLabel(nearest.key)}`).setVisible(true);
+            this.interactPrompt.setText(this.interactionPrompt(this.promptLabel(nearest.key))).setVisible(true);
         } else {
             this.interactPrompt.setVisible(false);
         }

@@ -1,3 +1,5 @@
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { TranslationService } from '@singularity/ngx-utils';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
@@ -60,7 +62,7 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
                  the screen a player is already on when they want to talk to
                  the people they just invited, so it is where the shortcut
                  goes; the widget's own hint row is the other copy. -->
-            <p class="hint">Chat with them from the 💬 Chat button — or press Y (SELECT on a gamepad).</p>
+            <p class="hint">{{ chatHint() }}</p>
             <ul class="peer-list">
                 <li class="peer self">You</li>
                 @for (peer of session.peers(); track peer.peerId) {
@@ -212,6 +214,14 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
     ],
 })
 export class PartyDialogComponent {
+    private readonly inputDevice = inject(InputDeviceService);
+    private readonly trans = inject(TranslationService);
+    protected chatHint(): string {
+        return this.trans.instant(this.inputDevice.isTouch() ? 'story.chat.hintTouch' : 'story.chat.hint', {
+            key: this.inputDevice.choose('Y', 'SELECT'),
+        });
+    }
+
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly session = inject(PartySessionService);
     private readonly dojo = inject(DojoSessionService);

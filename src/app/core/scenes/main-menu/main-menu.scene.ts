@@ -50,6 +50,13 @@ export class MainMenuScene extends BaseScene {
                 },
             },
             {
+                label: 'Player Wiki',
+                description: 'Read the game guide, battle rules, and credits (English).',
+                action: () => {
+                    window.location.assign('/wiki');
+                },
+            },
+            {
                 label: 'Account',
                 description: 'Sign in with Google to back up your team and enable rescues.',
                 action: () => {

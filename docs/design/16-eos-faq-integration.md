@@ -159,3 +159,43 @@ Each Tier ≥1 item follows the established pipeline: capture data → `generate
 parser (name→`@pkmn` id) → `.generated.ts` → wire into the system → id-validation spec
 → headless probe. Netcode-touching items (recruitment, IQ skills, codes) additionally
 require a host-authoritative-vs-puppet determinism test.
+
+## Multi-hit combat (2026-09-17)
+
+Reference checked before implementation:
+
+- `docs/faq/movelist.txt`, **Fury Attack**: 2–5 attacks in one turn;
+  **Double Hit/Double Kick**: two attacks. `docs/faq/iq skill.txt`,
+  **Concentrator** and **Practice Swinger**, discusses separate hits/misses
+  within a multi-hit turn and the two accuracy values in Sky.
+- [Fury Attack's Mystery Dungeon mechanics](https://bulbapedia.bulbagarden.net/wiki/Fury_Attack_(move)#Pok%C3%A9mon_Mystery_Dungeon_series):
+  each strike checks accuracy, and a miss does not end the sequence. Sky's
+  Fury Attack has 44% combined base accuracy and a 1% base crit rate.
+- [Sky reverse-engineering notes, overlay29](https://github.com/UsernameFodder/pmdsky-debug/blob/master/symbols/overlay29.yml),
+  `CalcDamage` / `DealDamage` / `PerformDamageSequence`: damage calculation
+  rolls critical hits and the damage sequence checks accuracy. Each damaging
+  strike gets its own calculation, including its own crit roll.
+
+We now resolve/animate each strike separately, including its accuracy, crit,
+variance, damage number, secondaries and contact reactions. Misses continue;
+actual target or attacker faints stop subsequent rolls and animations. A
+Reviver Seed intercept that restores HP can let the sequence continue (as in
+Explorers; the stop-on-revival rule belongs to Super and later).
+
+Deliberate retained differences: use the gen-9 dex's move classification and
+fixed/ranged counts, including newer moves; retain the existing 35/35/15/15%
+2–5 count distribution, single accuracy check using our move data, global
+12% base crit rate plus existing modifiers, and existing Smogon-based damage
+and enemy tuning. This change is not a port of Sky's two accuracy checks,
+move-specific crit rates, power tables, or special multi-hit classifications
+such as Outrage. The count distribution is now in `balance.config.ts`.
+
+RNG order for a ranged multi-hit cast is one count draw, then accuracy →
+crit → variance → applicable effects per attempted strike. Fixed counts need
+no count draw; misses skip crit/variance; faints skip all remaining strikes.
+No RNG helper changed. Non-multi-hit casts keep their previous draw order.
+The existing Tackle replay golden is unchanged; scripted per-strike tests
+assert draw counts and independent crit/miss outcomes. Enemy strikes carry
+individual authoritative hit payloads; puppets never re-roll them. Player
+visual intents preserve all strike offsets, which are cosmetic wall-clock
+measurements and never feed the seeded combat stream.
