@@ -2409,6 +2409,13 @@
             }
         },
         "dungeon": {
+            "status": {
+                "unaffected": "¡No afecta a {{name}}!"
+            },
+            "item": {
+                "orb-no-effect": "¡El orbe se consumió, pero no tuvo ningún efecto!",
+                "orb-thrown": "¡No afecta a {{name}}! El orbe se consumió. Usa los orbes para activar sus efectos."
+            },
             "floorCard": {
                 "floor": "B{{floor}}F",
                 "announce": "{{dungeon}} — B{{floor}}F"

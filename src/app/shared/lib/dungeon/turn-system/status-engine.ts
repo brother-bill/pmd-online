@@ -6,9 +6,18 @@ import { isAdjacent } from '../grid-util';
 import { abilityBlocksStatus, abilityEndTurnCureChance } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
-import type { DungeonEntity, EntityStatus, GridPosition, StatusType } from './entity-types';
+import type { DungeonEntity, EntityStatus, GridPosition, StatusType, TurnEngineContext } from './entity-types';
 
 type AddMessage = (msg: string) => void;
+
+/** Shared refusal for status gates, including move-only gates in the resolver. */
+export function statusUnaffectedMessage(
+    entity: DungeonEntity,
+    translate?: TurnEngineContext['translate'],
+): string {
+    const key = 'story.dungeon.status.unaffected';
+    return translate?.(key, { name: entity.speciesName }) ?? key;
+}
 
 /**
  * The two questions the G4b sourced states ask of the board during a tick
@@ -480,7 +489,10 @@ export function encoredMove(entity: DungeonEntity): string | null {
  * M2 seeded-RNG determinism work) can pin outcomes.
  */
 export class StatusEngine {
-    constructor(private readonly rng: () => number = gameplayRng) {}
+    constructor(
+        private readonly rng: () => number = gameplayRng,
+        private readonly translate?: TurnEngineContext['translate'],
+    ) {}
 
     /**
      * Try to apply a status. Returns true when it stuck.
@@ -502,56 +514,29 @@ export class StatusEngine {
         data?: EntityStatus['data'],
     ): boolean {
         const meta = STATUS_META[type];
+        // All entry routes share this refusal, before any duration RNG draw.
+        const refuse = (): false => {
+            addMessage?.(statusUnaffectedMessage(entity, this.translate));
+            return false;
+        };
 
-        // Infatuation is the one status with a rule that isn't a type, an
-        // ability or an item: it needs two gendered Pokémon of OPPOSITE
-        // gender. Asked before the type/ability gates only because a failed
-        // charm is a "doesn't affect" like any other, and the message reads
-        // better naming the one thing that stopped it.
         if (type === 'infatuation' && !(source && isOppositeGender(source, entity))) {
-            addMessage?.(`It doesn't affect ${entity.speciesName}...`);
-            return false;
+            return refuse();
         }
-        // Leech Seed and a Bind's constriction both send HP (or damage)
-        // somewhere; without a source there is no somewhere.
-        if (type === 'leechSeed' && !source) return false;
-
-        if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) {
-            addMessage?.(`It doesn't affect ${entity.speciesName}...`);
-            return false;
-        }
-        if (entity.isBoss && meta.bossBlocked) {
-            addMessage?.(`${entity.speciesName} shrugged it off!`);
-            return false;
-        }
-        if (this.isItemImmune(entity, type)) {
-            return false;
-        }
-        // Ability status immunity (Limber, Immunity, Insomnia, Own Tempo,
-        // Inner Focus, Water Veil, Magma Armor, Vital Spirit) — one chokepoint
-        // covers moves, secondaries, contact abilities, traps, and orbs.
-        if (abilityBlocksStatus(entity, type)) {
-            addMessage?.(`${entity.speciesName} is protected by its ${entity.stats.ability}!`);
-            return false;
-        }
-        // IQ-skill status immunity (Nonsleeper → sleep/yawn).
-        if (iqBlocksStatus(entity, type)) {
-            addMessage?.(`${entity.speciesName}'s IQ shrugged off the ${STATUS_META[type].label}!`);
-            return false;
-        }
-        // Safeguard (doc 30 §1.1): no NEW major status while the veil is up.
-        // Deliberately major-only — Yawn still lands, and the sleep it turns
-        // into is what Safeguard actually refuses, exactly as in EoS.
-        if (meta.major && hasStatus(entity, 'safeguard')) {
-            addMessage?.(`${entity.speciesName} is protected by Safeguard!`);
-            return false;
-        }
+        // A seed with no seeder cannot drain anywhere.
+        if (type === 'leechSeed' && !source) return refuse();
+        if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return refuse();
+        if (entity.isBoss && meta.bossBlocked) return refuse();
+        if (this.isItemImmune(entity, type)) return refuse();
+        if (abilityBlocksStatus(entity, type)) return refuse();
+        if (iqBlocksStatus(entity, type)) return refuse();
+        // Safeguard blocks majors only: Yawn lands, its eventual sleep does not.
+        if (meta.major && hasStatus(entity, 'safeguard')) return refuse();
 
         entity.statuses ??= [];
-        if (hasStatus(entity, type)) return false;
+        if (hasStatus(entity, type)) return refuse();
         if (meta.major && entity.statuses.some(s => STATUS_META[s.type].major)) {
-            // One major status at a time (PMD rule)
-            return false;
+            return refuse();
         }
 
         let turnsLeft = meta.duration ? this.rollDuration(meta.duration) : -1;

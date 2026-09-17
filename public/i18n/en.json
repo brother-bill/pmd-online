@@ -3294,6 +3294,13 @@
             }
         },
         "dungeon": {
+            "status": {
+                "unaffected": "{{name}} is unaffected!"
+            },
+            "item": {
+                "orb-no-effect": "The orb was used up, but it had no effect!",
+                "orb-thrown": "{{name}} is unaffected! The orb was used up. Use orbs to activate their effects."
+            },
             "floorCard": {
                 "floor": "B{{floor}}F",
                 "announce": "{{dungeon}} — B{{floor}}F"

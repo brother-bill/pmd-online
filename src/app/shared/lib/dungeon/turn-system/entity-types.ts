@@ -331,6 +331,8 @@ export interface TurnEngineContext {
     getTurnNumber(): number;
     getPhase(): TurnPhase;
     addMessage(msg: string): void;
+    /** Scene-installed resolver for keyed combat messages; specs may omit it. */
+    translate?(key: string, params?: Record<string, string>): string;
     removeEntity(entity: DungeonEntity): void;
     canEntityUseMove?(entityId: string, moveName: string): boolean;
     getWeather?(): string | null;

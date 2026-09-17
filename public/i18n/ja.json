@@ -2409,6 +2409,13 @@
             }
         },
         "dungeon": {
+            "status": {
+                "unaffected": "{{name}}には 効果がなかった！"
+            },
+            "item": {
+                "orb-no-effect": "たまは なくなったが 効果がなかった！",
+                "orb-thrown": "{{name}}には 効果がなかった！ たまは なくなった。たまの効果を出すには「つかう」を選ぼう。"
+            },
             "floorCard": {
                 "floor": "地下{{floor}}階",
                 "announce": "{{dungeon}} 地下{{floor}}階"

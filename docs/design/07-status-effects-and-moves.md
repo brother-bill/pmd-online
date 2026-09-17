@@ -43,6 +43,30 @@ Stat stages already exist (0–20 PMD scale in `pmd-damage.ts`) — this doc add
     roll, confusion redirect).
 - Floor transition clears all statuses and stat stages (PMD rule).
 
+### Refused statuses and spent orbs (2026-09-17)
+
+Every refusal in `StatusEngine.apply` logs the translated
+`story.dungeon.status.unaffected` ("{{name}} is unaffected!"): type, boss,
+held-item, ability, IQ, Safeguard, duplicate/major-status conflict, missing
+source and incompatible gender. Move-only Protect and Encore gates use the
+same line. Refusals do not draw duration RNG or change the target's statuses.
+
+A status orb remains consumed when every target refuses it (or there are no
+targets), with a separate keyed line explaining that it was spent without
+an effect. This keeps the single-use item cost: the EoS FAQ's One-Room Orb
+entry says "once one is used, it's gone!" (`docs/faq/iq skill.txt`, line
+4238). Keeping that cost on failed applications is our design choice; the
+FAQ does not specifically document an entirely immune room.
+
+The reported Kecleon case was **not boss immunity**: `EnemyEntity.isBoss`
+defaults to false and `spawnShopkeeper` only sets `isPassive`. Using a
+Petrify Orb can petrify him. Throwing an orb has no `applyEffectOnHit`, so
+it never attempts a status; previously that silently consumed the orb.
+It now explains the spent orb and that its effect requires Use. EoS also
+distinguishes giving an enemy an orb by throwing it from the enemy then
+using it (`docs/faq/dungeon.txt`, lines 32855–32858). Catching and generic
+thrown-orb damage remain outside this feedback change.
+
 ## §3 Move secondary effects
 
 Wire the data that `@pkmn/dex` already gives us (`move.secondaries`,

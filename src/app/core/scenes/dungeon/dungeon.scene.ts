@@ -1928,8 +1928,8 @@ export class DungeonScene extends BaseScene {
         this.testApi.registerTurnEngine(this.turnEngine);
         // Keyed lines the engine raises by itself (the floor-clock warnings)
         // resolve here — `shared/` has no DI to reach the packs with.
-        this.turnEngine.translate = key => {
-            const value = this.trans.instant(key);
+        this.turnEngine.translate = (key, params) => {
+            const value = this.trans.instant(key, params);
             return typeof value === 'string' ? value : key;
         };
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
