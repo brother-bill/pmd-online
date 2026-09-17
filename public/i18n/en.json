@@ -898,6 +898,20 @@
         }
     },
     "story": {
+        "wardrobe": {
+            "title": "Wardrobe",
+            "hint": "Choose one hat and one necklace for this Pokémon. Save to wear them.",
+            "hat": "Hat",
+            "neck": "Necklace",
+            "none_hat": "No hat",
+            "none_neck": "No necklace",
+            "save": "Save appearance",
+            "cancel": "Cancel",
+            "error": "Could not load or save this appearance. Please try again.",
+            "straw-hat": "Straw hat",
+            "ribbon-hat": "Blue ribbon hat",
+            "gold-pendant": "Gold pendant"
+        },
         "casino": {
             "daily": "Free daily toss",
             "station": "Meowth's Casino",
@@ -3377,14 +3391,15 @@
                 "label": "Emote wheel",
                 "empty": "Empty slot {{n}}",
                 "hintKeys": "Arrows to choose · Enter to send · E to arrange · Esc to cancel",
-                "hintPad": "D-pad / stick to choose · Ⓐ to send · Ⓑ to cancel",
+                "hintPad": "D-pad / stick to choose · Ⓐ to send · Ⓧ to arrange · Ⓑ to cancel",
                 "hintTouch": "Tap an emote · tap outside to cancel",
                 "pickerLabel": "Choose an emote for this slot",
                 "pickerFor": "Slot {{n}}",
                 "clear": "(leave empty)",
                 "arrange": "Arrange",
                 "arrangePick": "Pick a slot",
-                "hintPicker": "Arrows to choose · Enter to set · Esc to go back"
+                "hintPicker": "Arrows to choose · Enter to set · Esc to go back",
+                "hintPickerPad": "D-pad to choose · Ⓐ to set · Ⓑ to go back"
             },
             "kind": {
                 "anim": "Your Pokémon acts it out.",

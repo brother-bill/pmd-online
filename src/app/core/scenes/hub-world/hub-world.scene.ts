@@ -1,3 +1,4 @@
+import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { inject, isDevMode } from '@angular/core';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictStationNpc } from '../district/district.scene';
@@ -544,12 +545,16 @@ export class HubWorldScene extends DistrictScene {
             const leader = await this.save.getLeader();
             if (!leader || !this.scene.isActive()) return;
             const dexId = String(leader.dexNo).padStart(4, '0');
-            if (dexId === this.player.currentPokemonId) return;
+            if (dexId === this.player.currentPokemonId) {
+                await this.applyLeaderAppearance(leader);
+                return;
+            }
             await this.player.switchPokemon(
                 dexId,
                 animationsForMoves(leader.moves, HUB_PLAYER_ANIMATIONS),
             );
             if (!this.scene.isActive() || !this.player?.sprite) return;
+            await this.applyLeaderAppearance(leader);
             this.reattachToPlayerSprite();
         } catch (error) {
             console.error('[Hub] leader sprite refresh failed', error);
@@ -1305,6 +1310,7 @@ export class HubWorldScene extends DistrictScene {
         for (const peer of inHub) {
             const existing = this.hubGhosts.get(peer.peerId);
             if (existing) {
+                existing.driver.setAccessories(parseAccessoryIds(peer.accessories));
                 // One snapshot per presence report (lastSeen = receive time)
                 if (peer.lastSeen !== existing.lastSeen) {
                     existing.lastSeen = peer.lastSeen;

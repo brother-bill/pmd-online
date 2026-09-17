@@ -1,0 +1,29 @@
+import { DungeonPlayer } from './dungeon-player';
+import type { IDungeonAnimationDriver } from './pmd-animation-driver';
+
+/** The mega-evolution path replaces the driver, not the roster member. */
+describe('DungeonPlayer appearance on visual replacement', () => {
+    it('equips the replacement before its sprites mount, retaining position and facing', () => {
+        const old = { x: 120, y: 80, off: vi.fn(), destroy: vi.fn() };
+        const shadow = { destroy: vi.fn() };
+        const sprite = { on: vi.fn() };
+        const driver = {
+            setAccessories: vi.fn(),
+            initSprites: vi.fn(() => ({ sprite, shadow: {} })),
+            ensureAnimations: vi.fn(), setIdle: vi.fn(),
+        };
+        const player = Object.assign(Object.create(DungeonPlayer.prototype) as object, {
+            sprite: old, shadow,
+            animationDriver: { getAccessories: () => ['ribbon-hat', 'gold-pendant'] },
+            currentDirection: 'up-left',
+            scene: { cameras: { main: { startFollow: vi.fn() } } },
+        }) as unknown as DungeonPlayer;
+        player.swapVisual(driver as unknown as IDungeonAnimationDriver);
+        expect(driver.setAccessories).toHaveBeenCalledExactlyOnceWith(['ribbon-hat', 'gold-pendant']);
+        expect(driver.setAccessories.mock.invocationCallOrder[0]).toBeLessThan(driver.initSprites.mock.invocationCallOrder[0]);
+        expect(driver.initSprites).toHaveBeenCalledExactlyOnceWith(120, 80);
+        expect(driver.setIdle).toHaveBeenCalledExactlyOnceWith('up-left');
+        expect(old.destroy).toHaveBeenCalledOnce();
+        expect(shadow.destroy).toHaveBeenCalledOnce();
+    });
+});

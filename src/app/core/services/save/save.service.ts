@@ -1,3 +1,4 @@
+import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { Injectable, inject } from '@angular/core';
 import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { localDayKey } from '@singularity/pmd-contracts';
@@ -538,6 +539,12 @@ export class SaveService {
             // patch writes nothing, so the old length guard is gone.
             await this.mutateProfile(current => {
                 const patch: Partial<Omit<PmdProfile, 'id'>> = {};
+                const oldKey = accessorySettingsKey(localId);
+                if (current.settings?.[oldKey] !== undefined) {
+                    const settings = { ...current.settings, [accessorySettingsKey(serverId)]: current.settings[oldKey] };
+                    delete settings[oldKey];
+                    patch.settings = settings;
+                }
                 if (current.heroRosterId === localId) patch.heroRosterId = serverId;
                 if (current.partnerRosterId === localId) patch.partnerRosterId = serverId;
                 return { patch, result: null };

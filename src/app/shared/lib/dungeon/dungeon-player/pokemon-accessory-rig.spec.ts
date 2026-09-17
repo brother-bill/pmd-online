@@ -154,6 +154,11 @@ describe('PokemonAccessoryRig', () => {
         expect(f.events.listenerCount('postupdate')).toBe(0);
         expect(f.scene.add.image).not.toHaveBeenCalled();
         expect(driver.setAccessories(['straw-hat', 'gold-pendant'])).toEqual(['straw-hat', 'gold-pendant']);
+        // Presence may repeat every frame: unchanged ids must allocate nothing.
+        driver.setAccessories(['gold-pendant', 'straw-hat']);
+        expect(f.images).toHaveLength(2);
+        expect(f.images.every(image => image.destroy.mock.calls.length === 0)).toBe(true);
+        expect(driver.getAccessories()).toEqual(['straw-hat', 'gold-pendant']);
         driver.setAccessories(['ribbon-hat']);
         expect(f.images.slice(0, 2).every(image => image.destroy.mock.calls.length === 1)).toBe(true);
         expect(f.events.listenerCount('postupdate')).toBe(1);

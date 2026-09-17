@@ -1,10 +1,42 @@
-# Pokémon accessories: renderer first pass
+# Pokémon accessories and saved appearances
 
 This pass ships a straw hat, a blue ribbon hat and a gold necklace with a blue
 pendant. These are original pixel assets in `accessories.config.ts`, baked into
 one shared 15×23 texture by Phaser, not placeholders or extra Pokémon atlases.
-One hat and one necklace can be worn together. This is a **local, scene-lifetime
-preview**, not an inventory feature.
+One hat and one necklace can be worn together. The wardrobe saves cosmetic
+choices; it does not introduce an inventory, ownership checks, unlocks or prices.
+
+## Wardrobe
+
+Open **Team / Guild Register → a Pokémon's Info → Wardrobe**. Choose a hat and
+a necklace (or “No hat” / “No necklace”), then Save appearance. Cancel leaves
+the saved look untouched. Choices have named toggle buttons and pressed states;
+the shared cursor list supports arrows, Enter/Space, d-pad/A and touch. Left/right
+leaves the list for Save/Cancel; B/Escape cancels. The list windows its rows with
+the standard page rail on smaller screens. CDK supplies the modal focus trap and
+restores focus to the opener. Copy is keyed in English, Spanish and Japanese.
+
+Appearances are stored under `profile.settings["accessories:<rosterId>"]` as
+comma-joined catalogue ids. This uses the existing RxDB and cloud-save settings
+contract, so no database migration is needed. Duplicate species have independent
+looks; evolution and party-slot changes keep the roster identity, and registration
+moves the setting when it replaces a local id with a server id. Old saves default
+to bare. Writes use the profile mutation queue, preserving other settings.
+
+Town/plot/district leaders reapply on scene entry, and hub leader changes read the
+new member's appearance even when the species stays the same. Dungeon leaders
+and allies reapply on floor rebuilds; owned home residents read their saved looks
+on room entry. Visual-driver replacements preserve the
+current accessories. Saving updates the currently bound leader immediately.
+Only live scene bindings receive updates, and shutdown releases them.
+
+Presence carries a bounded `accessories` string. Both send and receive normalize
+it to known catalogue ids, deduplicate and enforce one item per slot. Missing or
+malformed fields become bare; peers cannot supply asset URLs, pixel art or stats.
+Hub, district/plot and dungeon ghosts apply changes, including removing all items.
+Repeated identical updates reuse the rig. These remain cosmetic presence updates,
+never combat intents or events. Offline/visited-house resident snapshots and
+cutscene stand-ins do not carry appearances in this pass.
 
 ## Try it
 
@@ -23,9 +55,10 @@ actual displayed frame, including Idle/Walk or direction fallbacks. A necklace
 is intentionally hidden when facing up, up-left or up-right. All three are
 hidden during Sleep, Faint and Tumble. Unknown ids are ignored; if both hats
 are requested, catalogue order wins. The hook returns the accepted ids.
-Scene transitions, leader replacement and visual-driver replacement clear the
-preview. Equipping before `PMDAnimationDriver.initSprites()` also works for
-future callers; no global appearance state is introduced here.
+Scene transitions and leader replacement restore the saved appearance; a visual-driver
+replacement preserves the current look. The debug hook does not save its preview.
+Equipping before `PMDAnimationDriver.initSprites()` also works for
+future callers.
 
 ## What the dots actually contain
 
@@ -111,14 +144,16 @@ from rotating art under nonuniform scaling are outside this pass.
   foot anchors or species/animation overrides before shipping footwear.
 - Full clothing, partial occlusion and directional replacement artwork: these
   need authored masks/layers and species fitting, not just more offsets.
-- Wardrobe UI, persistence, shops and multiplayer visibility: none are wired.
-  The next product ticket should add an accessible keyboard/gamepad/touch
-  wardrobe, saved per-team-member accessory ids, reapplication on scene/leader/
-  variant changes, and validated appearance ids in P2P presence and ghosts.
-  Ownership/unlocks and shop prices should be designed separately from rendering.
+- Ownership/unlocks and shop prices should be designed separately from rendering.
+- Cutscene stand-ins and resident snapshots currently omit accessories.
 
 Unit coverage includes every captured walk frame/direction, sparse and missing
 markers, authored rotation and hide rules, tween movement, flips/origins, depth,
 alpha/visibility, late JSON arrival, variant lookup, shared texture cost and
 cleanup. Fleet verification leaves Playwright/e2e and interactive visual review
 to CI/operator playtesting.
+
+Saved-appearance tests cover per-member persistence, concurrent writes, registration
+id replacement, scene cleanup/re-entry, failed writes, driver replacement, and
+malformed/legacy presence. Wardrobe tests exercise the shipped keyboard/gamepad
+bridge, touch activation, pressed states, cancellation, and save errors.

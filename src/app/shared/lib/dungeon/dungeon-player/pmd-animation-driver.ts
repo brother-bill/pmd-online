@@ -8,6 +8,7 @@ import type { AccessoryDefinition } from './accessory-pose';
 export interface IDungeonAnimationDriver {
     /** Local visual preview only; returns the supported ids equipped in distinct slots. */
     setAccessories?(ids: readonly string[]): string[];
+    getAccessories?(): string[];
     initSprites(
         startWorldX: number,
         startWorldY: number,
@@ -118,8 +119,17 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         return { sprite: this.sprite, shadow: this.shadow };
     }
 
+    getAccessories(): string[] {
+        return this.accessoryDefinitions.map(def => def.id);
+    }
+
     setAccessories(ids: readonly string[]): string[] {
-        this.accessoryDefinitions = selectAccessories(ids);
+        const definitions = selectAccessories(ids);
+        if (definitions.length === this.accessoryDefinitions.length &&
+            definitions.every((def, index) => def === this.accessoryDefinitions[index])) {
+            return this.getAccessories();
+        }
+        this.accessoryDefinitions = definitions;
         this.accessoryRig?.destroy();
         this.accessoryRig = undefined;
         this.mountAccessories();
