@@ -163,6 +163,12 @@ export class ItemUseHandler {
                 }
                 continue;
             }
+            // Orbs activate through Use, not Throw. A hit used to consume the
+            // orb with no outcome line because it has no throwable effect.
+            if (def.category === 'orb' && !def.throwable?.applyEffectOnHit) {
+                const key = 'story.dungeon.item.orb-thrown';
+                context.addMessage(context.translate?.(key, { name: target.speciesName }) ?? key);
+            }
             if (def.throwable?.damage) {
                 // Power Pitcher IQ boosts thrown-item damage.
                 const dmg = Math.round(def.throwable.damage * iqThrowDamageMultiplier(entity));
@@ -461,17 +467,23 @@ export class ItemUseHandler {
                 return true;
             }
             case 'confuse-foes':
+            case 'hold-foes': {
+                const status = effect === 'confuse-foes' ? 'confusion' : 'petrified';
+                let affected = false;
                 for (const enemy of enemies) {
-                    this.statusEngine?.apply(enemy, 'confusion', m => context.addMessage(m));
-                    context.reportEnemyItemEffect?.(enemy.id, ['confusion']);
+                    if (this.statusEngine?.apply(enemy, status, m => context.addMessage(m))) {
+                        affected = true;
+                    }
+                    context.reportEnemyItemEffect?.(enemy.id, [status]);
+                }
+                // EoS orbs are spent on use (docs/faq/iq skill.txt, One-Room
+                // Orb). Keep that cost even when no target accepts the status.
+                if (!affected) {
+                    const key = 'story.dungeon.item.orb-no-effect';
+                    context.addMessage(context.translate?.(key) ?? key);
                 }
                 return true;
-            case 'hold-foes':
-                for (const enemy of enemies) {
-                    this.statusEngine?.apply(enemy, 'petrified', m => context.addMessage(m));
-                    context.reportEnemyItemEffect?.(enemy.id, ['petrified']);
-                }
-                return true;
+            }
             case 'warp-foes':
                 // Host-authoritative enemy positions (see 'warp' above)
                 if (context.isMpPuppet?.()) {
