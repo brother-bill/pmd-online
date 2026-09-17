@@ -2843,6 +2843,15 @@
             }
         },
         "chat": {
+            "keyboard": {
+                "title": "On-screen keyboard",
+                "hint": "Stick / D-pad: move · A: choose · B: close. Arrow keys and Enter also work.",
+                "backspace": "Backspace",
+                "space": "Space",
+                "shift": "Shift",
+                "symbols": "Symbols",
+                "send": "Send"
+            },
             "open": "Open chat",
             "openUnread": "Open chat, {{unread}} unread",
             "title": "Team Chat",

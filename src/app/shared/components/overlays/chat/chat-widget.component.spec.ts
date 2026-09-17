@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
@@ -74,6 +74,18 @@ class FakeSession {
 class FakePad {
     readonly events = new Subject<{ type: string; action: string }>();
     readonly registered = new Map<string, number[]>();
+    readonly sticks = new Subject<{ leftStick: { x: number; y: number } }>();
+    analog() { return this.sticks.asObservable(); }
+    press(button: number) {
+        for (const [action, buttons] of this.registered) {
+            if (buttons.includes(button)) this.events.next({ type: 'down', action });
+        }
+    }
+    release(button: number) {
+        for (const [action, buttons] of this.registered) {
+            if (buttons.includes(button)) this.events.next({ type: 'up', action });
+        }
+    }
 
     registerAction(action: string, mapping: { gamepad?: { buttons?: number[] } }): void {
         this.registered.set(action, mapping.gamepad?.buttons ?? []);
@@ -545,13 +557,17 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         }
     });
 
-    it('SELECT focuses typing, B closes, and a modal blocks the pad shortcut', async () => {
+    it('SELECT focuses the character picker, B closes, and a modal blocks the pad shortcut', async () => {
         const ui = await setup();
         const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
-        pad.events.next({ type: 'down', action: 'chatToggle' });
+        pad.press(LibGamepadButton.SELECT);
         ui.detect();
-        await new Promise(resolve => setTimeout(resolve));
-        expect(document.activeElement).toBe(ui.input());
+        await ui.fixture.whenStable();
+        expect(document.activeElement).toBe(ui.root.querySelector('app-chat-keyboard button'));
+        expect(ui.input()!.readOnly).toBe(true);
+        pad.press(LibGamepadButton.SELECT); // service auto-repeat must not toggle closed
+        expect(ui.chat.panelOpen()).toBe(true);
+        pad.release(LibGamepadButton.SELECT);
         pad.events.next({ type: 'down', action: 'chatClose' });
         ui.detect();
         await new Promise(resolve => setTimeout(resolve));
@@ -581,5 +597,135 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         await new Promise(resolve => setTimeout(resolve));
         expect(ui.panel()).toBeNull();
         expect(ui.chat.panelOpen()).toBe(false);
+    });
+});
+
+describe('ChatWidgetComponent — on-screen text entry', () => {
+    async function picker() {
+        const ui = await setup();
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        async function tap(button: number) {
+            pad.press(button);
+            pad.release(button);
+            ui.detect();
+            await ui.fixture.whenStable();
+        }
+        await tap(LibGamepadButton.SELECT);
+        async function edit(key: string) {
+            ui.root.querySelector<HTMLButtonElement>(`[data-edit-key="${key}"]`)!.click();
+            ui.detect();
+            await ui.fixture.whenStable();
+        }
+        return { ...ui, pad, tap, edit };
+    }
+
+    it('composes and sends through the real chat service using only pad buttons and stick', async () => {
+        const ui = await picker();
+        expect(ui.chat.inputCaptured()).toBe(true);
+        expect(ui.pad.registered.get('chatToggle')).toEqual([LibGamepadButton.SELECT]);
+        await ui.tap(LibGamepadButton.A); // a
+        await ui.tap(LibGamepadButton.DPAD_RIGHT);
+        await ui.tap(LibGamepadButton.A); // b
+        ui.pad.sticks.next({ leftStick: { x: 0, y: 1 } });
+        ui.detect();
+        await ui.fixture.whenStable();
+        await ui.tap(LibGamepadButton.A); // h
+        expect(ui.input()!.value).toBe('abh');
+        // Finish by navigating to the Send key, with no pointer or typing.
+        for (let row = 0; row < 6; row++) await ui.tap(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement?.getAttribute('data-edit-key')).toBe('send');
+        await ui.tap(LibGamepadButton.A);
+        expect(ui.chat.entries().map(entry => entry.text)).toEqual(['abh']);
+        expect(ui.input()!.value).toBe('');
+        await ui.tap(LibGamepadButton.B);
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.root.querySelector('app-chat-keyboard')).toBeNull();
+        expect(ui.pad.registered.has('chatKeyPick')).toBe(false);
+    });
+
+    it('offers touch editing keys, retains drafts between input methods, and respects length and throttling', async () => {
+        const ui = await picker();
+        await ui.edit('shift');
+        expect(ui.root.querySelector('app-chat-keyboard button')!.textContent).toBe('A');
+        ui.root.querySelector<HTMLButtonElement>('app-chat-keyboard button')!.click();
+        await ui.edit('space');
+        await ui.edit('symbols');
+        ui.root.querySelector<HTMLButtonElement>('app-chat-keyboard button')!.click();
+        ui.detect();
+        expect(ui.input()!.value).toBe('A .');
+        await ui.edit('backspace');
+        expect(ui.input()!.value).toBe('A ');
+        ui.root.querySelector<HTMLButtonElement>('.keyboard-toggle')!.click();
+        ui.detect();
+        await ui.fixture.whenStable();
+        expect(ui.input()!.readOnly).toBe(false);
+        expect(ui.input()!.value).toBe('A ');
+        ui.input()!.value = 'x'.repeat(ui.input()!.maxLength);
+        ui.input()!.dispatchEvent(new Event('input', { bubbles: true }));
+        ui.root.querySelector<HTMLButtonElement>('.keyboard-toggle')!.click();
+        ui.detect();
+        await ui.fixture.whenStable();
+        await ui.tap(LibGamepadButton.A);
+        expect(ui.input()!.value).toHaveLength(ui.input()!.maxLength);
+        await ui.edit('send');
+        expect(ui.chat.entries()).toHaveLength(1);
+        await ui.tap(LibGamepadButton.A); // focused Send still; move to a character below
+        ui.root.querySelector<HTMLButtonElement>('app-chat-keyboard button')!.click();
+        ui.detect();
+        const draft = ui.input()!.value;
+        const refusal = vi.spyOn(ui.chat, 'sendTeamTalk').mockReturnValue(false);
+        await ui.edit('send');
+        expect(ui.input()!.value).toBe(draft);
+        refusal.mockRestore();
+        await ui.tap(LibGamepadButton.B);
+        await ui.tap(LibGamepadButton.SELECT);
+        expect(ui.input()!.value).toBe(draft);
+    });
+
+    it('keeps named grid controls keyboard accessible and removes a whole Unicode character on backspace', async () => {
+        const ui = await setup();
+        ui.pill()!.click();
+        ui.detect();
+        ui.input()!.value = 'Hi 😀';
+        ui.input()!.dispatchEvent(new Event('input', { bubbles: true }));
+        ui.root.querySelector<HTMLButtonElement>('.keyboard-toggle')!.click();
+        ui.detect();
+        await ui.fixture.whenStable();
+        const grid = ui.root.querySelector('[role="grid"]')!;
+        expect(grid.getAttribute('aria-label')).toBe('story.chat.keyboard.title');
+        expect(grid.querySelectorAll('button[tabindex="0"]')).toHaveLength(1);
+        ui.press('ArrowRight');
+        await ui.fixture.whenStable();
+        expect(document.activeElement!.textContent).toBe('b');
+        ui.root.querySelector<HTMLButtonElement>('[data-edit-key="backspace"]')!.click();
+        ui.detect();
+        expect(ui.input()!.value).toBe('Hi ');
+        ui.press('Escape');
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('yields to other overlays and Team Talk settings, and tears down with the scene', async () => {
+        const ui = await picker();
+        ui.modalOpen.set(true);
+        ui.detect();
+        await ui.tap(LibGamepadButton.A);
+        expect(ui.input()!.value).toBe('');
+        ui.modalOpen.set(false);
+        await ui.tap(LibGamepadButton.B);
+        ui.store.setGroundMenuOpen(true);
+        await ui.tap(LibGamepadButton.SELECT);
+        expect(ui.chat.panelOpen()).toBe(false);
+        ui.store.setGroundMenuOpen(false);
+        await ui.chat.setTeamTalkOn(false);
+        await ui.tap(LibGamepadButton.SELECT);
+        expect(ui.root.querySelector('app-chat-keyboard')).toBeNull();
+        await ui.chat.setTeamTalkOn(true);
+        await ui.tap(LibGamepadButton.B);
+        await ui.tap(LibGamepadButton.SELECT);
+        ui.scene$.next({ scene: { key: Scenes.MainMenu } });
+        ui.detect();
+        await ui.fixture.whenStable();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.pad.registered.has('chatKeyPick')).toBe(false);
     });
 });

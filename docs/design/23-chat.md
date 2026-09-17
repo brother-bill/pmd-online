@@ -253,8 +253,19 @@ keyup still reaches Phaser to release keys held before focus moved.
 - **Escape** closes the composer and returns focus to the game canvas, so
   Space/Enter act on gameplay rather than reopening the pill. The release
   grace prevents the closing key from triggering an underlying game action.
-- **Gamepad:** SELECT toggles chat, RB opens Quick Chat, B closes. The existing
-  `LibGameMenuComponent` provides Quick Chat's keyboard and pad navigation.
+- **Gamepad:** SELECT toggles chat with the on-screen character picker. It
+  reuses chat's existing binding, leaving RB (Quick Chat), LB (emotes), START
+  (menus), triggers (moves) and gameplay face buttons intact. Stick deflections
+  or d-pad presses navigate the Angular Aria grid; A selects a character or
+  an editing key, B closes. Backspace, space, shift, symbols and send are
+  selectable keys. D-pad holds repeat through `LibGamepadService`; SELECT
+  repeats are ignored until release. The picker offers Latin letters, digits,
+  punctuation and accented characters; native input still supports IME text.
+  Touch can open it with the labelled keyboard button beside the input;
+  the input is read-only while picking to avoid summoning a native keyboard.
+  Drafts survive switching input methods, Quick Chat and closing/reopening.
+  Successful sends clear the draft; throttled/rejected sends preserve it.
+  `LibGameMenuComponent` still provides Quick Chat's keyboard and pad navigation.
 - **Dialogs win:** opening and deferred focus both check `hasOpenDialogs()`.
   When Team Talk is disabled in settings, opening focuses the named panel
   instead; Quick Chat remains available.

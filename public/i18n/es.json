@@ -1958,6 +1958,15 @@
             }
         },
         "chat": {
+            "keyboard": {
+                "title": "Teclado en pantalla",
+                "hint": "Palanca / cruceta: mover · A: elegir · B: cerrar. También puedes usar las flechas y Entrar.",
+                "backspace": "Borrar",
+                "space": "Espacio",
+                "shift": "Mayúsculas",
+                "symbols": "Símbolos",
+                "send": "Enviar"
+            },
             "open": "Open chat",
             "openUnread": "Open chat, {{unread}} unread",
             "title": "Team Chat",
