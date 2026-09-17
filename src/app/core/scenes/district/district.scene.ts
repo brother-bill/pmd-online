@@ -37,6 +37,7 @@ import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './distric
 import { nearestWithin } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
 import { releaseCollider } from './collider-swap';
+import { bindPromptUpdates } from './prompt-lifetime';
 import {
     aboveTextureKey,
     belowTextureKey,
@@ -390,11 +391,19 @@ export abstract class DistrictScene extends BaseScene {
             .setVisible(false);
         this.attachExitOverlaps();
 
-        this.events.on('update', () => this.updatePrompt());
         // The prompt GLUES to the sprite on postupdate — after physics has
         // moved it this frame. Setting it in update() lags one step behind and
         // the label visibly shakes against the smooth sprite.
-        this.events.on('postupdate', () => this.followPrompt());
+        const prompt = this.interactPrompt;
+        bindPromptUpdates(this.events, prompt, {
+            update: () => this.updatePrompt(),
+            follow: () => this.followPrompt(),
+            release: () => {
+                if (this.interactPrompt !== prompt) return;
+                this.interactPrompt = undefined;
+                this.nearestTarget = null;
+            },
+        });
         // Presence: peers see us HERE, never as a ghost on another map.
         this.events.on('update', () => this.syncPresence());
 
