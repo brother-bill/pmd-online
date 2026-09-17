@@ -78,7 +78,6 @@ const SURFACES: readonly Surface[] = [
     { name: 'trade-post-dialog', file: `${DIALOGS}/trade-post-dialog/trade-post-dialog.component.ts`, windows: true },
     // §8: the surfaces that keep free scrolling ON PURPOSE. Listed here so
     // "finishing the migration" by converting the combat log fails loudly.
-    { name: 'dungeon-message-log', file: `${OVERLAYS}/dungeon-hud-overlay/dungeon-message-log.component.ts`, windows: false },
     { name: 'chat-widget', file: `${OVERLAYS}/chat/chat-widget.component.ts`, windows: false },
     { name: 'fishing-overlay', file: `${OVERLAYS}/fishing/fishing-overlay.component.ts`, windows: false },
     { name: 'story-text-dialog', file: `${DIALOGS}/story-text-dialog/story-text-dialog.component.ts`, windows: false },
@@ -100,7 +99,8 @@ describe('retro-list sweep (doc 29 §7b)', () => {
 
     it('covers every chooser doc 29 §1 lists (the audit is not scanning a stub)', () => {
         expect(windowed.length).toBeGreaterThanOrEqual(13);
-        expect(free.length).toBeGreaterThanOrEqual(5);
+        // Chat and combat now share the same free-scrolling surface.
+        expect(free.length).toBeGreaterThanOrEqual(4);
     });
 
     for (const surface of windowed) {

@@ -111,8 +111,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | **cursor list + a kept scrollbar — shipped, §7b.** The chooser windows; the details pane beside it is prose and keeps scrolling (§8) |
 | `home-editor` palette | `.rows` | chooser ×2 | **cursor list — shipped, §7b.** Palette and swatches both; `arrowsOut="pass"` because there is no dialog walk to decline Left/Right to |
 | `debug-asset-map` | `.map-body` | prose | leave; `?debug` only |
-| `dungeon-message-log` | `.message-preview` | **transcript** | **keeps its scrollbar — §8** |
-| `chat-widget` | `.chat-log` | **transcript** | **keeps its scrollbar — §8** |
+| `chat-widget` | `.chat-log` | **chat + dungeon transcript** | **keeps its scrollbar — §8** |
 | `chat-widget` | `.quick-menu` | chooser | already a `LibGameMenuComponent` — §5 |
 | `fishing-overlay` | `.log` | **transcript** | **keeps its scrollbar — §8** |
 | `story-text-dialog` | frame body | **prose** | keeps it — §8 |
@@ -935,8 +934,8 @@ exception.
 
 ## §8 What keeps free scrolling, and why that is the rule
 
-`dungeon-message-log` (`role="log" aria-live="polite"`), `chat-widget`'s
-`.chat-log` (tail-follow at `:463-469`), `fishing-overlay`'s `.log`, and
+`chat-widget`'s combined chat/dungeon `.chat-log` (`role="log" aria-live="off"`,
+with peer chat announced separately through a polite status region), `fishing-overlay`'s `.log`, and
 `story-text-dialog`'s prose body **keep their scrollbars**. Four reasons,
 any one of which would be enough:
 
@@ -944,8 +943,9 @@ any one of which would be enough:
    on it would be a cursor that selects nothing.
 2. Rows are variable-height wrapped prose; a fixed `pageSize` over them
    windows an arbitrary amount of text.
-3. They are live regions AT already streams. Chunking a stream into pages
-   fights the thing that is already working.
+3. Screen readers can read their history continuously. Combat is quiet by
+   default; peer chat uses a separate polite announcement. Paging would
+   interrupt history reading.
 4. They append asynchronously *while open*, which is exactly the case §3.1
    deliberately did not have to solve for v1.
 

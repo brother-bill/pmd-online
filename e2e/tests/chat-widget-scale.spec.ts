@@ -222,6 +222,8 @@ async function measurePass(
             await expect(soloInput, 'an absent input reads as broken').toBeVisible();
             await expect(soloInput).toBeEnabled();
             await expect(soloInput).toHaveAttribute('placeholder', /say something/i);
+            // Help is disclosed on demand to keep the bar compact.
+            await panel.locator('summary').click();
             // ...and the caveat resolves to real, visible text (4.1.2).
             const reasonId = await soloInput.getAttribute('aria-describedby');
             expect(reasonId, 'the solo field must describe itself').toBeTruthy();
