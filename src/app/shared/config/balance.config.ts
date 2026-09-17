@@ -8,6 +8,15 @@ import type { PMDMoveRange } from '../lib/pokemon-data';
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Native-size furniture arranged around the unchanged wares station, back to front. */
+    waresStallDisplay: [
+        { furniture: 'tent', dx: 0, dy: -34 },
+        { furniture: 'storage_box', dx: 28, dy: 2 },
+        { furniture: 'sign', dx: -30, dy: -6 },
+        { furniture: 'stump_table', dx: 0, dy: 12 },
+        { furniture: 'pot', dx: -14, dy: 8 },
+        { furniture: 'berry_basket_blue', dx: 14, dy: 10 },
+    ],
     /**
      * Applied to all enemy outgoing damage vs player/allies.
      * 2026-07-15 rebalance: 0.65 → 0.8 — walking regen (naturalRegen) came

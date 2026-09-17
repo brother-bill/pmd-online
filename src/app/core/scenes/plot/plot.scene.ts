@@ -541,19 +541,27 @@ export class PlotScene extends DistrictScene {
      * Kecleon's furniture counter on the west road (doc 32 §3, H4).
      *
      * The label, the walk-up and the shop are `anchorLabel`/`interact`'s; this
-     * is only the picture — a counter primitive of a piece with the model
-     * homes beside it, and the green brother idling behind it. A sprite that
+     * is only the picture — a stocked tent with the green brother idling
+     * behind its display table. A sprite that
      * fails to load leaves the stall walkable-up-to and the shop openable,
      * which is the same bargain every station keeper in town is on.
      */
     private async createWaresKeeper(): Promise<void> {
         const at = this.anchors.wares;
         if (!at) return;
-        const counter = this.add.graphics().setDepth(8);
-        counter.fillStyle(0x6b5233, 1);
-        counter.fillRect(at.x - 28, at.y + 6, 56, 14);
-        counter.fillStyle(0xe8dca6, 1);
-        counter.fillRect(at.x - 28, at.y + 2, 56, 6);
+        // Native-size PMDO furniture, already loaded by onDistrictPreload.
+        // Back-to-front order keeps the pottery on the table and the keeper
+        // visible in the tent opening. These are scenery images only: no
+        // bodies or pointer targets change the map's existing walk-up point.
+        for (const piece of BALANCE.waresStallDisplay) {
+            const def = getFurnitureDef(piece.furniture);
+            if (!def) continue;
+            const texture = propKey(def);
+            if (!this.textures.exists(texture)) continue;
+            this.add
+                .image(at.x + piece.dx, at.y + piece.dy, texture)
+                .setDepth(DISTRICT_DEPTHS.prop);
+        }
 
         try {
             const info = getPMDSpriteInfo('Kecleon');
