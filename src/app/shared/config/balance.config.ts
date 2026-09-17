@@ -568,12 +568,17 @@ export const BALANCE = {
     /** What Kecleon PAYS for your item, as a share of his own asking price. */
     dungeonShopSellShare: 0.35,
     /**
-     * Thievery (EoS): every Kecleon on the floor turns on the party, and
-     * these are the reinforcements that arrive with them — levels at the
-     * floor's own curve plus `kecleonTheftLevelBonus`, one extra speed stage.
+     * Shopkeepers and their posse use the Lv90 row in docs/faq/level-up-stats.txt,
+     * #352: 330 HP and 255 in every combat stat, independent of floor depth.
+     * This is our chosen threat level, not a claim about EoS's spawn level.
+     * recruitment.txt, "Fighting Kecleon", supplies double-speed pursuit.
      */
+    kecleonStats: { level: 90, maxHp: 330, atk: 255, def: 255, spAtk: 255, spDef: 255 },
+    kecleonTravelSpeed: 2,
+    /** Calm keepers are neutral to AI, but player damage provokes the shop. */
+    kecleonAggro: { ignorePassiveTargets: true, onDamage: true },
+    /** Thievery brings these additional brothers onto the current floor. */
     kecleonTheftWave: { min: 3, max: 6 },
-    kecleonTheftLevelBonus: 10,
     /**
      * Rank points docked at run end for walking out with unpaid goods, per
      * 100 Poké of loot stolen (rounded up, and never more than the cap). The

@@ -10,10 +10,11 @@ vi.mock('phaser', async () =>
 
 import { describe, expect, it } from 'vitest';
 import { TurnEngine } from './turn-engine';
+import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import { EntityGrid } from './entity-grid';
-import { createEntityStats } from './entity-stats-factory';
-import { captureEnemyCarry } from './enemy-spawner';
-import type { DungeonEntity } from './entity-types';
+import { createEntityStats, createKecleonStats } from './entity-stats-factory';
+import { captureEnemyCarry, EnemySpawner } from './enemy-spawner';
+import { isReplicatedEnemyId, type DungeonEntity } from './entity-types';
 
 /**
  * Leader faint (doc 03 §4, revised 2026-07-28): the leader going down ENDS
@@ -191,5 +192,39 @@ describe('enemy carry across a mid-run rebuild', () => {
         live.moves.push('Surf');
         expect(carry[0].position.x).toBe(9);
         expect(carry[0].moves).toEqual(['Water Gun']);
+    });
+});
+
+
+describe('shopkeeper rebuild state', () => {
+    afterEach(() => vi.restoreAllMocks());
+    it.each([true, false])('preserves passive=%s and the wounded combat profile', async isPassive => {
+        const keeper = {
+            id: 'kecleon-shopkeeper', speciesName: 'Kecleon', pokemonId: '0352',
+            stats: { ...createKecleonStats(), hp: 123 }, position: { x: 2, y: 1 },
+            direction: 'left', moves: ['Slash'], isPassive,
+        } as DungeonEntity;
+        // Stub rendering only; exercise the real capture, respawn and grid insertion.
+        vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockReturnValue({
+            sprite: {}, shadow: {},
+        } as never);
+        vi.spyOn(PMDAnimationDriver.prototype, 'ensureAnimations').mockImplementation(() => undefined);
+        vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => undefined);
+        const carry = captureEnemyCarry([keeper]);
+        expect(carry[0].isPassive).toBe(isPassive);
+        const restored = await EnemySpawner.respawnCarried(
+            {} as never, new EntityGrid(),
+            { loadPokemon: async () => ({}) } as never, carry,
+        );
+        expect(restored[0].isPassive).toBe(isPassive);
+        expect(restored[0].stats).toMatchObject({
+            level: 90, hp: 123, maxHp: 330, atk: 255, def: 255, travelSpeed: 2,
+        });
+    });
+
+    it('reports player damage to the keeper and posse through multiplayer authority', () => {
+        expect(isReplicatedEnemyId('kecleon-shopkeeper')).toBe(true);
+        expect(isReplicatedEnemyId('kecleon-thief-hunter-0-10')).toBe(true);
+        expect(isReplicatedEnemyId('ally-kecleon')).toBe(false);
     });
 });

@@ -8,8 +8,9 @@ import type { PokemonConfig } from '../../../config/pokemon.config';
 import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
 import type { DungeonEntity, GridPosition } from './entity-types';
-import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
+import { createEntityStats, createKecleonStats, getDefaultMoveset } from './entity-stats-factory';
 import { chance, gameplayRng, randInt } from '../rng';
+import { isKecleonShopEnemy } from '../../../config/kecleon-shop.config';
 import { BALANCE } from '../../../config/balance.config';
 import { animationsForMoves } from '../../../config/sprite-animation-sets';
 import { clampSpawnLevel } from '../../../config/dungeon-registry';
@@ -63,6 +64,7 @@ export interface EnemyCarry {
     direction: string;
     moves: string[];
     shiny: boolean;
+    isPassive?: boolean;
 }
 
 /** Snapshot the live enemies for a rebuild on the SAME floor. */
@@ -79,6 +81,7 @@ export function captureEnemyCarry(enemies: readonly DungeonEntity[]): EnemyCarry
             direction: e.direction,
             moves: [...e.moves],
             shiny: e.isShiny === true,
+            isPassive: e.isPassive,
         }));
 }
 
@@ -365,7 +368,9 @@ export class EnemySpawner {
         for (const result of results) {
             if (result.status !== 'fulfilled' || !result.value.manager) continue;
             const { entry, manager } = result.value;
-            const stats = createEntityStats(entry.species, entry.level);
+            const stats = isKecleonShopEnemy(entry.id)
+                ? createKecleonStats()
+                : createEntityStats(entry.species, entry.level);
             stats.hp = Math.max(0, Math.min(stats.maxHp, entry.hp));
             const driver = new PMDAnimationDriver(scene, manager);
             const enemy = new EnemyEntity(
@@ -379,6 +384,7 @@ export class EnemySpawner {
                 [...entry.moves],
             );
             enemy.isShiny = entry.shiny;
+            enemy.isPassive = entry.isPassive === true;
             enemy.direction = entry.direction as typeof enemy.direction;
             if (!entityGrid.add(enemy)) {
                 enemy.destroy();
