@@ -13,6 +13,7 @@ import { TownRecordsService } from '../../../../core/services/town-records/town-
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { BALANCE } from '../../../config/balance.config';
 import type { CoinFlipOutcome } from '../../../../core/services/daily/daily-cycle.service';
 
 /**
@@ -28,6 +29,12 @@ import type { CoinFlipOutcome } from '../../../../core/services/daily/daily-cycl
  * connection comes back. An error dialog, a disabled station or a locally
  * rolled prize would each fail one of the assertions below.
  */
+
+beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+});
 
 const DAY = '2026-09-11';
 const PRIZE = coinPrizeForDayKey(DAY)!;
@@ -57,6 +64,7 @@ interface Harness {
     outcome: CoinFlipOutcome;
     spent: { won: boolean; itemId: string | null; money: number } | null;
     pay: boolean;
+    pending: boolean;
 }
 
 function render(harness: Partial<Harness> = {}) {
@@ -65,7 +73,8 @@ function render(harness: Partial<Harness> = {}) {
     // The pot rides the grant ledger, not addToBag: `pay` is true exactly
     // once per winning day, so a full bag used to leave the prize nowhere to
     // go and a reload mid-credit lost it with the server row already spent.
-    const grant = vi.fn(async () => 'bag' as const);
+    const grant = vi.fn(async () => (harness.pending ? ('pending' as const) : ('bag' as const)));
+    const drain = vi.fn(async () => undefined);
     const earnMoney = vi.fn(async () => 0);
     const markDirty = vi.fn();
 
@@ -73,7 +82,10 @@ function render(harness: Partial<Harness> = {}) {
     TestBed.configureTestingModule({
         imports: [CoinFlipDialogComponent],
         providers: [
-            { provide: CasinoService, useValue: { snapshot: async () => ({ money: 0, round: null }) } },
+            {
+                provide: CasinoService,
+                useValue: { snapshot: async () => ({ money: 0, round: null }) },
+            },
             { provide: DialogRef, useValue: { close: () => undefined } },
             {
                 provide: DailyCycleService,
@@ -95,21 +107,23 @@ function render(harness: Partial<Harness> = {}) {
                 },
             },
             { provide: SaveService, useValue: { earnMoney } },
-            { provide: ItemGrantService, useValue: { grant } },
+            { provide: ItemGrantService, useValue: { grant, drain } },
             { provide: SyncService, useValue: { markDirty } },
             { provide: TranslationService, useValue: transStub },
         ],
     });
     const fixture = TestBed.createComponent(CoinFlipDialogComponent);
     fixture.detectChanges();
-    return { fixture, claim, recordCoinFlip, grant, earnMoney, markDirty };
+    return { fixture, claim, recordCoinFlip, grant, drain, earnMoney, markDirty };
 }
 
 async function flush(fixture: { detectChanges(): void }): Promise<void> {
     for (let i = 0; i < 4; i++) {
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
     }
+    await vi.advanceTimersByTimeAsync(BALANCE.casino.coinFlipMs);
+    fixture.detectChanges();
 }
 
 function text(fixture: { nativeElement: HTMLElement }, selector: string): string {
@@ -117,9 +131,11 @@ function text(fixture: { nativeElement: HTMLElement }, selector: string): string
 }
 
 function flipButton(fixture: { nativeElement: HTMLElement }): HTMLButtonElement | null {
-    return [...fixture.nativeElement.querySelectorAll<HTMLButtonElement>('button')].find(
-        button => button.textContent?.trim() === lookup('story.daily.coin.flip'),
-    ) ?? null;
+    return (
+        [...fixture.nativeElement.querySelectorAll<HTMLButtonElement>('button')].find(
+            button => button.textContent?.trim() === lookup('story.daily.coin.flip'),
+        ) ?? null
+    );
 }
 
 describe('CoinFlipDialogComponent (doc 21 §4)', () => {
@@ -146,6 +162,47 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
         expect(region.getAttribute('role')).toBe('status');
         expect(region.getAttribute('aria-live')).toBe('polite');
         expect(region.textContent).toContain(String(PRIZE.money));
+    });
+
+    it('saves prizes before the flip but never opens a make-room prompt after closing', async () => {
+        const { fixture, recordCoinFlip, grant, drain, earnMoney } = render({
+            pending: true,
+            outcome: { kind: 'won', dayKey: DAY, prize: PRIZE, alreadyClaimed: false },
+        });
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(recordCoinFlip).toHaveBeenCalledTimes(1);
+        expect(fixture.nativeElement.querySelector('.spinning')).not.toBeNull();
+        expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.flipping'));
+        expect(grant).toHaveBeenCalledWith(expect.objectContaining({ interactive: false }));
+        expect(earnMoney).toHaveBeenCalledExactlyOnceWith(PRIZE.money);
+        expect(drain).not.toHaveBeenCalled();
+        fixture.destroy();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(grant).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: `coin:${DAY}`,
+                interactive: false,
+            }),
+        );
+        expect(earnMoney).toHaveBeenCalledExactlyOnceWith(PRIZE.money);
+        expect(drain).not.toHaveBeenCalled();
+    });
+
+    it('offers room for a saved pending prize only after the coin lands', async () => {
+        const { fixture, drain } = render({
+            pending: true,
+            outcome: { kind: 'won', dayKey: DAY, prize: PRIZE, alreadyClaimed: false },
+        });
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(drain).not.toHaveBeenCalled();
+        await flush(fixture);
+        expect(text(fixture, '.outcome')).toContain(String(PRIZE.money));
+        expect(drain).toHaveBeenCalledExactlyOnceWith({ interactive: true });
     });
 
     it('credits a fresh win exactly once, and only when the record says to', async () => {
@@ -283,7 +340,10 @@ describe('CoinFlipDialogComponent — who gets told to sign in', () => {
         TestBed.configureTestingModule({
             imports: [CoinFlipDialogComponent],
             providers: [
-            { provide: CasinoService, useValue: { snapshot: async () => ({ money: 0, round: null }) } },
+                {
+                    provide: CasinoService,
+                    useValue: { snapshot: async () => ({ money: 0, round: null }) },
+                },
                 DailyCycleService,
                 {
                     provide: PmdAuthService,

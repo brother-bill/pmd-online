@@ -28,6 +28,8 @@
             "gold-pendant": "Colgante dorado"
         },
         "casino": {
+            "in-air": "{{bet}} Poké a {{side}} — en el aire…",
+            "flipping": "La moneda está en el aire…",
             "daily": "Lanzamiento diario gratis",
             "station": "Casino de Meowth",
             "title": "Casino del patio de juegos",

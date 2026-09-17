@@ -913,6 +913,8 @@
             "gold-pendant": "Gold pendant"
         },
         "casino": {
+            "in-air": "{{bet}} Poké on {{side}} — in the air…",
+            "flipping": "The coin is in the air…",
             "daily": "Free daily toss",
             "station": "Meowth's Casino",
             "title": "Play Yard Casino",
