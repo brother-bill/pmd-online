@@ -1178,7 +1178,11 @@ export class TradePostDialogComponent {
                     this.market.imports(),
                     this.market.vault(),
                 ]);
-                this.offers.set(stall.data.rows);
+                // A failed import read returns an empty local fallback, not
+                // authoritative stock. Keep the last offers (and cursor) while
+                // the delayed-courier notice is shown; only the server can
+                // tell us the stall is actually empty.
+                if (stall.source === 'server') this.offers.set(stall.data.rows);
                 this.applyVault(vault.data);
                 this.source.set(stall.source === 'server' ? vault.source : stall.source);
                 break;
