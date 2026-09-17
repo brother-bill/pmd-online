@@ -108,10 +108,10 @@ describe('roster cap coverage (doc 28 §4)', () => {
 
     it('files the quiz starter and the partner with the register', () => {
         const quiz = read(QUIZ_SCENE);
-        expect(quiz).toContain("register(starter, 'quiz')");
+        expect(quiz).toContain("register(starter, 'quiz', { nature: dominantNature })");
         expect(quiz).toContain("register(entry, 'partner')");
         // Fire-and-queue: the quiz must not await the network mid-reveal
-        expect(quiz).toMatch(/void this\.guildRegistry\.register\(starter, 'quiz'\)/);
+        expect(quiz).toMatch(/void this\.guildRegistry\.register\(starter, 'quiz',/);
     });
 });
 

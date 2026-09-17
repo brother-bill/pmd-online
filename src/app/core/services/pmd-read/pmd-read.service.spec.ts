@@ -66,7 +66,10 @@ describe('PmdReadService', () => {
         fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
             statusCode: 429, message: 'ThrottlerException: Too Many Requests',
         }), { status: 429, headers: { 'Retry-After': retryAfter, 'cf-ray': 'proxied' } }));
-        expect(await get()).toEqual({ data: null, source: 'local' });
+        // `status` carries the refusal: a 429 is the server answering, not a
+        // cache hit, and a caller that reports failures has to be able to tell
+        // those apart. See PmdReadResult.
+        expect(await get()).toEqual({ data: null, source: 'local', status: 429 });
         expect(reads.lastRateLimit()?.origin).toBe('nestjs');
         expect(reads.rateLimited()).toBe(true);
         for (const path of ['/pmd/vault', '/pmd/market', '/pmd/market/mine', '/pmd/import', '/pmd/parcels', '/pmd/registry/attestation']) {
