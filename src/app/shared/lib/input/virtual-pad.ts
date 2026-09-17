@@ -42,7 +42,7 @@ export function setVirtualButton(index: number, pressed: boolean): void {
 
 /**
  * Snapshot as a browser Gamepad, or null while the touch UI is unmounted.
- * A physical pad always wins over this one (see activeGamepad()).
+ * Active touch input takes priority over physical pads (see activeGamepad()).
  */
 export function virtualGamepad(): Gamepad | null {
     if (!state.enabled) return null;
