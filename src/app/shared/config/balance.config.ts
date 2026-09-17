@@ -1245,6 +1245,8 @@ export const BALANCE = {
     chatEnabled: true,
     /** Team Talk hard length cap — enforced on send AND on receive. */
     chatMaxChars: 140,
+    /** Deliberate stick deflection for the on-screen text picker. */
+    chatKeyboardStickThreshold: 0.6,
     /** Minimum ms between two local sends (Quick Chat and Team Talk share it). */
     chatRateLimitMs: 1000,
     /** Session log line cap — chat is never persisted, this bounds memory. */

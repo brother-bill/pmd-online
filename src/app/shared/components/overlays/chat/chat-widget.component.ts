@@ -20,6 +20,8 @@ import {
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { ChatKeyboardComponent } from './chat-keyboard.component';
+import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -61,7 +63,7 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
     selector: 'app-chat-widget',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameMenuComponent],
+    imports: [LibGameMenuComponent, ChatKeyboardComponent],
     host: { '(document:keydown)': 'onDocumentKeydown($event)' },
     template: `
         @if (visible()) { @if (!chat.panelOpen() && !store.dungeonActive()) {
@@ -91,6 +93,7 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
         <section
             #panelBox
             class="chat-panel"
+            [class.with-keyboard]="keyboardOpen()"
             tabindex="-1"
             (keydown)="onPanelKeydown($event)"
             (focusin)="chat.setInputFocused(true)"
@@ -157,10 +160,16 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                     class="talk-input"
                     type="text"
                     [attr.maxlength]="maxChars"
+                    [value]="draft()"
+                    (input)="draft.set(talkInput.value)"
+                    [readOnly]="keyboardOpen()"
                     [attr.placeholder]="talkPlaceholder()"
                     [attr.aria-label]="talkPlaceholder()"
                     [attr.aria-describedby]="inParty() ? null : noPartyReasonId"
                     (keydown)="onInputKeydown($event)" />
+                <button type="button" class="pmd-button keyboard-toggle"
+                    [attr.aria-expanded]="keyboardOpen()"
+                    (click)="toggleKeyboard()">{{ t('story.chat.keyboard.title') }}</button>
                 <button
                     type="button"
                     class="pmd-button"
@@ -186,6 +195,10 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 </button>
             </div>
 
+            @if (keyboardOpen() && chat.teamTalkOn()) {
+            <app-chat-keyboard [(text)]="draft" [disabled]="pickerBlocked()"
+                (send)="sendTeamTalk(draft())" />
+            }
             <div class="chat-help">
                 <p class="notice hint-row">{{ hintText() }}</p>
                 <details>
@@ -387,6 +400,10 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 --lib-game-menu-cursor-offset-left: 0.5em;
             }
 
+            .chat-panel.with-keyboard {
+                max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+            }
+
             .chat-help {
                 display: flex;
                 flex-wrap: wrap;
@@ -559,7 +576,7 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                     right: 8px;
                 }
 
-                .chat-panel {
+                .chat-panel, .chat-panel.with-keyboard {
                     top: calc(100vw / var(--pmd-game-aspect, 1.78) + 8px);
                     left: 8px;
                     right: 8px;
@@ -641,6 +658,15 @@ export class ChatWidgetComponent {
     private readonly trans = inject(TranslationService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly destroyRef = inject(DestroyRef);
+
+    private readonly hubMenu = inject(HubMenuService);
+    protected readonly draft = signal('');
+    protected readonly keyboardOpen = signal(false);
+    protected readonly pickerBlocked = computed(() =>
+        this.dialogService.hasOpenDialogs() || this.store.groundMenuOpen() ||
+        this.store.moveWheelOpen() || this.chat.emoteWheelOpen() || this.hubMenu.open(),
+    );
+    private toggleHeld = false;
 
     protected readonly maxChars = BALANCE.chatMaxChars;
     private readonly history = new ChatTranscript();
@@ -770,12 +796,17 @@ export class ChatWidgetComponent {
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(event => {
-                if (event.type !== 'down' || !this.visible()) return;
-                if (this.dialogService.hasOpenDialogs()) return;
+                // SELECT is a toggle, so ignore the service's held-button repeats.
+                if (event.action === PAD_ACTIONS.TOGGLE) {
+                    if (event.type === 'up') { this.toggleHeld = false; return; }
+                    if (this.toggleHeld) return;
+                    this.toggleHeld = true;
+                }
+                if (event.type !== 'down' || !this.visible() || this.pickerBlocked()) return;
                 switch (event.action) {
                     case PAD_ACTIONS.TOGGLE:
                         if (this.chat.panelOpen()) this.closePanel();
-                        else this.openPanel();
+                        else this.openPanel(true);
                         break;
                     case PAD_ACTIONS.QUICK:
                         this.openPanel();
@@ -823,6 +854,7 @@ export class ChatWidgetComponent {
             if (!this.visible()) {
                 this.chat.panelOpen.set(false);
                 this.quickOpen.set(false);
+                this.keyboardOpen.set(false);
                 this.chat.setInputFocused(false);
             }
         });
@@ -886,8 +918,9 @@ export class ChatWidgetComponent {
         }
     }
 
-    protected openPanel(): void {
-        if (this.dialogService.hasOpenDialogs()) return;
+    protected openPanel(withKeyboard = false): void {
+        if (this.pickerBlocked()) return;
+        this.keyboardOpen.set(withKeyboard && this.chat.teamTalkOn());
         this.quickOpen.set(false);
         this.chat.panelOpen.set(true);
         this.followLatest = true;
@@ -897,6 +930,7 @@ export class ChatWidgetComponent {
 
     /** Return focus to the canvas so Space/Enter act on the game after closing. */
     protected closePanel(restoreFocus = true): void {
+        this.keyboardOpen.set(false);
         this.quickOpen.set(false);
         this.quickGroup.set(null);
         this.chat.panelOpen.set(false);
@@ -934,6 +968,7 @@ export class ChatWidgetComponent {
 
     protected openQuick(): void {
         if (!this.chat.quickChatReady()) return;
+        this.keyboardOpen.set(false);
         this.quickGroup.set(null);
         this.quickIndex.set(0);
         this.quickOpen.set(true);
@@ -1002,10 +1037,17 @@ export class ChatWidgetComponent {
         }
     }
 
-    protected sendTeamTalk(): void {
-        const input = this.talkInput()?.nativeElement;
-        if (!input) return;
-        if (this.chat.sendTeamTalk(input.value)) input.value = '';
+    protected toggleKeyboard(): void {
+        this.keyboardOpen.update(open => !open);
+        if (!this.keyboardOpen()) this.focusTalkInput();
+    }
+
+    protected sendTeamTalk(text = this.talkInput()?.nativeElement.value ?? this.draft()): void {
+        if (this.chat.sendTeamTalk(text)) {
+            this.draft.set('');
+            const input = this.talkInput()?.nativeElement;
+            if (input) input.value = '';
+        }
     }
 
     protected toggleMute(entry: ChatEntry): void {
@@ -1036,6 +1078,7 @@ export class ChatWidgetComponent {
                 this.destroyRef.destroyed ||
                 !this.chat.panelOpen() ||
                 this.quickOpen() ||
+                (this.keyboardOpen() && this.chat.teamTalkOn()) ||
                 this.dialogService.hasOpenDialogs()
             )
                 return;
