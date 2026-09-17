@@ -6,6 +6,7 @@ import {
     DEFAULT_PMD_STAT_STAGES,
     pmdGenerations as gens,
 } from '../../pokemon-data';
+import { KECLEON_SPECIES } from '../../../config/kecleon-shop.config';
 import { BALANCE } from '../../../config/balance.config';
 import { traversalFor } from './terrain-traversal';
 import { filterImplementedMoves } from './move-support';
@@ -98,6 +99,21 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
         // the species can be, not the rolled ability slot.
         traversal: traversalFor(species.types, Object.values(species.abilities)),
     };
+}
+
+/** The counter and the pursuit share one floor-independent combat profile. */
+export function createKecleonStats(): EntityStats {
+    const profile = BALANCE.kecleonStats;
+    const stats = createEntityStats(KECLEON_SPECIES, profile.level);
+    applyPermanentBoosts(stats, {
+        maxHp: profile.maxHp - stats.maxHp,
+        atk: profile.atk - stats.atk,
+        def: profile.def - stats.def,
+        spAtk: profile.spAtk - stats.spAtk,
+        spDef: profile.spDef - stats.spDef,
+    });
+    stats.travelSpeed = BALANCE.kecleonTravelSpeed;
+    return stats;
 }
 
 /**
