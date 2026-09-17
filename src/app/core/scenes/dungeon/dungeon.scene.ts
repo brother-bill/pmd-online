@@ -1706,6 +1706,7 @@ export class DungeonScene extends BaseScene {
                     resume.turnCount ?? 0,
                     resume.money ?? 0,
                     resume.shopHostile ?? false,
+                    resume.shopTheftValue ?? 0,
                 );
                 // The floor's clock is part of the floor, so a resume picks
                 // it back up where the park left it (doc 30 §1.3) — resting
@@ -3236,6 +3237,10 @@ export class DungeonScene extends BaseScene {
             void this.persistLeader();
             const def = this.run.dungeon();
             const endReason = this.dungeonTurnStore.endReason();
+            // Settle held wares before an SOS can snapshot the run. A rescued
+            // team still carries the theft into its eventual live exit; an
+            // abandoned collapse remains exempt from the rank penalty below.
+            commitShopTheft(this.dungeonTurnStore, m => this.dungeonTurnStore.addMessage(m));
             // Stacks fold back into saved rows here (doc 30 §1.4): the bag
             // that walked out as slots is stored as "how many, how many of
             // them stuck".
@@ -3392,12 +3397,6 @@ export class DungeonScene extends BaseScene {
             this.activeMissions = [];
             for (const sprite of this.missionClientSprites.values()) sprite.destroy();
             this.missionClientSprites.clear();
-            // Thievery settles here (doc 30 §1.3). Anything still held when
-            // the run ends left the dungeon with the party, so it counts as
-            // stolen — the on-floor paths (stairs, Escape Orb, warp, the
-            // "run for it" button) have usually committed it already, and
-            // this is the catch-all for a run that ended some other way.
-            commitShopTheft(this.dungeonTurnStore, m => this.dungeonTurnStore.addMessage(m));
             const stolenValue = this.dungeonTurnStore.shopTheftValue();
             // A collapse is its own punishment: the haul is gone with the
             // team, so there is nothing to have got away with.
@@ -5114,6 +5113,7 @@ export class DungeonScene extends BaseScene {
             // without this the wind would be resettable from the hub
             turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
             shopHostile: this.dungeonTurnStore.shopHostile(),
+            shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             status: 'active',
             rescueJobId: null,
             // Resume rebuilds this floor from the seed — without the looted
@@ -5228,6 +5228,7 @@ export class DungeonScene extends BaseScene {
             turnCount: this.dungeonTurnStore.turnNumber(),
             turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
             shopHostile: this.dungeonTurnStore.shopHostile(),
+            shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             status: 'awaiting-rescue',
             rescueJobId: job.id,
             rescueRewardItem: offer?.itemKey ?? null,

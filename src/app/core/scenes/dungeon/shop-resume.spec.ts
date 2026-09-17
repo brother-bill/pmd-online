@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Scene modules read Phaser's UMD camera constants at import time.
@@ -15,8 +16,10 @@ import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.servic
 import type { PmdRunState } from '../../services/database/database.service';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { AppEvents } from '../../../shared/events';
 
-describe('shop hostility across save/resume', () => {
+describe('shop state across save/resume', () => {
     let run: DungeonRunService;
     let store: InstanceType<typeof DungeonTurnStore>;
     const dungeon = DUNGEON_REGISTRY[0];
@@ -63,6 +66,8 @@ describe('shop hostility across save/resume', () => {
     });
 
     it.each(['story', 'pit', 'raid'] as const)('carries hostility through a %s resume', async mode => {
+        store.holdForPurchase({ itemKey: 'apple', count: 1, price: 180, from: { x: 1, y: 1 } });
+        store.commitShopTheft();
         const state = await save(true);
         const hub = {
             run,
@@ -82,15 +87,19 @@ describe('shop hostility across save/resume', () => {
         }
         const resume = run.consumeResume()!;
         expect(resume.shopHostile).toBe(true);
+        expect(resume.shopTheftValue).toBe(180);
         store.startDungeon();
         store.resumeRunState(resume.floor, resume.belly, resume.inventory,
-            resume.turnCount, resume.money, resume.shopHostile);
+            resume.turnCount, resume.money, resume.shopHostile, resume.shopTheftValue);
         expect(store.shopHostile()).toBe(true);
+        expect(store.shopTheftValue()).toBe(180);
         // Hostility belongs to this floor, not the next shop or expedition.
         store.resetForNewFloor();
         expect(store.shopHostile()).toBe(false);
+        expect(store.shopTheftValue()).toBe(180);
         store.setShopHostile(true);
         store.startDungeon();
+        expect(store.shopTheftValue()).toBe(0);
         expect(store.shopHostile()).toBe(false);
     });
 
@@ -98,6 +107,79 @@ describe('shop hostility across save/resume', () => {
         store.setShopHostile(true);
         store.resumeRunState(2, 80, [], 10, 0, hostile);
         expect(store.shopHostile()).toBe(false);
+    });
+
+    it.each([false, true])('preserves cumulative theft in a snapshot (SOS=%s)', async rescue => {
+        store.holdForPurchase({ itemKey: 'apple', count: 1, price: 180, from: { x: 1, y: 1 } });
+        store.commitShopTheft();
+        store.resetForNewFloor();
+        store.holdForPurchase({ itemKey: 'apple', count: 1, price: 120, from: { x: 2, y: 2 } });
+        store.commitShopTheft();
+        const state = await save(true, rescue);
+        expect(state.shopTheftValue).toBe(300);
+    });
+
+    it('defaults legacy theft value to zero instead of inheriting another run', () => {
+        store.holdForPurchase({ itemKey: 'apple', count: 1, price: 180, from: { x: 1, y: 1 } });
+        store.commitShopTheft();
+        store.resumeRunState(2, 80, [], 10, 0);
+        expect(store.shopTheftValue()).toBe(0);
+    });
+
+    it.each([
+        { outcome: 'escape' as const, frozen: false },
+        { outcome: 'defeat' as const, frozen: false },
+        { outcome: 'defeat' as const, frozen: true },
+    ])('settles resumed theft on $outcome (SOS=$frozen)', async ({ outcome, frozen }) => {
+        // Prior-floor theft survives the resume; held goods must be counted
+        // before an SOS saves, and only a live exit charges rank points.
+        store.resumeRunState(2, 80, [], 10, 0, false, 180);
+        store.holdForPurchase({ itemKey: 'apple', count: 1, price: 120, from: { x: 2, y: 2 } });
+        store.setEndReason(outcome);
+        const penalizeRp = vi.fn(async (penalty: number) => penalty);
+        const maybePostRescue = vi.fn(async () => {
+            expect(store.shopTheftValue()).toBe(300);
+            expect(store.unpaidItems()).toEqual([]);
+            if (frozen) expect((await save(true, true)).shopTheftValue).toBe(300);
+            return frozen;
+        });
+        const open = vi.fn(() => ({ closed: of(undefined) }));
+        const handlers = new Map<string, () => Promise<void>>();
+        const scene = {
+            run,
+            dungeonTurnStore: store,
+            input: {},
+            onBus: (event: string, handler: () => Promise<void>) => handlers.set(event, handler),
+            persistLeader: async () => {},
+            collectPartySummary: () => [],
+            activeMissions: [],
+            missionClientSprites: new Map(),
+            maybePostRescue,
+            applyCollapsePenalty: async () => 0,
+            saveService: {
+                getMissions: async () => [],
+                penalizeRp,
+                returnLootToBag: async () => ({ toBag: [], toStorage: [], owed: [] }),
+            },
+            db: { clearRunState: vi.fn() },
+            syncService: { pushSnapshot: async () => {} },
+            cleanupTurnSystem: vi.fn(),
+            dialogService: { open },
+            changeScene: vi.fn(),
+        } as unknown as DungeonScene;
+        DungeonScene.prototype['setupEventHandlers'].call(scene);
+        await handlers.get(AppEvents.RETURN_TO_HUB)!();
+        if (outcome === 'escape') {
+            const penalty = Math.min(BALANCE.kecleonTheftRpPenaltyCap,
+                Math.ceil(3 * BALANCE.kecleonTheftRpPenaltyPer100));
+            expect(penalizeRp).toHaveBeenCalledExactlyOnceWith(penalty);
+            expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+                data: expect.objectContaining({ stolenValue: 300, rpLost: penalty }),
+            }));
+        } else {
+            expect(maybePostRescue).toHaveBeenCalledOnce();
+            expect(penalizeRp).not.toHaveBeenCalled();
+        }
     });
 
     it('reinstates retaliation even when the restored store is already hostile', async () => {
