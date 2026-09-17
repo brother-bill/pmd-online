@@ -137,7 +137,7 @@ async function measureAtSize(
         // this deterministic. It renders inside .overlay-wrapper, the same
         // design-scaled box the real HUD (status panel, hub menu, ...) uses,
         // so "Play" is a faithful stand-in for "a representative HUD label."
-        const hudLabel = page.getByRole('option', { name: /^play/i });
+        const hudLabel = page.getByRole('option', { name: /^play$/i });
         await expect(hudLabel, `${label}: main menu never appeared`).toBeVisible({
             timeout: 15_000,
         });

@@ -56,7 +56,7 @@ async function assetsReachable(page: Page): Promise<boolean> {
 /** Quiz → hub → Tiny Woods → B1F staged, with a live player entity. */
 async function enterDungeon(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play/i }).click();
+    await page.getByRole('option', { name: /^play$/i }).click();
 
     const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
     await expect(async () => {
