@@ -152,6 +152,27 @@ function build(
     return { set, added };
 }
 
+describe('interior placement redraw', () => {
+    it.each([true, false])('draws the committed piece at its cell, with art loaded: %s', loaded => {
+        const item = at('chest', 2, 1);
+        const { set, added } = build(room(), { textures: loaded ? ['furniture-chest'] : [] });
+        const previous = [...added];
+        set.refresh(room({ placed: [item] }));
+        expect(previous.every(object => object.destroyed)).toBe(true);
+        const live = added.filter(object => !object.destroyed);
+        const piece = loaded
+            ? live.find(object => object.kind === 'image' && object.args[0] === 'furniture-chest')
+            : live.find(object => object.kind === 'text' && object.args[0] === getFurnitureDef('chest')!.label);
+        expect(piece).toBeDefined();
+        expect(piece!.x).toBe(ORIGIN.x + (item.x + 0.5) * CELL_PX);
+        expect(piece!.depth).toBeGreaterThan(INTERIOR_DEPTHS.floorSkin);
+        // Another refresh (for late-arriving art) retains this exact placement.
+        set.refresh(room({ placed: [item] }));
+        expect(added.filter(object => !object.destroyed && object.kind === piece!.kind
+            && object.args[0] === piece!.args[0])).toHaveLength(1);
+    });
+});
+
 /** A loaded strip, as `sheetStripHandle` would hand it over. */
 function handle(overrides: Partial<AnimatedPropHandle> = {}): AnimatedPropHandle {
     return {

@@ -1529,6 +1529,8 @@
                 "move-left": "Move the cursor left",
                 "move-right": "Move the cursor right",
                 "holding": "Holding {{item}}.",
+                "save-failed": "{{item}}を保存できませんでした。まだ手に持っています。もう一度お試しください。",
+                "saving": "前の変更を保存しています。少しお待ちください。",
                 "empty-hands": "Nothing in hand. Pick something from the palette.",
                 "pick-something": "Pick a piece from the palette to place it.",
                 "selected": "{{item}} in hand.",

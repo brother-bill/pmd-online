@@ -298,16 +298,33 @@ export class SaveService {
      * bare default (no tier — the player has no home until Persian grants
      * the campsite and updateHome stamps tier 0).
      */
-    async getHome(): Promise<PmdHome> {
+    getHome(): Promise<PmdHome> {
+        // Visitors and room loaders must not read a provisional placement.
+        return this.queueHomeWrite(() => this.readHome());
+    }
+
+    private async readHome(): Promise<PmdHome> {
         const collections = await this.db.collections();
         const existing = await collections.pmdHome.findOne('main').exec();
         if (existing) return existing.toJSON() as PmdHome;
         return { id: 'main' };
     }
 
-    async updateHome(patch: Partial<Omit<PmdHome, 'id'>>): Promise<PmdHome> {
+    private homeWrites: Promise<unknown> = Promise.resolve();
+
+    private queueHomeWrite<T>(run: () => Promise<T>): Promise<T> {
+        const queued = this.homeWrites.then(run, run);
+        this.homeWrites = queued.then(() => undefined, () => undefined);
+        return queued;
+    }
+
+    updateHome(patch: Partial<Omit<PmdHome, 'id'>>): Promise<PmdHome> {
+        return this.queueHomeWrite(() => this.writeHome(patch));
+    }
+
+    private async writeHome(patch: Partial<Omit<PmdHome, 'id'>>): Promise<PmdHome> {
         const collections = await this.db.collections();
-        const current = await this.getHome();
+        const current = await this.readHome();
         const updated: PmdHome = {
             ...current,
             ...patch,
@@ -316,6 +333,36 @@ export class SaveService {
         };
         await collections.pmdHome.upsert(updated);
         return updated;
+    }
+
+    /**
+     * One furniture transfer. RxDB has no cross-collection transaction: write
+     * the destination FIRST, then debit the source, compensating the home on
+     * a refused/failed debit. A failed room write never touches inventory.
+     * Home writers share this lock so compensation cannot erase a later edit.
+     * The editor publishes the new room/hand only once this resolves true.
+     *
+     * A process exit between these writes can leave an extra copy, never a
+     * lost one. This is a compensating transaction, not cross-document ACID.
+     */
+    placeHomeItem(itemId: string, patch: Partial<Omit<PmdHome, 'id'>>): Promise<boolean> {
+        return this.queueHomeWrite(async () => {
+            const collections = await this.db.collections();
+            const previous = await collections.pmdHome.findOne('main').exec();
+            const before = previous?.toJSON() as PmdHome | undefined;
+            await this.writeHome(patch);
+            let consumed = false;
+            try {
+                consumed = await this.consumeFromStorage(itemId, 1)
+                    || await this.removeFromBag(itemId, 1);
+                return consumed;
+            } finally {
+                if (!consumed) {
+                    if (before) await collections.pmdHome.upsert(before);
+                    else await (await collections.pmdHome.findOne('main').exec())?.remove();
+                }
+            }
+        });
     }
 
     /**
