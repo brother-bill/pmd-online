@@ -21,6 +21,7 @@ import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import { DIRECTION_OFFSETS } from '../grid-util';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
 import { BALANCE } from '../../../config/balance.config';
+import { RangeResolver } from './range-resolver';
 
 
 /**
@@ -449,7 +450,6 @@ export class ItemUseHandler {
     ): boolean {
         const name = def.name;
         context.addMessage(`${user.speciesName} used the ${name}!`);
-        const enemies = context.getAllEnemies?.() ?? [];
 
         switch (effect) {
             case 'reveal-map': {
@@ -470,7 +470,7 @@ export class ItemUseHandler {
             case 'hold-foes': {
                 const status = effect === 'confuse-foes' ? 'confusion' : 'petrified';
                 let affected = false;
-                for (const enemy of enemies) {
+                for (const enemy of this.getRoomEnemies(user, context)) {
                     if (this.statusEngine?.apply(enemy, status, m => context.addMessage(m))) {
                         affected = true;
                     }
@@ -490,7 +490,7 @@ export class ItemUseHandler {
                     context.addMessage('The orb flashed... but nothing moved.');
                     return true;
                 }
-                for (const enemy of enemies) {
+                for (const enemy of this.getRoomEnemies(user, context)) {
                     context.warpEntity?.(enemy);
                 }
                 context.addMessage('The foes were scattered across the floor!');
@@ -509,6 +509,23 @@ export class ItemUseHandler {
                 return true;
             }
         }
+    }
+
+    private getRoomEnemies(user: DungeonEntity, context: TurnEngineContext): DungeonEntity[] {
+        // Share move targeting's room boundaries and limited hallway reach.
+        // Filter the enemy list so effect/RNG order stays in engine order.
+        const tiles = RangeResolver.getTargetTiles(
+            user.position,
+            user.direction,
+            'room',
+            pos => context.isWalkable(pos),
+            false,
+            context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
+        );
+        const room = new Set(tiles.map(pos => `${pos.x},${pos.y}`));
+        return (context.getAllEnemies?.() ?? []).filter(enemy =>
+            room.has(`${enemy.position.x},${enemy.position.y}`),
+        );
     }
 
     private async teachMove(
