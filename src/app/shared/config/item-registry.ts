@@ -620,6 +620,11 @@ function describeItemEffect(effect: ItemEffect): string {
     }
 }
 
+/** Dedicated ammunition has a thrown effect, never a Use action. */
+export function isThrowOnlyItem(item: ItemDef): boolean {
+    return item.category === 'throwable' && item.throwable !== undefined;
+}
+
 /**
  * Human-readable item info (doc 06/08 Info panels): the eaten/used effect,
  * plus what happens when it's thrown and what it does while held.

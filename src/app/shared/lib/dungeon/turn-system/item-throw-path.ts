@@ -1,0 +1,79 @@
+import { BALANCE } from '../../../config/balance.config';
+import { isThrowOnlyItem } from '../../../config/item-registry';
+import type { ItemDef } from '../../../config/item-registry';
+import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import { chebyshev, DIRECTION_OFFSETS } from '../grid-util';
+import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
+
+type ThrowContext = Pick<TurnEngineContext, 'isWalkable' | 'getEntityAt' | 'getAllEnemies'>;
+
+/** Shared by the owner and peer visuals; no RNG draws or entity mutations. */
+export function itemThrowPath(
+    def: ItemDef,
+    from: GridPosition,
+    direction: Direction8,
+    throwerId: string,
+    context: ThrowContext,
+    pierce = def.throwable?.pierce ?? false,
+    gapProber = false,
+): { path: GridPosition[]; targets: DungeonEntity[]; landing: GridPosition } {
+    const range = def.throwable?.range ?? BALANCE.throwRange;
+    const arc = def.throwable?.arc ?? false;
+    // Peer directions arrive as strings; preserve the replay fallback.
+    const facing = DIRECTION_OFFSETS[direction] ?? DIRECTION_OFFSETS.down;
+    let aim = facing;
+    if (isThrowOnlyItem(def)) {
+        const candidates = (context.getAllEnemies?.() ?? []).filter(enemy => {
+            if (enemy.id === throwerId || enemy.isPlayer || enemy.isAlly ||
+                enemy.isRemotePeer || enemy.isPassive || enemy.stats.hp <= 0) return false;
+            const dx = enemy.position.x - from.x;
+            const dy = enemy.position.y - from.y;
+            const forward = dx * facing.x + dy * facing.y;
+            const sideways = Math.abs(dx * facing.y - dy * facing.x);
+            return forward > 0 && sideways <= forward * BALANCE.throwAimConeSlope &&
+                chebyshev(from, enemy.position) <= range;
+        }).sort((a, b) => chebyshev(from, a.position) - chebyshev(from, b.position) ||
+            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        for (const enemy of candidates) {
+            const distance = chebyshev(from, enemy.position);
+            const delta = {
+                x: (enemy.position.x - from.x) / distance,
+                y: (enemy.position.y - from.y) / distance,
+            };
+            // Straight ammunition cannot lock through a wall. A lob can.
+            if (!arc && Array.from({ length: distance }, (_, i) => tileAt(delta, i + 1))
+                .some(pos => !context.isWalkable(pos))) continue;
+            aim = delta;
+            break;
+        }
+    }
+
+    const path: GridPosition[] = [{ ...from }];
+    const targets: DungeonEntity[] = [];
+    for (let step = 1; step <= range; step++) {
+        const pos = tileAt(aim, step);
+        if (!context.isWalkable(pos)) {
+            if (!arc) break;
+            continue;
+        }
+        path.push(pos);
+        const target = context.getEntityAt(pos);
+        if (!target || target.id === throwerId) continue;
+        if (gapProber && (target.isAlly || target.isPlayer)) continue;
+        targets.push(target);
+        if (!pierce) break;
+    }
+    return { path, targets, landing: path[path.length - 1] };
+
+    function tileAt(delta: GridPosition, step: number): GridPosition {
+        return { x: from.x + Math.round(delta.x * step), y: from.y + Math.round(delta.y * step) };
+    }
+}
+
+/** Find the actual resting tile before animating, including occupied-tile backtracking. */
+export function thrownItemRest(
+    path: readonly GridPosition[],
+    occupied: (pos: GridPosition) => boolean,
+): GridPosition | undefined {
+    return [...path].reverse().find(pos => !occupied(pos));
+}
