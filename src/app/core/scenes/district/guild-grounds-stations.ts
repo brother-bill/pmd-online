@@ -41,6 +41,7 @@ export type NorthStationKey =
     | 'yard-chess'
     | 'yard-gummi'
     | 'yard-memory'
+    | 'casino'
     | 'rps';
 
 /**
@@ -139,6 +140,17 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         y: 328,
         labelKey: 'story.yard.station.memory',
         table: true,
+    },
+    // Meowth's casino, on the east edge of the Play Yard's existing tables.
+    // This open lawn has eight approach directions and keeps prompts ≥64px apart.
+    {
+        key: 'casino',
+        anchor: 'casino',
+        x: 664,
+        y: 336,
+        labelKey: 'story.casino.station',
+        npcId: '0052',
+        npcName: 'Meowth',
     },
     // The hand game, on the west lawn: far enough from the notice that the
     // two prompts never overlap, which is the bug doc 32 §1 measured.

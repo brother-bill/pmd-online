@@ -209,20 +209,19 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(first).toEqual({ kind: 'rect', x: 0, y: 0, w: 112, h: 64 });
         expect([scene.grouped[0].x, scene.grouped[0].y]).toEqual([56, 32]);
 
-        // 3 exits and 21 stations on the map — PMDO's 13 plus the eight
-        // anchors H2 added for the stations doc 32 §3 moved north.
+        // 3 exits and 22 stations: PMDO's 13, eight moved stations, and the casino.
         expect([...mounted.data.exits.keys()].sort()).toEqual([
             'north_exit',
             'post_office_entrance',
             'west_exit',
         ]);
-        expect(mounted.data.stations).toHaveLength(21);
+        expect(mounted.data.stations).toHaveLength(22);
         // …with the repeated name (the picnic ground's two stump tables) kept
         // in the LIST and collapsed in the by-name view, which is what makes
-        // 21 points and 20 anchors both correct. The scene stages the stump
+        // 22 points and 21 anchors both correct. The scene stages the stump
         // tables from the list.
         expect(mounted.data.stations.filter(s => s.name === 'stump_table')).toHaveLength(2);
-        expect(mounted.data.anchors.size).toBe(20);
+        expect(mounted.data.anchors.size).toBe(21);
         expect(mounted.data.anchors.get('mission_board')).toEqual({ x: 108, y: 556 });
 
         // The one wired exit is the carved south opening, which the map has

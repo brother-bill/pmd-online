@@ -138,7 +138,7 @@ export const HUB_AMBIENT_PROPS: readonly HubAmbientProp[] = [
     // board and clear of the hedge row that starts 10px further down.
     { sheet: 'Flowers_Town_4.Flip', x: 554, y: 368, over: 'ground' },
     { sheet: 'Flowers_Town_5.Flip', x: 506, y: 356, over: 'ground' },
-    // Meowth's coin toss and Persian's bank
+    // The east arm (Meowth has moved to the Play Yard) and Persian's bank
     { sheet: 'Flowers_Town_1.Flip', x: 611, y: 305, over: 'ground' },
     { sheet: 'Flowers_Town_2.Flip', x: 683, y: 289, over: 'ground' },
     { sheet: 'Flowers_Town_4.Flip', x: 354, y: 484, over: 'ground' }, // Kangaskhan storage

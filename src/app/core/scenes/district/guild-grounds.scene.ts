@@ -39,6 +39,7 @@ import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubbl
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
+import { CasinoDialogComponent } from '../../../shared/components/dialog/casino-dialog/casino-dialog.component';
 import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
 import type { RpsDialogData } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
 import type { RpsMatchResult } from '../../../shared/lib/minigames/rock-paper-scissors';
@@ -311,6 +312,9 @@ export class GuildGroundsScene extends DistrictScene {
                 return;
             case 'yard':
                 await this.openPlayYard();
+                return;
+            case 'casino':
+                this.openSimpleDialog(CasinoDialogComponent);
                 return;
             case 'rps':
                 await this.openHandGame();

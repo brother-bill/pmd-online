@@ -128,7 +128,6 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { dojoDoorsOpen } from '../../../shared/config/dojo.config';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
-import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -210,8 +209,6 @@ export class HubWorldScene extends DistrictScene {
     private remembered: Partial<Record<TownFeatureId, boolean>> = {};
     /** Rotates Ampharos's standing/ambient lines between visits (doc 23 §7). */
     private guildLineCursor = 0;
-    /** Today's flip already claimed, per the mirrored record (doc 21 §4). */
-    private coinFlipSpent = false;
     /**
      * Bumped on every hub entry. The scene INSTANCE is reused across
      * transitions (remove: false), so a visit's async tail can still be
@@ -381,9 +378,8 @@ export class HubWorldScene extends DistrictScene {
         // the visitor is one server round-trip behind the rest of the square
         // and arriving a moment late is invisible, whereas holding the fade-in
         // on a network read is exactly the "hub blocked by a fetch" the
-        // offline rule forbids. Both calls self-guard on scene.isActive().
+        // offline rule forbids. The call self-guards on scene.isActive().
         void this.createDailyVisitor();
-        void this.refreshCoinStation();
 
         await this.createRoads();
     }
@@ -466,20 +462,6 @@ export class HubWorldScene extends DistrictScene {
     }
 
     // ─── the stations (doc 08 / doc 32 §3) ───
-
-    /**
-     * The words over a station.
-     *
-     * Two of them state a live condition in WORDS rather than by colour alone
-     * (WCAG 1.4.1): Meowth, once today's flip is spent, and any forgotten
-     * town feature, whose name comes from its own i18n subtree.
-     */
-    protected override stationLabel(station: DistrictStationDef): string {
-        if (station.key === 'coin' && this.coinFlipSpent) {
-            return this.storyText('story.daily.coin.station-spent');
-        }
-        return super.stationLabel(station);
-    }
 
     protected override stationForgotten(station: DistrictStationDef): boolean {
         return station.feature !== undefined && !this.remembered[station.feature];
@@ -607,9 +589,6 @@ export class HubWorldScene extends DistrictScene {
                 return;
             case 'guild':
                 await this.openGuildStation();
-                return;
-            case 'coin':
-                await this.openCoinFlipStation();
                 return;
             case 'visitor':
                 await this.openVisitorStation();
@@ -803,64 +782,6 @@ export class HubWorldScene extends DistrictScene {
         } finally {
             this.dialogBusy = false;
         }
-    }
-
-    /**
-     * Re-read whether today's flip is spent and say so over Meowth's head.
-     *
-     * Local-only and total: the day key comes from the last resolution (or
-     * this device's clock) and the record is in the save, so this answers
-     * with the server down. A read that throws leaves the label alone rather
-     * than inventing an available flip.
-     */
-    private async refreshCoinStation(): Promise<void> {
-        try {
-            const day = this.dailyCycle.current() ?? this.dailyCycle.localDay();
-            this.coinFlipSpent = await this.townRecords.coinFlipSpentToday(day.dayKey);
-        } catch {
-            return;
-        }
-        if (!this.scene.isActive()) return;
-        this.refreshStationLabels();
-    }
-
-    /**
-     * Meowth's coin toss (doc 21 §4): one line in his voice, then the panel.
-     *
-     * The refusal path lives in the panel, not here — the toss is offered the
-     * same way whether or not the server can be reached, and the honest "it
-     * needs a connection" is said once the player has actually asked for it.
-     * Anything else would be a station that greys itself out for a player who
-     * is simply offline.
-     */
-    private async openCoinFlipStation(): Promise<void> {
-        const meowth = {
-            dexNo: 52,
-            name: this.storyState.speciesName('Meowth'),
-            emotion: 'Normal',
-        };
-        await this.refreshCoinStation();
-        this.dialogBusy = true;
-        try {
-            await this.sayStory([
-                {
-                    text: this.storyText(
-                        this.coinFlipSpent
-                            ? 'story.daily.coin.greet-spent'
-                            : 'story.daily.coin.greet',
-                    ),
-                    speaker: meowth,
-                },
-            ]);
-        } finally {
-            this.dialogBusy = false;
-        }
-        this.dialogBusy = true;
-        const ref = this.dialogService.open(CoinFlipDialogComponent);
-        ref.closed.subscribe(() => {
-            this.dialogBusy = false;
-            void this.refreshCoinStation();
-        });
     }
 
     /**

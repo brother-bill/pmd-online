@@ -8,6 +8,26 @@ import type { PMDMoveRange } from '../lib/pokemon-data';
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
+    casino: {
+        minBet: 10,
+        maxBet: 1000,
+        betStep: 10,
+        defaultBet: 100,
+        headsChance: 0.5,
+        coinReturn: 2,
+        winReturn: 2,
+        blackjackReturn: 2.5,
+        pushReturn: 1,
+        lossReturn: 0,
+        target: 21,
+        dealerStand: 17, // stands on soft 17 too
+        ranks: 13,
+        suits: 4,
+        faceValue: 10,
+        aceHigh: 11,
+        aceLow: 1,
+    },
     /**
      * Applied to all enemy outgoing damage vs player/allies.
      * 2026-07-15 rebalance: 0.65 → 0.8 — walking regen (naturalRegen) came

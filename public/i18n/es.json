@@ -13,6 +13,40 @@
         "status_raid_claimed": "Incursión reclamada"
     },
     "story": {
+        "casino": {
+            "daily": "Lanzamiento diario gratis",
+            "station": "Casino de Meowth",
+            "title": "Casino del patio de juegos",
+            "intro": "¡Bienvenido al rincón de Meowth! Apuesta Poké que lleves contigo; tus ahorros del banco están a salvo.",
+            "meowth": "Meowth: apuestas y lanzamiento diario gratis",
+            "leave": "Salir",
+            "coin": "Cara o cruz",
+            "blackjack": "Blackjack contra la banca",
+            "limits": "Apuestas: {{min}}–{{max}} Poké, en incrementos de {{step}}.",
+            "carried": "Llevas: {{money}} Poké",
+            "coin-rules": "Elige un lado. Cara tiene un {{odds}}% de probabilidad. Acertar devuelve {{payout}}× tu apuesta; fallar la pierde.",
+            "blackjack-rules": "Una baraja. Acércate a {{target}} sin pasarte. La banca se planta en todo {{stand}}. Ganar devuelve {{win}}× tu apuesta; blackjack con dos cartas, {{natural}}×; empate, {{push}}×. Sin dividir, doblar ni seguro.",
+            "resume-other": "Termina tu mano de blackjack en el casino antes de volver a apostar.",
+            "resume": "Tu apuesta ya está pagada. Cerrar o recargar conserva esta mano para tu próxima visita.",
+            "player": "Tú: {{cards}} ({{total}})",
+            "dealer": "Banca: {{cards}} ({{total}})",
+            "dealer-hidden": "Banca: {{card}}, una carta oculta",
+            "hit": "Pedir carta",
+            "stand": "Plantarse",
+            "bet": "Apuesta",
+            "bet-heads": "Apostar a cara",
+            "bet-tails": "Apostar a cruz",
+            "deal": "Apostar y repartir",
+            "heads": "Cara",
+            "tails": "Cruz",
+            "win": "Ganas",
+            "loss": "Gana la banca",
+            "push": "Empate",
+            "blackjack-result": "Blackjack",
+            "result": "{{outcome}}. Apuesta: {{bet}} Poké. Devuelto: {{payout}} Poké (incluye la apuesta).",
+            "error": "No se pudo guardar la partida. Vuelve a abrir el casino para comprobar tu mano guardada antes de jugar.",
+            "refused": "Apuesta o jugada rechazada. Se muestran tu saldo y mano guardados; comprueba tus fondos e inténtalo de nuevo."
+        },
         "common": {
             "castswap": {
                 "1": "Oh! You look different today. Still you, though — I'd know you anywhere."
