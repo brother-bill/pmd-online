@@ -482,12 +482,12 @@ export const BALANCE = {
         bossEntrance: { durationMs: 350, intensity: 0.008, flashMs: 0 },
     },
 
-    /**
-     * Floor-entry card (doc 30 §1.7): how long "Beach Cave / B3F" holds
-     * before it fades. Sized to the 300ms camera fade-in it covers, with
-     * enough still time after it to actually read the name.
-     */
-    floorCardHoldMs: 1200,
+    /** Minimum black title hold; asset loading consumes this time, never adds to it. */
+    floorCardHoldMs: 900,
+    floorEntryFadeOutMs: 150,
+    floorEntryFadeInMs: 300,
+    /** Short, nonzero fades avoid a hard flash for reduced-motion players. */
+    floorEntryReducedFadeMs: 80,
 
     /**
      * Monster House ambush (doc 30 §1.7): how far from the leader a live
