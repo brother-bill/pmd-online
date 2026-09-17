@@ -123,6 +123,30 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         session.sent = [];
     }
 
+    it('keeps the lobby host through arena loading, then handles its departure normally', () => {
+        const opener = '000-opener';
+        session.presence = [{ ...dungeonPresence(opener, 0), location: 'hub' }];
+        sync.startFloor(1, {
+            ruleset: DOJO_DEFAULT_RULESET,
+            seats: [opener, SELF],
+            bettingPoolId: 'pool-loading',
+        });
+        expect(session.onSparArenaState).toHaveBeenLastCalledWith('pool-loading',
+            expect.objectContaining({ hostId: opener }));
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(false);
+        session.presence = [dungeonPresence(opener, 1)];
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(false);
+        session.presence = [{ ...dungeonPresence(opener, 0), location: 'hub' }];
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(true);
+
+        // The arrival grace is spar-only and must not leak to a later co-op floor.
+        sync.startFloor(1);
+        expect(sync.isHosting()).toBe(true);
+    });
+
     it('betting arenas reject spectator gameplay and report their bound reducer state', () => {
         session.presence = [dungeonPresence(PEER, 1), dungeonPresence(VICTIM, 1)];
         sync.startFloor(1, {

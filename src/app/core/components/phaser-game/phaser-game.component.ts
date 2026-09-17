@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { SparArenaEntryService } from '../../services/party/spar-arena-entry.service';
 import type { OnDestroy, OnInit } from '@angular/core';
 import { ChangeDetectionStrategy, Component, effect, inject, isDevMode } from '@angular/core';
 import { BootScene } from '../../scenes';
@@ -86,6 +87,7 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
     uiOverlayReady$: Observable<boolean>;
 
     constructor() {
+        inject(SparArenaEntryService);
         // Touch devices: match the game's internal aspect to the VIEWPORT so
         // FIT fills the screen edge-to-edge in landscape (no letterbox bands
         // — the camera just shows more world horizontally). The DOM HUD keeps
