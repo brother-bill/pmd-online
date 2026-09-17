@@ -6,6 +6,7 @@ import { SyncService } from '../sync/sync.service';
 import { DatabaseService } from '../database/database.service';
 import type { PmdProfile } from '../database/database.service';
 import { FakeCollection } from '../database/database.testing';
+import { blackjackRound } from '../../../shared/lib/minigames/casino';
 import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/dungeon/rng';
 
 function setup(seed: Partial<PmdProfile> = {}) {
@@ -167,5 +168,85 @@ describe('casino money and receipt commit together', () => {
         await expect(casino.start('coin', 100, 0, 'tails')).rejects.toThrow('lost acknowledgement');
         expect((await casino.start('coin', 100, 0, 'tails')).ok).toBe(false);
         expect(stored().money).toBe(1100);
+    });
+});
+
+/** A complete, rank-valid single-deck receipt with a controlled deal prefix. */
+function receipt(prefix: number[], bet = 100): Record<string, string> {
+    const deck = Array.from({ length: 52 }, (_, i) => (i % 13) + 1);
+    for (const rank of prefix) deck.splice(deck.indexOf(rank), 1);
+    return { 'casino.round.v1': JSON.stringify(blackjackRound(1, bet, [...prefix, ...deck])) };
+}
+
+describe('additional wagers use the same money transaction', () => {
+    it('serializes duplicate splits, persists both hands, and resumes without a second debit', async () => {
+        const first = setup({ money: 900, settings: receipt([8, 10, 8, 8, 10, 3, 10]) });
+        const results = await Promise.all([
+            first.casino.act(1, 0, 'split'),
+            first.casino.act(1, 0, 'split'),
+        ]);
+        expect(results.filter(result => result.ok)).toHaveLength(1);
+        expect(first.stored().money).toBe(800);
+        const saved = await first.casino.snapshot();
+        const reopened = setup(first.stored());
+        expect(await reopened.casino.snapshot()).toEqual(saved);
+        expect((await reopened.casino.act(1, 0, 'split')).ok).toBe(false);
+        await reopened.casino.act(1, 1, 'stand');
+        const settled = await reopened.casino.act(1, 2, 'double');
+        expect(settled).toMatchObject({ ok: true, money: 1200, round: { payout: 500 } });
+        expect((await reopened.casino.act(1, 2, 'double')).ok).toBe(false);
+        expect(reopened.stored()).toMatchObject({ money: 1200, bankMoney: 5000 });
+    });
+
+    it('refuses double/split without carried funds and after an ineligible hit', async () => {
+        const { casino, stored, markDirty } = setup({
+            money: 99,
+            settings: receipt([8, 10, 8, 8, 2]),
+        });
+        const before = JSON.stringify(stored());
+        expect((await casino.act(1, 0, 'double')).ok).toBe(false);
+        expect((await casino.act(1, 0, 'split')).ok).toBe(false);
+        expect(JSON.stringify(stored())).toBe(before);
+        expect(markDirty).not.toHaveBeenCalled();
+        await casino.act(1, 0, 'hit');
+        expect((await casino.act(1, 1, 'double')).ok).toBe(false);
+    });
+
+    it('a deposit racing a double cannot spend the added stake twice', async () => {
+        const { casino, save, stored } = setup({
+            money: 100,
+            settings: receipt([5, 10, 6, 8, 10]),
+        });
+        const [deposit, doubled] = await Promise.all([
+            save.depositMoney(100),
+            casino.act(1, 0, 'double'),
+        ]);
+        expect(deposit).toBe(true);
+        expect(doubled.ok).toBe(false);
+        expect(stored()).toMatchObject({ money: 0, bankMoney: 5100 });
+    });
+
+    it('a failed split saves neither the extra debit nor partial hands', async () => {
+        const { casino, profile, stored } = setup({
+            money: 900,
+            settings: receipt([8, 10, 8, 8, 10]),
+        });
+        vi.spyOn(profile, 'upsert').mockRejectedValueOnce(new Error('disk full'));
+        await expect(casino.act(1, 0, 'split')).rejects.toThrow('disk full');
+        expect(stored().money).toBe(900);
+        expect((await casino.snapshot()).round?.hands).toBeUndefined();
+        expect((await casino.act(1, 0, 'split')).ok).toBe(true);
+        expect(stored().money).toBe(800);
+    });
+
+    it('allows doubling the maximum opening bet and refuses unsafe balances/credits', async () => {
+        const { casino } = setup({ money: 1000, settings: receipt([5, 10, 6, 8, 10], 1000) });
+        expect(await casino.act(1, 0, 'double')).toMatchObject({ ok: true, money: 4000 });
+        expect((await casino.snapshot()).round?.hands?.[0].bet).toBe(2000);
+        for (const money of [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER + 1, 100.5]) {
+            const test = setup({ money, settings: receipt([5, 10, 6, 8, 10]) });
+            expect((await test.casino.act(1, 0, 'double')).ok).toBe(false);
+            expect(test.stored().money).toBe(money);
+        }
     });
 });
