@@ -1873,6 +1873,7 @@
                 "aquarium": "Aquarium (placeholder)"
             },
             "ui": {
+                "active": "つり中",
                 "title": "Whiscash Pond",
                 "tickets": "tickets",
                 "tab": {
@@ -1906,6 +1907,7 @@
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
                 "phase": {
+                    "starting": "つりの準備中…",
                     "wait": "The bobber drifts…",
                     "bite": "NOW! Set the hook!",
                     "reel": "Reel it in!",
