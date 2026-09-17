@@ -52,10 +52,14 @@ class FakeSession {
     sendSnapshot = (state: FloorSimState, to: string) =>
         void this.snapshotsSent.push({ state, to });
 
-    onFloorIntent?: (envelope: { from: string; intent: unknown; sentAt: number }, from: string) => void;
+    onFloorIntent?: (
+        envelope: { from: string; intent: unknown; sentAt: number },
+        from: string,
+    ) => void;
     onFloorEvent?: (event: FloorEvent, from: string) => void;
     onSnapshot?: (state: FloorSimState, from: string) => void;
     onSnapshotRequest?: (from: string) => void;
+    onSparArenaState = vi.fn();
 }
 
 function dungeonPresence(peerId: string, floor: number): FakePresence {
@@ -108,6 +112,45 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.isHosting()).toBe(false);
         session.sent = [];
     }
+
+    it('betting arenas reject spectator gameplay and report their bound reducer state', () => {
+        session.presence = [dungeonPresence(PEER, 1), dungeonPresence(VICTIM, 1)];
+        sync.startFloor(1, {
+            ruleset: DOJO_DEFAULT_RULESET,
+            seats: [SELF, VICTIM],
+            bettingPoolId: 'pool-one',
+        });
+        sync.seedExpectedPeers([
+            { peerId: SELF, pos: { x: 5, y: 5 } },
+            { peerId: PEER, pos: { x: 6, y: 5 } },
+            { peerId: VICTIM, pos: { x: 7, y: 5 } },
+        ]);
+        expect(session.onSparArenaState).toHaveBeenLastCalledWith(
+            'pool-one',
+            expect.objectContaining({
+                hostId: SELF,
+                match: expect.objectContaining({ seats: [SELF, VICTIM] }),
+            }),
+        );
+        session.sent = [];
+        for (const intent of [
+            { kind: 'attackHitPeer', targetPeerId: VICTIM, damage: 999 },
+            { kind: 'reviveTeammate', targetPeerId: SELF },
+            { kind: 'move', to: { x: 5, y: 5 }, swap: true },
+            { kind: 'forfeit' },
+        ])
+            session.onFloorIntent!({ from: SELF, intent, sentAt: 0 }, PEER);
+        expect(session.sent).toEqual([]);
+        session.onFloorIntent!({ from: VICTIM, intent: { kind: 'forfeit' }, sentAt: 0 }, VICTIM);
+        expect(session.onSparArenaState).toHaveBeenLastCalledWith(
+            'pool-one',
+            expect.objectContaining({
+                match: expect.objectContaining({ result: { winnerTeam: 'a', reason: 'forfeit' } }),
+            }),
+        );
+        sync.stopFloor();
+        expect(session.onSparArenaState).toHaveBeenLastCalledWith('pool-one', null);
+    });
 
     // ─── F2: peer → host ───
 

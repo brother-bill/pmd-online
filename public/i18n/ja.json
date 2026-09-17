@@ -736,6 +736,22 @@
             }
         },
         "dojo": {
+            "betting": {
+                "title": "組み手への賭け",
+                "rules": "1対1の1試合につき1つの賭け口です。勝つと掛け金を含めて{{payout}}倍が戻ります。観戦者のみ参加でき、選手とホストは賭けられません。手持ちのポケを使い、カジノと同じ掛け金の制限が適用されます。",
+                "trust": "仲間への信頼が必要です。ホストが賭けを受け付け、結果を確定します。引き分け、棄権、切断、未承認、{{minutes}}分の時間切れでは返金されます。セーブデータの改変や共謀は防げません。",
+                "open": "賭けの受付を開始",
+                "match": "A：{{a}} · B：{{b}}",
+                "choose": "{{name}}に賭ける",
+                "cancel": "中止して返金",
+                "window": "賭けを受付中です。締め切るまで選手とルールは変更できません。",
+                "locked": "受付終了。ホストの結果を待っています。",
+                "settled": "精算が完了しました。",
+                "refunded": "掛け金を返金しました。",
+                "accepted": "掛け金を預かり、ホストが賭けを承認しました。",
+                "pending": "掛け金を預かり、ホストの承認を待っています。未承認の賭けは返金されます。",
+                "error": "賭けを保存できませんでした。ゲームを再読み込みすると未精算の掛け金を回収できます。"
+            },
             "tab": {
                 "mazes": "Mazes",
                 "spar": "Spar",
@@ -759,6 +775,7 @@
                 "team-label": "Team {{team}}",
                 "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
                 "tickets-shared": "One ledger: the training mazes win these tickets, sparring spends them.",
+                "blocked-betting-host": "この試合を開始できるのはホストだけです。開始は1回のみです。",
                 "blocked-no-party": "Sparring needs a party. Create or join one first.",
                 "blocked-seats": "That is not a full match yet — fill every seat.",
                 "blocked-not-ready": "Waiting for everyone to say they are ready.",

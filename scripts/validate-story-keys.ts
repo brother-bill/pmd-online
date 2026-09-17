@@ -229,7 +229,7 @@ const VARIANTS = [
     ...['1v1', '2v2', 'ffa'].map(v => `story.dojo.rules.mode-${v}`),
     ...['none', 'kit'].map(v => `story.dojo.rules.items-${v}`),
     ...['none', 'traps', 'terrain', 'both'].map(v => `story.dojo.rules.hazards-${v}`),
-    ...['no-party', 'seats', 'not-ready', 'tickets', 'unattested'].map(
+    ...['no-party', 'seats', 'not-ready', 'tickets', 'unattested', 'betting-host'].map(
         v => `story.dojo.lobby.blocked-${v}`,
     ),
     // Guild Register (doc 28): tab/filter/sort/origin labels are built from
