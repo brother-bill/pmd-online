@@ -1032,3 +1032,10 @@ export function parseTableSnapshot(raw: unknown): TableSnapshot | null {
     };
     return { tableId, state };
 }
+
+/** Hub-only cosmetic broadcast; deliberately outside the floor intent/event protocol. */
+export function parseHubEmote(value: unknown): { move: string } | null {
+    if (!isRecord(value)) return null;
+    const move = id(value['move']);
+    return move === null ? null : { move };
+}

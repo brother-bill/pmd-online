@@ -13,6 +13,7 @@ import type {
 } from '../../../shared/lib/multiplayer/protocol';
 import {
     parseFloorEvent,
+    parseHubEmote,
     parseFloorSnapshot,
     parseIntentEnvelope,
     parseRunStart,
@@ -410,7 +411,8 @@ export class PartySessionService {
         const emote = this.room.makeAction<{ [key: string]: string; move: string }>('emote');
         this.sendEmoteAction = payload => void emote.send(payload);
         emote.onMessage = (payload, context) => {
-            this.onEmote?.(payload.move, context.peerId);
+            const parsed = parseHubEmote(payload);
+            if (parsed) this.onEmote?.(parsed.move, context.peerId);
         };
 
         // Sparring lobby (doc 25 §6): ready toggles up, dojoStart down

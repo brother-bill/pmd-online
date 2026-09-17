@@ -67,6 +67,7 @@ import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loa
 import { emitColumn, fadeSpriteForColumn } from '../../../shared/lib/dungeon/sheets/column-vfx';
 import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
+import { playHubGhostMove, updateHubGhostAnimation } from './hub-ghost-animation';
 import {
     animatedPropHandle,
     ensureAnimatedProp,
@@ -233,6 +234,7 @@ export class HubWorldScene extends DistrictScene {
             /** lastSeen of the newest snapshot, to dedupe presence reports. */
             lastSeen: number;
             walking: boolean;
+            flourishUntil: number;
             direction: Direction8;
             /** Last fishing pose seen (presence fs) — splash fires on edges. */
             fs: number;
@@ -1347,17 +1349,7 @@ export class HubWorldScene extends DistrictScene {
                 (s1
                     ? this.hubDirectionFrom(s1.x - s0.x, s1.y - s0.y, ghost.direction)
                     : ghost.direction);
-            if (moving) {
-                if (!ghost.walking || segDir !== ghost.direction) {
-                    ghost.driver.playWalk(segDir);
-                    ghost.walking = true;
-                    ghost.direction = segDir;
-                }
-            } else if (ghost.walking || segDir !== ghost.direction) {
-                ghost.direction = segDir;
-                ghost.driver.setIdle(segDir);
-                ghost.walking = false;
-            }
+            updateHubGhostAnimation(ghost, moving, segDir, Date.now());
         }
 
         const now = Date.now();
@@ -1499,6 +1491,7 @@ export class HubWorldScene extends DistrictScene {
                 snaps: [{ t: Date.now(), x, y, dir }],
                 lastSeen: 0,
                 walking: false,
+                flourishUntil: 0,
                 direction: dir,
                 fs: 0,
             });
@@ -1522,21 +1515,10 @@ export class HubWorldScene extends DistrictScene {
     private playGhostEmote(peerId: string, moveName: string): void {
         const ghost = this.hubGhosts.get(peerId);
         if (!ghost) return;
-        // Particles show even mid-walk; the body anim only replaces idle
+        // A flourish can arrive before the delayed stop-walking presence.
+        // Play it now and protect it from that stale motion/idle stream.
+        playHubGhostMove(ghost, moveName, Date.now());
         this.playMoveVfx(moveName, ghost.sprite.x, ghost.sprite.y, ghost.direction);
-        if (ghost.walking) return;
-        const anim = ghost.driver.resolveAttackAnim(
-            getPMDMove(moveName).animationType,
-            moveName,
-            ghost.direction,
-        );
-        if (anim === 'Attack') ghost.driver.playAttack(ghost.direction);
-        else ghost.driver.playNamed(anim, ghost.direction);
-        this.time.delayedCall(900, () => {
-            if (!ghost.walking && this.hubGhosts.has(peerId)) {
-                ghost.driver.setIdle(ghost.direction);
-            }
-        });
     }
 
     private destroyHubGhosts(): void {
