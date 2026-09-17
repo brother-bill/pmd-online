@@ -340,8 +340,7 @@ export class LandingScene extends DistrictScene {
      * scene the player walked into.
      */
     private installFishingFeedback(): void {
-        this.events.once('shutdown', () => this.fishing.end());
-        this.events.on('update', () => {
+        const updateFishingFeedback = () => {
             const phase = this.fishing.phase();
             if (phase === this.lastFishingPhase) return;
             this.lastFishingPhase = phase;
@@ -354,6 +353,11 @@ export class LandingScene extends DistrictScene {
             } else if (phase === 'landed') {
                 void new CutsceneDirector(this).emote(sprite, '♪');
             }
+        };
+        this.events.on('update', updateFishingFeedback);
+        this.events.once('shutdown', () => {
+            this.events.off('update', updateFishingFeedback);
+            this.fishing.end();
         });
     }
 
