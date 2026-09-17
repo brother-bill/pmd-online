@@ -158,7 +158,7 @@ export class ChatService {
     }
 
     /**
-     * True while typing owns input — scenes add this to their isUiCaptured
+     * True while the chat panel or another chat control owns input — scenes add this to their isUiCaptured
      * closures so keystrokes never walk the player. Includes a short grace
      * after release: the Esc that closes the input reaches the Phaser
      * keydown listeners on the SAME event, and without the grace it would
@@ -166,6 +166,7 @@ export class ChatService {
      */
     inputCaptured(): boolean {
         return (
+            this.panelOpen() ||
             this._inputFocused() ||
             this.wheelOpen() ||
             this.emoteWheelOpen() ||

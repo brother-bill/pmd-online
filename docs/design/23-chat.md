@@ -209,84 +209,55 @@ present in every scene, and never clipped. `base-ui-overlay.component.html`
 (the other candidate, beside `<app-debug-menu>`) would give free scaling but
 loses the portrait phone entirely.
 
-**Component:** `shared/components/overlays/chat/chat-widget.component.ts`
-(+ `chat-log.component.ts`, `quick-chat-menu.component.ts`). It reads a
-`ChatService` (`core/services/chat/chat.service.ts`) that owns the session
-log, the throttle and the mute set, and talks to
-`PartySessionService` for transport.
+**Component:** `shared/components/overlays/chat/chat-widget.component.ts`.
+`ChatService` owns chat transport, throttling and mutes. `ChatTranscript`
+combines its entries with `DungeonTurnStore.messages()` in local arrival order,
+without adding timestamps to deterministic combat state. The displayed history
+is capped at `BALANCE.chatLogCap`; floor/session resets and mute changes remove
+the corresponding lines.
 
-**Desktop.** Collapsed: a pill in the **bottom-right** corner showing the
-newest sender's badge glyph and an unread count. Expanded: a panel 320×220 CSS
-px (× `--ui-scale`, whose floor is `MIN_UI_MAGNIFICATION / UI_DESIGN_FONT_SCALE`
-≈ 0.433 — `shared/config/ui-scale.config.ts`) with the
-log above a one-line input row. Bottom-right is chosen because the dungeon
-message log owns bottom-left (`dungeon-message-log.component.ts:61-63`) and
-the party sidebar / mission tracker own the top-right rail; bottom-right is
-free in every scene. The dungeon minimap is top-left.
+**Desktop.** Outside dungeons, the closed affordance is a bottom-right pill
+with an unread count. Opening it reveals a shallow bar spanning the screen:
+scrollable history above the native input and Quick Chat controls. Help and
+the solo Start Party action sit in a disclosure to keep the bar compact.
+The bar uses `--ui-magnification` directly, with lengths in `em` and viewport
+caps in real pixels (screen-space sibling of the design-space overlay).
 
-**Mobile** (`TouchDeviceService`, `(hover: none) and (pointer: coarse)`,
-`touch-device.service.ts:15`):
+**Dungeon.** The same bar is the combat log and stays visible during play.
+Opening chat adds the composer to it; Escape removes the composer while
+leaving the shared transcript visible. There is no separate log preview.
 
-- *Portrait* — the touch deck sits below the canvas in flow. The chat widget
-  becomes a **tab of that deck** ("💬"), swapping the d-pad/buttons area for
-  the log + input while open, so the canvas is never covered. Sending or
-  tapping the tab again restores the pad.
-- *Landscape* — the pad is fixed translucent corners; the chat pill sits
-  bottom-right above the face buttons, and expanded it is a translucent
-  panel over the right third, dismissed by its own close button or by
-  tapping the canvas.
+**Touch.** Portrait docks the bar below the canvas, over the control deck.
+Landscape docks it across the top, clear of the bottom corner controls.
+The input remains native so the platform keyboard can open.
 
-**The log itself** copies `dungeon-message-log`: `role="log"
-aria-live="polite" aria-label`, one line per message, `{badge} {teamName}:
-{text}` with a phrase glyph for quick chat. Session history only, capped at
-`BALANCE.chatLogMaxLines = 200`. Timestamps are shown on hover/focus, never
-inline. Mute is a per-line secondary action (§7).
+**Announcements.** The labelled, keyboard-focusable transcript uses
+`role="log" aria-live="off"`: combat does not queue a stream of speech.
+A separate polite status region announces only the latest incoming peer chat.
+Players can scroll back without new arrivals pulling them away from history.
 
 ---
 
 ## §5 Input capture
 
-Phaser reads key **state**, so nothing but a shared gate stops the walker
-(comment at `hub-world.scene.ts:295-297`). The two closures gain one term:
+Phaser polls key state, so the shared `ChatService.inputCaptured()` gate
+covers the whole open panel and focus anywhere within the transcript, plus
+the existing short release grace. The dungeon and shared district input gates
+include it. Keydowns inside the bar stop before scene/global menu handlers;
+keyup still reaches Phaser to release keys held before focus moved.
 
-```ts
-// hub-world.scene.ts:299
-this.player.isUiCaptured = () =>
-    this.dialogService.hasOpenDialogs() || this.hubMenu.open() || this.chat.inputFocused();
-// dungeon.scene.ts:1239
-this.player.isUiCaptured = () =>
-    this.dungeonTurnStore.groundMenuOpen() || this.dungeonTurnStore.moveWheelOpen() ||
-    this.dialogService.hasOpenDialogs() || this.chat.inputFocused();
-```
-
-`chat.inputFocused` is a signal set by the native `<input>`'s focus/blur
-(the party code input at `party-dialog.component.ts:43-48` is the template:
-a plain `<input>` so mobile keyboards appear; `maxlength` bound to
-`chatMaxChars`).
-
-**Keys, and the conflicts resolved:**
-
-- Hub **Enter** opens the dungeon gate (`:230`). Decision: **Enter sends
-  when the input is focused and does nothing else for chat.** Chat opens on
-  **`Y`** anywhere (hub, dungeon, later scenes), and **`/`** is a second
-  binding for desktop habit. Neither is bound today in either scene.
-- **Esc** closes the input first. The hub's Esc handler (`:328-343`) already
-  bails when a dialog is open; it gains `|| this.chat.inputFocused()` at the
-  top of its guard so the same keypress cannot close chat *and* open audio
-  settings. The widget's own `keydown.escape` blurs the input and stops
-  propagation.
-- **`T`** is taken by the dungeon message-log history preview
-  (`dungeon-message-log.component.ts:159-161`); chat does not use it.
-- **Gamepad.** A `LibGamepadService` action set with overlay-prefixed ids
-  (`hub-menu.component.ts:28`, registered at `:216-222`): `chat.open` =
-  **SELECT/BACK** (unused by gameplay), `chat.quick` = **d-pad up while the
-  widget is open**, `chat.close` = **B**. Focused, the quick-chat menu is a
-  `LibGameMenu` (§6) driven by d-pad + A. Free-text entry on a pad opens the
-  platform keyboard where one exists and otherwise offers only Quick Chat —
-  stated in the widget, not silently missing.
-- **Touch.** The pill/tab is the button; the input is native.
-- **Dialogs win.** While `hasOpenDialogs()` is true the widget ignores its
-  own hotkeys and never steals focus (CDK dialogs already trap focus).
+- **T** opens chat and focuses the native input. Clicking the pill does the
+  same. **Y** and **/** remain aliases. Text fields, contenteditable regions,
+  modified shortcuts, composition, repeated keys and modal dialogs are excluded.
+- **Enter** sends only when the input owns it. IME confirmation does not send.
+- **Escape** closes the composer and returns focus to the game canvas, so
+  Space/Enter act on gameplay rather than reopening the pill. The release
+  grace prevents the closing key from triggering an underlying game action.
+- **Gamepad:** SELECT toggles chat, RB opens Quick Chat, B closes. The existing
+  `LibGameMenuComponent` provides Quick Chat's keyboard and pad navigation.
+- **Dialogs win:** opening and deferred focus both check `hasOpenDialogs()`.
+  When Team Talk is disabled in settings, opening focuses the named panel
+  instead; Quick Chat remains available.
 
 ---
 
@@ -580,7 +551,7 @@ the wheel is a hold-and-release gesture over the world.
 - **Eight slots**, filled by the player from what they own. Slot assignments
   live in `profile.settings.emoteSlots`.
 - **Hold `V`** (free in every scene — the hub owns Enter and Tab, the dungeon
-  `T` and `Q`, chat `Y` and `/`), release on a slot to play it. **Hold LB**
+  `Q`, chat `T`, `Y` and `/`), release on a slot to play it. **Hold LB**
   on a pad; d-pad/stick/face buttons pick, as the move wheel's diamond does.
   Touch taps a spoke, and taps the backdrop to cancel.
 - **It is a listbox, not a pointer toy** (the ask is explicit). `role="listbox"`
@@ -691,7 +662,7 @@ for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
 - [ ] `ChatService` (log, throttle, flood floor, ordering, mute)
 - [ ] `SpeechBubble` factory; hub and dungeon scenes glue bubbles on `postupdate` and destroy on shutdown
 - [ ] Corner widget mounted in `phaser-game.component.html`; desktop pill/panel; portrait deck tab; landscape panel
-- [ ] Both `isUiCaptured` closures gain `chat.inputFocused()`; `Y` / `/` open; Esc ordering fixed
+- [ ] Dungeon/district `isUiCaptured` gates include `chat.inputCaptured()`; `T` / `Y` / `/` open; Esc returns to gameplay
 - [ ] Gamepad action set with overlay-prefixed ids; touch button; native `<input>`
 - [ ] Quick Chat: 60 keys × 3 locales, context top row, collection via `rank.config.ts` + `pmdTownRecords.quickChatUnlocked`
 - [ ] Team Talk on in a party + settings switch; first-focus notice; mute by team-name hash

@@ -73,7 +73,7 @@ test.describe('status conditions in a live dungeon', () => {
         // The message log types out the StatusEngine's apply message
         await expect(
             page.locator(
-                'app-dungeon-message-log .message[aria-label="Charmander was poisoned!"]',
+                'app-chat-widget .message[aria-label="Charmander was poisoned!"]',
             ),
         ).toBeVisible({ timeout: 30_000 });
 

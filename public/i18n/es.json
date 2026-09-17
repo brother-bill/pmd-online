@@ -1927,6 +1927,8 @@
             "open": "Open chat",
             "openUnread": "Open chat, {{unread}} unread",
             "title": "Team Chat",
+            "help": "Ayuda del chat",
+            "dungeonTitle": "Registro de mazmorra y chat",
             "close": "Close chat",
             "quick": "Quick Chat",
             "quickTitle": "Quick Chat phrases",
@@ -1955,7 +1957,7 @@
                 "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
             },
             "pill": "Chat",
-            "hint": "Press Y (or SELECT on a gamepad) to open chat.",
+            "hint": "T: chat · Esc: cerrar · SELECT: chat",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",

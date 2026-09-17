@@ -15,6 +15,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { StoryStateService } from '../../services/story/story-state.service';
+import { ChatService } from '../../services/chat/chat.service';
 import { HubChatterService } from '../../services/story/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -133,6 +134,7 @@ export abstract class DistrictScene extends BaseScene {
     protected readonly pokemonLoader = inject(PokemonLoaderService);
     protected readonly portraits = inject(PortraitLoaderService);
     protected readonly storyState = inject(StoryStateService);
+    private readonly chatCapture = inject(ChatService);
     protected readonly chatterService = inject(HubChatterService);
     protected readonly beamRenderer = inject(BeamRenderer);
 
@@ -484,7 +486,8 @@ export abstract class DistrictScene extends BaseScene {
 
     /** The shared input gate; a subclass ORs its own overlays onto it. */
     protected isUiCaptured(): boolean {
-        return this.dialogService.hasOpenDialogs() || this.hubMenu.open() || this.cutsceneActive;
+        return this.dialogService.hasOpenDialogs() || this.hubMenu.open() ||
+            this.cutsceneActive || this.chatCapture.inputCaptured();
     }
 
     // ─── the stations (doc 32 §3) ───

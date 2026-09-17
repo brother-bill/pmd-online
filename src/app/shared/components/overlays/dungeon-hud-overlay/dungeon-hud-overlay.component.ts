@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
-import { DungeonMessageLogComponent } from './dungeon-message-log.component';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonMinimapComponent } from './dungeon-minimap.component';
 import { DungeonResultOverlayComponent } from './dungeon-result-overlay.component';
@@ -16,7 +15,6 @@ import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
     standalone: true,
     imports: [
         DungeonStatusPanelComponent,
-        DungeonMessageLogComponent,
         DungeonGroundMenuComponent,
         DungeonMinimapComponent,
         DungeonResultOverlayComponent,
@@ -36,7 +34,6 @@ import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
         <!-- Floor-clock warnings (doc 30 §1.3): centred between the status
              panel and the right rail, same chrome as the floor label -->
         <app-dungeon-floor-banner />
-        <app-dungeon-message-log />
         <app-dungeon-ground-menu />
         <app-dungeon-damage-trace />
         <!-- Right rail: round/roam banner + party, then the job tracker
