@@ -1,0 +1,45 @@
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const read = (name: string) => JSON.parse(readFileSync(`public/asset-attribution/${name}.json`, 'utf8'));
+
+test('every CDN variant retains snapshot-scoped contributor IDs and pinned source paths', () => {
+    const inventory = read('spritecollab');
+    assert.equal(new Set(inventory.assets.map((row: { path: string }) => row.path)).size, inventory.assets.length);
+    for (const row of inventory.assets) {
+        assert.match(row.path, /^(sprites|portraits)\/\d{4}\/\d{4}(?:_\d{4})*\/$/);
+        assert.equal(row.snapshots.length, inventory.snapshotOrder.length);
+        for (const [index, credit] of row.snapshots.entries()) {
+            if (credit === null) continue; // An unavailable candidate is never silently borrowed from another snapshot.
+            const snapshot = inventory.snapshots[index];
+            assert.equal(snapshot.commit, inventory.snapshotOrder[index]);
+            assert.match(snapshot.commit, /^[a-f0-9]{40}$/);
+            assert.ok(credit.creditsUrl.includes(`/${snapshot.commit}/${credit.sourcePath}/credits.txt`));
+            assert.ok(credit.artists.length >= credit.total, credit.creditsUrl);
+            for (const id of credit.artists) assert.ok(snapshot.artists[id]?.name, `${row.path}: ${id}`);
+        }
+    }
+    // The CDN default variant is the species root; a shiny is a nested source.
+    const base = inventory.assets.find((row: { path: string }) => row.path === 'sprites/0025/0000/');
+    assert.equal(base.snapshots[0].sourcePath, 'sprite/0025');
+    assert.deepEqual(base.snapshots[0].artists, ['CHUNSOFT']);
+    const shiny = inventory.assets.find((row: { path: string }) => row.path === 'sprites/0025/0000_0001/');
+    assert.equal(shiny.snapshots[0].sourcePath, 'sprite/0025/0000/0001');
+});
+
+test('audio metadata never turns missing recordings or uncredited roles into named contributors', () => {
+    const inventory = read('audio');
+    for (const row of inventory.assets) {
+        if (row.metadata.status === 'cdn-404') assert.deepEqual(row.contributors, []);
+        if (row.metadata.status === 'embedded-tags') assert.match(row.metadata.id3Sha256, /^[a-f0-9]{64}$/);
+        for (const credit of row.contributors) {
+            assert.ok(Object.values(row.metadata.tags).includes(credit.credit));
+            assert.ok(!row.missingRoles.includes(credit.role));
+        }
+        assert.ok(row.missingRoles.includes('ripper'));
+    }
+    const menu = read('manual').assets.find((row: { path: string }) => row.path === 'feature/main-menu/002-TopMenuTheme.mp3');
+    assert.deepEqual(menu.contributors, [{ role: 'artist', credit: '@ShinxHijinx' }]);
+    assert.ok(menu.missingRoles.includes('composer'));
+});

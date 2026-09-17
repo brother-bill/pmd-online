@@ -1,0 +1,49 @@
+{
+  "generated_at": "2026-07-16T07:36:27+00:00",
+  "root": "~/pokemon-assets",
+  "repos": {
+    "PMDODump": {
+      "remote": "git@github.com:audinowho/PMDODump.git",
+      "commit": "6fdf9e260298479a67841440d9a502e2cfe7a8b8",
+      "commit_date": "2025-08-23 16:40:47 -0800",
+      "describe": "v0.8.10-17-g6fdf9e2-dirty",
+      "dirty": true,
+      "submodules": {
+        "DumpAsset": {
+          "remote": "https://github.com/audinowho/DumpAsset.git",
+          "commit": "7e04e2aefb582c0936bd1fdaa3d4995b829edf40",
+          "commit_date": "2025-08-23 11:09:43 -0800",
+          "describe": "7e04e2aefb",
+          "dirty": false,
+          "recorded_pointer": "7e04e2aefb582c0936bd1fdaa3d4995b829edf40",
+          "pointer_flag": "in-sync"
+        },
+        "PMDC": {
+          "remote": "https://github.com/PMDCollab/PMDC.git",
+          "commit": "86fff8a27c6b8e6a297774c9eacd4de23e78eff2",
+          "commit_date": "2025-08-23 16:20:18 -0800",
+          "describe": "v0.8.10-14-g86fff8a",
+          "dirty": false,
+          "recorded_pointer": "86fff8a27c6b8e6a297774c9eacd4de23e78eff2",
+          "pointer_flag": "in-sync"
+        },
+        "RawAsset": {
+          "remote": "https://github.com/PMDCollab/RawAsset.git",
+          "commit": "7ab5fafdaf3e8355a10f3c010b6378eb7ac45925",
+          "commit_date": "2025-08-17 18:48:55 -0800",
+          "describe": "7ab5fafda-dirty",
+          "dirty": true,
+          "recorded_pointer": "7ab5fafdaf3e8355a10f3c010b6378eb7ac45925",
+          "pointer_flag": "in-sync"
+        }
+      }
+    },
+    "SpriteCollab": {
+      "remote": "git@github.com:PMDCollab/SpriteCollab.git",
+      "commit": "522d851a31d43cc8af99e1d8bbfda2b96bf770cb",
+      "commit_date": "2025-08-25 04:18:15 +0000",
+      "describe": "522d851a31",
+      "dirty": false
+    }
+  }
+}

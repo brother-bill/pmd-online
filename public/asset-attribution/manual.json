@@ -1,0 +1,475 @@
+{
+  "schemaVersion": 1,
+  "reviewedOn": "2026-09-17",
+  "scope": "Runtime-referenced feature/UI images, screen themes and SFX. Wildcard entries are unresolved inventories, not verified file lists. Empty contributors means unknown, not public domain.",
+  "assets": [
+    {
+      "path": "feature/main-menu/1.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Manually managed asset; original source and individual credits are not recorded",
+      "sha256": "861f2f2e4f92e558d0e99ec22b04c35aabc7f7a030727439bc23b3064b99b8e2"
+    },
+    {
+      "path": "feature/main-menu/2.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Manually managed asset; original source and individual credits are not recorded",
+      "sha256": "eff0653b89f9901e40b5dc136d6c8ee9b8078a66fa85a3727115eb8c42c18af0"
+    },
+    {
+      "path": "feature/main-menu/3.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Manually managed asset; original source and individual credits are not recorded",
+      "sha256": "1d9da112dfbb95ad515ce73228ff0571cd0b90c5c003c062a9e6418a8e389895"
+    },
+    {
+      "path": "feature/main-menu/4.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Manually managed asset; original source and individual credits are not recorded",
+      "sha256": "0d53003a2233a353cb2ae26e98fc4313f92f958cc93aef51a99d55a80374f702"
+    },
+    {
+      "path": "feature/main-menu/5.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Manually managed asset; original source and individual credits are not recorded",
+      "sha256": "18d3b2166b52863a27335edf3f1335fcbf890580fd64dd348f7d395bff391625"
+    },
+    {
+      "path": "feature/main-menu/6.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Manually managed asset; original source and individual credits are not recorded",
+      "sha256": "cf963d4561266bad4093bd219fa64f223016672d0c559b033edf883afc3acf9e"
+    },
+    {
+      "path": "feature/main-menu/002-TopMenuTheme.mp3",
+      "kind": "audio",
+      "contributors": [
+        {
+          "role": "artist",
+          "credit": "@ShinxHijinx"
+        }
+      ],
+      "missingRoles": [
+        "composer",
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Artist credit transcribed from the served MP3 TPE1 tag; not independent verification of authorship. No original source/acquisition record is available.",
+      "sha256": "bb4e02f4df0708b0f956e981eb2418aae5c0a9ed281408483c943df7486492d0",
+      "metadata": {
+        "TPE1": "@ShinxHijinx"
+      }
+    },
+    {
+      "path": "feature/personality-quiz/quiz-music.ogg",
+      "kind": "audio",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi, Hideki Sakamoto, Keisuke Ito, Ken-ichi Saito, Yoshihiro Maeda"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi"
+        },
+        {
+          "role": "encoder",
+          "credit": "Rat +_+"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Credits transcribed from the served Ogg Vorbis comments; source recording/acquisition remains unverified.",
+      "sha256": "121ab3aea1f72c98b919c95aed86858e608877eaa4bb25bc1a3272123a47f5c3",
+      "metadata": {
+        "format": "Vorbis comments",
+        "vendor": "Xiph.Org libVorbis I 20120203 (Omnipresent)",
+        "tags": {
+          "ALBUM": "Pokemon Mystery Dungeon: Explorers of Sky",
+          "Composer": "Arata Iiyoshi, Hideki Sakamoto, Keisuke Ito, Ken-ichi Saito, Yoshihiro Maeda",
+          "GENRE": "Game",
+          "Copyright message": "Chunsoft",
+          "Encoded by": "Rat +_+",
+          "ARTIST": "Arata Iiyoshi",
+          "Band": "Arata Iiyoshi",
+          "TITLE": "Welcome To the World of Pokemon!",
+          "Part of a set": "1/1",
+          "TRACKNUMBER": "3",
+          "DATE": "2009"
+        },
+        "note": "Verbatim file metadata; does not independently verify track authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "feature/personality-quiz/dreambackloop.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Manually managed asset; original source and individual credits are not recorded",
+      "sha256": "7a9c5290e8f929de761d947317ada248c9ea02a277fcadbd9a92dc864479bb2c"
+    },
+    {
+      "path": "feature/personality-quiz/dreamfrontloop.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Manually managed asset; original source and individual credits are not recorded",
+      "sha256": "9f70e24dc878d505357b027c79ee1451e0eef6284362b2608eb6770c9f42888b"
+    },
+    {
+      "path": "feature/hub-world/5327.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Manually managed asset; original source and individual credits are not recorded",
+      "sha256": "aeff325562facf1aaed4df63962ac07fca3bb4a17a9e70653cb5098d4a69f0cb"
+    },
+    {
+      "path": "feature/district/north-v2.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "1cda950fe01268516c2d4da155c649374a7f1cdf278a826a6ce08e47e3697473"
+    },
+    {
+      "path": "feature/district/south.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "45ffbe1ac74a6f17e9364c305959cc3ccdb16f76ade5b9418e6ca2cf40d68696"
+    },
+    {
+      "path": "ui/Cursor.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Byte-identical to the pinned DumpAsset source. Individual artist/sound designer, ripper and editor credits remain unverified.",
+      "sha256": "177df3e185c30fd544a2fef77eb26be2ec15bdd44a654a4229255e906c79e216",
+      "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/UI/Cursor.png"
+    },
+    {
+      "path": "ui/menu-border/MenuBorder-0.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Manually managed asset; original source and individual credits are not recorded",
+      "sha256": "c4d11111956ba0c63021ad5e532110a8ad72000ebb9d5d496e374874b1724f38"
+    },
+    {
+      "path": "feature/district/forest.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "5aafd172bb4881e0437ef94c909aa14893038d632649bafd58f4b6598cecdb5e"
+    },
+    {
+      "path": "feature/district/canyon.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "fdc74513334d0896605f35f02b44d5bc271dcdcc68596997da92c4007fcaf851"
+    },
+    {
+      "path": "feature/district/cliff.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "6f77f59ab43aa9d340a527c821412c77081f6c062e10e999f5346031cfba7f9e"
+    },
+    {
+      "path": "feature/district/snow.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "0db5d38a2e0dd8c2109d4a329fbeebc4be02a09ddc7f01227cd4e37cd545011c"
+    },
+    {
+      "path": "feature/district/garden.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "4ea0dd8f0aa6e1675975853d3dfd74149083fcf28e839fc425a56073908493b6"
+    },
+    {
+      "path": "feature/district/spring.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "477e2f504c235a5c0049e325e4553b20b01d267c0fcb8c018af83b384236dde5"
+    },
+    {
+      "path": "feature/district/cavestop.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "8497836257f4920ef6a928430d9018bcce7d03333d912680649d36a09973295f"
+    },
+    {
+      "path": "feature/district/snow-above.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "462fe1a087368a76c9768358777afe84ed746e544d40df5bc80f9eb23601dc59"
+    },
+    {
+      "path": "feature/district/beach-waves.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "331d79cd8fb27e7517d58f40d82d69781f227ce2fc7ca47d987df7f23099c9ed"
+    },
+    {
+      "path": "feature/district/spring-anim.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "original artist",
+        "map editor",
+        "conversion author"
+      ],
+      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "1e978f90d95061af3e244d405d6bd86df16e7a9e76595e6ea0a3b08f49f80430"
+    },
+    {
+      "path": "sound/menu/Select.ogg",
+      "kind": "audio",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Byte-identical to the pinned DumpAsset source. Individual artist/sound designer, ripper and editor credits remain unverified.",
+      "sha256": "d4cbf338cc69c3e810f2d60f320ece70e2012339963dc0d0a2b081b8669d8116",
+      "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Menu/Select.ogg",
+      "metadata": {
+        "format": "Vorbis comments",
+        "vendor": "Xiph.Org libVorbis I 20030909",
+        "tags": {},
+        "note": "Verbatim file metadata; does not independently verify track authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/menu/Confirm.ogg",
+      "kind": "audio",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Byte-identical to the pinned DumpAsset source. Individual artist/sound designer, ripper and editor credits remain unverified.",
+      "sha256": "7294e8d9961916bf7c964cbdc5c0dacdd95acec5c62474cd60cc6f5a1ea25c87",
+      "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Menu/Confirm.ogg",
+      "metadata": {
+        "format": "Vorbis comments",
+        "vendor": "Xiph.Org libVorbis I 20030909",
+        "tags": {},
+        "note": "Verbatim file metadata; does not independently verify track authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/menu/Cancel.ogg",
+      "kind": "audio",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Byte-identical to the pinned DumpAsset source. Individual artist/sound designer, ripper and editor credits remain unverified.",
+      "sha256": "f849a776d4d27bb26038f6e0ce6348f13e9c1208575280e1f310c36ec1a40b45",
+      "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Menu/Cancel.ogg",
+      "metadata": {
+        "format": "Vorbis comments",
+        "vendor": "Xiph.Org libVorbis I 20030909",
+        "tags": {},
+        "note": "Verbatim file metadata; does not independently verify track authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/menu/Speak.ogg",
+      "kind": "audio",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Byte-identical to the pinned DumpAsset source. Individual artist/sound designer, ripper and editor credits remain unverified.",
+      "sha256": "db49a2887e1fa31844fdba068cf72f29dba78c6a7010eb70667de256ab30acc4",
+      "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Menu/Speak.ogg",
+      "metadata": {
+        "format": "Vorbis comments",
+        "vendor": "Xiph.Org libVorbis I 20030909",
+        "tags": {},
+        "note": "Verbatim file metadata; does not independently verify track authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/Item.ogg",
+      "kind": "audio",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Byte-identical to the pinned DumpAsset source. Individual artist/sound designer, ripper and editor credits remain unverified.",
+      "sha256": "f28032a87cb1f681d891ea69bb0486b726a748b412183a3bd6adf548e74d9d45",
+      "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Fanfare/Item.ogg",
+      "metadata": {
+        "format": "Vorbis comments",
+        "vendor": "Xiph.Org libVorbis I 20070622",
+        "tags": {},
+        "note": "Verbatim file metadata; does not independently verify track authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/fanfare/NewArea.ogg",
+      "kind": "audio",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "Byte-identical to the pinned DumpAsset source. Individual artist/sound designer, ripper and editor credits remain unverified.",
+      "sha256": "54954a22fc2015b667e213cf42a0acddfaee64bf06870da24df2f4177025c3b5",
+      "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Fanfare/NewArea.ogg",
+      "metadata": {
+        "format": "Vorbis comments",
+        "vendor": "Xiph.Org libVorbis I 20070622",
+        "tags": {},
+        "note": "Verbatim file metadata; does not independently verify track authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/battle/*.ogg",
+      "kind": "audio",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "provenance": "PMDODump rip per src/app/core/services/battle-sfx/battle-sfx.service.ts; filenames are generated from move names at runtime. Not enumerated by sound/manifest.json. Requires a bucket listing to establish all shipped files."
+    }
+  ]
+}
