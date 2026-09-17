@@ -834,8 +834,8 @@ export class HubWorldScene extends DistrictScene {
      * section (to the left of the kecleon shop and runs down the map)" —
      * owner, 2026-09-15. The square is one painted image with no animation
      * strip anywhere for it, so the river is DERIVED from the painting:
-     * `SQUARE_RIVER` says which colours are water and which crop of the
-     * river's own surface scrolls downstream over them, and
+     * `SQUARE_RIVER` identifies the water palette; the painted glints
+     * shimmer in place over the same shoreline, and
      * `district-painted-water.ts` does the rest, on the seam H3 built for the
      * Landing's sea.
      *
@@ -852,7 +852,7 @@ export class HubWorldScene extends DistrictScene {
             this.descriptor.key,
             SQUARE_RIVER,
             {
-                fps: BALANCE.districtWaterScrollFps,
+                fps: BALANCE.districtWaterShimmerFps,
                 reducedMotion: prefersReducedMotion(),
                 depth: DISTRICT_DEPTHS.animLayer,
             },

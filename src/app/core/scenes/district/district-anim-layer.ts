@@ -44,7 +44,7 @@ export function animLayerTextureKey(mapKey: string, layer: DistrictAnimLayer): s
  *
  * Also the contract `district-painted-water.ts` mounts the square's river
  * through — same depth band, same "resolve null and leave the painting
- * alone" policy, a `TileSprite` instead of a sheet-backed `Sprite`.
+ * alone" policy, with a cached atlas derived from the painting.
  */
 export interface MountedAnimLayer {
     sprite: Phaser.GameObjects.Sprite | Phaser.GameObjects.TileSprite;
