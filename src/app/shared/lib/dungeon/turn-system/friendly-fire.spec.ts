@@ -12,11 +12,11 @@ import { CombatResolver } from './combat-resolver';
 import { EntityGrid } from './entity-grid';
 import { EnemyAI } from './enemy-ai';
 import { hitsAllySide } from './move-support';
-import { createEntityStats } from './entity-stats-factory';
+import { createEntityStats, createKecleonStats } from './entity-stats-factory';
 import { setGameplayRng, resetGameplayRng } from '../rng';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { RemotePeerEntity } from './remote-peer-entity';
-import { isEnemy } from './entity-queries';
+import { areHostile, isEnemy } from './entity-queries';
 import { BALANCE } from '../../../config/balance.config';
 
 describe('hitsAllySide (move data)', () => {
@@ -290,5 +290,60 @@ describe('sparring damage never takes the enemy tuning layer (doc 25 §5)', () =
         const teammate = new RemotePeerEntity('bbb-peer', 'Rattata', 20, { x: 1, y: 1 });
         expect(teammate.isAlly).toBe(true);
         expect(isEnemy(teammate)).toBe(false);
+    });
+});
+
+
+describe('calm Kecleon is neutral to AI, not immune to players', () => {
+    function keeper(position = { x: 2, y: 1 }): DungeonEntity {
+        return partner({
+            id: 'kecleon-shopkeeper', speciesName: 'Kecleon', pokemonId: '0352',
+            isAlly: false, isPassive: true, position, stats: createKecleonStats(),
+        });
+    }
+
+    afterEach(() => resetGameplayRng());
+
+    it('partners leave an adjacent calm keeper alone, then fight it once provoked', () => {
+        setGameplayRng(() => 0.5);
+        const ally = partner({ moves: ['Tackle'] });
+        const shopkeeper = keeper();
+        const context = aiContext([leader, ally, shopkeeper]);
+        expect(areHostile(ally, shopkeeper)).toBe(false);
+        expect(areHostile(shopkeeper, ally)).toBe(false);
+        expect(EnemyAI.decide(ally, context).type).not.toBe('attack');
+
+        shopkeeper.isPassive = false; // Both theft and player damage remove this flag.
+        expect(areHostile(ally, shopkeeper)).toBe(true);
+        expect(areHostile(shopkeeper, ally)).toBe(true);
+        expect(EnemyAI.decide(ally, context)).toMatchObject({ type: 'attack', direction: 'right' });
+    });
+
+    it.each(['Surf', 'Discharge'])('partners do not splash a calm keeper with %s', moveName => {
+        setGameplayRng(() => 0.5);
+        const ally = partner({ moves: [moveName, 'Tackle'] });
+        const shopkeeper = keeper({ x: 1, y: 2 });
+        const context = aiContext([ally, foe, shopkeeper]);
+        expect(EnemyAI.decide(ally, context)).toMatchObject({ type: 'attack', moveName: 'Tackle' });
+        shopkeeper.isPassive = false;
+        expect(EnemyAI.decide(ally, context)).toMatchObject({ type: 'attack', moveName });
+    });
+
+    it('wild enemies also avoid splashing a calm keeper', () => {
+        setGameplayRng(() => 0.5);
+        const enemy = partner({ isAlly: false });
+        const player = { ...leader, position: { x: 2, y: 1 } };
+        expect(EnemyAI.decide(enemy, aiContext([enemy, player, keeper({ x: 1, y: 2 })])))
+            .toMatchObject({ type: 'attack', moveName: 'Tackle' });
+    });
+
+    it('a player can still damage a calm keeper with the regular attack', async () => {
+        setGameplayRng(() => 0.5);
+        const { grid, basicAttack } = makeEngine();
+        const shopkeeper = keeper();
+        grid.add(shopkeeper);
+        const before = shopkeeper.stats.hp;
+        await basicAttack({ direction: 'right' });
+        expect(shopkeeper.stats.hp).toBeLessThan(before);
     });
 });

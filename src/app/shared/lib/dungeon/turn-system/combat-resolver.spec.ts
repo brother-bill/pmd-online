@@ -10,7 +10,7 @@ vi.mock('phaser', async () =>
 
 import { CombatResolver } from './combat-resolver';
 import { resetGameplayRng, setGameplayRng } from '../rng';
-import { createEntityStats } from './entity-stats-factory';
+import { createEntityStats, createKecleonStats } from './entity-stats-factory';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
 import { calculatePMDDamage } from '../../pokemon-data';
 import { BALANCE, applyEnemyDamageTuning } from '../../../config/balance.config';
@@ -347,5 +347,29 @@ describe('CombatResolver weather-setting moves', () => {
         expect(messages.some(m => m.includes('used Rain Dance'))).toBe(true);
         expect(messages.some(m => m.includes("doesn't have an effect yet"))).toBe(false);
         expect(messages.some(m => m.includes('hit nothing'))).toBe(false);
+    });
+});
+
+
+describe('Kecleon shopkeeper threat', () => {
+    beforeEach(() => setGameplayRng(() => PINNED_RANDOM));
+    afterEach(() => resetGameplayRng());
+
+    it('seriously wounds a mid-game leader, while surviving its retaliation', () => {
+        const keeper = makeEntity({
+            id: 'kecleon-shopkeeper', speciesName: 'Kecleon',
+            stats: createKecleonStats(), position: { x: 1, y: 1 }, direction: 'right',
+        });
+        const player = makeEntity({
+            id: 'player', speciesName: 'Pikachu', isPlayer: true,
+            stats: createEntityStats('Pikachu', 30), position: { x: 2, y: 1 }, direction: 'left',
+        });
+        const { context } = makeContext([keeper, player]);
+        CombatResolver.resolve(player, { type: 'attack', moveName: 'Thunderbolt' }, context);
+        const damageTaken = keeper.stats.maxHp - keeper.stats.hp;
+        expect(damageTaken).toBeGreaterThan(0);
+        expect(damageTaken).toBeLessThan(keeper.stats.maxHp / 4);
+        CombatResolver.resolve(keeper, { type: 'attack', moveName: 'Slash' }, context);
+        expect(player.stats.maxHp - player.stats.hp).toBeGreaterThanOrEqual(player.stats.maxHp / 2);
     });
 });

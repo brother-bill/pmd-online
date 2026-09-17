@@ -3,7 +3,7 @@ import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../poke
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
 import { chance, gameplayRng, randInt } from '../rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent } from '../grid-util';
-import { areHostile, isEnemy } from './entity-queries';
+import { areHostile, isEnemy, isNeutralToAi } from './entity-queries';
 import type {
     DungeonEntity,
     EntityAction,
@@ -732,11 +732,11 @@ export class EnemyAI {
      */
     /**
      * Would this move, fired in `faceDir`, catch anyone on the user's OWN
-     * side? Only `target: 'all'` damaging moves can — Surf, Muddy Water,
+     * side, or a neutral shopkeeper? `target: 'all'` damaging moves — Surf, Muddy Water,
      * Boomburst, Explosion and friends hit every non-user in range, which is
      * canon (doc 07 §3.5) and exactly how a partner used to delete its own
-     * leader. `enemy`-target moves filter their own side out already, and
-     * support moves are *meant* for allies, so both answer false.
+     * leader. Enemy-target moves can also hit a calm keeper, including
+     * status moves: those are refused too. Ally support remains available.
      *
      * Restores the entity's facing before returning — the caller is only
      * probing, it hasn't committed to the attack yet.
@@ -753,13 +753,19 @@ export class EnemyAI {
         } catch {
             return false;
         }
-        if (move.target !== 'all' || move.category === 'Status') return false;
+        // Even enemy-only area moves (Discharge) and targeted status moves
+        // must not provoke a calm keeper as collateral while fighting a foe.
+        if (move.target !== 'all' && move.target !== 'enemy') return false;
 
         const entityIsHostile = isEnemy(entity);
         const origDir = entity.direction;
         entity.direction = faceDir;
         const hitsOwnSide = RangeResolver.findTargetsInRange(entity, moveName, context).some(
-            t => t.stats.hp > 0 && isEnemy(t) === entityIsHostile,
+            t => t.stats.hp > 0 && (
+                isNeutralToAi(t) ||
+                (move.target === 'all' && move.category !== 'Status' &&
+                    isEnemy(t) === entityIsHostile)
+            ),
         );
         entity.direction = origDir;
         return hitsOwnSide;
@@ -958,6 +964,9 @@ export class EnemyAI {
                 continue;
             }
 
+            if (faceDir && context && this.wouldHitOwnSide(entity, moveName, faceDir, context)) {
+                continue;
+            }
             if (move.category === 'Status') {
                 // A weather-setter is wasted while its weather is already up
                 const setsWeather = WEATHER_SETTING_MOVES[moveName];
@@ -987,12 +996,6 @@ export class EnemyAI {
             ) {
                 continue;
             }
-            // Same rule as the ranged path: never volunteer a move that
-            // would splash the user's own side (Surf next to your leader).
-            if (faceDir && context && this.wouldHitOwnSide(entity, moveName, faceDir, context)) {
-                continue;
-            }
-
             let score = move.basePower || 40;
 
             // Weak-Type Picker leans much harder on type advantage; Erratic

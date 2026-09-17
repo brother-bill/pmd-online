@@ -53,6 +53,7 @@ import {
     applyPeerPresenceToMirror,
     captureEnemyCarry,
     createEntityStats,
+    createKecleonStats,
     applyPermanentBoosts,
     addCombatBonus,
     getBossMoveset,
@@ -180,6 +181,8 @@ import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-buil
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
     KECLEON_SPECIES,
+    KECLEON_SHOPKEEPER_ID,
+    isKecleonShopEnemy,
     KECLEON_SPRITE_ID,
     SHOP_CARPET_TEXTURE,
     SHOP_CARPET_TINT,
@@ -2309,7 +2312,6 @@ export class DungeonScene extends BaseScene {
             // A teammate robbed the stall (or we did, and the host ordered
             // it): every client agrees the brothers are hostile from here
             this.floorSync.onShopTurnedHostile = () => {
-                if (this.dungeonTurnStore.shopHostile()) return;
                 void this.turnShopHostile();
             };
             this.floorSync.onClaimRejected = (at, itemKey, count) => {
@@ -2915,6 +2917,7 @@ export class DungeonScene extends BaseScene {
         }
         this.enemies = [];
         this.shopkeeper = undefined;
+        this.shopHostilityApplied = false;
         this.clearShopCarpet();
         this.entityGrid?.clear();
         this.entityGrid = undefined;
@@ -3439,12 +3442,13 @@ export class DungeonScene extends BaseScene {
             // Swinging at the shopkeeper is its own kind of robbery (EoS):
             // he stops minding the counter and the brothers come running.
             if (
+                BALANCE.kecleonAggro.onDamage &&
                 data.damage > 0 &&
                 this.shopkeeper?.isPassive &&
                 data.entityId === this.shopkeeper.id
             ) {
                 this.dungeonTurnStore.addMessage('Kecleon: “Thief! Thief!”');
-                void this.turnShopHostile();
+                EventBus.emit(AppEvents.KECLEON_THEFT, { value: 0 });
             }
             if (
                 this.session.isActive() &&
@@ -3533,9 +3537,7 @@ export class DungeonScene extends BaseScene {
                 // The host's own theft is ordered back to it through
                 // shopTurnedHostile, so only a puppet acts locally here.
                 if (this.floorSync.isHosting()) return;
-                this.dungeonTurnStore.setShopHostile(true);
-                if (this.shopkeeper) this.shopkeeper.isPassive = false;
-                this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
+                void this.turnShopHostile();
                 return;
             }
             void this.turnShopHostile();
@@ -4005,6 +4007,8 @@ export class DungeonScene extends BaseScene {
     private shopCarpetSprites: Phaser.GameObjects.GameObject[] = [];
     /** The shopkeeper while he is still minding the counter. */
     private shopkeeper?: EnemyEntity;
+    /** Separate from the ledger flag: committing theft sets that before its MP event arrives. */
+    private shopHostilityApplied = false;
     /** This floor's stall is the purple brother's (seeded). */
     private shopIsPurple = false;
 
@@ -4090,6 +4094,12 @@ export class DungeonScene extends BaseScene {
     private async spawnShopkeeper(): Promise<void> {
         if (this.shopkeeper) return;
         if (!this.entityGrid || !this.turnEngine) return;
+        const carried = this.turnEngine.getAllEnemies().find(e => e.id === KECLEON_SHOPKEEPER_ID);
+        if (carried) {
+            this.shopkeeper = carried as EnemyEntity;
+            this.shopHostilityApplied = this.dungeonTurnStore.shopHostile();
+            return;
+        }
         if (!this.dungeonState.hasKecleonShop()) return;
 
         const door = this.dungeonState
@@ -4097,7 +4107,7 @@ export class DungeonScene extends BaseScene {
             .find(tile => !this.entityGrid?.getAt(tile));
         if (!door) return;
 
-        const level = Math.max(1, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()));
+        const level = BALANCE.kecleonStats.level;
         try {
             const moves = await getDefaultMoveset(KECLEON_SPECIES, level);
             const manager = await this.pokemonLoader.loadPokemon(
@@ -4109,16 +4119,17 @@ export class DungeonScene extends BaseScene {
             if (!manager) return;
             const driver = new PMDAnimationDriver(this, manager);
             const shopkeeper = new EnemyEntity(
-                'kecleon-shopkeeper',
+                KECLEON_SHOPKEEPER_ID,
                 KECLEON_SPECIES,
                 KECLEON_SPRITE_ID,
                 { ...door },
                 this,
                 driver,
-                createEntityStats(KECLEON_SPECIES, level),
+                createKecleonStats(),
                 moves,
             );
-            shopkeeper.isPassive = true;
+            // A same-floor rebuild must not calm an already provoked shop.
+            shopkeeper.isPassive = !this.dungeonTurnStore.shopHostile();
             if (!this.turnEngine.addEnemy(shopkeeper)) return;
             this.shopkeeper = shopkeeper;
             this.enemies = this.turnEngine.getAllEnemies() as EnemyEntity[];
@@ -4183,7 +4194,7 @@ export class DungeonScene extends BaseScene {
 
     /**
      * Theft (doc 30 §1.3): every Kecleon on the floor turns, 3–6 more arrive
-     * at the floor's level curve +10 with an extra speed stage, the BGM
+     * with the same high-level stats and double speed as the keeper, the BGM
      * switches to the boss track, and the log has already said "Thief!".
      *
      * Host/solo pours the wave; a puppet's theft rides the `kecleonTheft`
@@ -4191,6 +4202,8 @@ export class DungeonScene extends BaseScene {
      * (the same authority split as a Monster House).
      */
     private async turnShopHostile(): Promise<void> {
+        if (this.shopHostilityApplied) return;
+        this.shopHostilityApplied = true;
         this.dungeonTurnStore.setShopHostile(true);
         if (this.shopkeeper) this.shopkeeper.isPassive = false;
         this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
@@ -4204,9 +4217,7 @@ export class DungeonScene extends BaseScene {
         if (!engine || !this.entityGrid) return;
         const { min, max } = BALANCE.kecleonTheftWave;
         const count = min + randInt(max - min + 1);
-        const level =
-            this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) +
-            BALANCE.kecleonTheftLevelBonus;
+        const level = BALANCE.kecleonStats.level;
         const moves = await getDefaultMoveset(KECLEON_SPECIES, level);
         const manager = await this.pokemonLoader.loadPokemon(
             this,
@@ -4219,9 +4230,7 @@ export class DungeonScene extends BaseScene {
         for (let i = 0; i < count; i++) {
             const at = this.findFreeMissionTile();
             if (!at) break;
-            const stats = createEntityStats(KECLEON_SPECIES, level);
-            // One extra speed stage: the shop brothers are FAST when robbed.
-            stats.travelSpeed = (stats.travelSpeed ?? 1) + 1;
+            const stats = createKecleonStats();
             const kecleon = new EnemyEntity(
                 `kecleon-thief-hunter-${i}-${this.dungeonTurnStore.turnNumber()}`,
                 KECLEON_SPECIES,
@@ -5053,7 +5062,9 @@ export class DungeonScene extends BaseScene {
                 { shiny: spawn.shiny === true, animations: animationsForMoves(moves) },
             );
             if (!manager) return;
-            const stats = createEntityStats(spawn.species, spawn.level);
+            const stats = isKecleonShopEnemy(spawn.enemyId)
+                ? createKecleonStats()
+                : createEntityStats(spawn.species, spawn.level);
             const driver = new PMDAnimationDriver(this, manager);
             const enemy = new EnemyEntity(
                 spawn.enemyId,
