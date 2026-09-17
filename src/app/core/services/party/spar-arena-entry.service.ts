@@ -1,0 +1,42 @@
+import { Injectable, effect, inject, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { BaseScene } from '../../scenes/base/base.scene';
+import { DungeonScene } from '../../scenes/dungeon/dungeon.scene';
+import { Scenes } from '../../../shared/enums/scenes';
+import { WORLD_SCENES } from '../../../shared/config/scene-registry';
+import { SceneService } from '../scene/scene.service';
+import { DialogService } from '../dialog/dialog.service';
+import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
+import { DojoSessionService } from './dojo-session.service';
+import { PartySessionService } from './party-session.service';
+
+/** Game-lifetime consumer: peers can receive a start with the lobby closed. */
+@Injectable({ providedIn: 'root' })
+export class SparArenaEntryService {
+    private readonly dojo = inject(DojoSessionService);
+    private readonly session = inject(PartySessionService);
+    private readonly run = inject(DungeonRunService);
+    private readonly dialogs = inject(DialogService);
+    private readonly scene = toSignal(inject(SceneService).getSceneChanges());
+
+    constructor() {
+        this.dojo.listen();
+        effect(() => {
+            if (!this.dojo.pendingStart()) return;
+            const scene = this.scene();
+            if (!(scene instanceof BaseScene)) return;
+            const active = this.session.isActive();
+            untracked(() => {
+                const payload = this.dojo.consumePendingStart();
+                // A start must not replace an expedition or survive a party exit.
+                if (
+                    !payload || !active || !WORLD_SCENES.includes(scene.scene.key) ||
+                    scene.scene.key === Scenes.Dungeon || this.run.isActive()
+                ) return;
+                this.run.startSparring(payload);
+                this.dialogs.closeAll();
+                void scene.transitionTo(Scenes.Dungeon, DungeonScene);
+            });
+        });
+    }
+}

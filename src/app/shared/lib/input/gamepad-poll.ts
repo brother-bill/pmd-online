@@ -18,17 +18,23 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { virtualGamepad } from './virtual-pad';
 
 /**
- * The first connected pad, straight from the browser — falling back to the
- * on-screen touch pad when no hardware is plugged in, so mobile players
- * flow through the exact same code paths as controller players.
+ * Active touch input takes priority over connected hardware. Otherwise use
+ * the first connected browser pad, falling back to the idle touch pad so
+ * mobile players flow through the same code paths as controller players.
  */
 export function activeGamepad(): Gamepad | null {
+    const touchPad = virtualGamepad();
+    // Touch axes reset exactly to zero on release; they have no hardware drift.
+    // Leave movement deadzones to the consumers, just as for a physical pad.
+    if (touchPad && (touchPad.buttons.some(button => button.pressed) || touchPad.axes.some(axis => axis !== 0))) {
+        return touchPad;
+    }
     if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
         for (const pad of navigator.getGamepads()) {
             if (pad && pad.connected) return pad;
         }
     }
-    return virtualGamepad();
+    return touchPad;
 }
 
 export function padButtonPressed(pad: Gamepad | null, index: number): boolean {

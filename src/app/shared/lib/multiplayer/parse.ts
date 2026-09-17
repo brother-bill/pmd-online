@@ -10,6 +10,8 @@ import type { EnemyLiveState, FloorPeerState, FloorSimState } from './floor-stat
 import type {
     FloorEvent,
     FloorEventBody,
+    FloorHistoryRequest,
+    FloorHistoryPage,
     FloorIntent,
     GridPos,
     IntentEnvelope,
@@ -237,14 +239,23 @@ function vfx(value: unknown): PeerVfxHit[] | null {
             int(v, 0, BALANCE.maxCombatReplayDelayMs),
         );
         const particleKey = optional(entry['particleKey'], v => id(v));
+        const fallbackKey = optional(entry['fallbackKey'], v => id(v));
         const animationType = optional(entry['animationType'], v => id(v));
+        const beamKey = optional(entry['beamKey'], v => id(v));
+        const beamFallbackKey = optional(entry['beamFallbackKey'], v => id(v));
+        const beamShape = optional(entry['beamShape'], v => oneOf(v, ['line', 'column'] as const));
         const attacker = optional(entry['attacker'], tile);
         const target = optional(entry['target'], tile);
         if (bad(replayDelayMs) || bad(particleKey) || bad(animationType) || bad(attacker) || bad(target)) return null;
+        if (bad(fallbackKey) || bad(beamKey) || bad(beamFallbackKey) || bad(beamShape)) return null;
         return {
             replayDelayMs: replayDelayMs ?? undefined,
             particleKey: particleKey ?? undefined,
+            fallbackKey: fallbackKey ?? undefined,
             animationType: animationType ?? undefined,
+            beamKey: beamKey ?? undefined,
+            beamFallbackKey: beamFallbackKey ?? undefined,
+            beamShape: beamShape ?? undefined,
             attacker: attacker ?? undefined,
             target: target ?? undefined,
         };
@@ -673,6 +684,37 @@ export function parseFloorEvent(raw: unknown): FloorEvent | null {
     const body = parseFloorEventBody(raw['body']);
     if (seq === null || floor === null || !body) return null;
     return { seq, floor, body };
+}
+
+// ─── floor: bounded event history ───
+
+export function parseFloorHistoryRequest(raw: unknown): FloorHistoryRequest | null {
+    if (!isRecord(raw)) return null;
+    const floor = int(raw['floor'], 0, Number.MAX_SAFE_INTEGER);
+    const requestId = int(raw['requestId'], 1, Number.MAX_SAFE_INTEGER);
+    const afterSeq = int(raw['afterSeq'], 0, Number.MAX_SAFE_INTEGER);
+    if (floor === null || requestId === null || afterSeq === null) return null;
+    return { floor, requestId, afterSeq };
+}
+
+export function parseFloorHistoryPage(raw: unknown): FloorHistoryPage | null {
+    const request = parseFloorHistoryRequest(raw);
+    if (!request || !isRecord(raw)) return null;
+    const throughSeq = int(raw['throughSeq'], 0, Number.MAX_SAFE_INTEGER);
+    if (throughSeq === null) return null;
+    if (raw['events'] === null) return { ...request, throughSeq, events: null };
+    if (throughSeq < request.afterSeq || !Array.isArray(raw['events']) ||
+        raw['events'].length !== Math.min(throughSeq - request.afterSeq, BALANCE.floorEventReplayPageSize)) {
+        return null;
+    }
+    const events: FloorEvent[] = [];
+    for (const rawEvent of raw['events']) {
+        const event = parseFloorEvent(rawEvent);
+        if (!event || event.floor !== request.floor || event.seq !== request.afterSeq + events.length + 1 ||
+            event.body.kind === 'stateHash') return null;
+        events.push(event);
+    }
+    return { ...request, throughSeq, events };
 }
 
 // ─── floor: snapshots (host → one requester) ───

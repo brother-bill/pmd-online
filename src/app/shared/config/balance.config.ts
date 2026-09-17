@@ -92,6 +92,13 @@ const LILY_TABLE: Record<string, FlowerColour> = {
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Retained ordered floor events, including combat effects, per client. */
+    floorEventHistoryLimit: 2048,
+    /** Bound each recovery message and its synchronous validation work. */
+    floorEventReplayPageSize: 128,
+    /** A missing/older host must leave a visible pause, not an endless wait. */
+    floorEventReplayTimeoutMs: 10000,
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).

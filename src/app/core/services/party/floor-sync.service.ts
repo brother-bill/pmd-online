@@ -1,5 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { PartySessionService } from './party-session.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { FloorEventJournal } from '../../../shared/lib/multiplayer/floor-event-journal';
 import { FloorHost, electHost } from '../../../shared/lib/multiplayer/floor-host';
 import {
     applyEvent,
@@ -26,6 +28,7 @@ import { seriesComplete, seriesWinner } from '../../../shared/lib/multiplayer/do
 import type { DojoRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import type {
     FloorEvent,
+    FloorHistoryPage,
     FloorIntent,
     GridPos,
     ReplicatedHit,
@@ -76,6 +79,8 @@ export class FloorSyncService {
     private readonly session = inject(PartySessionService);
 
     private bettingPoolId?: string;
+    /** Lobby peers remain eligible while their arena presence is still loading. */
+    private sparArrivals = new Set<string>();
     private state: FloorSimState | null = null;
     private host: FloorHost | null = null;
     /** Ordered work waits for scene simulation, not just reducer application. */
@@ -83,6 +88,15 @@ export class FloorSyncService {
     private pendingEffects = 0;
     private draining = false;
     private floorGeneration = 0;
+    private readonly journal = new FloorEventJournal();
+    private historyRequestId = 0;
+    private latestSeenSeq = 0;
+    private recovery: { hostId: string; requestId: number; afterSeq: number; waiting: boolean } | null = null;
+    private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Transient pause: scene ticks still run, but player input stays closed. */
+    private readonly _recovering = signal(false);
+    readonly recovering = this._recovering.asReadonly();
+    onRecoveryChanged?: (recovering: boolean) => void;
     private worldTickPending = false;
     /** Local outcomes of the active host tick precede next-round peer intents. */
     private pendingWorldReports: (() => void)[] = [];
@@ -94,7 +108,7 @@ export class FloorSyncService {
 
     /** Presence/drift repair must not overwrite a historical round mid-replay. */
     isCatchingUp(): boolean {
-        return this.pendingEffects > 0 || this.pendingWork.length > 0 || this._desync() !== null;
+        return this.pendingEffects > 0 || this.pendingWork.length > 0 || this.recovery !== null || this._desync() !== null;
     }
 
     private enqueue(work: () => void): void {
@@ -107,7 +121,7 @@ export class FloorSyncService {
         if (this.draining) return;
         this.draining = true;
         try {
-            while (!this.pendingEffects && this.pendingWork.length && !this._desync()) {
+            while (!this.pendingEffects && this.pendingWork.length && !this._desync() && !this.recovery?.waiting) {
                 this.pendingWork.shift()!();
             }
         } catch (error) {
@@ -138,10 +152,98 @@ export class FloorSyncService {
         if (this._desync()) return;
         console.error(`[FloorSync] Multiplayer desync: ${reason}`);
         this._desync.set(reason);
+        this.clearRecovery();
         this.pendingWork = [];
         this.pendingWorldReports = [];
         this._myTurn.set(false);
         this.onDesync?.(reason);
+    }
+
+    private clearRecovery(): void {
+        if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+        this.recoveryTimer = null;
+        this.recovery = null;
+        this._recovering.set(false);
+    }
+
+    private recoverHistory(throughSeq: number, hostId?: string): void {
+        if (!this.state || this._desync()) return;
+        if (this.host) {
+            this.failDesync('Host cannot recover its own event gap');
+            return;
+        }
+        this.latestSeenSeq = Math.max(this.latestSeenSeq, throughSeq);
+        if (this.recovery) return;
+        // Later live events are covered by latestSeenSeq and fetched in order.
+        // Discard their queued work rather than running it ahead of history.
+        this.pendingWork = [];
+        this.recovery = { hostId: hostId ?? this.state.hostId, requestId: 0,
+            afterSeq: this.state.seq, waiting: true };
+        this._recovering.set(true);
+        this.refreshRoundSignals();
+        this.onReplayPending?.();
+        this.onRecoveryChanged?.(true);
+        this.requestHistoryPage();
+    }
+
+    private requestHistoryPage(): void {
+        if (!this.state || !this.recovery) return;
+        const recovery = this.recovery;
+        recovery.requestId = ++this.historyRequestId;
+        recovery.afterSeq = this.state.seq;
+        recovery.waiting = true;
+        this.recoveryTimer = setTimeout(() => {
+            this.failDesync('Host event history did not arrive in time');
+        }, BALANCE.floorEventReplayTimeoutMs);
+        this.session.requestFloorHistory({ floor: this.state.floor, requestId: recovery.requestId,
+            afterSeq: recovery.afterSeq }, recovery.hostId);
+    }
+
+    private receiveHistoryPage(page: FloorHistoryPage, fromPeerId: string): void {
+        const recovery = this.recovery;
+        if (!this.state || !recovery || !recovery.waiting || this._desync() ||
+            fromPeerId !== recovery.hostId || !this.isHostSender(fromPeerId) ||
+            page.floor !== this.state.floor || page.requestId !== recovery.requestId ||
+            page.afterSeq !== recovery.afterSeq) return;
+        if (page.events === null) {
+            this.failDesync('Host event history is no longer available');
+            return;
+        }
+        // Validate the whole page before firing any irreversible scene effect.
+        // The transport checks event shapes; this checks our historical rounds.
+        let scratch = this.state;
+        if (page.throughSeq < scratch.seq || page.events.length !==
+            Math.min(page.throughSeq - scratch.seq, BALANCE.floorEventReplayPageSize)) {
+            this.failDesync('Incomplete host event history');
+            return;
+        }
+        for (const event of page.events) {
+            if (event.floor !== scratch.floor || event.seq !== scratch.seq + 1 ||
+                event.body.kind === 'stateHash' ||
+                (event.body.kind === 'roundAdvanced' && event.body.round !== scratch.round + 1)) {
+                this.failDesync('Invalid host event history');
+                return;
+            }
+            scratch = applyEvent(scratch, event);
+        }
+        if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+        this.recoveryTimer = null;
+        recovery.waiting = false;
+        this.latestSeenSeq = Math.max(this.latestSeenSeq, page.throughSeq);
+        this.pendingWork.push(...page.events.map(event => () => this.applyIncoming(event)), () => {
+            if (!this.state || this.recovery !== recovery) return;
+            if (this.state.seq < this.latestSeenSeq) {
+                if (page.events?.length === 0) {
+                    this.failDesync('Host event history does not reach the missing events');
+                } else {
+                    this.requestHistoryPage();
+                }
+                return;
+            }
+            this.clearRecovery();
+            this.onRecoveryChanged?.(false);
+        });
+        this.drainWork();
     }
 
     private roundTimer: ReturnType<typeof setTimeout> | null = null;
@@ -385,6 +487,7 @@ export class FloorSyncService {
     ): void {
         this.stopFloor();
         this.bettingPoolId = sparring?.bettingPoolId;
+        if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
         const hostId = this.electFloorHost(floor);
         this.state = initialFloorState(floor, hostId);
         if (sparring) {
@@ -405,8 +508,18 @@ export class FloorSyncService {
                 mplog('event', `ignored #${event.seq} from non-host ${sid(fromPeerId)}`);
                 return;
             }
-            this.enqueue(() => this.applyIncoming(event));
+            if (event.floor !== this.state?.floor) return;
+            this.latestSeenSeq = Math.max(this.latestSeenSeq, event.seq);
+            // The journal will supply these, including anything arriving while
+            // a page's scene effects are still running. No unbounded live buffer.
+            if (this.recovery) return;
+            this.enqueue(() => this.applyIncoming(event, fromPeerId));
         };
+        this.session.onFloorHistoryRequest = (request, fromPeerId) => {
+            if (!this.host || !this.state || this._desync() || request.floor !== this.state.floor) return;
+            this.session.sendFloorHistoryPage(this.journal.page(request, this.state.seq), fromPeerId);
+        };
+        this.session.onFloorHistoryPage = (page, fromPeerId) => this.receiveHistoryPage(page, fromPeerId);
         this.session.onSnapshotRequest = peerId => {
             if (this.host && this.state) {
                 this.session.sendSnapshot(this.state, peerId);
@@ -419,11 +532,18 @@ export class FloorSyncService {
                 mplog('resync', `ignored snapshot from non-host ${sid(fromPeerId)}`);
                 return;
             }
+            if (snapshot.floor !== this.state?.floor) return;
+            this.latestSeenSeq = Math.max(this.latestSeenSeq, snapshot.seq);
+            if (this.recovery) return;
             this.enqueue(() => {
                 if (snapshot.floor !== this.state?.floor || snapshot.seq < this.state.seq) return;
                 // Reducer snapshots omit personal HP/status/PP and the event
                 // history. They cannot replace world ticks or combat effects.
-                if (snapshot.seq > this.state.seq || snapshot.round !== this.state.round) {
+                if (snapshot.seq > this.state.seq) {
+                    this.recoverHistory(snapshot.seq, fromPeerId);
+                    return;
+                }
+                if (snapshot.round !== this.state.round) {
                     this.failDesync(
                         `Snapshot skips history: seq ${this.state.seq} → ${snapshot.seq}, round ${this.state.round} → ${snapshot.round}`,
                     );
@@ -477,7 +597,12 @@ export class FloorSyncService {
     stopFloor(): void {
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
         this.bettingPoolId = undefined;
+        this.sparArrivals.clear();
         this.floorGeneration++;
+        this.clearRecovery();
+        this.journal.clear();
+        this.latestSeenSeq = 0;
+        this.onRecoveryChanged = undefined;
         this.pendingWork = [];
         this.pendingEffects = 0;
         this.worldTickPending = false;
@@ -505,6 +630,8 @@ export class FloorSyncService {
         this.sweepTimer = null;
         this.session.onFloorIntent = undefined;
         this.session.onFloorEvent = undefined;
+        this.session.onFloorHistoryRequest = undefined;
+        this.session.onFloorHistoryPage = undefined;
         this.session.onSnapshotRequest = undefined;
         this.session.onSnapshot = undefined;
     }
@@ -514,6 +641,7 @@ export class FloorSyncService {
     /** Route an intent: hosts validate locally, others send to the host. */
     submitIntent(intent: FloorIntent): void {
         if (!this.state || this._desync()) return;
+        if (this.recovery && this.isSpendingIntent(intent)) return;
         mplog('intent-out', intent.kind, intent, this.host ? '(self-host)' : '→host');
         if (this.host) {
             const report = () => this.handleIntent(this.session.selfId, intent);
@@ -759,7 +887,14 @@ export class FloorSyncService {
             .peersOnFloor(floor)
             .map(p => p.peerId)
             .concat(this.session.selfId);
-        return electHost(onFloor);
+        // Co-op can repair a join-time election later, but betting cancels
+        // immediately on a foreign host. The agreed lobby roster gives all
+        // clients the same initial election before presence catches up.
+        for (const peerId of onFloor) this.sparArrivals.delete(peerId);
+        const arriving = this.session.peers()
+            .filter(peer => this.sparArrivals.has(peer.peerId))
+            .map(peer => peer.peerId);
+        return electHost([...onFloor, ...arriving]);
     }
 
     /**
@@ -827,6 +962,8 @@ export class FloorSyncService {
 
     private broadcastAndApply(events: FloorEvent[]): void {
         if (this._desync()) return;
+        // Journal the whole allocated batch before transport/scene callbacks.
+        for (const event of events) this.journal.record(event);
         // Trystero doesn't loop sends back to self — apply locally too
         this.session.broadcastFloorEvents(events);
         if (this.worldTickPending) {
@@ -842,24 +979,20 @@ export class FloorSyncService {
         }
     }
 
-    private applyIncoming(event: FloorEvent): void {
+    private applyIncoming(event: FloorEvent, fromPeerId?: string): void {
         if (!this.state || this._desync() || event.floor !== this.state.floor) return;
 
         mplog('event', `#${event.seq}`, event.body.kind, event.body);
 
         if (event.body.kind === 'stateHash') {
-            this.checkRemoteHash(event.seq, event.body.hash);
+            this.checkRemoteHash(event.seq, event.body.hash, fromPeerId);
             return;
         }
 
-        // Duplicates must not fire scene effects twice. There is no event
-        // replay transport; a missing event cannot be repaired by guessing
-        // ticks against the newest reducer snapshot.
+        // Live duplicates and replayed echoes must never fire effects twice.
         if (event.seq <= this.state.seq) return;
         if (event.seq !== this.state.seq + 1) {
-            this.failDesync(
-                `Event gap: expected seq ${this.state.seq + 1}, received ${event.seq}`,
-            );
+            this.recoverHistory(event.seq, fromPeerId);
             return;
         }
         if (event.body.kind === 'roundAdvanced' && event.body.round !== this.state.round + 1) {
@@ -869,6 +1002,7 @@ export class FloorSyncService {
             return;
         }
 
+        this.journal.record(event);
         const before = this.state;
         this.state = applyEvent(this.state, event);
 
@@ -1225,10 +1359,14 @@ export class FloorSyncService {
         }
     }
 
-    private checkRemoteHash(seq: number, remoteHash: number): void {
+    private checkRemoteHash(seq: number, remoteHash: number, fromPeerId?: string): void {
         if (!this.state || this.host) return;
         // Only comparable when we've applied everything up to the hash event
-        if (this.state.seq < seq) return;
+        if (this.state.seq < seq) {
+            this.recoverHistory(seq, fromPeerId);
+            return;
+        }
+        if (this.state.seq !== seq) return;
         if (floorStateHash(this.state) !== remoteHash) {
             mplog('resync', `state hash mismatch at seq ${seq} — requesting snapshot`);
             this.session.requestSnapshot(this.state.floor);

@@ -2588,6 +2588,7 @@ export class PlotScene extends DistrictScene {
             const cell = cells[index];
             if (!cell) break;
             try {
+                const accessoryIds = visited ? [] : await this.appearance.get(entry.id);
                 const spriteInfo = getPMDSpriteInfo(entry.species);
                 const manager = await this.pokemonLoader.loadPokemon(
                     this,
@@ -2605,6 +2606,7 @@ export class PlotScene extends DistrictScene {
                 if (!manager || !this.houseOpen || this.residentSprites.has(entry.id)) continue;
                 const world = cellToWorld(this.houseOrigin, cell.x, cell.y);
                 const driver = new PMDAnimationDriver(this, manager);
+                driver.setAccessories(accessoryIds);
                 const sprites = driver.initSprites(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
                 driver.ensureAnimations();
                 this.idleResident(driver, 'down');
