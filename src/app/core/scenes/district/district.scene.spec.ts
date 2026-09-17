@@ -5,6 +5,8 @@ import SQUARE from '../../../../../public/maps/square.json';
 import {
     animLayerPlacement,
     nearestWithin,
+    PROMPT_LIFT_PX,
+    promptPosition,
     readDistrictMap,
     type TiledMapJson,
 } from './district-map';
@@ -447,6 +449,27 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         // The square used 56 and the west road 48; doc 32 §6 H1 made it one
         // knob, and `hub-station-reach.spec.ts` measures against the same one.
         expect(BALANCE.walkUpPromptRadiusPx).toBe(56);
+    });
+
+    it('draws ONE label, over the thing it names', () => {
+        const player = { x: 100, y: 400 };
+        const persian = { x: 240, y: 300 };
+        // In reach: the name belongs to the counter, not to the player's head.
+        // The square used to draw both at once and they overlapped — walking
+        // up to Persian printed "Persian Bank" twice.
+        expect(promptPosition(persian, player)).toEqual({
+            x: persian.x,
+            y: persian.y - PROMPT_LIFT_PX.target,
+        });
+        // Naming no place on the map — the plot's "stand up", its interior
+        // verbs, a yard stool — keeps the label on the walker it is about.
+        expect(promptPosition(null, player)).toEqual({
+            x: player.x,
+            y: player.y - PROMPT_LIFT_PX.player,
+        });
+        // Where the station names used to hang, so the one surviving label
+        // lands where players already read it from.
+        expect(PROMPT_LIFT_PX.target).toBe(30);
     });
 
     /**

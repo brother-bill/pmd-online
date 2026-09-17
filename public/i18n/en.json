@@ -3339,6 +3339,11 @@
                     "retake": "Retake the personality quiz? The result joins your roster as a new starter — your progress is never reset.",
                     "yes": "Take the quiz",
                     "no": "Not now"
+                },
+                "sign": {
+                    "title": "↑ Guild Grounds",
+                    "body": "Dojo · Yard · Guild",
+                    "locked": "The dojo doors are still shut."
                 }
             },
             "south": {
@@ -3346,6 +3351,11 @@
                     "post": "Trade Post",
                     "spring": "Luminous Spring",
                     "pond": "Whiscash Pond"
+                },
+                "sign": {
+                    "title": "↓ The Landing",
+                    "body": "Fishing · Trade Post · Spring",
+                    "locked": "The old pond is still closed."
                 }
             }
         },

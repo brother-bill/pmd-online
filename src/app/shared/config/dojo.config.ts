@@ -281,6 +281,12 @@ export const DOJO_RANK_TIER = 3;
 /**
  * The dojo Gate, as a pure function of two LOCAL reads (doc 21 §6 OFF-1: no
  * Gate may touch the network, so the doors behave identically offline).
+ *
+ * It lives here rather than in the scene because two maps ask it since
+ * doc 32 §3: the Guild Grounds, which owns the station, and the square,
+ * whose north-road signpost says in words which of the places up there is
+ * still shut. A signpost that disagreed with the door would be worse than
+ * no signpost.
  */
 export function dojoDoorsOpen(beatenLugia: boolean, rankTier: number): boolean {
     return beatenLugia || rankTier >= DOJO_RANK_TIER;
