@@ -1,3 +1,4 @@
+import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { Injectable, inject } from '@angular/core';
 import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
@@ -294,13 +295,19 @@ export class SaveService {
     // ─── home (doc 22 §4: the west-road plot) ───
 
     /**
-     * The singleton home doc. Reads never write: a missing doc returns the
+     * The singleton home doc. Existing room records are upgraded once under
+     * the home write lock; a missing doc returns the
      * bare default (no tier — the player has no home until Persian grants
      * the campsite and updateHome stamps tier 0).
      */
     getHome(): Promise<PmdHome> {
         // Visitors and room loaders must not read a provisional placement.
-        return this.queueHomeWrite(() => this.readHome());
+        return this.queueHomeWrite(async () => {
+            const home = await this.readHome();
+            const rooms = growHomeRooms(home.tier ?? 0, home.rooms);
+            if (JSON.stringify(rooms) === JSON.stringify(home.rooms ?? [])) return home;
+            return this.writeHome({ rooms });
+        });
     }
 
     private async readHome(): Promise<PmdHome> {
@@ -333,6 +340,26 @@ export class SaveService {
         };
         await collections.pmdHome.upsert(updated);
         return updated;
+    }
+
+    /** A deed and its layout share the home lock, including duplicate purchases. */
+    buyHomeDeed(tier: number, price: number): Promise<'bought' | 'stale' | 'short'> {
+        return this.queueHomeWrite(async () => {
+            const home = await this.readHome();
+            if (tier !== (home.tier ?? -1) + 1) return 'stale';
+            if (!(await this.spendBankMoney(price))) return 'short';
+            try {
+                await this.writeHome({ tier, rooms: growHomeRooms(tier, home.rooms) });
+            } catch (error) {
+                // Add back our debit rather than restoring a stale balance:
+                // deposits/withdrawals may have completed in the meantime.
+                await this.mutateProfile(current => ({
+                    patch: { bankMoney: (current.bankMoney ?? 0) + price }, result: null,
+                }));
+                throw error;
+            }
+            return 'bought';
+        });
     }
 
     /**

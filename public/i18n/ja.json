@@ -1427,6 +1427,7 @@
                 "surface": "Tabletop"
             },
             "room": {
+                "travel": "部屋と外への移動",
                 "main": "Main Room",
                 "ext": "Back Room",
                 "yard": "Yard"
@@ -1611,6 +1612,11 @@
                 "in-hand": "in hand"
             },
             "deed": {
+                "benefit1": "小屋：奥の壁を含めて{{w}}×{{h}}マス。",
+                "benefit2": "メインルームを{{w}}×{{h}}マスに拡張。家具はそのまま残ります。",
+                "benefit3": "{{w}}×{{h}}マスの奥の部屋を追加。出入口で部屋を選べます。",
+                "benefit4": "庭を出入口の周囲{{w}}×{{h}}マスに拡張。",
+                "save-failed": "権利書を保存できませんでした。もう一度お試しください。",
                 "title": "West-road deeds",
                 "buy": "Buy",
                 "buy-label": "Buy the {{item}} deed for {{price}} Poké",
