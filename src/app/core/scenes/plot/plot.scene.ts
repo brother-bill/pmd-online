@@ -1315,6 +1315,17 @@ export class PlotScene extends DistrictScene {
         house: string | null;
         houseDrawn: boolean;
         door: MapPoint | null;
+        /**
+         * Where this camp DECLARES the player arrives, straight off the
+         * descriptor.
+         *
+         * Exposed so a spec can assert "the player landed where this camp says"
+         * instead of carrying a copy of the coordinate. Copies go stale: the
+         * reciprocal-arrivals change moved every camp's spawn, the unit specs
+         * moved with it, and the e2e spec kept asserting the old forest point
+         * — which nothing noticed, because fleet agent jobs do not run e2e.
+         */
+        spawn: MapPoint;
         anchors: Record<string, MapPoint>;
         yard: { origin: MapPoint; w: number; h: number; blocked: number; placed: number };
     } {
@@ -1326,6 +1337,7 @@ export class PlotScene extends DistrictScene {
             house: this.structure?.id ?? null,
             houseDrawn: !!this.structureSprite,
             door: this.anchors.door ? { ...this.anchors.door } : null,
+            spawn: { ...this.descriptor.spawnDefault },
             anchors: Object.fromEntries(
                 (Object.entries(this.anchors) as [PlotAnchorKey, MapPoint][])
                     .filter(([, point]) => !!point)
