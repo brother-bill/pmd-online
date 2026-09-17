@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
@@ -36,35 +38,10 @@ interface CursorPointer {
  * Pokémon management deliberately lives ONLY in the Chansey team dialog —
  * this used to duplicate the roster list (removed 2026-07-21).
  *
- * ## Two cursor lists, no scrollbars (doc 29 §7a)
- *
- * Every row here holds exactly ONE control — a Deposit or a Withdraw button,
- * with the name and the quantity as plain text beside it — so both lists are
- * `appPmdCursorList`s rather than Aria grids. Each renders the window that
- * fits (`pageSize="auto"`) with an `app-pmd-cursor-rail` under it, and the
- * frame declares `scroll="none"`: there is nothing off-window to scroll to.
- *
- * This is the dialog doc 29 §7 flagged as needing a decision first — "two
- * disjoint scrollers side by side … do not ship two lists both claiming
- * L1/R1 without answering §3.3's focus filter". The answer is that
- * `PmdCursorListDirective` already answers it, and both halves are needed
- * here for the first time: the L1/R1 registration is REFCOUNTED on the
- * gamepad service (the bag's teardown must not unregister the vault's
- * binding) and every pad subscription is FILTERED by whether the list
- * contains `document.activeElement` (or one press of L1 would turn both
- * pages at once). Two lists in one dialog is the case those two mechanisms
- * were written for; this is the consumer that exercises them.
- *
- * The locked bin is not a third list. It is the tail of the vault list, one
- * flag on the row — a 🔒 and the word "Locked" (never colour alone, 1.4.1),
- * and a Withdraw that routes to `withdrawLocked`. A third windowed list
- * would have meant a third 44px rail, and the bin is usually empty.
- *
- * Both panes wrap their list in a `.pane` flex column so the vault can have
- * twice the bag's share: the directive host-binds `flex: 1 1 0` on the list
- * ITSELF (that is what makes the measured box "what the container had left"
- * rather than "what the rows add up to"), so a ratio has to be stated one
- * level up or every list in a dialog gets an equal slice.
+ * Bag and storage take turns filling the body through Angular Aria tabs.
+ * Only the active panel instantiates a cursor list and its shared pager.
+ * The locked bin remains the tail of the storage list, with withdraw-only
+ * rows, and item previews stay in the frame footer.
  */
 @Component({
     selector: 'app-storage-dialog',
@@ -72,24 +49,47 @@ interface CursorPointer {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
+        Tabs,
+        TabList,
+        Tab,
+        TabPanel,
+        TabContent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
     ],
     template: `
-        <!-- Nothing scrolls: both lists window their rows and the rails say
-             which page you are on (doc 29). -->
-        <app-pmd-dialog-frame label="Kangaskhan Storage" scroll="none">
+        <app-pmd-dialog-frame ngTabs label="Kangaskhan Storage" scroll="none">
             <h2 class="title" pmdDialogHeader>Kangaskhan Storage</h2>
 
-            <div class="pane bag-pane">
-                <h3 class="section">Your bag</h3>
+            <div
+                class="tabs"
+                ngTabList
+                pmdDialogHeader
+                data-pmd-arrow-owner
+                [selectedTab]="side()"
+                (selectedTabChange)="selectSide($event)"
+                [attr.aria-label]="t('story.storage.lists')"
+                (keydown)="onTabKeydown($event)">
+                @for (tab of sides; track tab) {
+                <!-- Gamepad confirm dispatches click without a pointerdown. -->
+                <button type="button" ngTab [value]="tab" #tabControl="ngTab"
+                    class="pmd-button tab" (click)="tabControl.open()">
+                    {{ t(tab === 'bag' ? 'story.storage.bag' : 'story.storage.vault') }}
+                </button>
+                }
+            </div>
+
+            @for (tab of sides; track tab) {
+            <div class="pane" ngTabPanel [value]="tab" [preserveContent]="false">
+                <ng-template ngTabContent>
+                @if (tab === 'bag') {
                 <ul
                     class="rows bag"
                     [appPmdCursorList]="bag()"
                     pageSize="auto"
                     #bagList="appPmdCursorList"
-                    ariaLabel="Your bag">
+                    [ariaLabel]="t('story.storage.bag')">
                     @for (slot of bagList.window(); track slot.item.itemId) { @let row =
                     slot.item;
                     <li class="row inline" [appPmdCursorRow]="slot">
@@ -118,15 +118,13 @@ interface CursorPointer {
                         </button>
                     </li>
                     } @empty {
-                    <li class="row">Your bag is empty.</li>
+                    <li class="row empty">{{ t('story.storage.bagEmpty') }}</li>
                     }
                 </ul>
                 <app-pmd-cursor-rail [list]="bagList" />
-            </div>
-
-            <div class="pane vault-pane">
+                } @else {
                 <h3 class="section">
-                    In storage <span class="usage">{{ used() }}/{{ cap() }}</span>
+                    {{ t('story.storage.vault') }} <span class="usage">{{ used() }}/{{ cap() }}</span>
                     @if (lockedCount() > 0) {
                     <span class="usage locked-note">· 🔒 {{ lockedCount() }} over cap</span>
                     }
@@ -136,8 +134,8 @@ interface CursorPointer {
                     [appPmdCursorList]="vaultRows()"
                     pageSize="auto"
                     #vaultList="appPmdCursorList"
-                    ariaLabel="Items in storage">
-                    @for (slot of vaultList.window(); track slot.item.itemId) { @let row =
+                    [ariaLabel]="t('story.storage.vault')">
+                    @for (slot of vaultList.window(); track slot.item.itemId + slot.item.locked) { @let row =
                     slot.item;
                     <li class="row inline" [class.lockedrow]="row.locked" [appPmdCursorRow]="slot">
                         <span class="name">
@@ -164,11 +162,14 @@ interface CursorPointer {
                         </button>
                     </li>
                     } @empty {
-                    <li class="row">The item vault is empty.</li>
+                    <li class="row empty">{{ t('story.storage.vaultEmpty') }}</li>
                     }
                 </ul>
                 <app-pmd-cursor-rail [list]="vaultList" />
+                }
+                </ng-template>
             </div>
+            }
 
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
@@ -208,31 +209,40 @@ interface CursorPointer {
                    exactly the rows that fit. */
             }
 
-            /* The ratio lives HERE, not on the lists. The directive host-binds
-               flex: 1 1 0 on the <ul> — an inline style, which beats anything
-               stated here — because the measured box must be "what the
-               container had left" rather than "what the rows add up to". So
-               each list grows inside its own pane, and the PANES carry the
-               share: two parts vault to one part bag, and the bag yields
-               first. This is the station's list; the bag is the shelf you
-               feed it from.
+            .tabs {
+                display: flex;
+                gap: 6px;
+                margin-bottom: 6px;
+            }
 
-               min-height is a one-row floor each (heading + row + rail), so
-               neither pane can be squeezed to a list with nothing in it. */
+            .tab {
+                flex: 1;
+                min-height: 24px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .tab[aria-selected='true'] {
+                color: var(--pmd-gold-bright);
+                border-color: var(--pmd-gold-bright);
+                text-decoration: underline;
+                text-underline-offset: 3px;
+            }
+
             .pane {
                 display: flex;
                 flex-direction: column;
+                flex: 1;
                 min-height: 0;
             }
 
-            .bag-pane {
-                flex: 1 2 auto;
-                min-height: calc(104px * var(--ui-font-scale, 1));
+            .pane[inert] {
+                display: none;
             }
 
-            .vault-pane {
-                flex: 2 1 auto;
-                min-height: calc(104px * var(--ui-font-scale, 1));
+            .empty {
+                display: block;
+                line-height: 1.2;
             }
 
             .usage {
@@ -246,9 +256,6 @@ interface CursorPointer {
             }
 
             .section {
-                /* 4/2 rather than 6/4: two of these sit between the two
-                   lists, so eight authored px of heading margin is a third
-                   of a vault row on the viewport that has none to spare. */
                 margin: 4px 0 2px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1;
@@ -400,6 +407,27 @@ export class StorageDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
     private readonly trans = inject(TranslateService);
+    private readonly dialog = inject(DialogService);
+    protected readonly sides = ['bag', 'vault'] as const;
+    protected readonly side = signal<'bag' | 'vault'>('bag');
+
+    protected t(key: string): string {
+        return this.trans.instant(key) as string;
+    }
+
+    protected selectSide(value: unknown): void {
+        if (value !== 'bag' && value !== 'vault') return;
+        this.side.set(value);
+        this.hovered.set(null);
+    }
+
+    /** Aria owns Left/Right; Up/Down lets a controller leave the tab strip. */
+    protected onTabKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.dialog.walkFocus(event.key === 'ArrowDown' ? 1 : -1);
+    }
 
     /**
      * A row is an item id; `stacks` is how many BAG SLOTS it costs under the

@@ -2293,6 +2293,13 @@
                 "leave": "Leave the {{item}} behind"
             }
         },
+        "storage": {
+            "lists": "Listas del almacén",
+            "bag": "Tu bolsa",
+            "vault": "En el almacén",
+            "bagEmpty": "Tu bolsa está vacía.",
+            "vaultEmpty": "El almacén de objetos está vacío."
+        },
         "bag": {
             "sticky": {
                 "marker": "Pegado",
