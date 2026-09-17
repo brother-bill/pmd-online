@@ -93,6 +93,7 @@ export interface DistrictStationNpc {
 
 /** A peer standing on this map, drawn as a translucent ghost. */
 interface DistrictGhost {
+    species: string;
     sprite: Phaser.GameObjects.Sprite;
     shadow: Phaser.GameObjects.GameObject & { x: number; y: number };
     label: Phaser.GameObjects.Text;
@@ -980,7 +981,13 @@ export abstract class DistrictScene extends BaseScene {
         }
 
         for (const peer of here) {
-            const ghost = this.ghosts.get(peer.peerId);
+            let ghost = this.ghosts.get(peer.peerId);
+            if (ghost && ghost.species !== peer.species) {
+                // A leader change needs a new body, not just a position update.
+                this.destroyGhost(ghost);
+                this.ghosts.delete(peer.peerId);
+                ghost = undefined;
+            }
             if (!ghost) {
                 if (this.ghostsLoading.has(peer.peerId)) continue;
                 this.ghostsLoading.add(peer.peerId);
@@ -1040,6 +1047,7 @@ export abstract class DistrictScene extends BaseScene {
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.ghostLabel);
             this.ghosts.set(peerId, {
+                species,
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 label,
