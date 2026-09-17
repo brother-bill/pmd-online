@@ -47,6 +47,18 @@ class FakeSave {
         return this.home as never;
     }
 
+    async placeHomeItem(itemId: string, patch: Record<string, unknown>) {
+        const before = this.home;
+        await this.updateHome(patch);
+        let consumed = false;
+        try {
+            consumed = await this.consumeFromStorage(itemId) || await this.removeFromBag(itemId);
+            return consumed;
+        } finally {
+            if (!consumed) this.home = before;
+        }
+    }
+
     async getStorage() {
         return this.storage.map(e => ({ ...e }));
     }
@@ -554,8 +566,12 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
 
         // Undo and "previous pane" had NO pad route at all before this
         // ticket: the shoulders are where they went.
+        const undo = vi.spyOn(ui.store, 'undo');
         ui.pad.press(LibGamepadButton.RB);
-        await vi.waitFor(() => expect(ui.store.room()!.placed).toHaveLength(0));
+        // The optimistic room changes before undo finishes saving. Await the
+        // operation itself before asking the pad to close the editor.
+        await undo.mock.results[0].value;
+        expect(ui.store.room()!.placed).toHaveLength(0);
 
         ui.pad.press(LibGamepadButton.LB);
         ui.fixture.detectChanges();
@@ -962,6 +978,23 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
                 el => !el.closest('app-pmd-cursor-rail'),
             ),
         ).toEqual([]);
+    });
+
+    it('shows and announces a failed save while retaining the held piece', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'lamp', qty: 1 }]);
+        ui.store.select('lamp');
+        vi.spyOn(TestBed.inject(SaveService), 'placeHomeItem')
+            .mockRejectedValueOnce(new Error('disk full'));
+        expect(await ui.store.placeAt({ x: 2, y: 2 })).toBe(false);
+        ui.sync();
+        expect(announce(ui.root).textContent).toContain(
+            lookupEn('story.home.editor.save-failed')
+                .replace('{{item}}', lookupEn('story.home.furniture.lamp')),
+        );
+        expect(announce(ui.root).classList.contains('bad')).toBe(true);
+        expect(announce(ui.root).getAttribute('role')).toBe('status');
+        expect(ui.store.heldFurnitureId()).toBe('lamp');
+        expect(ui.store.room()!.placed).toEqual([]);
     });
 
     it('says WHY a placement was refused, in the words the rules chose', async () => {
