@@ -48,8 +48,10 @@ import {
  * wall the converter turned into collision — a player can never overlap them.
  * (The Landing hit the same thing and narrowed its rect in `south.json`; doc
  * 32 §6 H3 says so.) So each map gained one `hub` rect, laid across the last
- * row the walker can actually stand on at PMDO's own edge, with the arrival
- * `spawn` two body-lengths inside it.
+ * strip the walker can actually reach on the EAST side of the clearing,
+ * with `spawn` just west of it. All camps are west of the square, regardless
+ * of which edge PMDO originally used. The solid scenery beyond that strip
+ * stays solid; neither the arrival nor the exit belongs inside it.
  */
 
 /** The camps a player may build on. `peak` is absent — the dump has no collision for it. */
@@ -89,13 +91,12 @@ export function terrainCacheKey(id: TerrainId): string {
  * One camp, as a descriptor.
  *
  * Every terrain is the same shape, so it is built rather than typed seven
- * times: the only things that differ are the painting, the music, which edge
- * the road home is on and whether the map draws an above-player layer.
+ * times: the only things that differ are the painting, the music, the
+ * arrival point and whether the map draws an above-player layer.
  */
 function camp(
     id: TerrainId,
     bgm: string,
-    intent: 'left' | 'right' | 'up' | 'down',
     spawnDefault: MapPoint,
     options: { imageAbove?: boolean } = {},
 ): DistrictDescriptor {
@@ -116,11 +117,13 @@ function camp(
         bgm,
         presence: 'plot',
         spawnDefault,
+        spawns: { hub: 'spawn' },
+        spawnFacings: { hub: 'left' },
         exits: {
             hub: {
                 to: Scenes.HubWorld,
                 spawnOnArrival: 'plot',
-                intent,
+                intent: 'right',
             },
         },
     };
@@ -142,21 +145,21 @@ export const TERRAINS: readonly TerrainDef[] = [
         nameKey: 'story.home.terrain.forest.name',
         blurbKey: 'story.home.terrain.forest.blurb',
         water: false,
-        descriptor: camp('forest', FOREST_BGM, 'down', { x: 252, y: 440 }),
+        descriptor: camp('forest', FOREST_BGM, { x: 350, y: 304 }),
     },
     {
         id: 'cliff',
         nameKey: 'story.home.terrain.cliff.name',
         blurbKey: 'story.home.terrain.cliff.blurb',
         water: false,
-        descriptor: camp('cliff', CLIFF_BGM, 'right', { x: 756, y: 348 }),
+        descriptor: camp('cliff', CLIFF_BGM, { x: 756, y: 348 }),
     },
     {
         id: 'cavestop',
         nameKey: 'story.home.terrain.cavestop.name',
         blurbKey: 'story.home.terrain.cavestop.blurb',
         water: false,
-        descriptor: camp('cavestop', CAVESTOP_BGM, 'down', { x: 228, y: 412 }),
+        descriptor: camp('cavestop', CAVESTOP_BGM, { x: 366, y: 304 }),
     },
     {
         id: 'snow',
@@ -164,28 +167,28 @@ export const TERRAINS: readonly TerrainDef[] = [
         blurbKey: 'story.home.terrain.snow.blurb',
         water: false,
         // The ice pillars are an ABOVE-player layer: you walk behind them.
-        descriptor: camp('snow', SNOW_BGM, 'down', { x: 300, y: 604 }, { imageAbove: true }),
+        descriptor: camp('snow', SNOW_BGM, { x: 542, y: 192 }, { imageAbove: true }),
     },
     {
         id: 'canyon',
         nameKey: 'story.home.terrain.canyon.name',
         blurbKey: 'story.home.terrain.canyon.blurb',
         water: true,
-        descriptor: camp('canyon', CANYON_BGM, 'right', { x: 1116, y: 388 }),
+        descriptor: camp('canyon', CANYON_BGM, { x: 1116, y: 388 }),
     },
     {
         id: 'spring',
         nameKey: 'story.home.terrain.spring.name',
         blurbKey: 'story.home.terrain.spring.blurb',
         water: true,
-        descriptor: camp('spring', SPRING_BGM, 'down', { x: 300, y: 556 }),
+        descriptor: camp('spring', SPRING_BGM, { x: 374, y: 320 }),
     },
     {
         id: 'garden',
         nameKey: 'story.home.terrain.garden.name',
         blurbKey: 'story.home.terrain.garden.blurb',
         water: false,
-        descriptor: camp('garden', GARDEN_BGM, 'down', { x: 204, y: 624 }),
+        descriptor: camp('garden', GARDEN_BGM, { x: 230, y: 240 }),
     },
 ] as const;
 

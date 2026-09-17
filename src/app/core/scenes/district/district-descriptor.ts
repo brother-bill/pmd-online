@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { Scenes } from '../../../shared/enums/scenes';
 import type { ColumnEvent } from '../../../shared/config/column-vfx.config';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
 import { readDistrictMap } from './district-map';
 import { buildColliders } from './district-plumbing';
@@ -85,6 +86,8 @@ export interface DistrictDescriptor {
      * (and the first visit) use the point named `spawn`, then `spawnDefault`.
      */
     spawns?: Record<string, string>;
+    /** Arrival `from` → face into the district, continuing along the road. */
+    spawnFacings?: Record<string, Direction8>;
     /**
      * Arrival `from` → where to land when the map ships no such point.
      *
@@ -132,6 +135,7 @@ export interface MountedDistrictMap {
     exits: Map<string, MapRect>;
     /** Where the player stands on arrival. */
     spawn: MapPoint;
+    facing: Direction8;
 }
 
 /**
@@ -206,5 +210,6 @@ export function mountDistrictMap(
         else console.warn(`[District] ${descriptor.key}: exit '${name}' has no rect`);
     }
 
-    return { data, obstacles, exits, spawn };
+    const facing = (opts.from && descriptor.spawnFacings?.[opts.from]) || 'down';
+    return { data, obstacles, exits, spawn, facing };
 }

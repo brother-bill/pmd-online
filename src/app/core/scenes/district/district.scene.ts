@@ -356,6 +356,10 @@ export abstract class DistrictScene extends BaseScene {
         await this.waitForPlayerInitialization();
         if (!this.scene.isActive()) return;
 
+        // Resolve the arrival before building the walker: sprite, shadow and
+        // Arcade body start together, then the camera follows that position.
+        // Outdoor walkers have no dungeon grid to warp after construction.
+        this.player.face(mounted.facing);
         this.attachPlayerCollider();
         followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, {
             width: this.map.widthPx,
