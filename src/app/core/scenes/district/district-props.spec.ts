@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
+import SOUTH from '../../../../../public/maps/south.json';
 import MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
-import { readDistrictMap, type TiledMapJson } from './district-map';
+import { readDistrictMap, type DistrictObject, type TiledMapJson } from './district-map';
 import { ambientNpcPlacements, facingFor, objectSheetFor } from './district-props';
-import { NORTH_STATIONS } from './guild-grounds-stations';
+import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
+import { SOUTH_STATIONS } from './landing-stations';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
+import { mapReach } from '../../../../testing/station-reach';
 import { ANIMATED_OBJECTS } from '../../../shared/config/animated-objects.config';
 
 /**
@@ -83,6 +88,88 @@ describe('Guild Grounds set dressing (doc 32 §2)', () => {
         });
         expect(drawn.some(npc => npc.props['species'] === 'haxorus')).toBe(false);
         expect(drawn).toHaveLength(28);
+    });
+
+    it('keeps Nosepass and Kricketune on separate reachable ground, off the counter', () => {
+        const reach = mapReach(
+            {
+                mapWidth: MAP.widthPx,
+                mapHeight: MAP.heightPx,
+                colliders: MAP.colliders,
+            },
+            NORTH_DESCRIPTOR.spawnDefault,
+        );
+        const pair = MAP.npcs.filter(npc =>
+            ['nosepass', 'kricketune'].includes(String(npc.props['species'])),
+        );
+        expect(pair).toHaveLength(2);
+        for (const npc of pair) expect(reach.standable(npc), npc.name).toBe(true);
+        expect(chebyshev(pair[0], pair[1])).toBeGreaterThanOrEqual(BALANCE.ambientNpcSpacingPx);
+    });
+
+    for (const [name, json, definitions] of [
+        ['north', NORTH, NORTH_STATIONS],
+        ['south', SOUTH, SOUTH_STATIONS],
+    ] as const) {
+        it(`${name} has no overlapping authored or rendered ambient pair`, () => {
+            const map = readDistrictMap(json as unknown as TiledMapJson);
+            const stations = definitions.map(station => map.anchors.get(station.anchor) ?? station);
+            const drawn = ambientNpcPlacements(map.npcs, stations, {
+                hasSprite: () => true,
+                minStationDistance: 24,
+            });
+            // Check source data too: the runtime guard should not hide a bad
+            // placement in either shipped map.
+            for (const npcs of [map.npcs, drawn]) {
+                for (const [index, npc] of npcs.entries()) {
+                    for (const other of npcs.slice(index + 1)) {
+                        expect(
+                            chebyshev(npc, other),
+                            `${npc.name} / ${other.name}`,
+                        ).toBeGreaterThanOrEqual(BALANCE.ambientNpcSpacingPx);
+                    }
+                }
+            }
+        });
+    }
+
+    it('reserves footprints in map order, including duplicates and diagonal overlaps', () => {
+        const npc = (name: string, x: number, y: number): DistrictObject => ({
+            name,
+            x,
+            y,
+            props: { species: name },
+        });
+        const spacing = BALANCE.ambientNpcSpacingPx;
+        const first = npc('nosepass', 23, 23);
+        const neighbor = npc('shuckle', first.x + spacing, first.y);
+        const drawn = ambientNpcPlacements(
+            [
+                npc('unsupported', first.x, first.y),
+                first,
+                npc('duplicate', first.x, first.y),
+                // Across the tile boundary, with Euclidean distance > spacing:
+                // still overlaps the square sprite footprint on both axes.
+                npc('diagonal', first.x + spacing - 1, first.y + spacing - 1),
+                neighbor,
+            ],
+            [],
+            { hasSprite: species => species !== 'unsupported', minStationDistance: 24 },
+        );
+        expect(drawn).toEqual([first, neighbor]);
+    });
+
+    it('a station-rejected NPC does not reserve an ambient footprint', () => {
+        const npcs: DistrictObject[] = [
+            { name: 'keeper overlap', x: 0, y: 0, props: { species: 'nosepass' } },
+            { name: 'neighbor', x: 20, y: 0, props: { species: 'kricketune' } },
+        ];
+        expect(
+            ambientNpcPlacements(npcs, [{ x: -10, y: 0 }], {
+                hasSprite: () => true,
+                minStationDistance: 24,
+            }),
+        ).toEqual([npcs[1]]);
     });
 
     it('reads PMDO facing indices in the driver s own order', () => {

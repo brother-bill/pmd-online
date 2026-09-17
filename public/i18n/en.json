@@ -3217,6 +3217,7 @@
             }
         },
         "district": {
+            "interaction-hint": "Labels mark interactions. Other Pokémon are scenery.",
             "north": {
                 "station": {
                     "guildhall": "The Guild",

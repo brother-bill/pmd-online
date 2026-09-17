@@ -2154,8 +2154,8 @@
     {
      "id": 5,
      "name": "Locator_Owner",
-     "x": 248,
-     "y": 144,
+     "x": 224,
+     "y": 176,
      "point": true,
      "rotation": 0,
      "visible": true,
@@ -2180,8 +2180,8 @@
     {
      "id": 6,
      "name": "Music_Owner",
-     "x": 248,
-     "y": 144,
+     "x": 256,
+     "y": 176,
      "point": true,
      "rotation": 0,
      "visible": true,
