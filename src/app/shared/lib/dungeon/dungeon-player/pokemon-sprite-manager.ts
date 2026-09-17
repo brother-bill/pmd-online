@@ -1,6 +1,7 @@
 // PokemonSpriteManager.ts (updated sections)
 import type { Scene } from 'phaser';
 import { spriteLoadMeter } from './sprite-load-meter';
+import type { OffsetData } from './accessory-pose';
 
 export interface PokemonVariant {
     id: string;
@@ -597,6 +598,13 @@ export class PokemonSpriteManager {
     getOffsetData(animName: string): any {
         const offsetKey = this.getOffsetKey(animName, this.currentVariant);
         return this.scene.cache.json.get(offsetKey);
+    }
+
+    /** Match the displayed atlas even while a variant swap holds its previous frame. */
+    getFrameOffsetData(animName: string, textureKey: string): OffsetData | undefined {
+        const prefix = `${animName}_Anim_${this.pokemonId}_`;
+        if (!textureKey.startsWith(prefix)) return undefined;
+        return this.scene.cache.json.get(this.getOffsetKey(animName, textureKey.slice(prefix.length)));
     }
 
     private getManifestKey(): string {

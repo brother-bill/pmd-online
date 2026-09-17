@@ -8,6 +8,8 @@ import type { PMDMoveRange } from '../lib/pokemon-data';
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Accessories bracket the body (10 → 9.9/10.1), inside effects at 9.5/10.5. */
+    accessoryDepthOffset: 0.1,
     /**
      * Applied to all enemy outgoing damage vs player/allies.
      * 2026-07-15 rebalance: 0.65 → 0.8 — walking regen (naturalRegen) came

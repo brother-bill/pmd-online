@@ -24,6 +24,8 @@ import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
+import { ACCESSORIES } from '../../../shared/config/accessories.config';
+import type { IDungeonAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { SceneService } from '../scene/scene.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { DialogService } from '../dialog/dialog.service';
@@ -396,6 +398,15 @@ export class TestApiService {
                 const sprite = scene?.player?.sprite;
                 return sprite ? { x: Math.round(sprite.x), y: Math.round(sprite.y) } : null;
             },
+
+            /** Scene-local clothing proof. [] removes it; no save or presence writes. */
+            previewAccessories: (ids: readonly string[]) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: { driver?: IDungeonAnimationDriver };
+                };
+                return scene?.player?.driver?.setAccessories?.(ids) ?? [];
+            },
+            accessoryCatalog: () => ACCESSORIES.map(({ id, slot, anchor }) => ({ id, slot, anchor })),
 
             /**
              * The game clock, as the simulation sees it (fleet/job-608).

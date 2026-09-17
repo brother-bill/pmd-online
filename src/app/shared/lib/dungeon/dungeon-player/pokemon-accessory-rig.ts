@@ -1,0 +1,107 @@
+import type Phaser from 'phaser';
+import { ACCESSORIES, ACCESSORY_PALETTE } from '../../../config/accessories.config';
+import { BALANCE } from '../../../config/balance.config';
+import { accessoryFrame, resolveAccessoryPose } from './accessory-pose';
+import type { AccessoryDefinition, AccessoryFrame, AccessoryPose, OffsetData } from './accessory-pose';
+
+const TEXTURE_KEY = 'pmd-accessories-v1';
+
+/** One tiny shared atlas per game; no per-species assets or extra animation clocks. */
+function ensureTexture(scene: Phaser.Scene): void {
+    if (scene.textures.exists(TEXTURE_KEY)) return;
+    const width = Math.max(...ACCESSORIES.map(def => def.pixels[0].length));
+    const data = ACCESSORIES.flatMap(def => def.pixels.map(row => row.padEnd(width, '.')));
+    const texture = scene.textures.generate(TEXTURE_KEY, { data, palette: ACCESSORY_PALETTE, pixelWidth: 1 });
+    let y = 0;
+    for (const def of ACCESSORIES) {
+        texture?.add(def.id, 0, 0, y, def.pixels[0].length, def.pixels.length);
+        y += def.pixels.length;
+    }
+}
+
+/** Only equipped bodies own a rig. Images follow the body's rendered frame and transforms. */
+export class PokemonAccessoryRig {
+    private readonly attachments: {
+        definition: AccessoryDefinition;
+        image: Phaser.GameObjects.Image;
+        pose: AccessoryPose | null;
+    }[];
+    private lastFrame?: Phaser.Textures.Frame;
+    private frame: AccessoryFrame | null = null;
+    private lastOffsets?: OffsetData;
+    private destroyed = false;
+    private readonly sync = () => this.update();
+    private readonly dispose = () => this.destroy();
+
+    constructor(
+        private readonly scene: Phaser.Scene,
+        private readonly body: Phaser.GameObjects.Sprite,
+        definitions: readonly AccessoryDefinition[],
+        private readonly offsetsFor: (animation: string, texture: string) => OffsetData | undefined,
+    ) {
+        ensureTexture(scene);
+        this.attachments = definitions.map(definition => ({
+            definition,
+            image: scene.add.image(body.x, body.y, TEXTURE_KEY, definition.id)
+                .setName(`accessory:${definition.id}`)
+                .setOrigin(definition.pivot.x / definition.pixels[0].length,
+                    definition.pivot.y / definition.pixels.length)
+                .setVisible(false),
+            pose: null,
+        }));
+        // postupdate follows movement tweens AND sprite preUpdate animation changes.
+        scene.events.on('postupdate', this.sync);
+        scene.events.once('shutdown', this.dispose);
+        body.once('destroy', this.dispose);
+        this.update();
+    }
+
+    private update(): void {
+        if (this.destroyed) return;
+        const body = this.body;
+        const changed = body.frame !== this.lastFrame;
+        // Frame parsing/anchor resolution only on frame changes (or an on-demand JSON arrival).
+        if (changed) this.frame = accessoryFrame(body.frame.name);
+        const frame = this.frame;
+        const offsets = frame ? this.offsetsFor(frame.animation, body.texture.key) : undefined;
+        if (changed || offsets !== this.lastOffsets) {
+            this.lastFrame = body.frame;
+            this.lastOffsets = offsets;
+            for (const attachment of this.attachments) {
+                attachment.pose = frame ? resolveAccessoryPose(attachment.definition, frame, offsets) : null;
+            }
+        }
+        const cos = Math.cos(body.rotation);
+        const sin = Math.sin(body.rotation);
+        for (const { image, pose, definition } of this.attachments) {
+            // Scene-root bodies only. A parent container needs local sibling ordering, not world depth.
+            image.setVisible(!!pose && body.visible && body.active && !body.parentContainer);
+            if (!pose) continue;
+            const x = ((body.flipX ? body.width - pose.x : pose.x) - body.displayOriginX) * body.scaleX;
+            const y = ((body.flipY ? body.height - pose.y : pose.y) - body.displayOriginY) * body.scaleY;
+            image.setPosition(body.x + x * cos - y * sin, body.y + x * sin + y * cos);
+            // Phaser flips around the texture centre. Mirror the origin too so
+            // the authored pivot (usually the hat's bottom edge) stays attached.
+            const originX = definition.pivot.x / definition.pixels[0].length;
+            const originY = definition.pivot.y / definition.pixels.length;
+            image.setOrigin(body.flipX ? 1 - originX : originX, body.flipY ? 1 - originY : originY);
+            image.setScale(body.scaleX, body.scaleY).setFlip(body.flipX, body.flipY);
+            image.setRotation(body.rotation + pose.rotation * (body.flipX !== body.flipY ? -1 : 1));
+            const depth = body.depth + (pose.layer === 'front' ? 1 : -1) * BALANCE.accessoryDepthOffset;
+            // Phaser queues a scene-wide sort even when setDepth receives the same value.
+            if (image.depth !== depth) image.setDepth(depth);
+            image.setAlpha(body.alpha);
+            image.setScrollFactor(body.scrollFactorX, body.scrollFactorY);
+            image.cameraFilter = body.cameraFilter;
+        }
+    }
+
+    destroy(): void {
+        if (this.destroyed) return;
+        this.destroyed = true;
+        this.scene.events.off('postupdate', this.sync);
+        this.scene.events.off('shutdown', this.dispose);
+        this.body.off('destroy', this.dispose);
+        for (const attachment of this.attachments) attachment.image.destroy();
+    }
+}
