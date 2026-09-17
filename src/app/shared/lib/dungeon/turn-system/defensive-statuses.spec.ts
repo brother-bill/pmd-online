@@ -176,9 +176,10 @@ describe('Protect', () => {
     });
 
     it('takes no status from a move either', () => {
-        const { attacker, target, context } = guardedPair();
+        const { attacker, target, context, messages } = guardedPair();
         cast(attacker, 'Thunder Wave', context);
         expect(hasStatus(target, 'paralysis')).toBe(false);
+        expect(messages).toContain('story.dungeon.status.unaffected');
     });
 
     it('holds against a sure-hit move — a guard is not a dodge', () => {
@@ -276,7 +277,7 @@ describe('Safeguard', () => {
 
         expect(statusEngine.apply(user, 'sleep', m => messages.push(m))).toBe(false);
         expect(hasStatus(user, 'sleep')).toBe(false);
-        expect(messages).toContain('Celebi is protected by Safeguard!');
+        expect(messages).toContain('story.dungeon.status.unaffected');
     });
 
     it('blocks a status MOVE aimed at the holder', () => {

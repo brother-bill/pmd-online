@@ -172,7 +172,7 @@ export class TurnEngine implements TurnEngineContext {
     private readonly tileHandler: TileInteractionHandler;
     private readonly trapHandler: TrapEffectHandler;
     private readonly itemHandler: ItemUseHandler;
-    readonly statusEngine = new StatusEngine();
+    readonly statusEngine = new StatusEngine(undefined, (key, params) => this.tr(key, params));
 
     private lastBellyWarning: number | null = null;
     private bellyTurnCounter = 0;
@@ -557,12 +557,12 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * i18n resolver, installed by the scene (`shared/` stays Angular-free).
-     * Only the floor-clock lines go through it today — the rest of the combat
+     * Floor-clock and status/item refusal lines use it; the rest of the combat
      * log is still inline English (CLAUDE.md known gap), and this is the hook
      * that closes it when someone gets to it. Unset (specs) resolves a key to
      * itself, which is also what makes the wind specs assert on keys.
      */
-    translate?: (key: string) => string;
+    translate?: TurnEngineContext['translate'];
 
     /**
      * The wind blew the team out (doc 30 §1.3) and we are the authority for
@@ -2821,8 +2821,8 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /** Resolve an i18n key, or hand back the key when nothing is installed. */
-    private tr(key: string): string {
-        return this.translate?.(key) ?? key;
+    private tr(key: string, params?: Record<string, string>): string {
+        return this.translate?.(key, params) ?? key;
     }
 
     /**
@@ -3843,6 +3843,7 @@ export class TurnEngine implements TurnEngineContext {
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
             addMessage: msg => this.addMessage(msg),
+            translate: (key, params) => this.tr(key, params),
             removeEntity: entity => this.removeEntity(entity),
             canEntityUseMove: (entityId, moveName) => this.canEntityUseMove(entityId, moveName),
             getWeather: () => this.getWeather(),

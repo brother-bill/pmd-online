@@ -8,6 +8,7 @@ import {
     resolveFloorWeatherSetter,
     type AbilityHitHooks,
 } from './ability-engine';
+import { StatusEngine, hasStatus } from './status-engine';
 import type { DungeonEntity, StatusType } from './entity-types';
 import type { PMDMove } from '../../pokemon-data';
 
@@ -71,6 +72,18 @@ describe('ability-engine: defender on-hit reactions', () => {
         resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', 'Static'), specialMove(), 6, h.hooks);
         expect(h.statuses).toEqual([{ id: 'atk', status: 'paralysis' }]);
         expect(h.messages[0]).toMatch(/Static/);
+    });
+
+    it('a landed Static proc announces the attacker’s type immunity', () => {
+        const attacker = ent('Pikachu', 'Static');
+        attacker.stats.types = ['Electric'];
+        const engine = new StatusEngine(() => { throw new Error('Blocked status drew RNG'); });
+        const h = harness([0.05]);
+        h.hooks.applyStatus = (entity, status) =>
+            engine.apply(entity, status, h.hooks.addMessage);
+        resolveDefenderOnHit(attacker, ent('def', 'Static'), physicalMove(), 6, h.hooks);
+        expect(hasStatus(attacker, 'paralysis')).toBe(false);
+        expect(h.messages).toEqual(['story.dungeon.status.unaffected']);
     });
 
     it('Static does nothing when the roll misses', () => {
