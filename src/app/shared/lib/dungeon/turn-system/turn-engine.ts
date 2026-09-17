@@ -70,7 +70,6 @@ import {
     applyDeepBreatherOnEntry,
 } from './iq-skills';
 import { addCombatBonus } from './entity-stats-factory';
-import { mplog } from '../../multiplayer/mp-debug';
 import type { ReplicatedHit } from '../../multiplayer/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore } from './dungeon-turn.store';
@@ -267,7 +266,16 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /** Completed MP rounds awaiting a world tick while the engine was busy. */
-    private pendingExternalTicks = 0;
+    private readonly pendingExternalTicks: {
+        round: number;
+        scope: WorldPhaseScope;
+        resolve: () => void;
+        reject: (error: Error) => void;
+        done: Promise<void>;
+    }[] = [];
+    private activeExternalTick: (typeof this.pendingExternalTicks)[number] | undefined;
+    private lastProcessedRound = 0;
+    private halted = false;
 
     /**
      * A non-move action entered at the SPEED sub-round prompt (doubled
@@ -301,20 +309,32 @@ export class TurnEngine implements TurnEngineContext {
     mpSelfEngaged?: () => boolean;
 
     /**
-     * MP world tick: the round completed (roundAdvanced) — run one
-     * enemy + world phase pass. Injects a synthetic 'wait' when the player
-     * is idle at the action prompt; queues (capped) when the engine is
-     * mid-action so no completed round ever loses its tick.
+     * Keep every completed round, including its historical upkeep scope.
+     * The returned barrier keeps FloorSync from applying later events until
+     * this round has finished. A synthetic wait only wakes the input prompt;
+     * ownership of the tick always stays in this queue.
      */
-    requestExternalTick(): boolean {
-        if (!this.running) return false;
-        if (this.playerAdapter.tickIdleWait()) {
-            mplog('tick', 'world tick injected (player idle)');
-            return true;
+    requestExternalTick(round: number, engaged = this.isSelfEngaged()): Promise<void> {
+        if (this.halted) return Promise.reject(new Error('Turn engine has halted'));
+        if (round <= this.lastProcessedRound) return Promise.resolve();
+        const existing = this.pendingExternalTicks.find(tick => tick.round === round)
+            ?? (this.activeExternalTick?.round === round ? this.activeExternalTick : undefined);
+        if (existing) return existing.done;
+        const previous = this.pendingExternalTicks[this.pendingExternalTicks.length - 1]?.round
+            ?? this.activeExternalTick?.round ?? this.lastProcessedRound;
+        if (!Number.isSafeInteger(round) || round !== previous + 1) {
+            const error = new Error(`World round gap: expected ${previous + 1}, received ${round}`);
+            console.error('[TurnEngine] Multiplayer desync:', error.message);
+            this.halt();
+            return Promise.reject(error);
         }
-        this.pendingExternalTicks = Math.min(this.pendingExternalTicks + 1, 3);
-        mplog('tick', `engine busy — world tick queued (pending=${this.pendingExternalTicks})`);
-        return false;
+        let resolve!: () => void;
+        let reject!: (error: Error) => void;
+        const done = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
+        this.pendingExternalTicks.push({ round, scope: engaged ? 'all' : 'shared', resolve, reject, done });
+        // Before run() (floor reveal / cinematic), retain the round too.
+        if (this.running) this.playerAdapter.tickIdleWait();
+        return done;
     }
     /** Keep-4 move prompt (doc 03 §5) — the scene supplies the dialog. */
     onMoveReplacePrompt?: (entity: DungeonEntity, newMove: string) => Promise<string | null>;
@@ -651,8 +671,16 @@ export class TurnEngine implements TurnEngineContext {
     private readonly pendingPpRestore = new Map<string, number[]>();
 
     async run(): Promise<void> {
+        if (this.halted) return;
         this.running = true;
+        try {
+            await this.runTurns();
+        } finally {
+            this.halt();
+        }
+    }
 
+    private async runTurns(): Promise<void> {
         // Confusion has to reach the leader's input layer: its step and swing
         // animate off the keypress, so the roll happens there, not here.
         this.playerAdapter.setConfusionRedirect(this.playerConfusionRedirect);
@@ -701,8 +729,10 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
 
         while (this.running && this.store.dungeonActive()) {
-            // Speed sub-rounds (movement only for entities with travelSpeed > 1)
-            await this.processSpeedSubRounds();
+            // Solo runs speed prompts before the action. MP already reports
+            // player allowance through intents; enemy speed steps belong to
+            // the completed world round, never to a new input prompt.
+            if (!this.mpRoundMode?.()) await this.processSpeedSubRounds();
             if (!this.running) break;
 
             // Player phase (normal round)
@@ -712,11 +742,7 @@ export class TurnEngine implements TurnEngineContext {
             /** Set by the down/stairs-wait branch: this "action" is us idling
              *  out of play, so it must never tick our personal upkeep. */
             let idlingOutOfPlay = false;
-            if (this.pendingExternalTicks > 0) {
-                // A completed MP round awaits its world tick — run it even
-                // while our own allowance is spent (that's the common case)
-                this.pendingExternalTicks--;
-                mplog('tick', `consuming queued world tick (left=${this.pendingExternalTicks})`);
+            if (this.pendingExternalTicks.length > 0) {
                 playerAction = { type: 'wait', synthetic: true };
             } else if (this.pendingSpeedAction) {
                 // Attack/item entered at the speed sub-round prompt — it
@@ -747,6 +773,16 @@ export class TurnEngine implements TurnEngineContext {
                 // Confusion is rolled inside the prompt (playerConfusionRedirect),
                 // before the sprite commits to a step or a swing.
                 playerAction = await this.playerAdapter.waitForAction(this);
+            }
+
+            if (!this.running) break;
+
+            if (playerAction.synthetic && this.mpRoundMode?.()) {
+                this.activeExternalTick = this.pendingExternalTicks.shift();
+                // Input cancellation is also synthetic; it is not a round.
+                if (!this.activeExternalTick) continue;
+                await this.processSpeedSubRounds(true);
+                if (!this.running) break;
             }
 
             // Handle useItem action
@@ -1103,9 +1139,14 @@ export class TurnEngine implements TurnEngineContext {
             this.store.setPhase('world');
             // Classic PMD: attacking pauses natural healing for that turn
             this.playerAttackedThisTurn = playerAction.type === 'attack';
-            await this.processWorldPhase(this.worldScopeForRoundTick());
+            await this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick());
             this.onRoundCompleted?.();
             this.store.advanceTurn();
+            if (this.activeExternalTick) {
+                this.lastProcessedRound = this.activeExternalTick.round;
+                this.activeExternalTick.resolve();
+                this.activeExternalTick = undefined;
+            }
 
             await this.yieldFrame();
         }
@@ -1223,6 +1264,12 @@ export class TurnEngine implements TurnEngineContext {
      */
     halt(): void {
         this.running = false;
+        this.halted = true;
+        const error = new Error('Turn engine halted before queued world rounds completed');
+        this.activeExternalTick?.reject(error);
+        this.activeExternalTick = undefined;
+        for (const tick of this.pendingExternalTicks.splice(0)) tick.reject(error);
+        this.playerAdapter.tickIdleWait?.();
         this.playerAdapter.lockInput();
     }
 
@@ -1516,13 +1563,13 @@ export class TurnEngine implements TurnEngineContext {
      * PMD round order: Quad (>=4) → Double (>=2) → Triple (>=3).
      * Only movement actions are allowed in speed sub-rounds.
      */
-    private async processSpeedSubRounds(): Promise<void> {
+    private async processSpeedSubRounds(worldTick = false): Promise<void> {
         const SPEED_THRESHOLDS = [4, 2, 3]; // PMD order: Quad, Double, Triple
 
         for (const threshold of SPEED_THRESHOLDS) {
             if (!this.running) break;
 
-            const playerSpeed = this.playerAdapter.stats.travelSpeed ?? 1;
+            const playerSpeed = worldTick ? 1 : this.playerAdapter.stats.travelSpeed ?? 1;
             const fastEnemies = this.enemies.filter(
                 e => (e.stats.travelSpeed ?? 1) >= threshold && e.stats.hp > 0 && !e.isPassive,
             );
