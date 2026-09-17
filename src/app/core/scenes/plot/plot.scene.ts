@@ -1,6 +1,12 @@
 import { Injector, effect, inject, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { interactInRoom, roomInteractionCell, handoffRoom } from './room-input';
+import { Scenes } from '../../../shared/enums/scenes';
+import { roomDescriptor, roomMap, roomColliders, safeRoomCell, tentRoom, atRoomDoor } from './room-map';
+import { buildColliders, followWithFixedZoom } from '../district/district-plumbing';
+import { interactCells } from '../../../shared/lib/home/home-interact';
+import type { PmdRosterEntry } from '../../services/database/database.service';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictPromptTarget } from '../district/district.scene';
 import type { DistrictDescriptor } from '../district/district-descriptor';
@@ -57,7 +63,7 @@ import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/p
 // pre-existing `tsc -p tsconfig.app.json` failure on `main`, fixed here
 // because this ticket edits the file and cannot verify itself around it.
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS, animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
@@ -75,6 +81,7 @@ import type { HomeInteraction, InteractTarget } from '../../../shared/lib/home/h
 import {
     CELL_PX,
     INTERIOR_DEPTHS,
+    INTERIOR_DEPTH,
     buildInteriorSet,
     cellToWorld,
     propKey,
@@ -97,9 +104,6 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import type {
     StoryTextData,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-
-/** Interior overlay sits above every map/prop depth (guild-induction precedent). */
-const INTERIOR_DEPTH = 7500;
 
 /**
  * Where the west road goes before anybody has said (doc 33 §3, W5a).
@@ -271,7 +275,6 @@ export class PlotScene extends DistrictScene {
     /** Interior state (tent at tier 0, a real room from tier 1 — doc 22 §3.3). */
     private interiorOpen = false;
     private interiorEnteredAt = 0;
-    private interiorSet?: { destroy(): void };
     private houseSet?: InteriorSet;
     private houseOrigin = { x: 0, y: 0 };
     /**
@@ -356,11 +359,12 @@ export class PlotScene extends DistrictScene {
     /** The pointing hand in a VISITED house (the editor's cursor is ours). */
     private visitCursor = { x: 1, y: 1 };
 
-    /** Above the interior overlay, so "[E] Leave" survives inside the house. */
+    /** Room prompts share the interior label band; yard prompts use district depth. */
     protected override promptDepth = INTERIOR_DEPTH + 20;
 
-    constructor() {
-        super(DEFAULT_DESCRIPTOR);
+    constructor(protected readonly roomScene = false) {
+        super(roomScene ? roomDescriptor(tentRoom()) : DEFAULT_DESCRIPTOR);
+        this.promptDepth = roomScene ? INTERIOR_DEPTHS.label : DISTRICT_DEPTHS.ghostLabel;
     }
 
     /**
@@ -372,6 +376,13 @@ export class PlotScene extends DistrictScene {
      * this before it loads, zooms, plays music or draws anything.
      */
     protected override async resolveDescriptor(): Promise<DistrictDescriptor> {
+        if (this.roomScene) {
+            await this.editor.loadForView();
+            const room = this.viewRoom() ?? tentRoom();
+            const descriptor = roomDescriptor(room);
+            this.cache.tilemap.add(descriptor.key, { data: roomMap(room) });
+            return descriptor;
+        }
         try {
             await this.terrains.load();
         } catch {
@@ -459,7 +470,6 @@ export class PlotScene extends DistrictScene {
         this.campProps = undefined;
         this.campWater = undefined;
         this.interiorOpen = false;
-        this.interiorSet = undefined;
         this.visitBusy = false;
         this.visitCursor = { x: 1, y: 1 };
         this.sitting = undefined;
@@ -486,6 +496,7 @@ export class PlotScene extends DistrictScene {
      * camp ships its points, so an absent one is a converter regression.
      */
     protected override onMapRead(map: DistrictMapData): void {
+        if (this.roomScene) return;
         this.anchors = {};
         for (const station of map.stations) {
             const point = { x: station.x, y: station.y };
@@ -515,11 +526,20 @@ export class PlotScene extends DistrictScene {
      * The third term is the placement editor (doc 22 §5.5): while it is open
      * the walker is frozen without a CDK dialog needing to exist.
      */
+    protected override playerAnimations(leader?: PmdRosterEntry): readonly string[] {
+        return animationsForMoves(leader?.moves, HUB_PLAYER_ANIMATIONS);
+    }
+
     protected override isUiCaptured(): boolean {
         return super.isUiCaptured() || this.editor.open();
     }
 
     protected override async onDistrictCreate(): Promise<void> {
+        if (this.roomScene) {
+            this.cameras.main.setBackgroundColor('#0a0c14');
+            await this.mountRoom();
+            return;
+        }
         // The house's saved layout, loaded whether or not anyone decorates:
         // one loader for the picture and the editor (doc 22 §5.4). FIRST
         // now, because the tier it reads decides how big the yard is and
@@ -528,6 +548,11 @@ export class PlotScene extends DistrictScene {
         if (!this.scene.isActive()) return;
         this.refreshYardGeometry();
 
+        if (this.arrivedFrom === 'room') {
+            const door = this.doorPoint();
+            this.placeLeader(door.x, door.y + CELL_PX);
+            this.player.face('down');
+        }
         this.createSignpost();
         await this.createStructure();
 
@@ -606,22 +631,22 @@ export class PlotScene extends DistrictScene {
         });
         // The camp's own beds become the owner's BEFORE the first draw, or
         // the yard would paint without them and repaint a frame later.
-        await this.seedCampFlowers();
-        await this.refreshYard();
-        this.watchYard();
-        // The camp's scenery and its water last and un-awaited: the painting
-        // already has frame 0 of both composited (the Landing's rule, H3), so
-        // holding the fade-in on two CDN fetches trades a visible delay for a
-        // ripple and a flower.
-        void this.createCampScenery();
-        // A camp we arrived on by restarting the scene (a visit begun, or a
-        // visit ended) owes the player the line that says where they are.
-        void this.saySettledLine();
+        if (!this.roomScene) {
+            await this.seedCampFlowers();
+            await this.refreshYard();
+            this.watchYard();
+            // The camp's scenery and its water last and un-awaited: the painting
+            // already has frame 0 of both composited (the Landing's rule, H3), so
+            // holding the fade-in on two CDN fetches trades a visible delay for a
+            // ripple and a flower.
+            void this.createCampScenery();
+            // A camp we arrived on by restarting the scene (a visit begun, or a
+            // visit ended) owes the player the line that says where they are.
+            void this.saySettledLine();
+        }
 
-        // Inside the house the cursor is the hand: the movement keys point at
-        // a cell and the interact key talks to whoever is standing there.
-        // One listener, and the KEY is whatever the player bound to the
-        // action — never a literal, so a remap reaches the plot too.
+        // HubWorldPlayer owns movement. The placement overlay owns its
+        // cursor; these listeners handle only the remappable home verbs.
         //
         // The editor key/button is NOT here. `HomeEditorComponent` owns it
         // for both worlds: this scene used to poll pad button 3 for "toggle
@@ -630,6 +655,10 @@ export class PlotScene extends DistrictScene {
         // already said the Phaser side must not poll while the editor owns
         // input — this is that line being true).
         this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+            // Native controls retain their keyboard activation.
+            if (event.target instanceof Element && event.target.closest(
+                'button, input, textarea, select, [contenteditable="true"]',
+            )) return;
             // Sitting is held by nothing but the absence of input: ANY key
             // stands the leader up, including the ones that mean something
             // else, and that press does nothing besides (doc 31 §2.3).
@@ -640,18 +669,6 @@ export class PlotScene extends DistrictScene {
                     break;
                 case INPUT_ACTIONS.HOME_RESIDENTS:
                     this.openResidents();
-                    break;
-                case INPUT_ACTIONS.HOME_UP:
-                    this.moveViewCursor(0, -1);
-                    break;
-                case INPUT_ACTIONS.HOME_DOWN:
-                    this.moveViewCursor(0, 1);
-                    break;
-                case INPUT_ACTIONS.HOME_LEFT:
-                    this.moveViewCursor(-1, 0);
-                    break;
-                case INPUT_ACTIONS.HOME_RIGHT:
-                    this.moveViewCursor(1, 0);
                     break;
             }
         });
@@ -689,7 +706,7 @@ export class PlotScene extends DistrictScene {
         this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
             // A tap is input too (WCAG 2.5.7: every gesture has a tap twin)
             if (this.standUpOnInput()) return;
-            if (!this.houseOpen) return;
+            if (!this.houseOpen || !this.editor.open()) return;
             const cell = worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
             const room = this.viewRoom();
             if (!room) return;
@@ -705,6 +722,7 @@ export class PlotScene extends DistrictScene {
             }
             if (this.inRoom(room, cell)) this.editor.setCursor(cell);
         });
+        this.events.on('update', () => this.updateRoomWalker());
         this.events.on('update', () => this.updateCursorVisual());
         // Y-sort the walker against the yard. The prompt, the postupdate glue
         // that keeps it on the sprite, and the presence tick are the base
@@ -1253,21 +1271,14 @@ export class PlotScene extends DistrictScene {
             return;
         }
 
-        // Inside the house the prompt is not a walk-up at all: it is the door
-        // out plus whichever house keys are live.
         if (this.interiorOpen) {
             this.nearestTarget = null;
             this.yardInteraction = undefined;
-            const leave = this.interactionPrompt(this.storyText('story.home.plot.leave'));
-            // The piece the hand is pointing at gets the interact key first,
-            // so name ITS verb rather than "Leave" (doc 31 §2.3, WCAG 2.4.6:
-            // the label has to describe what the key will actually do).
-            const verb = this.houseOpen && !this.editor.open() ? this.interiorInteraction() : undefined;
-            const action = verb ? this.interactionPrompt(this.interactionLabel(verb)) : leave;
-            // Decorate/Residents live in the accessible Angular dock only.
-            this.interactPrompt
-                .setText(action)
-                .setVisible(!this.editor.open());
+            const verb = this.interiorInteraction();
+            const label = this.atDoor() ? this.storyText('story.home.plot.leave')
+                : this.nearbyResident()?.name ?? (verb ? this.interactionLabel(verb) : '');
+            this.interactPrompt.setText(this.interactionPrompt(label))
+                .setVisible(!!label && !this.isUiCaptured());
             return;
         }
 
@@ -1373,7 +1384,7 @@ export class PlotScene extends DistrictScene {
             refused: interaction?.kind === 'refused',
             sitting: !!this.sitting,
             swallowed: this.interactSwallowed,
-            residentUnderCursor: this.houseOpen && !!this.residentAt(cursor.x, cursor.y),
+            residentUnderCursor: this.houseOpen && !!this.nearbyResident(),
             yardOrigin: { ...this.yardOrigin },
             yardPieces: this.yardSet?.count() ?? 0,
         };
@@ -1480,7 +1491,7 @@ export class PlotScene extends DistrictScene {
     }
 
     private interact(): void {
-        if (this.dialogBusy || this.departing || this.dialogService.hasOpenDialogs()) return;
+        if (this.dialogBusy || this.departing || this.isUiCaptured()) return;
         // A visit in flight owns the scene; `sayLines` clears `dialogBusy`
         // between its own lines, so this is the term that actually holds.
         if (this.visitBusy) return;
@@ -1489,14 +1500,12 @@ export class PlotScene extends DistrictScene {
         if (this.interiorOpen) {
             // The keypress that opened the door must not instantly close it
             if (Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS) return;
-            // Somebody standing where the cursor points gets a word first
-            if (this.houseOpen && this.talkToResidentUnderCursor()) return;
-            // Then the piece under the hand — a chair you press E at is a
-            // chair you sit in, not a door you walk out of (doc 31 §2.3).
-            if (this.houseOpen && this.dispatch(this.interiorInteraction(), this.houseOrigin)) {
-                return;
-            }
-            void this.leaveInterior();
+            interactInRoom({
+                atDoor: this.atDoor(),
+                leave: () => { void this.leaveInterior(); },
+                talk: () => this.houseOpen && this.talkToResidentUnderCursor(),
+                useFurniture: () => { if (this.houseOpen) this.dispatch(this.interiorInteraction(), this.houseOrigin); },
+            });
             return;
         }
         switch (this.nearestTarget) {
@@ -1525,11 +1534,8 @@ export class PlotScene extends DistrictScene {
     /**
      * What the interact key means inside the house right now.
      *
-     * The hand IS the reach indoors: the leader's sprite is hidden while a
-     * room is on screen (`enterInterior`), so "adjacent" can only mean
-     * adjacent to the cursor. `resolveHomeInteract` checks the cell itself
-     * first and its four neighbours after, which is what lets a 1-cell
-     * cursor pointed at the floor beside a bed still offer the bed.
+     * The walker’s cell and its four neighbours resolve the same verbs as
+     * the yard. Only the decoration editor uses a pointing cursor.
      */
     private interiorInteraction(): HomeInteraction | undefined {
         const room = this.viewRoom();
@@ -1598,9 +1604,8 @@ export class PlotScene extends DistrictScene {
      * Sit down: the leader on the seat, facing out, and the camera holding
      * still (doc 31 §2.3). Any input at all stands them back up.
      *
-     * Indoors the leader is invisible while a room is on screen, so this is
-     * also the only time you see who lives here standing in it — which is the
-     * point of a chair.
+     * Returning from the chair restores the free cell the walker approached
+     * it from, including the Arcade body and the follow camera.
      */
     private sitOn(target: InteractTarget, origin: { x: number; y: number }): void {
         const sprite = this.player?.sprite;
@@ -1619,6 +1624,7 @@ export class PlotScene extends DistrictScene {
         // room would pan the whole house. Doc 31 §2.3: "the camera holds".
         this.cameras.main.stopFollow();
         this.player.inputLocked = true;
+        if (this.roomScene && this.playerCollider) this.playerCollider.active = false;
         this.placeLeader(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
         // Indoors a sitter is one of the room's people, so they sort exactly
         // like a resident — in front of the seat they are on, behind the
@@ -1656,6 +1662,7 @@ export class PlotScene extends DistrictScene {
         sprite?.setDepth(seat.depth).setVisible(seat.visible);
         this.player.shadow?.setDepth(seat.shadowDepth).setVisible(seat.visible);
         this.player.inputLocked = false;
+        if (this.roomScene && this.playerCollider) this.playerCollider.active = true;
         if (sprite) this.cameras.main.startFollow(sprite, true, 0.1, 0.1);
     }
 
@@ -1892,6 +1899,11 @@ export class PlotScene extends DistrictScene {
     /** Back to our own plot — from the sign, or because the owner left. */
     private async returnToOwnPlot(lineKey?: string): Promise<void> {
         if (!this.visits.visit()) return;
+        if (this.roomScene) {
+            this.visits.end();
+            await this.leaveInterior();
+            return;
+        }
         if (this.interiorOpen) await this.leaveInterior();
         await this.fadeOut(300);
         this.destroyGhosts();
@@ -1944,80 +1956,98 @@ export class PlotScene extends DistrictScene {
     }
 
     private async enterInterior(): Promise<void> {
-        if (this.interiorOpen) return;
-        // The scene stages asynchronously — the leader's sprite sheet is a
-        // CDN fetch — and `openDebugInterior` can be called the moment the
-        // scene key goes active, which is before there is a walker to hide.
-        // Bail rather than half-enter: entering would throw on the missing
-        // player and leave `dialogBusy` stuck true, which is a plot that
-        // takes no input again until it is reloaded. A caller that gets
-        // `false` retries (doc 11's probes all do).
-        if (!this.player?.sprite) return;
-        this.dialogBusy = true;
+        if (this.roomScene || this.departing || !this.player?.sprite) return;
+        this.departing = true;
         this.player.inputLocked = true;
-        await this.fadeOut(300);
-        this.player.sprite?.setVisible(false);
-        this.player.shadow?.setVisible(false);
+        await handoffRoom(
+            () => this.fadeOut(BALANCE.homeRoomFadeMs),
+            () => { this.restaging = true; },
+            async () => {
+                const { HomeRoomScene } = await import('./home-room.scene');
+                await this.transitionTo(Scenes.HomeRoom, HomeRoomScene);
+            },
+        );
+    }
 
-        // Re-read the save on every entry: a deed bought at the bank between
-        // two visits must grow the house without a reload. A VISITED house
-        // needs no reload — its layout arrived with the snapshot.
-        if (!this.visits.readOnly()) await this.editor.loadForView();
-        const room = this.viewRoom();
-        if (room) {
-            // Atlases first: the set draws synchronously, so a flower whose
-            // sheet has not landed would be drawn as a labelled box and only
-            // become a flower on the next commit.
-            await this.loadAnimatedProps(room);
-            this.buildHouse(room);
-            // Before the residents: their idle set and their wander cadence
-            // ARE the room's mood (doc 31 §2.2), so resolving after they were
-            // spawned would load one animation set and play another.
-            this.applyRoomEffects();
-            // Never while visiting: `insideHouse` is what offers "Decorate"
-            // on a touch device, and a visitor has nothing to decorate.
-            this.editor.setInsideHouse(!this.visits.readOnly());
-            await this.spawnResidents(room);
-        } else {
-            this.interiorSet = this.buildTentInterior();
-        }
-
+    private async mountRoom(): Promise<void> {
+        this.player.inputLocked = true;
+        const saved = this.viewRoom();
+        const room = saved ?? tentRoom();
+        await this.loadShadowArt();
+        await this.loadAnimatedProps(room);
+        if (!this.scene.isActive()) return;
         this.interiorOpen = true;
         this.interiorEnteredAt = Date.now();
-        this.dialogBusy = false;
-        this.cameras.main.fadeIn(300, 0, 0, 0);
-
-        // A tent has no grid, no residents and no editor, so stepping into
-        // one is otherwise a room with nothing in it and nothing said about
-        // it (playtest 2026-09-12: "What is the overgrown plot?"). Say what
-        // this is, that there is nothing to do here yet, and what opens the
-        // thing there IS to do — the cabin deed. Only our own tent: a
-        // visitor is being shown around somebody else's campsite.
-        if (!this.houseSet && !this.visits.readOnly()) {
-            await this.sayLines(['story.home.plot.inside.tent']);
-        }
+        this.buildHouse(room);
+        this.applyRoomEffects();
+        this.editor.setInsideHouse(!!saved && !this.visits.readOnly());
+        await this.spawnResidents(room);
+        this.player.inputLocked = false;
     }
 
     private async leaveInterior(): Promise<void> {
-        if (!this.interiorOpen) return;
-        this.dialogBusy = true;
-        await this.fadeOut(300);
+        if (!this.roomScene || this.departing) return;
+        this.departing = true;
+        this.player.inputLocked = true;
         this.editor.setInsideHouse(false);
-        this.teardownInterior();
-        this.interiorOpen = false;
-        this.player.sprite?.setVisible(true);
-        this.player.shadow?.setVisible(true);
-        this.player.inputLocked = false;
-        this.dialogBusy = false;
-        this.cameras.main.fadeIn(300, 0, 0, 0);
+        await handoffRoom(
+            () => this.fadeOut(BALANCE.homeRoomFadeMs),
+            () => { this.restaging = true; },
+            () => this.transitionTo(Scenes.Plot, PlotScene, { from: 'room' }),
+        );
+    }
+
+    private atDoor(): boolean {
+        return atRoomDoor(this.viewRoom() ?? tentRoom(), this.cursorCell());
+    }
+
+    private nearbyResident(): ResidentSprite | undefined {
+        for (const cell of interactCells(this.cursorCell())) {
+            const resident = this.residentAt(cell.x, cell.y);
+            if (resident) return resident;
+        }
+        return undefined;
+    }
+
+    private updateRoomWalker(): void {
+        if (!this.roomScene || !this.player?.sprite || !this.houseSet) return;
+        if (this.sitting && this.editor.open()) this.standUp();
+        if (this.sitting) return;
+        // The yard remains an editor view, never a room to walk around in.
+        if (!this.editor.open() && this.viewRoom()?.id === EXTERIOR_ID) {
+            this.editor.selectRoom(0);
+            return;
+        }
+        const row = worldToCell(this.houseOrigin, this.player.sprite.x, this.player.sprite.y).y;
+        this.player.sprite.setDepth(residentDepth(row));
+        this.player.shadow?.setDepth(residentDepth(row) - 0.001);
+    }
+
+    /** Physics and the editor use the same saved footprints and door path. */
+    private refreshRoomPhysics(room: RoomLayout, respawn = false): void {
+        if (!this.roomScene || !this.player?.sprite) return;
+        this.playerCollider?.destroy();
+        this.obstacles?.destroy(true, true);
+        this.obstacles = buildColliders(this, roomColliders(room));
+        this.attachPlayerCollider();
+        if (this.sitting && this.playerCollider) this.playerCollider.active = false;
+        this.physics.world.setBounds(0, CELL_PX, room.w * CELL_PX, (room.h - 1) * CELL_PX);
+        followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, {
+            width: room.w * CELL_PX, height: room.h * CELL_PX,
+        });
+        const before = respawn ? roomDoor(room)
+            : worldToCell(this.houseOrigin, this.player.sprite.x, this.player.sprite.y);
+        const cell = safeRoomCell(room, before);
+        if (respawn || cell.x !== before.x || cell.y !== before.y) {
+            const point = cellToWorld(this.houseOrigin, cell.x, cell.y);
+            this.placeLeader(point.x + CELL_PX / 2, point.y + CELL_PX / 2);
+        }
     }
 
     private teardownInterior(): void {
         // Effects first: the ambience and the tint are drawn INTO the room,
         // and the bgm has to hand the plot's own theme back before the fade.
         this.clearRoomEffects();
-        this.interiorSet?.destroy();
-        this.interiorSet = undefined;
         this.houseSet?.destroy();
         this.houseSet = undefined;
         this.stagedRoom = undefined;
@@ -2036,7 +2066,7 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * Draw the room, centred on the camera, and keep it in step with the
+     * Draw the room in its own world coordinates and keep it in step with the
      * editor: an `effect` on the store's rooms redraws after every commit,
      * so the picture is never a stale copy of the save.
      */
@@ -2049,7 +2079,8 @@ export class PlotScene extends DistrictScene {
         this.roomWatcher = effect(
             () => {
                 const visited = this.visits.snapshot();
-                const next = visited ? visited.rooms[0] : this.editor.room();
+                this.editor.open(); // Reconcile the walker when the editor closes.
+                const next = (visited ? visited.rooms[0] : this.editor.room()) ?? tentRoom();
                 untracked(() => {
                     if (!next) return;
                     // A room SWITCH is not a commit. The editor's room
@@ -2077,6 +2108,7 @@ export class PlotScene extends DistrictScene {
                         // rather than closing over `next`, so a burst of
                         // commits cannot repaint a stale one.
                         this.houseSet.refresh(next);
+                        this.refreshRoomPhysics(next);
                     }
                     this.applyRoomEffects();
                     void this.loadAnimatedProps(next).then(loaded => {
@@ -2131,11 +2163,8 @@ export class PlotScene extends DistrictScene {
         this.cursorLabel?.destroy();
         this.stagedRoom = { id: room.id, w: room.w, h: room.h };
 
-        const camera = this.cameras.main;
-        this.houseOrigin = {
-            x: Math.round(camera.midPoint.x - (room.w * CELL_PX) / 2),
-            y: Math.round(camera.midPoint.y - (room.h * CELL_PX) / 2),
-        };
+        this.houseOrigin = { x: 0, y: 0 };
+        this.refreshRoomPhysics(room, true);
         this.houseSet = buildInteriorSet({
             scene: this,
             room,
@@ -2337,9 +2366,8 @@ export class PlotScene extends DistrictScene {
      * doc 11) — the plot's `placeDebugTrap`. Runs the REAL `enterInterior`,
      * fade and all, so what a probe then reads is the room a player sees.
      *
-     * Returns true only when a real ROOM is on screen: at tier 0 the door
-     * opens onto a tent, which has no furniture in it and would make an
-     * assertion about a placed piece fail for the wrong reason.
+     * False during the handoff; polling through the current scene returns
+     * true only once HomeRoomScene has actually staged the room.
      */
     async openDebugInterior(): Promise<boolean> {
         await this.enterInterior();
@@ -2412,8 +2440,12 @@ export class PlotScene extends DistrictScene {
     private updateCursorVisual(): void {
         if (!this.cursorRect || !this.cursorLabel || !this.houseOpen) return;
         const room = this.viewRoom();
-        if (!room) return;
         this.gridLines?.setVisible(this.editor.open());
+        if (!this.editor.open() || !room) {
+            this.cursorRect.setVisible(false);
+            this.cursorLabel.setVisible(false);
+            return;
+        }
         const cursor = this.cursorCell();
         const held = this.editor.heldDef();
         const size = held ? rotatedFootprint(held, this.editor.rot()) : { w: 1, h: 1 };
@@ -2464,43 +2496,18 @@ export class PlotScene extends DistrictScene {
         }
     }
 
-    /**
-     * The pointing hand inside the house.
-     *
-     * At home this IS the editor's cursor — one cursor, so pointing at a
-     * resident and placing a chair can never drift apart. In a visited house
-     * the editor holds OUR room (or no room at all, at tier 0), so the scene
-     * keeps its own cell and clamps it to the room actually on screen.
-     */
+    /** The walker supplies interaction reach; only the editor uses a cursor. */
     private cursorCell(): { x: number; y: number } {
-        return this.visits.readOnly() ? this.visitCursor : this.editor.cursor();
-    }
-
-    /** Arrow keys inside the house; the overlay owns them once it is open. */
-    private moveViewCursor(dx: number, dy: number): void {
-        if (!this.houseOpen || this.editor.open()) return;
-        if (this.dialogService.hasOpenDialogs()) return;
-        if (!this.visits.readOnly()) {
-            this.editor.moveCursor(dx, dy);
-            return;
-        }
-        const before = this.visitCursor;
-        this.visitCursor = this.clampToViewRoom({ x: before.x + dx, y: before.y + dy });
-    }
-
-    /** Touch tap / visitor arrows land here; the room on screen is the bound. */
-    private clampToViewRoom(cell: { x: number; y: number }): { x: number; y: number } {
-        const room = this.viewRoom();
-        if (!room) return { x: 0, y: 0 };
-        return {
-            x: Math.max(0, Math.min(room.w - 1, cell.x)),
-            y: Math.max(0, Math.min(room.h - 1, cell.y)),
-        };
+        return roomInteractionCell(
+            this.roomScene && !this.editor.open() ? this.player?.sprite : undefined,
+            this.houseOrigin,
+            this.visits.readOnly() ? this.visitCursor : this.editor.cursor(),
+        );
     }
 
     /** Chansey's Form 9-C, reachable from the room it is about (doc 22 §7). */
     private openResidents(): void {
-        if (!this.houseOpen || this.editor.open()) return;
+        if (!this.houseOpen || !this.viewRoom() || this.editor.open()) return;
         if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
         // Somebody else's residents are theirs to move (MP-1)
         if (this.refuseWhileVisiting()) return;
@@ -2526,64 +2533,6 @@ export class PlotScene extends DistrictScene {
      * set for a real room and never while visiting, so the overlay cannot
      * open an editor over a tent or over somebody else's house.
      */
-
-    /**
-     * PLACEHOLDER SET (guild-induction buildInterior precedent): canvas
-     * walls, a bedroll, a lamp — marked on screen under ?debug only.
-     * Replace with a Tiled interior when tent art lands (doc 22 §3.2).
-     */
-    private buildTentInterior(): { destroy(): void } {
-        const camera = this.cameras.main;
-        const cx = camera.midPoint.x;
-        const cy = camera.midPoint.y;
-        const viewW = camera.width / camera.zoom;
-        const viewH = camera.height / camera.zoom;
-        const objects: Phaser.GameObjects.GameObject[] = [];
-
-        // Void surround + canvas walls + groundsheet
-        objects.push(
-            this.add.rectangle(cx, cy, viewW + 8, viewH + 8, 0x0a0c14).setDepth(INTERIOR_DEPTH),
-        );
-        const floorW = Math.round(viewW * 0.5);
-        const floorH = Math.round(viewH * 0.5);
-        objects.push(
-            this.add
-                .rectangle(cx, cy - 4, floorW + 16, floorH + 20, 0xa8743c)
-                .setDepth(INTERIOR_DEPTH + 1),
-        );
-        objects.push(
-            this.add.rectangle(cx, cy, floorW, floorH, 0xd9b06a).setDepth(INTERIOR_DEPTH + 2),
-        );
-        // Bedroll + lamp (a campsite is a bed and a light, doc 22 §3.2)
-        objects.push(
-            this.add
-                .rectangle(cx - floorW / 4, cy + 6, 28, 16, 0x5a7a52)
-                .setDepth(INTERIOR_DEPTH + 3),
-        );
-        const lamp = this.add.graphics().setDepth(INTERIOR_DEPTH + 3);
-        lamp.fillStyle(0xffd76a, 1);
-        lamp.fillCircle(cx + floorW / 3, cy - floorH / 4, 3);
-        objects.push(lamp);
-
-        if (this.debugMarkers) {
-            objects.push(
-                this.addDistrictText(
-                    cx,
-                    cy - floorH / 2 - 14,
-                    'PLACEHOLDER SET — tent interior (needs art)',
-                    8,
-                    { color: '#8892a8' },
-                )
-                    .setOrigin(0.5, 1)
-                    .setDepth(INTERIOR_DEPTH + 4),
-            );
-        }
-        return {
-            destroy() {
-                for (const o of objects) o.destroy();
-            },
-        };
-    }
 
     // ─── residents (doc 22 §7) ───
 
@@ -2771,8 +2720,7 @@ export class PlotScene extends DistrictScene {
     /** One keyed line, with the doc 13 §13 species variant tried first. */
     private talkToResidentUnderCursor(): boolean {
         if (this.residentTalkBusy) return false;
-        const cursor = this.cursorCell();
-        const resident = this.residentAt(cursor.x, cursor.y);
+        const resident = this.nearbyResident();
         if (!resident) return false;
         this.residentTalkBusy = true;
         void (async () => {
@@ -2819,7 +2767,7 @@ export class PlotScene extends DistrictScene {
      * one value, two readers.
      */
     protected override presenceExtras(): Record<string, string | number> {
-        return { homeOwner: this.visits.plotKey() };
+        return { homeOwner: this.visits.plotKey(), homeRoom: this.roomScene ? (this.viewRoom()?.id ?? 'tent') : '' };
     }
 
     /**
@@ -2832,16 +2780,17 @@ export class PlotScene extends DistrictScene {
     protected override peersHere() {
         return this.session
             .peersOnPlot(this.visits.plotKey())
-            .filter(peer => peer.peerId !== this.session.selfId);
+            .filter(peer => peer.peerId !== this.session.selfId &&
+                (peer.homeRoom ?? '') === (this.roomScene ? (this.viewRoom()?.id ?? 'tent') : ''));
     }
 
     // ─── helpers ───
 
     protected override onShutdown(): void {
         this.editor.setInsideHouse(false);
-        // The ground mask belongs to the camp we are leaving: a commit made
-        // from anywhere else must not be judged against it.
-        this.editor.setBlockedGround(new Set());
+        // The room's editor can still decorate this yard. Retain its terrain
+        // mask across a room handoff; clear it when leaving the base entirely.
+        if (!this.restaging) this.editor.setBlockedGround(new Set());
         this.campProps?.destroy();
         this.campProps = undefined;
         this.campWater?.destroy();

@@ -61,6 +61,8 @@ export interface PeerPresence {
      * they were never in.
      */
     homeOwner?: string;
+    /** Saved room id indoors; empty or absent means the yard. */
+    homeRoom?: string;
     floor: number;
     hp: number;
     maxHp: number;
@@ -136,6 +138,7 @@ interface PresencePayload {
     location: PresenceLocation;
     /** Whose plot this peer is on ('' = none) — see PeerPresence.homeOwner. */
     homeOwner: string;
+    homeRoom: string;
     floor: number;
     hp: number;
     maxHp: number;
@@ -243,6 +246,7 @@ export class PartySessionService {
         badge: '⚪',
         location: 'hub',
         homeOwner: '',
+        homeRoom: '',
         floor: 0,
         hp: 0,
         maxHp: 0,
@@ -556,6 +560,7 @@ export class PartySessionService {
                 PresencePayload,
                 | 'location'
                 | 'homeOwner'
+                | 'homeRoom'
                 | 'floor'
                 | 'hp'
                 | 'maxHp'
