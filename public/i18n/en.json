@@ -913,6 +913,7 @@
             "gold-pendant": "Gold pendant"
         },
         "casino": {
+            "table-rules": "Table rules",
             "daily": "Free daily toss",
             "station": "Meowth's Casino",
             "title": "Play Yard Casino",
@@ -924,7 +925,7 @@
             "limits": "Bets: {{min}}–{{max}} Poké, in steps of {{step}}.",
             "carried": "Carried: {{money}} Poké",
             "coin-rules": "Choose a side. Heads has a {{odds}}% chance. A correct call returns {{payout}}× your stake; a wrong call loses it.",
-            "blackjack-rules": "Single deck. Aim for {{target}} without going over. Dealer stands on all {{stand}}s. Win returns {{win}}× your stake; a two-card blackjack returns {{natural}}×; a tie returns {{push}}×. No splitting, doubling or insurance.",
+            "blackjack-rules": "{{decks}} deck, shuffled each round. Aim for {{target}}. House stands on all {{stand}}s, including soft hands. Win returns {{win}}×; natural blackjack {{natural}}×; tie {{push}}× (includes stake). Double on any first two cards, including after splitting. Split equal values into {{maxHands}} hands; split aces get {{aceDraws}} card each. Split 21 pays an ordinary win. No resplitting, insurance, even money or surrender.",
             "resume-other": "Finish your blackjack hand at the casino before placing another bet.",
             "resume": "Your stake is already paid. Closing or reloading keeps this hand for your next visit.",
             "player": "You: {{cards}} ({{total}})",
@@ -944,7 +945,22 @@
             "blackjack-result": "Blackjack",
             "result": "{{outcome}}. Stake: {{bet}} Poké. Returned: {{payout}} Poké (includes stake).",
             "error": "Could not save the game. Reopen the casino to check your saved hand before playing again.",
-            "refused": "Bet or move refused. Your saved balance and hand are shown; check your funds and try again."
+            "refused": "Bet or move refused. Your saved balance and hand are shown; check your funds and try again.",
+            "house": "House",
+            "hand": "Your hand {{n}}",
+            "hidden-total": "{{total}} + ?",
+            "soft-total": "Soft {{total}}",
+            "hard-total": "Hard {{total}}",
+            "bust-total": "Bust {{total}}",
+            "wager": "Bet: {{bet}} Poké",
+            "returned": "Returned: {{payout}} Poké",
+            "stood": "Standing",
+            "dealing": "Dealing…",
+            "dealer-turn": "House turn — revealing the hole card",
+            "player-turn": "Your turn — hand {{n}}",
+            "settled": "Round complete",
+            "double": "Double (+{{bet}} Poké)",
+            "split": "Split (+{{bet}} Poké)"
         },
         "common": {
             "castswap": {

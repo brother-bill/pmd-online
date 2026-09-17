@@ -28,6 +28,7 @@
             "gold-pendant": "Colgante dorado"
         },
         "casino": {
+            "table-rules": "Reglas de la mesa",
             "daily": "Lanzamiento diario gratis",
             "station": "Casino de Meowth",
             "title": "Casino del patio de juegos",
@@ -39,7 +40,7 @@
             "limits": "Apuestas: {{min}}–{{max}} Poké, en incrementos de {{step}}.",
             "carried": "Llevas: {{money}} Poké",
             "coin-rules": "Elige un lado. Cara tiene un {{odds}}% de probabilidad. Acertar devuelve {{payout}}× tu apuesta; fallar la pierde.",
-            "blackjack-rules": "Una baraja. Acércate a {{target}} sin pasarte. La banca se planta en todo {{stand}}. Ganar devuelve {{win}}× tu apuesta; blackjack con dos cartas, {{natural}}×; empate, {{push}}×. Sin dividir, doblar ni seguro.",
+            "blackjack-rules": "{{decks}} baraja, mezclada cada ronda. Objetivo: {{target}}. La banca se planta en todos los {{stand}}, incluidos los suaves. Victoria: devuelve {{win}}×; blackjack natural: {{natural}}×; empate: {{push}}× (incluye apuesta). Puedes doblar con las dos primeras cartas, incluso tras dividir. Divide valores iguales en {{maxHands}} manos; los ases divididos reciben {{aceDraws}} carta cada uno. Un 21 dividido paga una victoria normal. Sin volver a dividir, seguro, dinero seguro ni rendición.",
             "resume-other": "Termina tu mano de blackjack en el casino antes de volver a apostar.",
             "resume": "Tu apuesta ya está pagada. Cerrar o recargar conserva esta mano para tu próxima visita.",
             "player": "Tú: {{cards}} ({{total}})",
@@ -59,7 +60,22 @@
             "blackjack-result": "Blackjack",
             "result": "{{outcome}}. Apuesta: {{bet}} Poké. Devuelto: {{payout}} Poké (incluye la apuesta).",
             "error": "No se pudo guardar la partida. Vuelve a abrir el casino para comprobar tu mano guardada antes de jugar.",
-            "refused": "Apuesta o jugada rechazada. Se muestran tu saldo y mano guardados; comprueba tus fondos e inténtalo de nuevo."
+            "refused": "Apuesta o jugada rechazada. Se muestran tu saldo y mano guardados; comprueba tus fondos e inténtalo de nuevo.",
+            "house": "Banca",
+            "hand": "Tu mano {{n}}",
+            "hidden-total": "{{total}} + ?",
+            "soft-total": "Suave {{total}}",
+            "hard-total": "Duro {{total}}",
+            "bust-total": "Te pasaste: {{total}}",
+            "wager": "Apuesta: {{bet}} Poké",
+            "returned": "Devuelto: {{payout}} Poké",
+            "stood": "Plantado",
+            "dealing": "Repartiendo…",
+            "dealer-turn": "Turno de la banca — revelando la carta oculta",
+            "player-turn": "Tu turno — mano {{n}}",
+            "settled": "Ronda terminada",
+            "double": "Doblar (+{{bet}} Poké)",
+            "split": "Dividir (+{{bet}} Poké)"
         },
         "common": {
             "castswap": {
