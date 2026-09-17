@@ -50,7 +50,8 @@ const PAD_ACTIONS = {
                 </div>
 
                 <div class="panel">
-                    <p class="phase-line">{{ phaseText() }}</p>
+                    <h2 class="mode-label">{{ t('story.fishing.ui.active') }}</h2>
+                    <p class="phase-line" role="status">{{ phaseText() }}</p>
 
                     @if (fishing.phase() === 'reel' && !fishing.simpleReel()) {
                         <div class="bars">
@@ -194,6 +195,10 @@ const PAD_ACTIONS = {
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 text-shadow: var(--hud-text-shadow);
             }
+            .mode-label {
+                margin: 0 0 6px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+            }
             .phase-line {
                 margin: 0 0 6px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -237,10 +242,15 @@ const PAD_ACTIONS = {
             .controls {
                 display: flex;
                 gap: 8px;
+                flex-wrap: wrap;
             }
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 4px 12px;
+                padding: 6px 12px;
+                /* At the shared magnification floor, 56 design px still
+                   provides a 24px touch target. */
+                min-width: 56px;
+                min-height: 56px;
             }
             .hold-button {
                 touch-action: none;
@@ -310,6 +320,8 @@ export class FishingOverlayComponent {
     onKeydown(event: KeyboardEvent): void {
         if (!this.fishing.active() || this.dialogService.hasOpenDialogs()) return;
         if (event.repeat) return;
+        if (event.key === ' ' && event.target instanceof Element &&
+            event.target.closest('button:not(.hold-button)')) return;
         if (event.key === ' ' || event.key === 'e' || event.key === 'E') {
             event.preventDefault();
             this.fishing.press();
@@ -322,6 +334,8 @@ export class FishingOverlayComponent {
     @HostListener('document:keyup', ['$event'])
     onKeyup(event: KeyboardEvent): void {
         if (!this.fishing.active() || this.dialogService.hasOpenDialogs()) return;
+        if (event.key === ' ' && event.target instanceof Element &&
+            event.target.closest('button:not(.hold-button)')) return;
         if (event.key === ' ' || event.key === 'e' || event.key === 'E') {
             event.preventDefault();
             this.fishing.release();
@@ -349,6 +363,8 @@ export class FishingOverlayComponent {
 
     protected phaseText(): string {
         switch (this.fishing.phase()) {
+            case 'starting':
+                return this.t('story.fishing.ui.phase.starting');
             case 'wait':
                 return this.t('story.fishing.ui.phase.wait');
             case 'bite':
