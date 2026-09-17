@@ -456,3 +456,88 @@ describe('peer-thrown supportive items (doc 10 §2 owner authority)', () => {
         expect(isSupportiveEffect('apply-status')).toBe(false);
     });
 });
+
+
+describe('orb and item refusal feedback', () => {
+    function shopkeeper(): DungeonEntity {
+        const target = { ...makeEntity(), id: 'kecleon-shopkeeper', speciesName: 'Kecleon' };
+        target.isPlayer = false;
+        target.isPassive = true;
+        target.position = { x: 5, y: 6 };
+        return target;
+    }
+
+    it('using a Petrify Orb petrifies a passive, non-boss Kecleon', async () => {
+        const user = makeEntity();
+        const target = shopkeeper();
+        const { handler, context, store, messages } = makeHandler(['petrify_orb'], user);
+        context.getAllEnemies = () => [target];
+        expect(await handler.useItem('petrify_orb', user, context)).toBe(true);
+        expect(hasStatus(target, 'petrified')).toBe(true);
+        expect(store.inventory()[0].count).toBe(0);
+        expect(messages).not.toContain('story.dungeon.item.orb-no-effect');
+    });
+
+    it('throwing a Petrify Orb explains the spent orb without claiming immunity', async () => {
+        const user = makeEntity();
+        const target = shopkeeper();
+        const { handler, context, store, messages } = makeHandler(['petrify_orb'], user);
+        context.getEntityAt = pos => pos.x === 5 && pos.y === 6 ? target : undefined;
+        context.translate = vi.fn(() => 'localized throw explanation');
+        expect(await handler.throwItem('petrify_orb', user, context)).toBe(true);
+        expect(hasStatus(target, 'petrified')).toBe(false);
+        expect(store.inventory()[0].count).toBe(0);
+        expect(context.translate).toHaveBeenCalledWith('story.dungeon.item.orb-thrown', { name: 'Kecleon' });
+        expect(messages).toContain('localized throw explanation');
+    });
+
+    it.each(['petrify_orb', 'totter_orb'])('%s reports a wholly immune group and is consumed', async item => {
+        const user = makeEntity();
+        const target = shopkeeper();
+        target.isBoss = true;
+        target.stats.ability = 'Own Tempo';
+        const { handler, context, store, messages } = makeHandler([item], user);
+        context.getAllEnemies = () => [target];
+        expect(await handler.useItem(item, user, context)).toBe(true);
+        expect(target.statuses ?? []).toEqual([]);
+        expect(messages.slice(-2)).toEqual([
+            'story.dungeon.status.unaffected',
+            'story.dungeon.item.orb-no-effect',
+        ]);
+        expect(store.inventory()[0].count).toBe(0);
+    });
+
+    it('reports no effect for an empty target list', async () => {
+        const user = makeEntity();
+        const { handler, context, store, messages } = makeHandler(['petrify_orb'], user);
+        await handler.useItem('petrify_orb', user, context);
+        expect(messages).toContain('story.dungeon.item.orb-no-effect');
+        expect(store.inventory()[0].count).toBe(0);
+    });
+
+    it('reports the immune target but no failure summary when another target is affected', async () => {
+        const user = makeEntity();
+        const boss = shopkeeper();
+        boss.isBoss = true;
+        const ordinary = shopkeeper();
+        const { handler, context, messages } = makeHandler(['petrify_orb'], user);
+        context.getAllEnemies = () => [boss, ordinary];
+        await handler.useItem('petrify_orb', user, context);
+        expect(hasStatus(boss, 'petrified')).toBe(false);
+        expect(hasStatus(ordinary, 'petrified')).toBe(true);
+        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(messages).not.toContain('story.dungeon.item.orb-no-effect');
+    });
+
+    it('a thrown Sleep Seed announces a held-item refusal and is consumed', async () => {
+        const user = makeEntity();
+        const target = shopkeeper();
+        target.heldItem = 'sleepless';
+        const { handler, context, store, messages } = makeHandler(['sleep_seed'], user);
+        context.getEntityAt = pos => pos.x === 5 && pos.y === 6 ? target : undefined;
+        await handler.throwItem('sleep_seed', user, context);
+        expect(hasStatus(target, 'sleep')).toBe(false);
+        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(store.inventory()[0].count).toBe(0);
+    });
+});
