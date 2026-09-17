@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    DestroyRef,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -8,6 +16,11 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { CasinoTableComponent } from '../casino-dialog/casino-table.component';
+import { LibSoundFxService } from '@singularity/ngx-ui';
+import { CoinTossComponent } from './coin-toss.component';
+import type { CoinSide } from '../../../lib/minigames/casino';
+import { BALANCE } from '../../../config/balance.config';
+import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { getItemDef } from '../../../config/item-registry';
 
 /** What the panel is showing right now. */
@@ -36,15 +49,14 @@ type FlipPhase = 'loading' | 'ready' | 'flipping' | 'done';
  * Accessibility (WCAG 2.2 AA): the result is ANNOUNCED through a live region
  * rather than only shown, every state is text (never colour or animation
  * alone), the Flip button is an ordinary focusable button reachable by
- * keyboard, gamepad and touch, and the coin's spin is opt-in on
- * `prefers-reduced-motion: no-preference` — with the outcome fully readable
- * without it.
+ * keyboard, gamepad and touch. Reduced motion shortens the toss and its
+ * travel; it still lands on the server's result.
  */
 @Component({
     selector: 'app-coin-flip-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, CasinoTableComponent],
+    imports: [PmdDialogFrameComponent, CasinoTableComponent, CoinTossComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.daily.coin.title')">
             <h2 class="title">{{ t('story.daily.coin.title') }}</h2>
@@ -53,29 +65,30 @@ type FlipPhase = 'loading' | 'ready' | 'flipping' | 'done';
             <h3 class="body">{{ t('story.casino.daily') }}</h3>
 
             @if (phase() === 'loading') {
-                <p class="body">{{ t('story.daily.coin.loading') }}</p>
+            <p class="body">{{ t('story.daily.coin.loading') }}</p>
             } @else {
-                <p class="body">{{ t('story.daily.coin.intro') }}</p>
-                <p class="prize">{{ prizeLine() }}</p>
+            <p class="body">{{ t('story.daily.coin.intro') }}</p>
+            <p class="prize">{{ prizeLine() }}</p>
 
-                @if (phase() === 'flipping') {
-                    <p class="coin" aria-hidden="true">O</p>
-                }
+            <app-coin-toss
+                [side]="coinSide()"
+                [spinning]="spinning()"
+                [duration]="flipDuration"
+                [reduced]="reducedMotion" />
 
-                <!-- Announced, not merely displayed -->
-                <p class="outcome" role="status" aria-live="polite">{{ notice() }}</p>
+            <!-- Announced, not merely displayed -->
+            <p class="outcome" role="status" aria-live="polite">{{ notice() }}</p>
             }
 
             <div class="actions" pmdDialogFooter>
                 @if (canFlip()) {
-                    <button
-                        type="button"
-                        class="pmd-button pmd-button--primary"
-                        [disabled]="phase() === 'flipping'"
-                        (click)="flip()"
-                    >
-                        {{ t('story.daily.coin.flip') }}
-                    </button>
+                <button
+                    type="button"
+                    class="pmd-button pmd-button--primary"
+                    [disabled]="phase() === 'flipping'"
+                    (click)="flip()">
+                    {{ t('story.daily.coin.flip') }}
+                </button>
                 }
                 <button type="button" class="pmd-button" (click)="dialogRef.close()">
                     {{ t('story.daily.coin.close') }}
@@ -110,29 +123,6 @@ type FlipPhase = 'loading' | 'ready' | 'flipping' | 'done';
                 margin: 0;
             }
 
-            /* The spin is decoration on top of text that already says it all,
-             * so it only runs where motion is welcome. */
-            .coin {
-                margin: 0 0 10px;
-                font-size: calc(20px * var(--ui-font-scale, 1));
-                line-height: 1.5;
-            }
-
-            @media (prefers-reduced-motion: no-preference) {
-                .coin {
-                    animation: coin-spin 700ms linear infinite;
-                }
-            }
-
-            @keyframes coin-spin {
-                from {
-                    transform: rotateY(0deg);
-                }
-                to {
-                    transform: rotateY(360deg);
-                }
-            }
-
             .actions {
                 display: flex;
                 gap: 8px;
@@ -150,6 +140,14 @@ export class CoinFlipDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
     private readonly trans = inject(TranslationService);
+    private readonly soundFx = inject(LibSoundFxService);
+    private readonly destroyRef = inject(DestroyRef);
+    private revealTimer?: ReturnType<typeof setTimeout>;
+    private finishReveal?: () => void;
+    protected readonly coinSide = signal<CoinSide>('heads');
+    protected readonly spinning = signal(false);
+    protected reducedMotion = false;
+    protected flipDuration: number = BALANCE.casino.coinFlipMs;
 
     protected readonly phase = signal<FlipPhase>('loading');
     /** The result line, or the refusal line. Empty until something happened. */
@@ -170,6 +168,11 @@ export class CoinFlipDialogComponent {
     );
 
     constructor() {
+        this.destroyRef.onDestroy(() => {
+            clearTimeout(this.revealTimer);
+            // Closing skips only presentation. A recorded prize is still owed.
+            this.finishReveal?.();
+        });
         void this.load();
     }
 
@@ -185,6 +188,7 @@ export class CoinFlipDialogComponent {
 
         const spent = await this.town.coinFlipOutcome(day.dayKey);
         if (spent) {
+            this.coinSide.set(spent.won ? 'heads' : 'tails');
             this.notice.set(this.outcomeLine(spent.won, spent.itemId, spent.money, true));
             this.phase.set('done');
             return;
@@ -195,7 +199,7 @@ export class CoinFlipDialogComponent {
     protected async flip(): Promise<void> {
         if (this.phase() !== 'ready') return;
         this.phase.set('flipping');
-        this.notice.set(this.t('story.daily.coin.flipping'));
+        this.notice.set(this.t('story.daily.coin.loading'));
 
         const outcome = await this.daily.claimCoinFlip();
 
@@ -229,6 +233,7 @@ export class CoinFlipDialogComponent {
             money,
             at: new Date().toISOString(),
         });
+        let needsRoom = false;
         if (pay && itemId) {
             // The pot is OWED through the grant ledger, not pushed into the
             // bag: `pay` comes back true exactly once per winning day, so a
@@ -236,19 +241,50 @@ export class CoinFlipDialogComponent {
             // mid-credit lost it with the server row already spent. The
             // day key is the grant id — the same pay-once bound, now
             // durable on this side too.
-            await this.grants.grant({
+            const delivery = await this.grants.grant({
                 id: `coin:${outcome.dayKey}`,
                 itemId,
                 source: 'coin',
-                interactive: true,
+                interactive: false,
             });
+            needsRoom = delivery === 'pending';
             if (money > 0) await this.save.earnMoney(money);
             this.sync.markDirty();
-            await this.casinoTable()?.refresh();
         }
 
+        // Save/owe everything before the animation so reload cannot lose a
+        // reward. Only the make-room prompt waits behind the reveal.
+        await this.reveal(won);
+        if (this.destroyRef.destroyed) return;
         this.notice.set(this.outcomeLine(won, itemId, money, outcome.alreadyClaimed));
         this.phase.set('done');
+        if (pay) await this.casinoTable()?.refresh();
+        if (needsRoom) await this.grants.drain({ interactive: true });
+    }
+
+    private async reveal(won: boolean): Promise<void> {
+        // The server's result and pay-once record precede the visual. Prize
+        // prompts wait until landing so a full bag cannot give away the win.
+        if (this.destroyRef.destroyed) return;
+        this.coinSide.set(won ? 'heads' : 'tails');
+        this.reducedMotion =
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+        this.flipDuration = this.reducedMotion
+            ? BALANCE.casino.coinFlipReducedMs
+            : BALANCE.casino.coinFlipMs;
+        this.spinning.set(true);
+        this.notice.set(this.t('story.daily.coin.flipping'));
+        this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+        await new Promise<void>(resolve => {
+            this.finishReveal = resolve;
+            this.revealTimer = setTimeout(resolve, this.flipDuration);
+        });
+        this.finishReveal = undefined;
+        if (this.destroyRef.destroyed) return;
+        this.spinning.set(false);
+        this.soundFx.play(won ? 'menuConfirm' : 'menuCancel', {
+            volume: UI_SFX_VOLUME.textConfirm,
+        });
     }
 
     /**
@@ -264,9 +300,7 @@ export class CoinFlipDialogComponent {
         replay: boolean,
     ): string {
         if (!won) {
-            return this.t(
-                replay ? 'story.daily.coin.spent-lost' : 'story.daily.coin.lost',
-            );
+            return this.t(replay ? 'story.daily.coin.spent-lost' : 'story.daily.coin.lost');
         }
         return this.t(replay ? 'story.daily.coin.spent-won' : 'story.daily.coin.won', {
             item: this.itemName(itemId ?? ''),

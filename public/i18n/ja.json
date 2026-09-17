@@ -28,6 +28,8 @@
             "gold-pendant": "金のペンダント"
         },
         "casino": {
+            "in-air": "{{side}}に{{bet}}ポケ — コインは空中に…",
+            "flipping": "コインが宙を舞っている…",
             "daily": "毎日の無料コイン投げ",
             "station": "ニャースのカジノ",
             "title": "遊び場のカジノ",

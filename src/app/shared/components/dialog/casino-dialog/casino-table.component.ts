@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    DestroyRef,
+    inject,
+    input,
+    signal,
+} from '@angular/core';
+import { LibSoundFxService } from '@singularity/ngx-ui';
+import { CoinTossComponent } from '../coin-flip-dialog/coin-toss.component';
+import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { TranslationService } from '@singularity/ngx-utils';
 import { CasinoService } from '../../../../core/services/casino/casino.service';
 import type { CasinoResult, CasinoSnapshot } from '../../../../core/services/casino/casino.service';
@@ -10,13 +21,24 @@ import type { CoinSide } from '../../../lib/minigames/casino';
 @Component({
     selector: 'app-casino-table',
     standalone: true,
+    imports: [CoinTossComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <h3>{{ t(game() === 'coin' ? 'coin' : 'blackjack') }}</h3>
         <p>{{ rulesLine() }}</p>
         <p>{{ t('limits', { min: rules.minBet, max: rules.maxBet, step: rules.betStep }) }}</p>
         <p>{{ t('carried', { money: state().money }) }}</p>
-        @if (activeOther()) {
+        @if (game() === 'coin') {
+        <app-coin-toss
+            [side]="flight()?.side ?? round()?.side ?? 'heads'"
+            [spinning]="!!flight()"
+            [reduced]="flight()?.reduced ?? false"
+            [duration]="flight()?.duration ?? 0" />
+        @if (flight(); as toss) {
+        <p class="stake">{{ t('in-air', { bet: toss.bet, side: t(toss.choice) }) }}</p>
+        } @else {
+        <p class="coin-face">{{ t(round()?.side ?? 'heads') }}</p>
+        } } @if (activeOther()) {
         <p>{{ t('resume-other') }}</p>
         } @else { @if (round(); as hand) { @if (hand.game === 'blackjack') {
         <p>{{ t('player', { cards: cards(hand.player), total: total(hand.player) }) }}</p>
@@ -92,6 +114,11 @@ import type { CoinSide } from '../../../lib/minigames/casino';
                 color: var(--pmd-gold-bright);
                 font-size: inherit;
             }
+            .stake,
+            .coin-face {
+                text-align: center;
+                color: var(--pmd-gold-bright);
+            }
             input {
                 display: block;
                 width: 100%;
@@ -111,6 +138,18 @@ export class CasinoTableComponent {
     readonly game = input<'coin' | 'blackjack'>('blackjack');
     private readonly casino = inject(CasinoService);
     private readonly trans = inject(TranslationService);
+    private readonly soundFx = inject(LibSoundFxService);
+    private readonly destroyRef = inject(DestroyRef);
+    private revealTimer?: ReturnType<typeof setTimeout>;
+    private commandPending = false;
+    private refreshPending = false;
+    protected readonly flight = signal<{
+        side: CoinSide;
+        choice: CoinSide;
+        bet: number;
+        duration: number;
+        reduced: boolean;
+    } | null>(null);
     protected readonly rules = BALANCE.casino;
     protected readonly total = handTotal;
     protected readonly state = signal<CasinoSnapshot>({ money: 0, round: null });
@@ -146,6 +185,7 @@ export class CasinoTableComponent {
               }),
     );
     protected readonly notice = computed(() => {
+        if (this.flight()) return this.t('flipping');
         const round = this.round();
         if (!round) return '';
         if (!round.outcome)
@@ -165,10 +205,17 @@ export class CasinoTableComponent {
     });
 
     constructor() {
+        this.destroyRef.onDestroy(() => clearTimeout(this.revealTimer));
         void this.refresh();
     }
 
     async refresh(): Promise<void> {
+        // A daily prize can refresh this table while a wager is in flight.
+        // Do not expose its saved result or unlock controls before landing.
+        if (this.commandPending) {
+            this.refreshPending = true;
+            return;
+        }
         try {
             this.state.set(await this.casino.snapshot());
         } catch {
@@ -200,8 +247,9 @@ export class CasinoTableComponent {
 
     protected async start(choice: CoinSide = 'heads'): Promise<void> {
         if (!this.canBet()) return;
-        await this.run(() =>
-            this.casino.start(this.game(), this.bet(), this.state().round?.id ?? 0, choice),
+        await this.run(
+            () => this.casino.start(this.game(), this.bet(), this.state().round?.id ?? 0, choice),
+            choice,
         );
     }
 
@@ -211,11 +259,46 @@ export class CasinoTableComponent {
         await this.run(() => this.casino.act(round.id, round.revision, action));
     }
 
-    private async run(work: () => Promise<CasinoResult>): Promise<void> {
+    private async run(work: () => Promise<CasinoResult>, choice?: CoinSide): Promise<void> {
+        this.commandPending = true;
         this.busy.set(true);
         this.error.set('');
         try {
             const result = await work();
+            if (this.destroyRef.destroyed) return;
+            if (result.ok && result.round?.game === 'coin' && result.round.side && choice) {
+                // The one seeded draw and the money/receipt transaction have
+                // ALREADY happened. Only the presentation waits for the landing.
+                const reduced =
+                    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+                const duration = reduced ? this.rules.coinFlipReducedMs : this.rules.coinFlipMs;
+                this.flight.set({
+                    side: result.round.side,
+                    choice,
+                    bet: result.round.bet,
+                    duration,
+                    reduced,
+                });
+                this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+                this.revealTimer = setTimeout(() => {
+                    this.state.set(result);
+                    this.flight.set(null);
+                    this.soundFx.play(
+                        result.round?.outcome === 'win' ? 'menuConfirm' : 'menuCancel',
+                        {
+                            volume: UI_SFX_VOLUME.textConfirm,
+                        },
+                    );
+                    this.commandPending = false;
+                    this.busy.set(false);
+                    // Include any free daily prize earned while the coin was up.
+                    if (this.refreshPending) {
+                        this.refreshPending = false;
+                        void this.refresh();
+                    }
+                }, duration);
+                return;
+            }
             this.state.set(result);
             if (!result.ok) this.error.set(this.t('refused'));
         } catch {
@@ -228,7 +311,8 @@ export class CasinoTableComponent {
                 return;
             }
         }
-        this.busy.set(false);
+        this.commandPending = false;
+        if (!this.destroyRef.destroyed) this.busy.set(false);
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
