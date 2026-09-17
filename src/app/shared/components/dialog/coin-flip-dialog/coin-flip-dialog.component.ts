@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -7,13 +7,16 @@ import { TownRecordsService } from '../../../../core/services/town-records/town-
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { CasinoTableComponent } from '../casino-dialog/casino-table.component';
 import { getItemDef } from '../../../config/item-registry';
 
 /** What the panel is showing right now. */
 type FlipPhase = 'loading' | 'ready' | 'flipping' | 'done';
 
 /**
- * The once-a-day coin toss (design doc 21 §4, §4.3).
+ * Meowth's casino coin counter: paid heads-or-tails above the existing
+ * once-a-day reward (design doc 21 §4, §4.3). CasinoTableComponent owns the
+ * local wagers; the rules below describe only the free daily reward.
  *
  * The rule this dialog exists to keep: **the outcome is the server's**. It is
  * a one-shot reward, so a client that rolls its own coin is a client that
@@ -41,10 +44,13 @@ type FlipPhase = 'loading' | 'ready' | 'flipping' | 'done';
     selector: 'app-coin-flip-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent, CasinoTableComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.daily.coin.title')">
             <h2 class="title">{{ t('story.daily.coin.title') }}</h2>
+
+            <app-casino-table game="coin" />
+            <h3 class="body">{{ t('story.casino.daily') }}</h3>
 
             @if (phase() === 'loading') {
                 <p class="body">{{ t('story.daily.coin.loading') }}</p>
@@ -136,6 +142,7 @@ type FlipPhase = 'loading' | 'ready' | 'flipping' | 'done';
     ],
 })
 export class CoinFlipDialogComponent {
+    private readonly casinoTable = viewChild(CasinoTableComponent);
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly daily = inject(DailyCycleService);
     private readonly town = inject(TownRecordsService);
@@ -237,6 +244,7 @@ export class CoinFlipDialogComponent {
             });
             if (money > 0) await this.save.earnMoney(money);
             this.sync.markDirty();
+            await this.casinoTable()?.refresh();
         }
 
         this.notice.set(this.outcomeLine(won, itemId, money, outcome.alreadyClaimed));

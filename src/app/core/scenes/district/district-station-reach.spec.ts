@@ -64,7 +64,8 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // a station does: the owner's 2026-09-15 playtest sent Chansey's
         // register back to the square and left her anchor here carrying the
         // tree-hut DOOR (`guildhall`), which is PMDO's own marker anyway.
-        expect(STATIONS).toHaveLength(21);
+        // The casino adds one anchor on the east edge of the Play Yard.
+        expect(STATIONS).toHaveLength(22);
         expect(new Set(STATIONS.map(s => s.name))).toContain('mission_board');
         // Every row the scene mounts names a point that is actually there —
         // a typo'd anchor would otherwise fall back to its hardcoded

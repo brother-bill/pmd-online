@@ -52,7 +52,6 @@ export type SquareStationKey =
     | 'bank'
     | 'guild'
     | 'plot'
-    | 'coin'
     | 'visitor';
 
 /**
@@ -214,18 +213,6 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         npcId: '0181',
         npcName: 'Ampharos',
         cast: 'guild',
-    },
-    // Meowth's once-a-day coin toss (doc 21 §4), on the east arm of the
-    // crossroads. Its label states today's spent flip in WORDS — see
-    // `HubWorldScene.stationLabel`.
-    {
-        key: 'coin',
-        anchor: 'coin',
-        x: 575,
-        y: 305,
-        labelKey: 'story.daily.coin.station',
-        npcId: '0052',
-        npcName: 'Meowth',
     },
     // The west road's signpost — a forgotten place until Persian hands the
     // deed over (doc 19). The label comes from the feature's own subtree.

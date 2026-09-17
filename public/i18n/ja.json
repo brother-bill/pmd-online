@@ -13,6 +13,40 @@
         "status_raid_claimed": "レイド受取済み"
     },
     "story": {
+        "casino": {
+            "daily": "毎日の無料コイン投げ",
+            "station": "ニャースのカジノ",
+            "title": "遊び場のカジノ",
+            "intro": "ニャースのコーナーへようこそ！手持ちのポケで勝負。銀行の貯金は使いません。",
+            "meowth": "ニャース：コイン勝負と毎日の無料投げ",
+            "leave": "帰る",
+            "coin": "表か裏か",
+            "blackjack": "ディーラーとブラックジャック",
+            "limits": "賭け金：{{min}}～{{max}}ポケ（{{step}}ポケ刻み）。",
+            "carried": "手持ち：{{money}}ポケ",
+            "coin-rules": "表か裏を選ぼう。表の確率は{{odds}}%。当たると賭け金の{{payout}}倍が戻り、外れると賭け金を失います。",
+            "blackjack-rules": "デッキは1組。{{target}}を超えずに近づけよう。ディーラーはソフトを含む{{stand}}以上で止まります。勝利で賭け金の{{win}}倍、最初の2枚のブラックジャックで{{natural}}倍、引き分けで{{push}}倍が戻ります。スプリット・ダブル・保険はありません。",
+            "resume-other": "次の賭けをする前に、カジノでブラックジャックの続きを終えてください。",
+            "resume": "賭け金は支払い済みです。閉じたり再読み込みしても、この手札から再開できます。",
+            "player": "あなた：{{cards}}（{{total}}）",
+            "dealer": "ディーラー：{{cards}}（{{total}}）",
+            "dealer-hidden": "ディーラー：{{card}}、伏せたカード1枚",
+            "hit": "カードを引く",
+            "stand": "止める",
+            "bet": "賭け金",
+            "bet-heads": "表に賭ける",
+            "bet-tails": "裏に賭ける",
+            "deal": "賭けて配る",
+            "heads": "表",
+            "tails": "裏",
+            "win": "あなたの勝ち",
+            "loss": "ディーラーの勝ち",
+            "push": "引き分け",
+            "blackjack-result": "ブラックジャック",
+            "result": "{{outcome}}。賭け金：{{bet}}ポケ。受取額：{{payout}}ポケ（賭け金を含む）。",
+            "error": "保存できませんでした。カジノを開き直し、保存された手札を確認してから遊んでください。",
+            "refused": "賭けまたは操作を受け付けられませんでした。保存された残高と手札を表示しています。残高を確認して再度お試しください。"
+        },
         "common": {
             "castswap": {
                 "1": "Oh! You look different today. Still you, though — I'd know you anywhere."
