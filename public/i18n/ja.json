@@ -1924,6 +1924,15 @@
             }
         },
         "chat": {
+            "keyboard": {
+                "title": "画面キーボード",
+                "hint": "スティック／十字キー：移動 · A：選択 · B：閉じる。矢印キーとEnterでも操作できます。",
+                "backspace": "一文字消す",
+                "space": "空白",
+                "shift": "大文字",
+                "symbols": "記号",
+                "send": "送信"
+            },
             "open": "Open chat",
             "openUnread": "Open chat, {{unread}} unread",
             "title": "Team Chat",
