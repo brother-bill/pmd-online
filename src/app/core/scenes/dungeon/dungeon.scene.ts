@@ -115,9 +115,9 @@ import {
     bgmForDungeon,
 } from '../../../shared/config/music-registry';
 import {
-    applyScreenShake,
-    type ScreenShakePreset,
-} from '../../../shared/lib/dungeon/screen-shake';
+    applyScreenFlash,
+    type ScreenFlashPreset,
+} from '../../../shared/lib/dungeon/screen-flash';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
 import { playBossIntro, playBossOutro, BIDOOF_SAVINGS_CHOICE_ID } from './boss-cutscene';
@@ -3075,6 +3075,7 @@ export class DungeonScene extends BaseScene {
             if (data.kind === 'use' && data.moveName) this.battleSfx.playMove(data.moveName);
             else if (data.kind === 'hit') this.battleSfx.playHit(data.effectiveness);
             else if (data.kind === 'miss') this.battleSfx.playMiss();
+            else if (data.kind === 'critical') this.battleSfx.playCritical();
         });
 
         this.onBus(AppEvents.TRAP_TRIGGERED, data => {
@@ -3544,9 +3545,8 @@ export class DungeonScene extends BaseScene {
         });
 
         this.onBus(AppEvents.MONSTER_HOUSE_TRIGGERED, () => {
-            // Presentation runs on EVERY client (doc 30 §1.7) — the flash,
-            // the shake and the ambush track are what the floor turning on
-            // you feels like, and a puppet is just as ambushed as the host.
+            // Presentation runs on EVERY client (doc 30 §1.7) — the flash
+            // and ambush track announce the house to host and puppets alike.
             this.beginMonsterHouseAmbush();
             // Host/solo pours the wave; MP puppets receive the spawns via
             // the enemyReinforced replication path instead
@@ -3555,10 +3555,9 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        // The one place a camera shake is applied: the turn system asks for
-        // presets by name (it owns no camera) and the reduced-motion veto
-        // lands here, once, for every caller.
-        this.onBus(AppEvents.SCREEN_SHAKE, data => this.shakeCamera(data.preset));
+        // The turn system owns no camera; apply its flashes with the
+        // player's reduced-motion preference here.
+        this.onBus(AppEvents.SCREEN_FLASH, data => this.flashCamera(data.preset));
 
         this.onBus(AppEvents.PEER_ATTACK_HIT, data => {
             // Our attack landed on a teammate mirror (confusion / room-wide
@@ -4980,7 +4979,7 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The ambush presentation (doc 30 §1.7): flash + shake, and the floor's
+     * The ambush presentation (doc 30 §1.7): flash, and the floor's
      * looping track crossfades to EoS's Monster House theme.
      *
      * The music is `MusicService` (HTMLAudio) and deliberately not a Phaser
@@ -4990,7 +4989,7 @@ export class DungeonScene extends BaseScene {
     private beginMonsterHouseAmbush(): void {
         if (this.monsterHouseAmbush) return;
         this.monsterHouseAmbush = true;
-        this.shakeCamera('monsterHouse');
+        this.flashCamera('monsterHouse');
         this.musicService.play(MONSTER_HOUSE_BGM, { crossfadeMs: 300 });
     }
 
@@ -5025,12 +5024,10 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Shake (and maybe flash) the dungeon camera, unless the player has
-     * asked for less motion — WCAG 2.2 SC 2.3.3. The decision itself lives
-     * in screen-shake.ts so it can be tested without a camera.
+     * Flash the dungeon camera unless the player has asked for less motion.
      */
-    private shakeCamera(preset: ScreenShakePreset): void {
-        applyScreenShake(this.cameras?.main, preset, this.uiSettings.reduceMotion());
+    private flashCamera(preset: ScreenFlashPreset): void {
+        applyScreenFlash(this.cameras?.main, preset, this.uiSettings.reduceMotion());
     }
 
     private async springMonsterHouse(): Promise<void> {
@@ -6272,9 +6269,6 @@ export class DungeonScene extends BaseScene {
     private async showBossIntro(): Promise<void> {
         const def = this.run.dungeon();
         if (!def) return;
-
-        // The floor announces the thing standing on it (doc 30 §1.7)
-        this.shakeCamera('bossEntrance');
 
         const count = def.boss.count ?? 1;
         const lines =

@@ -2052,7 +2052,7 @@
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
                 "scaleReset": "Reset to default",
                 "motionLabel": "Reducir el movimiento",
-                "motionHint": "Desactiva las sacudidas y los destellos de pantalla. Parte de la configuración de tu sistema; si lo cambias aquí, se recuerda.",
+                "motionHint": "Desactiva los destellos de impacto de pantalla completa. Parte de la configuración de tu sistema; si lo cambias aquí, se recuerda.",
                 "motionOn": "Sí",
                 "motionOff": "No"
             }
