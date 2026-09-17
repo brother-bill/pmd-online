@@ -217,6 +217,18 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         expect(placed.ok, `yard placement refused: ${placed.announcement ?? ''}`).toBe(true);
         expect(placed.placed).toBeGreaterThan(0);
 
+        // Done restores the interior room at its doorway. Leave the room
+        // before inspecting the yard's outdoor renderer and terrain mask.
+        await page.waitForFunction(() => {
+            const state = (window as any).__pmdTestApi.homeInteract();
+            return state?.roomId === 'main' && !state.swallowed;
+        }, { timeout: 30_000 });
+        await page.keyboard.press('e');
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.currentScene() === 'PlotScene',
+            { timeout: 30_000 },
+        );
+
         // …and the scene drew it on the camp, on the ground around the house.
         await expect(async () => {
             const after = await plotBase(page);

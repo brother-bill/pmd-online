@@ -250,9 +250,19 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
             expect(opened).toBe(true);
         }).toPass({ timeout: 60_000 });
 
-        // Point the hand at the stool. This is the editor's own cursor —
-        // one cursor in the house, so aiming it IS aiming the verb.
-        await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.cursor(3, 3));
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene()))
+            .toBe('HomeRoomScene');
+        // Walk from the doorway toward the stool. Its solid footprint stops
+        // the walker beside it; the editor cursor no longer aims interactions.
+        await page.keyboard.down('ArrowUp');
+        try {
+            await page.waitForFunction(
+                () => (window as any).__pmdTestApi.homeInteract()?.furnitureId === 'stump_chair_indoors',
+                { timeout: 30_000 },
+            );
+        } finally {
+            await page.keyboard.up('ArrowUp');
+        }
         // …and the key has to actually be ours before it is pressed: the
         // door's guard, a resident with a word to get in first, the editor,
         // a dialog. All of them are scene state, so all of them are waited

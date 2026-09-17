@@ -57,6 +57,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         presence: 'hub',
         locationKey: 'story.party.location.hub',
     },
+    { key: Scenes.HomeRoom, world: true, presence: 'plot', locationKey: 'story.party.location.plot' },
     { key: Scenes.Dungeon, world: true, presence: 'dungeon' },
     {
         key: Scenes.Plot,

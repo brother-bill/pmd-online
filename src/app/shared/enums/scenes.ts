@@ -6,6 +6,7 @@ export enum Scenes {
     HubWorld = 'HubWorldScene',
     Dungeon = 'DungeonScene',
     Plot = 'PlotScene',
+    HomeRoom = 'HomeRoomScene',
     /**
      * The two town districts (doc 32 §2). Their scenes land with H2/H3; the
      * keys exist from H1 because the scene REGISTRY is what `WORLD_SCENES`,

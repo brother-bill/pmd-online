@@ -39,8 +39,8 @@ import { drawPlacedItem, type ShadowArt } from './placed-props';
 /** World pixels per placement cell — the game's native tile. */
 export { CELL_PX };
 
-/** Interior overlay sits above every map/prop depth (T2a precedent). */
-export const INTERIOR_DEPTH = 7500;
+/** Depth origin in the dedicated room scene. */
+export const INTERIOR_DEPTH = 0;
 
 /**
  * Depth bands inside the room, so a walker passes behind tall objects.
