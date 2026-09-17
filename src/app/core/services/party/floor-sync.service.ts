@@ -609,6 +609,9 @@ export class FloorSyncService {
         this.pendingWorldReports = [];
         this._desync.set(null);
         this.onRoundAdvanced = undefined;
+        this.onMatchEnded = undefined;
+        this.onMatchRestarted = undefined;
+        this.selfVitals = undefined;
         this.onDesync = undefined;
         this.onReplayPending = undefined;
         this.state = null;
@@ -1089,7 +1092,8 @@ export class FloorSyncService {
         if (event.body.kind === 'peerForfeited') {
             this.onPeerForfeited?.(event.body.peerId, event.body.reason);
         }
-        if (event.body.kind === 'matchEnded') {
+        if (event.body.kind === 'matchEnded' && this.state.match !== before.match) {
+            this.refreshRoundSignals();
             const body = event.body;
             mplog('turn', `match ${body.game} ended — ${body.winnerTeam ?? 'draw'} (${body.reason})`);
             this.onMatchEnded?.(
@@ -1097,7 +1101,11 @@ export class FloorSyncService {
                 body.game,
             );
         }
-        if (event.body.kind === 'matchRestarted') {
+        if (event.body.kind === 'matchRestarted' && this.state.match !== before.match) {
+            this.pendingSpends = [];
+            this.lastActions.clear();
+            this.armRoundTimer();
+            this.refreshRoundSignals();
             this.onMatchRestarted?.(event.body.game);
         }
 

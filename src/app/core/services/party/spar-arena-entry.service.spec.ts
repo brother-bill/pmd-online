@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 // Scene modules read Phaser's UMD camera constants at import time.
 vi.hoisted(async () => {
@@ -167,5 +168,66 @@ describe('spar lobby to arena', () => {
         s.run.endRun();
         expect(s.run.sparring()).toBeNull();
         expect(s.run.isDojo()).toBe(false);
+    });
+});
+
+
+describe('spar series scene lifecycle', () => {
+    function resultScene(host = false, spectator = false) {
+        const closed = new Subject<unknown>();
+        const ref = { closed, close: () => closed.next(undefined) };
+        const resetSparCombatant = vi.fn();
+        const leaveSparArena = vi.fn();
+        const scene: DungeonScene = Object.assign(Object.create(DungeonScene.prototype), {
+            dialogService: { open: vi.fn(() => ref) },
+            floorSync: {
+                match: () => ({ game: 1 }),
+                myTeam: () => 'a',
+                isHosting: () => host,
+                isSpectator: () => spectator,
+                requestRematch: vi.fn(() => scene['restartSparGame']()),
+            },
+            run: { sparring: () => ({}) },
+            turnEngine: { resetSparCombatant },
+            leaveSparArena,
+        });
+        return { scene, closed, resetSparCombatant, leaveSparArena };
+    }
+
+    it.each([false, true])('dismisses a peer result on restart without leaving (spectator=%s)', async spectator => {
+        const s = resultScene(false, spectator);
+        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' });
+        s.scene['restartSparGame']();
+        await result;
+        expect(s.resetSparCombatant).toHaveBeenCalledTimes(spectator ? 0 : 1);
+        expect(s.leaveSparArena).not.toHaveBeenCalled();
+        expect(s.scene['sparResultDialog']).toBeUndefined();
+    });
+
+    it('lets the host start the next game from its result dialog', async () => {
+        const s = resultScene(true);
+        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' });
+        s.closed.next('rematch');
+        await result;
+        expect(s.scene['floorSync'].requestRematch).toHaveBeenCalledOnce();
+        expect(s.resetSparCombatant).toHaveBeenCalledOnce();
+        expect(s.leaveSparArena).not.toHaveBeenCalled();
+    });
+
+    it('still leaves when a peer explicitly chooses Done', async () => {
+        const s = resultScene();
+        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' });
+        s.closed.next('done');
+        await result;
+        expect(s.leaveSparArena).toHaveBeenCalledOnce();
+    });
+
+    it('invalidates a pending result continuation during teardown', async () => {
+        const s = resultScene();
+        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' });
+        s.scene['closeSparResult']();
+        await result;
+        expect(s.leaveSparArena).not.toHaveBeenCalled();
+        expect(s.resetSparCombatant).not.toHaveBeenCalled();
     });
 });
