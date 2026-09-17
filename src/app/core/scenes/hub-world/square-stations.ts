@@ -228,6 +228,35 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
 ];
 
 /**
+ * The wayfinding words at a road's mouth (doc 32 §4).
+ *
+ * This is SIGNAGE, not a walk-up label: it names a place you cannot yet see
+ * from a road you are standing on, so it has to be readable from the road.
+ * The counters' names are the opposite case and appear only within reach —
+ * see `DistrictScene.promptAnchor`.
+ *
+ * The locked line reads the SAME gate the station behind it reads, so a sign
+ * can never claim a door is shut that opens.
+ */
+export interface RoadSignpost {
+    /** Where the TITLE's baseline sits; the other lines stack under it. */
+    x: number;
+    y: number;
+    titleKey: string;
+    bodyKey: string;
+    /** Line shown when something down this road is still shut. */
+    lockedKey?: string;
+    /** The live gate, asked of the scene — never a cached flag. */
+    isLocked?(gates: SquareRoadGates): Promise<boolean>;
+}
+
+/** What a signpost may ask the square about the districts behind it. */
+export interface SquareRoadGates {
+    isNorthGateShut(): Promise<boolean>;
+    isSouthGateShut(): Promise<boolean>;
+}
+
+/**
  * One road leaving the square (doc 22 §2 T2a, doc 32 §4).
  *
  * The west road, the north road and the south road are the same seven facts,
@@ -235,7 +264,7 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
  * `createPlotGate`. The trigger rect, the walking intent, the destination and
  * the portal column are the shared `DistrictExit`'s (built below); what is
  * extra here is what the SQUARE has that the districts do not — a road that
- * can be shut, with a keeper's line and a gray sign.
+ * can be shut, with a keeper's line and a gray sign, and a signpost.
  */
 export interface SquareRoad {
     /** "Exits" rect name on the map; also this road's id. */
@@ -251,6 +280,7 @@ export interface SquareRoad {
     closedLineKey?: string;
     /** Stand a gray `Sign.None` this far right of the mouth while shut. */
     forgottenSignOffsetX?: number;
+    signpost?: RoadSignpost;
 }
 
 /** How far off a shut road's mouth the closed line re-arms. */
@@ -293,7 +323,7 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
         // painting has always had this road and never used it; the walkable
         // band at the top edge is x 472–540 (same BFS), so the trigger is the
         // mouth of it. Never gated: the district's own stations keep their
-        // gates and explain them in their walk-up prompts and dialogs.
+        // gates and the signpost says which are shut.
         name: 'north',
         exit: {
             to: Scenes.DistrictNorth,
@@ -305,6 +335,17 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
         returnSpawn: { x: 506, y: 96 },
         returnSpawnAnchor: 'spawn-north',
         returnFacing: 'down',
+        signpost: {
+            // The painting already stands a signpost here (world ~542,66) —
+            // this hangs the words on it rather than a second prop in the
+            // grass. Lines stack UPWARD of the art, which starts at y 55.
+            x: 542,
+            y: 30,
+            titleKey: 'story.district.north.sign.title',
+            bodyKey: 'story.district.north.sign.body',
+            lockedKey: 'story.district.north.sign.locked',
+            isLocked: gates => gates.isNorthGateShut(),
+        },
     },
     {
         // The south road to the Landing (doc 32 §2/§4, H3) — the square's
@@ -322,6 +363,18 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
         returnSpawn: { x: 524, y: 656 },
         returnSpawnAnchor: 'spawn-south',
         returnFacing: 'up',
+        signpost: {
+            // No painted signpost on this road (the north one has the only
+            // sign art in the square), so the words hang on the grass west of
+            // the road head, clear of the hedge row on its east side and
+            // above the tree line that starts at y 573.
+            x: 482,
+            y: 552,
+            titleKey: 'story.district.south.sign.title',
+            bodyKey: 'story.district.south.sign.body',
+            lockedKey: 'story.district.south.sign.locked',
+            isLocked: gates => gates.isSouthGateShut(),
+        },
     },
 ];
 

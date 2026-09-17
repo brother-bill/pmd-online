@@ -2454,6 +2454,11 @@
                     "retake": "¿Repetir el test de personalidad? El resultado se une a tu equipo como nuevo inicial: tu progreso nunca se reinicia.",
                     "yes": "Hacer el test",
                     "no": "Ahora no"
+                },
+                "sign": {
+                    "title": "↑ Recinto del Gremio",
+                    "body": "Dojo · Patio · Gremio",
+                    "locked": "Las puertas del dojo siguen cerradas."
                 }
             },
             "south": {
@@ -2461,6 +2466,11 @@
                     "post": "Oficina de trueque",
                     "spring": "Manantial Lumínico",
                     "pond": "Estanque de Whiscash"
+                },
+                "sign": {
+                    "title": "↓ El Embarcadero",
+                    "body": "Pesca · Trueque · Manantial",
+                    "locked": "El viejo estanque sigue cerrado."
                 }
             }
         },
