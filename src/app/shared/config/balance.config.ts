@@ -92,6 +92,8 @@ const LILY_TABLE: Record<string, FlowerColour> = {
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Accessories bracket the body (10 → 9.9/10.1), inside effects at 9.5/10.5. */
+    accessoryDepthOffset: 0.1,
     /** Ignore neutral stick noise when choosing prompt glyphs. */
     inputDeviceDeadzone: 0.15,
 
