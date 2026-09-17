@@ -99,8 +99,12 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
         // carrying a copy of a coordinate that moves with the pick.
         const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
         expect(base.terrain).toBe('forest'); // a fresh save has never picked
+        // Against the camp's DECLARED spawn, never a copy of it. This assertion
+        // used to carry `{ x: 252, y: 440 }` and silently went stale the day the
+        // reciprocal-arrivals change moved every camp — the unit specs moved
+        // with it and this one did not, because fleet agent jobs skip e2e.
         await expect(async () => {
-            expect(await playerPos(page)).toEqual({ x: 252, y: 440 });
+            expect(await playerPos(page)).toEqual(base.spawn);
         }).toPass({ timeout: 30_000 });
         // The painted districts' framing (doc 32 §2), not the 16px maps' 4.
         expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
