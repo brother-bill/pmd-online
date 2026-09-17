@@ -89,10 +89,12 @@ describe('StorageDialogComponent', () => {
         expect(vaultRows[0].getAttribute('aria-posinset')).toBe('1');
     });
 
-    it('gives each list its own rail, so the two counters cannot share a page', async () => {
+    it('shares one visible frame pager while retaining each list description', async () => {
         const el = await render();
-        const rails = el.querySelectorAll('app-pmd-cursor-rail');
-        expect(rails).toHaveLength(2);
+        const rails = Array.from(el.querySelectorAll<HTMLElement>('app-pmd-cursor-rail'))
+            .filter(rail => rail.style.display !== 'none');
+        expect(rails).toHaveLength(1);
+        expect(rails[0].closest('.frame-foot')).not.toBeNull();
         for (const rail of rails) {
             expect(rail.querySelector('.counter')!.textContent!.trim()).toContain('list_nav.page');
             // Named buttons, not glyph-named ones (4.1.2).
