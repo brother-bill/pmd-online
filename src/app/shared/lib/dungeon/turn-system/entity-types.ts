@@ -1,3 +1,4 @@
+import type { DamageSource } from './defeat-report';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import type { TypeName } from '@pkmn/data';
 import type { PMDStatStages } from '../../pokemon-data';
@@ -331,6 +332,8 @@ export interface TurnEngineContext {
     getTurnNumber(): number;
     getPhase(): TurnPhase;
     addMessage(msg: string): void;
+    /** Observe a hit BEFORE changing HP; never changes combat or RNG. */
+    recordFatalDamage?(target: DungeonEntity, hit: DamageSource): void;
     removeEntity(entity: DungeonEntity): void;
     canEntityUseMove?(entityId: string, moveName: string): boolean;
     getWeather?(): string | null;
