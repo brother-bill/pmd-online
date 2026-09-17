@@ -304,6 +304,15 @@ export const BALANCE = {
     // ─── Combat feel (combat-resolver) ───
     /** Base crit chance before IQ bonuses. */
     critRate: 0.12,
+    /** Retain modern mainline 2–5 strike odds; not a Sky balance port. */
+    multihitDistribution: [
+        { hits: 2, cumulativeChance: 0.35 },
+        { hits: 3, cumulativeChance: 0.7 },
+        { hits: 4, cumulativeChance: 0.85 },
+        { hits: 5, cumulativeChance: 1 },
+    ],
+    /** Bound cosmetic peer replay timers, including the longest multi-hit casts. */
+    maxCombatReplayDelayMs: 30000,
     /** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
     projectileSpeedPxPerSec: 220,
     /** Ceiling so a cross-room shot never stalls feedback absurdly long. */
