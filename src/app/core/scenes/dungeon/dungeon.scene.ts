@@ -1683,6 +1683,7 @@ export class DungeonScene extends BaseScene {
                     })),
                     resume.turnCount ?? 0,
                     resume.money ?? 0,
+                    resume.shopHostile ?? false,
                 );
                 // The floor's clock is part of the floor, so a resume picks
                 // it back up where the park left it (doc 30 §1.3) — resting
@@ -2571,6 +2572,12 @@ export class DungeonScene extends BaseScene {
             this.waitingAtStairs = false; // fresh floor = live combatant again
             this.revivesSent.clear();
             this.fallenHinted.clear();
+        }
+
+        // A parked hostile floor rebuilds its keeper and pursuit too. Wait
+        // until multiplayer reinforcement callbacks are wired before spawning.
+        if (freshEntry && this.dungeonTurnStore.shopHostile()) {
+            await this.turnShopHostile();
         }
 
         // Reveal only after all local floor assets/entities are staged, before
@@ -5083,6 +5090,7 @@ export class DungeonScene extends BaseScene {
             // The floor's own clock (doc 30 §1.3) — Rest parks mid-floor, so
             // without this the wind would be resettable from the hub
             turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
+            shopHostile: this.dungeonTurnStore.shopHostile(),
             status: 'active',
             rescueJobId: null,
             // Resume rebuilds this floor from the seed — without the looted
@@ -5196,6 +5204,7 @@ export class DungeonScene extends BaseScene {
             party: this.snapshotPartyVitals(),
             turnCount: this.dungeonTurnStore.turnNumber(),
             turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
+            shopHostile: this.dungeonTurnStore.shopHostile(),
             status: 'awaiting-rescue',
             rescueJobId: job.id,
             rescueRewardItem: offer?.itemKey ?? null,
