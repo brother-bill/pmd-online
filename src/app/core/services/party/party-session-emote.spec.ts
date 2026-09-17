@@ -170,6 +170,29 @@ describe('party hub move broadcast', () => {
         expect(receiver.onSparBetMessage).toHaveBeenCalledTimes(1);
     });
 
+    it('validates appearance updates at the presence boundary, including clear and old peers', () => {
+        const rooms = partyBus();
+        const sender = connect();
+        const receiver = connect();
+        sender.updateLocalStatus({ accessories: 'gold-pendant,straw-hat' });
+        expect(receiver.peers()[0].accessories).toBe('straw-hat,gold-pendant');
+        sender.updateLocalStatus({ accessories: '' });
+        expect(receiver.peers()[0].accessories).toBe('');
+        const deliver = (accessories: unknown) => rooms[1].actions.get('presence')!.onMessage!(
+            { name: 'Peer', species: 'Pikachu', accessories, peerId: 'forged' },
+            { peerId: rooms[0].peerId },
+        );
+        for (const invalid of [undefined, {}, ['straw-hat'], 'x'.repeat(1000)]) {
+            deliver(invalid);
+            expect(receiver.peers()[0].accessories).toBe('');
+            expect(receiver.peers()[0].peerId).toBe(rooms[0].peerId);
+        }
+        deliver('gold-pendant,ribbon-hat,straw-hat');
+        expect(receiver.peers()[0].accessories).toBe('straw-hat,gold-pendant');
+        expect(rooms[0].actions.get('intent')!.send).not.toHaveBeenCalled();
+        expect(rooms[0].actions.get('event')!.send).not.toHaveBeenCalled();
+    });
+
     it('drops malformed emotes and ignores claimed sender identities', () => {
         const rooms = partyBus();
         const receiver = connect();

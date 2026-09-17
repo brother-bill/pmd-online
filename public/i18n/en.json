@@ -898,6 +898,20 @@
         }
     },
     "story": {
+        "wardrobe": {
+            "title": "Wardrobe",
+            "hint": "Choose one hat and one necklace for this Pokémon. Save to wear them.",
+            "hat": "Hat",
+            "neck": "Necklace",
+            "none_hat": "No hat",
+            "none_neck": "No necklace",
+            "save": "Save appearance",
+            "cancel": "Cancel",
+            "error": "Could not load or save this appearance. Please try again.",
+            "straw-hat": "Straw hat",
+            "ribbon-hat": "Blue ribbon hat",
+            "gold-pendant": "Gold pendant"
+        },
         "casino": {
             "daily": "Free daily toss",
             "station": "Meowth's Casino",

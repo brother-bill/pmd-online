@@ -81,3 +81,16 @@ export function selectAccessories(ids: readonly string[]): AccessoryDefinition[]
     return ACCESSORIES.filter(def => ids.includes(def.id))
         .filter((def, index, all) => all.findIndex(other => other.slot === def.slot) === index);
 }
+
+/** Flat, bounded presence/settings representation; never accept asset URLs or art. */
+export function parseAccessoryIds(value: unknown): string[] {
+    if (typeof value !== 'string' || value.length > ACCESSORY_WIRE_MAX_LENGTH) return [];
+    return selectAccessories(value.split(',')).map(def => def.id);
+}
+
+// The whole catalogue is an upper bound even for duplicate-slot input.
+const ACCESSORY_WIRE_MAX_LENGTH = ACCESSORIES.map(def => def.id).join(',').length;
+
+export function accessorySettingsKey(rosterId: string): string {
+    return `accessories:${rosterId}`;
+}
