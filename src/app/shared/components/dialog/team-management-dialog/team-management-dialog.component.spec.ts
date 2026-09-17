@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -128,8 +128,10 @@ interface DialogInternals {
 
 describe('team & guild register — the roster is a grid', () => {
     let dialog: DialogInternals;
+    const registryFailure = signal<{ key: string; status: number } | null>(null);
 
     beforeEach(async () => {
+        registryFailure.set(null);
         const entries = roster();
         TestBed.configureTestingModule({
             providers: [
@@ -153,7 +155,7 @@ describe('team & guild register — the roster is a grid', () => {
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
                 {
                     provide: RegistryService,
-                    useValue: { pendingPrizes: () => Promise.resolve([]) },
+                    useValue: { pendingPrizes: () => Promise.resolve([]), failure: registryFailure },
                 },
                 { provide: PmdAuthService, useValue: { signedIn: () => false } },
                 { provide: PartySessionService, useValue: { isActive: () => false } },
@@ -170,6 +172,17 @@ describe('team & guild register — the roster is a grid', () => {
         tick();
         await settle();
         dialog = ref.componentInstance as unknown as DialogInternals;
+    });
+
+    it('shows registry HTTP failures in the existing live status region and clears recovered failures', () => {
+        registryFailure.set({ key: 'story.register.sync.http_error', status: 404 });
+        tick();
+        const notice = pane().querySelector<HTMLElement>('.notice[role="status"]')!;
+        expect(notice.classList.contains('empty')).toBe(false);
+        expect(notice.textContent).toContain('Guild Register could not sync (HTTP 404)');
+        registryFailure.set(null);
+        tick();
+        expect(notice.classList.contains('empty')).toBe(true);
     });
 
     afterEach(() => {

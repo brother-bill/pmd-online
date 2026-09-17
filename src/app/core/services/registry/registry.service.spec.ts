@@ -1,3 +1,4 @@
+import type { RegisteredPokemon } from '@singularity/pmd-contracts';
 import { TestBed } from '@angular/core/testing';
 import { RegistryService } from './registry.service';
 import { MarketService } from '../market/market.service';
@@ -37,10 +38,28 @@ interface ServerCall {
     body: Record<string, unknown>;
 }
 
+function pokemon(id: string, overrides: Partial<RegisteredPokemon> = {}): RegisteredPokemon {
+    return {
+        id,
+        species: 'Pikachu',
+        dexNo: 25,
+        shiny: false,
+        gender: null,
+        origin: 'partner',
+        status: 'active',
+        holder: 'roster',
+        mirror: null,
+        mirrorHash: null,
+        releasedAt: null,
+        createdAt: '2026-09-10T12:00:00.000Z',
+        ...overrides,
+    };
+}
+
 /**
  * A stand-in for the register, with the one property that makes the offline
- * queue safe: uniqueness rows. A repeat of an Idempotency-Key answers with
- * the row it already minted rather than minting a second Pokémon.
+ * queue safe: uniqueness rows. Repeating an acquisition answers with the
+ * row it already minted rather than minting a second Pokémon.
  */
 function fakeRegister() {
     const calls: ServerCall[] = [];
@@ -57,25 +76,42 @@ function fakeRegister() {
         calls.push({ path, idempotencyKey: key, body });
 
         const json = (value: unknown) =>
-            ({ ok: true, json: async () => value }) as unknown as Response;
+            ({ ok: true, json: async () => value } as unknown as Response);
 
-        if (path.endsWith('/pmd/registry/register')) {
-            const existing = key ? minted.get(key) : undefined;
+        if (
+            path.endsWith('/pmd/registry/starter') ||
+            path.endsWith('/pmd/registry/partner') ||
+            path.endsWith('/pmd/raid/claim')
+        ) {
+            // Backend uniqueness is by origin/nature/week, not the request header.
+            const origin = path.endsWith('/starter')
+                ? 'starter'
+                : path.endsWith('/partner')
+                ? 'partner'
+                : 'raid';
+            const mintKey = `${origin}:${body['nature'] ?? body['weekKey'] ?? 'partner'}`;
+            const existing = minted.get(mintKey);
             const id = existing ?? `uuid-${nextId++}`;
-            if (key) minted.set(key, id);
+            minted.set(mintKey, id);
             return json({
-                localId: body['localId'],
-                id,
-                registeredAt: '2026-09-10T12:00:00.000Z',
+                pokemon: pokemon(
+                    id,
+                    origin === 'raid'
+                        ? { origin, species: 'Rayquaza', dexNo: 384, shiny: true }
+                        : {
+                              origin,
+                              species: String(body['species']),
+                              dexNo: body['species'] === 'Eevee' ? 133 : 25,
+                          },
+                ),
+                alreadyMinted: !!existing,
             });
         }
-        if (path.endsWith('/pmd/registry/release')) {
-            return json({ released: (body['ids'] as string[]).length });
+        if (/\/pmd\/registry\/[^/]+\/release$/.test(path)) {
+            const id = decodeURIComponent(path.split('/').at(-2)!);
+            return json({ pokemon: pokemon(id, { status: 'released' }), alreadyReleased: false });
         }
-        if (path.includes('/pmd/registry/runs/')) {
-            return json({ registered: [] });
-        }
-        return { ok: false, json: async () => ({}) } as unknown as Response;
+        return { ok: false, status: 404, json: async () => ({}) } as unknown as Response;
     };
 
     return {
@@ -86,9 +122,8 @@ function fakeRegister() {
         install: () => {
             vi.stubGlobal('fetch', vi.fn(fetchImpl));
         },
-        registrationCalls: () =>
-            calls.filter(c => c.path.endsWith('/pmd/registry/register')),
-        releaseCalls: () => calls.filter(c => c.path.endsWith('/pmd/registry/release')),
+        registrationCalls: () => calls.filter(c => /\/(starter|partner|claim)$/.test(c.path)),
+        releaseCalls: () => calls.filter(c => c.path.endsWith('/release')),
     };
 }
 
@@ -136,14 +171,15 @@ describe('RegistryService — registration (doc 28 §1)', () => {
         server.install();
         const { registry, collections } = setup([entry({ id: 'pikachu-local' })]);
 
-        const sealed = await registry.register(entry({ id: 'pikachu-local' }), 'wild');
+        const sealed = await registry.register(entry({ id: 'pikachu-local' }), 'partner');
 
         expect(sealed.id).toBe('uuid-1');
         expect(sealed.registered).toBe(true);
         expect(collections.pmdRoster.rows.map(r => r.id)).toEqual(['uuid-1']);
-        // Every registry WRITE carries a key, or a replay would duplicate it
+        // Local queue identity remains stable across retries.
         expect(server.registrationCalls()[0].idempotencyKey).toBeTruthy();
-        expect(server.registrationCalls()[0].body['origin']).toBe('wild');
+        expect(server.registrationCalls()[0].path).toMatch(/\/pmd\/registry\/partner$/);
+        expect(server.registrationCalls()[0].body).toEqual({ species: 'Pikachu' });
     });
 
     it('queues the mint when the register is unreachable — the Pokémon is kept', async () => {
@@ -152,7 +188,7 @@ describe('RegistryService — registration (doc 28 §1)', () => {
         server.goOffline();
         const { registry, save, collections } = setup([entry({ id: 'pikachu-local' })]);
 
-        const result = await registry.register(entry({ id: 'pikachu-local' }), 'wild');
+        const result = await registry.register(entry({ id: 'pikachu-local' }), 'partner');
 
         // Offline is not an error: the roster entry stands, just unsealed
         expect(result.id).toBe('pikachu-local');
@@ -168,7 +204,7 @@ describe('RegistryService — registration (doc 28 §1)', () => {
         server.install();
         const { registry, save } = setup([entry()], { signedIn: false });
 
-        await registry.register(entry(), 'wild');
+        await registry.register(entry(), 'partner');
 
         expect(server.calls).toEqual([]);
         expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
@@ -187,10 +223,11 @@ describe('RegistryService — replaying the queue (doc 28 §5)', () => {
             entry({ id: 'eevee-local', species: 'Eevee', dexNo: 133 }),
         ]);
 
-        await registry.register(entry({ id: 'pikachu-local' }), 'wild');
+        await registry.register(entry({ id: 'pikachu-local' }), 'partner');
         await registry.register(
             entry({ id: 'eevee-local', species: 'Eevee', dexNo: 133 }),
-            'boss',
+            'quiz',
+            { nature: 'Jolly' },
         );
         expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(2);
 
@@ -207,7 +244,7 @@ describe('RegistryService — replaying the queue (doc 28 §5)', () => {
         server.install();
         server.goOffline();
         const { registry, save, collections } = setup([entry({ id: 'pikachu-local' })]);
-        await registry.register(entry({ id: 'pikachu-local' }), 'wild');
+        await registry.register(entry({ id: 'pikachu-local' }), 'partner');
 
         const queuedKey = (await save.getTownRecords()).pendingRegistrations[0].idempotencyKey;
         server.goOnline();
@@ -229,7 +266,7 @@ describe('RegistryService — replaying the queue (doc 28 §5)', () => {
                         dexNo: 25,
                         level: 12,
                         shiny: false,
-                        origin: 'wild',
+                        origin: 'partner',
                         recruitedAt: '2026-09-01T00:00:00.000Z',
                     },
                 },
@@ -249,7 +286,7 @@ describe('RegistryService — replaying the queue (doc 28 §5)', () => {
         server.install();
         server.goOffline();
         const { registry, save } = setup([entry({ id: 'pikachu-local' })]);
-        await registry.register(entry({ id: 'pikachu-local' }), 'wild');
+        await registry.register(entry({ id: 'pikachu-local' }), 'partner');
 
         await registry.syncPending();
 
@@ -273,7 +310,8 @@ describe('RegistryService — release (doc 28 §4)', () => {
             entry({ id: 'unsealed-2' }),
         ]);
         expect(server.releaseCalls()).toHaveLength(1);
-        expect(server.releaseCalls()[0].body['ids']).toEqual(['uuid-1']);
+        expect(server.releaseCalls()[0].path).toMatch(/\/registry\/uuid-1\/release$/);
+        expect(server.releaseCalls()[0].body).toEqual({});
     });
 
     it('queues a release made offline and replays it on the next sync', async () => {
@@ -291,7 +329,7 @@ describe('RegistryService — release (doc 28 §4)', () => {
         await registry.syncPending();
 
         expect(server.releaseCalls()).toHaveLength(1);
-        // The same key rides the replay, so a re-delivered release is a no-op
+        // The same queue key rides the replay; the backend deduplicates by row id.
         expect(server.releaseCalls()[0].idempotencyKey).toBe(queued[0].idempotencyKey);
         expect((await save.getTownRecords()).pendingReleases).toEqual([]);
     });
@@ -301,14 +339,14 @@ describe('RegistryService — release (doc 28 §4)', () => {
         server.install();
         server.goOffline();
         const { registry } = setup([entry({ id: 'pikachu-local' })]);
-        await registry.register(entry({ id: 'pikachu-local' }), 'wild');
+        await registry.register(entry({ id: 'pikachu-local' }), 'partner');
         await registry.release([entry({ id: 'uuid-old', registered: true })]);
 
         server.goOnline();
         await registry.syncPending();
 
         const order = server.calls.map(c => c.path.split('/registry/')[1]);
-        expect(order.indexOf('register')).toBeLessThan(order.indexOf('release'));
+        expect(order).toEqual(['partner', 'uuid-old/release']);
     });
 });
 
@@ -427,5 +465,229 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
 
         await expect(registry.refreshAttestation()).resolves.toBeNull();
         expect(registry.hasAttestation()).toBe(false);
+    });
+});
+
+describe('RegistryService — shipped route contracts', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('persists the quiz nature and sends only the starter contract on replay', async () => {
+        const server = fakeRegister();
+        server.install();
+        server.goOffline();
+        const { registry, save } = setup([entry()]);
+        await registry.register(entry(), 'quiz', { nature: 'Brave' });
+        expect((await save.getTownRecords()).pendingRegistrations[0].body.nature).toBe('Brave');
+        server.goOnline();
+        await registry.syncPending();
+        expect(server.registrationCalls()[0]).toMatchObject({
+            path: expect.stringMatching(/\/pmd\/registry\/starter$/),
+            body: { nature: 'Brave', species: 'Pikachu' },
+        });
+        expect(registry.failure()).toBeNull();
+    });
+
+    it('sends a raid claim using the acquisition week, including after an offline wait', async () => {
+        const server = fakeRegister();
+        server.install();
+        server.goOffline();
+        const raid = entry({ species: 'Rayquaza', dexNo: 384, shiny: true });
+        const { registry, save } = setup([raid]);
+        await registry.register(raid, 'raid', { weekKey: '2026-W37' });
+        expect((await save.getTownRecords()).pendingRegistrations[0].body.weekKey).toBe('2026-W37');
+        server.goOnline();
+        await registry.syncPending();
+        expect(server.registrationCalls()[0]).toMatchObject({
+            path: expect.stringMatching(/\/pmd\/raid\/claim$/),
+            body: { weekKey: '2026-W37' },
+        });
+        expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
+    });
+
+    it('does not send or queue ordinary wild and boss recruits', async () => {
+        const server = fakeRegister();
+        server.install();
+        const { registry, save } = setup([entry()]);
+        for (const origin of ['wild', 'boss'] as const) {
+            expect(await registry.register(entry(), origin)).toEqual(entry());
+        }
+        expect(server.calls).toEqual([]);
+        expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
+    });
+
+    it('does not POST legacy run reports or generic recruits and does not guess missing mint context', async () => {
+        const server = fakeRegister();
+        server.install();
+        const { registry, save } = setup([entry()]);
+        const queuedAt = new Date().toISOString();
+        const records = await save.getTownRecords();
+        const pendingRunReports = [
+            {
+                phase: 'start' as const,
+                idempotencyKey: 'start',
+                queuedAt,
+                body: {
+                    runId: 'run',
+                    dungeonId: 'beach',
+                    seed: 1,
+                    floorCount: 3,
+                    partyIds: [],
+                    startedAt: queuedAt,
+                },
+            },
+            {
+                phase: 'end' as const,
+                idempotencyKey: 'end',
+                queuedAt,
+                body: {
+                    runId: 'run',
+                    outcome: 'clear' as const,
+                    floorReached: 3,
+                    recruits: [],
+                    endedAt: queuedAt,
+                },
+            },
+        ];
+        await save.updateTownRecords({
+            pendingRegistrations: ['wild', 'quiz', 'raid', 'partner'].map(origin => ({
+                idempotencyKey: origin,
+                queuedAt,
+                body: {
+                    localId: entry().id,
+                    species: 'Pikachu',
+                    dexNo: 25,
+                    level: 12,
+                    shiny: false,
+                    origin: origin as 'wild' | 'quiz' | 'raid' | 'partner',
+                    recruitedAt: queuedAt,
+                },
+            })),
+            pendingReleases: [{ idempotencyKey: 'release', queuedAt, body: { ids: ['uuid-old'] } }],
+            pendingRunReports,
+        });
+        await registry.syncPending();
+        expect(server.calls.map(c => c.path.split('/registry/')[1])).toEqual([
+            'partner',
+            'uuid-old/release',
+        ]);
+        const next = await save.getTownRecords();
+        expect(next.pendingRegistrations.map(q => q.body.origin)).toEqual(['quiz', 'raid']);
+        expect(next.pendingRunReports).toEqual(pendingRunReports);
+        expect(next.pendingReleases).toEqual(records.pendingReleases);
+    });
+
+    it('surfaces missing legacy context without making a request', async () => {
+        const server = fakeRegister();
+        server.install();
+        const { registry, save } = setup([entry()]);
+        await registry.register(entry(), 'quiz');
+        expect(server.calls).toEqual([]);
+        expect(registry.failure()?.key).toBe('story.register.sync.missing_context');
+        expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
+    });
+
+    it.each(['mint', 'release', 'attestation'] as const)(
+        'exposes a %s 404 to the Register UI',
+        async operation => {
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(async () => new Response('{}', { status: 404 })),
+            );
+            const { registry, save } = setup([entry()]);
+            if (operation === 'mint') await registry.register(entry(), 'partner');
+            if (operation === 'release') await registry.release([entry({ registered: true })]);
+            if (operation === 'attestation') await registry.refreshAttestation();
+            expect(registry.failure()).toEqual({
+                key: 'story.register.sync.http_error',
+                status: 404,
+            });
+            const records = await save.getTownRecords();
+            if (operation === 'mint') expect(records.pendingRegistrations).toHaveLength(1);
+            if (operation === 'release') expect(records.pendingReleases).toHaveLength(1);
+        },
+    );
+
+    it.each([
+        null,
+        false,
+        { id: 'uuid-1' },
+        { pokemon: pokemon('uuid-1', { species: 'Eevee' }), alreadyMinted: true },
+        { pokemon: pokemon('uuid-1', { shiny: true }), alreadyMinted: true },
+        { pokemon: pokemon('uuid-1', { status: 'released' }), alreadyMinted: true },
+        { pokemon: pokemon('uuid-1', { holder: 'listing' }), alreadyMinted: true },
+    ])(
+        'keeps the local entry unsealed for an invalid or incompatible mint response %#',
+        async response => {
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(async () => new Response(JSON.stringify(response))),
+            );
+            const { registry, save, collections } = setup([entry()]);
+            await registry.register(entry(), 'partner');
+            expect(collections.pmdRoster.rows[0]).toEqual(entry());
+            expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
+            expect(registry.failure()?.key).toBe('story.register.sync.invalid_response');
+        },
+    );
+
+    it('does not replace an existing registered entry when a repeated quiz returns the same server id', async () => {
+        const server = fakeRegister();
+        server.install();
+        const { registry, collections } = setup([entry(), entry({ id: 'quiz-retake' })]);
+        await registry.register(entry(), 'quiz', { nature: 'Brave' });
+        await registry.register(entry({ id: 'quiz-retake' }), 'quiz', { nature: 'Brave' });
+        expect(collections.pmdRoster.rows.map(row => row.id).sort()).toEqual([
+            'quiz-retake',
+            'uuid-1',
+        ]);
+        expect(registry.failure()?.key).toBe('story.register.sync.invalid_response');
+    });
+
+    it('safely replays a partially completed legacy release batch, clearing the failure only on success', async () => {
+        let failSecond = true;
+        const released = new Set<string>();
+        const fetch = vi.fn(async (url: string) => {
+            const id = url.split('/').at(-2)!;
+            if (id === 'uuid-2' && failSecond) return new Response('{}', { status: 404 });
+            const alreadyReleased = released.has(id);
+            released.add(id);
+            return new Response(
+                JSON.stringify({
+                    pokemon: pokemon(id, { status: 'released' }),
+                    alreadyReleased,
+                }),
+            );
+        });
+        vi.stubGlobal('fetch', fetch);
+        const { registry, save } = setup([]);
+        await registry.release([
+            entry({ id: 'uuid-1', registered: true }),
+            entry({ id: 'uuid-2', registered: true }),
+        ]);
+        expect(released.size).toBe(1);
+        expect((await save.getTownRecords()).pendingReleases).toHaveLength(1);
+        expect(registry.failure()?.status).toBe(404);
+        failSecond = false;
+        await registry.syncPending();
+        expect(fetch.mock.calls.map(([url]) => url.split('/').at(-2))).toEqual([
+            'uuid-1',
+            'uuid-2',
+            'uuid-1',
+            'uuid-2',
+        ]);
+        expect(released.size).toBe(2);
+        expect((await save.getTownRecords()).pendingReleases).toEqual([]);
+        expect(registry.failure()).toBeNull();
+    });
+
+    it('does not dequeue a release on a malformed success response', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response('{"released":1}')),
+        );
+        const { registry, save } = setup([]);
+        await registry.release([entry({ id: 'uuid-1', registered: true })]);
+        expect((await save.getTownRecords()).pendingReleases).toHaveLength(1);
+        expect(registry.failure()?.key).toBe('story.register.sync.invalid_response');
     });
 });
