@@ -172,6 +172,8 @@ export interface EventMap {
         from: { x: number; y: number };
         to: { x: number; y: number };
         pierce: boolean;
+        /** Scene registers its flight so effects and floor drops wait for landing. */
+        animate?: (animation: Promise<void>) => void;
     };
     /** A held item was equipped in-dungeon (doc 06 §3.5); scene persists it. */
     [AppEvents.ITEM_GIVEN]: {
