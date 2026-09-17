@@ -1160,6 +1160,8 @@ export const BALANCE = {
      * `hub-station-reach.spec.ts` are both measured against.
      */
     walkUpPromptRadiusPx: 56,
+    /** One sprite footprint between ambient townsfolk, including diagonals. */
+    ambientNpcSpacingPx: 24,
     /**
      * Frame rate for a map's animated strip (doc 32 §2 `animLayers`) — the
      * Landing's ten-frame sea.

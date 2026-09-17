@@ -2332,6 +2332,7 @@
             }
         },
         "district": {
+            "interaction-hint": "Las etiquetas indican dónde interactuar. Los demás Pokémon son parte del ambiente.",
             "north": {
                 "station": {
                     "guildhall": "El Gremio",

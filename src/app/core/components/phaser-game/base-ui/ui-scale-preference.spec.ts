@@ -4,6 +4,7 @@
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
 import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
 import {
     MIN_UI_MAGNIFICATION,
     UI_DESIGN_FONT_SCALE,
@@ -70,7 +71,9 @@ const magnification = () => Number.parseFloat(published('--ui-magnification'));
 
 async function setup() {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({
+        providers: [{ provide: TranslationService, useValue: { instant: (key: string) => key } }],
+    });
     // The overlay's real template pulls in every scene overlay (and Phaser
     // behind them). The behaviour under test is entirely in the class, so
     // the template is stubbed and the class is left completely alone.

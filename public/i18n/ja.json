@@ -2332,6 +2332,7 @@
             }
         },
         "district": {
+            "interaction-hint": "ラベルがある場所で交流できます。他のポケモンは町の風景の一部です。",
             "north": {
                 "station": {
                     "guildhall": "ギルド",
