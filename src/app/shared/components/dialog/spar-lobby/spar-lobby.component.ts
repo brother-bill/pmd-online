@@ -5,6 +5,7 @@ import { DojoSessionService } from '../../../../core/services/party/dojo-session
 import type { SparBlockReason } from '../../../../core/services/party/dojo-session.service';
 import type { DojoHazards, DojoItems, DojoMode } from '../../../lib/multiplayer/dojo-ruleset';
 import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
+import { SparBettingComponent } from './spar-betting.component';
 import { BALANCE } from '../../../config/balance.config';
 
 /**
@@ -27,6 +28,7 @@ import { BALANCE } from '../../../config/balance.config';
 @Component({
     selector: 'app-spar-lobby',
     standalone: true,
+    imports: [SparBettingComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="lobby">
@@ -49,9 +51,7 @@ import { BALANCE } from '../../../config/balance.config';
                         }}</span>
                     </span>
                     <span class="seat-state">{{
-                        seat.ready
-                            ? t('story.dojo.lobby.ready')
-                            : t('story.dojo.lobby.not-ready')
+                        seat.ready ? t('story.dojo.lobby.ready') : t('story.dojo.lobby.not-ready')
                     }}</span>
                 </li>
                 } @empty {
@@ -61,10 +61,15 @@ import { BALANCE } from '../../../config/balance.config';
 
             <div class="row">
                 @if (dojo.isSeated(session.selfId)) {
-                <button type="button" class="pmd-button" (click)="leaveSeat()">
+                <button
+                    [disabled]="dojo.betting.active()"
+                    type="button"
+                    class="pmd-button"
+                    (click)="leaveSeat()">
                     {{ t('story.dojo.lobby.leave-seat') }}
                 </button>
                 <button
+                    [disabled]="dojo.betting.active()"
                     type="button"
                     class="pmd-button"
                     [attr.aria-pressed]="selfReady()"
@@ -72,7 +77,11 @@ import { BALANCE } from '../../../config/balance.config';
                     {{ selfReady() ? '✓ ' : '' }}{{ t('story.dojo.lobby.ready-toggle') }}
                 </button>
                 } @else {
-                <button type="button" class="pmd-button" (click)="takeSeat()">
+                <button
+                    [disabled]="dojo.betting.active()"
+                    type="button"
+                    class="pmd-button"
+                    (click)="takeSeat()">
                     {{ t('story.dojo.lobby.take-seat') }}
                 </button>
                 }
@@ -85,7 +94,11 @@ import { BALANCE } from '../../../config/balance.config';
                 <li class="seat watching">
                     <span aria-hidden="true">👁</span>
                     <span class="seat-name">{{ peer.name }}</span>
-                    <button type="button" class="pmd-button tiny" (click)="seatPeer(peer.peerId)">
+                    <button
+                        [disabled]="dojo.betting.active()"
+                        type="button"
+                        class="pmd-button tiny"
+                        (click)="seatPeer(peer.peerId)">
                         {{ t('story.dojo.lobby.take-seat') }}
                     </button>
                 </li>
@@ -100,13 +113,18 @@ import { BALANCE } from '../../../config/balance.config';
             <dl class="rules">
                 <dt>{{ t('story.dojo.rules.mode') }}</dt>
                 <dd>
-                    <button type="button" class="pmd-button tiny" (click)="cycleMode()">
+                    <button
+                        [disabled]="dojo.betting.active()"
+                        type="button"
+                        class="pmd-button tiny"
+                        (click)="cycleMode()">
                         {{ modeLabel() }}
                     </button>
                 </dd>
                 <dt>{{ t('story.dojo.rules.level-cap') }}</dt>
                 <dd>
                     <button
+                        [disabled]="dojo.betting.active()"
                         type="button"
                         class="pmd-button tiny"
                         [attr.aria-pressed]="dojo.ruleset().levelSync"
@@ -117,20 +135,32 @@ import { BALANCE } from '../../../config/balance.config';
                          number sitting next to "no sync" reads as a rule
                          that still applies. -->
                     @if (dojo.ruleset().levelSync) {
-                    <button type="button" class="pmd-button tiny" (click)="cycleLevelCap()">
+                    <button
+                        [disabled]="dojo.betting.active()"
+                        type="button"
+                        class="pmd-button tiny"
+                        (click)="cycleLevelCap()">
                         Lv. {{ dojo.ruleset().levelCap }}
                     </button>
                     }
                 </dd>
                 <dt>{{ t('story.dojo.rules.items') }}</dt>
                 <dd>
-                    <button type="button" class="pmd-button tiny" (click)="cycleItems()">
+                    <button
+                        [disabled]="dojo.betting.active()"
+                        type="button"
+                        class="pmd-button tiny"
+                        (click)="cycleItems()">
                         {{ itemsLabel() }}
                     </button>
                 </dd>
                 <dt>{{ t('story.dojo.rules.hazards') }}</dt>
                 <dd>
-                    <button type="button" class="pmd-button tiny" (click)="cycleHazards()">
+                    <button
+                        [disabled]="dojo.betting.active()"
+                        type="button"
+                        class="pmd-button tiny"
+                        (click)="cycleHazards()">
                         {{ hazardsLabel() }}
                     </button>
                 </dd>
@@ -138,7 +168,11 @@ import { BALANCE } from '../../../config/balance.config';
                 <dd>{{ turnLimitLabel() }}</dd>
                 <dt>{{ t('story.dojo.rules.best-of') }}</dt>
                 <dd>
-                    <button type="button" class="pmd-button tiny" (click)="cycleBestOf()">
+                    <button
+                        [disabled]="dojo.betting.active()"
+                        type="button"
+                        class="pmd-button tiny"
+                        (click)="cycleBestOf()">
                         {{ dojo.ruleset().bestOf }}
                     </button>
                 </dd>
@@ -151,6 +185,7 @@ import { BALANCE } from '../../../config/balance.config';
                 }}
             </p>
 
+            <app-spar-betting />
             <!-- ─── start ─── -->
             <!-- The SAME two numbers the Mazes tab shows, off the same
                  ledger: what you hold, and what today's earn cap still
@@ -303,6 +338,7 @@ export class SparLobbyComponent {
         this.dojo.seats();
         this.dojo.ruleset();
         this.dojo.tickets();
+        this.dojo.betting.pool();
         return this.dojo.blockReason();
     });
 

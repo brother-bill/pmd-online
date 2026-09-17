@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { joinRoom } from 'trystero';
-import { PartySessionService } from './party-session.service';
+import type { joinRoom } from 'trystero';
+import { PARTY_JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { playHubGhostMove } from '../../scenes/hub-world/hub-ghost-animation';
 
-vi.mock('trystero', () => ({ joinRoom: vi.fn(), selfId: 'self' }));
+const joinRoomMock = vi.fn<typeof joinRoom>();
 
 interface Action {
     send: ReturnType<typeof vi.fn>;
@@ -14,7 +14,7 @@ interface Action {
 /** Same party broadcast contract as Trystero, without signaling or a host. */
 function partyBus() {
     const rooms: { peerId: string; actions: Map<string, Action> }[] = [];
-    vi.mocked(joinRoom).mockImplementation(() => {
+    joinRoomMock.mockImplementation(() => {
         const room = { peerId: `peer-${rooms.length}`, actions: new Map<string, Action>() };
         rooms.push(room);
         return {
@@ -22,7 +22,10 @@ function partyBus() {
                 const action: Action = {
                     send: vi.fn((payload: unknown) => {
                         for (const other of rooms) {
-                            if (other !== room) other.actions.get(name)?.onMessage?.(payload, { peerId: room.peerId });
+                            if (other !== room)
+                                other.actions
+                                    .get(name)
+                                    ?.onMessage?.(payload, { peerId: room.peerId });
                         }
                         return Promise.resolve();
                     }),
@@ -39,13 +42,18 @@ function partyBus() {
 describe('party hub move broadcast', () => {
     const sessions: PartySessionService[] = [];
     beforeEach(() => {
-        TestBed.configureTestingModule({ providers: [{
-            provide: SaveService,
-            useValue: {
-                getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
-                getLeader: async () => ({ species: 'Pikachu' }),
-            },
-        }] });
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: PARTY_JOIN_ROOM, useValue: joinRoomMock },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
+                        getLeader: async () => ({ species: 'Pikachu' }),
+                    },
+                },
+            ],
+        });
     });
     afterEach(() => {
         for (const session of sessions.splice(0)) session.leaveParty();
@@ -65,8 +73,16 @@ describe('party hub move broadcast', () => {
         const receiver = connect();
         const spectator = connect();
         const ghost = {
-            driver: { resolveAttackAnim: vi.fn(() => 'Attack'), playAttack: vi.fn(), playNamed: vi.fn(), playWalk: vi.fn(), setIdle: vi.fn() },
-            direction: 'down' as const, walking: true, flourishUntil: 0,
+            driver: {
+                resolveAttackAnim: vi.fn(() => 'Attack'),
+                playAttack: vi.fn(),
+                playNamed: vi.fn(),
+                playWalk: vi.fn(),
+                setIdle: vi.fn(),
+            },
+            direction: 'down' as const,
+            walking: true,
+            flourishUntil: 0,
         };
         receiver.onEmote = vi.fn((move, peerId) => {
             if (peerId === rooms[0].peerId) playHubGhostMove(ghost, move, 100);
@@ -78,7 +94,9 @@ describe('party hub move broadcast', () => {
         expect(spectator.onEmote).toHaveBeenCalledExactlyOnceWith('Tackle', rooms[0].peerId);
         expect(sender.onEmote).not.toHaveBeenCalled();
         expect(ghost.driver.playAttack).toHaveBeenCalledExactlyOnceWith('down');
-        expect(rooms[0].actions.get('emote')!.send).toHaveBeenCalledExactlyOnceWith({ move: 'Tackle' });
+        expect(rooms[0].actions.get('emote')!.send).toHaveBeenCalledExactlyOnceWith({
+            move: 'Tackle',
+        });
         for (const room of rooms) {
             expect(room.actions.get('intent')!.send).not.toHaveBeenCalled();
             expect(room.actions.get('event')!.send).not.toHaveBeenCalled();
@@ -88,12 +106,40 @@ describe('party hub move broadcast', () => {
         expect(spectator.onEmote).toHaveBeenCalledTimes(1);
     });
 
+    it('validates betting messages and preserves transport identity without floor traffic', () => {
+        const rooms = partyBus();
+        const sender = connect();
+        const receiver = connect();
+        receiver.onSparBetMessage = vi.fn();
+        const message = {
+            kind: 'bet' as const,
+            poolId: 'pool',
+            wager: { id: 'wager', amount: 100, team: 'a' as const },
+        };
+        sender.sendSparBet(message);
+        expect(receiver.onSparBetMessage).toHaveBeenCalledExactlyOnceWith(message, rooms[0].peerId);
+        rooms[1].actions.get('sparBets')!.onMessage!(
+            { ...message, wager: { ...message.wager, amount: -100 } },
+            { peerId: 'forged' },
+        );
+        expect(receiver.onSparBetMessage).toHaveBeenCalledTimes(1);
+        expect(rooms[0].actions.get('intent')!.send).not.toHaveBeenCalled();
+        receiver.onSparDisconnect = vi.fn();
+        receiver.leaveParty();
+        expect(receiver.onSparDisconnect).toHaveBeenCalledExactlyOnceWith(receiver.selfId);
+        sender.leaveParty();
+        sender.sendSparBet(message);
+        expect(receiver.onSparBetMessage).toHaveBeenCalledTimes(1);
+    });
+
     it('drops malformed emotes and ignores claimed sender identities', () => {
         const rooms = partyBus();
         const receiver = connect();
         receiver.onEmote = vi.fn();
-        const deliver = (payload: unknown) => rooms[0].actions.get('emote')!.onMessage!(payload, { peerId: 'transport-peer' });
-        for (const payload of [null, [], {}, { move: 42 }, { move: '' }, { move: 'x'.repeat(65) }]) deliver(payload);
+        const deliver = (payload: unknown) =>
+            rooms[0].actions.get('emote')!.onMessage!(payload, { peerId: 'transport-peer' });
+        for (const payload of [null, [], {}, { move: 42 }, { move: '' }, { move: 'x'.repeat(65) }])
+            deliver(payload);
         expect(receiver.onEmote).not.toHaveBeenCalled();
         deliver({ move: 'Ember', from: 'forged-peer' });
         expect(receiver.onEmote).toHaveBeenCalledExactlyOnceWith('Ember', 'transport-peer');

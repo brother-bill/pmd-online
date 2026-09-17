@@ -75,6 +75,7 @@ export interface RoundPeerStatus {
 export class FloorSyncService {
     private readonly session = inject(PartySessionService);
 
+    private bettingPoolId?: string;
     private state: FloorSimState | null = null;
     private host: FloorHost | null = null;
     private roundTimer: ReturnType<typeof setTimeout> | null = null;
@@ -312,8 +313,12 @@ export class FloorSyncService {
      * same trick the shared run seed uses. A spectator who arrives late
      * gets the match from the host snapshot instead.
      */
-    startFloor(floor: number, sparring?: { ruleset: DojoRuleset; seats: string[] }): void {
+    startFloor(
+        floor: number,
+        sparring?: { ruleset: DojoRuleset; seats: string[]; bettingPoolId?: string },
+    ): void {
         this.stopFloor();
+        this.bettingPoolId = sparring?.bettingPoolId;
         const hostId = this.electFloorHost(floor);
         this.state = initialFloorState(floor, hostId);
         if (sparring) {
@@ -395,6 +400,8 @@ export class FloorSyncService {
     }
 
     stopFloor(): void {
+        if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
+        this.bettingPoolId = undefined;
         this.state = null;
         this.host = null;
         this.pendingClaims.clear();
@@ -690,6 +697,9 @@ export class FloorSyncService {
     }
 
     private handleIntent(from: string, intent: FloorIntent): void {
+        // A betting spectator must not influence the fight via attacks, items,
+        // revives, swaps, or other gameplay intents (even with a modified client).
+        if (this.bettingPoolId && !this.state?.match?.seats.includes(from)) return;
         if (!this.host || !this.state) return;
         // Peer damage needs the host's live engine copy (HP isn't in the
         // pure shared state) — the scene applies it, then broadcasts the
@@ -1102,6 +1112,7 @@ export class FloorSyncService {
 
     private refreshRoundSignals(): void {
         if (!this.state) return;
+        if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, this.state);
         // Drop in-flight intents old enough to be lost packets (safety —
         // roundAdvanced also clears them) so the gate can't wedge shut
         const now = Date.now();

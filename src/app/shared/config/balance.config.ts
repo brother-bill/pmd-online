@@ -94,6 +94,8 @@ const LILY_TABLE: Record<string, FlowerColour> = {
 export const BALANCE = {
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
+        // Lost starts/results cannot strand a wager indefinitely (also used on reload).
+        sparPoolLifetimeMs: 15 * 60 * 1000,
         minBet: 10,
         maxBet: 1000,
         betStep: 10,
