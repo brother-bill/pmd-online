@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TerrainType } from '../../dungeon-mystery';
-import type { Tile } from '../../dungeon-mystery';
+import type { FloorProperties, Tile } from '../../dungeon-mystery';
 import { DungeonGenerator, floorGenerationProps, floorHasHiddenStairs } from './dungeon-generator';
 import { isReachableOnFoot } from './floor-reachability';
 import { floorSeedFrom } from '../rng';
@@ -47,26 +47,65 @@ function floorFor(seed: number, dl: number) {
 }
 
 describe('secondary terrain generation', () => {
-    it('a seeded floor actually carries water/lava/chasm tiles', () => {
-        // Enabling f_secondary_terrain_generation is the whole change; if it
-        // regresses to false this is the test that says so.
-        for (const dl of [3, 10, 20, 60]) {
-            // Shoreline is a per-seed lottery — a river can run entirely
-            // through dead rock — so it is asserted over a sample, while
-            // "there IS secondary terrain" holds seed by seed.
+    it('keeps secondary terrain sparse, especially on starter floors', () => {
+        // Same 24 playable floors as scripts/measure-secondary-terrain.ts.
+        // Before retuning the means were 86/124/141/180. These ceilings
+        // catch a return to canals without pinning every tile to a golden.
+        for (const [dl, ceiling] of [[3, 10], [10, 60], [20, 90], [60, 125]]) {
+            let water = 0;
             let shoreline = 0;
-            for (let run = 0; run < 8; run++) {
+            for (let run = 0; run < 24; run++) {
                 const { secondary, shore } = countTerrain(
-                    floorFor(floorSeedFrom(0x5ec0 ^ dl, run), dl).dungeon_data.list_tiles,
+                    floorFor(floorSeedFrom(0x5ec0, run), dl).dungeon_data.list_tiles,
                 );
-                expect(secondary, `dl=${dl} run=${run}`).toBeGreaterThan(20);
+                water += secondary;
                 shoreline += shore;
             }
-            // …and enough of it borders walkable floor to be MET, not just
-            // carved into dead rock the player never reaches
-            expect(shoreline / 8, `dl=${dl} mean shoreline`).toBeGreaterThan(5);
+            expect(water / 24, `dl=${dl} mean secondary`).toBeLessThan(ceiling);
+            // The feature still provides accessible shoreline, including
+            // existing room structures in the otherwise dry starter tier.
+            expect(shoreline / 24, `dl=${dl} mean shoreline`).toBeGreaterThan(0);
         }
     }, 120_000);
+
+    it('density zero suppresses rivers as well as lakes on any dungeon level', () => {
+        const generate = (dl: number, floorProperties: Partial<FloorProperties>) =>
+            DungeonGenerator.generateDungeonSync({
+                seed: floorSeedFrom(0x5ec0, dl),
+                floorProperties: { ...floorGenerationProps(dl), ...floorProperties },
+            }).generationSteps.at(-1)!;
+        for (const dl of [3, 10, 20, 60]) {
+            const dry = generate(dl, {
+                secondary_terrain_density: 0,
+                secondary_terrain_river_attempts: [3],
+            });
+            const disabled = generate(dl, {
+                room_flags: {
+                    f_room_imperfections: true,
+                    f_secondary_terrain_generation: false,
+                },
+            });
+            // Also checks later spawn rolls: the dry pass consumes no RNG.
+            expect(dry.dungeon_data).toEqual(disabled.dungeon_data);
+            expect(dry.dungeon_generation_info).toEqual(disabled.dungeon_generation_info);
+        }
+    });
+
+    it('caller river settings suppress rivers without suppressing standalone lakes', () => {
+        const generate = (riverAttempts: readonly number[]) =>
+            DungeonGenerator.generateDungeonSync({
+                seed: 123456789,
+                floorProperties: {
+                    ...floorGenerationProps(60),
+                    secondary_structures_budget: 0,
+                    secondary_terrain_river_attempts: riverAttempts,
+                },
+            }).generationSteps.at(-1)!.dungeon_data.list_tiles;
+        const lakesOnly = generate([]);
+        expect(countTerrain(lakesOnly).secondary).toBeGreaterThan(0);
+        expect(generate([3])).not.toEqual(lakesOnly);
+        expect(generate([])).toEqual(lakesOnly);
+    });
 
     it('depth thickens it: a deep floor holds more water than a starter one', () => {
         const shallow = [1, 2, 3, 4].reduce(
@@ -144,15 +183,17 @@ describe('secondary terrain generation', () => {
         }
     }, 600_000);
 
-    it('is deterministic: the same seed lays the same water (MP-safe)', () => {
-        const fingerprint = (seed: number) =>
-            floorFor(seed, 20)
-                .dungeon_data.list_tiles.flat()
-                .map(t => t.terrain_flags.terrain_type)
-                .join('');
+    it('is deterministic across terrain tiers, including later spawn rolls (MP-safe)', () => {
         const seed = floorSeedFrom(0xa11ce, 3);
-        expect(fingerprint(seed)).toBe(fingerprint(seed));
-        expect(fingerprint(seed)).not.toBe(fingerprint(floorSeedFrom(0xa11ce, 4)));
+        for (const dl of [3, 10, 20, 60]) {
+            const first = floorFor(seed, dl);
+            // Interleave another seed to exercise the generator's RNG reset.
+            const other = floorFor(floorSeedFrom(0xa11ce, 4), dl);
+            const replay = floorFor(seed, dl);
+            expect(replay.dungeon_data).toEqual(first.dungeon_data);
+            expect(replay.dungeon_generation_info).toEqual(first.dungeon_generation_info);
+            expect(other.dungeon_data.list_tiles).not.toEqual(first.dungeon_data.list_tiles);
+        }
     }, 120_000);
 });
 
