@@ -38,7 +38,7 @@ test.describe('bag stacking (doc 30 §1.4)', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
         // Enter Tiny Woods through the real flow
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
         await expect(async () => {
             await page.keyboard.press('Enter');

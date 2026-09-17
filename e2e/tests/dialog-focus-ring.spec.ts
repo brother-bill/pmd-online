@@ -35,7 +35,7 @@ async function bootToHub(page: Page): Promise<void> {
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 20000 });
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     // A click, not Enter — see the modality note above.
-    await page.getByRole('option', { name: /^play/i }).click();
+    await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForTimeout(2500);
 }
 

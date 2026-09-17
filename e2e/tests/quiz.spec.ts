@@ -49,7 +49,7 @@ test.describe('personality quiz through the real scenes', () => {
         expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(0);
 
         // Main menu is a DOM lib-game-menu — Play routes into the quiz (doc 09 §4)
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
             { timeout: 30_000 },
@@ -127,7 +127,7 @@ test.describe('personality quiz through the real scenes', () => {
         expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(
             true,
         );
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
             { timeout: 60_000 },

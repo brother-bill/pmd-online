@@ -37,7 +37,7 @@ test.describe('team alakazam hub cutscene', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
 
         // Enter the hub — the story gate should fire on its own
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
 
         // The first dialogue line arrives once the actors are staged.
         // Normal path opens on Chansey's "That's Team Alakazam!"; if the

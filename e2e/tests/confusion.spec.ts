@@ -63,7 +63,7 @@ test.describe('confusion redirects the leader (doc 07 §1)', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
         // Main menu → hub → Tiny Woods, same path as status.spec
-        await page.getByRole('option', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play$/i }).click();
         const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
         await expect(async () => {
             await page.keyboard.press('Enter');
