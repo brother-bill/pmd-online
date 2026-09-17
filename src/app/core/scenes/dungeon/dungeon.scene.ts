@@ -2510,6 +2510,11 @@ export class DungeonScene extends BaseScene {
                     // Teardown cancels remaining ticks; it is not a desync.
                     if (this.dungeonTurnStore.dungeonActive()) throw error;
                 });
+            this.floorSync.onRecoveryChanged = recovering => {
+                this.dungeonTurnStore.addMessage(recovering
+                    ? 'Multiplayer floor paused — recovering host event history…'
+                    : 'Multiplayer history recovered — resuming floor.');
+            };
             this.floorSync.onDesync = reason => {
                 roundEngine.halt();
                 this.dungeonTurnStore.addMessage(`Multiplayer desync — floor paused: ${reason}`);

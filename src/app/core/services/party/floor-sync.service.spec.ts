@@ -1,8 +1,10 @@
+import { BALANCE } from '../../../shared/config/balance.config';
+import { FloorEventJournal } from '../../../shared/lib/multiplayer/floor-event-journal';
 import { TestBed } from '@angular/core/testing';
 import { DOJO_DEFAULT_RULESET } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import { initialFloorState, upsertPeer } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
-import type { FloorEvent, GridPos } from '../../../shared/lib/multiplayer/protocol';
+import type { FloorEvent, FloorHistoryRequest, FloorHistoryPage, GridPos } from '../../../shared/lib/multiplayer/protocol';
 import { FloorSyncService } from './floor-sync.service';
 import { PartySessionService } from './party-session.service';
 
@@ -42,6 +44,14 @@ class FakeSession {
     sent: FloorEvent[] = [];
     snapshotsSent: { state: FloorSimState; to: string }[] = [];
     snapshotRequests = 0;
+    historyRequests: { request: FloorHistoryRequest; to: string }[] = [];
+    historyPages: { page: FloorHistoryPage; to: string }[] = [];
+    requestFloorHistory = (request: FloorHistoryRequest, to: string) =>
+        void this.historyRequests.push({ request, to });
+    sendFloorHistoryPage = (page: FloorHistoryPage, to: string) =>
+        void this.historyPages.push({ page, to });
+    onFloorHistoryRequest?: (request: FloorHistoryRequest, from: string) => void;
+    onFloorHistoryPage?: (page: FloorHistoryPage, from: string) => void;
 
     peers = () => this.presence;
     peersOnFloor = (floor: number) =>
@@ -374,7 +384,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         ]);
     });
 
-    it.each(['sequence', 'round', 'snapshot'])('halts on an unrecoverable %s gap', kind => {
+    it.each(['round', 'snapshot'])('halts on an unrecoverable %s gap', kind => {
         followFloor('aaa-host');
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const halted = vi.fn();
@@ -383,9 +393,9 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         sync.onRoundAdvanced = tick;
         try {
             if (kind === 'snapshot') {
-                session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 9, round: 5 }, 'aaa-host');
+                session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 0, round: 5 }, 'aaa-host');
             } else {
-                session.onFloorEvent!({ seq: kind === 'sequence' ? 2 : 1, floor: 1,
+                session.onFloorEvent!({ seq: 1, floor: 1,
                     body: { kind: 'roundAdvanced', round: 2 } }, 'aaa-host');
             }
             expect(halted).toHaveBeenCalledOnce();
@@ -393,6 +403,186 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             expect(sync.desync()).not.toBeNull();
             expect(sync.myTurn()).toBe(false);
             session.onFloorEvent!({ seq: 1, floor: 1, body: { kind: 'roundAdvanced', round: 1 } }, 'aaa-host');
+            expect(tick).not.toHaveBeenCalled();
+        } finally {
+            error.mockRestore();
+        }
+    });
+
+    function answerHistory(events: FloorEvent[], throughSeq = events[events.length - 1]?.seq ?? 0): FloorHistoryPage {
+        const { request } = session.historyRequests[session.historyRequests.length - 1]!;
+        const page = { ...request, throughSeq, events };
+        session.onFloorHistoryPage!(page, 'aaa-host');
+        return page;
+    }
+
+    it('recovers historical combat and engagement in order, closing input until the final effect finishes', async () => {
+        followFloor('aaa-host');
+        let hp = 20;
+        const played: string[] = [];
+        const releases: (() => void)[] = [];
+        const recoveryChanged = vi.fn();
+        sync.onRecoveryChanged = recoveryChanged;
+        sync.onDesync = vi.fn();
+        sync.onPeerAttackApplied = (_target, _by, hit) => {
+            hp -= hit.damage;
+            played.push(`hit:${hp}`);
+            return new Promise<void>(resolve => releases.push(resolve));
+        };
+        sync.onRoundAdvanced = (round, engaged) => {
+            played.push(`round:${round},engaged:${engaged},hp:${hp}`);
+            return new Promise<void>(resolve => releases.push(resolve));
+        };
+        const history: FloorEvent[] = [
+            { seq: 1, floor: 1, body: { kind: 'peerWaited', peerId: SELF } },
+            { seq: 2, floor: 1, body: { kind: 'peerAttackApplied', targetPeerId: SELF, byPeerId: PEER, damage: 4 } },
+            { seq: 3, floor: 1, body: { kind: 'roundAdvanced', round: 1 } },
+            { seq: 4, floor: 1, body: { kind: 'peerAttackApplied', targetPeerId: SELF, byPeerId: PEER, damage: 2 } },
+        ];
+        session.onFloorEvent!(history[0], 'aaa-host');
+        session.onFloorEvent!(history[2], 'aaa-host');
+        expect(sync.recovering()).toBe(true);
+        expect(sync.myTurn()).toBe(false);
+        expect(session.historyRequests).toEqual([{ request: { floor: 1, requestId: 1, afterSeq: 1 }, to: 'aaa-host' }]);
+        const page = answerHistory(history.slice(1, 3));
+        expect(played).toEqual(['hit:16']);
+        // A live event arrives during replay. It must follow the replayed tick.
+        session.onFloorEvent!(history[3], 'aaa-host');
+        session.onFloorHistoryPage!(page, 'aaa-host'); // duplicate response
+        releases[0]();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(played).toEqual(['hit:16', 'round:1,engaged:true,hp:16']);
+        expect(session.historyRequests).toHaveLength(1);
+        releases[1]();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(session.historyRequests[session.historyRequests.length - 1]?.request.afterSeq).toBe(3);
+        answerHistory([history[3]]);
+        expect(sync.myTurn()).toBe(false);
+        releases[2]();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(played).toEqual(['hit:16', 'round:1,engaged:true,hp:16', 'hit:14']);
+        expect(sync.recovering()).toBe(false);
+        expect(sync.isCatchingUp()).toBe(false);
+        expect(sync.myTurn()).toBe(true);
+        expect(recoveryChanged.mock.calls).toEqual([[true], [false]]);
+        expect(sync.onDesync).not.toHaveBeenCalled();
+        for (const event of history) session.onFloorEvent!(event, 'aaa-host');
+        expect(hp).toBe(14);
+    });
+
+    it.each(['snapshot', 'hash'])('recovers a missing tail reported by a %s without installing future state', kind => {
+        followFloor('aaa-host');
+        const tick = vi.fn();
+        sync.onRoundAdvanced = tick;
+        if (kind === 'snapshot') {
+            session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 1, round: 1 }, 'aaa-host');
+        } else {
+            session.onFloorEvent!({ seq: 1, floor: 1, body: { kind: 'stateHash', hash: 0 } }, 'aaa-host');
+        }
+        expect(sync.round()).toBe(0);
+        expect(sync.selfSharedPos()).toEqual({ x: 5, y: 5 });
+        answerHistory([{ seq: 1, floor: 1, body: { kind: 'roundAdvanced', round: 1 } }]);
+        expect(tick).toHaveBeenCalledExactlyOnceWith(1, false);
+        expect(sync.recovering()).toBe(false);
+    });
+
+    it('serves bounded pages only for the active hosted floor, retaining follower history through migration', () => {
+        followFloor('aaa-host');
+        const event: FloorEvent = { seq: 1, floor: 1, body: { kind: 'peerWaited', peerId: PEER } };
+        session.onFloorEvent!(event, 'aaa-host');
+        const request = { floor: 1, requestId: 1, afterSeq: 0 };
+        session.onFloorHistoryRequest!(request, PEER);
+        expect(session.historyPages).toEqual([]);
+        session.presence = [dungeonPresence(PEER, 1)];
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(true);
+        session.onFloorHistoryRequest!({ ...request, floor: 2 }, PEER);
+        expect(session.historyPages).toEqual([]);
+        session.onFloorHistoryRequest!(request, PEER);
+        expect(session.historyPages[0]).toMatchObject({ to: PEER, page: {
+            ...request, throughSeq: 2, events: [event, { seq: 2, body: { kind: 'hostChanged', hostId: SELF } }],
+        } });
+        sync.startFloor(2);
+        session.onFloorHistoryRequest!({ ...request, floor: 2 }, PEER);
+        expect(session.historyPages[session.historyPages.length - 1]?.page.events).toEqual([]);
+    });
+
+    it('journals whole host batches before an asynchronous world tick finishes', async () => {
+        hostFloor();
+        let finish!: () => void;
+        sync.onRoundAdvanced = () => new Promise<void>(resolve => { finish = resolve; });
+        sync.submitIntent({ kind: 'wait' });
+        sync.hostSetEnemyHp('enemy', 7);
+        session.onFloorHistoryRequest!({ floor: 1, requestId: 1, afterSeq: 0 }, PEER);
+        expect(session.historyPages[0].page.events).toEqual(session.sent);
+        finish();
+        await vi.advanceTimersByTimeAsync(0);
+    });
+
+    it('fetches multiple pages without replaying a prefix or reopening input between pages', () => {
+        followFloor('aaa-host');
+        const journal = new FloorEventJournal();
+        const total = BALANCE.floorEventReplayPageSize + 1;
+        for (let seq = 1; seq <= total; seq++) {
+            journal.record({ seq, floor: 1, body: { kind: 'peerWaited', peerId: PEER } });
+        }
+        session.onFloorEvent!({ seq: total, floor: 1, body: { kind: 'stateHash', hash: 0 } }, 'aaa-host');
+        const first = journal.page(session.historyRequests[0].request, total);
+        session.onFloorHistoryPage!(first, 'aaa-host');
+        expect(sync.myTurn()).toBe(false);
+        expect(session.historyRequests).toHaveLength(2);
+        const second = journal.page(session.historyRequests[1].request, total);
+        session.onFloorHistoryPage!(second, 'aaa-host');
+        expect(sync.myTurn()).toBe(true);
+        expect(sync.desync()).toBeNull();
+    });
+
+    it('ignores forged, unsolicited, and stale pages across restarts of the same floor', () => {
+        followFloor('aaa-host');
+        const event: FloorEvent = { seq: 2, floor: 1, body: { kind: 'roundAdvanced', round: 2 } };
+        session.onFloorEvent!(event, 'aaa-host');
+        const page = { ...session.historyRequests[0].request, throughSeq: 2, events: null };
+        session.onFloorHistoryPage!(page, PEER);
+        session.onFloorHistoryPage!({ ...page, requestId: 999 }, 'aaa-host');
+        session.onFloorHistoryPage!({ ...page, floor: 2 }, 'aaa-host');
+        expect(sync.desync()).toBeNull();
+        followFloor('aaa-host');
+        session.onFloorEvent!(event, 'aaa-host');
+        session.onFloorHistoryPage!(page, 'aaa-host');
+        expect(sync.recovering()).toBe(true);
+        expect(sync.desync()).toBeNull();
+        sync.stopFloor();
+        expect(session.onFloorHistoryPage).toBeUndefined();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it.each(['unavailable', 'timeout', 'round', 'sequence', 'effect'])('stays visibly paused when recovery fails: %s', async kind => {
+        followFloor('aaa-host');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const halted = vi.fn();
+        const tick = vi.fn();
+        sync.onDesync = halted;
+        sync.onRoundAdvanced = tick;
+        try {
+            session.onFloorEvent!({ seq: 2, floor: 1, body: { kind: 'roundAdvanced', round: 1 } }, 'aaa-host');
+            const request = session.historyRequests[0].request;
+            if (kind === 'timeout') {
+                await vi.advanceTimersByTimeAsync(BALANCE.floorEventReplayTimeoutMs);
+            } else if (kind === 'unavailable') {
+                session.onFloorHistoryPage!({ ...request, throughSeq: 2, events: null }, 'aaa-host');
+            } else {
+                if (kind === 'effect') sync.onPeerItemApplied = () => Promise.reject(new Error('scene failed'));
+                answerHistory([
+                    { seq: 1, floor: 1, body: { kind: 'peerItemApplied', targetPeerId: SELF, byPeerId: PEER, itemKey: 'oran_berry' } },
+                    { seq: kind === 'sequence' ? 3 : 2, floor: 1,
+                        body: { kind: 'roundAdvanced', round: kind === 'round' ? 2 : 1 } },
+                ], 2);
+                await vi.advanceTimersByTimeAsync(0);
+            }
+            expect(halted).toHaveBeenCalledOnce();
+            expect(sync.desync()).not.toBeNull();
+            expect(sync.myTurn()).toBe(false);
+            expect(sync.recovering()).toBe(false);
             expect(tick).not.toHaveBeenCalled();
         } finally {
             error.mockRestore();

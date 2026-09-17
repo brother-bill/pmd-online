@@ -313,6 +313,20 @@ export interface FloorEvent {
     body: FloorEventBody;
 }
 
+/** Targeted history request; requestId survives floor changes on the requester. */
+export interface FloorHistoryRequest {
+    floor: number;
+    requestId: number;
+    afterSeq: number;
+}
+
+export interface FloorHistoryPage extends FloorHistoryRequest {
+    /** Latest journalled sequence when the host answered. */
+    throughSeq: number;
+    /** Null means the host cannot supply a contiguous suffix from afterSeq. */
+    events: FloorEvent[] | null;
+}
+
 /**
  * One host-resolved hit of an enemy attack. Exactly one of targetPeerId /
  * targetEnemyId is set. Numbers are final (post-tuning); status/boosts are
