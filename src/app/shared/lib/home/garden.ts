@@ -19,6 +19,7 @@ import type {
     FlowerStage,
 } from '../../config/flower-genetics';
 import { getFurnitureDef } from '../../config/furniture-registry';
+import { chance, pick } from '../dungeon/rng';
 import { chebyshev } from '../dungeon/grid-util';
 import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap } from './placement';
 import type { Cell, PlacedItem, RoomLayout } from './placement';
@@ -44,12 +45,9 @@ import type { Cell, PlacedItem, RoomLayout } from './placement';
  * on the same plot always produces the same seedlings — and the stream is
  * private, so nothing about a garden can shift a dungeon's sequence.
  *
- * **2. The day key is the player's LOCAL one (doc 24 / `day-key.ts`).** Pacing
- * is per-player. But the garden's pointer is not simply "today": sleeping in a
- * bed is the one in-home day advance (doc 31 §2.3, D2), so the pointer can be
- * AHEAD of the calendar. `gardenDayKey` is the one answer to "what day is it
- * in the garden", and watering stamps that, not `localDayKey`. Get this wrong
- * and a nap waters yesterday.
+ * **2. DailyCycleService owns the UTC day.** A saved pointer may be ahead
+ * after an old-version nap or a clock correction; it is never rolled back.
+ * Watering first resolves missed days so it cannot overwrite yesterday.
  *
  * **3. A wilt is recoverable; only the day after it is not.** Doc 31 §2.1:
  * three dry days wilts, "one more day dies to a `Weeds` prop". So watering a
@@ -230,9 +228,8 @@ function desaturated(tint: number, amount: number): number {
 /**
  * How this placement draws today, or null when it is not a flower.
  *
- * `gardenDay` is the garden's own day pointer, not the calendar's — a glint
- * that stayed lit after a nap would be telling the player a flower is watered
- * for a day that has already been rolled through.
+ * The glint follows the last resolved daily boundary, so it turns off when
+ * yesterday's watering has been consumed by the overnight roll.
  */
 export function flowerLook(item: PlacedItem, gardenDay?: string): FlowerLook | null {
     const flower = asFlower(item);
@@ -258,13 +255,8 @@ export function flowerLook(item: PlacedItem, gardenDay?: string): FlowerLook | n
 /**
  * Calendar-day arithmetic on a `YYYY-MM-DD` key.
  *
- * Parsed as UTC MIDNIGHT even though these are LOCAL day keys, which looks
- * wrong for exactly one second: the key has already had the local offset
- * applied when it was minted (`localDayKey`), so it is a plain calendar date
- * by the time it reaches this file. Re-applying a local offset here would
- * apply it twice, and parsing `'2026-09-15'` through `new Date(string)`
- * without the `T00:00:00Z` is engine-dependent. UTC is how you do date
- * arithmetic on a date that is no longer a time.
+ * Parse at UTC midnight, matching DailyCycleService and avoiding daylight
+ * saving offsets when replaying the history of a closed client.
  */
 function dayKeyToUtc(key: string): number | null {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
@@ -314,9 +306,17 @@ export function laterDayKey(a: string, b: string): string {
  * turn a collection into a grind.
  */
 export interface PmdGardenRecord {
+    /** Write-ahead result: replay verbatim if the client closed mid-save. */
+    pendingRoll?: {
+        rooms: RoomLayout[];
+        dayKey: string;
+        events: GardenEvent[];
+        rainDays: string[];
+        seed: number;
+    };
     /**
      * The garden's day pointer: the day the last roll brought it to. Ahead of
-     * the calendar after a nap (see `gardenDayKey`), never behind it.
+     * the calendar only in legacy saves or after a clock correction.
      */
     rolledDay?: string;
     /**
@@ -340,17 +340,9 @@ export function bloomKey(species: FlowerSpecies, colour: FlowerColour): string {
     return `${species}:${colour}`;
 }
 
-/**
- * What the garden's day is RIGHT NOW.
- *
- * Normally the local calendar day. After a nap the pointer is a day ahead, and
- * it stays ahead until the calendar catches up — which is the only honest way
- * to have both "pacing is the local day" (doc 24) and "a bed passes the day"
- * (doc 31 §2.3) be true at once. Watering stamps THIS, so a flower watered
- * after sleeping is watered on the day it now is.
- */
-export function gardenDayKey(rec: PmdGardenRecord, localDay: string): string {
-    return rec.rolledDay ? laterDayKey(localDay, rec.rolledDay) : localDay;
+/** Preserve a future legacy pointer or clock correction without rolling back. */
+export function gardenDayKey(rec: PmdGardenRecord, dailyDay: string): string {
+    return rec.rolledDay ? laterDayKey(dailyDay, rec.rolledDay) : dailyDay;
 }
 
 // ─── genetics ───
@@ -377,9 +369,7 @@ export function formatGenes(loci: readonly number[]): string {
  * to be able to.
  */
 function inheritAllele(dose: number, rng: () => number): number {
-    if (dose <= 0) return 0;
-    if (dose >= 2) return 1;
-    return rng() < 0.5 ? 1 : 0;
+    return chance(dose / 2, rng) ? 1 : 0;
 }
 
 /**
@@ -415,7 +405,7 @@ export function crossGenes(a: string, b: string, rng: () => number): string {
  * player is never left wondering why the garden drank by itself.
  */
 export function rainedOn(plotSeed: number, dayKey: string): boolean {
-    return mulberry32(hashString(`rain:${plotSeed}:${dayKey}`))() < BALANCE.plotRainChance;
+    return chance(BALANCE.plotRainChance, mulberry32(hashString(`rain:${plotSeed}:${dayKey}`)));
 }
 
 // ─── stages ───
@@ -448,6 +438,8 @@ export function dryDays(state: FlowerState, today: string): number {
 
 /** One thing that happened at the roll, for the line the scene says. */
 export interface GardenEvent {
+    /** Boundary on which it happened, also preserved during offline catch-up. */
+    dayKey?: string;
     kind: 'grew' | 'bloomed' | 'wilted' | 'died' | 'seeded';
     instanceId: string;
     species: FlowerSpecies;
@@ -469,28 +461,16 @@ export interface GardenRollResult {
 
 export interface GardenRollOptions {
     room: RoomLayout;
+    blockedGround?: ReadonlySet<string>;
     /** Home tier — the slot cap a new seedling must fit inside. */
     tier: number;
     /** The plot's stored breeding seed. */
     plotSeed: number;
     /** Where the pointer is now (`rec.rolledDay`, or today on a first run). */
     from: string;
-    /** Where it should end up: today, or tomorrow after a nap. */
+    /** Where it should end up: the daily service's resolved day. */
     to: string;
 }
-
-/**
- * The maximum number of day boundaries one call will simulate.
- *
- * A player who comes back after three months must not pay for ninety
- * pollination passes on a scene transition, and ninety of them would not
- * produce ninety generations anyway: nobody watered on any of those days, so
- * every boundary after the first does exactly the same nothing. The cap is
- * what makes "come back in March" cost the same as "come back on Tuesday" —
- * the DRYNESS is still measured against the real `to` key, so the garden is
- * every bit as dead as it should be.
- */
-const MAX_ROLL_DAYS = 8;
 
 /**
  * Roll the garden forward from `from` to `to`, one day boundary at a time.
@@ -525,19 +505,20 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
     if (total <= 0) {
         return { room: options.room, dayKey: laterDayKey(day, target), events, rainDays };
     }
-    // Skip straight to the last few boundaries when a player has been away:
-    // the ones before them are unwatered days that change nothing but the
-    // dryness, and dryness is measured from the key, not from the loop.
-    const boundaries = Math.min(total, MAX_ROLL_DAYS);
-    let cursor = boundaries === total ? day : dayKeyAdd(target, -boundaries);
+    // Replay every missed day, including its seeded rain. Truncating this
+    // history makes an offline garden differ from one visited every morning.
+    const boundaries = total;
+    let cursor = day;
 
     for (let step = 0; step < boundaries; step++) {
+        const eventStart = events.length;
         const ending = cursor;
         const next = step === boundaries - 1 ? target : dayKeyAdd(cursor, 1);
         const rain = rainedOn(plotSeed, ending);
         if (rain) rainDays.push(ending);
 
-        const drank = (state: FlowerState): boolean => rain || state.wateredDay === ending;
+        const drank = (state: FlowerState): boolean =>
+            (!state.birthDay || state.birthDay <= ending) && (rain || state.wateredDay === ending);
 
         // (3) before (2): the parents are the blooms that were already open.
         const bred = pollinate({
@@ -547,12 +528,13 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
             plotSeed,
             dayKey: next,
             drank,
+            blockedGround: options.blockedGround,
         });
 
         const grown: PlacedItem[] = [];
         for (const item of placed) {
             const flower = asFlower(item);
-            if (!flower) {
+            if (!flower || (flower.state.birthDay && flower.state.birthDay > ending)) {
                 grown.push(item);
                 continue;
             }
@@ -624,11 +606,14 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
             });
         }
 
+        for (let index = eventStart; index < events.length; index++) events[index].dayKey = next;
         placed = grown;
         cursor = next;
     }
 
-    const changed = events.length > 0;
+    // Rain on a bloom changes only its water stamp, with no growth event.
+    const changed = placed.length !== options.room.placed.length ||
+        placed.some((item, index) => item !== options.room.placed[index]);
     return {
         room: changed ? { ...options.room, placed } : options.room,
         dayKey: target,
@@ -647,30 +632,15 @@ interface PollinateOptions {
     /** The day the children are BORN on (the morning after the pairing). */
     dayKey: string;
     drank: (state: FlowerState) => boolean;
+    blockedGround?: ReadonlySet<string>;
 }
 
 /**
- * Cross-pollination at the day roll (doc 31 §2.1), whole:
- *
- *   "every bloom that was watered picks one watered bloom in its
- *    8-neighbourhood; if an empty, unblocked floor cell is adjacent to the
- *    pair, with `BALANCE.flowerBreedChance` a new `seed` of the child
- *    genotype appears there. Same species only."
- *
- * Every choice in here is made from the seeded stream in a fixed order, and
- * the order is the one thing that makes the whole feature reproducible:
- *
- *  - parents are walked in `placed` order (stable in the save) and a PAIR is
- *    considered once, keyed by its two instance ids sorted — otherwise A×B
- *    and B×A would be two rolls at the same flowerbed;
- *  - the partner, the target cell and the breed roll each draw exactly once,
- *    always in that sequence, so adding a fourth decision later cannot
- *    silently reshuffle the first three for an existing save.
- *
- * The slot cap is checked per child, not up front: a yard one piece from full
- * still breeds that one piece, and the rest of the pairs quietly do not. A
- * garden must never be the thing that pushes a home past the cap the editor
- * refuses at.
+ * Each watered bloom gets one attempt per day. Adjacent, watered blooms of
+ * the same species cross; without an available partner the bloom clones.
+ * Parents participate once, including failed attempts. Children start as
+ * seeds and cannot participate on their birthday. Every choice uses a private
+ * plot/day/parent stream and one draw per helper, independent of combat RNG.
  */
 function pollinate(options: PollinateOptions): { item: PlacedItem; species: FlowerSpecies; colour: FlowerColour }[] {
     const { placed, room, plotSeed, dayKey, drank } = options;
@@ -679,24 +649,25 @@ function pollinate(options: PollinateOptions): { item: PlacedItem; species: Flow
         .map(item => asFlower(item))
         .filter((flower): flower is Flower => !!flower)
         .filter(flower => flower.state.stage === 'bloom' && drank(flower.state));
-    if (parents.length < 2) return [];
+    if (parents.length === 0) return [];
 
     const cap = slotCap(options.tier, room.id === EXTERIOR_ID);
     let used = placed.length;
-    const taken = new Set<string>();
+    const taken = new Set<string>(options.blockedGround);
     const out: { item: PlacedItem; species: FlowerSpecies; colour: FlowerColour }[] = [];
-    const seenPairs = new Set<string>();
+    const usedParents = new Set<string>();
     let counter = 0;
 
     for (const parent of parents) {
-        if (used >= cap) break;
+        if (used >= cap || out.length >= BALANCE.flowerSpreadLimit) break;
+        if (usedParents.has(parent.item.instanceId)) continue;
         const partners = parents.filter(
             other =>
                 other.item.instanceId !== parent.item.instanceId &&
-                other.species === parent.species &&
+                !usedParents.has(other.item.instanceId) &&
+                BALANCE.flowerCrossPollination[parent.species].pollenSpecies.includes(other.species) &&
                 flowersTouch(parent.item, other.item),
         );
-        if (partners.length === 0) continue;
 
         // One stream per PAIRING, seeded by the plot, the day and the parent.
         // Not one stream for the whole roll: a per-parent seed means adding a
@@ -706,19 +677,19 @@ function pollinate(options: PollinateOptions): { item: PlacedItem; species: Flow
         const rng = mulberry32(
             hashString(`garden:${plotSeed}:${dayKey}:${parent.item.instanceId}`),
         );
-        const partner = partners[Math.floor(rng() * partners.length)];
+        const partner = pick(partners.length ? partners : [parent], rng);
 
-        const pairKey = [parent.item.instanceId, partner.item.instanceId].sort().join('|');
-        if (seenPairs.has(pairKey)) continue;
-        seenPairs.add(pairKey);
+        usedParents.add(parent.item.instanceId);
+        usedParents.add(partner.item.instanceId);
 
         const cells = breedingCells(room, placed, parent.item, partner.item, taken);
         if (cells.length === 0) continue;
-        const cell = cells[Math.floor(rng() * cells.length)];
+        const cell = pick(cells, rng);
 
-        if (rng() >= BALANCE.flowerBreedChance) continue;
+        const cloning = partner === parent;
+        if (!chance(cloning ? BALANCE.flowerCloneChance : BALANCE.flowerBreedChance, rng)) continue;
 
-        const genes = crossGenes(parent.state.genes, partner.state.genes, rng);
+        const genes = cloning ? parent.state.genes : crossGenes(parent.state.genes, partner.state.genes, rng);
         const species = parent.species;
         const furnitureId = FLOWER_SPECIES_ROW[species];
         const item: PlacedItem = {
@@ -846,7 +817,7 @@ export interface LedgerUpdate {
  */
 export function recordBlooms(
     rec: PmdGardenRecord,
-    blooms: readonly { species: FlowerSpecies; colour: FlowerColour }[],
+    blooms: readonly { species: FlowerSpecies; colour: FlowerColour; dayKey?: string }[],
     dayKey: string,
 ): LedgerUpdate {
     const firstBloom = { ...rec.firstBloom };
@@ -856,8 +827,8 @@ export function recordBlooms(
     for (const bloom of blooms) {
         const key = bloomKey(bloom.species, bloom.colour);
         if (firstBloom[key]) continue;
-        firstBloom[key] = dayKey;
-        firstBlooms.push(bloom);
+        firstBloom[key] = bloom.dayKey ?? dayKey;
+        firstBlooms.push({ species: bloom.species, colour: bloom.colour });
         if (isHybridColour(bloom.species, bloom.colour)) {
             tickets += BALANCE.flowerHybridTickets;
         }

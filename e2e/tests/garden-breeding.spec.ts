@@ -174,16 +174,14 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         expect(twice.ok).toBe(false);
         expect(twice.reason).toBe('already-watered');
 
-        // (3) The BED advances the day (doc 31 §2.3: "the only way to advance
-        //     a day without leaving"). Once, because `recordHomeSleep` is
-        //     idempotent within a local day and a second nap is not a second
-        //     night — which is the rule, and also why the loop below turns a
-        //     different handle.
+        // Rest must not bypass the daily cycle's watering limit.
         const slept = await page.evaluate(() =>
             (window as any).__pmdTestApi.sleepNight(),
         );
-        expect(slept.lastRoll?.rolled, 'sleeping did not roll the garden').toBe(true);
-        expect(slept.dayKey).not.toBe(initial.dayKey);
+        expect(slept.lastRoll?.rolled).toBe(false);
+        expect(slept.dayKey).toBe(initial.dayKey);
+        // Move the test clock explicitly before testing another day's water.
+        await page.evaluate(() => (window as any).__pmdTestApi.advanceGardenDay());
 
         // (4) Breeding is a seeded chance per morning, so turn the day over
         //     until a seed appears — watering the pair first each time,
