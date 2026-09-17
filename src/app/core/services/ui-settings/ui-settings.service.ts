@@ -4,7 +4,7 @@ import {
     UI_SCALE_PREF_STEPS,
     clampUiScalePref,
 } from '../../../shared/config/ui-scale.config';
-import { systemPrefersReducedMotion } from '../../../shared/lib/dungeon/screen-shake';
+import { systemPrefersReducedMotion } from '../../../shared/lib/dungeon/reduced-motion';
 
 const STORAGE_KEY = 'pmd:ui-settings';
 const SETTINGS_VERSION = 1;
@@ -24,7 +24,7 @@ interface StoredSettings {
  * corrupt or blocked.
  *
  * It owns two settings. `reduceMotion` is the plain one: a boolean the
- * dungeon reads before shaking the camera, defaulted from the OS.
+ * dungeon reads before flashing the camera, defaulted from the OS.
  *
  * The other is `scale` — the player's magnification
  * preference (WCAG 2.2 SC 1.4.4). It is NOT a second scaling model:
@@ -45,12 +45,12 @@ export class UiSettingsService {
     readonly scale = this._scale.asReadonly();
 
     /**
-     * Suppress screen shake and full-screen flashes (WCAG 2.2 SC 2.3.3).
+     * Suppress full-screen impact flashes (WCAG 2.2 SC 2.3.3).
      *
      * Defaults to the OS preference and only stops following it once the
      * player answers the in-game toggle — the browser-level answer is a
      * real answer, so honouring it needs no interaction, and a player who
-     * wants shake back in an OS-reduced environment (or gone without
+     * wants flashes back in an OS-reduced environment (or gone without
      * changing their OS) can still say so here.
      */
     readonly reduceMotion = this._reduceMotion.asReadonly();

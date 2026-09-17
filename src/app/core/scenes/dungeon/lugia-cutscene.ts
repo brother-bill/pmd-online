@@ -62,7 +62,7 @@ export async function playLugiaIntro(ctx: LugiaCutsceneContext): Promise<void> {
         lone.driver?.setIdle('down');
     }
     void sfx.play('EVT_Roar');
-    await director.shake(200, 0.012);
+    await director.wait(200);
     await ctx.say([
         lugia('story.act1.lugia.challenge.1', 'Angry'),
         lugia('story.act1.lugia.challenge.2', 'Angry'),
