@@ -19,6 +19,9 @@ import { pmdGenerations as gens } from './pmd-generations';
  *
  * This preserves all the complex ability/item/move interactions from @smogon/calc
  * while giving PMD-flavored damage numbers.
+ * Declared immunity factors are a limitation: a mainline zero stays zero
+ * through the ratio adjustment, then the final rolls are clamped to 1.
+ * Neither a declared 0 nor 0.5 guarantees zero or half damage (see the wiki).
  */
 export function calculatePMDDamage(
     attackerName: string,
@@ -122,7 +125,9 @@ export function calculatePMDDamage(
         pmdTypeEff *= toPMDEffectiveness(eff, attackType, defType, hasErratic);
     }
 
-    // Adjust damage by replacing mainline type eff with PMD type eff
+    // Replace mainline type effectiveness when the base factor is nonzero.
+    // If a mainline immunity zeroed midDamage, multiplying by pmdTypeEff
+    // cannot recover a half-damage roll; the final minimum below makes it 1.
     const typeAdjustment = mainlineTypeEff > 0 ? pmdTypeEff / mainlineTypeEff : pmdTypeEff;
     const adjustedDamage = midDamage * typeAdjustment;
 
