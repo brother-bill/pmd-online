@@ -1040,6 +1040,10 @@ export const BALANCE = {
      * First-pass numbers scaled against early-game money flow — the cabin
      * lands mid Act 1, the yard is a long-game sink.
      */
+    /** Native 16px interior cells, using the shared fixed-zoom camera. */
+    homeRoomZoom: 8,
+    homeRoomFadeMs: 300,
+    homeTentSize: { w: 8, h: 6 },
     homeLoanTier1: 3500,
     homeLoanTier2: 9000,
     homeLoanTier3: 20000,
