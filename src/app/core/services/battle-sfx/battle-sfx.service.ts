@@ -36,6 +36,11 @@ export class BattleSfxService {
         void this.playKey('DUN_Miss');
     }
 
+    /** Sharp impact accent; DUN_Slash is an existing CDN battle one-shot. */
+    playCritical(): void {
+        void this.playKey('DUN_Slash', 'DUN_Hit_Neutral');
+    }
+
     /** effectiveness > 1 super, < 1 not-very, 0 immune, 1/undefined neutral. */
     playHit(effectiveness?: number): void {
         let key = 'DUN_Hit_Neutral';

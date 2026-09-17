@@ -368,9 +368,7 @@ export class CombatResolver {
         // rule) — same body-cleanup path as a recoil self-KO (dead-sweep /
         // handlePlayerDown pick it up from 0 HP)
         if (dexEarly?.selfdestruct === 'always' && attacker.stats.hp > 0) {
-            // The move IS the spectacle (doc 30 §1.7) — shake before the
-            // faint bookkeeping, so the blast and the camera land together.
-            EventBus.emit(AppEvents.SCREEN_SHAKE, { preset: 'explosion' });
+            EventBus.emit(AppEvents.SCREEN_FLASH, { preset: 'explosion' });
             attacker.stats.hp = 0;
             context.addMessage(`${attacker.speciesName} blew itself up!`);
             context.addMessage(`${attacker.speciesName} fainted!`);
