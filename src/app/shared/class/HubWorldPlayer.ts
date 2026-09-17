@@ -310,6 +310,7 @@ export class HubWorldPlayer {
     public async switchPokemon(pokemonId: string, animations = this.animations) {
         // Clean up current sprites
         this.sprite.off('animationcomplete', this.onAnimationComplete, this);
+        const accessories = this.animationDriver.getAccessories();
         const oldX = this.sprite.x;
         const oldY = this.sprite.y;
 
@@ -337,6 +338,8 @@ export class HubWorldPlayer {
 
         await this.pokemonManager.initialize();
         this.animationDriver = new PMDAnimationDriver(this.scene, this.pokemonManager);
+
+        this.animationDriver.setAccessories(accessories);
 
         // Create new sprites at same position
         const sprites = this.animationDriver.initSprites(oldX, oldY);
