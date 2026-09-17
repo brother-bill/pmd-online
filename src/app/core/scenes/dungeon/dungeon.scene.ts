@@ -2756,6 +2756,7 @@ export class DungeonScene extends BaseScene {
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
     private async performFloorAdvance(): Promise<void> {
+        void this.battleSfx.play('DUN_Stairs_Down');
         // The hidden staircase does not advance the expedition — it steps
         // sideways into the secret room and comes back out onto the floor
         // the run was always going to reach next (doc 30 §1.3). So the boss
