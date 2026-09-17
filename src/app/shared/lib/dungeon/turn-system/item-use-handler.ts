@@ -1,11 +1,11 @@
-import { getItemDef } from '../../../config/item-registry';
+import { getItemDef, isThrowOnlyItem } from '../../../config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
 import type { ItemDef, ItemEffect } from '../../../config/item-registry';
 import { EventBus, AppEvents } from '../../../events';
 import { pmdGenerations } from '../../pokemon-data';
 import { applyLevelUps, xpForLevel } from '../progression';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
 import { statusBeamKey } from './status-engine';
@@ -18,7 +18,8 @@ import {
 } from './iq-skills';
 import { chance } from '../rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
-import { chebyshev, DIRECTION_OFFSETS } from '../grid-util';
+import { DIRECTION_OFFSETS } from '../grid-util';
+import { itemThrowPath, thrownItemRest } from './item-throw-path';
 import { BALANCE } from '../../../config/balance.config';
 
 
@@ -70,6 +71,8 @@ export class ItemUseHandler {
             return false;
         }
 
+        if (isThrowOnlyItem(def)) return false;
+
         const used = await this.execute(def.effect, def, entity, entity, context);
         if (used) {
             this.store.removeFromInventory(itemKey);
@@ -82,8 +85,8 @@ export class ItemUseHandler {
     }
 
     /**
-     * Throw at the first entity within 10 tiles of the facing line
-     * (piercing throwables hit everything on the line). Doc 06 §3.2.
+     * Ammunition aims at the nearest foe ahead; other items follow facing.
+     * Piercing throws continue down the aimed line. Doc 06 §3.2.
      */
     async throwItem(
         itemKey: string,
@@ -94,54 +97,40 @@ export class ItemUseHandler {
         const def = getItemDef(itemKey);
         if (!def) return false;
 
-        const offset = DIRECTION_OFFSETS[entity.direction];
-        if (!offset) return false;
-
         const itemName = def.name;
         // Pierce Hurler IQ forces a pierce even on non-piercing throwables.
         const pierce = (def.throwable?.pierce ?? false) || iqPierceHurler(entity);
         // Gap Prober IQ lets a thrown item fly over allies to reach a foe.
         const gapProber = iqGapProber(entity);
-        const arc = def.throwable?.arc ?? false;
-        // Flight distance is per-item (doc 06 §3.6): spikes carry far,
-        // lobbed rocks drop short
-        const range = def.throwable?.range ?? BALANCE.throwRange;
-        const targets: DungeonEntity[] = [];
-        let landing = { ...entity.position };
-        for (let i = 1; i <= range; i++) {
-            const pos = {
-                x: entity.position.x + offset.x * i,
-                y: entity.position.y + offset.y * i,
-            };
-            if (!context.isWalkable(pos)) {
-                // Straight throws smack into the first wall; lobbed items
-                // (arc) sail over it — they just can't land there
-                if (!arc) break;
-                continue;
-            }
-            landing = pos;
-            const target = context.getEntityAt(pos);
-            if (target && target.id !== entity.id) {
-                // Gap Prober: sail over the thrower's own side toward the foe.
-                if (gapProber && (target.isAlly || target.isPlayer)) continue;
-                targets.push(target);
-                if (!pierce) break;
-            }
-        }
+        const { path, targets, landing } = itemThrowPath(
+            def, entity.position, entity.direction, entity.id, context, pierce, gapProber,
+        );
+        const rest = targets.length === 0 && this.dungeonState
+            ? thrownItemRest(path, pos => {
+                const item = this.dungeonState!.getTileStateAt(pos.x, pos.y)?.hasItem;
+                return !!item && !item.pickedUp;
+            })
+            : undefined;
 
         context.addMessage(`${entity.speciesName} threw the ${itemName}!`);
         // Scene plays the arc/pierce tween along the flight path (doc 06 §3.6)
+        const animations: Promise<void>[] = [];
         EventBus.emit(AppEvents.ITEM_THROWN, {
             itemKey,
             from: { ...entity.position },
-            to: targets.length > 0 && !pierce ? { ...targets[0].position } : landing,
+            to: rest ?? landing,
             pierce,
+            animate: animation => { animations.push(animation); },
         });
+        await Promise.all(animations);
         if (targets.length === 0) {
             // Nothing in the flight path: the item lands on the last open
             // tile — for a straight throw that's the tile hugging the wall
             // it smacked into (doc 06 §3.6), not thin air.
-            const rest = this.dropThrownItem(itemKey, entity.position, offset, landing, context);
+            if (rest) {
+                this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
+                EventBus.emit(AppEvents.ITEM_DROPPED, { ...rest, itemKey });
+            }
             context.addMessage(
                 rest
                     ? `The ${itemName} fell to the ground.`
@@ -196,34 +185,6 @@ export class ItemUseHandler {
 
         this.store.removeFromInventory(itemKey);
         return true;
-    }
-
-    /**
-     * Land a missed throw on the floor: the landing tile, or — when that
-     * tile already holds an item — the first free tile walking back along
-     * the flight path. Returns false only when every path tile is taken
-     * (the item is lost, matching classic stacking rules).
-     */
-    private dropThrownItem(
-        itemKey: string,
-        from: GridPosition,
-        offset: GridPosition,
-        landing: GridPosition,
-        context: TurnEngineContext,
-    ): boolean {
-        if (!this.dungeonState) return false;
-        const steps = chebyshev(landing, from);
-        for (let i = steps; i >= 0; i--) {
-            const pos = { x: from.x + offset.x * i, y: from.y + offset.y * i };
-            // Arc items overflew walls — the backtrack must skip them
-            if (i > 0 && !context.isWalkable(pos)) continue;
-            const existing = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
-            if (existing && !existing.pickedUp) continue;
-            this.dungeonState.setItemAt(pos.x, pos.y, itemKey, 1);
-            EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey });
-            return true;
-        }
-        return false;
     }
 
     // ─── effect executors (doc 06 §4) ───

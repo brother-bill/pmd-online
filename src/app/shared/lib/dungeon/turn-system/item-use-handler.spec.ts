@@ -10,8 +10,9 @@ vi.mock('phaser', async () =>
 
 import { ItemUseHandler, isSupportiveEffect } from './item-use-handler';
 import { StatusEngine, hasStatus } from './status-engine';
-import { ITEM_REGISTRY } from '../../../config/item-registry';
+import { ITEM_REGISTRY, isThrowOnlyItem } from '../../../config/item-registry';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { EventBus, AppEvents } from '../../../events';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 
 /**
@@ -288,6 +289,38 @@ describe('ItemUseHandler — missed throws land as floor items (doc 06 §3.6)', 
         (context as { isWalkable: (p: { x: number; y: number }) => boolean }).isWalkable = p =>
             opts.wallAtX === undefined || p.x < opts.wallAtX;
         return { handler, context, messages };
+    }
+
+    for (const def of Object.values(ITEM_REGISTRY).filter(isThrowOnlyItem)) {
+        it(`${def.name} cannot be used, but a missed throw animates before dropping one item`, async () => {
+            const state = makeDungeonState();
+            const store = makeStore([def.id]);
+            const handler = new ItemUseHandler(store, undefined, undefined, state);
+            const context = makeContext([]);
+            const entity = makeEntity();
+            entity.direction = 'right';
+            expect(await handler.useItem(def.id, entity, context)).toBe(false);
+            expect(store.inventory()[0].count).toBe(1);
+            let land!: () => void;
+            const flight = new Promise<void>(resolve => { land = resolve; });
+            const animate = vi.fn((data: {
+                to: { x: number; y: number }; animate?: (animation: Promise<void>) => void;
+            }) => { data.animate?.(flight); });
+            EventBus.on(AppEvents.ITEM_THROWN, animate);
+            try {
+                const thrown = handler.throwItem(def.id, entity, context);
+                expect(animate).toHaveBeenCalledOnce();
+                expect(state.placed).toEqual([]);
+                land();
+                expect(await thrown).toBe(true);
+                expect(state.placed).toEqual([{ x: 5 + def.throwable!.range!, y: 5, itemKey: def.id }]);
+                expect(store.inventory()[0].count).toBe(0);
+                expect(animate.mock.calls[0][0].to).toEqual({ x: state.placed[0].x, y: 5 });
+            } finally {
+                land();
+                EventBus.off(AppEvents.ITEM_THROWN, animate);
+            }
+        });
     }
 
     it('a straight throw into a wall drops on the tile hugging the wall', async () => {

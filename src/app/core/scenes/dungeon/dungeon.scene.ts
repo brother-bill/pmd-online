@@ -121,6 +121,9 @@ import {
 } from '../../../shared/lib/dungeon/screen-shake';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
+import { animateItemThrow } from '../../../shared/lib/dungeon/item-throw-animation';
+import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
+import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
 import { playBossIntro, playBossOutro, BIDOOF_SAVINGS_CHOICE_ID } from './boss-cutscene';
 import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
 import { playLugiaIntro, playLugiaOutro } from './lugia-cutscene';
@@ -2741,53 +2744,14 @@ export class DungeonScene extends BaseScene {
     }
 
     private playThrowTween(
-        data: {
-            itemKey: string;
-            from: { x: number; y: number };
-            to: { x: number; y: number };
-            pierce: boolean;
-        },
+        data: ItemThrowVisual,
         opts: { whirl?: boolean } = {},
-    ): void {
-        // PMD throw flourish: the thrower whirls through the four facings
-        // and lands back on the original one as the item leaves the hand
-        // (local throws only — replicated peer throws skip it)
-        if (opts.whirl !== false && this.player && this.playerAdapter) {
-            const facing = this.playerAdapter.direction ?? 'down';
-            const whirl: Direction8[] = ['left', 'up', 'right', 'down'];
-            whirl.forEach((dir, i) =>
-                this.time.delayedCall(i * 45, () => this.player?.face(dir)),
-            );
-            this.time.delayedCall(whirl.length * 45, () => this.player?.face(facing));
-        }
-
-        const texture = ITEM_CONFIGS[data.itemKey]?.texture;
-        if (!texture || !this.textures.exists(texture)) return;
-        const fromX = tileToWorld(data.from.x);
-        const fromY = tileToWorld(data.from.y);
-        const toX = tileToWorld(data.to.x);
-        const toY = tileToWorld(data.to.y);
-
-        const sprite = this.add
-            .image(fromX, fromY, texture)
-            .setDepth(10_000)
-            .setScale(0.8);
-        const distance = Math.hypot(toX - fromX, toY - fromY);
-        const duration = Math.max(120, Math.min(450, distance * 1.2));
-        const arcHeight = data.pierce ? 0 : Math.min(28, distance * 0.3);
-
-        this.tweens.add({
-            targets: sprite,
-            x: toX,
-            duration,
-            ease: data.pierce ? 'Linear' : 'Sine.easeOut',
-            onUpdate: tween => {
-                const t = tween.progress;
-                // Parabolic arc: peak at mid-flight, zero at both ends
-                sprite.y = fromY + (toY - fromY) * t - arcHeight * 4 * t * (1 - t);
-            },
-            onComplete: () => sprite.destroy(),
-        });
+    ): Promise<void> {
+        const player = this.player;
+        const thrower = opts.whirl !== false && player && this.playerAdapter
+            ? { direction: this.playerAdapter.direction, face: (dir: Direction8) => player.face(dir) }
+            : undefined;
+        return animateItemThrow(this, data, thrower);
     }
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
@@ -3082,7 +3046,10 @@ export class DungeonScene extends BaseScene {
         });
 
         // Arc/pierce throw visual (doc 06 §3.6)
-        this.onBus(AppEvents.ITEM_THROWN, data => this.playThrowTween(data));
+        this.onBus(AppEvents.ITEM_THROWN, data => {
+            const animation = this.playThrowTween(data);
+            data.animate?.(animation);
+        });
 
         // Combat audio cues (sound/battle rip): move use + hit/miss outcome
         this.onBus(AppEvents.PLAY_BATTLE_SFX, data => {
@@ -4813,55 +4780,19 @@ export class DungeonScene extends BaseScene {
             .peersOnFloor(this.dungeonTurnStore.floorNumber())
             .find(p => p.peerId === t.peerId);
         if (!engine || !peer) return;
-        const offsets: Record<string, { x: number; y: number }> = {
-            up: { x: 0, y: -1 },
-            'up-right': { x: 1, y: -1 },
-            right: { x: 1, y: 0 },
-            'down-right': { x: 1, y: 1 },
-            down: { x: 0, y: 1 },
-            'down-left': { x: -1, y: 1 },
-            left: { x: -1, y: 0 },
-            'up-left': { x: -1, y: -1 },
-        };
-        const offset = offsets[t.direction] ?? offsets['down'];
         const def = getItemDef(t.itemKey);
-        const pierce = def?.throwable?.pierce ?? false;
-        const arc = def?.throwable?.arc ?? false;
-        const range = def?.throwable?.range ?? 10;
+        if (!def) return;
+        const pierce = def.throwable?.pierce ?? false;
         const from = { x: peer.x, y: peer.y };
-        let landing = { ...from };
-        let hitSomeone = false;
-        for (let i = 1; i <= range; i++) {
-            const pos = { x: from.x + offset.x * i, y: from.y + offset.y * i };
-            if (!engine.isWalkable(pos)) {
-                if (!arc) break;
-                continue;
-            }
-            landing = pos;
-            const target = engine.getEntityAt(pos);
-            if (target && target.id !== `peer-${t.peerId}`) {
-                hitSomeone = true;
-                if (!pierce) break;
-            }
-        }
-        this.playThrowTween(
+        const { landing } = itemThrowPath(
+            def, from, t.direction as Direction8, `peer-${t.peerId}`, engine,
+        );
+        void this.playThrowTween(
             { itemKey: t.itemKey, from, to: landing, pierce },
             { whirl: false },
         );
-        // A missed throw lands as a floor item on the thrower's client —
-        // mirror it here so the party sees (and can grab) the same drop.
-        // First-claim arbitration already covers the pickup race.
-        if (!hitSomeone) {
-            const existing = this.dungeonState.getTileStateAt(landing.x, landing.y)?.hasItem;
-            if (!existing || existing.pickedUp) {
-                this.dungeonState.setItemAt(landing.x, landing.y, t.itemKey, 1);
-                EventBus.emit(AppEvents.ITEM_DROPPED, {
-                    x: landing.x,
-                    y: landing.y,
-                    itemKey: t.itemKey,
-                });
-            }
-        }
+        // The owner's ITEM_DROPPED report carries the actual resting tile,
+        // including occupied-tile backtracking. Never mint a second guessed drop.
         // Face the thrower's ghost the way they threw
         const ghost = this.ghostSprites.get(t.peerId);
         if (ghost && !ghost.walking) {
