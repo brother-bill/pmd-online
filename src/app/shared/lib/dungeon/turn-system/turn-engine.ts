@@ -1,3 +1,5 @@
+import type { DamageSource, FatalDamage } from './defeat-report';
+import { trapDisplayName } from '../../../config/trap-table';
 import type { Scene } from 'phaser';
 import { emitMoveVfx, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit } from './combat-vfx';
@@ -32,6 +34,7 @@ import type {
 } from './entity-types';
 import {
     StatusEngine,
+    STATUS_META,
     encoredMove,
     hasStatus,
     statusBeamKey,
@@ -1352,6 +1355,7 @@ export class TurnEngine implements TurnEngineContext {
         // Starvation damage at 0 belly (spectator-downed players are spared
         // the repeat faint-loop — they're already at 0)
         if (belly <= 0 && this.playerAdapter.stats.hp > 0) {
+            this.recordFatalDamage(this.playerAdapter, { source: 'Starvation', damage: 1 });
             this.playerAdapter.stats.hp -= 1;
             this.addMessage("You're starving! You lost 1 HP.");
 
@@ -1421,6 +1425,7 @@ export class TurnEngine implements TurnEngineContext {
                 weatherChipImmune(entity.stats.types, weatherTick);
 
             if (!isImmune(this.playerAdapter)) {
+                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ?? 'Weather', damage: 1 });
                 this.playerAdapter.stats.hp -= 1;
                 this.addMessage(`The ${weatherTick} buffets you! Lost 1 HP.`);
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
@@ -1895,6 +1900,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!target || target.id === attacker.id) return [];
 
         // Struggle does fixed low damage
+        this.recordFatalDamage(target, { source: attacker.speciesName, move: 'Struggle', damage: STRUGGLE_POWER });
         target.stats.hp -= STRUGGLE_POWER;
         this.addMessage(
             `${attacker.speciesName} used Struggle! ${target.speciesName} took ${STRUGGLE_POWER} damage!`,
@@ -1919,6 +1925,7 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         // Struggle recoil
+        this.recordFatalDamage(attacker, { source: 'Recoil', move: 'Struggle', damage: STRUGGLE_POWER });
         attacker.stats.hp -= STRUGGLE_POWER;
         this.addMessage(`${attacker.speciesName} is damaged by recoil!`);
 
@@ -2325,9 +2332,9 @@ export class TurnEngine implements TurnEngineContext {
         if (result.droppedItemKey) this.scatterItem(result.droppedItemKey, entity.position);
         if (result.warp) this.warpEntity(entity);
         if (result.damage) {
-            if (await this.applyTrapDamage(entity, result.damage)) return true;
+            if (await this.applyTrapDamage(entity, result.damage, trapDisplayName(trapType))) return true;
         }
-        if (result.blast && (await this.applyTrapBlast(pos, result.blast))) return true;
+        if (result.blast && (await this.applyTrapBlast(pos, result.blast, trapDisplayName(trapType)))) return true;
         if (result.alarm) await this.ringTrapAlarm(pos);
         if (result.summon) await this.summonFromTrap(pos, result.summon);
         if (result.pitfall && this.applyPitfall(entity)) return true;
@@ -2342,9 +2349,14 @@ export class TurnEngine implements TurnEngineContext {
      * Enemy HP reconciles to the MP host through the usual ENTITY_DAMAGED /
      * ENTITY_DEFEATED reports, so a trap kill replicates like any other.
      */
-    private async applyTrapDamage(target: DungeonEntity, amount: number): Promise<boolean> {
+    private async applyTrapDamage(
+        target: DungeonEntity,
+        amount: number,
+        trapName = 'Trap',
+    ): Promise<boolean> {
         if (target.stats.hp <= 0 || target.isRemotePeer) return false;
         const damage = Math.max(1, Math.round(amount));
+        this.recordFatalDamage(target, { source: trapName, damage });
         target.stats.hp = Math.max(0, target.stats.hp - damage);
         this.addMessage(`${target.speciesName} took ${damage} damage!`);
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
@@ -2367,6 +2379,7 @@ export class TurnEngine implements TurnEngineContext {
     private async applyTrapBlast(
         center: GridPosition,
         blast: { radius: number; fraction: number; min: number },
+        trapName = 'Explosion Trap',
     ): Promise<boolean> {
         const caught: DungeonEntity[] = [];
         for (let dx = -blast.radius; dx <= blast.radius; dx++) {
@@ -2381,7 +2394,7 @@ export class TurnEngine implements TurnEngineContext {
             // A share of the victim's OWN max HP: the same blast has to mean
             // something to a level-5 starter and to a level-60 one.
             const damage = Math.max(blast.min, Math.round(victim.stats.maxHp * blast.fraction));
-            if (await this.applyTrapDamage(victim, damage)) return true;
+            if (await this.applyTrapDamage(victim, damage, trapName)) return true;
         }
         return false;
     }
@@ -2878,6 +2891,18 @@ export class TurnEngine implements TurnEngineContext {
         return this.store.allyTacticFor(entityId);
     }
 
+    private fatalDamage: FatalDamage | null = null;
+
+    recordFatalDamage(target: DungeonEntity, hit: DamageSource): void {
+        if (!target.isPlayer || target.stats.hp <= 0 || hit.damage < target.stats.hp) return;
+        this.fatalDamage = {
+            ...hit,
+            hpBefore: target.stats.hp,
+            maxHp: target.stats.maxHp,
+            statuses: (target.statuses ?? []).map(status => STATUS_META[status.type].label),
+        };
+    }
+
     addDamageTrace(trace: DamageTrace): void {
         this.store.addDamageTrace(trace);
     }
@@ -2943,6 +2968,7 @@ export class TurnEngine implements TurnEngineContext {
         for (const [dx, dy] of NEIGHBOR_OFFSETS) {
             const e = this.getEntityAt({ x: defeated.position.x + dx, y: defeated.position.y + dy });
             if (!e || e.stats.hp <= 0 || e.id === defeated.id || e.isRemotePeer) continue;
+            this.recordFatalDamage(e, { source: defeated.speciesName, move: 'Aftermath', damage: dmg });
             e.stats.hp = Math.max(0, e.stats.hp - dmg);
             hit = true;
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
@@ -3411,6 +3437,7 @@ export class TurnEngine implements TurnEngineContext {
     /** Full HP + status clear + the seed's PP restore (half or all). */
     private applyRevive(target: DungeonEntity, fullPp: boolean): void {
         target.stats.hp = target.stats.maxHp;
+        if (target.isPlayer) this.fatalDamage = null;
         this.statusEngine.clearAll(target);
         if (fullPp) {
             this.ppTracker.restoreAllPP(target.id);
@@ -3802,6 +3829,7 @@ export class TurnEngine implements TurnEngineContext {
             getDungeonLevel: () => this.getDungeonLevel(),
             getAllyTactic: (entityId: string) => this.getAllyTactic(entityId),
             addDamageTrace: trace => this.addDamageTrace(trace),
+            recordFatalDamage: (target, hit) => this.recordFatalDamage(target, hit),
             applyStatusToEntity: (target, status, source, data) =>
                 this.applyStatusToEntity(target, status, source, data),
             spawnDecoy: owner => this.spawnDecoy(owner),
@@ -4077,7 +4105,9 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         this.addMessage('You fainted! Your team was sent back...');
-        this.store.setEndReason('defeat');
+        this.store.syncEntities(this.snapshotEntities());
+        if (this.fatalDamage) this.store.setEndReason('defeat', this.fatalDamage);
+        else this.store.setEndReason('defeat');
         this.stop();
         return false;
     }

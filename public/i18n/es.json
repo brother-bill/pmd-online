@@ -2416,6 +2416,21 @@
                 "orb-no-effect": "¡El orbe se consumió, pero no tuvo ningún efecto!",
                 "orb-thrown": "¡No afecta a {{name}}! El orbe se consumió. Usa los orbes para activar sus efectos."
             },
+            "defeat": {
+                "title": "Te han derrotado…",
+                "attack": "Derrota por {{source}} ({{move}}, {{damage}} de daño)",
+                "damage": "Derrota por {{source}} ({{damage}} de daño)",
+                "health": "PS antes del golpe final: {{hp}}/{{max}}.",
+                "status": "Estado antes del golpe final: {{status}}.",
+                "no-status": "Sin problemas de estado",
+                "floor": "Piso S{{floor}}",
+                "log": "Últimos turnos",
+                "turn": "Turno {{turn}}:",
+                "older": "Anteriores",
+                "newer": "Siguientes",
+                "page": "{{page}} / {{total}}",
+                "return": "Volver"
+            },
             "floorCard": {
                 "floor": "B{{floor}}F",
                 "announce": "{{dungeon}} — B{{floor}}F"

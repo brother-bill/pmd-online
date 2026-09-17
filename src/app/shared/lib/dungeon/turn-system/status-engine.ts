@@ -1,3 +1,4 @@
+import type { DamageSource } from './defeat-report';
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../config/item-registry';
 import { gameplayRng } from '../rng';
@@ -26,6 +27,7 @@ export function statusUnaffectedMessage(
  * satisfies it with an object literal.
  */
 export interface StatusTickEnv {
+    recordFatalDamage?(target: DungeonEntity, hit: DamageSource): void;
     getEntitiesById(id: string): DungeonEntity | undefined;
     /** Room id for a tile, 0xFF for a hallway (same contract as the engine). */
     getRoomIndex?(pos: GridPosition): number;
@@ -590,6 +592,7 @@ export class StatusEngine {
 
         let damage = 0;
         const expired: StatusType[] = [];
+        let lethalSource: string | undefined;
 
         for (const status of statuses) {
             const dot = DOT_TABLE[status.type];
@@ -611,6 +614,9 @@ export class StatusEngine {
             // because both depend on where the two bodies are standing.
             const sourced = this.tickSourcedState(entity, status, addMessage, env);
             damage += sourced.damage;
+            if (!lethalSource && damage >= entity.stats.hp && entity.stats.hp > 0) {
+                lethalSource = STATUS_META[status.type].label;
+            }
             if (sourced.ended) {
                 expired.push(status.type);
                 continue;
@@ -624,6 +630,8 @@ export class StatusEngine {
                 }
             }
         }
+
+        if (lethalSource) env?.recordFatalDamage?.(entity, { source: lethalSource, damage });
 
         for (const type of expired) {
             this.remove(entity, type);

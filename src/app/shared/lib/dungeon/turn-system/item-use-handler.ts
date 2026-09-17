@@ -172,7 +172,7 @@ export class ItemUseHandler {
             if (def.throwable?.damage) {
                 // Power Pitcher IQ boosts thrown-item damage.
                 const dmg = Math.round(def.throwable.damage * iqThrowDamageMultiplier(entity));
-                await this.dealDamage(target, dmg, entity, context);
+                await this.dealDamage(target, dmg, entity, context, itemName);
             }
             if (def.throwable?.applyEffectOnHit) {
                 await this.execute(def.effect, def, entity, target, context);
@@ -310,7 +310,7 @@ export class ItemUseHandler {
                     context.addMessage(`${user.speciesName} used the ${name}! Nothing happened.`);
                     return true;
                 }
-                await this.dealDamage(frontTarget, effect.amount, user, context);
+                await this.dealDamage(frontTarget, effect.amount, user, context, name);
                 return true;
             }
 
@@ -571,7 +571,9 @@ export class ItemUseHandler {
         damage: number,
         attacker: DungeonEntity,
         context: TurnEngineContext,
+        itemName: string,
     ): Promise<void> {
+        context.recordFatalDamage?.(target, { source: attacker.speciesName, move: itemName, damage });
         target.stats.hp -= damage;
         context.addMessage(`${target.speciesName} took ${damage} damage!`);
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {

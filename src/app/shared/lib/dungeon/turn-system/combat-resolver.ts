@@ -423,6 +423,7 @@ export class CombatResolver {
         // handlePlayerDown pick it up from 0 HP)
         if (dexEarly?.selfdestruct === 'always' && attacker.stats.hp > 0) {
             EventBus.emit(AppEvents.SCREEN_FLASH, { preset: 'explosion' });
+            context.recordFatalDamage?.(attacker, { source: attacker.speciesName, move: moveName, damage: attacker.stats.hp });
             attacker.stats.hp = 0;
             context.addMessage(`${attacker.speciesName} blew itself up!`);
             context.addMessage(`${attacker.speciesName} fainted!`);
@@ -503,6 +504,7 @@ export class CombatResolver {
 
         let targetDefeated = false;
         if (hit.damage > 0) {
+            if (real) context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage: hit.damage });
             target.stats.hp -= hit.damage;
             if (real && (move?.category === 'Physical' || move?.category === 'Special')) {
                 target.stats.lastDamageTaken = {
@@ -1217,6 +1219,7 @@ export class CombatResolver {
         if (mercyGuard) finalDamage = Math.max(0, target.stats.hp - mercyHp);
 
         // Apply damage
+        context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage: finalDamage });
         target.stats.hp -= finalDamage;
         // Counter/Mirror Coat memory: remember the freshest hit by category
         if (finalDamage > 0 && (move?.category === 'Physical' || move?.category === 'Special')) {
@@ -1310,6 +1313,7 @@ export class CombatResolver {
                 1,
                 Math.floor((finalDamage * dexMove.recoil[0]) / dexMove.recoil[1]),
             );
+            context.recordFatalDamage?.(attacker, { source: 'Recoil', move: moveName, damage: recoil });
             attacker.stats.hp = Math.max(0, attacker.stats.hp - recoil);
             context.addMessage(`${attacker.speciesName} is damaged by recoil!`);
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
@@ -1366,6 +1370,7 @@ export class CombatResolver {
                 applyStatus: (e: DungeonEntity, s: StatusType) =>
                     context.applyStatusToEntity?.(e, s) ?? false,
                 dealRecoil: (e: DungeonEntity, amount: number) => {
+                    context.recordFatalDamage?.(e, { source: target.speciesName, move: 'Contact retaliation', damage: amount });
                     e.stats.hp = Math.max(0, e.stats.hp - amount);
                     EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                         entityId: e.id,
@@ -1744,6 +1749,7 @@ export class CombatResolver {
             return { ...base, hit: true, targetId: target.id };
         }
         const damage = stored * 2;
+        context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage });
         target.stats.hp -= damage;
         const msg = `${target.speciesName} took ${damage} damage! (${Math.max(0, target.stats.hp)}/${target.stats.maxHp} HP)`;
         context.addMessage(msg);

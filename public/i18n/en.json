@@ -3301,6 +3301,21 @@
                 "orb-no-effect": "The orb was used up, but it had no effect!",
                 "orb-thrown": "{{name}} is unaffected! The orb was used up. Use orbs to activate their effects."
             },
+            "defeat": {
+                "title": "You were defeated…",
+                "attack": "Defeated by {{source}} ({{move}}, {{damage}} damage)",
+                "damage": "Defeated by {{source}} ({{damage}} damage)",
+                "health": "HP before the final blow: {{hp}}/{{max}}.",
+                "status": "Status before the final blow: {{status}}.",
+                "no-status": "No status conditions",
+                "floor": "Floor B{{floor}}F",
+                "log": "Recent turns",
+                "turn": "Turn {{turn}}:",
+                "older": "Older",
+                "newer": "Newer",
+                "page": "{{page}} / {{total}}",
+                "return": "Return"
+            },
             "floorCard": {
                 "floor": "B{{floor}}F",
                 "announce": "{{dungeon}} — B{{floor}}F"
