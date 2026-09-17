@@ -1,0 +1,145 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { environment } from '../../../../environments/environment';
+import { MARKET } from '../../../shared/config/balance.config';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+
+export interface PmdReadResult<T> {
+    data: T | null;
+    source: 'server' | 'local';
+}
+
+interface ReadEntry {
+    data: unknown;
+    freshUntil: number;
+    retryAt: number;
+    pending?: Promise<PmdReadResult<unknown>>;
+}
+
+/** One owner for the Post and register reads sharing the API's read budget. */
+@Injectable({ providedIn: 'root' })
+export class PmdReadService {
+    private readonly auth = inject(PmdAuthService);
+    private readonly entries = new Map<string, ReadEntry>();
+    private token: string | null = null;
+    private retryAt = 0;
+    private backoffMs: number = MARKET.readBackoffMs;
+    readonly rateLimited = signal(false);
+    /** Response evidence for diagnostics; cf-ray alone also appears on proxied origin errors. */
+    readonly lastRateLimit = signal<{
+        origin: 'nestjs' | 'cloudflare' | 'unknown';
+        cfRay: string | null;
+        retryAfter: string | null;
+    } | null>(null);
+
+    async read<T>(path: string, parse: (body: unknown) => T | null): Promise<PmdReadResult<T>> {
+        try {
+            const token = await this.auth.getValidAccessToken();
+            if (this.token !== token) {
+                this.entries.clear();
+                this.token = token;
+                this.retryAt = 0;
+                this.backoffMs = MARKET.readBackoffMs;
+                this.rateLimited.set(false);
+            }
+            if (!token) return { data: null, source: 'local' };
+            let entry = this.entries.get(path);
+            if (!entry) {
+                // Bound the cache even when a player visits many different market queries.
+                if (this.entries.size >= MARKET.readCacheEntries) {
+                    const oldest = [...this.entries].find(([, value]) => !value.pending);
+                    if (oldest) this.entries.delete(oldest[0]);
+                }
+                entry = { data: null, freshUntil: 0, retryAt: 0 };
+                this.entries.set(path, entry);
+            }
+            if (entry.pending) return entry.pending as Promise<PmdReadResult<T>>;
+            const now = Date.now();
+            if (now < this.retryAt || now < entry.retryAt) {
+                return { data: entry.data as T | null, source: 'local' };
+            }
+            if (now < entry.freshUntil) {
+                return { data: entry.data as T, source: 'server' };
+            }
+            const pending = this.fetchRead(path, token, parse, entry);
+            entry.pending = pending;
+            try {
+                return await pending;
+            } finally {
+                entry.pending = undefined;
+            }
+        } catch {
+            // Auth refresh can fail too; a background read must never reject into the hub.
+            return { data: null, source: 'local' };
+        }
+    }
+
+    /** Successful writes invalidate reads, including requests started before the write. */
+    invalidate(): void {
+        this.entries.clear();
+    }
+
+    private async fetchRead<T>(
+        path: string,
+        token: string,
+        parse: (body: unknown) => T | null,
+        entry: ReadEntry,
+    ): Promise<PmdReadResult<T>> {
+        const current = () => this.token === token && this.entries.get(path) === entry;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), MARKET.requestTimeoutMs);
+        try {
+            const res = await fetch(`${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`, {
+                method: 'GET',
+                headers: { Authorization: `Bearer ${token}` },
+                signal: controller.signal,
+            });
+            if (res.status === 429 && current()) await this.backOff(res);
+            const data = res.ok ? parse(await res.json()) : null;
+            if (!current()) return { data: null, source: 'local' };
+            if (data !== null) {
+                entry.data = data;
+                entry.freshUntil = Date.now() + MARKET.readCacheMs;
+                entry.retryAt = 0;
+                // Another concurrent endpoint may have just received a 429.
+                if (Date.now() >= this.retryAt) {
+                    this.rateLimited.set(false);
+                    this.backoffMs = MARKET.readBackoffMs;
+                    return { data, source: 'server' };
+                }
+                return { data, source: 'local' };
+            }
+        } catch {
+            // Network, timeout and malformed responses all use the last good answer.
+        } finally {
+            clearTimeout(timer);
+        }
+        if (!current()) return { data: null, source: 'local' };
+        entry.retryAt = Date.now() + MARKET.readCacheMs;
+        return { data: entry.data as T | null, source: 'local' };
+    }
+
+    private async backOff(res: Response): Promise<void> {
+        const retryAfter = res.headers.get('Retry-After');
+        const cfRay = res.headers.get('cf-ray');
+        const now = Date.now();
+        const seconds = retryAfter === null ? NaN : Number(retryAfter);
+        const until = Number.isFinite(seconds)
+            ? now + seconds * 1000
+            : Date.parse(retryAfter ?? '');
+        const delay = Number.isFinite(until) && until > now ? until - now : this.backoffMs;
+        this.retryAt = Math.max(this.retryAt, now + delay);
+        this.backoffMs = Math.min(this.backoffMs * 2, MARKET.readMaxBackoffMs);
+        this.rateLimited.set(true);
+        const body = await res.text().catch(() => '');
+        let nest = false;
+        try {
+            const error = JSON.parse(body) as { statusCode?: number; message?: unknown };
+            nest = error?.statusCode === 429 && typeof error.message === 'string';
+        } catch { /* An edge response may be HTML, not Nest JSON. */ }
+        this.lastRateLimit.set({
+            origin: nest ? 'nestjs' : cfRay && /cloudflare/i.test(body) ? 'cloudflare' : 'unknown',
+            cfRay,
+            retryAfter,
+        });
+    }
+}

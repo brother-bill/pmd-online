@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { SaveService } from '../save/save.service';
 import {
     dequeueAll,
@@ -55,6 +56,7 @@ export type RegistrySource = 'server' | 'local';
 @Injectable({ providedIn: 'root' })
 export class RegistryService {
     private readonly auth = inject(PmdAuthService);
+    private readonly reads = inject(PmdReadService);
     private readonly save = inject(SaveService);
 
     /** Last verified attestation, or null when signed out/offline/expired. */
@@ -65,6 +67,7 @@ export class RegistryService {
 
     private verifyKey: Promise<CryptoKey | null> | null = null;
     private syncInFlight: Promise<void> | null = null;
+    private attestationInFlight: Promise<SignedAttestation | null> | null = null;
 
     // ─── transport ───
 
@@ -83,9 +86,13 @@ export class RegistryService {
         body?: unknown,
         idempotencyKey?: string,
     ): Promise<T | null> {
-        const token = await this.auth.getValidAccessToken();
-        if (!token) return null;
+        if (method === 'GET') {
+            const result = await this.reads.read(path, body => body as T);
+            return result.source === 'server' ? result.data : null;
+        }
         try {
+            const token = await this.auth.getValidAccessToken();
+            if (!token) return null;
             const res = await fetch(this.apiUrl(path), {
                 method,
                 headers: {
@@ -98,6 +105,7 @@ export class RegistryService {
                 body: body === undefined ? undefined : JSON.stringify(body),
             });
             if (!res.ok) return null;
+            this.reads.invalidate();
             return (await res.json()) as T;
         } catch {
             return null;
@@ -402,7 +410,20 @@ export class RegistryService {
      * Called on hub entry when signed in; returns null (never throws) when
      * signed out, offline, expired, or the signature does not check out.
      */
-    async refreshAttestation(): Promise<SignedAttestation | null> {
+    refreshAttestation(): Promise<SignedAttestation | null> {
+        // Share the local cache lookup too: concurrent cold reads can otherwise
+        // both try to create town records before even reaching the HTTP owner.
+        this.attestationInFlight ??= this.loadAttestation()
+            .catch(() => {
+                // An unavailable local save must not reject into the hub either.
+                this._attestation.set(null);
+                return null;
+            })
+            .finally(() => { this.attestationInFlight = null; });
+        return this.attestationInFlight;
+    }
+
+    private async loadAttestation(): Promise<SignedAttestation | null> {
         const cached = await this.cachedAttestation();
         if (cached) {
             this._attestation.set(cached);

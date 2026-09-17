@@ -1428,6 +1428,7 @@
             "shiny": "Their coat catches the light wrong — brighter, stranger, and entirely on purpose. Today's visitor came in rare colours."
         },
         "market": {
+            "rateLimited": "The Post is receiving too many requests. We’re waiting before trying again; any goods shown may be out of date.",
             "title": "Trade Post",
             "table": {
                 "caption": "Open listings at the Trade Post, sortable by goods, price and listing date."

@@ -1,0 +1,139 @@
+import { TestBed } from '@angular/core/testing';
+import { MARKET } from '../../../shared/config/balance.config';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import { PmdReadService } from './pmd-read.service';
+
+describe('PmdReadService', () => {
+    let reads: PmdReadService;
+    let token: string | null;
+    let now: number;
+    let fetchMock: ReturnType<typeof vi.fn>;
+    const parse = (body: unknown) => typeof body === 'number' ? body : null;
+    const get = (path = '/pmd/vault') => reads.read(path, parse);
+
+    beforeEach(() => {
+        TestBed.resetTestingModule();
+        token = 'player-one';
+        now = Date.parse('2026-09-17T12:00:00Z');
+        vi.spyOn(Date, 'now').mockImplementation(() => now);
+        fetchMock = vi.fn().mockImplementation(async () => Response.json(42));
+        vi.stubGlobal('fetch', fetchMock);
+        TestBed.configureTestingModule({ providers: [{
+            provide: PmdAuthService,
+            useValue: { getValidAccessToken: async () => token },
+        }] });
+        reads = TestBed.inject(PmdReadService);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+    });
+
+    it('shares four concurrent vault reads and subsequent visits until the TTL expires', async () => {
+        const results = await Promise.all([get(), get(), get(), get()]);
+        expect(results).toEqual(Array.from({ length: 4 }, () => ({ data: 42, source: 'server' })));
+        await get();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        now += MARKET.readCacheMs;
+        await get();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('keys pages and filters separately while sharing revisits', async () => {
+        for (const query of ['?cursor=one', '?cursor=two', '?kind=item', '?cursor=one']) {
+            await get(`/pmd/market${query}`);
+        }
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('retains last good data and briefly caches failures, including malformed responses', async () => {
+        await get();
+        now += MARKET.readCacheMs;
+        fetchMock.mockResolvedValue(Response.json({ wrong: 'shape' }));
+        expect(await get()).toEqual({ data: 42, source: 'local' });
+        expect(await get()).toEqual({ data: 42, source: 'local' });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+        ['90', 90_000],
+        ['Thu, 17 Sep 2026 12:01:30 GMT', 90_000],
+        ['invalid', MARKET.readBackoffMs],
+        ['0', MARKET.readBackoffMs],
+    ])('honors Retry-After %s across all read endpoints', async (retryAfter, delay) => {
+        fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+            statusCode: 429, message: 'ThrottlerException: Too Many Requests',
+        }), { status: 429, headers: { 'Retry-After': retryAfter, 'cf-ray': 'proxied' } }));
+        expect(await get()).toEqual({ data: null, source: 'local' });
+        expect(reads.lastRateLimit()?.origin).toBe('nestjs');
+        expect(reads.rateLimited()).toBe(true);
+        for (const path of ['/pmd/vault', '/pmd/market', '/pmd/market/mine', '/pmd/import', '/pmd/parcels', '/pmd/registry/attestation']) {
+            await get(path);
+        }
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        now += delay - 1;
+        await get();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        now++;
+        expect(await get()).toEqual({ data: 42, source: 'server' });
+        expect(reads.rateLimited()).toBe(false);
+    });
+
+    it('backs off exponentially on edge 429s without Retry-After and never retries on its own', async () => {
+        fetchMock.mockImplementation(async () => new Response('<html>cloudflare</html>', {
+            status: 429, headers: { 'cf-ray': 'edge' },
+        }));
+        await get();
+        expect(reads.lastRateLimit()?.origin).toBe('cloudflare');
+        now += MARKET.readBackoffMs;
+        await get();
+        now += MARKET.readBackoffMs;
+        await get();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        now += MARKET.readBackoffMs;
+        await get();
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('invalidates a read already in flight so a write cannot resurrect old balances', async () => {
+        let resolve!: (response: Response) => void;
+        fetchMock.mockImplementationOnce(() => new Promise<Response>(done => { resolve = done; }));
+        const old = get();
+        await Promise.resolve();
+        reads.invalidate();
+        expect(await get()).toEqual({ data: 42, source: 'server' });
+        resolve(Response.json(1));
+        expect(await old).toEqual({ data: null, source: 'local' });
+        expect(await get()).toEqual({ data: 42, source: 'server' });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not serve private data across sign-out or account changes', async () => {
+        await get();
+        token = null;
+        expect(await get()).toEqual({ data: null, source: 'local' });
+        token = 'player-two';
+        fetchMock.mockResolvedValueOnce(Response.json(7));
+        expect(await get()).toEqual({ data: 7, source: 'server' });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('catches auth refresh rejection without sending a request', async () => {
+        vi.spyOn(TestBed.inject(PmdAuthService), 'getValidAccessToken').mockRejectedValue(new Error('offline'));
+        expect(await get()).toEqual({ data: null, source: 'local' });
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('times out a stalled request and settles all its callers', async () => {
+        vi.useFakeTimers();
+        fetchMock.mockImplementation((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+            init.signal!.addEventListener('abort', () => reject(new Error('aborted')));
+        }));
+        const requests = Promise.all([get(), get()]);
+        await vi.advanceTimersByTimeAsync(MARKET.requestTimeoutMs);
+        expect(await requests).toEqual([{ data: null, source: 'local' }, { data: null, source: 'local' }]);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+});

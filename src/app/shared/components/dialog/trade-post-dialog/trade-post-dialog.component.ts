@@ -627,10 +627,14 @@ function resolveItemId(text: string): string {
             <div class="footer" pmdDialogFooter>
                 <!-- One live region for every counter: results are ANNOUNCED,
                      not only shown (doc 24 §8). -->
-                <p class="notice" role="status" aria-live="polite">{{ notice() }}</p>
-                @if (source() === 'local') {
-                <p class="delayed" role="note">{{ t('story.square.post.delayed') }}</p>
-                }
+                <div role="status" aria-live="polite">
+                    <p class="notice">{{ notice() }}</p>
+                    @if (source() === 'local') {
+                    <p class="delayed" role="note">{{
+                        t(market.rateLimited() ? 'story.market.rateLimited' : 'story.square.post.delayed')
+                    }}</p>
+                    }
+                </div>
                 <button type="button" class="pmd-button action close" (click)="dialogRef.close()">
                     {{ t('story.market.action.close') }}
                 </button>
@@ -953,7 +957,7 @@ function resolveItemId(text: string): string {
 })
 export class TradePostDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
-    private readonly market = inject(MarketService);
+    protected readonly market = inject(MarketService);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly dialogService = inject(DialogService);
@@ -1114,14 +1118,22 @@ export class TradePostDialogComponent {
         return Math.min(row.qty, MARKET_CONFIG.maxListingQty);
     });
 
+    private reloadVersion = 0;
+    private loading = false;
+
     constructor() {
         void this.loadRank();
         void this.reload();
         // Dialog-scoped polling (doc 24 §6): the Post is a live market, but it
         // only breathes while a player is standing at the counter — nothing
         // polls once this dialog closes.
-        const timer = setInterval(() => void this.reload(true), MARKET.pollIntervalMs);
-        inject(DestroyRef).onDestroy(() => clearInterval(timer));
+        const timer = setInterval(() => {
+            if (!this.loading) void this.reload(true);
+        }, MARKET.pollIntervalMs);
+        inject(DestroyRef).onDestroy(() => {
+            clearInterval(timer);
+            this.reloadVersion++;
+        });
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
@@ -1136,6 +1148,7 @@ export class TradePostDialogComponent {
     }
 
     protected selectTab(tab: PostTab): void {
+        if (tab === this.tab()) return;
         this.tab.set(tab);
         this.notice.set('');
         void this.reload();
@@ -1143,77 +1156,90 @@ export class TradePostDialogComponent {
 
     /** @param quiet a poll tick — must never stomp a notice the player is reading. */
     private async reload(quiet = false): Promise<void> {
-        switch (this.tab()) {
-            case 'market': {
-                const trail = this.trail();
-                const { data, source } = await this.market.browse({
-                    cursor: trail.length > 0 ? trail[trail.length - 1] : undefined,
-                    sort: this.sort(),
-                    kind: this.kind() || undefined,
-                    ...this.textFilter(),
-                });
-                this.listings.set(data.items);
-                this.nextCursor.set(data.hasMore ? data.nextCursor : null);
-                this.source.set(source);
-                break;
+        const version = ++this.reloadVersion;
+        this.loading = true;
+        try {
+            switch (this.tab()) {
+                case 'market': {
+                    const trail = this.trail();
+                    const { data, source } = await this.market.browse({
+                        cursor: trail.length > 0 ? trail[trail.length - 1] : undefined,
+                        sort: this.sort(),
+                        kind: this.kind() || undefined,
+                        ...this.textFilter(),
+                    });
+                    if (version !== this.reloadVersion) return;
+                    this.listings.set(data.items);
+                    this.nextCursor.set(data.hasMore ? data.nextCursor : null);
+                    this.source.set(source);
+                    break;
+                }
+                case 'stall': {
+                    const [mine, vault] = await Promise.all([
+                        this.market.myListings(),
+                        this.market.vault(),
+                    ]);
+                    if (version !== this.reloadVersion) return;
+                    this.myListings.set(mine.data.items);
+                    this.applyVault(vault.data);
+                    this.source.set(mine.source === 'server' ? vault.source : mine.source);
+                    break;
+                }
+                case 'vault': {
+                    const { data, source } = await this.market.vault();
+                    if (version !== this.reloadVersion) return;
+                    this.applyVault(data);
+                    this.source.set(source);
+                    break;
+                }
+                case 'imports': {
+                    const [stall, vault] = await Promise.all([
+                        this.market.imports(),
+                        this.market.vault(),
+                    ]);
+                    if (version !== this.reloadVersion) return;
+                    // A failed import read returns an empty local fallback, not
+                    // authoritative stock. Keep the last offers (and cursor) while
+                    // the delayed-courier notice is shown; only the server can
+                    // tell us the stall is actually empty.
+                    if (stall.source === 'server' || stall.data.rows.length > 0) {
+                        this.offers.set(stall.data.rows);
+                    }
+                    this.applyVault(vault.data);
+                    this.source.set(stall.source === 'server' ? vault.source : stall.source);
+                    break;
+                }
+                case 'parcels': {
+                    const [list, vault] = await Promise.all([
+                        this.market.parcels(),
+                        this.market.vault(),
+                    ]);
+                    if (version !== this.reloadVersion) return;
+                    this.parcels.set([
+                        ...list.data.inbox.map(
+                            (parcel): ParcelView => ({
+                                parcel,
+                                direction: 'incoming',
+                                counterparty: parcel.fromId,
+                            }),
+                        ),
+                        ...list.data.outbox.map(
+                            (parcel): ParcelView => ({
+                                parcel,
+                                direction: 'outgoing',
+                                counterparty: parcel.toId,
+                            }),
+                        ),
+                    ]);
+                    this.applyVault(vault.data);
+                    this.source.set(list.source === 'server' ? vault.source : list.source);
+                    break;
+                }
             }
-            case 'stall': {
-                const [mine, vault] = await Promise.all([
-                    this.market.myListings(),
-                    this.market.vault(),
-                ]);
-                this.myListings.set(mine.data.items);
-                this.applyVault(vault.data);
-                this.source.set(mine.source === 'server' ? vault.source : mine.source);
-                break;
-            }
-            case 'vault': {
-                const { data, source } = await this.market.vault();
-                this.applyVault(data);
-                this.source.set(source);
-                break;
-            }
-            case 'imports': {
-                const [stall, vault] = await Promise.all([
-                    this.market.imports(),
-                    this.market.vault(),
-                ]);
-                // A failed import read returns an empty local fallback, not
-                // authoritative stock. Keep the last offers (and cursor) while
-                // the delayed-courier notice is shown; only the server can
-                // tell us the stall is actually empty.
-                if (stall.source === 'server') this.offers.set(stall.data.rows);
-                this.applyVault(vault.data);
-                this.source.set(stall.source === 'server' ? vault.source : stall.source);
-                break;
-            }
-            case 'parcels': {
-                const [list, vault] = await Promise.all([
-                    this.market.parcels(),
-                    this.market.vault(),
-                ]);
-                this.parcels.set([
-                    ...list.data.inbox.map(
-                        (parcel): ParcelView => ({
-                            parcel,
-                            direction: 'incoming',
-                            counterparty: parcel.fromId,
-                        }),
-                    ),
-                    ...list.data.outbox.map(
-                        (parcel): ParcelView => ({
-                            parcel,
-                            direction: 'outgoing',
-                            counterparty: parcel.toId,
-                        }),
-                    ),
-                ]);
-                this.applyVault(vault.data);
-                this.source.set(list.source === 'server' ? vault.source : list.source);
-                break;
-            }
+            if (!quiet) this.notice.set('');
+        } finally {
+            if (version === this.reloadVersion) this.loading = false;
         }
-        if (!quiet) this.notice.set('');
     }
 
     private applyVault(vault: {

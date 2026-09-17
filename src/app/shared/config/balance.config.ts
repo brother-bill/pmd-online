@@ -1361,6 +1361,12 @@ export const MARKET = {
     pageSize: 12,
     /** Dialog-scoped refresh cadence while the Post is open (doc 24 §6). */
     pollIntervalMs: 15_000,
+    /** Coalesce tab visits and hub re-entry, including recent failed reads. */
+    readCacheMs: 15_000,
+    readCacheEntries: 64,
+    /** Shared read cooldown when 429 has no usable Retry-After. */
+    readBackoffMs: 60_000,
+    readMaxBackoffMs: 300_000,
     /** Give up on a market read this fast — the Post must never hang the hub. */
     requestTimeoutMs: 6_000,
 } as const;

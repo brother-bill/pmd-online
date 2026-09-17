@@ -543,6 +543,7 @@
             "shiny": "Their coat catches the light wrong — brighter, stranger, and entirely on purpose. Today's visitor came in rare colours."
         },
         "market": {
+            "rateLimited": "交易所へのリクエストが多すぎます。しばらく待ってから再試行します。表示中の商品情報は古い可能性があります。",
             "title": "Trade Post",
             "table": {
                 "caption": "Open listings at the Trade Post, sortable by goods, price and listing date."

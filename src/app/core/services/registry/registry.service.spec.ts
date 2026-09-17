@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { RegistryService } from './registry.service';
+import { MarketService } from '../market/market.service';
 import { SaveService } from '../save/save.service';
 import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -403,6 +404,19 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
             ),
         ).toBe(false);
         expect(await registry.verifyPeerAttestation({ nonsense: true }, 'x')).toBe(false);
+    });
+
+    it('shares attestation reads and respects the Post cooldown on hub re-entry', async () => {
+        const { registry } = setup([]);
+        const fetchMock = vi.fn().mockImplementation(async () => new Response('', { status: 429 }));
+        vi.stubGlobal('fetch', fetchMock);
+        await Promise.all([registry.refreshAttestation(), registry.refreshAttestation()]);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const market = TestBed.inject(MarketService);
+        expect((await market.vault()).source).toBe('local');
+        await registry.refreshAttestation();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(registry.hasAttestation()).toBe(false);
     });
 
     it('leaves the hub with no attestation rather than an error when offline', async () => {
