@@ -29,9 +29,9 @@ function partyBus() {
         return {
             makeAction: (name: string) => {
                 const action: Action = {
-                    send: vi.fn((payload: unknown) => {
+                    send: vi.fn((payload: unknown, options?: { target: string }) => {
                         for (const other of rooms) {
-                            if (other !== room)
+                            if (other !== room && (!options || options.target === other.peerId))
                                 other.actions
                                     .get(name)
                                     ?.onMessage?.(payload, { peerId: room.peerId });
@@ -113,6 +113,35 @@ describe('party hub move broadcast', () => {
         sender.leaveParty();
         sender.sendEmote('Ember');
         expect(spectator.onEmote).toHaveBeenCalledTimes(1);
+    });
+
+    it('targets floor history to one peer, validates payloads, and preserves transport identity', () => {
+        const rooms = partyBus();
+        const requester = connect();
+        const host = connect();
+        const bystander = connect();
+        host.onFloorHistoryRequest = vi.fn();
+        requester.onFloorHistoryPage = vi.fn();
+        bystander.onFloorHistoryRequest = vi.fn();
+        bystander.onFloorHistoryPage = vi.fn();
+        const request = { floor: 1, requestId: 1, afterSeq: 0 };
+        requester.requestFloorHistory(request, rooms[1].peerId);
+        expect(host.onFloorHistoryRequest).toHaveBeenCalledExactlyOnceWith(request, rooms[0].peerId);
+        const page = { ...request, throughSeq: 0, events: [] };
+        host.sendFloorHistoryPage(page, rooms[0].peerId);
+        expect(requester.onFloorHistoryPage).toHaveBeenCalledExactlyOnceWith(page, rooms[1].peerId);
+        expect(bystander.onFloorHistoryRequest).not.toHaveBeenCalled();
+        expect(bystander.onFloorHistoryPage).not.toHaveBeenCalled();
+        rooms[1].actions.get('floorHistReq')!.onMessage!({ ...request, afterSeq: -1 }, { peerId: 'forged' });
+        rooms[0].actions.get('floorHist')!.onMessage!({ ...page, throughSeq: 1 }, { peerId: 'forged' });
+        expect(host.onFloorHistoryRequest).toHaveBeenCalledTimes(1);
+        expect(requester.onFloorHistoryPage).toHaveBeenCalledTimes(1);
+        requester.leaveParty();
+        host.leaveParty();
+        requester.requestFloorHistory(request, rooms[1].peerId);
+        host.sendFloorHistoryPage(page, rooms[0].peerId);
+        expect(host.onFloorHistoryRequest).toHaveBeenCalledTimes(1);
+        expect(requester.onFloorHistoryPage).toHaveBeenCalledTimes(1);
     });
 
     it('validates betting messages and preserves transport identity without floor traffic', () => {
