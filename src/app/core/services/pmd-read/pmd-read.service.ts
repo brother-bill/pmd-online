@@ -6,6 +6,17 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 export interface PmdReadResult<T> {
     data: T | null;
     source: 'server' | 'local';
+    /**
+     * The HTTP status, when the server answered and the answer was not ok.
+     *
+     * `source` alone cannot carry this: `local` means "here is the last good
+     * answer", which is the same word for a cache hit and for a request the
+     * server refused. A caller that needs to TELL THE PLAYER something went
+     * wrong — the Guild Register surfaces a 404 rather than failing silently —
+     * cannot distinguish the two without it. Absent means no server response to
+     * report: fresh cache, no token, a network error or an abort.
+     */
+    status?: number;
 }
 
 interface ReadEntry {
@@ -85,6 +96,8 @@ export class PmdReadService {
         entry: ReadEntry,
     ): Promise<PmdReadResult<T>> {
         const current = () => this.token === token && this.entries.get(path) === entry;
+        /** Set once the server answers with a status that is not ok. */
+        let refusedStatus: number | undefined;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), MARKET.requestTimeoutMs);
         try {
@@ -95,7 +108,10 @@ export class PmdReadService {
             });
             if (res.status === 429 && current()) await this.backOff(res);
             const data = res.ok ? parse(await res.json()) : null;
-            if (!current()) return { data: null, source: 'local' };
+            // Remembered across the early returns below: the server DID answer,
+            // and a caller that reports failures needs to know what it said.
+            refusedStatus = res.ok ? undefined : res.status;
+            if (!current()) return { data: null, source: 'local', status: refusedStatus };
             if (data !== null) {
                 entry.data = data;
                 entry.freshUntil = Date.now() + MARKET.readCacheMs;
@@ -113,9 +129,9 @@ export class PmdReadService {
         } finally {
             clearTimeout(timer);
         }
-        if (!current()) return { data: null, source: 'local' };
+        if (!current()) return { data: null, source: 'local', status: refusedStatus };
         entry.retryAt = Date.now() + MARKET.readCacheMs;
-        return { data: entry.data as T | null, source: 'local' };
+        return { data: entry.data as T | null, source: 'local', status: refusedStatus };
     }
 
     private async backOff(res: Response): Promise<void> {
