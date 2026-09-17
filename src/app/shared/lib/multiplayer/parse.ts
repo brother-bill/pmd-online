@@ -10,6 +10,8 @@ import type { EnemyLiveState, FloorPeerState, FloorSimState } from './floor-stat
 import type {
     FloorEvent,
     FloorEventBody,
+    FloorHistoryRequest,
+    FloorHistoryPage,
     FloorIntent,
     GridPos,
     IntentEnvelope,
@@ -682,6 +684,37 @@ export function parseFloorEvent(raw: unknown): FloorEvent | null {
     const body = parseFloorEventBody(raw['body']);
     if (seq === null || floor === null || !body) return null;
     return { seq, floor, body };
+}
+
+// ─── floor: bounded event history ───
+
+export function parseFloorHistoryRequest(raw: unknown): FloorHistoryRequest | null {
+    if (!isRecord(raw)) return null;
+    const floor = int(raw['floor'], 0, Number.MAX_SAFE_INTEGER);
+    const requestId = int(raw['requestId'], 1, Number.MAX_SAFE_INTEGER);
+    const afterSeq = int(raw['afterSeq'], 0, Number.MAX_SAFE_INTEGER);
+    if (floor === null || requestId === null || afterSeq === null) return null;
+    return { floor, requestId, afterSeq };
+}
+
+export function parseFloorHistoryPage(raw: unknown): FloorHistoryPage | null {
+    const request = parseFloorHistoryRequest(raw);
+    if (!request || !isRecord(raw)) return null;
+    const throughSeq = int(raw['throughSeq'], 0, Number.MAX_SAFE_INTEGER);
+    if (throughSeq === null) return null;
+    if (raw['events'] === null) return { ...request, throughSeq, events: null };
+    if (throughSeq < request.afterSeq || !Array.isArray(raw['events']) ||
+        raw['events'].length !== Math.min(throughSeq - request.afterSeq, BALANCE.floorEventReplayPageSize)) {
+        return null;
+    }
+    const events: FloorEvent[] = [];
+    for (const rawEvent of raw['events']) {
+        const event = parseFloorEvent(rawEvent);
+        if (!event || event.floor !== request.floor || event.seq !== request.afterSeq + events.length + 1 ||
+            event.body.kind === 'stateHash') return null;
+        events.push(event);
+    }
+    return { ...request, throughSeq, events };
 }
 
 // ─── floor: snapshots (host → one requester) ───
