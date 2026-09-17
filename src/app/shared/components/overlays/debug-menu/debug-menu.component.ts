@@ -1,3 +1,4 @@
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -36,7 +37,7 @@ import { AssetGalleryService } from '../../../../core/services/gallery/asset-gal
         @if (open()) {
             <div class="debug-panel" role="dialog" aria-label="Debug menu">
                 <div class="debug-title">
-                    DEBUG <span class="hint">(F3 to close)</span>
+                    DEBUG <span class="hint">{{ inputDevice.choose('(F3 to close)', '') }}</span>
                 </div>
 
                 @if (assetOverride(); as base) {
@@ -227,6 +228,7 @@ import { AssetGalleryService } from '../../../../core/services/gallery/asset-gal
     ],
 })
 export class DebugMenuComponent {
+    protected readonly inputDevice = inject(InputDeviceService);
     private readonly assets = inject(AssetService);
     private readonly save = inject(SaveService);
     private readonly progress = inject(ProgressService);

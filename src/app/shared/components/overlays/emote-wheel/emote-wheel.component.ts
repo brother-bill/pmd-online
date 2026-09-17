@@ -17,7 +17,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { EmoteService } from '../../../../core/services/emote/emote.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { WORLD_SCENES } from '../../../config/scene-registry';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
@@ -351,7 +351,7 @@ export class EmoteWheelComponent {
     private readonly dialogService = inject(DialogService);
     private readonly sceneService = inject(SceneService);
     private readonly turnStore = inject(DungeonTurnStore);
-    private readonly touchDevice = inject(TouchDeviceService);
+    protected readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
@@ -375,7 +375,7 @@ export class EmoteWheelComponent {
     /** Human slot number for the picker's heading — slots are 1-indexed to a player. */
     protected readonly slotNumber = computed(() => String(this.cursor() + 1));
 
-    protected readonly touch = this.touchDevice.isTouchDevice;
+    protected readonly touch = this.inputDevice.isTouch;
     private readonly wheelBox = viewChild<ElementRef<HTMLElement>>('wheelBox');
     private readonly pickerBox = viewChild<ElementRef<HTMLElement>>('pickerBox');
 
@@ -397,13 +397,13 @@ export class EmoteWheelComponent {
         })),
     ]);
 
-    protected readonly hint = computed(() =>
-        this.picking()
-            ? this.t('story.emote.wheel.hintPicker')
-            : this.touch()
-              ? this.t('story.emote.wheel.hintTouch')
-              : this.t('story.emote.wheel.hintKeys'),
-    );
+    protected readonly hint = computed(() => {
+        if (this.inputDevice.isTouch()) return this.t('story.emote.wheel.hintTouch');
+        if (this.inputDevice.device() === 'gamepad') {
+            return this.picking() ? '' : this.t('story.emote.wheel.hintPad');
+        }
+        return this.t(this.picking() ? 'story.emote.wheel.hintPicker' : 'story.emote.wheel.hintKeys');
+    });
 
     /**
      * Eight spokes on a circle, slot 0 at the top and clockwise from there —

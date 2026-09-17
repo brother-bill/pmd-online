@@ -1207,6 +1207,10 @@ export class PlotScene extends DistrictScene {
         return this.anchorLabel(key as PlotAnchorKey);
     }
 
+    protected override interactionPrompt(label: string): string {
+        return this.inputDevice.boundPrompt(label, INPUT_ACTIONS.HOME_INTERACT);
+    }
+
     /**
      * The plot's three extra prompt states, around the shared walk-up pass:
      * seated, inside the house, and standing in the yard. Each one either
@@ -1224,7 +1228,7 @@ export class PlotScene extends DistrictScene {
         // input does it — so say that and nothing else.
         if (this.sitting) {
             this.interactPrompt
-                .setText(`[E] ${this.storyText('story.home.interact.stand')}`)
+                .setText(this.interactionPrompt(this.storyText('story.home.interact.stand')))
                 .setVisible(true);
             return;
         }
@@ -1234,22 +1238,15 @@ export class PlotScene extends DistrictScene {
         if (this.interiorOpen) {
             this.nearestTarget = null;
             this.yardInteraction = undefined;
-            const leave = `[E] ${this.storyText('story.home.plot.leave')}`;
+            const leave = this.interactionPrompt(this.storyText('story.home.plot.leave'));
             // The piece the hand is pointing at gets the interact key first,
             // so name ITS verb rather than "Leave" (doc 31 §2.3, WCAG 2.4.6:
             // the label has to describe what the key will actually do).
             const verb = this.houseOpen && !this.editor.open() ? this.interiorInteraction() : undefined;
-            const action = verb ? `[E] ${this.interactionLabel(verb)}` : leave;
-            // A visited house is door-only (doc 22 §6.1): offering keys that
-            // will refuse is worse than not offering them.
-            const canEdit = this.houseOpen && !this.editor.open() && !this.visits.readOnly();
+            const action = verb ? this.interactionPrompt(this.interactionLabel(verb)) : leave;
+            // Decorate/Residents live in the accessible Angular dock only.
             this.interactPrompt
-                .setText(
-                    canEdit
-                        ? `${action}   [F] ${this.storyText('story.home.editor.action.decorate')}` +
-                          `   [G] ${this.storyText('story.home.residents.title')}`
-                        : action,
-                )
+                .setText(action)
                 .setVisible(!this.editor.open());
             return;
         }
@@ -1265,7 +1262,7 @@ export class PlotScene extends DistrictScene {
         this.yardInteraction = this.yardInteractionAt(sprite.x, sprite.y);
         if (this.yardInteraction) {
             this.interactPrompt
-                .setText(`[E] ${this.interactionLabel(this.yardInteraction)}`)
+                .setText(this.interactionPrompt(this.interactionLabel(this.yardInteraction)))
                 .setVisible(true);
         }
     }

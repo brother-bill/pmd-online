@@ -8,6 +8,9 @@ import type { PMDMoveRange } from '../lib/pokemon-data';
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Ignore neutral stick noise when choosing prompt glyphs. */
+    inputDeviceDeadzone: 0.15,
+
     /**
      * Applied to all enemy outgoing damage vs player/allies.
      * 2026-07-15 rebalance: 0.65 → 0.8 — walking regen (naturalRegen) came

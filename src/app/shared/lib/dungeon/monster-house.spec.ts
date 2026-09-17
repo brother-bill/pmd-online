@@ -9,9 +9,14 @@ vi.mock('phaser', async () =>
 );
 
 import { describe, expect, it } from 'vitest';
-import { DungeonStateManager } from './dungeon-state';
-import { TileInteractionHandler } from './turn-system/tile-interaction-handler';
-import { AppEvents, EventBus } from '../../events';
+import type { DungeonStateManager as DungeonState } from './dungeon-state';
+
+// Load the subjects after the mock is registered. Angular bundles these into
+// shared chunks; eager imports can evaluate a chunk's Phaser dependency before
+// this spec installs its mock when another spec has already loaded that chunk.
+const { DungeonStateManager } = await import('./dungeon-state');
+const { TileInteractionHandler } = await import('./turn-system/tile-interaction-handler');
+const { AppEvents, EventBus } = await import('../../events');
 import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-types';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import type { Tile } from '../dungeon-mystery';
@@ -42,7 +47,7 @@ const HOUSE = [
     { x: 3, y: 2 },
 ];
 
-function makeState(): DungeonStateManager {
+function makeState(): DungeonState {
     const state = new DungeonStateManager();
     state.processGenerationResult(makeTiles(6, 4, HOUSE));
     return state;

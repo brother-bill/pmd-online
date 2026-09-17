@@ -24,7 +24,7 @@ import { ChatService } from '../../../../core/services/chat/chat.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { QUICK_CHAT_GROUPS, quickChatKey } from '../../../config/quick-chat.config';
 import { CHAT_SELF } from '../../../lib/chat/chat-protocol';
@@ -646,7 +646,7 @@ export class ChatWidgetComponent {
     protected readonly chat = inject(ChatService);
     protected readonly session = inject(PartySessionService);
     protected readonly dialogService = inject(DialogService);
-    protected readonly touchDevice = inject(TouchDeviceService);
+    protected readonly inputDevice = inject(InputDeviceService);
     private readonly store = inject(DungeonTurnStore);
     private readonly scenes = inject(SceneService);
     private readonly trans = inject(TranslationService);
@@ -735,9 +735,9 @@ export class ChatWidgetComponent {
      * "tap the bubble" wording instead of a keyboard the device lacks.
      */
     protected readonly hintText = computed(() =>
-        this.touchDevice.isTouchDevice()
+        this.inputDevice.isTouch()
             ? this.t('story.chat.hintTouch')
-            : this.t('story.chat.hint'),
+            : this.t('story.chat.hint', { key: this.inputDevice.choose('Y', 'SELECT') }),
     );
 
     /** Spoken when a peer's line lands while the panel is closed. */
