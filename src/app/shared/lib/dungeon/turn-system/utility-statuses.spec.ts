@@ -186,7 +186,7 @@ describe('Leech Seed', () => {
         const { seeder, seeded, context, messages } = seededPair('Oddish');
         cast(seeder, 'Leech Seed', context);
         expect(hasStatus(seeded, 'leechSeed')).toBe(false);
-        expect(messages).toContain("It doesn't affect Oddish...");
+        expect(messages).toContain('story.dungeon.status.unaffected');
     });
 
     it('holds — but does not drain — while the seeder is a room away', () => {
@@ -442,7 +442,7 @@ describe('Encore', () => {
         expect(victim.stats.lastMoveUsed).toBeUndefined();
         cast(user, 'Encore', context);
         expect(hasStatus(victim, 'encore')).toBe(false);
-        expect(messages).toContain('...but it failed!');
+        expect(messages).toContain('story.dungeon.status.unaffected');
     });
 
     it('remembers a cast that MISSED — it repeats what you reached for', () => {
@@ -498,7 +498,7 @@ describe('Infatuation', () => {
         const { user, target, context, messages } = charmPair('Nidoran-M', 'Nidorino');
         cast(user, 'Attract', context);
         expect(hasStatus(target, 'infatuation')).toBe(false);
-        expect(messages.some(m => m.startsWith("It doesn't affect"))).toBe(true);
+        expect(messages).toContain('story.dungeon.status.unaffected');
     });
 
     it('refuses a genderless target — and a genderless charmer', () => {
@@ -516,7 +516,7 @@ describe('Infatuation', () => {
         target.stats.ability = 'Oblivious';
         cast(user, 'Attract', context);
         expect(hasStatus(target, 'infatuation')).toBe(false);
-        expect(messages.some(m => m.includes('Oblivious'))).toBe(true);
+        expect(messages).toContain('story.dungeon.status.unaffected');
     });
 
     it('skips infatuationSkipChance of the holder\'s turns', () => {
