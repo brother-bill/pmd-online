@@ -38,6 +38,7 @@ export async function resumeFrozenRaid(
         turnCount: state.turnCount,
         turnsOnFloor: state.turnsOnFloor,
         shopHostile: state.shopHostile,
+        shopTheftValue: state.shopTheftValue,
         lootedTiles: state.lootedTiles,
     });
     return 'resumed';
