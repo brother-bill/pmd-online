@@ -996,11 +996,13 @@ export class DungeonScene extends BaseScene {
                  *  reflect it; this drives the teammate's sprite + badge. */
                 mega: adapter.megaForme ?? '',
             });
+            if (this.floorSync.isCatchingUp()) return;
             this.syncFloorProtocol(adapter.position);
             if (adapter.stats.hp > 0) {
                 this.tryReviveFallenTeammate(adapter.position);
             }
         }
+        if (this.floorSync.isCatchingUp()) return;
         this.reconcileGhosts();
         this.reconcileReplicatedEnemies();
         this.reassertPendingDefeats();
@@ -2346,7 +2348,7 @@ export class DungeonScene extends BaseScene {
                 const by =
                     this.session.peers().find(p => p.peerId === byPeerId)?.name ?? 'A teammate';
                 if (targetPeerId === this.session.selfId) {
-                    void this.turnEngine?.applyPeerThrownItem(itemKey).then(applied => {
+                    return this.turnEngine?.applyPeerThrownItem(itemKey).then(applied => {
                         if (applied) {
                             this.dungeonTurnStore.addMessage(
                                 `${by} hit you with the ${itemName}!`,
@@ -2357,6 +2359,7 @@ export class DungeonScene extends BaseScene {
                     // Our throw connected for real on the owner's side
                     this.dungeonTurnStore.addMessage(`The ${itemName} took effect!`);
                 }
+                return undefined;
             };
 
             // Teammate friendly fire (confusion, room-wide moves): the hit was
@@ -2369,7 +2372,7 @@ export class DungeonScene extends BaseScene {
                 this.dungeonTurnStore.addMessage(
                     `${by}'s ${moveName ?? 'attack'} caught you in the blast!`,
                 );
-                void this.turnEngine?.applyPeerAttackOnSelf(byPeerId, hit, moveName);
+                return this.turnEngine?.applyPeerAttackOnSelf(byPeerId, hit, moveName);
             };
             // Enemy lifecycle replication (doc 10 §2): the host announces
             // reinforcements; every peer mirrors ordered kills. (A mid-floor
@@ -2407,7 +2410,7 @@ export class DungeonScene extends BaseScene {
                 });
             };
             this.floorSync.onEnemyReinforced = spawn =>
-                void this.spawnReplicatedReinforcement(spawn);
+                this.spawnReplicatedReinforcement(spawn);
             // Host-authoritative enemy replication (doc 10 §2 upgrade): only
             // the host runs enemy AI; everyone else replays its ordered
             // actions, so positions/facing/moves match on every screen.
@@ -2457,7 +2460,7 @@ export class DungeonScene extends BaseScene {
                 }
             };
             this.turnEngine.onRoundCompleted = () => this.broadcastEnemyHpDiffs();
-            this.floorSync.onEnemyActed = act => void this.applyReplicatedEnemyAction(act);
+            this.floorSync.onEnemyActed = act => this.applyReplicatedEnemyAction(act);
             this.floorSync.onEnemyHpSet = (enemyId, hp) => {
                 this.lastEnemyHpSync.set(enemyId, hp);
                 this.turnEngine?.setReplicatedEnemyHp(enemyId, hp);
@@ -2498,7 +2501,19 @@ export class DungeonScene extends BaseScene {
             // enemy AI and broadcasts it; puppets replay those events.
             this.turnEngine.mpRoundMode = () => this.session.isActive();
             this.turnEngine.mpSelfEngaged = () => this.floorSync.isSelfEngaged();
-            this.floorSync.onRoundAdvanced = () => this.turnEngine?.requestExternalTick();
+            const roundEngine = this.turnEngine;
+            const roundPlayer = this.playerAdapter;
+            this.floorSync.onReplayPending = () => { roundPlayer.tickIdleWait(); };
+            this.floorSync.onRoundAdvanced = (round, engaged) =>
+                roundEngine.requestExternalTick(round, engaged).catch(error => {
+                    // Defeat/victory can end the run inside the world phase.
+                    // Teardown cancels remaining ticks; it is not a desync.
+                    if (this.dungeonTurnStore.dungeonActive()) throw error;
+                });
+            this.floorSync.onDesync = reason => {
+                roundEngine.halt();
+                this.dungeonTurnStore.addMessage(`Multiplayer desync — floor paused: ${reason}`);
+            };
             this.lastEnemyHpSync.clear();
             this.enemyDriftStrikes.clear();
             this.pendingDefeatReports.clear(); // enemy ids don't outlive a floor
