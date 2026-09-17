@@ -1632,11 +1632,11 @@
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
-                    "confirm": "The bedding is turned down and the lamp is low. Sleeping passes the rest of the day.",
+                    "confirm": "ふとんが しいてあり、あかりは ひかえめだ。すこし やすもう。はなは UTCの 0じに あたらしい いちにちを むかえる。",
                     "yes": "Sleep",
                     "no": "Not yet"
                 },
-                "slept": "You sleep the night through. Morning comes to the west road, and the day is yours again.",
+                "slept": "ゆっくり やすんで めが さめた。にわは まいにちの リズムを まもっている。",
                 "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
             },
             "garden": {
@@ -1679,7 +1679,7 @@
                     "rain": "よるのうちに あめが とおった。にわの はなは みんな かってに みずを のんだ。",
                     "grew": "みずを あげた はなが ひとばんで すこし そだった。",
                     "bloomed": "ひとばんで なにかが ひらいた。にわに あたらしい いろが ある。",
-                    "seeded": "だれも うえていない たねが つちに ある。ふたつの はなが となりあい、あとは あさが やってくれた。",
+                    "seeded": "みずを あげた はなの そばに あたらしい たねが できた。同じ しゅるいの はなが となりに あると、いろを うけつぐことが ある。",
                     "wilted": "はなの ふちが はいいろに なった。みっかかん みずが ないと こうなる。あと いちにちで だめになる。",
                     "died": "はなの あった ところに ざっそうが はえている。かわきすぎたのだ。",
                     "hybrid": "めずらしい はなが、ここで はじめて さいた。うわさは はやい。あそびばに チケットが まっている。",
@@ -1927,6 +1927,8 @@
             "open": "Open chat",
             "openUnread": "Open chat, {{unread}} unread",
             "title": "Team Chat",
+            "help": "チャットのヘルプ",
+            "dungeonTitle": "ダンジョンログとチャット",
             "close": "Close chat",
             "quick": "Quick Chat",
             "quickTitle": "Quick Chat phrases",
@@ -1955,7 +1957,7 @@
                 "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
             },
             "pill": "Chat",
-            "hint": "Press Y (or SELECT on a gamepad) to open chat.",
+            "hint": "T: チャット · Esc: 閉じる · SELECT: チャット",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
@@ -2332,6 +2334,7 @@
             }
         },
         "district": {
+            "interaction-hint": "ラベルがある場所で交流できます。他のポケモンは町の風景の一部です。",
             "north": {
                 "station": {
                     "guildhall": "ギルド",

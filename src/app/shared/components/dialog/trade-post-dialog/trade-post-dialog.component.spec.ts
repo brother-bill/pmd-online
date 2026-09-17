@@ -263,10 +263,12 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             return element;
         }
 
-        it('windows the Stall counter and rails both of its lists', async () => {
+        it('windows both Stall lists under one shared pager', async () => {
             const element = await openTab('story.market.tabs.stall');
             expect(element.querySelectorAll('.pane')).toHaveLength(2);
-            expect(element.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(2);
+            const rails = Array.from(element.querySelectorAll<HTMLElement>('app-pmd-cursor-rail'))
+                .filter(rail => rail.style.display !== 'none');
+            expect(rails).toHaveLength(1);
             for (const list of element.querySelectorAll('.pane .rows')) {
                 expect(list.getAttribute('role')).toBe('list');
                 expect(list.getAttribute('data-pmd-arrow-owner')).not.toBeNull();

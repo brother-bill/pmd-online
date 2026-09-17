@@ -1632,11 +1632,11 @@
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
-                    "confirm": "The bedding is turned down and the lamp is low. Sleeping passes the rest of the day.",
+                    "confirm": "La cama está preparada y la lámpara está baja. Descansa un rato. Las flores esperan al reinicio diario a medianoche UTC.",
                     "yes": "Sleep",
                     "no": "Not yet"
                 },
-                "slept": "You sleep the night through. Morning comes to the west road, and the day is yours again.",
+                "slept": "Despiertas con fuerzas renovadas. El jardín sigue su ritmo diario.",
                 "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
             },
             "garden": {
@@ -1679,7 +1679,7 @@
                     "rain": "Llovió durante la noche. Todos los macizos de la parcela bebieron sin ti.",
                     "grew": "Los macizos regados han crecido un poco durante la noche.",
                     "bloomed": "Algo se abrió durante la noche. Hay un color nuevo en el jardín.",
-                    "seeded": "Hay una semilla en la tierra que nadie plantó. Dos flores estaban lo bastante cerca, y la mañana hizo el resto.",
+                    "seeded": "Una semilla nueva apareció junto a una flor regada durante la noche. Las flores vecinas de la misma especie pueden compartir sus colores.",
                     "wilted": "Una flor se ha puesto gris por los bordes. Tres días sin agua hacen eso; uno más y se pierde.",
                     "died": "Donde había una flor hay un manchón de malas hierbas. Pasó demasiado tiempo seca.",
                     "hybrid": "Una flor rara, y la primera de su clase aquí. La voz corre: te esperan entradas en el Patio de Juegos.",
@@ -1927,6 +1927,8 @@
             "open": "Open chat",
             "openUnread": "Open chat, {{unread}} unread",
             "title": "Team Chat",
+            "help": "Ayuda del chat",
+            "dungeonTitle": "Registro de mazmorra y chat",
             "close": "Close chat",
             "quick": "Quick Chat",
             "quickTitle": "Quick Chat phrases",
@@ -1955,7 +1957,7 @@
                 "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
             },
             "pill": "Chat",
-            "hint": "Press Y (or SELECT on a gamepad) to open chat.",
+            "hint": "T: chat · Esc: cerrar · SELECT: chat",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
@@ -2332,6 +2334,7 @@
             }
         },
         "district": {
+            "interaction-hint": "Las etiquetas indican dónde interactuar. Los demás Pokémon son parte del ambiente.",
             "north": {
                 "station": {
                     "guildhall": "El Gremio",

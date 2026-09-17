@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { localDayKey } from '@singularity/pmd-contracts';
+import { DailyCycleService } from '../daily/daily-cycle.service';
 import { SaveService } from '../save/save.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { HomeEditorStore } from './home-editor.store';
@@ -36,12 +36,8 @@ import type { RoomLayout } from '../../../shared/lib/home/placement';
  *  2. roll the pure rules over the yard AND the house,
  *  3. write the layout once, then the record once.
  *
- * Layout before record is deliberate. A crash between them re-runs the roll
- * next time (the pointer never moved) against a layout that has already
- * advanced — so a flower grows twice at worst. The other order loses a
- * morning's growth and can pay a hybrid's tickets for a bloom that then
- * un-happened. In a client-authoritative save, "do it again" beats "lose it",
- * which is the same call `recordCoinFlip` documents from the other side.
+ * A pending result is journalled with the seed before writing the layout;
+ * interrupted saves replay that result before advancing the day pointer.
  *
  * ## Owner-authoritative (MP-1, doc 22 §6)
  *
@@ -88,6 +84,15 @@ export type WaterResult =
 @Injectable({ providedIn: 'root' })
 export class GardenService {
     private readonly save = inject(SaveService);
+    private readonly daily = inject(DailyCycleService);
+    private pending: Promise<unknown> = Promise.resolve();
+
+    /** Serialize watering and rollover, including callers arriving together. */
+    private serial<T>(work: () => Promise<T>): Promise<T> {
+        const result = this.pending.then(work);
+        this.pending = result.catch(() => undefined);
+        return result;
+    }
     private readonly records = inject(TownRecordsService);
     private readonly editor = inject(HomeEditorStore);
     private readonly visits = inject(HomeVisitStore);
@@ -97,12 +102,9 @@ export class GardenService {
         return this.records.garden();
     }
 
-    /**
-     * What day it is in the garden right now — the local day, or later if a
-     * nap has pushed the pointer ahead of the calendar (`gardenDayKey`).
-     */
-    async today(now = new Date()): Promise<string> {
-        return gardenDayKey(await this.records.garden(), localDayKey(now));
+    /** The daily service owns the UTC boundary, including its offline fallback. */
+    async today(): Promise<string> {
+        return gardenDayKey(await this.records.garden(), (await this.daily.resolve()).dayKey);
     }
 
     /** Is there a Watering Can in the bag? The `water` verb's one gate. */
@@ -111,58 +113,38 @@ export class GardenService {
         return bag.some(row => row.itemId === WATERING_CAN_ID && row.qty > 0);
     }
 
-    /**
-     * Roll the garden up to the current calendar day.
-     *
-     * Called when the plot scene comes up — which is also the reason the whole
-     * thing had to be seeded rather than random: walking onto the plot is
-     * something a player does over and over, and a reload must not be a
-     * reroll (doc 31 §2.1). A pointer already at or past today does nothing
-     * and writes nothing.
-     */
-    async rollToToday(now = new Date()): Promise<GardenRollReport> {
-        return this.rollTo(localDayKey(now), now);
+    /** Catch up every missed daily boundary before drawing or watering. */
+    rollToToday(): Promise<GardenRollReport> {
+        return this.serial(async () => this.rollTo((await this.daily.resolve()).dayKey));
     }
 
-    /**
-     * Sleep advances the garden by one day (doc 31 §2.3: a bed "passes the
-     * day → the flower timer ticks, and this is the *only* way to advance a
-     * day without leaving").
-     *
-     * One day past wherever the pointer is, which after a normal afternoon is
-     * tomorrow. `TownRecordsService.recordHomeSleep` is what stops a second
-     * nap counting — it reports `advanced: false` on the same local day — so
-     * the scene calls this ONLY on a real advance and the garden never grows
-     * by pressing a key twice.
-     */
-    async rollForSleep(now = new Date()): Promise<GardenRollReport> {
-        const rec = await this.records.garden();
-        const from = gardenDayKey(rec, localDayKey(now));
-        return this.rollTo(dayKeyAdd(from, 1), now);
+    /** Rest never grants an extra daily watering or breeding attempt. */
+    rollForSleep(): Promise<GardenRollReport> {
+        return this.rollToToday();
     }
 
-    /**
-     * Water one flower: stamp the garden's current day onto it.
-     *
-     * The stamp is the garden's day, never `localDayKey` — after a nap the
-     * pointer is a day ahead, and a can that wrote the calendar date would be
-     * watering yesterday, which the next roll would read as a flower that
-     * went unwatered (`garden.ts`'s second load-bearing rule).
-     *
-     * Watering twice in a day is refused rather than being a no-op write: the
-     * player gets told the flower is already watered, which is the difference
-     * between a rule and a key that seems broken (doc 19 §7).
-     */
-    async water(roomId: string, instanceId: string, now = new Date()): Promise<WaterResult> {
+    /** Explicit test hook; the scene exposes it only behind ?debug. */
+    debugAdvanceDay(): Promise<GardenRollReport> {
+        return this.serial(async () => this.rollTo(dayKeyAdd(await this.today(), 1)));
+    }
+
+    water(roomId: string, instanceId: string): Promise<WaterResult> {
+        return this.serial(() => this.waterOnce(roomId, instanceId));
+    }
+
+    private async waterOnce(roomId: string, instanceId: string): Promise<WaterResult> {
         if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
         if (!(await this.hasWateringCan())) return { ok: false, reason: 'no-can' };
+        // Resolve yesterday before replacing its water stamp with today's.
+        const report = await this.rollTo((await this.daily.resolve()).dayKey);
+        if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
 
         const room = this.editor.rooms().find(r => r.id === roomId);
         const item = room?.placed.find(p => p.instanceId === instanceId);
         const flower = item ? asFlower(item) : undefined;
         if (!flower) return { ok: false, reason: 'not-a-flower' };
 
-        const dayKey = await this.today(now);
+        const dayKey = report.dayKey;
         if (flower.state.wateredDay === dayKey) {
             return { ok: false, reason: 'already-watered' };
         }
@@ -181,19 +163,18 @@ export class GardenService {
      * `yardOnly`, and a windowsill bed that never grew would be a silent
      * inconsistency nobody could debug from the screen.
      */
-    private async rollTo(target: string, now: Date): Promise<GardenRollReport> {
+    private async rollTo(target: string): Promise<GardenRollReport> {
         if (this.visits.readOnly()) return NO_ROLL(target);
 
         const stored = await this.records.garden();
-        const local = localDayKey(now);
-        const from = gardenDayKey(stored, local);
+        const from = stored.rolledDay ?? target;
         const to = laterDayKey(from, target);
         // Nothing to do: the pointer is already there. The common case by far
         // — every plot entry after the first of a day lands here, having read
         // one document and written none.
-        if (to === from && stored.rolledDay) return NO_ROLL(from);
+        if (to === from && stored.rolledDay && !stored.pendingRoll) return NO_ROLL(from);
 
-        const plotSeed = stored.seed ?? mintPlotSeed();
+        const plotSeed = stored.pendingRoll?.seed ?? stored.seed ?? mintPlotSeed();
         const tier = this.editor.tier();
         const rooms = this.editor.rooms();
 
@@ -202,26 +183,42 @@ export class GardenService {
         const rainDays = new Set<string>();
         let changed = false;
         for (const room of rooms) {
-            const result = rollGarden({ room, tier, plotSeed, from, to });
+            const result = rollGarden({
+                room, tier, plotSeed, from, to,
+                blockedGround: room.id === 'yard' ? this.editor.blockedGround() : undefined,
+            });
             rolled.push(result.room);
             events.push(...result.events);
             for (const day of result.rainDays) rainDays.add(day);
             if (result.room !== room) changed = true;
         }
 
-        if (changed) await this.editor.applyRooms(rolled);
+        // Persist the complete result BEFORE the layout. Reloading between
+        // writes re-applies the same rooms instead of breeding a second time.
+        const pending = stored.pendingRoll ?? {
+            rooms: rolled, dayKey: to, events, rainDays: [...rainDays], seed: plotSeed,
+        };
+        if (!stored.pendingRoll) {
+            await this.records.mutateGarden(rec => ({
+                rec: { ...rec, seed: plotSeed, pendingRoll: pending }, result: null,
+            }));
+        }
+        if (changed || stored.pendingRoll) await this.editor.applyRooms(pending.rooms);
 
         // What bloomed, in the order it happened — a `bloomed` event is the
         // only thing that can enter the Ledger, because a bud is not a flower
         // anybody has seen the colour of yet.
-        const blooms = events
+        const blooms = pending.events
             .filter(event => event.kind === 'bloomed' && event.colour)
-            .map(event => ({ species: event.species, colour: event.colour! }));
+            .map(event => ({ species: event.species, colour: event.colour!, dayKey: event.dayKey ?? pending.dayKey }))
+            .sort((a, b) => a.dayKey.localeCompare(b.dayKey));
 
         const update = await this.records.mutateGarden(rec => {
-            const ledger = recordBlooms(rec, blooms, to);
+            const ledger = recordBlooms(rec, blooms, pending.dayKey);
+            const next = { ...ledger.rec, rolledDay: pending.dayKey, seed: plotSeed };
+            delete next.pendingRoll;
             return {
-                rec: { ...ledger.rec, rolledDay: to, seed: plotSeed },
+                rec: next,
                 result: ledger,
             };
         });
@@ -234,14 +231,15 @@ export class GardenService {
         // paid for a bloom no ledger remembers, which would pay again.
         if (update.tickets > 0) await this.payTickets(update.tickets);
 
+        if (pending.dayKey < target) return this.rollTo(target);
         return {
             rolled: true,
-            dayKey: to,
-            events,
+            dayKey: pending.dayKey,
+            events: pending.events,
             firstBlooms: update.firstBlooms,
             tickets: update.tickets,
             completed: update.completed,
-            rained: rainDays.size > 0,
+            rained: pending.rainDays.length > 0,
         };
     }
 

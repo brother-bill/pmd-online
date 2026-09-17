@@ -140,7 +140,7 @@ describe('flower genetics — Mendel over 10k seeded draws (doc 31 §2.1)', () =
             draws++;
             return 0.4;
         };
-        crossGenes('111', '111', counting);
+        crossGenes('000', '222', counting);
         expect(draws).toBe(6);
     });
 
@@ -362,9 +362,7 @@ describe('stages, thirst and the day roll (doc 31 §2.1)', () => {
     it('measures thirst against the real day even after a long absence', () => {
         const from = '2026-09-01';
         const plotSeed = dry(from, 2);
-        // Ninety days away. The roll simulates only the last few boundaries
-        // (the rest are identical unwatered days), but the flower is every
-        // bit as dead as it should be, because dryness reads the KEY.
+        // Ninety days away still includes the original watered night.
         const result = rollGarden({
             room: yard([flower('a', 1, 1, { stage: 'bloom', wateredDay: from })]),
             tier: 4,
@@ -570,7 +568,11 @@ describe('pollination geometry (doc 31 §2.1)', () => {
             const result = rollGarden({
                 room, tier: 4, plotSeed, from: '2026-09-15', to: '2026-09-16',
             });
-            expect(result.room.placed.length).toBe(2);
+            // Incompatible neighbours can each clone, but cannot mix genes.
+            for (const child of result.room.placed.slice(2)) {
+                expect(child.state?.genes).toBe('111');
+                expect(['flowers_town_3', 'flowers_town_4']).toContain(child.furnitureId);
+            }
         }
     });
 
@@ -704,5 +706,84 @@ describe('the plot sky (doc 31 §2.1: rain counts as watering)', () => {
         const a = days.map(day => rainedOn(11, day)).join('');
         const b = days.map(day => rainedOn(12, day)).join('');
         expect(a).not.toBe(b);
+    });
+});
+
+
+describe('daily flower spread', () => {
+    const from = '2026-09-15';
+    const to = '2026-09-16';
+
+    it('duplicates an isolated watered bloom without changing its genes', () => {
+        let children = 0;
+        for (let plotSeed = 1; plotSeed <= 100; plotSeed++) {
+            const parent = flower('single', 2, 1, { genes: '012', wateredDay: from });
+            const result = rollGarden({ room: yard([parent]), tier: 4, plotSeed, from, to });
+            expect(result.room.placed.length).toBeLessThanOrEqual(2);
+            for (const child of result.room.placed.slice(1)) {
+                children++;
+                expect(child.state).toEqual({ genes: '012', stage: 'seed', birthDay: to });
+                expect(child.furnitureId).toBe(parent.furnitureId);
+                expect(flowersTouch(child, parent)).toBe(true);
+            }
+        }
+        expect(children).toBeGreaterThan(0);
+        expect(children).toBeLessThan(100);
+    });
+
+    it('limits spread and uses each parent at most once', () => {
+        let maximum = 0;
+        for (let plotSeed = 1; plotSeed <= 100; plotSeed++) {
+            const room = yard(Array.from({ length: 6 }, (_, x) =>
+                flower(`p${x}`, x + 1, 1, { wateredDay: from })));
+            const result = rollGarden({ room, tier: 4, plotSeed, from, to });
+            const children = result.room.placed.slice(6);
+            maximum = Math.max(maximum, children.length);
+            expect(children.length).toBeLessThanOrEqual(BALANCE.flowerSpreadLimit);
+            expect(new Set(result.room.placed.map(p => `${p.x},${p.y}`)).size)
+                .toBe(result.room.placed.length);
+        }
+        expect(maximum).toBe(BALANCE.flowerSpreadLimit);
+    });
+
+    it('cannot seed on blocked ground even when every adjacent tile is free of furniture', () => {
+        const room = yard([flower('single', 2, 1, { wateredDay: from })]);
+        const blockedGround = new Set(Array.from({ length: YARD_W * YARD_H }, (_, i) =>
+            `${i % YARD_W},${Math.floor(i / YARD_W)}`));
+        for (let plotSeed = 1; plotSeed <= 100; plotSeed++) {
+            const result = rollGarden({ room, tier: 4, plotSeed, from, to, blockedGround });
+            expect(result.room.placed).toHaveLength(1);
+        }
+    });
+
+    it.each([3, 12, 90])('replays %i missed days identically to daily visits', days => {
+        for (let plotSeed = 1; plotSeed <= 20; plotSeed++) {
+            const room = yard([
+                flower('a', 2, 1, { wateredDay: from }),
+                flower('b', 3, 1, { wateredDay: from }),
+            ]);
+            let live = room;
+            const events = [];
+            for (let day = 0; day < days; day++) {
+                const result = rollGarden({ room: live, tier: 4, plotSeed,
+                    from: dayKeyAdd(from, day), to: dayKeyAdd(from, day + 1) });
+                live = JSON.parse(JSON.stringify(result.room));
+                events.push(...result.events);
+            }
+            const offline = rollGarden({ room, tier: 4, plotSeed, from, to: dayKeyAdd(from, days) });
+            expect(offline.room).toEqual(live);
+            expect(offline.events).toEqual(events);
+        }
+    });
+
+    it('persists rain on a bloom even when nothing grows or breeds', () => {
+        const plotSeed = Array.from({ length: 100 }, (_, i) => i + 1).find(seed => rainedOn(seed, from))!;
+        const room = yard([flower('single', 2, 1, { wateredDay: '2026-09-13' })]);
+        const blockedGround = new Set(breedingCells(room, room.placed, room.placed[0], room.placed[0])
+            .map(cell => `${cell.x},${cell.y}`));
+        const result = rollGarden({ room, tier: 4, plotSeed, from, to, blockedGround });
+        expect(result.events).toEqual([]);
+        expect(result.room.placed[0].state?.wateredDay).toBe(from);
+        expect(result.room).not.toBe(room);
     });
 });

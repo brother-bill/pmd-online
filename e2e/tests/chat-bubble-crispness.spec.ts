@@ -285,6 +285,7 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
         // it for: the panel is still wearing its solo face (the Start Party
         // button and the "talking to yourself" line only render with no
         // session) after both sends.
+        await page.locator('.chat-panel summary').click();
         await expect(page.locator('.chat-panel .start-party')).toBeVisible();
         await expect(page.locator(`#${await page
             .locator('.talk-input')
