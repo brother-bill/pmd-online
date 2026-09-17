@@ -2336,6 +2336,13 @@
                 "leave": "Leave the {{item}} behind"
             }
         },
+        "storage": {
+            "lists": "倉庫のリスト",
+            "bag": "どうぐばこ",
+            "vault": "倉庫",
+            "bagEmpty": "どうぐばこは空です。",
+            "vaultEmpty": "倉庫は空です。"
+        },
         "bag": {
             "sticky": {
                 "marker": "くっついた",
