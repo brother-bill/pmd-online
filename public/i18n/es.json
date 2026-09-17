@@ -1529,6 +1529,8 @@
                 "move-left": "Move the cursor left",
                 "move-right": "Move the cursor right",
                 "holding": "Holding {{item}}.",
+                "save-failed": "No se pudo guardar {{item}}. Sigue en tu mano. Inténtalo de nuevo.",
+                "saving": "Terminando el cambio anterior. Espera un momento.",
                 "empty-hands": "Nothing in hand. Pick something from the palette.",
                 "pick-something": "Pick a piece from the palette to place it.",
                 "selected": "{{item}} in hand.",
