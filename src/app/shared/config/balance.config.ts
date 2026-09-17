@@ -1,4 +1,88 @@
 import type { PMDMoveRange } from '../lib/pokemon-data';
+import type { FlowerColour, FlowerSpecies, FlowerSpeciesDef } from './flower-genetics';
+
+// ─── the five tables ───
+//
+// Row order is r (outer), then y, then w, so each block of three is "the same
+// pigment pair at each suppressor dose" and the leading `..0` white in every
+// block is visible at a glance.
+
+/** Daisy — the red-leaning species: carrying both pigments shows red. */
+const DAISY_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'red',    '112': 'red',
+    '120': 'white', '121': 'red',    '122': 'red',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'red',    '222': 'gold',
+};
+
+/** Tulip — the yellow-leaning species: both pigments shows yellow. */
+const TULIP_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'yellow', '112': 'yellow',
+    '120': 'white', '121': 'yellow', '122': 'yellow',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'yellow', '212': 'yellow',
+    '220': 'white', '221': 'yellow', '222': 'purple',
+};
+
+/**
+ * Pansy — the DOSE-sensitive species: carrying both pigments shows red until
+ * the yellow locus is homozygous, and then yellow takes it. This is the one
+ * table where a single allele changes the answer, which is what makes a pansy
+ * bed worth watching across generations.
+ */
+const PANSY_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'red',    '112': 'red',
+    '120': 'white', '121': 'yellow', '122': 'yellow',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'yellow', '222': 'blue',
+};
+
+/**
+ * Hibiscus — the BLENDING species, and the only one with three colours and no
+ * hybrid. Yellow pigment alone reads orange on this flower (there is no pale
+ * hibiscus in the dump's art), so its set is red / orange / white: the short
+ * set, finishable in a couple of generations, which is the one that teaches a
+ * player what "a full species set" means before they commit to a blue pansy.
+ */
+const HIBISCUS_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'orange', '012': 'orange',
+    '020': 'white', '021': 'orange', '022': 'orange',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'orange', '112': 'orange',
+    '120': 'white', '121': 'orange', '122': 'orange',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'orange', '212': 'orange',
+    '220': 'white', '221': 'orange', '222': 'orange',
+};
+
+/** Lily — red-leaning like the daisy, and the doc's named black hybrid. */
+const LILY_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'red',    '112': 'red',
+    '120': 'white', '121': 'red',    '122': 'red',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'red',    '222': 'black',
+};
+
 
 /**
  * Global difficulty tuning layer (design doc 01-difficulty-and-balance.md).
@@ -1040,16 +1124,58 @@ export const BALANCE = {
      * nothing else (doc 31 §2.1: "Nothing sells").
      */
     flowerBreedChance: 0.25,
+    /** A watered bloom with no compatible neighbour duplicates its genotype. */
+    flowerCloneChance: 0.25,
+    /** Maximum new seedlings per room per day, also bounded by home slots. */
+    flowerSpreadLimit: 2,
+    /** Refresh an open plot across the daily service's UTC boundary. */
+    gardenDayCheckMs: 60_000,
+    /** Same-species crosses inherit one allele per parent at each locus. */
+    flowerCrossPollination: {
+        daisy: {
+            id: 'daisy',
+            pollenSpecies: ['daisy'],
+            colours: ['white', 'yellow', 'red', 'gold'],
+            hybrids: ['gold'],
+            table: DAISY_TABLE,
+        },
+        tulip: {
+            id: 'tulip',
+            pollenSpecies: ['tulip'],
+            colours: ['white', 'yellow', 'red', 'purple'],
+            hybrids: ['purple'],
+            table: TULIP_TABLE,
+        },
+        pansy: {
+            id: 'pansy',
+            pollenSpecies: ['pansy'],
+            colours: ['white', 'yellow', 'red', 'blue'],
+            hybrids: ['blue'],
+            table: PANSY_TABLE,
+        },
+        hibiscus: {
+            id: 'hibiscus',
+            pollenSpecies: ['hibiscus'],
+            colours: ['white', 'red', 'orange'],
+            hybrids: [],
+            table: HIBISCUS_TABLE,
+        },
+        lily: {
+            id: 'lily',
+            pollenSpecies: ['lily'],
+            colours: ['white', 'yellow', 'red', 'black'],
+            hybrids: ['black'],
+            table: LILY_TABLE,
+        },
+    } as Record<FlowerSpecies, FlowerSpeciesDef>,
     /**
      * Dry days a bloom survives before it wilts, and how many before it dies.
      *
      * Doc 31 §2.1: "a bloom that goes 3 days unwatered *wilts* … and one more
      * day dies to a `Weeds` prop", so these are 3 and 4 and the gap between
      * them is exactly the one day of grace that makes a wilt recoverable.
-     * Both are measured against the GARDEN's day pointer, which a nap can
-     * move — sleeping through three nights kills a garden as surely as being
-     * away for three days, which is the honest reading of a bed that passes
-     * the day.
+     * Measured against the daily cycle's UTC day. Offline catch-up replays
+     * the same rain, growth and thirst as visiting on each intervening day.
      */
     flowerWiltDays: 3,
     flowerDeathDays: 4,

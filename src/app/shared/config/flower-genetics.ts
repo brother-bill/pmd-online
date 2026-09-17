@@ -1,14 +1,15 @@
+import { BALANCE } from './balance.config';
+
 /**
  * Flower species, genes and colours (design doc 31 §2.1, ticket D4) — DATA.
  *
- * Doc 31 §2.1 asks for "a lookup on the genotype per species (a 27-row table
- * in `balance.config`-adjacent data, not in code paths)", and that is exactly
- * what this file is: five tables of twenty-seven literal rows, written out.
+ * The five genotype tables live in balance.config.ts beside the watering
+ * chances and spread limit. This module supplies their types and lookups.
  * They are NOT derived from a rule at module load, on purpose — a generator
  * would be a code path with an opinion, and the point of the table is that a
  * designer can change one genotype's colour without reasoning about four
  * others. The RULES that read these tables live in
- * `shared/lib/home/garden.ts`; nothing here imports anything.
+ * `shared/lib/home/garden.ts`; balance.config.ts owns the breeding tables.
  *
  * ## The genotype
  *
@@ -151,6 +152,8 @@ export const FLOWER_STAGE_DRAW: Record<FlowerStage, FlowerStageDraw> = {
 /** One species: which colours it can wear, and which of them are hybrids. */
 export interface FlowerSpeciesDef {
     id: FlowerSpecies;
+    /** Species whose adjacent watered blooms may supply pollen. */
+    pollenSpecies: readonly FlowerSpecies[];
     /**
      * Every colour reachable in this species' table, in ledger order. The
      * Garden Ledger draws one row per entry and "a full species set" means
@@ -168,120 +171,8 @@ export interface FlowerSpeciesDef {
     table: Readonly<Record<string, FlowerColour>>;
 }
 
-// ─── the five tables ───
-//
-// Row order is r (outer), then y, then w, so each block of three is "the same
-// pigment pair at each suppressor dose" and the leading `..0` white in every
-// block is visible at a glance.
-
-/** Daisy — the red-leaning species: carrying both pigments shows red. */
-const DAISY_TABLE: Record<string, FlowerColour> = {
-    '000': 'white', '001': 'white',  '002': 'white',
-    '010': 'white', '011': 'yellow', '012': 'yellow',
-    '020': 'white', '021': 'yellow', '022': 'yellow',
-    '100': 'white', '101': 'red',    '102': 'red',
-    '110': 'white', '111': 'red',    '112': 'red',
-    '120': 'white', '121': 'red',    '122': 'red',
-    '200': 'white', '201': 'red',    '202': 'red',
-    '210': 'white', '211': 'red',    '212': 'red',
-    '220': 'white', '221': 'red',    '222': 'gold',
-};
-
-/** Tulip — the yellow-leaning species: both pigments shows yellow. */
-const TULIP_TABLE: Record<string, FlowerColour> = {
-    '000': 'white', '001': 'white',  '002': 'white',
-    '010': 'white', '011': 'yellow', '012': 'yellow',
-    '020': 'white', '021': 'yellow', '022': 'yellow',
-    '100': 'white', '101': 'red',    '102': 'red',
-    '110': 'white', '111': 'yellow', '112': 'yellow',
-    '120': 'white', '121': 'yellow', '122': 'yellow',
-    '200': 'white', '201': 'red',    '202': 'red',
-    '210': 'white', '211': 'yellow', '212': 'yellow',
-    '220': 'white', '221': 'yellow', '222': 'purple',
-};
-
-/**
- * Pansy — the DOSE-sensitive species: carrying both pigments shows red until
- * the yellow locus is homozygous, and then yellow takes it. This is the one
- * table where a single allele changes the answer, which is what makes a pansy
- * bed worth watching across generations.
- */
-const PANSY_TABLE: Record<string, FlowerColour> = {
-    '000': 'white', '001': 'white',  '002': 'white',
-    '010': 'white', '011': 'yellow', '012': 'yellow',
-    '020': 'white', '021': 'yellow', '022': 'yellow',
-    '100': 'white', '101': 'red',    '102': 'red',
-    '110': 'white', '111': 'red',    '112': 'red',
-    '120': 'white', '121': 'yellow', '122': 'yellow',
-    '200': 'white', '201': 'red',    '202': 'red',
-    '210': 'white', '211': 'red',    '212': 'red',
-    '220': 'white', '221': 'yellow', '222': 'blue',
-};
-
-/**
- * Hibiscus — the BLENDING species, and the only one with three colours and no
- * hybrid. Yellow pigment alone reads orange on this flower (there is no pale
- * hibiscus in the dump's art), so its set is red / orange / white: the short
- * set, finishable in a couple of generations, which is the one that teaches a
- * player what "a full species set" means before they commit to a blue pansy.
- */
-const HIBISCUS_TABLE: Record<string, FlowerColour> = {
-    '000': 'white', '001': 'white',  '002': 'white',
-    '010': 'white', '011': 'orange', '012': 'orange',
-    '020': 'white', '021': 'orange', '022': 'orange',
-    '100': 'white', '101': 'red',    '102': 'red',
-    '110': 'white', '111': 'orange', '112': 'orange',
-    '120': 'white', '121': 'orange', '122': 'orange',
-    '200': 'white', '201': 'red',    '202': 'red',
-    '210': 'white', '211': 'orange', '212': 'orange',
-    '220': 'white', '221': 'orange', '222': 'orange',
-};
-
-/** Lily — red-leaning like the daisy, and the doc's named black hybrid. */
-const LILY_TABLE: Record<string, FlowerColour> = {
-    '000': 'white', '001': 'white',  '002': 'white',
-    '010': 'white', '011': 'yellow', '012': 'yellow',
-    '020': 'white', '021': 'yellow', '022': 'yellow',
-    '100': 'white', '101': 'red',    '102': 'red',
-    '110': 'white', '111': 'red',    '112': 'red',
-    '120': 'white', '121': 'red',    '122': 'red',
-    '200': 'white', '201': 'red',    '202': 'red',
-    '210': 'white', '211': 'red',    '212': 'red',
-    '220': 'white', '221': 'red',    '222': 'black',
-};
-
-export const FLOWER_SPECIES_DEFS: Record<FlowerSpecies, FlowerSpeciesDef> = {
-    daisy: {
-        id: 'daisy',
-        colours: ['white', 'yellow', 'red', 'gold'],
-        hybrids: ['gold'],
-        table: DAISY_TABLE,
-    },
-    tulip: {
-        id: 'tulip',
-        colours: ['white', 'yellow', 'red', 'purple'],
-        hybrids: ['purple'],
-        table: TULIP_TABLE,
-    },
-    pansy: {
-        id: 'pansy',
-        colours: ['white', 'yellow', 'red', 'blue'],
-        hybrids: ['blue'],
-        table: PANSY_TABLE,
-    },
-    hibiscus: {
-        id: 'hibiscus',
-        colours: ['white', 'red', 'orange'],
-        hybrids: [],
-        table: HIBISCUS_TABLE,
-    },
-    lily: {
-        id: 'lily',
-        colours: ['white', 'yellow', 'red', 'black'],
-        hybrids: ['black'],
-        table: LILY_TABLE,
-    },
-};
+/** Breeding colours and hybrid rewards are tuned with the other garden rules. */
+export const FLOWER_SPECIES_DEFS: Record<FlowerSpecies, FlowerSpeciesDef> = BALANCE.flowerCrossPollination;
 
 // ─── which shipped bed is which species ───
 

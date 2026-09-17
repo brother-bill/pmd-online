@@ -592,6 +592,18 @@ export class PlotScene extends DistrictScene {
         // rolled second would show yesterday for a frame. Seeded on the plot
         // and the day, so arriving twice is arriving once.
         await this.rollGardenDay(report => void this.narrateRoll(report));
+        // Phaser owns this timer and destroys it on scene shutdown. Watering
+        // also resolves the day immediately, so a press at midnight is safe.
+        this.time.addEvent({
+            delay: BALANCE.gardenDayCheckMs,
+            loop: true,
+            callback: () => {
+                if (!this.editor.open() && !this.wateringBusy && !this.visitBusy) {
+                    void this.rollGardenDay(report => void this.narrateRoll(report))
+                        .catch(error => console.warn('[Garden] daily roll failed', error));
+                }
+            },
+        });
         // The camp's own beds become the owner's BEFORE the first draw, or
         // the yard would paint without them and repaint a frame later.
         await this.seedCampFlowers();
@@ -1445,25 +1457,17 @@ export class PlotScene extends DistrictScene {
      */
     async debugSleep(): Promise<ReturnType<PlotScene['debugGarden']>> {
         const { advanced } = await this.records.recordHomeSleep();
-        if (advanced) await this.debugAdvanceGardenDay();
+        if (advanced) {
+            const report = await this.garden.rollForSleep();
+            this.gardenDay = report.dayKey;
+            this.lastRoll = report;
+        }
         return this.debugGarden();
     }
 
-    /**
-     * Advance the garden one day, past the once-a-night stamp.
-     *
-     * `debugSleep` above goes through `recordHomeSleep`, which is idempotent
-     * within a LOCAL day on purpose — a second nap is not a second night. That
-     * makes it exactly the wrong crank for a probe that needs to watch a
-     * generation grow: a spec can only sleep once per calendar day, and the
-     * thing it is there to observe (a seeded breed chance per morning) takes
-     * several. So the two hooks are separate and each says what it is: use
-     * `sleepNight()` once to prove the BED advances the day, and this to turn
-     * the handle afterwards. It runs the same `rollForSleep` the bed does, so
-     * nothing about the roll itself is bypassed.
-     */
+    /** Advance a day for the ?debug probe without changing the real daily clock. */
     async debugAdvanceGardenDay(): Promise<ReturnType<PlotScene['debugGarden']>> {
-        const report = await this.garden.rollForSleep();
+        const report = await this.garden.debugAdvanceDay();
         this.gardenDay = report.dayKey;
         this.lastRoll = report;
         this.refreshInterior();
