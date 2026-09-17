@@ -1,3 +1,5 @@
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { InputDeviceService } from '../../services/input/input-device.service';
 import { inject, isDevMode } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { BaseScene } from '../base/base.scene';
@@ -124,6 +126,8 @@ interface DistrictGhost {
  * and hooks here rather than a fourth copy of the plumbing over there.
  */
 export abstract class DistrictScene extends BaseScene {
+    protected readonly inputDevice = inject(InputDeviceService);
+
     protected readonly assetService = inject(AssetService);
     protected readonly dialogService = inject(DialogService);
     protected readonly save = inject(SaveService);
@@ -691,7 +695,7 @@ export abstract class DistrictScene extends BaseScene {
         // Gamepad X (W3C button 2) = interact, the pad equivalent of E.
         let prevPadInteract = false;
         this.events.on('update', () => {
-            const pressed = padButtonPressed(activeGamepad(), 2);
+            const pressed = padButtonPressed(activeGamepad(), LibGamepadButton.X);
             if (pressed && !prevPadInteract) this.interactWithNearestStation();
             prevPadInteract = pressed;
         });
@@ -773,6 +777,10 @@ export abstract class DistrictScene extends BaseScene {
         return station ? this.stationLabel(station) : '';
     }
 
+    protected interactionPrompt(label: string): string {
+        return this.inputDevice.prompt(label, ['E'], [LibGamepadButton.X]);
+    }
+
     protected updatePrompt(): void {
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt) return;
@@ -784,7 +792,7 @@ export abstract class DistrictScene extends BaseScene {
         );
         this.nearestTarget = nearest?.key ?? null;
         if (nearest) {
-            this.interactPrompt.setText(`[E] ${this.promptLabel(nearest.key)}`).setVisible(true);
+            this.interactPrompt.setText(this.interactionPrompt(this.promptLabel(nearest.key))).setVisible(true);
         } else {
             this.interactPrompt.setVisible(false);
         }

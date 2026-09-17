@@ -1,3 +1,4 @@
+import { InputDeviceService } from './core/services/input/input-device.service';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -21,6 +22,7 @@ export class AppComponent {
     title = 'pmd-online';
 
     constructor() {
+        inject(InputDeviceService).start();
         this.trans.init();
         // Dev-only e2e hook (doc 11 §1); no-op in production builds
         this.testApi.install();

@@ -92,6 +92,9 @@ const LILY_TABLE: Record<string, FlowerColour> = {
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Ignore neutral stick noise when choosing prompt glyphs. */
+    inputDeviceDeadzone: 0.15,
+
     /** Native-size furniture arranged around the unchanged wares station, back to front. */
     waresStallDisplay: [
         { furniture: 'tent', dx: 0, dy: -34 },

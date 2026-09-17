@@ -1496,7 +1496,7 @@
                     "decorate": "Decorate"
                 },
                 "hint": {
-                    "keyboard": "Arrows choose · Enter picks or places · R turns · P switches pane · Backspace undoes · Esc is done",
+                    "controls": "{{move}}で選択 · {{confirm}}で取る・置く · {{rotate}}で回転 · {{pane}}で切替 · {{undo}}で戻す · {{back}}で終了",
                     "touch": "Tap a square to move the cursor, then use the buttons below."
                 },
                 "blocked": {
@@ -1830,7 +1830,7 @@
                 "tension": "Line tension",
                 "release": "It's pulling — let go!",
                 "log": "Pond log",
-                "hint": "Space/E or pad A: strike & reel · hold to reel, release on pulls · Esc/B: leave",
+                "hint": "{{strike}}：合わせる・巻く · 長押しで巻き、引かれたら離す · {{leave}}：終了",
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
                 "phase": {
@@ -1844,7 +1844,7 @@
                 "how": {
                     "title": "How to fish",
                     "1": "Cast, then watch the bobber. Something down there is making up its mind.",
-                    "2": "The moment it dips, strike: Space or E, pad A, or the Strike button.",
+                    "2": "沈んだら「合わせる」ボタンで合わせよう。",
                     "3": "Then hold the same button to reel — and let go the instant the line pulls, or it snaps.",
                     "4": "What you land is recorded in the Log, and pays a pond ticket."
                 },
@@ -1957,7 +1957,7 @@
                 "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
             },
             "pill": "Chat",
-            "hint": "T: チャット · Esc: 閉じる · SELECT: チャット",
+            "hint": "{{key}}でチャットを開きます。",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
@@ -2425,6 +2425,7 @@
                 "label": "エモートホイール",
                 "empty": "あいている わく {{n}}",
                 "hintKeys": "やじるしで えらぶ・Enterで おくる・Eで ならべる・Escで やめる",
+                "hintPad": "十字キー・スティックで選択 · Ⓐで送信 · Ⓑでキャンセル",
                 "hintTouch": "エモートを タップ・そとを タップで やめる",
                 "pickerLabel": "この わくの エモートを えらぶ",
                 "pickerFor": "わく {{n}}",
