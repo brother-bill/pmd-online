@@ -10,6 +10,8 @@ import {
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { animatedObject } from '../../../shared/config/animated-objects.config';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 /**
  * The set dressing a painted district ships ON the map (doc 32 §2, H2).
@@ -145,8 +147,9 @@ export interface AmbientNpcLoader {
 /**
  * Which of the map's NPC placements actually get drawn.
  *
- * Two are dropped, and both for the same reason — the townsfolk would be
- * standing on top of something that matters:
+ * Keep map order, reserving each accepted NPC's footprint before considering
+ * the next. Unsupported species reserve nothing. A later overlapping NPC is
+ * omitted rather than moved blindly onto a wall or table.
  *
  * - a placement within `minStationDistance` of a station point, because the
  *   station draws its OWN keeper there (the Guild Grounds' `shop` stall
@@ -155,19 +158,28 @@ export interface AmbientNpcLoader {
  * - a species outside sprite coverage, which would render as the Substitute
  *   "?" doll — a question mark standing in a park is worse set dressing than
  *   an empty patch of grass.
+ * - a placement overlapping an accepted ambient NPC's square footprint,
+ *   including diagonals and points straddling a tile boundary.
  */
 export function ambientNpcPlacements(
     npcs: readonly DistrictObject[],
     stations: readonly MapPoint[],
     opts: { hasSprite(species: string): boolean; minStationDistance: number },
 ): DistrictObject[] {
+    const placed: DistrictObject[] = [];
     return npcs.filter(npc => {
         const species = npc.props['species'];
         if (typeof species !== 'string' || !species) return false;
         if (!opts.hasSprite(species)) return false;
-        return !stations.some(
-            station =>
-                Math.hypot(station.x - npc.x, station.y - npc.y) < opts.minStationDistance,
-        );
+        if (
+            stations.some(
+                station =>
+                    Math.hypot(station.x - npc.x, station.y - npc.y) < opts.minStationDistance,
+            )
+        )
+            return false;
+        if (placed.some(other => chebyshev(npc, other) < BALANCE.ambientNpcSpacingPx)) return false;
+        placed.push(npc);
+        return true;
     });
 }
