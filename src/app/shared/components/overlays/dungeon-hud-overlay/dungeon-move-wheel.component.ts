@@ -14,7 +14,7 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
-import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { confirmFriendlyFire } from './friendly-fire-confirm';
 
 /** Screen positions for the four move slots (up / right / down / left). */
@@ -230,7 +230,7 @@ export class DungeonMoveWheelComponent {
     private readonly dialogService = inject(DialogService);
     private readonly sceneService = inject(SceneService);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly touchDevice = inject(TouchDeviceService);
+    protected readonly inputDevice = inject(InputDeviceService);
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -240,10 +240,10 @@ export class DungeonMoveWheelComponent {
 
 
     /** Phones/tablets (hover:none + pointer:coarse) — drives the latch. */
-    protected readonly touch = this.touchDevice.isTouchDevice;
+    protected readonly touch = this.inputDevice.isTouch;
 
     protected readonly hint = computed(() =>
-        this.touch() ? 'Tap a move · tap outside to cancel' : 'Q / LT · pick a move',
+        this.inputDevice.choose('Q · pick a move', 'LT / RT · pick a move', 'Tap a move · tap outside to cancel'),
     );
 
     /**
@@ -277,7 +277,10 @@ export class DungeonMoveWheelComponent {
 
     protected readonly spokes = computed(() => {
         const slots = this.moveSlots();
-        const glyph: Record<WheelDir, string> = { up: '↑', right: '→', down: '↓', left: '←' };
+        const glyph: Record<WheelDir, string> = {
+            up: this.inputDevice.choose('↑', 'Ⓨ'), right: this.inputDevice.choose('→', 'Ⓑ'),
+            down: this.inputDevice.choose('↓', 'Ⓐ'), left: this.inputDevice.choose('←', 'Ⓧ'),
+        };
         return (['up', 'right', 'down', 'left'] as WheelDir[]).map(dir => ({
             dir,
             glyph: glyph[dir],

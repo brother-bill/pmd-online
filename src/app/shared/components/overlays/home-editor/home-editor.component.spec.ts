@@ -1,6 +1,6 @@
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
@@ -11,7 +11,6 @@ import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { HomeEditorComponent } from './home-editor.component';
 import { getFurnitureDef } from '../../../config/furniture-registry';
@@ -133,9 +132,8 @@ async function setup(stocked: { itemId: string; qty: number }[] = [], options: S
             { provide: SyncService, useValue: { markDirty: () => undefined } },
             { provide: LibGamepadService, useValue: pad },
             { provide: TranslationService, useValue: fakeTranslate },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
-            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(false) } },
         ],
     });
 
@@ -325,9 +323,13 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
                 { provide: LibGamepadService, useValue: pad },
                 { provide: TranslationService, useValue: fakeTranslate },
-                { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
-                { provide: TouchDeviceService, useValue: { isTouchDevice: signal(true) } },
+                { provide: InputDeviceService, useFactory: () => {
+                    const input = new InputDeviceService();
+                    input.use('touch');
+                    return input;
+                } },
             ],
         });
         const store = TestBed.inject(HomeEditorStore);
@@ -416,9 +418,8 @@ async function setupWithEnglish(stocked: { itemId: string; qty: number }[] = [])
             { provide: SyncService, useValue: { markDirty: () => undefined } },
             { provide: LibGamepadService, useValue: new FakePad() },
             { provide: TranslationService, useValue: realTranslate },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
-            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(false) } },
         ],
     });
     const store = TestBed.inject(HomeEditorStore);
@@ -435,13 +436,53 @@ async function setupWithEnglish(stocked: { itemId: string; qty: number }[] = [])
 }
 
 describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () => {
+    it('updates visible hints immediately for pad, keyboard remaps and touch', async () => {
+        const ui = await setupWithEnglish();
+        const input = TestBed.inject(InputDeviceService);
+        input.use('gamepad');
+        ui.sync();
+        expect(ui.root.querySelector('.hint')?.textContent).toContain('Ⓐ picks or places');
+        expect(ui.root.querySelector('.hint')?.textContent).not.toContain('ENTER');
+        input.use('keyboard');
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.HOME_CONFIRM, { keys: ['k'] });
+        ui.sync();
+        expect(ui.root.querySelector('.hint')?.textContent).toContain('K picks or places');
+        input.use('touch');
+        ui.sync();
+        expect(ui.root.querySelector('.hint')?.textContent).toContain(lookupEn('story.home.editor.hint.touch'));
+        expect(ui.root.querySelectorAll('.touch-dpad .pad')).toHaveLength(4);
+    });
+
+    it('offers one accessible house action row with current shortcuts and a pad route to Residents', async () => {
+        const ui = await setup([], { open: false });
+        ui.store.setInsideHouse(true);
+        ui.fixture.detectChanges();
+        const root = ui.fixture.nativeElement as HTMLElement;
+        const buttons = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.house-dock button'));
+        expect(buttons()).toHaveLength(2);
+        expect(buttons()[0].textContent).toContain('F');
+        expect(buttons()[1].textContent).toContain('G');
+        expect(buttons().every(button => button.tabIndex === 0 && !button.disabled)).toBe(true);
+        const input = TestBed.inject(InputDeviceService);
+        input.use('gamepad');
+        ui.fixture.detectChanges();
+        expect(buttons()[0].textContent).toContain('Ⓨ');
+        expect(buttons()[1].textContent).toContain('Ⓐ');
+        ui.pad.press(LibGamepadButton.A);
+        expect(TestBed.inject(DialogService).open).toHaveBeenCalledTimes(1);
+        input.use('touch');
+        ui.fixture.detectChanges();
+        expect(buttons()[0].textContent?.trim()).toBe('story.home.editor.action.decorate');
+        expect(buttons()[1].textContent?.trim()).toBe('story.home.residents.title');
+    });
+
     it('explains the loop and the controls on the pane the editor opens on', async () => {
         const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
         // Palette is the opening pane…
         expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
         // …and both the "what for" line and the key list are legible from it.
         expect(ui.root.textContent).toContain(lookupEn('story.home.editor.how'));
-        expect(ui.root.textContent).toContain(lookupEn('story.home.editor.hint.keyboard'));
+        expect(ui.root.textContent).toContain('↑/↓ choose · Enter picks or places · R turns · P switches pane · Backspace undoes · Esc is done');
     });
 
     it('keeps the control list visible on every pane, not just the cursor one', async () => {
@@ -450,7 +491,7 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
             ui.fixture.componentInstance['activePane'].set(pane);
             ui.sync();
             expect(ui.root.querySelector('.hint')?.textContent, `hint missing on ${pane}`).toContain(
-                lookupEn('story.home.editor.hint.keyboard'),
+                '↑/↓ choose · Enter picks or places · R turns · P switches pane · Backspace undoes · Esc is done',
             );
         }
     });
@@ -642,9 +683,13 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
                 { provide: SaveService, useValue: save },
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
                 { provide: TranslationService, useValue: fakeTranslate },
-                { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
-                { provide: TouchDeviceService, useValue: { isTouchDevice: signal(true) } },
+                { provide: InputDeviceService, useFactory: () => {
+                    const input = new InputDeviceService();
+                    input.use('touch');
+                    return input;
+                } },
             ],
         });
         const store = TestBed.inject(HomeEditorStore);

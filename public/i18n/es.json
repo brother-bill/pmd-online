@@ -1496,7 +1496,7 @@
                     "decorate": "Decorate"
                 },
                 "hint": {
-                    "keyboard": "Arrows choose · Enter picks or places · R turns · P switches pane · Backspace undoes · Esc is done",
+                    "controls": "{{move}} elige · {{confirm}} toma o coloca · {{rotate}} gira · {{pane}} cambia de panel · {{undo}} deshace · {{back}} termina",
                     "touch": "Tap a square to move the cursor, then use the buttons below."
                 },
                 "blocked": {
@@ -1830,7 +1830,7 @@
                 "tension": "Line tension",
                 "release": "It's pulling — let go!",
                 "log": "Pond log",
-                "hint": "Space/E or pad A: strike & reel · hold to reel, release on pulls · Esc/B: leave",
+                "hint": "{{strike}}: clavar y recoger · mantén para recoger, suelta al tirar · {{leave}}: salir",
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
                 "phase": {
@@ -1844,7 +1844,7 @@
                 "how": {
                     "title": "How to fish",
                     "1": "Cast, then watch the bobber. Something down there is making up its mind.",
-                    "2": "The moment it dips, strike: Space or E, pad A, or the Strike button.",
+                    "2": "En cuanto se hunda, clava con el botón de clavar.",
                     "3": "Then hold the same button to reel — and let go the instant the line pulls, or it snaps.",
                     "4": "What you land is recorded in the Log, and pays a pond ticket."
                 },
@@ -1957,7 +1957,7 @@
                 "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
             },
             "pill": "Chat",
-            "hint": "T: chat · Esc: cerrar · SELECT: chat",
+            "hint": "Pulsa {{key}} para abrir el chat.",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
@@ -2425,6 +2425,7 @@
                 "label": "Rueda de gestos",
                 "empty": "Ranura vacía {{n}}",
                 "hintKeys": "Flechas para elegir · Intro para enviar · E para ordenar · Esc para cancelar",
+                "hintPad": "Cruceta / palanca para elegir · Ⓐ para enviar · Ⓑ para cancelar",
                 "hintTouch": "Toca un gesto · toca fuera para cancelar",
                 "pickerLabel": "Elige un gesto para esta ranura",
                 "pickerFor": "Ranura {{n}}",
