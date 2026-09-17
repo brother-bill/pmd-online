@@ -118,6 +118,13 @@ export const BALANCE = {
         lossReturn: 0,
         target: 21,
         dealerStand: 17, // stands on soft 17 too
+        decks: 1, // fresh shuffle before every round; never reshuffle mid-hand
+        openingCards: 2,
+        maxHands: 2, // one split, no resplitting
+        doubleMultiplier: 2,
+        splitAceDraws: 1, // then automatically stand
+        dealMs: 220,
+        holeFlipMs: 300,
         ranks: 13,
         suits: 4,
         faceValue: 10,

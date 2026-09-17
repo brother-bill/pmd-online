@@ -27,6 +27,18 @@ class FakeSave {
         return this.home as never;
     }
 
+    async placeHomeItem(itemId: string, patch: Record<string, unknown>) {
+        const before = this.home;
+        await this.updateHome(patch);
+        let consumed = false;
+        try {
+            consumed = await this.consumeFromStorage(itemId) || await this.removeFromBag(itemId);
+            return consumed;
+        } finally {
+            if (!consumed) this.home = before;
+        }
+    }
+
     async getStorage() {
         return this.storage.map(e => ({ ...e }));
     }
@@ -88,6 +100,113 @@ function stock(save: FakeSave, itemId: string, qty = 1) {
 }
 
 afterEach(() => TestBed.resetTestingModule());
+
+describe('HomeEditorStore — placement transaction', () => {
+    it('holds the hand, room, cursor and rotation steady while saving', async () => {
+        const { save, store } = setup(s => { stock(s, 'table'); stock(s, 'lamp'); });
+        await store.openEditor();
+        store.select('table');
+        store.setCursor({ x: 2, y: 2 });
+        store.rotate();
+        const before = structuredClone({ rooms: store.rooms(), storage: save.storage });
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        const update = save.updateHome.bind(save);
+        vi.spyOn(save, 'updateHome').mockImplementationOnce(async patch => {
+            await gate;
+            return update(patch);
+        });
+        const placing = store.place();
+        expect(store.saving()).toBe(true);
+        store.previewAt({ x: 4, y: 4 });
+        store.selectRoom(1);
+        store.select('lamp');
+        store.cancelHeld();
+        store.rotate();
+        store.close();
+        expect(await store.pickUp()).toBe(false);
+        expect(await store.undo()).toBe(false);
+        expect(await store.placeAt({ x: 4, y: 4 })).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.saving');
+        expect(store.rooms()).toEqual(before.rooms);
+        expect(save.storage).toEqual(before.storage);
+        expect(store.heldFurnitureId()).toBe('table');
+        expect(store.cursor()).toEqual({ x: 2, y: 2 });
+        expect(store.activeRoomIndex()).toBe(0);
+        expect(store.rot()).toBe(1);
+        expect(store.open()).toBe(true);
+        release();
+        expect(await placing).toBe(true);
+        expect(store.saving()).toBe(false);
+        expect(store.room()!.placed).toMatchObject([{ furnitureId: 'table', x: 2, y: 2, rot: 1 }]);
+        expect(store.heldFurnitureId()).toBeNull();
+    });
+
+    it.each(['edge', 'door', 'occupied', 'rotated-edge'])(
+        'a refused %s placement leaves hand, saved rooms and inventory unchanged', async reason => {
+            const { save, store } = setup(s => { stock(s, 'table', 2); });
+            await store.openEditor();
+            store.select('table');
+            if (reason === 'occupied') await store.placeAt({ x: 2, y: 2 });
+            if (reason === 'rotated-edge') store.rotate();
+            const room = store.room()!;
+            const cell = reason === 'door' ? roomDoor(room)
+                : reason === 'occupied' ? { x: 2, y: 2 }
+                : { x: room.w - 1, y: room.h - 1 };
+            store.previewAt(cell);
+            expect(store.validity()?.ok).toBe(false);
+            const before = structuredClone({ rooms: store.rooms(), home: save.home, storage: save.storage });
+            expect(await store.placeAt(cell)).toBe(false);
+            expect(store.rooms()).toEqual(before.rooms);
+            expect(save.home).toEqual(before.home);
+            expect(save.storage).toEqual(before.storage);
+            expect(store.heldFurnitureId()).toBe('table');
+            expect(store.announcement()?.tone).toBe('refusal');
+        },
+    );
+
+    it('previews an outside cell without clamping it to a different drop location', async () => {
+        const { store } = setup(s => stock(s, 'lamp'));
+        await store.openEditor();
+        store.select('lamp');
+        const outside = { x: store.room()!.w, y: 2 };
+        store.previewAt(outside);
+        expect(store.cursor()).toEqual(outside);
+        expect(store.validityKey()).toBe('story.home.editor.blocked.out-of-bounds');
+        expect(await store.confirm()).toBe(false);
+        expect(store.heldFurnitureId()).toBe('lamp');
+    });
+
+    it('does not spend two copies on overlapping confirms at the same cell', async () => {
+        const { save, store } = setup(s => stock(s, 'lamp', 2));
+        await store.openEditor();
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+
+        const results = await Promise.all([store.place(), store.place()]);
+
+        expect(results.filter(Boolean)).toHaveLength(1);
+        expect(store.room()!.placed).toHaveLength(1);
+        expect(save.storage).toEqual([{ itemId: 'lamp', qty: 1, lockedQty: 0 }]);
+    });
+
+    it('keeps the hand, inventory, saved room and drawn room on a failed save', async () => {
+        const { save, store } = setup(s => stock(s, 'lamp'));
+        await store.openEditor();
+        store.select('lamp');
+        const before = structuredClone({ home: save.home, storage: save.storage, rooms: store.rooms() });
+        vi.spyOn(save, 'updateHome').mockRejectedValueOnce(new Error('disk full'));
+
+        expect(await store.place()).toBe(false);
+
+        expect(save.home).toEqual(before.home);
+        expect(save.storage).toEqual(before.storage);
+        expect(store.rooms()).toEqual(before.rooms);
+        expect(store.heldFurnitureId()).toBe('lamp');
+        expect(store.canUndo()).toBe(false);
+        expect(store.announcement()?.tone).toBe('refusal');
+    });
+});
 
 describe('HomeEditorStore — opening', () => {
     it('refuses to open at tier 0 and says why', async () => {
