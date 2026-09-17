@@ -458,6 +458,89 @@ describe('peer-thrown supportive items (doc 10 §2 owner authority)', () => {
 });
 
 
+describe('room-targeted orbs', () => {
+    const orbs = [
+        { item: 'totter_orb', status: 'confusion' },
+        { item: 'petrify_orb', status: 'petrified' },
+        { item: 'foe_hold_orb', status: 'petrified' },
+        { item: 'warp_orb', status: undefined },
+    ] as const;
+
+    function enemy(id: string, x: number, y: number): DungeonEntity {
+        return { ...makeEntity(), id, isPlayer: false, position: { x, y } };
+    }
+
+    for (const hallway of [false, true]) {
+        it.each(orbs)(`$item targets only ${hallway ? 'nearby hallway foes' : 'foes in the user room'}`, async ({ item, status }) => {
+            const user = makeEntity();
+            user.position = { x: hallway ? 10 : 5, y: 3 };
+            const first = hallway ? enemy('first', 12, 3) : enemy('first', 1, 1);
+            const second = hallway ? enemy('second', 11, 3) : enemy('second', 4, 3);
+            const outside = hallway ? enemy('outside', 13, 3) : enemy('outside', 7, 3);
+            const boundary = hallway ? enemy('boundary', 9, 3) : enemy('boundary', 6, 3);
+            const { handler, context, store } = makeHandler([item], user);
+            context.isWalkable = ({ x, y }) =>
+                (x >= 1 && x <= 18 && y === 3) ||
+                (y >= 1 && y <= 5 && ((x >= 1 && x <= 5) || (x >= 7 && x <= 9)));
+            context.getRoomIndex = ({ x }) => x <= 5 ? 0 : x >= 7 && x <= 9 ? 1 : 0xff;
+            // Deliberately differ from flood-fill order: seeded effects must
+            // still follow the engine's enemy order after filtering.
+            context.getAllEnemies = () => [outside, first, boundary, second];
+            context.reportEnemyItemEffect = vi.fn();
+            context.warpEntity = vi.fn(target => {
+                target.position = { x: 8, y: 3 };
+                return true;
+            });
+
+            expect(await handler.useItem(item, user, context)).toBe(true);
+            expect(store.inventory()[0].count).toBe(0);
+            if (status) {
+                expect(hasStatus(first, status)).toBe(true);
+                expect(hasStatus(second, status)).toBe(true);
+                expect(hasStatus(outside, status)).toBe(false);
+                expect(hasStatus(boundary, status)).toBe(false);
+                expect(context.reportEnemyItemEffect).toHaveBeenCalledTimes(2);
+                expect(context.reportEnemyItemEffect).toHaveBeenNthCalledWith(1, first.id, [status]);
+                expect(context.reportEnemyItemEffect).toHaveBeenNthCalledWith(2, second.id, [status]);
+                expect(context.warpEntity).not.toHaveBeenCalled();
+            } else {
+                expect(context.warpEntity).toHaveBeenCalledTimes(2);
+                expect(context.warpEntity).toHaveBeenNthCalledWith(1, first);
+                expect(context.warpEntity).toHaveBeenNthCalledWith(2, second);
+                expect(context.reportEnemyItemEffect).not.toHaveBeenCalled();
+            }
+        });
+    }
+
+    it('spends a Totter Orb with no local foes and reports no effect', async () => {
+        const user = makeEntity();
+        const outside = enemy('outside', 6, 5);
+        const { handler, context, store, messages } = makeHandler(['totter_orb'], user);
+        context.getRoomIndex = ({ x }) => x <= 5 ? 0 : 1;
+        context.getAllEnemies = () => [outside];
+        context.reportEnemyItemEffect = vi.fn();
+
+        expect(await handler.useItem('totter_orb', user, context)).toBe(true);
+        expect(hasStatus(outside, 'confusion')).toBe(false);
+        expect(context.reportEnemyItemEffect).not.toHaveBeenCalled();
+        expect(messages).toContain('story.dungeon.item.orb-no-effect');
+        expect(store.inventory()[0].count).toBe(0);
+    });
+
+    it('still speeds up allies in other rooms', async () => {
+        const user = makeEntity();
+        const ally = { ...makeEntity(), id: 'ally', isPlayer: false, isAlly: true, position: { x: 8, y: 5 } };
+        const { handler, context } = makeHandler(['all_mach_orb'], user);
+        context.getRoomIndex = ({ x }) => x <= 5 ? 0 : 1;
+        context.getAllAllies = () => [ally];
+
+        await handler.useItem('all_mach_orb', user, context);
+
+        expect(user.stats.travelSpeed).toBe(2);
+        expect(ally.stats.travelSpeed).toBe(2);
+    });
+});
+
 describe('orb and item refusal feedback', () => {
     function shopkeeper(): DungeonEntity {
         const target = { ...makeEntity(), id: 'kecleon-shopkeeper', speciesName: 'Kecleon' };
