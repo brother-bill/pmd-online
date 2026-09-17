@@ -91,20 +91,24 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
     );
 
     it.each(TERRAINS.map(terrain => [terrain.id] as const))(
-        '%s: the road home is reachable on foot',
+        '%s: arrival can walk west into camp and east into the road home',
         id => {
-            const reach = mapReach(FIXTURES[id], marker(id, 'spawn'));
+            const spawn = marker(id, 'spawn');
+            const reach = mapReach(FIXTURES[id], spawn);
             const exit = FIXTURES[id].exits?.find(rect => rect.name === 'hub');
             expect(exit, `${id}.json 'hub' exit`).toBeDefined();
-            // The centre of the rect, as a sprite position: the walker has to
-            // be able to overlap it while MOVING, which is the exit rule.
-            const centre = { x: exit!.x + exit!.w / 2, y: exit!.y + exit!.h / 2 - 8 };
-            const { octants, closest } = reach.approach(centre);
-            expect(
-                octants.length,
-                `${id}'s way home at (${centre.x},${centre.y}) cannot be walked into — ` +
-                    `nearest standable is ${closest.toFixed(0)}px away`,
-            ).toBeGreaterThan(0);
+            // A 16px body must actually OVERLAP the exit, not just get close
+            // enough to show a station prompt. Its centre is (x, y + 8).
+            expect(spawn.x + 8).toBeLessThan(exit!.x);
+            expect(spawn.y + 16).toBeGreaterThan(exit!.y);
+            expect(spawn.y).toBeLessThan(exit!.y + exit!.h);
+            expect(reach.standable({ x: spawn.x - 16, y: spawn.y })).toBe(true);
+            for (let x = spawn.x; x < exit!.x; x += 2) {
+                expect(reach.standable({ x, y: spawn.y }), `${id} road at x=${x}`).toBe(true);
+            }
+            // The trigger sits at the eastern walkable boundary, before the
+            // solid scenery/world bound, so holding right can leave the map.
+            expect(reach.standable({ x: exit!.x + exit!.w, y: spawn.y })).toBe(false);
         },
     );
 

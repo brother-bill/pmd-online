@@ -407,10 +407,10 @@
      "rotation": 0,
      "type": "",
      "visible": true,
-     "x": 72,
-     "y": 439,
-     "width": 312,
-     "height": 8
+     "x": 399,
+     "y": 296,
+     "width": 8,
+     "height": 32
     }
    ],
    "visible": true,
@@ -495,8 +495,8 @@
      "visible": true,
      "width": 0,
      "height": 0,
-     "x": 228,
-     "y": 412
+     "x": 366,
+     "y": 304
     },
     {
      "id": 63,
@@ -531,8 +531,8 @@
      "visible": true,
      "width": 0,
      "height": 0,
-     "x": 228,
-     "y": 356
+     "x": 344,
+     "y": 352
     }
    ],
    "visible": true,

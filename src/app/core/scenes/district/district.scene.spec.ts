@@ -249,11 +249,57 @@ describe('a district scene reads its map (doc 32 §2)', () => {
             from: 'hub',
         });
         expect(fromHub.spawn).toEqual({ x: 160, y: 672 });
+        expect(fromHub.facing).toBe('up');
 
         // An arrival with no paired marker (and a map with no point named
         // 'spawn') keeps the descriptor's own spawn.
         const cold = mountDistrictMap(fakeScene() as never, NORTH_DESCRIPTOR, north);
         expect(cold.spawn).toEqual(NORTH_DESCRIPTOR.spawnDefault);
+        expect(cold.facing).toBe('down');
+    });
+
+    it.each([
+        ['plot', 'right', { x: 20, y: 306 }],
+        ['north', 'down', { x: 506, y: 96 }],
+        ['south', 'up', { x: 524, y: 656 }],
+    ] as const)('returning from %s lands on its hub road facing %s', (from, facing, spawn) => {
+        const mounted = mountDistrictMap(
+            fakeScene({ tileset: true }) as never,
+            HUB_DESCRIPTOR,
+            SQUARE as unknown as TiledMapJson,
+            { from },
+        );
+        expect(mounted.spawn).toEqual(spawn);
+        expect(mounted.facing).toBe(facing);
+    });
+
+    it.each([
+        ['north', NORTH_DESCRIPTOR, NORTH, 'hub', 'up', 'down'],
+        ['south', SOUTH_DESCRIPTOR, SOUTH, 'north_exit', 'down', 'up'],
+    ] as const)('%s road joins opposite edges in both directions', (road, descriptor, json, back, outward, homeward) => {
+        const exit = HUB_DESCRIPTOR.exits[road];
+        const returnExit = descriptor.exits[back];
+        expect(exit.to).toBe(descriptor.key);
+        expect(exit.intent).toBe(outward);
+        expect(returnExit.to).toBe(Scenes.HubWorld);
+        expect(returnExit.spawnOnArrival).toBe(road);
+        expect(returnExit.intent).toBe(homeward);
+        const mounted = mountDistrictMap(fakeScene() as never, descriptor, json as unknown as TiledMapJson, {
+            from: exit.spawnOnArrival,
+        });
+        expect(mounted.facing).toBe(outward);
+        const rect = mounted.exits.get(back)!;
+        // Both arrivals overlap their paired edge's vertical band and can
+        // continue inward without satisfying the return exit's intent.
+        expect(mounted.spawn.x).toBeGreaterThan(rect.x);
+        expect(mounted.spawn.x).toBeLessThan(rect.x + rect.w);
+        if (outward === 'up') {
+            expect(rect.y + rect.h).toBe(mounted.data.heightPx);
+            expect(mounted.spawn.y).toBeLessThan(rect.y);
+        } else {
+            expect(rect.y).toBe(0);
+            expect(mounted.spawn.y).toBeGreaterThan(rect.y);
+        }
     });
 
     it('the tile-layer shape still draws through its tileset, in layer order', () => {
@@ -319,6 +365,7 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         // Down the square's south road → the top of the beach path, which is
         // PMDO's own `entrance_north` marker and not the descriptor default.
         expect(mounted.spawn).toEqual({ x: 252, y: 12 });
+        expect(mounted.facing).toBe('down');
         expect(
             mountDistrictMap(fakeScene() as never, SOUTH_DESCRIPTOR, SOUTH as unknown as TiledMapJson)
                 .spawn,

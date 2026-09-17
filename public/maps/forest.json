@@ -877,10 +877,10 @@
      "rotation": 0,
      "type": "",
      "visible": true,
-     "x": 240,
-     "y": 463,
-     "width": 24,
-     "height": 8
+     "x": 383,
+     "y": 304,
+     "width": 8,
+     "height": 16
     }
    ],
    "visible": true,
@@ -990,8 +990,8 @@
      "visible": true,
      "width": 0,
      "height": 0,
-     "x": 252,
-     "y": 440
+     "x": 350,
+     "y": 304
     },
     {
      "id": 105,
@@ -1026,8 +1026,8 @@
      "visible": true,
      "width": 0,
      "height": 0,
-     "x": 252,
-     "y": 392
+     "x": 340,
+     "y": 344
     }
    ],
    "visible": true,
