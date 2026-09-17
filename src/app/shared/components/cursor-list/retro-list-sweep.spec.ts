@@ -122,6 +122,13 @@ describe('retro-list sweep (doc 29 §7b)', () => {
                 // can only be a comment, never a declared count. A declared
                 // count clips rows it cannot show, and there is no scroll to
                 // recover them (§3.6).
+                // The hub's bag still measures its window; its bounded
+                // four-move set deliberately sizes the panel to all rows.
+                if (surface.name === 'hub-menu.component') {
+                    expect(text).toContain(`[pageSize]="menuState() === 'moves' ? moves().length : 'auto'"`);
+                    expect(text).toMatch(/\.pane\.short\s*\{\s*height: auto;/);
+                    return;
+                }
                 const bindings = count(text, /\[appPmdCursorList\]=/g);
                 if (bindings === 0) return;
                 expect(count(text, /pageSize="auto"/g)).toBeGreaterThanOrEqual(bindings);

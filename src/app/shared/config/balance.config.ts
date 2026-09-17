@@ -1280,6 +1280,8 @@ export const BALANCE = {
      * be SEEN, where a flourish only has to land before the next turn.
      */
     emoteAnimHoldMs: 1200,
+    /** Remote hub move body animation wins over delayed walking presence. */
+    hubMoveFlourishHoldMs: 900,
     /** ...and under reduced motion, where the hold is one loop and no more. */
     emoteAnimReducedMs: 400,
     /** Reaction bubble (portrait/glyph) lifetime — shorter than a sentence. */

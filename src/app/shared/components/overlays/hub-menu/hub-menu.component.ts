@@ -58,9 +58,10 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
  * ## The browse pages window their rows (doc 29 §7b)
  *
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
- * else on it — rendering the slice that fits (`pageSize="auto"`) under an
+ * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
  * `app-pmd-cursor-rail`. The main page is five fixed entries and is left
- * alone: there is nothing to window.
+ * alone: there is nothing to window. Moves use the same cursor but show the
+ * whole moveset in a content-sized panel, just like the dungeon menu.
  *
  * **This overlay keeps its own keyboard and pad handling, and that is not a
  * third roving model** (doc 29 §7a's rule). The directive owns the CURSOR,
@@ -149,7 +150,8 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
                 <ul
                     class="menu-scroll"
                     [appPmdCursorList]="entries()"
-                    pageSize="auto"
+                    [pageSize]="menuState() === 'moves' ? moves().length : 'auto'"
+                    arrowsOut="pass"
                     #list="appPmdCursorList"
                     [ariaLabel]="menuState() === 'items' ? 'Bag' : 'Moves'">
                     @for (slot of list.window(); track slot.item.key) { @let entry = slot.item;
@@ -214,12 +216,11 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
                 height: calc(var(--ui-box-h, 1080px) * 0.4);
             }
 
-            /* A moveset is four entries by the game's own rule, so the Moves
-               page states a smaller box. The measurement needs a DEFINITE
-               height, not a big one — and 40% of the design box holding four
-               rows is a panel mostly made of nothing. */
+            /* Moves are a bounded set of four, not a viewport-sized bag.
+               Let all rows size the panel; an auto-measured 18% box loses
+               rows to font magnification and the pagination rail. */
             .pane.short {
-                height: calc(var(--ui-box-h, 1080px) * 0.18);
+                height: auto;
             }
 
             .menu-scroll {

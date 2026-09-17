@@ -98,7 +98,7 @@ scrolling, and paging it would be worse than the scrollbar.
 |---|---|---|---|
 | `dungeon-select-dialog` | `.dungeon-list` | chooser | **cursor list — shipped, §6** |
 | `kecleon-shop-dialog` | `.rows` | chooser | **cursor list — shipped, §7b.** Name + price + one button, so not a grid; all three tabs share ONE list and the info pane reads its cursor |
-| `hub-menu.component` | `.menu-scroll` | chooser | **cursor list — shipped, §7b.** Bag + Moves share one list; the overlay keeps its own key/pad handling and the directive owns the cursor, so this is still ONE roving model |
+| `hub-menu.component` | `.menu-scroll` | chooser | **cursor list — shipped, §7b.** Bag + Moves share one list; Bag measures its window, while the bounded four-move set renders together in a content-sized panel; the overlay keeps its own key/pad handling and the directive owns the cursor, so this is still ONE roving model |
 | `rescue-reward-dialog` | body region | chooser | **cursor list — shipped, §7b.** One control a row; a small pick, so the definite box is the `.pane`'s and the panel stays content-sized |
 | `dojo-dialog` | `.tab-panel` | chooser (one tab of three) | **cursor list — shipped, §7b.** Only Mazes is a chooser; Belts & Prizes has nothing pressable, so `[scroll]` is bound — `none` on the ladder, `body` on the reading tabs |
 | `team-log-dialog` | `.tab-panel` | **neither** — reference page + transcript | **§7a's third row, 2026-09-14.** Nothing on a Charter row can be pressed, eight fixed rows cannot overflow, and the Town page is a `role="log"` §8 fences. It hands the scroll back to the body instead of declaring one |
