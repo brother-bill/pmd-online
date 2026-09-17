@@ -79,6 +79,8 @@ export class FloorSyncService {
     private readonly session = inject(PartySessionService);
 
     private bettingPoolId?: string;
+    /** Lobby peers remain eligible while their arena presence is still loading. */
+    private sparArrivals = new Set<string>();
     private state: FloorSimState | null = null;
     private host: FloorHost | null = null;
     /** Ordered work waits for scene simulation, not just reducer application. */
@@ -485,6 +487,7 @@ export class FloorSyncService {
     ): void {
         this.stopFloor();
         this.bettingPoolId = sparring?.bettingPoolId;
+        if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
         const hostId = this.electFloorHost(floor);
         this.state = initialFloorState(floor, hostId);
         if (sparring) {
@@ -594,6 +597,7 @@ export class FloorSyncService {
     stopFloor(): void {
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
         this.bettingPoolId = undefined;
+        this.sparArrivals.clear();
         this.floorGeneration++;
         this.clearRecovery();
         this.journal.clear();
@@ -883,7 +887,14 @@ export class FloorSyncService {
             .peersOnFloor(floor)
             .map(p => p.peerId)
             .concat(this.session.selfId);
-        return electHost(onFloor);
+        // Co-op can repair a join-time election later, but betting cancels
+        // immediately on a foreign host. The agreed lobby roster gives all
+        // clients the same initial election before presence catches up.
+        for (const peerId of onFloor) this.sparArrivals.delete(peerId);
+        const arriving = this.session.peers()
+            .filter(peer => this.sparArrivals.has(peer.peerId))
+            .map(peer => peer.peerId);
+        return electHost([...onFloor, ...arriving]);
     }
 
     /**

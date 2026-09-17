@@ -1,4 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
+import type { DojoStartPayload } from '../../../shared/lib/multiplayer/protocol';
+import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo.config';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import {
@@ -78,6 +80,8 @@ export class DungeonRunService {
     private readonly _dojoBoutId = signal<string | null>(null);
     /** Open mat (doc 25 §5.1): this bout runs with no level sync at all. */
     private readonly _dojoUnrestricted = signal(false);
+    private readonly _sparring = signal<DojoStartPayload | null>(null);
+    readonly sparring = this._sparring.asReadonly();
     private _resume: RunResume | null = null;
 
     readonly dungeon = this._dungeon.asReadonly();
@@ -85,7 +89,7 @@ export class DungeonRunService {
     readonly isActive = computed(() => this._dungeon() !== null);
     readonly isPit = computed(() => this._pitFloor() > 0);
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
-    readonly isDojo = computed(() => this._dojoBoutId() !== null);
+    readonly isDojo = computed(() => this._dojoBoutId() !== null || this._sparring() !== null);
 
     startRun(def: DungeonDef, runSeed?: number): void {
         this._dungeon.set(def);
@@ -93,6 +97,7 @@ export class DungeonRunService {
         this._pitFloor.set(0);
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
+        this._sparring.set(null);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
     }
 
@@ -115,9 +120,39 @@ export class DungeonRunService {
         this._pitFloor.set(0);
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(bout.id);
+        this._sparring.set(null);
         this._dojoUnrestricted.set(unrestricted);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
         return true;
+    }
+
+    /** Preserve the agreed lobby payload until the arena starts floor sync. */
+    startSparring(payload: DojoStartPayload): void {
+        this.endRun();
+        this._joinFloor = null;
+        this._sharedMissions = null;
+        this._dungeon.set(dojoDungeonDef());
+        this._runSeed.set(payload.seed);
+        this._sparring.set(payload);
+    }
+
+    /** Arena geometry uses the solo dojo builder with the lobby's hazards. */
+    dojoArenaRules(): ArenaRuleset {
+        const spar = this._sparring();
+        if (!spar) return getDojoRuleset(this.dojoBout()?.ruleset ?? '');
+        const { hazards, levelCap } = spar.ruleset;
+        return {
+            ...getDojoRuleset('bare'),
+            levelCap,
+            pillars: hazards === 'terrain' || hazards === 'both',
+            water: hazards === 'terrain' || hazards === 'both',
+            traps: hazards === 'traps' || hazards === 'both',
+        };
+    }
+
+    /** An own-bag spar copies inventory independently of its level-sync rule. */
+    dojoUsesBag(): boolean {
+        return this._sparring()?.ruleset.items === 'bag' || this.dojoUnrestricted();
     }
 
     /** Is the active bout an open-mat one (no sync, own bag, no prizes)? */
@@ -131,6 +166,8 @@ export class DungeonRunService {
      * pre-bout brief and the copies cannot disagree about it.
      */
     dojoLevelCap(): number | null {
+        const spar = this._sparring();
+        if (spar) return spar.ruleset.levelSync ? spar.ruleset.levelCap : null;
         const bout = this.dojoBout();
         if (!bout || this.dojoUnrestricted()) return null;
         return getDojoRuleset(bout.ruleset).levelCap;
@@ -159,6 +196,7 @@ export class DungeonRunService {
         this._onBossFloor.set(false);
         this._pitFloor.set(0);
         this._dojoBoutId.set(null);
+        this._sparring.set(null);
         this._raidWeekKey.set(week.weekKey);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
         return true;
@@ -176,6 +214,7 @@ export class DungeonRunService {
         this._pitFloor.set(1);
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
+        this._sparring.set(null);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
     }
 
@@ -211,6 +250,7 @@ export class DungeonRunService {
         this._pitFloor.set(0);
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
+        this._sparring.set(null);
         this._resume = null;
     }
 

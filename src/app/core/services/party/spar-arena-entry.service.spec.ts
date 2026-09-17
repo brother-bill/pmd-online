@@ -1,0 +1,171 @@
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+// Scene modules read Phaser's UMD camera constants at import time.
+vi.hoisted(async () => {
+    const { phaserModuleMock } = await import('../../../../testing/phaser.mock');
+    vi.stubGlobal('Phaser', phaserModuleMock()['default']);
+});
+afterAll(() => vi.unstubAllGlobals());
+
+import { SparArenaEntryService } from './spar-arena-entry.service';
+import { DojoSessionService } from './dojo-session.service';
+import { PartySessionService } from './party-session.service';
+import { SparBettingService } from './spar-betting.service';
+import { FloorSyncService } from './floor-sync.service';
+import { SceneService } from '../scene/scene.service';
+import { DialogService } from '../dialog/dialog.service';
+import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
+import { TownRecordsService } from '../town-records/town-records.service';
+import { BaseScene } from '../../scenes/base/base.scene';
+import { DungeonScene } from '../../scenes/dungeon/dungeon.scene';
+import { Scenes } from '../../../shared/enums/scenes';
+import { DOJO_DEFAULT_RULESET } from '../../../shared/lib/multiplayer/dojo-ruleset';
+import { emptyDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
+import { buildDojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
+import { resetGameplayRng } from '../../../shared/lib/dungeon/rng';
+
+function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
+    const session = {
+        selfId,
+        isActive: signal(true),
+        peers: () => ['a-host', 'b-peer', 'c-spectator'].filter(id => id !== selfId)
+            .map(peerId => ({ peerId, location: 'hub', floor: 0 })),
+        peersOnFloor: () => [],
+        sendSparReady: vi.fn(),
+        broadcastDojoStart: vi.fn(),
+        onSparArenaState: vi.fn(),
+    };
+    const record = { ...emptyDojoRecord(), tickets: 2 };
+    const dialogs = { closeAll: vi.fn() };
+    TestBed.configureTestingModule({ providers: [
+        { provide: PartySessionService, useValue: session },
+        { provide: SparBettingService, useValue: {
+            active: () => true,
+            pool: () => ({ id: 'pool', host: 'a-host', phase: 'open' }),
+            lock: () => 'pool',
+        } },
+        { provide: TownRecordsService, useValue: {
+            dojo: async () => record,
+            spendDojoTickets: async () => ({ record, spent: true }),
+        } },
+        { provide: DialogService, useValue: dialogs },
+    ] });
+    const run = TestBed.inject(DungeonRunService);
+    const sync = TestBed.inject(FloorSyncService);
+    // Exercise the scene's real floor-sync handoff without constructing Phaser's renderer.
+    const transition = vi.fn(async () => {
+        DungeonScene.prototype['startMultiplayerFloor'].call({
+            run, floorSync: sync,
+            dungeonTurnStore: { floorNumber: () => 1 },
+            mpSeededSpawn: null,
+            seedFloorSyncEnemies: vi.fn(),
+            playerAdapter: { stats: { hp: 20, maxHp: 20 } },
+        } as unknown as DungeonScene);
+    });
+    const scene = Object.assign(Object.create(BaseScene.prototype) as BaseScene, {
+        scene: { key }, transitionTo: transition,
+    });
+    TestBed.inject(SceneService).setCurrentScene(scene);
+    TestBed.inject(SparArenaEntryService);
+    const dojo = TestBed.inject(DojoSessionService);
+    const payload = { seed: 123, ruleset: DOJO_DEFAULT_RULESET,
+        seats: ['a-host', 'b-peer'], bettingPoolId: 'pool' };
+    const receive = () => (session as unknown as PartySessionService).onDojoStart!(payload, 'a-host');
+    return { dojo, run, sync, session, dialogs, transition, payload, receive };
+}
+
+afterEach(() => {
+    TestBed.inject(FloorSyncService).stopFloor();
+    TestBed.resetTestingModule();
+    resetGameplayRng();
+});
+
+describe('spar lobby to arena', () => {
+    it.each(['b-peer', 'c-spectator'])('enters %s without an open lobby and preserves the pool', selfId => {
+        const s = setup(selfId);
+        s.receive();
+        TestBed.tick();
+        expect(s.dojo.pendingStart()).toBeNull();
+        expect(s.dialogs.closeAll).toHaveBeenCalledOnce();
+        expect(s.transition).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon, DungeonScene);
+        expect(s.run.runSeed()).toBe(123);
+        expect(s.run.isDojo()).toBe(true);
+        expect(s.run.dojoBout()).toBeNull();
+        expect(s.sync.match()).toMatchObject({ ruleset: s.payload.ruleset, seats: s.payload.seats });
+        expect(s.sync.isSpectator()).toBe(selfId === 'c-spectator');
+        expect(s.session.onSparArenaState).toHaveBeenLastCalledWith('pool',
+            expect.objectContaining({ hostId: 'a-host', floor: 1 }));
+        // Presence still says hub: do not elect a temporary host and refund the pool.
+        s.sync.reevaluateHost();
+        expect(s.sync.isHosting()).toBe(false);
+        TestBed.tick();
+        expect(s.transition).toHaveBeenCalledOnce();
+    });
+
+    it('consumes the opener start once after tickets are spent and the start is broadcast', async () => {
+        const s = setup();
+        // Seating is frozen by the pool; install the agreed seats before opening it.
+        const betting = TestBed.inject(SparBettingService);
+        vi.spyOn(betting, 'active').mockReturnValue(false);
+        s.dojo.takeSeat('a-host');
+        s.dojo.takeSeat('b-peer');
+        vi.mocked(betting.active).mockReturnValue(true);
+        await s.dojo.refreshTickets();
+        s.dojo.setSelfReady(true);
+        (s.session as unknown as PartySessionService).onSparReady!(true, 'b-peer');
+        await s.dojo.start(123);
+        TestBed.tick();
+        expect(s.session.broadcastDojoStart).toHaveBeenCalledExactlyOnceWith(s.payload);
+        expect(s.run.sparring()).toEqual(s.payload);
+        expect(s.sync.isHosting()).toBe(true);
+        expect(s.dojo.isReady('a-host')).toBe(false);
+        expect(s.dojo.pendingStart()).toBeNull();
+        expect(s.transition).toHaveBeenCalledOnce();
+        s.receive();
+        TestBed.tick();
+        expect(s.transition).toHaveBeenCalledOnce();
+    });
+
+    it('does not replace an expedition or retain a start received after leaving the party', () => {
+        const s = setup('b-peer', Scenes.Dungeon);
+        s.receive();
+        TestBed.tick();
+        expect(s.transition).not.toHaveBeenCalled();
+        expect(s.run.sparring()).toBeNull();
+        expect(s.dojo.pendingStart()).toBeNull();
+        s.session.isActive.set(false);
+        s.receive();
+        TestBed.tick();
+        expect(s.transition).not.toHaveBeenCalled();
+        expect(s.dojo.pendingStart()).toBeNull();
+    });
+
+    it('builds a seeded mat, uses agreed level and bag rules, and clears sparring on exit', () => {
+        const s = setup();
+        s.run.setResume({ floor: 5, belly: 10, inventory: [] });
+        s.run.setJoinFloor(5);
+        s.run.startSparring({ ...s.payload, ruleset: {
+            ...s.payload.ruleset, levelCap: 30, items: 'bag', hazards: 'both',
+        } });
+        expect(s.run.peekResumeFloor()).toBe(1);
+        expect(s.run.dojoLevelCap()).toBe(30);
+        expect(s.run.dojoUsesBag()).toBe(true);
+        expect(s.run.dojoArenaRules()).toMatchObject({ water: true, traps: true, pillars: true });
+        const arena = buildDojoArena(s.run.runSeed(), 2, s.run.dojoArenaRules());
+        expect(arena).toEqual(buildDojoArena(s.run.runSeed(), 2, s.run.dojoArenaRules()));
+        const spawns = DungeonScene.prototype['mpSpawnAssignments'].call({
+            run: s.run, session: s.session, dojoArena: arena,
+            dungeonRenderer: { getDataManager: () => ({ getTileAt: () => ({ type: 1 }) }) },
+        } as unknown as DungeonScene, 1, 1);
+        expect(spawns.get('a-host')).toEqual(arena.westSpawns[0]);
+        expect(spawns.get('b-peer')).toEqual(arena.eastSpawns[0]);
+        expect(new Set([...spawns.values()].map(p => `${p.x},${p.y}`)).size).toBe(3);
+        s.run.startSparring({ ...s.payload, ruleset: { ...s.payload.ruleset, levelSync: false } });
+        expect(s.run.dojoLevelCap()).toBeNull();
+        expect(s.run.dojoUsesBag()).toBe(false);
+        s.run.endRun();
+        expect(s.run.sparring()).toBeNull();
+        expect(s.run.isDojo()).toBe(false);
+    });
+});
