@@ -1,3 +1,4 @@
+import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
 import type { GameObjects } from 'phaser';
 import { tileToWorld } from '../../../shared/config/dungeon.config';
 import { AppEvents, EventBus } from '../../../shared/events';
@@ -322,6 +323,7 @@ export class DungeonScene extends BaseScene {
     private monsterHouseAmbush = false;
     /** The floor `buildDungeon` last laid out — what the entry card names. */
     private builtFloorNumber = 1;
+    private readonly floorEntry = inject(DungeonFloorEntryService);
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
@@ -477,6 +479,8 @@ export class DungeonScene extends BaseScene {
     override async onPreload() {
         // Active main-quest run drives the tileset (doc 02); fallback = debug map
         this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
+
+        this.beginFloorEntry(this.run.peekResumeFloor() ?? 1);
 
         // Pit resume: capture the copies' snapshot BEFORE anything consumes
         // the resume payload (initTurnSystem does, ahead of ally spawns)
@@ -717,10 +721,6 @@ export class DungeonScene extends BaseScene {
 
         // Turn system setup
         await this.initTurnSystem(spawnX, spawnY);
-
-        // Floor fully staged (tiles, items, allies, enemies) — fade in
-        this.cameras.main.setAlpha(1);
-        this.cameras.main.fadeIn(300, 0, 0, 0);
 
         this.announceFloorEntry();
 
@@ -1595,6 +1595,7 @@ export class DungeonScene extends BaseScene {
         // Ground menu OR any open DOM dialog OR a focused chat input owns
         // input (doc 10 input worlds): typing never walks the player
         this.player.isUiCaptured = () =>
+            this.floorEntry.card() !== null ||
             this.dungeonTurnStore.groundMenuOpen() ||
             this.dungeonTurnStore.moveWheelOpen() ||
             this.dialogService.hasOpenDialogs() ||
@@ -2537,6 +2538,19 @@ export class DungeonScene extends BaseScene {
             this.waitingAtStairs = false; // fresh floor = live combatant again
             this.revivesSent.clear();
             this.fallenHinted.clear();
+        }
+
+        // Reveal only after all local floor assets/entities are staged, before
+        // either gameplay or a boss cinematic can run behind the curtain.
+        if (this.floorEntry.card()) {
+            const revealed = await this.floorEntry.reveal(() => {
+                this.cameras.main.fadeEffect.reset();
+                this.cameras.main.setAlpha(1);
+            });
+            if (!revealed) return; // scene shutdown cancelled the entry
+        } else {
+            // Dojo entries have no floor title.
+            this.cameras.main.setAlpha(1);
         }
 
         // Boss floors open with the scripted interaction (doc 03 §1) —
@@ -5842,7 +5856,9 @@ export class DungeonScene extends BaseScene {
         // Fade to black BEFORE tearing down, and stay black through the
         // rebuild — otherwise the new tilemap is visible while entities
         // are still loading (pop-in). Revealed after initTurnSystem.
-        await this.fadeToBlack(150);
+        await this.fadeToBlack(prefersReducedMotion()
+            ? BALANCE.floorEntryReducedFadeMs
+            : BALANCE.floorEntryFadeOutMs);
 
         void this.persistLeader();
         this.captureCarryOver();
@@ -5873,6 +5889,8 @@ export class DungeonScene extends BaseScene {
                 );
             }
         }
+
+        this.beginFloorEntry(nextFloor);
 
         // Rebuild dungeon with same tileset (seeded by the NEXT floor number)
         await this.buildDungeon(this.currentMapName, nextFloor);
@@ -5908,14 +5926,19 @@ export class DungeonScene extends BaseScene {
         // Re-initialize turn system
         await this.initTurnSystem(spawnX, spawnY, false);
 
-        // New floor fully staged — fade back in
-        this.cameras.main.fadeIn(300, 0, 0, 0);
         this.announceFloorEntry();
     }
 
+    private beginFloorEntry(floor: number): void {
+        if (this.run.dojoBout()) return;
+        this.floorEntry.begin(
+            this.run.dungeon()?.displayName ?? this.currentMapName,
+            floor,
+        );
+    }
+
     /**
-     * The floor-entry card (doc 30 §1.7) — "Beach Cave / B3F" over the
-     * fade-in, drawn by the HUD (it is not a dialog and takes no input).
+     * Announce the ready floor once through the HUD message log.
      *
      * The floor number comes off `builtFloorNumber`, not the store: a floor
      * advance builds the layout BEFORE `advanceFloor()` moves the store on,
@@ -5994,6 +6017,12 @@ export class DungeonScene extends BaseScene {
         }
         const def = this.run.dungeon();
         if (!def) return;
+
+        await this.fadeToBlack(prefersReducedMotion()
+            ? BALANCE.floorEntryReducedFadeMs
+            : BALANCE.floorEntryFadeOutMs);
+        this.builtFloorNumber = this.dungeonTurnStore.floorNumber() + 1;
+        this.beginFloorEntry(this.builtFloorNumber);
 
         // Warm every cutscene stinger now — the arena build + walk-in give
         // the downloads a head start, so the guardian's "snap" cue lands on
@@ -6913,6 +6942,7 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.floorEntry.clear();
         this.cutsceneStage?.destroyAll();
         this.cutsceneStage = undefined;
         this.bossIntroDone = false;
