@@ -401,7 +401,6 @@
             },
             "station": {
                 "gate": "Puerta de la mazmorra",
-                "gate-sub": "¡Empieza tu aventura!",
                 "board": "Tablón de anuncios",
                 "shop": "Tienda de Kecleon",
                 "tmshop": "MT de Kecleon",
@@ -2444,11 +2443,9 @@
             }
         },
         "district": {
-            "interaction-hint": "Las etiquetas indican dónde interactuar. Los demás Pokémon son parte del ambiente.",
             "north": {
                 "station": {
                     "guildhall": "El Gremio",
-                    "guildhall-sub": "Lee el diario del equipo",
                     "megashop": "Megapiedras",
                     "quiz": "Carpa del test",
                     "dojo": "Dojo de Marowak"
@@ -2457,11 +2454,6 @@
                     "retake": "¿Repetir el test de personalidad? El resultado se une a tu equipo como nuevo inicial: tu progreso nunca se reinicia.",
                     "yes": "Hacer el test",
                     "no": "Ahora no"
-                },
-                "sign": {
-                    "title": "↑ Recinto del Gremio",
-                    "body": "Dojo · Patio · Gremio",
-                    "locked": "Las puertas del dojo siguen cerradas."
                 }
             },
             "south": {
@@ -2469,11 +2461,6 @@
                     "post": "Oficina de trueque",
                     "spring": "Manantial Lumínico",
                     "pond": "Estanque de Whiscash"
-                },
-                "sign": {
-                    "title": "↓ El Embarcadero",
-                    "body": "Pesca · Trueque · Manantial",
-                    "locked": "El viejo estanque sigue cerrado."
                 }
             }
         },
