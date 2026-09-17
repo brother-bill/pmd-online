@@ -63,6 +63,7 @@ import {
     followWithFixedZoom,
     keepLabelOnMap,
 } from './district-plumbing';
+import { installDistrictPhysics } from './district-physics';
 import type { CameraFadeEvents } from './district-plumbing';
 
 /**
@@ -347,6 +348,7 @@ export abstract class DistrictScene extends BaseScene {
             debug: isDevMode(),
         });
         this.adoptMap(mounted);
+        installDistrictPhysics(this);
 
         const leader = await this.save.getLeader();
         if (!this.scene.isActive()) return;
