@@ -13,6 +13,20 @@
         "status_raid_claimed": "レイド受取済み"
     },
     "story": {
+        "wardrobe": {
+            "title": "アクセサリー",
+            "hint": "このポケモンの帽子とネックレスを選びましょう。保存すると身につけます。",
+            "hat": "帽子",
+            "neck": "ネックレス",
+            "none_hat": "帽子なし",
+            "none_neck": "ネックレスなし",
+            "save": "見た目を保存",
+            "cancel": "キャンセル",
+            "error": "見た目を読み込み、または保存できませんでした。もう一度お試しください。",
+            "straw-hat": "麦わら帽子",
+            "ribbon-hat": "青いリボンの帽子",
+            "gold-pendant": "金のペンダント"
+        },
         "casino": {
             "daily": "毎日の無料コイン投げ",
             "station": "ニャースのカジノ",
@@ -2492,14 +2506,15 @@
                 "label": "エモートホイール",
                 "empty": "あいている わく {{n}}",
                 "hintKeys": "やじるしで えらぶ・Enterで おくる・Eで ならべる・Escで やめる",
-                "hintPad": "十字キー・スティックで選択 · Ⓐで送信 · Ⓑでキャンセル",
+                "hintPad": "十字キー・スティックで選択 · Ⓐで送信 · Ⓧで並べ替え · Ⓑでキャンセル",
                 "hintTouch": "エモートを タップ・そとを タップで やめる",
                 "pickerLabel": "この わくの エモートを えらぶ",
                 "pickerFor": "わく {{n}}",
                 "clear": "(からにする)",
                 "arrange": "ならべる",
                 "arrangePick": "わくを えらぶ",
-                "hintPicker": "やじるしで えらぶ・Enterで きめる・Escで もどる"
+                "hintPicker": "やじるしで えらぶ・Enterで きめる・Escで もどる",
+                "hintPickerPad": "十字キーで選択 · Ⓐで設定 · Ⓑで戻る"
             },
             "kind": {
                 "anim": "あいぼうが うごきで あらわす。",

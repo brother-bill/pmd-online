@@ -13,6 +13,13 @@ docker bind mount are vestigial). Raw asset *sources* for regeneration live
 outside the repo at `~/pokemon-assets` (SpriteCollab, PMDODump, generator
 scripts).
 
+Attribution sidecars ship with the client under `/asset-attribution/` and are
+linked from `/wiki#credits`. The [inventory and publishing procedure](asset-attribution.md)
+also places a copy under the CDN's `meta/attribution/` during the operator's
+asset upload. It records pinned artist credits and explicitly unresolved
+audio/UI contributors; do not replace those records with links to upstream
+`master` or assume a source-repo code license covers the art.
+
 ## Topology
 
 ```
@@ -117,8 +124,8 @@ curl -s -o /dev/null -w "%{http_code}\n" -I https://assets.tahatime.com/particle
 # 2. What does CORS say for YOUR origin?
 curl -s -D- -o /dev/null -H "Origin: https://local1.pmd-online.com" \
   https://assets.tahatime.com/particle/manifest.json | grep -i access-control
-# Expect: access-control-allow-origin echoing YOUR origin + vary: Origin.
-# A DIFFERENT fixed origin (or a header with no Origin sent) = zone rule interference.
+# Expect: access-control-allow-origin: * (the bucket's wildcard policy).
+# An echoed/fixed origin or missing ACAO = stale cache or zone rule interference.
 
 # 3. Same request against the r2.dev public URL — bypasses the zone AND cache.
 #    Right here + wrong on the custom domain = zone rule/Worker OR stale cache.

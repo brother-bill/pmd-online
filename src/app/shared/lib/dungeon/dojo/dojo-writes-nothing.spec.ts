@@ -441,7 +441,7 @@ describe('the scene keeps the dojo out of every write path', () => {
 
     it('arms no story beat and rolls no weather inside a bout', () => {
         expect(source).toMatch(/this\.run\.isDojo\(\)[\s\S]{0,40}\)\s*\{\s*\n\s*return;/);
-        expect(source).toMatch(/!bossFloor && !dojoBout/);
+        expect(source).toMatch(/!bossFloor && !this\.dojoArena/);
     });
 
     it('leaves by its own door, touching none of the expedition settlement', () => {
@@ -489,7 +489,7 @@ describe('the scene keeps the dojo out of every write path', () => {
             source.indexOf('if (this.run.isDojo()) {'),
             source.indexOf('} else {', source.indexOf('if (this.run.isDojo()) {')),
         );
-        expect(dojoBag).toContain('dojoUnrestricted()');
+        expect(dojoBag).toContain('dojoUsesBag()');
         expect(dojoBag).toContain('getBag()');
         expect(dojoBag).not.toContain('removeFromBag');
     });

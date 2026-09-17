@@ -1,3 +1,5 @@
+import { AppearanceService } from '../../services/appearance/appearance.service';
+import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../services/input/input-device.service';
 import { inject, isDevMode } from '@angular/core';
@@ -37,6 +39,7 @@ import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './distric
 import { nearestWithin } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
 import { releaseCollider } from './collider-swap';
+import { bindPromptUpdates } from './prompt-lifetime';
 import {
     aboveTextureKey,
     belowTextureKey,
@@ -133,6 +136,9 @@ export abstract class DistrictScene extends BaseScene {
     protected readonly assetService = inject(AssetService);
     protected readonly dialogService = inject(DialogService);
     protected readonly save = inject(SaveService);
+    protected readonly appearance = inject(AppearanceService);
+    private releaseAppearance?: () => void;
+
     protected readonly musicService = inject(MusicService);
     protected readonly session = inject(PartySessionService);
     protected readonly hubMenu = inject(HubMenuService);
@@ -368,6 +374,8 @@ export abstract class DistrictScene extends BaseScene {
         // Resolve the arrival before building the walker: sprite, shadow and
         // Arcade body start together, then the camera follows that position.
         // Outdoor walkers have no dungeon grid to warp after construction.
+        await this.applyLeaderAppearance(leader);
+        if (!this.scene.isActive()) return;
         this.player.face(mounted.facing);
         this.attachPlayerCollider();
         followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, {
@@ -390,11 +398,19 @@ export abstract class DistrictScene extends BaseScene {
             .setVisible(false);
         this.attachExitOverlaps();
 
-        this.events.on('update', () => this.updatePrompt());
         // The prompt GLUES to the sprite on postupdate — after physics has
         // moved it this frame. Setting it in update() lags one step behind and
         // the label visibly shakes against the smooth sprite.
-        this.events.on('postupdate', () => this.followPrompt());
+        const prompt = this.interactPrompt;
+        bindPromptUpdates(this.events, prompt, {
+            update: () => this.updatePrompt(),
+            follow: () => this.followPrompt(),
+            release: () => {
+                if (this.interactPrompt !== prompt) return;
+                this.interactPrompt = undefined;
+                this.nearestTarget = null;
+            },
+        });
         // Presence: peers see us HERE, never as a ghost on another map.
         this.events.on('update', () => this.syncPresence());
 
@@ -407,6 +423,21 @@ export abstract class DistrictScene extends BaseScene {
 
     /** Per-visit state a subclass must clear before anything is staged. */
     protected resetVisitState(): void {}
+
+    /** Bind the current roster identity even when two leaders share a species. */
+    protected async applyLeaderAppearance(leader?: PmdRosterEntry): Promise<void> {
+        this.releaseAppearance?.();
+        const player = this.player;
+        if (!leader) {
+            player?.driver?.setAccessories([]);
+            this.session.updateLocalStatus({ accessories: '' });
+            return;
+        }
+        this.releaseAppearance = await this.appearance.bind(this, leader.id, ids => {
+            player?.driver?.setAccessories(ids);
+            this.session.updateLocalStatus({ accessories: ids.join(',') });
+        });
+    }
 
     /**
      * The leader is known and nothing of this visit has loaded yet — the one
@@ -956,6 +987,7 @@ export abstract class DistrictScene extends BaseScene {
                 void this.spawnGhost(peer.peerId, peer.species, peer.name, peer.x, peer.y);
                 continue;
             }
+            ghost.driver.setAccessories(parseAccessoryIds(peer.accessories));
             // Ease toward the last reported position; a warp (a scene change,
             // a visit swap) snaps instead of sliding across the map.
             const dist = Phaser.Math.Distance.Between(

@@ -590,6 +590,7 @@ export class DungeonPlayer {
         const oldShadow = this.shadow;
         old?.off('animationcomplete', this.onAnimationComplete, this);
 
+        driver.setAccessories?.(this.animationDriver?.getAccessories?.() ?? []);
         this.animationDriver = driver;
         const worldX = old?.x ?? tileToWorld(this.currentGridPosition.x);
         const worldY = old?.y ?? tileToWorld(this.currentGridPosition.y);
