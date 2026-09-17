@@ -236,7 +236,6 @@ import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-d
 import { DatabaseService } from '../../services/database/database.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RegistryService } from '../../services/registry/registry.service';
-import type { RunRecruitReport } from '../../../shared/lib/registry/registry-types';
 import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { TestApiService } from '../../services/test-api/test-api.service';
 import { firstValueFrom } from 'rxjs';
@@ -313,14 +312,6 @@ export class DungeonScene extends BaseScene {
     private readonly guildRegistry = inject(RegistryService);
     private readonly trans = inject(TranslationService);
 
-    /**
-     * Recruits made during THIS run, with the floor each joined on — the
-     * payload of the run-end field report (doc 28 §3.1). Cleared when a run
-     * report is sent, so a resumed park never re-reports old recruits.
-     */
-    private runRecruits: RunRecruitReport[] = [];
-    /** This run's report id; also what pairs the start and end reports. */
-    private runReportId: string | null = null;
     private readonly chat = inject(ChatService);
     /** A Monster House is live and owns the BGM (doc 30 §1.7). */
     private monsterHouseAmbush = false;
@@ -611,10 +602,6 @@ export class DungeonScene extends BaseScene {
         // Build the initial dungeon with whatever is loaded now (a quicksave
         // resume seeds the saved floor's layout instead of floor 1)
         await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor());
-
-        // Field report, run start (doc 28 §3.1) — the register learns which
-        // expedition this is before anything can be recruited on it.
-        this.reportRunStart(this.run.dungeon()?.floors ?? 0);
 
         // Mega evolution (2026-07-16): a leader holding its stone enters in
         // mega form — the sprite loads the mega variant (own cache key), so
@@ -2109,20 +2096,6 @@ export class DungeonScene extends BaseScene {
                 shiny: recruit.shiny === true,
                 origin: 'wild',
             });
-            // File it with the register (doc 28 §1) and remember it for the
-            // run's field report. Neither is awaited into the turn: the
-            // recruit is already on the roster, and a dungeon turn must not
-            // wait on the network (doc 19 §7).
-            this.runRecruits.push({
-                localId: entry.id,
-                species: entry.species,
-                dexNo: entry.dexNo,
-                level: entry.level,
-                shiny: entry.shiny === true,
-                floor: this.dungeonTurnStore.floorNumber(),
-                recruitedAt: entry.recruitedAt,
-            });
-            void this.guildRegistry.register(entry, 'wild');
             if (entry.partySlot > 0 && this.entityGrid) {
                 const spawned = await this.spawnAllyEntity(entry, recruit.position);
                 if (spawned) return 'party';
@@ -3338,12 +3311,6 @@ export class DungeonScene extends BaseScene {
             this.activeMissions = [];
             for (const sprite of this.missionClientSprites.values()) sprite.destroy();
             this.missionClientSprites.clear();
-            // Field report, run end (doc 28 §3.1): every recruit this run made
-            // with the floor it joined on. Fire-and-queue — the hub transition
-            // below never waits on the register.
-            this.reportRunEnd(
-                endReason === 'clear' ? 'clear' : endReason === 'defeat' ? 'collapse' : 'escape',
-            );
             // Thievery settles here (doc 30 §1.3). Anything still held when
             // the run ends left the dungeon with the party, so it counts as
             // stolen — the on-floor paths (stairs, Escape Orb, warp, the
@@ -4540,47 +4507,6 @@ export class DungeonScene extends BaseScene {
         return typeof value === 'string' ? value : key;
     }
 
-    /**
-     * Field report, run start (doc 28 §3.1, decision 2026-09-09). Fired once
-     * per run at the first floor build; party runs report the SHARED
-     * `RunStartPayload.runSeed`, so the register sees one seed per expedition
-     * rather than one per player's local guess.
-     *
-     * Fire-and-queue like every other registry write, and never on a pit run:
-     * pit copies are not roster Pokémon and their recruits are not real.
-     */
-    private reportRunStart(floorCount: number): void {
-        if (this.run.isPit() || this.runReportId !== null) return;
-        const dungeonId = this.run.dungeon()?.id;
-        if (!dungeonId) return;
-        this.runReportId = `${dungeonId}-${this.run.runSeed()}-${Date.now()}`;
-        this.runRecruits = [];
-        void this.saveService.getParty().then(party =>
-            this.guildRegistry.reportRunStart(
-                this.runReportId!,
-                dungeonId,
-                this.run.runSeed(),
-                floorCount,
-                party.map(m => m.id),
-            ),
-        );
-    }
-
-    /** Field report, run end — clear, collapse or escape (doc 28 §3.1). */
-    private reportRunEnd(outcome: 'clear' | 'collapse' | 'escape'): void {
-        const runId = this.runReportId;
-        if (!runId) return;
-        const recruits = this.runRecruits;
-        this.runReportId = null;
-        this.runRecruits = [];
-        void this.guildRegistry.reportRunEnd(
-            runId,
-            outcome,
-            this.dungeonTurnStore.floorNumber(),
-            recruits,
-        );
-    }
-
     private findAdjacentFreeTile(center: GridPosition): GridPosition | null {
         const offsets = [
             [0, 1],
@@ -4694,7 +4620,7 @@ export class DungeonScene extends BaseScene {
             origin: 'raid',
         });
         await this.saveService.markRaidClaimed(weekKey);
-        void this.guildRegistry.register(entry, 'raid');
+        void this.guildRegistry.register(entry, 'raid', { weekKey });
         // Tell the party immediately — peers key their own priority off this.
         this.session.updateLocalStatus({ rc: 1 });
 
@@ -4757,12 +4683,11 @@ export class DungeonScene extends BaseScene {
 
         const level = this.run.bossLevel();
         const moves = await getDefaultMoveset(def.boss.species, level);
-        const entry = await this.saveService.addToRoster(def.boss.species, level, {
+        await this.saveService.addToRoster(def.boss.species, level, {
             moves,
             isBossRecruit: true,
             origin: 'boss',
         });
-        void this.guildRegistry.register(entry, 'boss');
         const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {
@@ -6158,14 +6083,13 @@ export class DungeonScene extends BaseScene {
             // raid prize is, so it gets the same deal: with no room it waits
             // on the register instead of evaporating into a full roster.
             if (await this.saveService.canAddToRoster()) {
-                const entry = await this.saveService.addToRoster(species, level, {
+                await this.saveService.addToRoster(species, level, {
                     moves,
                     isBossRecruit: true,
                     shiny: true,
                     toStorage: true,
                     origin: 'boss',
                 });
-                void this.guildRegistry.register(entry, 'boss');
                 this.dungeonTurnStore.addMessage(
                     `✨ Trial ${trial} conquered! The shiny ${species} was sent to storage!`,
                 );

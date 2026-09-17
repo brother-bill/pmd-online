@@ -943,6 +943,12 @@
             }
         },
         "register": {
+            "sync": {
+                "http_error": "El Registro del Gremio no pudo sincronizarse (HTTP {{status}}). Puedes seguir jugando con tus Pokémon; los sellos y las liberaciones pendientes se reintentarán en la próxima sincronización.",
+                "unavailable": "El Registro del Gremio no está disponible. Puedes seguir jugando con tus Pokémon; los sellos y las liberaciones pendientes se reintentarán en la próxima sincronización.",
+                "missing_context": "A un registro antiguo le falta la naturaleza del test o la semana de la incursión. Sigue pendiente; puedes seguir jugando con ese Pokémon sin sello.",
+                "invalid_response": "El Registro del Gremio no pudo confirmar este sello o esta liberación. Sigue pendiente; tus Pokémon locales no han cambiado."
+            },
             "title": "Team & Guild Register",
             "tabs_label": "Team desk sections",
             "tab": {

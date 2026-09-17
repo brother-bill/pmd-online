@@ -667,7 +667,9 @@ const PAD = {
                 </div>
 
                 <p class="live" role="status" aria-live="polite">{{ announcement() }}</p>
-                <p class="notice" role="status" [class.empty]="!notice()">{{ notice() }}</p>
+                <p class="notice" role="status" [class.empty]="!registryNotice() && !notice()">
+                    {{ registryNotice() || notice() }}
+                </p>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -1254,6 +1256,10 @@ export class TeamManagementDialogComponent {
     protected readonly portraitUrls = signal(new Map<string, string>());
     protected readonly tab = signal<TeamTab>('team');
     protected readonly notice = signal('');
+    protected readonly registryNotice = computed(() => {
+        const failure = this.registry.failure();
+        return failure ? this.t(failure.key, { status: String(failure.status ?? '') }) : '';
+    });
     protected readonly announcement = signal('');
     protected readonly rank = signal<RankProgress | null>(null);
     protected readonly bagHeldItems = signal<{ itemId: string; name: string; qty: number }[]>([]);

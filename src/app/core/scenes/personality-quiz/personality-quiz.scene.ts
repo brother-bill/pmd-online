@@ -155,7 +155,7 @@ export class PersonalityQuizScene extends BaseScene {
         // into the reveal: the register is a networked door, and the quiz must
         // finish at exactly the same pace offline as online. Offline the call
         // queues and the seal lands on a later hub entry.
-        void this.guildRegistry.register(starter, 'quiz');
+        void this.guildRegistry.register(starter, 'quiz', { nature: dominantNature });
 
         // The reveal: who the quiz made you — BEFORE the partner pick, so
         // the player knows who they're choosing a partner FOR.
