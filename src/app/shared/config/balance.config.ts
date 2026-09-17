@@ -533,6 +533,16 @@ export const BALANCE = {
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */
     throwRange: 10,
+    /** Half-angle tangent: 1 gives a 90-degree forward cone for ammunition. */
+    throwAimConeSlope: 1,
+    throwWhirlStepMs: 45,
+    throwMinDurationMs: 120,
+    throwMaxDurationMs: 450,
+    throwMsPerPixel: 1.2,
+    throwArcHeightPx: 28,
+    throwArcHeightPerPixel: 0.3,
+    throwSpriteScale: 0.8,
+    throwFallbackRadiusPx: 3,
     /** Chance grimy food poisons/sleeps the eater (Survivalist IQ halves it). */
     grimyStatusChance: 0.3,
 
