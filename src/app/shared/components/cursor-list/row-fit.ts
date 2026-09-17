@@ -39,9 +39,17 @@ export function measureRowFit(host: HTMLElement): number | null {
     if (avail <= 0 || !first?.offsetHeight) return null;
 
     const second = host.children[1] as HTMLElement | undefined;
+    // A one-row window must still account for spacing. Otherwise a box
+    // that fits two heights but not their gap alternates forever between
+    // one row (measures two) and two rows (measures one).
+    const view = host.ownerDocument?.defaultView;
+    const rowStyle = view?.getComputedStyle(first);
+    const hostStyle = view?.getComputedStyle(host);
+    const px = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
+    const spacing = px(rowStyle?.marginTop) + px(rowStyle?.marginBottom) + px(hostStyle?.rowGap);
     const stride = second
         ? Math.max(first.offsetHeight, second.offsetTop - first.offsetTop)
-        : first.offsetHeight;
+        : first.offsetHeight + Math.max(0, spacing);
     const fits = Math.max(1, Math.floor((avail - 1 + (stride - first.offsetHeight)) / stride));
     return Number.isFinite(fits) ? fits : null;
 }

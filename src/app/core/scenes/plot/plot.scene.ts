@@ -541,19 +541,27 @@ export class PlotScene extends DistrictScene {
      * Kecleon's furniture counter on the west road (doc 32 §3, H4).
      *
      * The label, the walk-up and the shop are `anchorLabel`/`interact`'s; this
-     * is only the picture — a counter primitive of a piece with the model
-     * homes beside it, and the green brother idling behind it. A sprite that
+     * is only the picture — a stocked tent with the green brother idling
+     * behind its display table. A sprite that
      * fails to load leaves the stall walkable-up-to and the shop openable,
      * which is the same bargain every station keeper in town is on.
      */
     private async createWaresKeeper(): Promise<void> {
         const at = this.anchors.wares;
         if (!at) return;
-        const counter = this.add.graphics().setDepth(8);
-        counter.fillStyle(0x6b5233, 1);
-        counter.fillRect(at.x - 28, at.y + 6, 56, 14);
-        counter.fillStyle(0xe8dca6, 1);
-        counter.fillRect(at.x - 28, at.y + 2, 56, 6);
+        // Native-size PMDO furniture, already loaded by onDistrictPreload.
+        // Back-to-front order keeps the pottery on the table and the keeper
+        // visible in the tent opening. These are scenery images only: no
+        // bodies or pointer targets change the map's existing walk-up point.
+        for (const piece of BALANCE.waresStallDisplay) {
+            const def = getFurnitureDef(piece.furniture);
+            if (!def) continue;
+            const texture = propKey(def);
+            if (!this.textures.exists(texture)) continue;
+            this.add
+                .image(at.x + piece.dx, at.y + piece.dy, texture)
+                .setDepth(DISTRICT_DEPTHS.prop);
+        }
 
         try {
             const info = getPMDSpriteInfo('Kecleon');
@@ -584,6 +592,18 @@ export class PlotScene extends DistrictScene {
         // rolled second would show yesterday for a frame. Seeded on the plot
         // and the day, so arriving twice is arriving once.
         await this.rollGardenDay(report => void this.narrateRoll(report));
+        // Phaser owns this timer and destroys it on scene shutdown. Watering
+        // also resolves the day immediately, so a press at midnight is safe.
+        this.time.addEvent({
+            delay: BALANCE.gardenDayCheckMs,
+            loop: true,
+            callback: () => {
+                if (!this.editor.open() && !this.wateringBusy && !this.visitBusy) {
+                    void this.rollGardenDay(report => void this.narrateRoll(report))
+                        .catch(error => console.warn('[Garden] daily roll failed', error));
+                }
+            },
+        });
         // The camp's own beds become the owner's BEFORE the first draw, or
         // the yard would paint without them and repaint a frame later.
         await this.seedCampFlowers();
@@ -1434,25 +1454,17 @@ export class PlotScene extends DistrictScene {
      */
     async debugSleep(): Promise<ReturnType<PlotScene['debugGarden']>> {
         const { advanced } = await this.records.recordHomeSleep();
-        if (advanced) await this.debugAdvanceGardenDay();
+        if (advanced) {
+            const report = await this.garden.rollForSleep();
+            this.gardenDay = report.dayKey;
+            this.lastRoll = report;
+        }
         return this.debugGarden();
     }
 
-    /**
-     * Advance the garden one day, past the once-a-night stamp.
-     *
-     * `debugSleep` above goes through `recordHomeSleep`, which is idempotent
-     * within a LOCAL day on purpose — a second nap is not a second night. That
-     * makes it exactly the wrong crank for a probe that needs to watch a
-     * generation grow: a spec can only sleep once per calendar day, and the
-     * thing it is there to observe (a seeded breed chance per morning) takes
-     * several. So the two hooks are separate and each says what it is: use
-     * `sleepNight()` once to prove the BED advances the day, and this to turn
-     * the handle afterwards. It runs the same `rollForSleep` the bed does, so
-     * nothing about the roll itself is bypassed.
-     */
+    /** Advance a day for the ?debug probe without changing the real daily clock. */
     async debugAdvanceGardenDay(): Promise<ReturnType<PlotScene['debugGarden']>> {
-        const report = await this.garden.rollForSleep();
+        const report = await this.garden.debugAdvanceDay();
         this.gardenDay = report.dayKey;
         this.lastRoll = report;
         this.refreshInterior();

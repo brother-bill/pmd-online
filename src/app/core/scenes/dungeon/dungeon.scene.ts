@@ -1,3 +1,4 @@
+import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
 import type { GameObjects } from 'phaser';
 import { tileToWorld } from '../../../shared/config/dungeon.config';
 import { AppEvents, EventBus } from '../../../shared/events';
@@ -115,11 +116,14 @@ import {
     bgmForDungeon,
 } from '../../../shared/config/music-registry';
 import {
-    applyScreenShake,
-    type ScreenShakePreset,
-} from '../../../shared/lib/dungeon/screen-shake';
+    applyScreenFlash,
+    type ScreenFlashPreset,
+} from '../../../shared/lib/dungeon/screen-flash';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
+import { animateItemThrow } from '../../../shared/lib/dungeon/item-throw-animation';
+import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
+import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
 import { playBossIntro, playBossOutro, BIDOOF_SAVINGS_CHOICE_ID } from './boss-cutscene';
 import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
 import { playLugiaIntro, playLugiaOutro } from './lugia-cutscene';
@@ -322,6 +326,7 @@ export class DungeonScene extends BaseScene {
     private monsterHouseAmbush = false;
     /** The floor `buildDungeon` last laid out — what the entry card names. */
     private builtFloorNumber = 1;
+    private readonly floorEntry = inject(DungeonFloorEntryService);
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
@@ -477,6 +482,8 @@ export class DungeonScene extends BaseScene {
     override async onPreload() {
         // Active main-quest run drives the tileset (doc 02); fallback = debug map
         this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
+
+        this.beginFloorEntry(this.run.peekResumeFloor() ?? 1);
 
         // Pit resume: capture the copies' snapshot BEFORE anything consumes
         // the resume payload (initTurnSystem does, ahead of ally spawns)
@@ -717,10 +724,6 @@ export class DungeonScene extends BaseScene {
 
         // Turn system setup
         await this.initTurnSystem(spawnX, spawnY);
-
-        // Floor fully staged (tiles, items, allies, enemies) — fade in
-        this.cameras.main.setAlpha(1);
-        this.cameras.main.fadeIn(300, 0, 0, 0);
 
         this.announceFloorEntry();
 
@@ -1595,6 +1598,7 @@ export class DungeonScene extends BaseScene {
         // Ground menu OR any open DOM dialog OR a focused chat input owns
         // input (doc 10 input worlds): typing never walks the player
         this.player.isUiCaptured = () =>
+            this.floorEntry.card() !== null ||
             this.dungeonTurnStore.groundMenuOpen() ||
             this.dungeonTurnStore.moveWheelOpen() ||
             this.dialogService.hasOpenDialogs() ||
@@ -2539,6 +2543,19 @@ export class DungeonScene extends BaseScene {
             this.fallenHinted.clear();
         }
 
+        // Reveal only after all local floor assets/entities are staged, before
+        // either gameplay or a boss cinematic can run behind the curtain.
+        if (this.floorEntry.card()) {
+            const revealed = await this.floorEntry.reveal(() => {
+                this.cameras.main.fadeEffect.reset();
+                this.cameras.main.setAlpha(1);
+            });
+            if (!revealed) return; // scene shutdown cancelled the entry
+        } else {
+            // Dojo entries have no floor title.
+            this.cameras.main.setAlpha(1);
+        }
+
         // Boss floors open with the scripted interaction (doc 03 §1) —
         // exactly once per visit: mid-fight rebuilds skip straight to combat
         if (bossFloor && !this.bossIntroDone) {
@@ -2727,57 +2744,19 @@ export class DungeonScene extends BaseScene {
     }
 
     private playThrowTween(
-        data: {
-            itemKey: string;
-            from: { x: number; y: number };
-            to: { x: number; y: number };
-            pierce: boolean;
-        },
+        data: ItemThrowVisual,
         opts: { whirl?: boolean } = {},
-    ): void {
-        // PMD throw flourish: the thrower whirls through the four facings
-        // and lands back on the original one as the item leaves the hand
-        // (local throws only — replicated peer throws skip it)
-        if (opts.whirl !== false && this.player && this.playerAdapter) {
-            const facing = this.playerAdapter.direction ?? 'down';
-            const whirl: Direction8[] = ['left', 'up', 'right', 'down'];
-            whirl.forEach((dir, i) =>
-                this.time.delayedCall(i * 45, () => this.player?.face(dir)),
-            );
-            this.time.delayedCall(whirl.length * 45, () => this.player?.face(facing));
-        }
-
-        const texture = ITEM_CONFIGS[data.itemKey]?.texture;
-        if (!texture || !this.textures.exists(texture)) return;
-        const fromX = tileToWorld(data.from.x);
-        const fromY = tileToWorld(data.from.y);
-        const toX = tileToWorld(data.to.x);
-        const toY = tileToWorld(data.to.y);
-
-        const sprite = this.add
-            .image(fromX, fromY, texture)
-            .setDepth(10_000)
-            .setScale(0.8);
-        const distance = Math.hypot(toX - fromX, toY - fromY);
-        const duration = Math.max(120, Math.min(450, distance * 1.2));
-        const arcHeight = data.pierce ? 0 : Math.min(28, distance * 0.3);
-
-        this.tweens.add({
-            targets: sprite,
-            x: toX,
-            duration,
-            ease: data.pierce ? 'Linear' : 'Sine.easeOut',
-            onUpdate: tween => {
-                const t = tween.progress;
-                // Parabolic arc: peak at mid-flight, zero at both ends
-                sprite.y = fromY + (toY - fromY) * t - arcHeight * 4 * t * (1 - t);
-            },
-            onComplete: () => sprite.destroy(),
-        });
+    ): Promise<void> {
+        const player = this.player;
+        const thrower = opts.whirl !== false && player && this.playerAdapter
+            ? { direction: this.playerAdapter.direction, face: (dir: Direction8) => player.face(dir) }
+            : undefined;
+        return animateItemThrow(this, data, thrower);
     }
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
     private async performFloorAdvance(): Promise<void> {
+        void this.battleSfx.play('DUN_Stairs_Down');
         // The hidden staircase does not advance the expedition — it steps
         // sideways into the secret room and comes back out onto the floor
         // the run was always going to reach next (doc 30 §1.3). So the boss
@@ -3068,13 +3047,17 @@ export class DungeonScene extends BaseScene {
         });
 
         // Arc/pierce throw visual (doc 06 §3.6)
-        this.onBus(AppEvents.ITEM_THROWN, data => this.playThrowTween(data));
+        this.onBus(AppEvents.ITEM_THROWN, data => {
+            const animation = this.playThrowTween(data);
+            data.animate?.(animation);
+        });
 
         // Combat audio cues (sound/battle rip): move use + hit/miss outcome
         this.onBus(AppEvents.PLAY_BATTLE_SFX, data => {
             if (data.kind === 'use' && data.moveName) this.battleSfx.playMove(data.moveName);
             else if (data.kind === 'hit') this.battleSfx.playHit(data.effectiveness);
             else if (data.kind === 'miss') this.battleSfx.playMiss();
+            else if (data.kind === 'critical') this.battleSfx.playCritical();
         });
 
         this.onBus(AppEvents.TRAP_TRIGGERED, data => {
@@ -3544,9 +3527,8 @@ export class DungeonScene extends BaseScene {
         });
 
         this.onBus(AppEvents.MONSTER_HOUSE_TRIGGERED, () => {
-            // Presentation runs on EVERY client (doc 30 §1.7) — the flash,
-            // the shake and the ambush track are what the floor turning on
-            // you feels like, and a puppet is just as ambushed as the host.
+            // Presentation runs on EVERY client (doc 30 §1.7) — the flash
+            // and ambush track announce the house to host and puppets alike.
             this.beginMonsterHouseAmbush();
             // Host/solo pours the wave; MP puppets receive the spawns via
             // the enemyReinforced replication path instead
@@ -3555,10 +3537,9 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        // The one place a camera shake is applied: the turn system asks for
-        // presets by name (it owns no camera) and the reduced-motion veto
-        // lands here, once, for every caller.
-        this.onBus(AppEvents.SCREEN_SHAKE, data => this.shakeCamera(data.preset));
+        // The turn system owns no camera; apply its flashes with the
+        // player's reduced-motion preference here.
+        this.onBus(AppEvents.SCREEN_FLASH, data => this.flashCamera(data.preset));
 
         this.onBus(AppEvents.PEER_ATTACK_HIT, data => {
             // Our attack landed on a teammate mirror (confusion / room-wide
@@ -4799,55 +4780,19 @@ export class DungeonScene extends BaseScene {
             .peersOnFloor(this.dungeonTurnStore.floorNumber())
             .find(p => p.peerId === t.peerId);
         if (!engine || !peer) return;
-        const offsets: Record<string, { x: number; y: number }> = {
-            up: { x: 0, y: -1 },
-            'up-right': { x: 1, y: -1 },
-            right: { x: 1, y: 0 },
-            'down-right': { x: 1, y: 1 },
-            down: { x: 0, y: 1 },
-            'down-left': { x: -1, y: 1 },
-            left: { x: -1, y: 0 },
-            'up-left': { x: -1, y: -1 },
-        };
-        const offset = offsets[t.direction] ?? offsets['down'];
         const def = getItemDef(t.itemKey);
-        const pierce = def?.throwable?.pierce ?? false;
-        const arc = def?.throwable?.arc ?? false;
-        const range = def?.throwable?.range ?? 10;
+        if (!def) return;
+        const pierce = def.throwable?.pierce ?? false;
         const from = { x: peer.x, y: peer.y };
-        let landing = { ...from };
-        let hitSomeone = false;
-        for (let i = 1; i <= range; i++) {
-            const pos = { x: from.x + offset.x * i, y: from.y + offset.y * i };
-            if (!engine.isWalkable(pos)) {
-                if (!arc) break;
-                continue;
-            }
-            landing = pos;
-            const target = engine.getEntityAt(pos);
-            if (target && target.id !== `peer-${t.peerId}`) {
-                hitSomeone = true;
-                if (!pierce) break;
-            }
-        }
-        this.playThrowTween(
+        const { landing } = itemThrowPath(
+            def, from, t.direction as Direction8, `peer-${t.peerId}`, engine,
+        );
+        void this.playThrowTween(
             { itemKey: t.itemKey, from, to: landing, pierce },
             { whirl: false },
         );
-        // A missed throw lands as a floor item on the thrower's client —
-        // mirror it here so the party sees (and can grab) the same drop.
-        // First-claim arbitration already covers the pickup race.
-        if (!hitSomeone) {
-            const existing = this.dungeonState.getTileStateAt(landing.x, landing.y)?.hasItem;
-            if (!existing || existing.pickedUp) {
-                this.dungeonState.setItemAt(landing.x, landing.y, t.itemKey, 1);
-                EventBus.emit(AppEvents.ITEM_DROPPED, {
-                    x: landing.x,
-                    y: landing.y,
-                    itemKey: t.itemKey,
-                });
-            }
-        }
+        // The owner's ITEM_DROPPED report carries the actual resting tile,
+        // including occupied-tile backtracking. Never mint a second guessed drop.
         // Face the thrower's ghost the way they threw
         const ghost = this.ghostSprites.get(t.peerId);
         if (ghost && !ghost.walking) {
@@ -4865,7 +4810,27 @@ export class DungeonScene extends BaseScene {
         direction: string;
         moveName?: string;
         vfx?: MoveVfxHit[];
-    }): void {
+    }, finishAnimation = true): void {
+        // One intent contains all of a multi-hit cast. Replay each resolved
+        // strike (including misses) at its recorded offset, without rolls.
+        if (act.vfx?.some(hit => (hit.replayDelayMs ?? 0) > 0)) {
+            const groups = new Map<number, MoveVfxHit[]>();
+            for (const hit of act.vfx) {
+                const delay = hit.replayDelayMs ?? 0;
+                const group = groups.get(delay) ?? [];
+                group.push({ ...hit, replayDelayMs: undefined });
+                groups.set(delay, group);
+            }
+            const entries = [...groups.entries()];
+            entries.forEach(([delay, vfx], index) => {
+                const render = () => this.renderPeerAttack(
+                    { ...act, vfx }, index === entries.length - 1,
+                );
+                if (delay === 0) render();
+                else this.time.delayedCall(delay, render);
+            });
+            return;
+        }
         // Weather moves change the floor for EVERYONE — apply the flip even
         // when the caster's ghost isn't visible on this screen
         if (act.moveName) this.turnEngine?.applyWeatherMove(act.moveName);
@@ -4884,7 +4849,7 @@ export class DungeonScene extends BaseScene {
             ghost.direction = dir;
             if (anim === 'Attack') ghost.driver.playAttack(dir);
             else ghost.driver.playNamed(anim, dir);
-            this.time.delayedCall(900, () => {
+            if (finishAnimation) this.time.delayedCall(900, () => {
                 if (!ghost.walking && this.ghostSprites.has(act.peerId)) {
                     ghost.driver.setIdle(ghost.direction);
                 }
@@ -4980,7 +4945,7 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The ambush presentation (doc 30 §1.7): flash + shake, and the floor's
+     * The ambush presentation (doc 30 §1.7): flash, and the floor's
      * looping track crossfades to EoS's Monster House theme.
      *
      * The music is `MusicService` (HTMLAudio) and deliberately not a Phaser
@@ -4990,7 +4955,7 @@ export class DungeonScene extends BaseScene {
     private beginMonsterHouseAmbush(): void {
         if (this.monsterHouseAmbush) return;
         this.monsterHouseAmbush = true;
-        this.shakeCamera('monsterHouse');
+        this.flashCamera('monsterHouse');
         this.musicService.play(MONSTER_HOUSE_BGM, { crossfadeMs: 300 });
     }
 
@@ -5025,12 +4990,10 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Shake (and maybe flash) the dungeon camera, unless the player has
-     * asked for less motion — WCAG 2.2 SC 2.3.3. The decision itself lives
-     * in screen-shake.ts so it can be tested without a camera.
+     * Flash the dungeon camera unless the player has asked for less motion.
      */
-    private shakeCamera(preset: ScreenShakePreset): void {
-        applyScreenShake(this.cameras?.main, preset, this.uiSettings.reduceMotion());
+    private flashCamera(preset: ScreenFlashPreset): void {
+        applyScreenFlash(this.cameras?.main, preset, this.uiSettings.reduceMotion());
     }
 
     private async springMonsterHouse(): Promise<void> {
@@ -5842,7 +5805,9 @@ export class DungeonScene extends BaseScene {
         // Fade to black BEFORE tearing down, and stay black through the
         // rebuild — otherwise the new tilemap is visible while entities
         // are still loading (pop-in). Revealed after initTurnSystem.
-        await this.fadeToBlack(150);
+        await this.fadeToBlack(prefersReducedMotion()
+            ? BALANCE.floorEntryReducedFadeMs
+            : BALANCE.floorEntryFadeOutMs);
 
         void this.persistLeader();
         this.captureCarryOver();
@@ -5873,6 +5838,8 @@ export class DungeonScene extends BaseScene {
                 );
             }
         }
+
+        this.beginFloorEntry(nextFloor);
 
         // Rebuild dungeon with same tileset (seeded by the NEXT floor number)
         await this.buildDungeon(this.currentMapName, nextFloor);
@@ -5908,14 +5875,19 @@ export class DungeonScene extends BaseScene {
         // Re-initialize turn system
         await this.initTurnSystem(spawnX, spawnY, false);
 
-        // New floor fully staged — fade back in
-        this.cameras.main.fadeIn(300, 0, 0, 0);
         this.announceFloorEntry();
     }
 
+    private beginFloorEntry(floor: number): void {
+        if (this.run.dojoBout()) return;
+        this.floorEntry.begin(
+            this.run.dungeon()?.displayName ?? this.currentMapName,
+            floor,
+        );
+    }
+
     /**
-     * The floor-entry card (doc 30 §1.7) — "Beach Cave / B3F" over the
-     * fade-in, drawn by the HUD (it is not a dialog and takes no input).
+     * Announce the ready floor once through the HUD message log.
      *
      * The floor number comes off `builtFloorNumber`, not the store: a floor
      * advance builds the layout BEFORE `advanceFloor()` moves the store on,
@@ -5994,6 +5966,12 @@ export class DungeonScene extends BaseScene {
         }
         const def = this.run.dungeon();
         if (!def) return;
+
+        await this.fadeToBlack(prefersReducedMotion()
+            ? BALANCE.floorEntryReducedFadeMs
+            : BALANCE.floorEntryFadeOutMs);
+        this.builtFloorNumber = this.dungeonTurnStore.floorNumber() + 1;
+        this.beginFloorEntry(this.builtFloorNumber);
 
         // Warm every cutscene stinger now — the arena build + walk-in give
         // the downloads a head start, so the guardian's "snap" cue lands on
@@ -6272,9 +6250,6 @@ export class DungeonScene extends BaseScene {
     private async showBossIntro(): Promise<void> {
         const def = this.run.dungeon();
         if (!def) return;
-
-        // The floor announces the thing standing on it (doc 30 §1.7)
-        this.shakeCamera('bossEntrance');
 
         const count = def.boss.count ?? 1;
         const lines =
@@ -6913,6 +6888,7 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.floorEntry.clear();
         this.cutsceneStage?.destroyAll();
         this.cutsceneStage = undefined;
         this.bossIntroDone = false;

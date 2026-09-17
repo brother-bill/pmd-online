@@ -241,6 +241,14 @@ describe('appPmdCursorList', () => {
         expect(fixture.componentInstance.activated).toBeNull();
     });
 
+    it('keeps the window still when the cursor retreats from its lower edge', async () => {
+        for (let i = 0; i < PAGE; i++) await press('ArrowDown');
+        expect(windowStart()).toBe(2);
+        await press('ArrowUp');
+        expect(windowStart()).toBe(2);
+        expect(document.activeElement?.textContent?.trim()).toBe('Item 3');
+    });
+
     it('gives the chevrons real names and disables them at the ends', async () => {
         const [up, down] = chevrons();
         expect(up.getAttribute('aria-label')).toBe(lookup('list_nav.prev_page'));
@@ -304,9 +312,8 @@ describe('appPmdCursorList', () => {
 /**
  * `pageSize="auto"` (doc 29 ticket R1) — the window is what FITS.
  *
- * jsdom has no layout, which is the whole reason the directive's default is
- * a declared count: with every box 0 the measurement declines and the
- * declared fallback stands. So these tests supply the layout by hand —
+ * jsdom has no layout: with every box 0 the measurement declines and the
+ * fallback stands. So these tests supply the layout by hand —
  * stub the rows' rects and the container's height, and the arithmetic
  * (stride between rows, the last row's unpaid margin, the space a sibling
  * takes) is exactly what the browser feeds it.
@@ -326,9 +333,12 @@ describe('appPmdCursorList pageSize="auto"', () => {
         // space inside the container that the list does not get.
         template: `
             <div class="sib"></div>
-            <ul class="list" [appPmdCursorList]="items" #list="appPmdCursorList" pageSize="auto">
+            <ul class="list" [appPmdCursorList]="items" #list="appPmdCursorList">
                 @for (slot of list.window(); track slot.item) {
-                    <li [appPmdCursorRow]="slot">{{ slot.item }}</li>
+                    <li [appPmdCursorRow]="slot" style="margin-bottom: 4px">
+                        <button [attr.tabindex]="slot.active ? 0 : -1"
+                            (focus)="list.pointTo(slot.index)">{{ slot.item }}</button>
+                    </li>
                 }
             </ul>
             <app-pmd-cursor-rail [list]="list" />
@@ -432,6 +442,28 @@ describe('appPmdCursorList pageSize="auto"', () => {
         // …and back up again, so this is a measurement and not a ratchet.
         await resize(100);
         expect(rendered()).toBe(4);
+    });
+
+    it('settles on one row when a second height fits but its gap does not', async () => {
+        await resize(42);
+        expect(rendered()).toBe(1);
+        await resize(100);
+        expect(rendered()).toBe(4);
+    });
+
+    it('keeps the focused cursor rendered when resizing a later window', async () => {
+        const first = host.querySelector<HTMLButtonElement>('.list button')!;
+        first.focus();
+        first.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }));
+        await settle();
+        const focused = document.activeElement;
+        expect(focused?.textContent).toBe('Item 4');
+        await resize(25);
+        expect(rendered()).toBe(1);
+        expect(document.activeElement?.textContent).toBe('Item 4');
+        await resize(148);
+        expect(rendered()).toBe(6);
+        expect(document.activeElement?.textContent).toBe('Item 4');
     });
 
     it('never reports zero rows, however little room there is', async () => {

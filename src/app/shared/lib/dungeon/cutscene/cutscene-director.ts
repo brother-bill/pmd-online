@@ -100,14 +100,6 @@ export class CutsceneDirector {
         this.stripes = [];
     }
 
-    /** Camera shake (impacts, roars, tremors). Resolves when it settles. */
-    shake(durationMs = 300, intensity = 0.01): Promise<void> {
-        return new Promise(resolve => {
-            this.scene.cameras.main.shake(durationMs, intensity);
-            this.scene.time.delayedCall(durationMs, resolve);
-        });
-    }
-
     /**
      * Pan the camera to a world point (suspends any follow). Restore with
      * `camera.startFollow(...)` when the scene hands control back.

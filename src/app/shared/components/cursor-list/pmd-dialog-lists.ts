@@ -1,0 +1,46 @@
+import { Injectable, computed, signal } from '@angular/core';
+import type { Signal } from '@angular/core';
+import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
+
+/** The frame coordinates lists; each list still owns its cursor and window. */
+export interface PmdDialogList extends PmdCursorRailHost {
+    readonly element: HTMLElement;
+    readonly ariaLabel: Signal<string>;
+    focusCursor(): void;
+}
+
+/** Scoped to ONE frame, so nested dialogs never share a pager or focus. */
+@Injectable()
+export class PmdDialogLists {
+    private readonly members = signal<readonly PmdDialogList[]>([]);
+    private readonly selected = signal<PmdDialogList | null>(null);
+    readonly multiple = computed(() => this.members().length > 1);
+    readonly active = computed(() => {
+        const members = this.members();
+        const selected = this.selected();
+        return selected && members.includes(selected) ? selected : members[0] ?? null;
+    });
+
+    register(list: PmdDialogList): () => void {
+        this.members.update(members => [...members, list]);
+        return () => {
+            this.members.update(members => members.filter(member => member !== list));
+            if (this.selected() === list) this.selected.set(null);
+        };
+    }
+
+    activate(list: PmdDialogList): void {
+        this.selected.set(list);
+    }
+
+    /** No wrap: at either end the usual dialog walk reaches header/footer. */
+    switchFrom(list: PmdDialogList, direction: 1 | -1): boolean {
+        const members = this.members();
+        const index = members.indexOf(list);
+        const next = index < 0 ? undefined : members[index + direction];
+        if (!next) return false;
+        this.activate(next);
+        next.focusCursor();
+        return true;
+    }
+}

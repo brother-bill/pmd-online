@@ -22,6 +22,41 @@ Prizes row), which is an answer this rule is allowed to give and had not been
 asked for before. One row is outstanding on purpose — the Trade Post's
 Parcels desk, which is the grid case — and §7b says what closing it takes._
 
+### Shared dialog foundation (2026-09-17)
+
+`pageSize` now defaults to `"auto"`; the existing explicit numeric form is
+still supported for independently bounded surfaces. Give the list a bounded
+flex column and uniform rows. Its measured window follows resizing without
+losing the focused cursor, and observes row sizes as well as the list box
+so font loading can trigger a new measurement. A one-row window includes
+its CSS spacing when measuring the next fit, preventing a one/two-row
+oscillation in a box that fits two row heights but not their gap.
+
+`PmdDialogFrameComponent` now coordinates all cursor lists projected into it.
+When more than one exists, **Left/Right switches between lists and Up/Down
+moves within the focused list**. Each list retains its cursor and its own
+accessible page description. At the outer edges Left/Right returns to the
+normal dialog focus walk, so the controller can reach the header and Close;
+Tab remains native. Empty lists are focusable too. Removing a conditional
+list unregisters it, and each frame has its own coordinator.
+
+There is **one visible pager in the frame footer** for multiple lists. It
+names the active list and pages only that list; the existing local rails
+collapse automatically. A single list keeps its local rail. Consumers keep
+using `appPmdCursorList` and `app-pmd-cursor-rail` without dialog-specific
+paging glue. The frame's `consolidated` rail input is internal to this
+composition, not an option each dialog needs to configure.
+
+The shared arrows now have a 24px minimum authored target (scaled by
+`--ui-font-scale` in design space), down from 44px, with explicit line boxes
+and the existing inset focus ring. This preserves the WCAG 2.2 AA 24 CSS-pixel
+minimum target through both supported mounting contexts. The rail retains a
+stable height at page boundaries to avoid a resize/pagination feedback loop.
+
+The historical inventory and measurements below describe the original sweep.
+The storage and trade-post follow-ups still own their panel proportions and
+row content; this foundation changes only the shared behavior and controls.
+
 **The owner's words:**
 
 > I realize that the browser scrollbars feel out of shape with the rest of
@@ -76,8 +111,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | **cursor list + a kept scrollbar — shipped, §7b.** The chooser windows; the details pane beside it is prose and keeps scrolling (§8) |
 | `home-editor` palette | `.rows` | chooser ×2 | **cursor list — shipped, §7b.** Palette and swatches both; `arrowsOut="pass"` because there is no dialog walk to decline Left/Right to |
 | `debug-asset-map` | `.map-body` | prose | leave; `?debug` only |
-| `dungeon-message-log` | `.message-preview` | **transcript** | **keeps its scrollbar — §8** |
-| `chat-widget` | `.chat-log` | **transcript** | **keeps its scrollbar — §8** |
+| `chat-widget` | `.chat-log` | **chat + dungeon transcript** | **keeps its scrollbar — §8** |
 | `chat-widget` | `.quick-menu` | chooser | already a `LibGameMenuComponent` — §5 |
 | `fishing-overlay` | `.log` | **transcript** | **keeps its scrollbar — §8** |
 | `story-text-dialog` | frame body | **prose** | keeps it — §8 |
@@ -900,8 +934,8 @@ exception.
 
 ## §8 What keeps free scrolling, and why that is the rule
 
-`dungeon-message-log` (`role="log" aria-live="polite"`), `chat-widget`'s
-`.chat-log` (tail-follow at `:463-469`), `fishing-overlay`'s `.log`, and
+`chat-widget`'s combined chat/dungeon `.chat-log` (`role="log" aria-live="off"`,
+with peer chat announced separately through a polite status region), `fishing-overlay`'s `.log`, and
 `story-text-dialog`'s prose body **keep their scrollbars**. Four reasons,
 any one of which would be enough:
 
@@ -909,8 +943,9 @@ any one of which would be enough:
    on it would be a cursor that selects nothing.
 2. Rows are variable-height wrapped prose; a fixed `pageSize` over them
    windows an arbitrary amount of text.
-3. They are live regions AT already streams. Chunking a stream into pages
-   fights the thing that is already working.
+3. Screen readers can read their history continuously. Combat is quiet by
+   default; peer chat uses a separate polite announcement. Paging would
+   interrupt history reading.
 4. They append asynchronously *while open*, which is exactly the case §3.1
    deliberately did not have to solve for v1.
 

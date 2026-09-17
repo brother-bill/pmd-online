@@ -290,6 +290,7 @@ export interface SquareRoad {
     /** Where the player lands coming back; a "Stations" point overrides it. */
     returnSpawn: MapPoint;
     returnSpawnAnchor: string;
+    returnFacing: NonNullable<DistrictExit['intent']>;
     /** Story beat that opens the road. Absent = always walkable. */
     beat?: string;
     /** What the town says while the road is shut. */
@@ -329,6 +330,7 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
         },
         returnSpawn: { x: 20, y: 306 },
         returnSpawnAnchor: 'spawn-west',
+        returnFacing: 'right',
         beat: 'square.plot',
         closedLineKey: 'story.home.closed.1',
         forgottenSignOffsetX: 24,
@@ -349,6 +351,7 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
         },
         returnSpawn: { x: 506, y: 96 },
         returnSpawnAnchor: 'spawn-north',
+        returnFacing: 'down',
         signpost: {
             // The painting already stands a signpost here (world ~542,66) —
             // this hangs the words on it rather than a second prop in the
@@ -376,6 +379,7 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
         },
         returnSpawn: { x: 524, y: 656 },
         returnSpawnAnchor: 'spawn-south',
+        returnFacing: 'up',
         signpost: {
             // No painted signpost on this road (the north one has the only
             // sign art in the square), so the words hang on the grass west of
@@ -478,6 +482,9 @@ export const HUB_DESCRIPTOR: DistrictDescriptor = {
     ),
     spawnFallbacks: Object.fromEntries(
         SQUARE_ROADS.map(road => [road.name, road.returnSpawn]),
+    ),
+    spawnFacings: Object.fromEntries(
+        SQUARE_ROADS.map(road => [road.name, road.returnFacing]),
     ),
     exits: Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.exit])),
 };

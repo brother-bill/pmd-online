@@ -7,9 +7,9 @@ import {
     input,
     signal,
 } from '@angular/core';
-import type { OnInit } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
+import { PmdDialogLists } from './pmd-dialog-lists';
 
 /** Unique ids for the description each rail points its list at. */
 let railSeq = 0;
@@ -18,7 +18,7 @@ let railSeq = 0;
  * The affordance that replaces the scrollbar: `▲  Page 1 / 13  ▼`, one row
  * below its `appPmdCursorList` (docs/design/29-retro-lists.md §2).
  *
- * One row rather than chevrons floated at the list's two edges: one 44px
+ * One row rather than chevrons floated at the list's two edges: one compact
  * target row instead of two, the counter and the arrows stay adjacent so it
  * reads as a single control, and nothing floats over a clipped region.
  *
@@ -44,8 +44,14 @@ let railSeq = 0;
     selector: 'app-pmd-cursor-rail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[style.display]': 'suppressed() ? "none" : null',
+    },
     template: `
-        <div class="rail">
+        <div
+            class="rail"
+            [attr.role]="label() ? 'group' : null"
+            [attr.aria-label]="label() || null">
             <button
                 type="button"
                 class="chev"
@@ -54,6 +60,9 @@ let railSeq = 0;
                 (click)="list().pageBy(-1)">
                 <span class="glyph" aria-hidden="true">▲</span>
             </button>
+            @if (label()) {
+            <span class="list-label">{{ label() }}</span>
+            }
             <span class="counter" aria-hidden="true">{{ counter() }}</span>
             <button
                 type="button"
@@ -71,14 +80,15 @@ let railSeq = 0;
         `
             :host {
                 display: block;
+                flex: 0 0 auto;
             }
 
             .rail {
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                gap: 12px;
-                margin-top: 4px;
+                gap: 6px;
+                margin-top: 2px;
                 /* The rail must never be the thing that makes its consumer
                    overflow sideways. It was: the counter's reserved box below
                    is authored in em units, so in DESIGN space (--ui-font-scale 3
@@ -92,20 +102,16 @@ let railSeq = 0;
             }
 
             .chev {
-                /* WCAG 2.2 target size, the same box board-grid's cells use
-                   inside a zoomed pane: 44 × --ui-magnification device px,
-                   which is ≥57 at the 1.3 legibility floor. */
-                min-width: 44px;
-                min-height: 44px;
+                /* 24 CSS px is WCAG 2.2 AA's minimum target. Compensate
+                   design-space transforms through the existing font scale;
+                   CDK pane zoom only enlarges this target. */
+                min-width: calc(24px * var(--ui-font-scale, 1));
+                min-height: calc(24px * var(--ui-font-scale, 1));
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 box-sizing: border-box;
-                /* --pmd-ring-clearance: the inset focus ring is painted in
-                   the 3-5px band inside the border edge. A centred 14px
-                   glyph in a 44px box was never going to collide with it,
-                   but the floor is audited flat (no exemption list to rot)
-                   and border-box padding costs this nothing. */
+                /* Keep the glyph inside the global inset focus ring. */
                 padding: 6px;
                 background: rgba(255, 255, 255, 0.08);
                 border: 1px solid rgba(255, 255, 255, 0.25);
@@ -128,7 +134,16 @@ let railSeq = 0;
 
             .glyph {
                 /* NOT UI_FONT_LINE_HEIGHT — see the component docblock. */
-                font-size: 14px;
+                font-size: 10px;
+                line-height: 1;
+            }
+
+            .list-label {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
 
@@ -167,8 +182,15 @@ let railSeq = 0;
         `,
     ],
 })
-export class PmdCursorRailComponent implements OnInit {
+export class PmdCursorRailComponent {
     readonly list = input.required<PmdCursorRailHost>();
+    /** Frame-owned pager for multiple lists; ordinary consumers omit these. */
+    readonly consolidated = input(false);
+    readonly label = input('');
+    private readonly dialogLists = inject(PmdDialogLists, { optional: true });
+    protected readonly suppressed = computed(
+        () => !this.consolidated() && (this.dialogLists?.multiple() ?? false),
+    );
 
     private readonly trans = inject(TranslationService);
 
@@ -196,7 +218,19 @@ export class PmdCursorRailComponent implements OnInit {
     private lastPage = -1;
 
     constructor() {
+        effect(onCleanup => {
+            // Local descriptions stay attached even when the frame supplies
+            // the visible pager. Changing its active list must not make the
+            // previous list describe somebody else's page.
+            if (this.consolidated()) return;
+            const list = this.list();
+            list.describedBy.set(this.descriptionId);
+            onCleanup(() => {
+                if (list.describedBy() === this.descriptionId) list.describedBy.set('');
+            });
+        });
         effect(() => {
+            if (this.suppressed()) return;
             const page = this.list().pageIndex();
             const pages = this.list().pageCount();
             if (this.lastPage === -1) {
@@ -207,14 +241,6 @@ export class PmdCursorRailComponent implements OnInit {
             this.lastPage = page;
             this.announcement.set(this.t('list_nav.page_announce', { page: page + 1, pages }));
         });
-    }
-
-    /**
-     * Not the constructor: a required input has no value there, and the list
-     * can only point `aria-describedby` at a description that exists.
-     */
-    ngOnInit(): void {
-        this.list().describedBy.set(this.descriptionId);
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

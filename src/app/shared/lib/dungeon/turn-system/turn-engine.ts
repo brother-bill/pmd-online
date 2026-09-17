@@ -1037,6 +1037,7 @@ export class TurnEngine implements TurnEngineContext {
 
                 // Start attack animation, resolve combat at hitFrame
                 const animDone = enemy.executeAction(action, this);
+                let animationHandled = false;
                 const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
                 if (hitDelay > 0) {
                     await this.delayMs(hitDelay);
@@ -1047,15 +1048,10 @@ export class TurnEngine implements TurnEngineContext {
                 if (action.chargedRelease) {
                     // Two-turn release: PP was paid on the charge turn, so
                     // no PP check/deduction — otherwise identical resolve
-                    const results = CombatResolver.resolve(enemy, action, this);
-                    this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
-                    this.emitParticleForCombat(
-                        results,
-                        moveName,
-                        action.direction ?? enemy.direction,
-                    );
-                    await this.playDamageFlashes(results);
-                    await this.handleDefeatedEntities(results, enemy);
+                    await this.playCombatStrikes(enemy, action, animDone, results => {
+                        this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                    });
+                    animationHandled = true;
                 } else if (this.mustStruggle(enemy, action)) {
                     const struggleResults = this.applyStruggleDamage(enemy, action);
                     // Replicate AFTER resolution so the event carries the
@@ -1064,15 +1060,10 @@ export class TurnEngine implements TurnEngineContext {
                     this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
                 } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
                     this.ppTracker.deductPP(enemy.id, moveName);
-                    const results = CombatResolver.resolve(enemy, action, this);
-                    this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
-                    this.emitParticleForCombat(
-                        results,
-                        moveName,
-                        action.direction ?? enemy.direction,
-                    );
-                    await this.playDamageFlashes(results);
-                    await this.handleDefeatedEntities(results, enemy);
+                    await this.playCombatStrikes(enemy, action, animDone, results => {
+                        this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                    });
+                    animationHandled = true;
                     this.checkWeatherMove(moveName);
                 } else {
                     // No usable PP variant — still tell puppets the enemy swung
@@ -1084,7 +1075,7 @@ export class TurnEngine implements TurnEngineContext {
                 // these tails to shave wall-clock made every attacker swing
                 // at once, which reads as a single confused blur rather than
                 // a round of combat. The pacing is the feature.
-                await this.awaitAnimation(animDone, 'enemy-attack');
+                if (!animationHandled) await this.awaitAnimation(animDone, 'enemy-attack');
 
                 // Check if player was defeated (faint cascade, doc 03 §4)
                 if (this.playerAdapter.stats.hp <= 0) {
@@ -1674,6 +1665,7 @@ export class TurnEngine implements TurnEngineContext {
     ): Promise<void> {
         // Start attack animation (don't await — resolve combat at hitFrame)
         const animDone = this.playerAdapter.executeAction(playerAction, this);
+        let animationHandled = false;
         const isBasicAttack = !playerAction.moveName;
 
         // Wait until the attacker's hitFrame (moment of impact)
@@ -1692,17 +1684,11 @@ export class TurnEngine implements TurnEngineContext {
             // ATK - DEF is linear and uncapped, so past ~Lv30 the free
             // spacebar out-damaged the real moves it was meant to be a
             // fallback for.
-            const results = CombatResolver.resolve(this.playerAdapter, playerAction, this);
-            this.reportEnemyEffects(results);
-            this.reportPeerFriendlyFire(this.playerAdapter, results, undefined);
-            this.emitParticleForCombat(
-                results,
-                REGULAR_ATTACK_MOVE,
-                playerAction.direction ?? this.playerAdapter.direction,
-                this.playerAdapter,
-            );
-            await this.playDamageFlashes(results);
-            await this.handleDefeatedEntities(results, this.playerAdapter);
+            await this.playCombatStrikes(this.playerAdapter, playerAction, animDone, results => {
+                this.reportEnemyEffects(results);
+                this.reportPeerFriendlyFire(this.playerAdapter, results, undefined);
+            });
+            animationHandled = true;
         } else {
             const moveName = playerAction.moveName!;
             if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
@@ -1735,17 +1721,11 @@ export class TurnEngine implements TurnEngineContext {
                 ) {
                     this.ppTracker.deductPP(this.playerAdapter.id, moveName);
                 }
-                const results = CombatResolver.resolve(this.playerAdapter, playerAction, this);
-                this.reportEnemyEffects(results);
-                this.reportPeerFriendlyFire(this.playerAdapter, results, moveName);
-                this.emitParticleForCombat(
-                    results,
-                    moveName,
-                    playerAction.direction ?? this.playerAdapter.direction,
-                    this.playerAdapter,
-                );
-                await this.playDamageFlashes(results);
-                await this.handleDefeatedEntities(results, this.playerAdapter);
+                await this.playCombatStrikes(this.playerAdapter, playerAction, animDone, results => {
+                    this.reportEnemyEffects(results);
+                    this.reportPeerFriendlyFire(this.playerAdapter, results, moveName);
+                });
+                animationHandled = true;
             }
 
             this.checkWeatherMove(moveName);
@@ -1753,7 +1733,7 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         // Wait for attack animation to finish if it hasn't already
-        await this.awaitAnimation(animDone, 'player-attack');
+        if (!animationHandled) await this.awaitAnimation(animDone, 'player-attack');
 
         // Self-KO (Explosion, recoil): resolve the down NOW — the round
         // loop's own checks only fire on enemy-inflicted faints, and a solo
@@ -1950,21 +1930,54 @@ export class TurnEngine implements TurnEngineContext {
             await this.delayMs(hitDelay);
         }
 
-        const results = CombatResolver.resolve(entity, action, this);
-        this.reportPeerFriendlyFire(entity, results, action.moveName);
-        this.emitParticleForCombat(
-            results,
-            action.moveName ?? entity.moves[0] ?? 'Tackle',
-            action.direction ?? entity.direction,
-        );
-        await this.playDamageFlashes(results);
-        await this.handleDefeatedEntities(results, entity);
-        // Bounded like every other animation await (2026-09-11): this one was
-        // a bare `await animDone`, so an ally strike whose tween never
-        // completed wedged the round loop with no bound at all — the ally
-        // phase is where the reported "swallowed input" lived, and an
-        // unbounded await there is worse than the 2s one it sat next to.
-        await this.awaitAnimation(animDone, 'entity-attack');
+        await this.playCombatStrikes(entity, action, animDone, results => {
+            this.reportPeerFriendlyFire(entity, results, action.moveName);
+        });
+    }
+
+    /**
+     * The first animation is already at its hit frame. Resolve subsequent
+     * strikes only after their own animation reaches that frame; finish each
+     * impact and faint before advancing. PP/turn costs remain with the caller.
+     */
+    private async playCombatStrikes(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        firstAnimation: Promise<void>,
+        onResolved?: (results: CombatResult[]) => void,
+    ): Promise<void> {
+        let first = true;
+        const replay: MoveVfxHit[] = [];
+        const started = performance.now();
+        for (const resolve of CombatResolver.strikes(attacker, action, this)) {
+            let animation = firstAnimation;
+            if (!first) {
+                animation = attacker.executeAction(action, this);
+                const hitDelay = attacker.getAttackHitDelayMs?.() ?? 0;
+                if (hitDelay > 0) await this.delayMs(hitDelay);
+            }
+            const results = resolve();
+            onResolved?.(results);
+            const replayDelayMs = first ? 0 : Math.min(
+                BALANCE.maxCombatReplayDelayMs, Math.round(performance.now() - started),
+            );
+            replay.push(...vfxHitsFromResults(results).map(hit => ({ ...hit, replayDelayMs })));
+            this.emitParticleForCombat(
+                results,
+                action.moveName ?? REGULAR_ATTACK_MOVE,
+                action.direction ?? attacker.direction,
+                attacker,
+            );
+            await this.playDamageFlashes(results);
+            await this.handleDefeatedEntities(results, attacker);
+            await this.awaitAnimation(
+                animation, attacker.isPlayer ? 'player-attack' : isEnemy(attacker) ? 'enemy-attack' : 'entity-attack',
+            );
+            first = false;
+        }
+        // Peer intents are published once per turn. Preserve every strike's
+        // geometry and cosmetic timing, never just the last one's particles.
+        if (attacker.isPlayer) this.lastPlayerAttackVfx = replay.length > 0 ? replay : null;
     }
 
     private async processEntity(
@@ -2998,6 +3011,9 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
+    /** Network delivery may bunch several strikes together; animate in wire order. */
+    private replicatedEnemyAttackQueue: Promise<void> = Promise.resolve();
+
     /**
      * MP puppet client (doc 10 §2): replay a host-ordered enemy attack by
      * applying the HOST-resolved hits verbatim — no local targeting,
@@ -3009,6 +3025,21 @@ export class TurnEngine implements TurnEngineContext {
      * damage/target divergence (different crits, different targets).
      */
     async applyReplicatedEnemyAttack(
+        enemyId: string,
+        direction: Direction8,
+        moveName?: string,
+        hits?: ReplicatedHit[],
+    ): Promise<void> {
+        const replay = this.replicatedEnemyAttackQueue.then(() =>
+            this.replayEnemyAttack(enemyId, direction, moveName, hits),
+        );
+        // A rejected replay is still reported to its caller, but must not
+        // permanently poison the queue for subsequent host events.
+        this.replicatedEnemyAttackQueue = replay.catch(() => undefined);
+        await replay;
+    }
+
+    private async replayEnemyAttack(
         enemyId: string,
         direction: Direction8,
         moveName?: string,
@@ -3751,7 +3782,7 @@ export class TurnEngine implements TurnEngineContext {
         attacker?: DungeonEntity,
     ): void {
         this.emitBattleSfx(results, moveName);
-        this.emitCritShake(results);
+        this.emitCriticalSfx(results);
         const hits = vfxHitsFromResults(results);
         // The local PLAYER's resolved geometry is captured for MP: the
         // attack intent carries it, so every other client replays the
@@ -3760,19 +3791,14 @@ export class TurnEngine implements TurnEngineContext {
         emitMoveVfx(hits, attackerDir);
     }
 
-    /**
-     * A critical hit jolts the camera (doc 30 §1.7) — once per action, not
-     * once per target, and delayed by the projectile's travel like the hit
-     * cue above it, so the shake lands on the impact rather than on the
-     * resolve. The scene applies the reduced-motion veto (screen-shake.ts).
-     */
-    private emitCritShake(results: CombatResult[]): void {
+    /** Critical-hit accent, once per action and timed to its impact. */
+    private emitCriticalSfx(results: CombatResult[]): void {
         const crit = results.find(r => r.hit && r.damage > 0 && r.isCritical);
         if (!crit) return;
         const delayMs = resultImpactDelayMs(crit);
-        const shake = () => EventBus.emit(AppEvents.SCREEN_SHAKE, { preset: 'crit' });
-        if (delayMs > 0) setTimeout(shake, delayMs);
-        else shake();
+        const play = () => EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'critical' });
+        if (delayMs > 0) setTimeout(play, delayMs);
+        else play();
     }
 
     /** Move-use + hit/miss audio cues (sound/battle rip via BattleSfxService). */

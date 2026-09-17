@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { localDayKey } from '@singularity/pmd-contracts';
+import { DailyCycleService } from '../daily/daily-cycle.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { HomeService } from './home.service';
@@ -16,6 +16,7 @@ import {
     swatchRef,
 } from '../../../shared/config/swatch-registry';
 import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
+import { isFlowerRow } from '../../../shared/config/flower-genetics';
 import { initialFlowerState, sanitizeFlowerState } from '../../../shared/lib/home/garden';
 import type { FlowerState } from '../../../shared/lib/home/garden';
 import {
@@ -103,6 +104,7 @@ export { exteriorSize } from '../../../shared/lib/home/placement';
 @Injectable({ providedIn: 'root' })
 export class HomeEditorStore {
     private readonly save = inject(SaveService);
+    private readonly daily = inject(DailyCycleService);
     private readonly sync = inject(SyncService);
     private readonly homes = inject(HomeService);
     private readonly visits = inject(HomeVisitStore);
@@ -370,6 +372,7 @@ export class HomeEditorStore {
             this.refuse('story.home.editor.nothing-held');
             return false;
         }
+        if (isFlowerRow(def.id)) await this.daily.resolve();
         const candidate = this.candidate(def);
         const result = validatePlacement(this.contextFor(room), candidate);
         if (!result.ok) {
@@ -763,12 +766,8 @@ export class HomeEditorStore {
 
     private candidate(def: FurnitureDef): PlacedItem {
         const cursor = this._cursor();
-        // A flower is planted with its genes and a stage (doc 31 §2.1, D4);
-        // everything else carries no state at all. The day key is the LOCAL
-        // one rather than the garden's pointer: the store has no records to
-        // read a pointer out of, and a flower planted the afternoon after a
-        // nap is one day's water behind, which the very next roll fixes.
-        const state = initialFlowerState(def.id, localDayKey());
+        // Bought flowers arrive watered on the same UTC day as the garden.
+        const state = initialFlowerState(def.id, this.daily.current()?.dayKey ?? this.daily.localDay().dayKey);
         return {
             instanceId: `${def.id}-${this.instanceCounter}`,
             furnitureId: def.id,

@@ -172,7 +172,7 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 | Move VFX | partial | 71 authored `particleKey`s; the rest infer `Move_Name` against the 665-sheet manifest. A miss no longer renders nothing — it renders the move's TYPE burst (`type-particle-fallback.ts`, G7). Measured by `pnpm run audit:move-vfx`: **69 authored / 219 inferred / 177 fallback / 0 invisible** of the 465 EoS moves, i.e. 38% are still an approximation and the override table is where they get fixed |
 | Hit feedback, damage numbers, SFX by effectiveness | done | `dungeon.scene.ts:2313-2330` |
 | Status icons | done | A2: `icon/` badges + arrows + aggro markers (see §1.1) |
-| Floor-entry title card, screen shake, Monster House ambush BGM | done (G7, 2026-09-14) | `screen-shake.ts` (4 presets, reduced-motion veto), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM` |
+| Floor-entry title card, impact feedback, Monster House ambush BGM | done (G7, 2026-09-14; shake removed 2026-09-17) | `screen-flash.ts` (explosion/ambush flashes, reduced-motion veto), `BattleSfxService` (super-effective and critical cues), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM` |
 | Weather visuals | missing | doc 17 |
 | Combat log i18n | partial | inline English (CLAUDE.md known gap) |
 
@@ -212,6 +212,8 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 
 Cheap polish: ~~screen shake on crits and Monster Houses, floor-entry card,
 ambush BGM~~ (G7), ~~draw Trap-Seer reveals~~ (G1), i18n the combat log.
+Screen shake was removed on 2026-09-17; critical hits now use `DUN_Slash`
+through battle SFX, alongside the existing `DUN_Hit_Super_Effective` cue.
 
 ## 3. New asset classes (uploaded 2026-09-14)
 

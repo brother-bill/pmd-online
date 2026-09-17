@@ -19,6 +19,7 @@ import {
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { HOUSES, houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
 import { Scenes } from '../../../shared/enums/scenes';
+import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
 
 /**
  * Every camp a base can stand on actually parses (design doc 33 §2/§3, W5a).
@@ -36,8 +37,8 @@ import { Scenes } from '../../../shared/enums/scenes';
  *
  * The maps themselves are PMDO's, converted 1:1 and then authored for W5a:
  * each gained a `spawn`/`house`/`wares`/`sign` point (plus `pond` on the two
- * with water) and one `hub` exit rect laid across the last row the walker can
- * stand on at PMDO's own edge. That authoring is what this spec guards.
+ * with water) and one `hub` exit rect at the eastern edge of walkable ground.
+ * That authoring is what this spec guards.
  */
 
 const MAPS: Record<TerrainId, TiledMapJson> = {
@@ -94,9 +95,15 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
             expect(Object.keys(terrain.descriptor.exits)).toEqual(['hub']);
             expect(exit.to).toBe(Scenes.HubWorld);
             expect(exit.spawnOnArrival).toBe('plot');
-            // Walking INTO it departs; standing in it does not (the hub/plot
-            // rule). The intent has to be the direction PMDO put the edge on.
-            expect(exit.intent).toBeDefined();
+            // Every terrain is WEST of the square, whatever edge PMDO used.
+            const outward = HUB_DESCRIPTOR.exits['plot'];
+            expect(outward.to).toBe(terrain.descriptor.key);
+            expect(outward.intent).toBe('left');
+            expect(terrain.descriptor.spawns?.[outward.spawnOnArrival]).toBe('spawn');
+            expect(terrain.descriptor.spawnFacings?.[outward.spawnOnArrival]).toBe('left');
+            expect(exit.intent).toBe('right');
+            expect(HUB_DESCRIPTOR.spawns?.[exit.spawnOnArrival]).toBe('spawn-west');
+            expect(HUB_DESCRIPTOR.spawnFacings?.[exit.spawnOnArrival]).toBe('right');
             const rect = map.exits.get('hub');
             expect(rect, `${id}.json 'hub' exit rect`).toBeDefined();
             expect(rect!.w).toBeGreaterThan(0);

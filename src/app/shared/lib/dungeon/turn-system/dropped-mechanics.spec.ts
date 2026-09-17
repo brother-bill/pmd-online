@@ -9,7 +9,8 @@ vi.mock('phaser', async () =>
 );
 
 import { CombatResolver } from './combat-resolver';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { EventBus, AppEvents } from '../../../events';
+import { gameplayRng, resetGameplayRng, seedGameplayRng, setGameplayRng } from '../rng';
 import { createEntityStats } from './entity-stats-factory';
 import { calculatePMDDamage } from '../../pokemon-data';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
@@ -70,66 +71,154 @@ function duel(attackerSpecies: string, targetSpecies: string) {
     return { attacker, target, ...makeContext([attacker, target]) };
 }
 
-describe('multi-hit moves (stage 1)', () => {
+describe('multi-hit moves', () => {
     beforeEach(() => setGameplayRng(() => 0.5));
-    afterEach(() => resetGameplayRng());
+    afterEach(() => { resetGameplayRng(); vi.restoreAllMocks(); });
 
-    it('Fury Attack strikes 3 times at rng 0.5 and sums per-strike rolls', () => {
-        const { attacker, context, messages } = duel('Spearow', 'Rattata');
-
+    it('Fury Attack gives each of its three strikes a damage result and event', () => {
+        const { attacker, target, context, messages } = duel('Spearow', 'Rattata');
+        target.stats.hp = target.stats.maxHp = 1000;
+        const events = vi.spyOn(EventBus, 'emit');
         const results = CombatResolver.resolve(
-            attacker,
-            { type: 'attack', moveName: 'Fury Attack' },
-            context,
+            attacker, { type: 'attack', moveName: 'Fury Attack' }, context,
         );
-
-        // rng pinned 0.5: distribution roll → 3 strikes; each strike picks
-        // roll index 8 of the SINGLE-hit table
         const single = calculatePMDDamage('Spearow', 'Rattata', 'Fury Attack', {
-            attackerLevel: 10,
-            defenderLevel: 10,
-            hitsOverride: 1,
-            isCritical: false,
-            isTeamMember: true,
+            attackerLevel: 10, defenderLevel: 10, hitsOverride: 1,
+            isCritical: false, isTeamMember: true,
         });
         const perStrike = Math.max(1, single.damageRolls[8]);
-        expect(results[0].damage).toBe(perStrike * 3);
+        expect(results.map(r => r.damage)).toEqual([perStrike, perStrike, perStrike]);
+        expect(target.stats.hp).toBe(1000 - perStrike * 3);
+        expect(events.mock.calls.filter(([event]) => event === AppEvents.ENTITY_DAMAGED))
+            .toHaveLength(3);
         expect(messages.join(' ')).toMatch(/Hit 3 times!/);
     });
 
-    it('the strike-count distribution follows mainline odds', () => {
-        // Bullet Seed: multihit [2,5], 100 accuracy — the pinned rng value
-        // drives ONLY crit + the distribution roll, so the count is exact
-        const expected: Record<number, number> = { 0.2: 2, 0.5: 3, 0.75: 4, 0.9: 5 };
-        for (const [r, count] of Object.entries(expected)) {
-            setGameplayRng(() => Number(r));
-            const { attacker, target, context, messages } = duel('Bulbasaur', 'Rattata');
-            CombatResolver.resolve(
-                attacker,
-                { type: 'attack', moveName: 'Bullet Seed' },
-                context,
+    it('retains the 2–5 strike distribution and one draw for the count', () => {
+        for (const [roll, count] of [[0.2, 2], [0.5, 3], [0.75, 4], [0.9, 5]]) {
+            const rng = vi.fn(() => 0.5).mockReturnValueOnce(roll);
+            setGameplayRng(rng);
+            const { attacker, target, context } = duel('Bulbasaur', 'Rattata');
+            target.stats.hp = target.stats.maxHp = 1000;
+            const results = CombatResolver.resolve(
+                attacker, { type: 'attack', moveName: 'Bullet Seed' }, context,
             );
-            expect(messages.join(' '), `r=${r}`).toMatch(
-                new RegExp(`Hit ${count} times!`),
-            );
-            expect(target.stats.hp, `r=${r}`).toBeLessThan(target.stats.maxHp);
+            expect(results).toHaveLength(count);
+            expect(rng).toHaveBeenCalledTimes(1 + count * 3);
         }
     });
 
-    it('single-hit moves draw no extra rng (Tackle damage unchanged)', () => {
+    it('checks accuracy and crit separately per strike, continuing after a miss', () => {
+        // Count=3; miss; normal hit; critical hit. A miss consumes no crit/variance.
+        const draws = [0.5, 0.99, 0.1, 0.5, 0.5, 0.1, 0, 0.5];
+        const rng = vi.fn(() => draws.shift()!);
+        setGameplayRng(rng);
+        const { attacker, target, context, messages } = duel('Spearow', 'Rattata');
+        target.stats.hp = target.stats.maxHp = 1000;
+        const results = CombatResolver.resolve(
+            attacker, { type: 'attack', moveName: 'Fury Attack' }, context,
+        );
+        expect(results.map(r => r.hit)).toEqual([false, true, true]);
+        expect(results.map(r => r.isCritical === true)).toEqual([false, false, true]);
+        expect(results[2].damage).toBeGreaterThan(results[1].damage);
+        expect(rng).toHaveBeenCalledTimes(8);
+        expect(messages.join(' ')).toContain('Hit 2 times!');
+    });
+
+    it('stops on a KO without rolling or emitting later hits', () => {
+        const rng = vi.fn(() => 0.5);
+        setGameplayRng(rng);
+        const { attacker, target, context } = duel('Spearow', 'Rattata');
+        target.stats.hp = 1;
+        const events = vi.spyOn(EventBus, 'emit');
+        const results = CombatResolver.resolve(
+            attacker, { type: 'attack', moveName: 'Fury Attack' }, context,
+        );
+        expect(results).toHaveLength(1);
+        expect(results[0].targetDefeated).toBe(true);
+        expect(target.stats.hp).toBe(0);
+        expect(rng).toHaveBeenCalledTimes(4);
+        expect(events.mock.calls.filter(([event]) => event === AppEvents.ENTITY_DEFEATED))
+            .toHaveLength(1);
+    });
+
+    it('rechecks Sturdy against live HP, so the next strike can KO', () => {
+        const { attacker, target, context } = duel('Spearow', 'Rattata');
+        target.stats.ability = 'Sturdy';
+        target.stats.hp = target.stats.maxHp = 2;
+        const results = CombatResolver.resolve(
+            attacker, { type: 'attack', moveName: 'Fury Attack' }, context,
+        );
+        expect(results).toHaveLength(2);
+        expect(results[0].damage).toBe(1);
+        expect(results[0].targetDefeated).toBe(false);
+        expect(results[1].targetDefeated).toBe(true);
+    });
+
+    it('stops if a contact reaction faints the attacker', () => {
+        const { attacker, target, context } = duel('Spearow', 'Rattata');
+        attacker.stats.hp = 1;
+        target.stats.hp = target.stats.maxHp = 1000;
+        target.stats.ability = 'Rough Skin';
+        const results = CombatResolver.resolve(
+            attacker, { type: 'attack', moveName: 'Fury Attack' }, context,
+        );
+        expect(results).toHaveLength(1);
+        expect(attacker.stats.hp).toBe(0);
+    });
+
+    it('fixed two-hit moves do not draw a strike count', () => {
+        const rng = vi.fn(() => 0.5);
+        setGameplayRng(rng);
+        const { attacker, target, context } = duel('Spearow', 'Rattata');
+        target.stats.hp = target.stats.maxHp = 1000;
+        const results = CombatResolver.resolve(
+            attacker, { type: 'attack', moveName: 'Double Hit' }, context,
+        );
+        expect(results).toHaveLength(2);
+        expect(rng).toHaveBeenCalledTimes(6);
+    });
+
+    it('replays mixed multi-hit combat and the following RNG state from the same seed', () => {
+        const replay = () => {
+            seedGameplayRng(0xc0ffee);
+            const { attacker, target, context, messages } = duel('Spearow', 'Rattata');
+            target.stats.hp = target.stats.maxHp = 1000;
+            const results = ['Fury Attack', 'Double Hit', 'Fury Attack', 'Tackle'].flatMap(moveName =>
+                CombatResolver.resolve(attacker, { type: 'attack', moveName }, context),
+            );
+            return { results, messages, hp: target.stats.hp, nextDraw: gameplayRng() };
+        };
+        expect(replay()).toEqual(replay());
+    });
+
+    it('does not replace a KOed projectile target with the next enemy in line', () => {
+        const { attacker, target, context } = duel('Spearow', 'Rattata');
+        const behind = makeEntity({ id: 'behind', speciesName: 'Rattata', position: { x: 3, y: 1 } });
+        target.stats.hp = 1;
+        context.getEntityAt = pos => [attacker, target, behind].find(e =>
+            e.stats.hp > 0 && e.position.x === pos.x && e.position.y === pos.y,
+        );
+        const results = CombatResolver.resolve(
+            attacker, { type: 'attack', moveName: 'Bullet Seed' }, context,
+        );
+        expect(results).toHaveLength(1);
+        expect(results[0].targetId).toBe(target.id);
+        expect(behind.stats.hp).toBe(behind.stats.maxHp);
+    });
+
+    it('single-hit moves retain their damage and three RNG draws', () => {
+        const rng = vi.fn(() => 0.5);
+        setGameplayRng(rng);
         const { attacker, context } = duel('Spearow', 'Rattata');
         const [result] = CombatResolver.resolve(
-            attacker,
-            { type: 'attack', moveName: 'Tackle' },
-            context,
+            attacker, { type: 'attack', moveName: 'Tackle' }, context,
         );
         const calc = calculatePMDDamage('Spearow', 'Rattata', 'Tackle', {
-            attackerLevel: 10,
-            defenderLevel: 10,
-            isCritical: false,
-            isTeamMember: true,
+            attackerLevel: 10, defenderLevel: 10, isCritical: false, isTeamMember: true,
         });
         expect(result.damage).toBe(Math.max(1, calc.damageRolls[8]));
+        expect(rng).toHaveBeenCalledTimes(3);
     });
 });
 

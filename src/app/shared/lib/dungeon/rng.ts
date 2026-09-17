@@ -73,16 +73,16 @@ export function floorSeedFrom(runSeed: number, floor: number): number {
 // roll with a helper never shifts the deterministic sequence.
 
 /** True with probability p (one draw). */
-export function chance(p: number): boolean {
-    return gameplayRng() < p;
+export function chance(p: number, rng: () => number = gameplayRng): boolean {
+    return rng() < p;
 }
 
 /** Uniform integer in [0, n) (one draw). */
-export function randInt(n: number): number {
-    return Math.floor(gameplayRng() * n);
+export function randInt(n: number, rng: () => number = gameplayRng): number {
+    return Math.floor(rng() * n);
 }
 
 /** Uniform element of arr (one draw). */
-export function pick<T>(arr: readonly T[]): T {
-    return arr[randInt(arr.length)];
+export function pick<T>(arr: readonly T[], rng: () => number = gameplayRng): T {
+    return arr[randInt(arr.length, rng)];
 }

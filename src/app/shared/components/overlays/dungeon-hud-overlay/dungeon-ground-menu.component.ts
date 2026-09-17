@@ -33,7 +33,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
-import { describeItem } from '../../../config/item-registry';
+import { describeItem, getItemDef, isThrowOnlyItem } from '../../../config/item-registry';
 import { describeMove } from '../../../lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../events';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
@@ -271,37 +271,13 @@ const PAD_ACTIONS = {
             </button>
             } } @case ('item-action') {
             <div class="menu-title">{{ getItemName(pendingItemKey()) }}</div>
+            @for (action of itemActions(); track action; let i = $index) {
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 0"
-                (mouseenter)="selectIndex(0)"
-                (click)="useSelectedItem()">
-                Use
-            </button>
-            <button
-                class="menu-item"
-                [class.selected]="selectedIndex() === 1"
-                (mouseenter)="selectIndex(1)"
-                (click)="openGiveTargets()">
-                Give
-            </button>
-            <button
-                class="menu-item"
-                [class.selected]="selectedIndex() === 2"
-                (mouseenter)="selectIndex(2)"
-                (click)="throwPending()">
-                Throw
-            </button>
-            <!-- Only on a Kecleon shop's carpet (doc 30 §1.3): laying an
-                 item down there IS the sale offer, and there is nobody to
-                 offer it to anywhere else. -->
-            @if (canSell()) {
-            <button
-                class="menu-item"
-                [class.selected]="selectedIndex() === 3"
-                (mouseenter)="selectIndex(3)"
-                (click)="sellSelectedItem()">
-                Sell
+                [class.selected]="selectedIndex() === i"
+                (mouseenter)="selectIndex(i)"
+                (click)="selectItemAction(action)">
+                {{ action }}
             </button>
             }
             } @case ('give-target') {
@@ -443,6 +419,13 @@ export class DungeonGroundMenuComponent {
     protected readonly selectedIndex = signal(0);
     /** The bag item whose Use/Give/Throw submenu is open. */
     protected readonly pendingItemKey = signal('');
+    protected readonly itemActions = computed(() => {
+        const item = getItemDef(this.pendingItemKey());
+        const actions: ('Use' | 'Give' | 'Throw' | 'Sell')[] =
+            item && isThrowOnlyItem(item) ? ['Give', 'Throw'] : ['Use', 'Give', 'Throw'];
+        if (this.canSell()) actions.push('Sell');
+        return actions;
+    });
     /**
      * Where we came from, per submenu level: backing out returns the
      * cursor to the entry you were on, not to the top of the parent menu
@@ -879,7 +862,17 @@ export class DungeonGroundMenuComponent {
         this.pushMenu('item-action');
     }
 
+    protected selectItemAction(action: 'Use' | 'Give' | 'Throw' | 'Sell'): void {
+        switch (action) {
+            case 'Use': this.useSelectedItem(); break;
+            case 'Give': this.openGiveTargets(); break;
+            case 'Throw': this.throwPending(); break;
+            case 'Sell': this.sellSelectedItem(); break;
+        }
+    }
+
     protected useSelectedItem(): void {
+        if (!this.itemActions().includes('Use')) return;
         this.actionService.submitAction({ type: 'useItem', itemKey: this.pendingItemKey() });
         this.closeMenu();
     }
@@ -1023,10 +1016,7 @@ export class DungeonGroundMenuComponent {
                 this.throwSlot(idx);
                 break;
             case 'item-action':
-                if (idx === 0) this.useSelectedItem();
-                else if (idx === 1) this.openGiveTargets();
-                else if (idx === 2) this.throwPending();
-                else if (idx === 3 && this.canSell()) this.sellSelectedItem();
+                if (this.itemActions()[idx]) this.selectItemAction(this.itemActions()[idx]);
                 break;
             case 'give-target': {
                 const targets = this.giveTargets();
@@ -1062,7 +1052,7 @@ export class DungeonGroundMenuComponent {
             case 'throw':
                 return this.inventoryItems().length;
             case 'item-action':
-                return this.canSell() ? 4 : 3;
+                return this.itemActions().length;
             case 'party':
                 return this.partyMembers().length;
             case 'party-member':

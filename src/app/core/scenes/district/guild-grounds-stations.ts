@@ -172,6 +172,7 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
     bgm: NORTH_BGM,
     presence: 'north',
     spawnDefault: { x: 160, y: 656 },
+    spawnFacings: { hub: 'up', west: 'right', north: 'down' },
     spawns: {
         // Up the square's north road → in at the carved south opening.
         hub: 'spawn-south',

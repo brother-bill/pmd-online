@@ -165,13 +165,66 @@ export interface CombatResult {
  * Pure logic — no Phaser dependency.
  */
 export class CombatResolver {
-    /**
-     * Resolve an attack action into combat results (one per target hit).
-     */
+    /** Resolve all strikes synchronously (headless combat/replay callers). */
     static resolve(
         attacker: DungeonEntity,
         action: EntityAction,
         context: TurnEngineContext,
+    ): CombatResult[] {
+        const results: CombatResult[] = [];
+        for (const strike of this.strikes(attacker, action, context)) results.push(...strike());
+        return results;
+    }
+
+    /**
+     * Yield one lazy resolution per strike. The engine invokes each at its
+     * animation's hit frame, then finishes feedback/faint cleanup before
+     * requesting the next. Never pre-roll hits after a KO.
+     *
+     * Sky rechecks accuracy and crits per hit and continues after misses.
+     * Keep our existing dex hit counts/odds and damage balance (doc 16).
+     */
+    static *strikes(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        context: TurnEngineContext,
+    ): Generator<() => CombatResult[]> {
+        const multihit = action.moveName
+            ? pmdGenerations.get(9).moves.get(action.moveName)?.multihit
+            : undefined;
+        if (!multihit) {
+            yield () => this.resolveStrike(attacker, action, context);
+            return;
+        }
+        // Lock the original targets: a KO must not retarget the next body
+        // down a projectile's line. Bodyguard can still intercept each hit.
+        const targets = RangeResolver.findTargetsInRange(
+            attacker, action.moveName!, context, action.confused,
+        );
+        if (targets.length === 0) {
+            yield () => this.resolveStrike(attacker, action, context, targets);
+            return;
+        }
+        const count = this.rollMultihitCount(multihit as number | number[]);
+        let landed = 0;
+        for (let strike = 0; strike < count; strike++) {
+            const living = targets.filter(target => target.stats.hp > 0);
+            if (attacker.stats.hp <= 0 || living.length === 0) break;
+            yield () => {
+                const results = this.resolveStrike(attacker, action, context, living);
+                landed += results.filter(result => result.hit && result.damage > 0).length;
+                return results;
+            };
+        }
+        if (landed > 0) context.addMessage(`Hit ${landed} times!`);
+    }
+
+    /** Resolve one strike, with normal moves retaining one result per target. */
+    private static resolveStrike(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        context: TurnEngineContext,
+        strikeTargets?: DungeonEntity[],
     ): CombatResult[] {
         // No moveName = the REGULAR attack (spacebar/A): always plain
         // Tackle, the PMD standard-attack analog. It used to fall back to
@@ -297,12 +350,12 @@ export class CombatResolver {
         // Find all valid targets using RangeResolver. Bodyguard IQ then swaps a
         // low-HP victim for an adjacent ally shielding it (host-authoritative in
         // MP, like the other on-hit IQ reactions).
-        const targets = RangeResolver.findTargetsInRange(
+        const targets = (strikeTargets ?? RangeResolver.findTargetsInRange(
             attacker,
             moveName,
             context,
             action.confused,
-        ).map(t => this.redirectBodyguard(t, attacker, context));
+        )).map(t => this.redirectBodyguard(t, attacker, context));
 
         console.debug(
             `[Combat] ${attacker.speciesName} used ${moveName} (${
@@ -368,9 +421,7 @@ export class CombatResolver {
         // rule) — same body-cleanup path as a recoil self-KO (dead-sweep /
         // handlePlayerDown pick it up from 0 HP)
         if (dexEarly?.selfdestruct === 'always' && attacker.stats.hp > 0) {
-            // The move IS the spectacle (doc 30 §1.7) — shake before the
-            // faint bookkeeping, so the blast and the camera land together.
-            EventBus.emit(AppEvents.SCREEN_SHAKE, { preset: 'explosion' });
+            EventBus.emit(AppEvents.SCREEN_FLASH, { preset: 'explosion' });
             attacker.stats.hp = 0;
             context.addMessage(`${attacker.speciesName} blew itself up!`);
             context.addMessage(`${attacker.speciesName} fainted!`);
@@ -972,18 +1023,13 @@ export class CombatResolver {
         const isCritical =
             chance(critRate) && !abilityBlocksCrit(target) && !iqBlocksCrit(target);
 
-        // Multi-hit moves (Fury Attack, Double Slap…): roll the strike
-        // count per cast — smogon otherwise folds a fixed 3 strikes into
-        // one total and the 2-5 spread (and per-strike variance) never
-        // happens. Non-multihit moves draw NO extra RNG (stream-stable).
         const dexMove = pmdGenerations.get(9).moves.get(moveName);
-        const hitCount = this.rollMultihitCount(dexMove?.multihit as number | number[] | undefined);
 
         // Calculate damage using the pokemon-data layer
         let damageResult: PMDDamageResult;
         try {
             damageResult = calculatePMDDamage(attacker.speciesName, target.speciesName, moveName, {
-                hitsOverride: hitCount > 1 ? 1 : undefined,
+                hitsOverride: dexMove?.multihit ? 1 : undefined,
                 attackerLevel: attacker.stats.level,
                 defenderLevel: target.stats.level,
                 // Cheerleader IQ: an adjacent ally raises the attacker's offenses.
@@ -1025,14 +1071,9 @@ export class CombatResolver {
             };
         }
 
-        // Pick a random roll from the 16 damage rolls — one roll PER
-        // STRIKE for multi-hit moves, summed into the single replicated
-        // total (MP: puppets apply totals, never re-roll)
-        let rawDamage = 0;
-        for (let strike = 0; strike < hitCount; strike++) {
-            const rollIndex = randInt(damageResult.damageRolls.length);
-            rawDamage += Math.max(1, damageResult.damageRolls[rollIndex]);
-        }
+        // Exactly one variance draw for this landed strike.
+        const rollIndex = randInt(damageResult.damageRolls.length);
+        let rawDamage = Math.max(1, damageResult.damageRolls[rollIndex]);
 
         // Burned attackers deal reduced physical damage (any side) — except
         // Guts holders: "(The Burn stat drop is ignored.)" per its PMD text,
@@ -1184,7 +1225,6 @@ export class CombatResolver {
         messages.push(
             `${target.speciesName} took ${finalDamage} damage! (${target.stats.hp}/${target.stats.maxHp} HP)`,
         );
-        if (hitCount > 1) messages.push(`Hit ${hitCount} times!`);
         if (sturdyGuard) {
             messages.push(`${target.speciesName} endured the hit with ${target.stats.ability}!`);
         }
@@ -1291,15 +1331,10 @@ export class CombatResolver {
         if (!targetDefeated) {
             // Wake/thaw/petrify-break rolls for the hit target
             context.notifyEntityDamaged?.(target, effectType);
-            // Secondary effects straight from dex data (Thunderbolt's 10%
-            // par, etc.) — multi-hit moves roll the chance once PER STRIKE
-            for (let strike = 0; strike < hitCount; strike++) {
-                const roll = this.applySecondaryEffects(attacker, target, moveName, context);
-                secondaries.statusApplied.push(...roll.statusApplied);
-                for (const [key, delta] of Object.entries(roll.boostDeltas)) {
-                    secondaries.boostDeltas[key] = (secondaries.boostDeltas[key] ?? 0) + delta;
-                }
-            }
+            // Secondaries and contact reactions run for this landed strike.
+            const roll = this.applySecondaryEffects(attacker, target, moveName, context);
+            secondaries.statusApplied.push(...roll.statusApplied);
+            Object.assign(secondaries.boostDeltas, roll.boostDeltas);
             // TOP-LEVEL volatileStatus (Wrap/Bind's 'partiallytrapped' trap)
             // — 100% on hit, never inside `secondaries` so the loop above
             // can't see it. Skip when a secondary already landed the same
@@ -1753,10 +1788,10 @@ export class CombatResolver {
         const [min, max] = multihit;
         if (min === 2 && max === 5) {
             const r = gameplayRng();
-            if (r < 0.35) return 2;
-            if (r < 0.7) return 3;
-            if (r < 0.85) return 4;
-            return 5;
+            for (const entry of BALANCE.multihitDistribution) {
+                if (r < entry.cumulativeChance) return entry.hits;
+            }
+            return max;
         }
         return min + randInt(max - min + 1);
     }

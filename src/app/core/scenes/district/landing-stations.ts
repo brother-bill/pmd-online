@@ -134,6 +134,7 @@ export const SOUTH_DESCRIPTOR: DistrictDescriptor = {
     bgm: SOUTH_BGM,
     presence: 'south',
     spawnDefault: { x: 252, y: 258 },
+    spawnFacings: { hub: 'down' },
     spawns: {
         // Down the square's south road → in at the top of the beach path.
         hub: 'entrance_north',

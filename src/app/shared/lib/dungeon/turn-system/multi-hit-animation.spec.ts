@@ -1,0 +1,145 @@
+import { vi } from 'vitest';
+
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { TurnEngine } from './turn-engine';
+import { EntityGrid } from './entity-grid';
+import { createEntityStats } from './entity-stats-factory';
+import type { PPTracker } from './pp-tracker';
+import type { DungeonEntity, EntityAction } from './entity-types';
+import type { CombatResult } from './combat-resolver';
+import type { ReplicatedHit } from '../../multiplayer/protocol';
+import { EventBus, AppEvents } from '../../../events';
+import { resetGameplayRng, setGameplayRng } from '../rng';
+
+function entity(id: string, isPlayer: boolean): DungeonEntity {
+    return {
+        id, isPlayer, isAlly: false, speciesName: 'Spearow', pokemonId: '0021',
+        position: { x: isPlayer ? 1 : 2, y: 1 },
+        direction: isPlayer ? 'right' : 'left',
+        stats: { ...createEntityStats('Spearow', 10), hp: 1000, maxHp: 1000 },
+        moves: ['Fury Attack'],
+        waitForAction: async () => ({ type: 'wait' }),
+        executeAction: vi.fn(() => new Promise<void>(resolve => setTimeout(resolve, 60))),
+        getAttackHitDelayMs: () => 20,
+        playDamageFlash: vi.fn(() => new Promise<void>(resolve => setTimeout(resolve, 10))),
+        destroy: vi.fn(),
+    };
+}
+
+function harness() {
+    const player = entity('player', true);
+    const enemy = entity('enemy', false);
+    const grid = new EntityGrid();
+    grid.add(player);
+    grid.add(enemy);
+    const store = {
+        inventory: () => [], currentWeather: () => null, turnNumber: () => 1,
+        phase: () => 'player', addMessage: vi.fn(), addDamageTrace: vi.fn(),
+        syncEntities: vi.fn(),
+    };
+    const engine = new TurnEngine(store as never, grid, {} as never, player as never, {} as never);
+    vi.spyOn(engine, 'isWalkable').mockReturnValue(true);
+    engine.setEnemies([enemy]);
+    engine.localPeerId = () => 'self';
+    const internal = engine as unknown as {
+        ppTracker: PPTracker;
+        executeAttackStrike(action: EntityAction, deductPp: boolean): Promise<void>;
+        performEntityAttack(attacker: DungeonEntity, action: EntityAction): Promise<void>;
+        playCombatStrikes(attacker: DungeonEntity, action: EntityAction, first: Promise<void>,
+            report: (results: CombatResult[]) => void): Promise<void>;
+        buildReplicatedHits(results: CombatResult[]): ReplicatedHit[];
+        defeatEntity(target: DungeonEntity): Promise<void>;
+    };
+    internal.ppTracker.initEntity(player.id, player.moves);
+    return { engine, internal, player, enemy, store };
+}
+
+const action: EntityAction = { type: 'attack', moveName: 'Fury Attack' };
+
+describe('multi-hit animation and replication', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        setGameplayRng(() => 0.5);
+    });
+    afterEach(() => {
+        resetGameplayRng();
+        vi.restoreAllMocks();
+        vi.clearAllTimers();
+        vi.useRealTimers();
+    });
+
+    it('lands each player hit at its own hit frame, flashes separately, and pays PP once', async () => {
+        const { engine, internal, player, enemy, store } = harness();
+        const ppBefore = engine.getPpSnapshot(player.id)![0];
+        const pending = internal.executeAttackStrike(action, true);
+        expect(player.executeAction).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(19);
+        expect(enemy.stats.hp).toBe(1000);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(store.addDamageTrace).toHaveBeenCalledTimes(1);
+        expect(enemy.playDamageFlash).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(40);
+        expect(player.executeAction).toHaveBeenCalledTimes(2);
+        expect(store.addDamageTrace).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(20);
+        expect(store.addDamageTrace).toHaveBeenCalledTimes(2);
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(player.executeAction).toHaveBeenCalledTimes(3);
+        expect(enemy.playDamageFlash).toHaveBeenCalledTimes(3);
+        expect(engine.getPpSnapshot(player.id)![0]).toBe(ppBefore - 1);
+        const replay = engine.consumeLastAttackVfx()!;
+        expect(replay).toHaveLength(3);
+        expect(replay[0].replayDelayMs).toBe(0);
+        expect(replay[1].replayDelayMs).toBeGreaterThan(replay[0].replayDelayMs!);
+        expect(replay[2].replayDelayMs).toBeGreaterThan(replay[1].replayDelayMs!);
+    });
+
+    it('does not start another animation after a KO and handles the defeat once', async () => {
+        const { internal, player, enemy } = harness();
+        enemy.stats.hp = 1;
+        const defeat = vi.spyOn(internal, 'defeatEntity').mockResolvedValue();
+        const pending = internal.performEntityAttack(player, action);
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(player.executeAction).toHaveBeenCalledTimes(1);
+        expect(enemy.playDamageFlash).toHaveBeenCalledTimes(1);
+        expect(defeat).toHaveBeenCalledTimes(1);
+    });
+
+    it('replicates separate host strikes and puppets apply their numbers without RNG', async () => {
+        const host = harness();
+        const packets: ReplicatedHit[][] = [];
+        const first = host.enemy.executeAction(action, host.engine);
+        await vi.advanceTimersByTimeAsync(20);
+        const pending = host.internal.playCombatStrikes(host.enemy, action, first, results => {
+            packets.push(host.internal.buildReplicatedHits(results));
+        });
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(packets).toHaveLength(3);
+        expect(packets.every(hits => hits.length === 1 && hits[0].targetPeerId === 'self')).toBe(true);
+
+        const puppet = harness();
+        const rng = vi.fn(() => { throw new Error('Puppets must not roll combat'); });
+        setGameplayRng(rng);
+        const damage = vi.spyOn(EventBus, 'emit');
+        // Deliver the entire cast in a burst, as a delayed network may do.
+        const replays = packets.map(hits =>
+            puppet.engine.applyReplicatedEnemyAttack('enemy', 'left', 'Fury Attack', hits),
+        );
+        await vi.advanceTimersByTimeAsync(20);
+        expect(puppet.enemy.executeAction).toHaveBeenCalledTimes(1);
+        expect(puppet.player.playDamageFlash).toHaveBeenCalledTimes(1);
+        await vi.runAllTimersAsync();
+        await Promise.all(replays);
+        expect(puppet.player.stats.hp).toBe(host.player.stats.hp);
+        expect(puppet.enemy.executeAction).toHaveBeenCalledTimes(3);
+        expect(puppet.player.playDamageFlash).toHaveBeenCalledTimes(3);
+        expect(damage.mock.calls.filter(([event]) => event === AppEvents.ENTITY_DAMAGED)).toHaveLength(3);
+        expect(rng).not.toHaveBeenCalled();
+    });
+});

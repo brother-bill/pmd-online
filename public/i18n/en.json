@@ -2517,11 +2517,11 @@
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
-                    "confirm": "The bedding is turned down and the lamp is low. Sleeping passes the rest of the day.",
+                    "confirm": "The bedding is turned down and the lamp is low. Rest here a while. Flowers wait for the daily reset at midnight UTC.",
                     "yes": "Sleep",
                     "no": "Not yet"
                 },
-                "slept": "You sleep the night through. Morning comes to the west road, and the day is yours again.",
+                "slept": "You wake feeling rested. The garden keeps its own daily rhythm.",
                 "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
             },
             "garden": {
@@ -2564,7 +2564,7 @@
                     "rain": "Rain came through in the night. Every bed on the plot drank without you.",
                     "grew": "The watered beds have come on a little overnight.",
                     "bloomed": "Something opened overnight. There is a new colour in the garden.",
-                    "seeded": "There is a seed in the soil that nobody planted. Two blooms stood close enough, and the morning did the rest.",
+                    "seeded": "A new seed appeared overnight beside a watered bloom. Neighbours of the same species can share their colours.",
                     "wilted": "A bloom has gone grey at the edges. Three days without water will do that — one more and it is gone.",
                     "died": "Where a flower stood there is a patch of weeds. It went too long dry.",
                     "hybrid": "A rare bloom, and the first of its kind here. Word travels: there are tickets waiting for you at the Play Yard.",
@@ -2812,6 +2812,8 @@
             "open": "Open chat",
             "openUnread": "Open chat, {{unread}} unread",
             "title": "Team Chat",
+            "help": "Chat help",
+            "dungeonTitle": "Dungeon log and chat",
             "close": "Close chat",
             "quick": "Quick Chat",
             "quickTitle": "Quick Chat phrases",
@@ -2937,7 +2939,7 @@
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
                 "scaleReset": "Reset to default",
                 "motionLabel": "Reduce motion",
-                "motionHint": "Turns off screen shake and screen flashes. Starts from your system setting; changing it here is remembered.",
+                "motionHint": "Turns off full-screen impact flashes. Starts from your system setting; changing it here is remembered.",
                 "motionOn": "On",
                 "motionOff": "Off"
             }
@@ -3217,6 +3219,7 @@
             }
         },
         "district": {
+            "interaction-hint": "Labels mark interactions. Other Pokémon are scenery.",
             "north": {
                 "station": {
                     "guildhall": "The Guild",

@@ -1,4 +1,88 @@
 import type { PMDMoveRange } from '../lib/pokemon-data';
+import type { FlowerColour, FlowerSpecies, FlowerSpeciesDef } from './flower-genetics';
+
+// ─── the five tables ───
+//
+// Row order is r (outer), then y, then w, so each block of three is "the same
+// pigment pair at each suppressor dose" and the leading `..0` white in every
+// block is visible at a glance.
+
+/** Daisy — the red-leaning species: carrying both pigments shows red. */
+const DAISY_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'red',    '112': 'red',
+    '120': 'white', '121': 'red',    '122': 'red',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'red',    '222': 'gold',
+};
+
+/** Tulip — the yellow-leaning species: both pigments shows yellow. */
+const TULIP_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'yellow', '112': 'yellow',
+    '120': 'white', '121': 'yellow', '122': 'yellow',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'yellow', '212': 'yellow',
+    '220': 'white', '221': 'yellow', '222': 'purple',
+};
+
+/**
+ * Pansy — the DOSE-sensitive species: carrying both pigments shows red until
+ * the yellow locus is homozygous, and then yellow takes it. This is the one
+ * table where a single allele changes the answer, which is what makes a pansy
+ * bed worth watching across generations.
+ */
+const PANSY_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'red',    '112': 'red',
+    '120': 'white', '121': 'yellow', '122': 'yellow',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'yellow', '222': 'blue',
+};
+
+/**
+ * Hibiscus — the BLENDING species, and the only one with three colours and no
+ * hybrid. Yellow pigment alone reads orange on this flower (there is no pale
+ * hibiscus in the dump's art), so its set is red / orange / white: the short
+ * set, finishable in a couple of generations, which is the one that teaches a
+ * player what "a full species set" means before they commit to a blue pansy.
+ */
+const HIBISCUS_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'orange', '012': 'orange',
+    '020': 'white', '021': 'orange', '022': 'orange',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'orange', '112': 'orange',
+    '120': 'white', '121': 'orange', '122': 'orange',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'orange', '212': 'orange',
+    '220': 'white', '221': 'orange', '222': 'orange',
+};
+
+/** Lily — red-leaning like the daisy, and the doc's named black hybrid. */
+const LILY_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'red',    '112': 'red',
+    '120': 'white', '121': 'red',    '122': 'red',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'red',    '222': 'black',
+};
+
 
 /**
  * Global difficulty tuning layer (design doc 01-difficulty-and-balance.md).
@@ -11,6 +95,15 @@ export const BALANCE = {
     /** Ignore neutral stick noise when choosing prompt glyphs. */
     inputDeviceDeadzone: 0.15,
 
+    /** Native-size furniture arranged around the unchanged wares station, back to front. */
+    waresStallDisplay: [
+        { furniture: 'tent', dx: 0, dy: -34 },
+        { furniture: 'storage_box', dx: 28, dy: 2 },
+        { furniture: 'sign', dx: -30, dy: -6 },
+        { furniture: 'stump_table', dx: 0, dy: 12 },
+        { furniture: 'pot', dx: -14, dy: 8 },
+        { furniture: 'berry_basket_blue', dx: 14, dy: 10 },
+    ],
     /**
      * Applied to all enemy outgoing damage vs player/allies.
      * 2026-07-15 rebalance: 0.65 → 0.8 — walking regen (naturalRegen) came
@@ -214,6 +307,15 @@ export const BALANCE = {
     // ─── Combat feel (combat-resolver) ───
     /** Base crit chance before IQ bonuses. */
     critRate: 0.12,
+    /** Retain modern mainline 2–5 strike odds; not a Sky balance port. */
+    multihitDistribution: [
+        { hits: 2, cumulativeChance: 0.35 },
+        { hits: 3, cumulativeChance: 0.7 },
+        { hits: 4, cumulativeChance: 0.85 },
+        { hits: 5, cumulativeChance: 1 },
+    ],
+    /** Bound cosmetic peer replay timers, including the longest multi-hit casts. */
+    maxCombatReplayDelayMs: 30000,
     /** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
     projectileSpeedPxPerSec: 220,
     /** Ceiling so a cross-room shot never stalls feedback absurdly long. */
@@ -463,34 +565,18 @@ export const BALANCE = {
     kecleonTheftRpPenaltyPer100: 2,
     kecleonTheftRpPenaltyCap: 60,
 
-    /**
-     * Screen shake (doc 30 §1.7), by preset — `[durationMs, intensity]`,
-     * where intensity is Phaser's fraction of the camera's own size, so the
-     * numbers are resolution-independent. `flashMs: 0` means no flash.
-     *
-     * The ceiling here is deliberately low. `cameras.main.shake` moves the
-     * WHOLE dungeon, and at zoom 5 a 0.01 intensity is already ~10 real
-     * pixels of travel; anything past `monsterHouse` stops reading as impact
-     * and starts reading as a fault. Every preset is skipped outright under
-     * reduced motion (screen-shake.ts) — these are the un-reduced values.
-     */
-    screenShake: {
-        /** A critical hit. Smallest thing that still registers. */
-        crit: { durationMs: 120, intensity: 0.004, flashMs: 0 },
-        /** Selfdestruct / Explosion — the move IS the spectacle. */
-        explosion: { durationMs: 400, intensity: 0.012, flashMs: 90 },
-        /** The floor turning on you: the longest shake in the game. */
-        monsterHouse: { durationMs: 600, intensity: 0.01, flashMs: 140 },
-        /** A boss taking the floor. */
-        bossEntrance: { durationMs: 350, intensity: 0.008, flashMs: 0 },
+    /** White impact flashes in milliseconds; suppressed under reduced motion. */
+    screenFlash: {
+        explosion: 90,
+        monsterHouse: 140,
     },
 
-    /**
-     * Floor-entry card (doc 30 §1.7): how long "Beach Cave / B3F" holds
-     * before it fades. Sized to the 300ms camera fade-in it covers, with
-     * enough still time after it to actually read the name.
-     */
-    floorCardHoldMs: 1200,
+    /** Minimum black title hold; asset loading consumes this time, never adds to it. */
+    floorCardHoldMs: 900,
+    floorEntryFadeOutMs: 150,
+    floorEntryFadeInMs: 300,
+    /** Short, nonzero fades avoid a hard flash for reduced-motion players. */
+    floorEntryReducedFadeMs: 80,
 
     /**
      * Monster House ambush (doc 30 §1.7): how far from the leader a live
@@ -536,6 +622,16 @@ export const BALANCE = {
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */
     throwRange: 10,
+    /** Half-angle tangent: 1 gives a 90-degree forward cone for ammunition. */
+    throwAimConeSlope: 1,
+    throwWhirlStepMs: 45,
+    throwMinDurationMs: 120,
+    throwMaxDurationMs: 450,
+    throwMsPerPixel: 1.2,
+    throwArcHeightPx: 28,
+    throwArcHeightPerPixel: 0.3,
+    throwSpriteScale: 0.8,
+    throwFallbackRadiusPx: 3,
     /** Chance grimy food poisons/sleeps the eater (Survivalist IQ halves it). */
     grimyStatusChance: 0.3,
 
@@ -1040,16 +1136,58 @@ export const BALANCE = {
      * nothing else (doc 31 §2.1: "Nothing sells").
      */
     flowerBreedChance: 0.25,
+    /** A watered bloom with no compatible neighbour duplicates its genotype. */
+    flowerCloneChance: 0.25,
+    /** Maximum new seedlings per room per day, also bounded by home slots. */
+    flowerSpreadLimit: 2,
+    /** Refresh an open plot across the daily service's UTC boundary. */
+    gardenDayCheckMs: 60_000,
+    /** Same-species crosses inherit one allele per parent at each locus. */
+    flowerCrossPollination: {
+        daisy: {
+            id: 'daisy',
+            pollenSpecies: ['daisy'],
+            colours: ['white', 'yellow', 'red', 'gold'],
+            hybrids: ['gold'],
+            table: DAISY_TABLE,
+        },
+        tulip: {
+            id: 'tulip',
+            pollenSpecies: ['tulip'],
+            colours: ['white', 'yellow', 'red', 'purple'],
+            hybrids: ['purple'],
+            table: TULIP_TABLE,
+        },
+        pansy: {
+            id: 'pansy',
+            pollenSpecies: ['pansy'],
+            colours: ['white', 'yellow', 'red', 'blue'],
+            hybrids: ['blue'],
+            table: PANSY_TABLE,
+        },
+        hibiscus: {
+            id: 'hibiscus',
+            pollenSpecies: ['hibiscus'],
+            colours: ['white', 'red', 'orange'],
+            hybrids: [],
+            table: HIBISCUS_TABLE,
+        },
+        lily: {
+            id: 'lily',
+            pollenSpecies: ['lily'],
+            colours: ['white', 'yellow', 'red', 'black'],
+            hybrids: ['black'],
+            table: LILY_TABLE,
+        },
+    } as Record<FlowerSpecies, FlowerSpeciesDef>,
     /**
      * Dry days a bloom survives before it wilts, and how many before it dies.
      *
      * Doc 31 §2.1: "a bloom that goes 3 days unwatered *wilts* … and one more
      * day dies to a `Weeds` prop", so these are 3 and 4 and the gap between
      * them is exactly the one day of grace that makes a wilt recoverable.
-     * Both are measured against the GARDEN's day pointer, which a nap can
-     * move — sleeping through three nights kills a garden as surely as being
-     * away for three days, which is the honest reading of a bed that passes
-     * the day.
+     * Measured against the daily cycle's UTC day. Offline catch-up replays
+     * the same rain, growth and thirst as visiting on each intervening day.
      */
     flowerWiltDays: 3,
     flowerDeathDays: 4,
@@ -1160,6 +1298,8 @@ export const BALANCE = {
      * `hub-station-reach.spec.ts` are both measured against.
      */
     walkUpPromptRadiusPx: 56,
+    /** One sprite footprint between ambient townsfolk, including diagonals. */
+    ambientNpcSpacingPx: 24,
     /**
      * Frame rate for a map's animated strip (doc 32 §2 `animLayers`) — the
      * Landing's ten-frame sea.
