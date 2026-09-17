@@ -334,6 +334,8 @@ export interface TurnEngineContext {
     getTurnNumber(): number;
     getPhase(): TurnPhase;
     addMessage(msg: string): void;
+    /** Scene-installed resolver for keyed combat messages; specs may omit it. */
+    translate?(key: string, params?: Record<string, string>): string;
     /** Observe a hit BEFORE changing HP; never changes combat or RNG. */
     recordFatalDamage?(target: DungeonEntity, hit: DamageSource): void;
     removeEntity(entity: DungeonEntity): void;

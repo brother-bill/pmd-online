@@ -1,5 +1,6 @@
-import { StatusEngine, hasStatus, mapDexStatus } from './status-engine';
-import type { DungeonEntity } from './entity-types';
+import { StatusEngine, STATUS_META, hasStatus, mapDexStatus } from './status-engine';
+import { vi } from 'vitest';
+import type { DungeonEntity, StatusType } from './entity-types';
 import type { TypeName } from '@pkmn/data';
 
 function makeEntity(types: TypeName[] = ['Normal'], isBoss = false): DungeonEntity {
@@ -265,5 +266,80 @@ describe('StatusEngine', () => {
         applyEngine.apply(shed, 'burn');
         new StatusEngine(seqRng(0.9)).tick(shed);
         expect(hasStatus(shed, 'burn')).toBe(true);
+    });
+});
+
+
+describe('status refusal feedback', () => {
+    const key = 'story.dungeon.status.unaffected';
+
+    function expectRefused(entity: DungeonEntity, status: StatusType): void {
+        const rng = vi.fn(() => 0.5);
+        const messages: string[] = [];
+        const before = JSON.stringify(entity.statuses ?? []);
+        const engine = new StatusEngine(rng);
+        expect(engine.apply(entity, status, m => messages.push(m))).toBe(false);
+        expect(messages).toEqual([key]);
+        expect(JSON.stringify(entity.statuses ?? [])).toBe(before);
+        expect(rng).not.toHaveBeenCalled();
+    }
+
+    for (const status of Object.keys(STATUS_META) as StatusType[]) {
+        const meta = STATUS_META[status];
+        for (const type of meta.immuneTypes) {
+            it(`announces ${type} immunity to ${status} without drawing RNG`, () => {
+                expectRefused(makeEntity([type]), status);
+            });
+        }
+        if (meta.bossBlocked) {
+            it(`announces boss immunity to ${status} without drawing RNG`, () => {
+                expectRefused(makeEntity(['Normal'], true), status);
+            });
+        }
+        it(`announces refusal of an existing ${status}`, () => {
+            const entity: DungeonEntity = { ...makeEntity(), speciesName: 'Nidoran-F' };
+            entity.statuses = [{ type: status, turnsLeft: 3 }];
+            const messages: string[] = [];
+            const rng = vi.fn(() => 0.5);
+            const source = { ...makeEntity(), speciesName: 'Nidoran-M' };
+            expect(new StatusEngine(rng).apply(entity, status, m => messages.push(m), source))
+                .toBe(false);
+            expect(messages).toEqual([key]);
+            expect(entity.statuses).toEqual([{ type: status, turnsLeft: 3 }]);
+            expect(rng).not.toHaveBeenCalled();
+        });
+    }
+
+    it('announces held-item, ability, IQ, Safeguard and major-status blocks', () => {
+        const held = makeEntity();
+        held.heldItem = 'sleepless';
+        expectRefused(held, 'sleep');
+        const ability = makeEntity();
+        ability.stats.ability = 'Insomnia';
+        expectRefused(ability, 'sleep');
+        const iq = makeEntity();
+        iq.stats.iq = 160;
+        iq.stats.iqGroup = 'A';
+        expectRefused(iq, 'sleep');
+        const guarded = makeEntity();
+        guarded.statuses = [{ type: 'safeguard', turnsLeft: 3 }];
+        expectRefused(guarded, 'sleep');
+        const poisoned = makeEntity();
+        poisoned.statuses = [{ type: 'poison', turnsLeft: -1 }];
+        expectRefused(poisoned, 'sleep');
+    });
+
+    it('announces missing-source and incompatible-gender refusals', () => {
+        expectRefused(makeEntity(), 'leechSeed');
+        expectRefused(makeEntity(), 'infatuation');
+    });
+
+    it('passes the target name to the installed translator', () => {
+        const translate = vi.fn(() => 'localized refusal');
+        const messages: string[] = [];
+        const target = makeEntity(['Fire']);
+        new StatusEngine(undefined, translate).apply(target, 'burn', m => messages.push(m));
+        expect(translate).toHaveBeenCalledExactlyOnceWith(key, { name: 'Testmon' });
+        expect(messages).toEqual(['localized refusal']);
     });
 });
