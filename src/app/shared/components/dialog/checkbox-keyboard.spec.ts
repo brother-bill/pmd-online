@@ -475,7 +475,7 @@ describe('checkbox keyboard operability', () => {
                     { provide: SyncService, useValue: { markDirty: () => undefined } },
                     {
                         provide: RegistryService,
-                        useValue: { pendingPrizes: () => Promise.resolve([]) },
+                        useValue: { pendingPrizes: () => Promise.resolve([]), failure: () => null },
                     },
                     { provide: PmdAuthService, useValue: { signedIn: () => false } },
                     {

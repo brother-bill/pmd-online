@@ -1,7 +1,8 @@
 /**
  * Guild Register wire + queue shapes (doc 28). Plain JSON, Angular-free:
  * the save layer stores these verbatim in `pmdTownRecords`, RegistryService
- * posts them, and the specs build them by hand.
+ * adapts supported writes to the shared API contracts. Run reports are legacy
+ * save data only; the backend has no run-report routes.
  *
  * Everything here is fire-and-QUEUE. The register is a networked door, and
  * doc 19 §7 is explicit that a networked door never becomes an error dialog
@@ -12,14 +13,16 @@
 
 import type { RosterOrigin } from '../../../core/services/database/database.service';
 
-/** Body of POST /pmd/registry/register — one Pokémon, one row. */
+/** Local mint queue data, adapted to the origin-specific shared API contracts. */
 export interface RegistrationRequest {
     /**
-     * The roster id this Pokémon has RIGHT NOW (client-generated). The
-     * server echoes it back so the reply can be matched to the local entry
-     * whose id is about to be rewritten to the server uuid.
+     * The roster id this Pokémon has RIGHT NOW (client-generated). Kept
+     * locally to match a server mint response to the entry being rewritten.
      */
     localId: string;
+    /** Absent on legacy queues; never inferred from the current profile/week. */
+    nature?: string;
+    weekKey?: string;
     species: string;
     dexNo: number;
     level: number;
@@ -28,7 +31,7 @@ export interface RegistrationRequest {
     recruitedAt: string;
 }
 
-/** Server reply to a mint: the uuid the roster entry takes on. */
+/** Local receipt adapted from the shared MintResponse.pokemon envelope. */
 export interface RegistrationReceipt {
     localId: string;
     /** The register's uuid — becomes the roster entry's primary key. */
@@ -36,7 +39,7 @@ export interface RegistrationReceipt {
     registeredAt: string;
 }
 
-/** Body of POST /pmd/registry/release — seals surrendered, for good. */
+/** Local release batch; posted one id at a time to /pmd/registry/:id/release. */
 export interface ReleaseRequest {
     /** Server uuids (registered entries only — unregistered ones never post). */
     ids: string[];
@@ -54,7 +57,7 @@ export interface RunRecruitReport {
     recruitedAt: string;
 }
 
-/** Body of POST /pmd/registry/runs/start. */
+/** Legacy queued run start. No shipped backend route; no longer posted. */
 export interface RunStartReport {
     runId: string;
     dungeonId: string;
@@ -65,7 +68,7 @@ export interface RunStartReport {
     startedAt: string;
 }
 
-/** Body of POST /pmd/registry/runs/end. */
+/** Legacy queued run end. No shipped backend route; no longer posted. */
 export interface RunEndReport {
     runId: string;
     outcome: 'clear' | 'collapse' | 'escape';
@@ -77,12 +80,11 @@ export interface RunEndReport {
 /** A registry write waiting for the network, with its stable idempotency key. */
 export interface QueuedRegistryWrite<TBody> {
     /**
-     * Client UUID persisted WITH the request (decision 2026-09-09): the
-     * Idempotency-Key header must survive a reload, or a replay after a
-     * crash would mint a second row for the same Pokémon.
+     * Stable local queue identity, retained in the Idempotency-Key header.
+     * Shipped routes deduplicate by acquisition context or released row id.
      */
     idempotencyKey: string;
-    /** When it was queued — the server rejects run reports older than 48 h. */
+    /** When it was queued; legacy run reports have a local retention limit. */
     queuedAt: string;
     body: TBody;
 }
