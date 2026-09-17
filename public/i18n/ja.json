@@ -2409,6 +2409,21 @@
             }
         },
         "dungeon": {
+            "defeat": {
+                "title": "倒れてしまった…",
+                "attack": "{{source}}に倒された（{{move}}、{{damage}}ダメージ）",
+                "damage": "{{source}}に倒された（{{damage}}ダメージ）",
+                "health": "最後の一撃の直前のHP：{{hp}}/{{max}}。",
+                "status": "最後の一撃の直前の状態：{{status}}。",
+                "no-status": "状態異常なし",
+                "floor": "地下{{floor}}階",
+                "log": "直近のターン",
+                "turn": "ターン{{turn}}：",
+                "older": "前へ",
+                "newer": "次へ",
+                "page": "{{page}} / {{total}}",
+                "return": "戻る"
+            },
             "floorCard": {
                 "floor": "地下{{floor}}階",
                 "announce": "{{dungeon}} 地下{{floor}}階"

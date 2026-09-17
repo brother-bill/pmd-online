@@ -92,6 +92,9 @@ const LILY_TABLE: Record<string, FlowerColour> = {
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Defeat review: bounded history, small pages for keyboard/gamepad reading. */
+    defeatLogLines: 30,
+    defeatLogPageSize: 5,
     /** Retained ordered floor events, including combat effects, per client. */
     floorEventHistoryLimit: 2048,
     /** Bound each recovery message and its synchronous validation work. */
