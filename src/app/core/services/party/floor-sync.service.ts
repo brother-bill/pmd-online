@@ -77,6 +77,72 @@ export class FloorSyncService {
 
     private state: FloorSimState | null = null;
     private host: FloorHost | null = null;
+    /** Ordered work waits for scene simulation, not just reducer application. */
+    private pendingWork: (() => void)[] = [];
+    private pendingEffects = 0;
+    private draining = false;
+    private floorGeneration = 0;
+    private worldTickPending = false;
+    /** Local outcomes of the active host tick precede next-round peer intents. */
+    private pendingWorldReports: (() => void)[] = [];
+    private readonly _desync = signal<string | null>(null);
+    readonly desync = this._desync.asReadonly();
+    onDesync?: (reason: string) => void;
+    /** Close an already-open input prompt while ordered replay is pending. */
+    onReplayPending?: () => void;
+
+    /** Presence/drift repair must not overwrite a historical round mid-replay. */
+    isCatchingUp(): boolean {
+        return this.pendingEffects > 0 || this.pendingWork.length > 0 || this._desync() !== null;
+    }
+
+    private enqueue(work: () => void): void {
+        if (this._desync() || !this.state) return;
+        this.pendingWork.push(work);
+        this.drainWork();
+    }
+
+    private drainWork(): void {
+        if (this.draining) return;
+        this.draining = true;
+        try {
+            while (!this.pendingEffects && this.pendingWork.length && !this._desync()) {
+                this.pendingWork.shift()!();
+            }
+        } catch (error) {
+            this.failDesync(`Scene replay failed: ${String(error)}`);
+        } finally {
+            this.draining = false;
+            this.refreshRoundSignals();
+        }
+    }
+
+    private waitForEffect(effect: void | Promise<void>): void {
+        if (!effect) return;
+        const generation = this.floorGeneration;
+        this.pendingEffects++;
+        this.refreshRoundSignals();
+        this.onReplayPending?.();
+        void effect.then(() => {
+            if (generation !== this.floorGeneration) return;
+            this.pendingEffects--;
+            this.drainWork();
+        }, error => {
+            if (generation !== this.floorGeneration) return;
+            this.failDesync(`Scene replay failed: ${String(error)}`);
+        });
+    }
+
+    private failDesync(reason: string): void {
+        if (this._desync()) return;
+        console.error(`[FloorSync] Multiplayer desync: ${reason}`);
+        this._desync.set(reason);
+        this.pendingWork = [];
+        this.pendingWorldReports = [];
+        this._myTurn.set(false);
+        this.onDesync?.(reason);
+    }
+
     private roundTimer: ReturnType<typeof setTimeout> | null = null;
     private hashTimer: ReturnType<typeof setInterval> | null = null;
     private sweepTimer: ReturnType<typeof setInterval> | null = null;
@@ -119,7 +185,7 @@ export class FloorSyncService {
     onClaimRejected?: (at: GridPos, itemKey: string, count: number) => void;
     /** A thrown supportive item landed on a peer (everyone hears; the
      *  target owner applies the effect, others just narrate). */
-    onPeerItemApplied?: (targetPeerId: string, byPeerId: string, itemKey: string) => void;
+    onPeerItemApplied?: (targetPeerId: string, byPeerId: string, itemKey: string) => void | Promise<void>;
     /** A teammate's attack hit a teammate (confusion / room-wide move). Only
      *  the target's own client turns the reported numbers into real HP. */
     onPeerAttackApplied?: (
@@ -134,7 +200,7 @@ export class FloorSyncService {
             vfx?: PeerVfxHit[];
         },
         moveName?: string,
-    ) => void;
+    ) => void | Promise<void>;
     /**
      * Scene callback: OUR optimistic move lost host arbitration — warp the
      * local player back to the authoritative tile (doc 10 §4 anti-drift).
@@ -173,7 +239,7 @@ export class FloorSyncService {
         level: number;
         at: GridPos;
         shiny?: boolean;
-    }) => void;
+    }) => void | Promise<void>;
     /** Host-ordered enemy turn (doc 10 §2 upgrade) — non-hosts replay it. */
     onEnemyActed?: (act: {
         enemyId: string;
@@ -183,7 +249,7 @@ export class FloorSyncService {
         moveName?: string;
         at?: GridPos;
         hits?: ReplicatedHit[];
-    }) => void;
+    }) => void | Promise<void>;
     /** Authoritative enemy HP from the host — non-hosts clamp their copy. */
     onEnemyHpSet?: (enemyId: string, hp: number) => void;
     /** A peer's move put status/stage effects on an enemy — apply to our copy. */
@@ -209,7 +275,7 @@ export class FloorSyncService {
      * (enemy + world phases). The host's tick also simulates enemy AI and
      * broadcasts the resulting enemyActed events.
      */
-    onRoundAdvanced?: (round: number) => void;
+    onRoundAdvanced?: (round: number, engaged: boolean) => void | Promise<void>;
     /** Sparring: a seat went down (doc 25 §5) — the arena narrates it. */
     onPeerFainted?: (peerId: string, byPeerId?: string) => void;
     /** Sparring: a seat gave up, or the sweep proved them gone. */
@@ -328,13 +394,13 @@ export class FloorSyncService {
         // peer's seat or walk their sprite (F2; the table channel has carried
         // this exact rule since doc 26 §2).
         this.session.onFloorIntent = (envelope, fromPeerId) =>
-            this.handleIntent(fromPeerId, envelope.intent);
+            this.enqueue(() => this.handleIntent(fromPeerId, envelope.intent));
         this.session.onFloorEvent = (event, fromPeerId) => {
             if (!this.isHostSender(fromPeerId)) {
                 mplog('event', `ignored #${event.seq} from non-host ${sid(fromPeerId)}`);
                 return;
             }
-            this.applyIncoming(event);
+            this.enqueue(() => this.applyIncoming(event));
         };
         this.session.onSnapshotRequest = peerId => {
             if (this.host && this.state) {
@@ -348,11 +414,20 @@ export class FloorSyncService {
                 mplog('resync', `ignored snapshot from non-host ${sid(fromPeerId)}`);
                 return;
             }
-            if (snapshot.floor === this.state?.floor) {
+            this.enqueue(() => {
+                if (snapshot.floor !== this.state?.floor || snapshot.seq < this.state.seq) return;
+                // Reducer snapshots omit personal HP/status/PP and the event
+                // history. They cannot replace world ticks or combat effects.
+                if (snapshot.seq > this.state.seq || snapshot.round !== this.state.round) {
+                    this.failDesync(
+                        `Snapshot skips history: seq ${this.state.seq} → ${snapshot.seq}, round ${this.state.round} → ${snapshot.round}`,
+                    );
+                    return;
+                }
                 mplog('resync', `applied host snapshot seq=${snapshot.seq}`);
                 this.state = snapshot;
                 this.refreshRoundSignals();
-            }
+            });
         };
 
         // Periodic desync fingerprint from the host (doc 10 §4)
@@ -395,6 +470,15 @@ export class FloorSyncService {
     }
 
     stopFloor(): void {
+        this.floorGeneration++;
+        this.pendingWork = [];
+        this.pendingEffects = 0;
+        this.worldTickPending = false;
+        this.pendingWorldReports = [];
+        this._desync.set(null);
+        this.onRoundAdvanced = undefined;
+        this.onDesync = undefined;
+        this.onReplayPending = undefined;
         this.state = null;
         this.host = null;
         this.pendingClaims.clear();
@@ -422,10 +506,12 @@ export class FloorSyncService {
 
     /** Route an intent: hosts validate locally, others send to the host. */
     submitIntent(intent: FloorIntent): void {
-        if (!this.state) return;
+        if (!this.state || this._desync()) return;
         mplog('intent-out', intent.kind, intent, this.host ? '(self-host)' : '→host');
         if (this.host) {
-            this.handleIntent(this.session.selfId, intent);
+            const report = () => this.handleIntent(this.session.selfId, intent);
+            if (this.worldTickPending) this.pendingWorldReports.push(report);
+            else this.enqueue(report);
         } else {
             if (this.isSpendingIntent(intent)) {
                 this.pendingSpends.push(Date.now());
@@ -730,15 +816,24 @@ export class FloorSyncService {
     }
 
     private broadcastAndApply(events: FloorEvent[]): void {
+        if (this._desync()) return;
         // Trystero doesn't loop sends back to self — apply locally too
         this.session.broadcastFloorEvents(events);
-        for (const event of events) {
-            this.applyIncoming(event);
+        if (this.worldTickPending) {
+            // The host's current tick publishes its own enemy outcomes.
+            // Those belong inside the barrier; new peer intents wait outside.
+            for (const event of events) this.applyIncoming(event);
+        } else {
+            // Queue the WHOLE generated batch before invoking scene hooks:
+            // a hook can submit another intent, whose newly allocated seqs
+            // must follow this batch (including its roundAdvanced).
+            this.pendingWork.unshift(...events.map(event => () => this.applyIncoming(event)));
+            this.drainWork();
         }
     }
 
     private applyIncoming(event: FloorEvent): void {
-        if (!this.state) return;
+        if (!this.state || this._desync() || event.floor !== this.state.floor) return;
 
         mplog('event', `#${event.seq}`, event.body.kind, event.body);
 
@@ -747,10 +842,21 @@ export class FloorSyncService {
             return;
         }
 
-        // Sequence gap → we missed events; ask the host to resync us
-        if (event.seq > this.state.seq + 1 && !this.host) {
-            mplog('resync', `seq gap ${this.state.seq} → ${event.seq}, requesting snapshot`);
-            this.session.requestSnapshot(this.state.floor);
+        // Duplicates must not fire scene effects twice. There is no event
+        // replay transport; a missing event cannot be repaired by guessing
+        // ticks against the newest reducer snapshot.
+        if (event.seq <= this.state.seq) return;
+        if (event.seq !== this.state.seq + 1) {
+            this.failDesync(
+                `Event gap: expected seq ${this.state.seq + 1}, received ${event.seq}`,
+            );
+            return;
+        }
+        if (event.body.kind === 'roundAdvanced' && event.body.round !== this.state.round + 1) {
+            this.failDesync(
+                `Round gap: expected ${this.state.round + 1}, received ${event.body.round}`,
+            );
+            return;
         }
 
         const before = this.state;
@@ -809,16 +915,16 @@ export class FloorSyncService {
         }
 
         if (event.body.kind === 'peerItemApplied') {
-            this.onPeerItemApplied?.(
+            this.waitForEffect(this.onPeerItemApplied?.(
                 event.body.targetPeerId,
                 event.body.byPeerId,
                 event.body.itemKey,
-            );
+            ));
         }
 
         if (event.body.kind === 'peerAttackApplied') {
             const body = event.body;
-            this.onPeerAttackApplied?.(
+            this.waitForEffect(this.onPeerAttackApplied?.(
                 body.targetPeerId,
                 body.byPeerId,
                 {
@@ -829,7 +935,7 @@ export class FloorSyncService {
                     vfx: body.vfx,
                 },
                 body.moveName,
-            );
+            ));
         }
 
         // ─── sparring (doc 25 §5) ───
@@ -868,18 +974,18 @@ export class FloorSyncService {
             this.onWindEjected?.();
         }
         if (event.body.kind === 'enemyReinforced' && !this.host) {
-            this.onEnemyReinforced?.({
+            this.waitForEffect(this.onEnemyReinforced?.({
                 enemyId: event.body.enemyId,
                 species: event.body.species,
                 level: event.body.level,
                 at: event.body.at,
                 shiny: event.body.shiny === true,
-            });
+            }));
         }
         // Host-authoritative enemy replication: the host already executed
         // these in its own engine — only puppet clients replay them
         if (event.body.kind === 'enemyActed' && !this.host) {
-            this.onEnemyActed?.({
+            this.waitForEffect(this.onEnemyActed?.({
                 enemyId: event.body.enemyId,
                 action: event.body.action,
                 direction: event.body.direction,
@@ -887,7 +993,7 @@ export class FloorSyncService {
                 moveName: event.body.moveName,
                 at: event.body.at,
                 hits: event.body.hits,
-            });
+            }));
         }
         if (event.body.kind === 'enemyHpSet' && !this.host) {
             this.onEnemyHpSet?.(event.body.enemyId, event.body.hp);
@@ -929,7 +1035,22 @@ export class FloorSyncService {
             this.lastActions.clear();
             this.pendingSpends = [];
             this.armRoundTimer();
-            this.onRoundAdvanced?.(event.body.round);
+            this.worldTickPending = true;
+            const generation = this.floorGeneration;
+            const tick = this.onRoundAdvanced?.(
+                event.body.round,
+                engagedPeers(before).has(this.session.selfId),
+            );
+            if (tick) {
+                this.waitForEffect(tick.then(() => {
+                    if (generation === this.floorGeneration) {
+                        this.worldTickPending = false;
+                        this.pendingWork.unshift(...this.pendingWorldReports.splice(0));
+                    }
+                }));
+            } else {
+                this.worldTickPending = false;
+            }
             // Turn limit (doc 25 §6): checked AFTER the advance landed, so
             // the round it compares against is the one every client sees.
             // Host only — it reads presence HP, which is not shared state.
@@ -958,7 +1079,7 @@ export class FloorSyncService {
      * resyncs from the winner's authoritative stream.
      */
     reevaluateHost(): void {
-        if (!this.state) return;
+        if (!this.state || this.isCatchingUp()) return;
         const rightful = this.electFloorHost(this.state.floor);
         if (this.host && rightful !== this.session.selfId) {
             mplog('host', `demoting self — rightful host is ${sid(rightful)}`);
@@ -993,7 +1114,11 @@ export class FloorSyncService {
     private armRoundTimer(): void {
         if (this.roundTimer) clearTimeout(this.roundTimer);
         this.roundTimer = setTimeout(() => {
-            if (!this.host || !this.state) return;
+            if (!this.host || !this.state || this._desync()) return;
+            if (this.isCatchingUp()) {
+                this.armRoundTimer();
+                return;
+            }
             const inCutscene = new Set(
                 this.session
                     .peers()
@@ -1020,7 +1145,7 @@ export class FloorSyncService {
      * loaders, which is how one player could free-run rounds solo.
      */
     private sweepDepartedPeers(): void {
-        if (!this.host || !this.state) return;
+        if (!this.host || !this.state || this.isCatchingUp()) return;
         const present = new Map(this.session.peers().map(p => [p.peerId, p]));
         const events: FloorEvent[] = [];
         for (const peerId of Object.keys(this.state.peers)) {
@@ -1084,7 +1209,7 @@ export class FloorSyncService {
     }
 
     private broadcastOrCheckHash(): void {
-        if (!this.state) return;
+        if (!this.state || this.isCatchingUp()) return;
         if (this.host) {
             this.broadcastAndApply([this.host.stateHashEvent(floorStateHash(this.state))]);
         }
@@ -1118,7 +1243,8 @@ export class FloorSyncService {
             me !== undefined &&
             (engagedNow.has(this.session.selfId) || this.pendingSpends.length > 0);
         const canAct =
-            !me || !selfEngaged || me.spent + this.pendingSpends.length < me.allowance;
+            !this.isCatchingUp() &&
+            (!me || !selfEngaged || me.spent + this.pendingSpends.length < me.allowance);
         if (this._myTurn() !== canAct) {
             mplog(
                 'turn',

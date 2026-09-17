@@ -1,0 +1,149 @@
+import { vi } from 'vitest';
+
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { TurnEngine } from './turn-engine';
+import { EntityGrid } from './entity-grid';
+import { createEntityStats } from './entity-stats-factory';
+import type { EntityAction } from './entity-types';
+
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>(done => { resolve = done; });
+    return { promise, resolve };
+}
+
+/** Real run loop + real world upkeep; only input/animation and rendering are fake. */
+function fixture(rounds: number) {
+    const animation = deferred<void>();
+    const busy = deferred<void>();
+    let prompt: ReturnType<typeof deferred<EntityAction>> | undefined;
+    let turns = 0;
+    let belly = 100;
+    const store = {
+        dungeonActive: () => turns < rounds,
+        turnNumber: () => turns,
+        advanceTurn: () => { turns++; },
+        belly: () => belly,
+        depleteBelly: (n: number) => { belly -= n; },
+        currentWeather: () => null,
+        tickWeather: vi.fn(() => null),
+        inventory: () => [],
+        setMaxBelly: vi.fn(),
+        markExplored: vi.fn(),
+        setMinimapPois: vi.fn(),
+        syncEntities: vi.fn(),
+        setPhase: vi.fn(),
+        addMessage: vi.fn(),
+    };
+    let firstAction = true;
+    const player = {
+        id: 'player', speciesName: 'Pikachu', pokemonId: '0025',
+        position: { x: 1, y: 1 }, direction: 'down' as const,
+        stats: createEntityStats('Pikachu', 10), moves: ['Tackle'],
+        isPlayer: true, isAlly: false, statuses: [],
+        setConfusionRedirect: vi.fn(),
+        waitForAction: () => {
+            if (firstAction) {
+                firstAction = false;
+                return Promise.resolve<EntityAction>({ type: 'wait' });
+            }
+            prompt = deferred<EntityAction>();
+            return prompt.promise;
+        },
+        executeAction: (action: EntityAction) => {
+            if (action.synthetic) return Promise.resolve();
+            busy.resolve();
+            return animation.promise;
+        },
+        tickIdleWait: () => {
+            if (!prompt) return false;
+            prompt.resolve({ type: 'wait', synthetic: true });
+            prompt = undefined;
+            return true;
+        },
+        lockInput: () => {
+            prompt?.resolve({ type: 'wait', synthetic: true });
+            prompt = undefined;
+        },
+    };
+    const engine = new TurnEngine(
+        store as never, new EntityGrid(), { getTileAt: () => null } as never,
+        player as never, { getStairLocations: () => [], getItemLocations: () => [] } as never,
+    );
+    engine.mpRoundMode = () => true;
+    engine.mpSelfEngaged = () => true;
+    engine.puppetEnemyPhase = () => true;
+    // Scheduling is controlled by promises, independent of wall-clock speed.
+    vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame')
+        .mockResolvedValue();
+    return { engine, store, player, busy: busy.promise, release: () => animation.resolve() };
+}
+
+describe('completed multiplayer rounds', () => {
+    it('processes all five notifications received while an action animation is busy', async () => {
+        const { engine, store, busy, release } = fixture(5);
+        const run = engine.run();
+        await busy;
+        const ticks = [1, 2, 3, 4, 5].map(round => engine.requestExternalTick(round, true));
+        expect(store.turnNumber()).toBe(0);
+        release();
+        await Promise.all(ticks);
+        await run;
+        expect(store.turnNumber()).toBe(5);
+        expect(store.tickWeather).toHaveBeenCalledTimes(5);
+        expect(store.belly()).toBe(99); // five real personal upkeep passes
+    });
+
+    it('keeps each queued round’s engagement instead of reading the latest state', async () => {
+        const { engine, store, busy, release } = fixture(6);
+        const run = engine.run();
+        await busy;
+        const ticks = [true, false, true, false, true, false]
+            .map((engaged, i) => engine.requestExternalTick(i + 1, engaged));
+        release();
+        await Promise.all(ticks);
+        await run;
+        expect(store.tickWeather).toHaveBeenCalledTimes(6);
+        expect(store.belly()).toBe(99); // three engaged rounds, not six
+    });
+
+    it('deduplicates a round while queued and after processing', async () => {
+        const { engine, store, busy, release } = fixture(2);
+        const run = engine.run();
+        await busy;
+        const one = engine.requestExternalTick(1);
+        expect(engine.requestExternalTick(1)).toBe(one);
+        const two = engine.requestExternalTick(2);
+        release();
+        await one;
+        await engine.requestExternalTick(1);
+        await two;
+        await run;
+        expect(store.turnNumber()).toBe(2);
+    });
+
+    it('retains notifications that arrive before the floor engine starts', async () => {
+        const { engine, store, player } = fixture(5);
+        player.stats.travelSpeed = 2; // no extra input prompt may block catch-up
+        const ticks = [1, 2, 3, 4, 5].map(round => engine.requestExternalTick(round));
+        await engine.run();
+        await Promise.all(ticks);
+        expect(store.turnNumber()).toBe(5);
+    });
+
+    it('halts loudly on a missing round without inventing historical state', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            const { engine, store } = fixture(1);
+            await expect(engine.requestExternalTick(2)).rejects.toThrow('expected 1, received 2');
+            await engine.run();
+            expect(store.turnNumber()).toBe(0);
+            expect(error).toHaveBeenCalledWith('[TurnEngine] Multiplayer desync:', expect.any(String));
+        } finally {
+            error.mockRestore();
+        }
+    });
+});

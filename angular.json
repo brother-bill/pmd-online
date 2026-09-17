@@ -92,7 +92,7 @@
                 "test": {
                     "builder": "@angular/build:unit-test",
                     "options": {
-                        "setupFiles": ["src/testing/phaser.setup.ts"]
+                        "setupFiles": ["src/testing/phaser.setup.ts", "src/testing/trystero.setup.ts"]
                     },
                     "configurations": {
                         "coverage": {

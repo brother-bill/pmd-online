@@ -4,8 +4,6 @@ import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { playHubGhostMove } from '../../scenes/hub-world/hub-ghost-animation';
 
-vi.mock('trystero', () => ({ joinRoom: vi.fn(), selfId: 'self' }));
-
 interface Action {
     send: ReturnType<typeof vi.fn>;
     onMessage?: (payload: unknown, context: { peerId: string }) => void;
