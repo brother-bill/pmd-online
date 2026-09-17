@@ -1,8 +1,13 @@
 import { pmdHomeSchema, pmdRunStateSchema } from './database.schema';
 
 describe('pmdRunStateSchema', () => {
+    it('stores theft value without requiring it on legacy saves', () => {
+        expect(pmdRunStateSchema.properties.shopTheftValue).toEqual({ type: 'number' });
+        expect(pmdRunStateSchema.required).not.toContain('shopTheftValue');
+    });
+
     it('versions shop hostility without requiring it on legacy saves', () => {
-        expect(pmdRunStateSchema.version).toBe(7);
+        expect(pmdRunStateSchema.version).toBe(8);
         expect(pmdRunStateSchema.properties.shopHostile).toEqual({ type: 'boolean' });
         expect(pmdRunStateSchema.required).not.toContain('shopHostile');
     });

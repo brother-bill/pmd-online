@@ -52,6 +52,8 @@ export interface RunResume {
     turnsOnFloor?: number;
     /** Hostility on the saved floor; absent on older saves, which resume calm. */
     shopHostile?: boolean;
+    /** Cumulative stolen value for the run-end rank penalty; legacy saves default to zero. */
+    shopTheftValue?: number;
     /** Looted "x,y" tiles on the saved floor — no respawn on resume. */
     lootedTiles?: string[];
     /** Run-locked money found before the park. */

@@ -387,7 +387,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 7,
+    version: 8,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -430,6 +430,10 @@ export const pmdRunStateSchema = {
         /** The saved floor's shop remains hostile after a resume (v7). */
         shopHostile: {
             type: 'boolean',
+        },
+        /** Run-wide stolen value survives parking and rescue (v8). */
+        shopTheftValue: {
+            type: 'number',
         },
         status: {
             type: 'string',
