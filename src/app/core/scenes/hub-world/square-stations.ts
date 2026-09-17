@@ -400,11 +400,7 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
  *   alone comes back as exactly TWO regions — the reach above the bridge and
  *   the reach below it — and the erosion is then purely the shoreline guard,
  *   leaving 14608px whose every pixel is one of the water's own four colours.
- * - **tile** — a 16×128 crop of the river's own surface out of the long
- *   straight reach below the bridge, at 2.25% sparkle. Power-of-two because
- *   a `TileSprite` stretches a non-POT frame; its border row and column are
- *   flat water, so neither wrap cuts a sparkle.
- * - **scroll** — down the map, which is the way this river runs.
+ * - **surface** — the painting's flat cyan, beneath glints that fade in place.
  * - **above** — the bridge and the shadow it casts on the water, re-laid over
  *   the moving surface. The mask already spares both (wood is not blue, and
  *   the cast shadow is the same desaturated slate as the bank), so this is
@@ -422,8 +418,7 @@ export const SQUARE_RIVER: PaintedWaterSpec = {
         erode: 1,
         minRegionPx: 64,
     },
-    tile: { x: 134, y: 364, w: 16, h: 128 },
-    scroll: { dx: 0, dy: 1 },
+    surface: [0, 192, 248],
     above: [{ x: 107, y: 296, w: 84, h: 65 }],
 };
 
