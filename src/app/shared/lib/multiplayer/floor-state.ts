@@ -518,6 +518,10 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             if (!match || body.game <= match.game) return next;
             return {
                 ...next,
+                peers: Object.fromEntries(Object.entries(next.peers).map(([id, peer]) => [
+                    id,
+                    match.seats.includes(id) ? { ...peer, spent: 0, allowance: 1 } : peer,
+                ])),
                 match: {
                     ...match,
                     game: body.game,

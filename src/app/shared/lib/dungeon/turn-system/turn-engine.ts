@@ -41,7 +41,7 @@ import {
     tauntBlocksMove,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../rng';
-import { getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../pokemon-data';
 import { abilitySpeedBoostInterval } from './ability-engine';
 import {
     applyLevelUps,
@@ -3415,6 +3415,30 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /** A new spar game restores the local fighter; peers restore their own copies. */
+    resetSparCombatant(): void {
+        const adapter = this.playerAdapter;
+        const stats = adapter.stats;
+        stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
+        stats.travelSpeed = 1;
+        stats.charging = undefined;
+        stats.lastDamageTaken = undefined;
+        stats.practiceSwinger = undefined;
+        stats.waryRetreat = undefined;
+        stats.sealedMoves = undefined;
+        stats.protectGuard = undefined;
+        stats.lastMoveUsed = undefined;
+        this.fatalDamage = null;
+        this.mercyEndureUsed = false;
+        this.pendingSpeedAction = null;
+        this.playerAttackedThisTurn = false;
+        this.regenCounters.delete(adapter.id);
+        this.speedBoostCounters.delete(adapter.id);
+        this.ppTracker.restoreAllPP(adapter.id);
+        // Also reinsert a KO'd fighter into the grid and refresh the HUD.
+        this.reviveDownedPlayer(stats.maxHp);
     }
 
     /**

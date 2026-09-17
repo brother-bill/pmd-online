@@ -244,6 +244,7 @@ import { RegistryService } from '../../services/registry/registry.service';
 import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { TestApiService } from '../../services/test-api/test-api.service';
 import { firstValueFrom } from 'rxjs';
+import type { DialogRef } from '@angular/cdk/dialog';
 import type { DojoMatchResult } from '../../../shared/lib/multiplayer/dojo-match';
 import { SparResultDialogComponent } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
 import type { SparResultData } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
@@ -331,6 +332,7 @@ export class DungeonScene extends BaseScene {
     private fallenHinted = new Set<string>();
     /** Sprite-less teammate grid mirrors (doc 10 §2), keyed by peer id. */
     private peerMirrors = new Map<string, RemotePeerEntity>();
+    private sparResultDialog?: DialogRef<SparResultDialogComponent>;
     /** Seeded (pre-rank-offset) spawn tile — MP peer-roster seeding needs it. */
     private mpSeededSpawn: { x: number; y: number } | null = null;
     /** Leader mega-evolved this run (persists across floor rebuilds; reset on a fresh run). */
@@ -1341,6 +1343,7 @@ export class DungeonScene extends BaseScene {
             maxHp: this.playerAdapter?.stats.maxHp ?? 0,
         });
         this.floorSync.onMatchEnded = result => void this.showSparResult(result);
+        this.floorSync.onMatchRestarted = () => this.restartSparGame();
     }
 
     private leaveSparArena(): void {
@@ -1362,22 +1365,41 @@ export class DungeonScene extends BaseScene {
     private async showSparResult(result: DojoMatchResult): Promise<void> {
         const match = this.floorSync.match();
         if (!match) return;
-        const choice = await firstValueFrom(
-            this.dialogService.open<SparResultDialogComponent, SparResultData>(
-                SparResultDialogComponent,
-                {
-                    disableClose: true,
-                    data: {
-                        result,
-                        match,
-                        myTeam: this.floorSync.myTeam(),
-                        canRematch: this.floorSync.isHosting(),
-                    },
+        this.closeSparResult();
+        const ref = this.dialogService.open<SparResultDialogComponent, SparResultData>(
+            SparResultDialogComponent,
+            {
+                disableClose: true,
+                data: {
+                    result,
+                    match,
+                    myTeam: this.floorSync.myTeam(),
+                    canRematch: this.floorSync.isHosting(),
                 },
-            ).closed,
+            },
         );
+        this.sparResultDialog = ref;
+        const choice = await firstValueFrom(ref.closed);
+        // A host restart or scene teardown dismisses this sheet on peers.
+        // Its pending continuation must not interpret that as leaving the arena.
+        if (this.sparResultDialog !== ref) return;
+        this.sparResultDialog = undefined;
         if ((choice as unknown as string) === 'rematch') this.floorSync.requestRematch();
         else if (this.run.sparring()) this.leaveSparArena();
+    }
+
+    private closeSparResult(): void {
+        const ref = this.sparResultDialog;
+        this.sparResultDialog = undefined;
+        ref?.close();
+    }
+
+    private restartSparGame(): void {
+        if (!this.floorSync.isSpectator()) this.turnEngine?.resetSparCombatant();
+        this.closeSparResult();
+        // Publish restored vitals/statuses on the next frame, without the
+        // normal presence throttle delaying the other clients' mirrors.
+        this.lastPresenceSync = 0;
     }
 
     /**
@@ -2895,6 +2917,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private cleanupTurnSystem(): void {
+        this.closeSparResult();
         this.clearStairsVote();
         this.floorSync.stopFloor();
         // Bubble anchors (ghosts + player) die with the floor — the bubbles
