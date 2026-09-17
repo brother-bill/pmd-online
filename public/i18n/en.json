@@ -3221,6 +3221,13 @@
                 "leave": "Leave the {{item}} behind"
             }
         },
+        "storage": {
+            "lists": "Storage lists",
+            "bag": "Your bag",
+            "vault": "In storage",
+            "bagEmpty": "Your bag is empty.",
+            "vaultEmpty": "The item vault is empty."
+        },
         "bag": {
             "sticky": {
                 "marker": "Stuck",
