@@ -108,6 +108,18 @@ export class RegistryService {
     ): Promise<T | null> {
         if (method === 'GET') {
             const result = await this.reads.read(path, body => body as T);
+            // A read that the server REFUSED is reported the same way a write's
+            // is. Without this the Register surfaces a failed mint and stays
+            // silent about a failed attestation, purely because one is a POST
+            // and the other goes through the shared read cache.
+            if (result.status !== undefined) {
+                this.setFailure(path, {
+                    key: 'story.register.sync.http_error',
+                    status: result.status,
+                });
+            } else if (result.source === 'server') {
+                this.setFailure(path, null);
+            }
             return result.source === 'server' ? result.data : null;
         }
         try {
