@@ -84,10 +84,13 @@ export class FishingMachine {
 
     /** Advance the clock. Returns the phase after the step. */
     tick(nowMs: number): FishingPhase {
-        const dtMs = Math.max(0, nowMs - this.lastTickMs);
+        const fromMs = this.lastTickMs;
+        nowMs = Math.max(fromMs, nowMs);
         this.lastTickMs = nowMs;
         switch (this.phase) {
             case 'wait':
+                // Open the reaction window when the bite is first observable,
+                // even if a suspended tab skipped the scheduled wait deadline.
                 if (nowMs - this.phaseStartMs >= this.waitMs) this.enter('bite', nowMs);
                 break;
             case 'bite':
@@ -97,7 +100,7 @@ export class FishingMachine {
                 }
                 break;
             case 'reel':
-                this.stepReel(nowMs, dtMs / 1000);
+                this.stepReel(fromMs, nowMs);
                 break;
             default:
                 break;
@@ -110,6 +113,7 @@ export class FishingMachine {
         this.tick(nowMs);
         if (this.phase === 'bite') {
             this.enter('reel', nowMs);
+            this.holding = true;
             if (this.cfg.simpleReel) this.enter('landed', nowMs);
             return this.phase;
         }
@@ -139,23 +143,38 @@ export class FishingMachine {
         return this.burstOffsets.some(o => t >= o && t < o + this.cfg.pullBurstMs);
     }
 
-    private stepReel(nowMs: number, dtSec: number): void {
-        if (nowMs - this.phaseStartMs > this.cfg.reelTimeoutMs) {
-            this.enter('escaped', nowMs);
-            return;
+    private stepReel(fromMs: number, nowMs: number): void {
+        const deadline = this.phaseStartMs + this.cfg.reelTimeoutMs;
+        const endMs = Math.min(nowMs, deadline);
+        // Split at every burst edge, including overlaps. Looking only at the
+        // END of a frame credits its entire interval to the wrong line state.
+        const edges = this.burstOffsets.flatMap(offset => [
+            this.phaseStartMs + offset,
+            this.phaseStartMs + offset + this.cfg.pullBurstMs,
+        ]).filter(edge => edge > fromMs && edge < endMs).sort((a, b) => a - b);
+        for (const edge of [...edges, endMs]) {
+            if (edge > fromMs) this.integrateReel(fromMs, edge);
+            if (this.phase !== 'reel') return;
+            fromMs = edge;
         }
-        const pulling = this.isPulling(nowMs);
+        if (nowMs >= deadline) this.enter('escaped', deadline);
+    }
+
+    private integrateReel(fromMs: number, toMs: number): void {
+        const dtMs = toMs - fromMs;
+        const dtSec = dtMs / 1000;
+        const pulling = this.isPulling(fromMs);
         if (this.holding) {
             if (pulling) {
                 this.tension += this.cfg.tensionRisePerSec * dtSec;
                 if (this.tension >= this.cfg.tensionBreak) {
-                    this.enter('escaped', nowMs);
+                    this.enter('escaped', toMs);
                     return;
                 }
             } else {
-                this.progressMs += dtSec * 1000;
+                this.progressMs += dtMs;
                 this.tension = Math.max(0, this.tension - this.cfg.tensionDecayPerSec * dtSec);
-                if (this.progressMs >= this.cfg.reelDurationMs) this.enter('landed', nowMs);
+                if (this.progressMs >= this.cfg.reelDurationMs) this.enter('landed', toMs);
             }
         } else {
             this.tension = Math.max(0, this.tension - this.cfg.tensionDecayPerSec * dtSec);
