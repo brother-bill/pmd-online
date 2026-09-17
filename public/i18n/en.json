@@ -898,6 +898,40 @@
         }
     },
     "story": {
+        "casino": {
+            "daily": "Free daily toss",
+            "station": "Meowth's Casino",
+            "title": "Play Yard Casino",
+            "intro": "Welcome to Meowth’s corner! Bet carried Poké; your bank savings stay safe.",
+            "meowth": "Meowth: coin wagers & free daily toss",
+            "leave": "Leave",
+            "coin": "Heads or tails",
+            "blackjack": "Blackjack against the house",
+            "limits": "Bets: {{min}}–{{max}} Poké, in steps of {{step}}.",
+            "carried": "Carried: {{money}} Poké",
+            "coin-rules": "Choose a side. Heads has a {{odds}}% chance. A correct call returns {{payout}}× your stake; a wrong call loses it.",
+            "blackjack-rules": "Single deck. Aim for {{target}} without going over. Dealer stands on all {{stand}}s. Win returns {{win}}× your stake; a two-card blackjack returns {{natural}}×; a tie returns {{push}}×. No splitting, doubling or insurance.",
+            "resume-other": "Finish your blackjack hand at the casino before placing another bet.",
+            "resume": "Your stake is already paid. Closing or reloading keeps this hand for your next visit.",
+            "player": "You: {{cards}} ({{total}})",
+            "dealer": "House: {{cards}} ({{total}})",
+            "dealer-hidden": "House: {{card}}, one hidden card",
+            "hit": "Hit",
+            "stand": "Stand",
+            "bet": "Stake",
+            "bet-heads": "Bet on heads",
+            "bet-tails": "Bet on tails",
+            "deal": "Bet & deal",
+            "heads": "Heads",
+            "tails": "Tails",
+            "win": "You win",
+            "loss": "House wins",
+            "push": "Tie",
+            "blackjack-result": "Blackjack",
+            "result": "{{outcome}}. Stake: {{bet}} Poké. Returned: {{payout}} Poké (includes stake).",
+            "error": "Could not save the game. Reopen the casino to check your saved hand before playing again.",
+            "refused": "Bet or move refused. Your saved balance and hand are shown; check your funds and try again."
+        },
         "common": {
             "castswap": {
                 "1": "Oh! You look different today. Still you, though — I'd know you anywhere."

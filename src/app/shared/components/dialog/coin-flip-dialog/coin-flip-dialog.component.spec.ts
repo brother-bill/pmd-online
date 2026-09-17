@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { coinPrizeForDayKey } from '@singularity/pmd-contracts';
+import { CasinoService } from '../../../../core/services/casino/casino.service';
 import { CoinFlipDialogComponent } from './coin-flip-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
@@ -72,6 +73,7 @@ function render(harness: Partial<Harness> = {}) {
     TestBed.configureTestingModule({
         imports: [CoinFlipDialogComponent],
         providers: [
+            { provide: CasinoService, useValue: { snapshot: async () => ({ money: 0, round: null }) } },
             { provide: DialogRef, useValue: { close: () => undefined } },
             {
                 provide: DailyCycleService,
@@ -281,6 +283,7 @@ describe('CoinFlipDialogComponent — who gets told to sign in', () => {
         TestBed.configureTestingModule({
             imports: [CoinFlipDialogComponent],
             providers: [
+            { provide: CasinoService, useValue: { snapshot: async () => ({ money: 0, round: null }) } },
                 DailyCycleService,
                 {
                     provide: PmdAuthService,

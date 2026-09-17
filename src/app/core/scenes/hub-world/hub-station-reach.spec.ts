@@ -67,7 +67,7 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         expect(HUB_DESCRIPTOR.stationsOnMap).toBe(false);
     });
 
-    it('holds the twelve stations doc 32 §3 leaves in the square', () => {
+    it('leaves Meowth in the Play Yard and the other stations in the square', () => {
         // Eight went north with H2 (dojo, yard and its three tables, rps,
         // team, quiz, megashop), three went south with H3 (pond, post,
         // spring) and `wareshop` went WEST with H4, onto the plot map beside
@@ -77,12 +77,12 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // daily hooks and the west road's signpost.
         expect(SQUARE_STATIONS.map(station => station.key).sort()).toEqual(
             [
-                'bank', 'board', 'coin', 'gate', 'guild', 'party',
+                'bank', 'board', 'gate', 'guild', 'party',
                 'plot', 'shop', 'storage', 'team', 'tmshop',
             ].sort(),
         );
-        expect(SQUARE_STATIONS).toHaveLength(12 - 1); // the visitor is the 12th
-        expect(ALL_STATIONS).toHaveLength(12);
+        expect(SQUARE_STATIONS).toHaveLength(11 - 1); // the visitor is the 11th
+        expect(ALL_STATIONS).toHaveLength(11);
     });
 
     it.each(ALL_STATIONS.map(station => [station.key, station] as const))(

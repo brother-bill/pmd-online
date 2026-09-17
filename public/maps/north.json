@@ -10,7 +10,7 @@
  "tileheight": 8,
  "infinite": false,
  "nextlayerid": 7,
- "nextobjectid": 276,
+ "nextobjectid": 277,
  "tilesets": [],
  "properties": [
   {
@@ -2035,6 +2035,17 @@
      "name": "rps",
      "x": 224,
      "y": 280,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 276,
+     "name": "casino",
+     "x": 664,
+     "y": 336,
+     "width": 0,
+     "height": 0,
      "point": true,
      "rotation": 0,
      "visible": true
