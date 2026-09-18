@@ -123,6 +123,33 @@ describe('PMDAnimationDriver fallback for an unloaded animation', () => {
         return { driver, sprite: sprite as unknown as { played: string[] } };
     }
 
+    it('does not play a freed attack frame even if its animation is still registered', async () => {
+        const { fake, manager } = await narrowManager(['Attack']);
+        const { driver, sprite } = driverOn(manager, fake);
+        const attack = fake.scene.anims.get(manager.getAnimationKey('Attack', 'down'));
+        const freed = attack.frames[0].frame as unknown as { data: object | null; source: object | null };
+        freed.data = null;
+        freed.source = null;
+        expect(() => driver.playAttack('down')).not.toThrow();
+        expect(sprite.played).toEqual([]);
+        // The shadow has its own frames and can still play safely.
+        expect(fake.sprites[0].played).toEqual([manager.getShadowAnimationKey('Attack', 'down')]);
+    });
+
+    it('does not play or request an upgrade through a destroyed sprite wrapper', async () => {
+        const { fake, manager } = await narrowManager(['Idle']);
+        const { driver, sprite } = driverOn(manager, fake);
+        const upgrade = vi.spyOn(manager, 'loadAnimations');
+        fake.sprites[1].destroy();
+        driver.playAttack('down');
+        driver.playWalk('down');
+        driver.setIdle('down');
+        driver.playNamed('Sleep', 'down');
+        driver.setDirection('down');
+        expect(sprite.played).toEqual([]);
+        expect(upgrade).not.toHaveBeenCalled();
+    });
+
     it('renders Idle instead of nothing, and does not throw', async () => {
         const { fake, manager } = await narrowManager(['Idle', 'Walk']);
         const { driver, sprite } = driverOn(manager, fake);
