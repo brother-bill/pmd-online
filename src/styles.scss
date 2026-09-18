@@ -33,6 +33,24 @@
     --color-surface: #000000;
     --color-on-surface: #00ff00;
 
+    // The height the portrait touch deck's shoulder row (L / START / R)
+    // occupies, measured from the top of the deck — i.e. from the bottom of
+    // the canvas at `100vw / var(--pmd-game-aspect)`.
+    //
+    // It is a token because TWO components have to agree about it and they
+    // are siblings, not parent and child: `app-touch-controls` OWNS that
+    // band, and `app-chat-widget` docks its pill and its log under the
+    // canvas with `position: fixed`, which takes it out of the deck's flow.
+    // Fixed at z-index 45 over a statically-positioned deck, the log won —
+    // and on a 390px phone it covered L, START and R completely, so during a
+    // dungeon run there was no way to open the move wheel or the menu at all.
+    // One number, read by both, keeps the log below the buttons.
+    //
+    // 62px = the deck's 10px top padding + the 42px pill + 10px of clearance.
+    // Change it here and the pills and the log move together; change it in
+    // either component alone and they overlap again.
+    --pmd-touch-shoulder-h: 62px;
+
     // Pokémon gold accents — the ONLY source for the gold highlight family.
     // Components must use these vars, never the literals.
     --pmd-gold: #ffd76a;

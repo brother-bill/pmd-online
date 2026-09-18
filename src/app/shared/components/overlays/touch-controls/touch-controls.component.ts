@@ -217,10 +217,15 @@ import {
                 /* Two independent rows so a narrow phone never couples the
                    shoulder row's width to the stick+diamond row's width
                    (a shared grid min-content overflowed at 412px) */
+                /* The band --pmd-touch-shoulder-h reserves. The chat log
+                   docks under the canvas with position: fixed and would
+                   otherwise land on these three buttons — read that token's
+                   comment before changing this height. */
                 .top-row {
                     display: flex;
                     justify-content: space-between;
                     align-items: center;
+                    min-height: var(--pmd-touch-shoulder-h, 62px);
                 }
 
                 .start { min-width: 96px; }
