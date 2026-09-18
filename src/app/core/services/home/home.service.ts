@@ -1,3 +1,4 @@
+import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { Injectable, inject, signal } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -119,7 +120,7 @@ export class HomeService {
         if (shapes.length === 0) return null;
 
         const saved = new Map<string, Record<string, unknown>>();
-        for (const raw of home.rooms ?? []) {
+        for (const raw of growHomeRooms(tier, home.rooms)) {
             if (typeof raw?.['id'] === 'string') saved.set(raw['id'] as string, raw);
         }
         const yard = exteriorSize(tier);
@@ -356,8 +357,8 @@ function roomFrom(
 ): RoomLayout {
     return {
         id,
-        w,
-        h,
+        w: typeof raw?.['w'] === 'number' ? raw['w'] : w,
+        h: typeof raw?.['h'] === 'number' ? raw['h'] : h,
         wallpaper: raw?.['wallpaper'] as RoomLayout['wallpaper'],
         floor: raw?.['floor'] as RoomLayout['floor'],
         placed: (Array.isArray(raw?.['placed'])

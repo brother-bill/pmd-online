@@ -1,9 +1,9 @@
 import { BALANCE } from './balance.config';
 
 /**
- * Home-building tiers (doc 22 §1–§4, T2a). Five tiers as data; only tier 0
- * (the campsite) renders in T2a — tiers 1–4 are listed on the Charter page
- * (T0) as forgotten, with Persian's hint lines, until their tickets land.
+ * Home-building tiers (doc 22 §1–§4). Persian sells each deed in order:
+ * cabin, larger main floor, back room, then the wider yard. Geometry and
+ * prices live in BALANCE; the bank takes saved Poké, never carried cash.
  *
  * Gates are pure data evaluated against the local save (doc 21 §6 OFF-1:
  * no gate may read the network).

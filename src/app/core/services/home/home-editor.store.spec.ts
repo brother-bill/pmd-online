@@ -209,6 +209,20 @@ describe('HomeEditorStore — placement transaction', () => {
 });
 
 describe('HomeEditorStore — opening', () => {
+    it('opens a purchased floor with the same migrated coordinates as the visitor snapshot', async () => {
+        const { store } = setup(save => {
+            save.home = { id: 'main', tier: 3, rooms: [{ id: 'main', w: 8, h: 6,
+                placed: [{ instanceId: 'chest-1', furnitureId: 'chest', x: 2, y: 2, rot: 0 }],
+            }] };
+        });
+        expect(await store.loadForView()).toBe(true);
+        expect(store.rooms().map(room => [room.id, room.w, room.h]))
+            .toEqual([['main', 12, 8], ['ext', 8, 6], ['yard', 9, 9]]);
+        expect(store.rooms()[0].placed[0]).toMatchObject({ instanceId: 'chest-1', x: 4, y: 2 });
+        store.selectRoom(1);
+        expect(store.room()?.id).toBe('ext');
+    });
+
     it('refuses to open at tier 0 and says why', async () => {
         const { store } = setup(save => (save.home = { id: 'main', tier: 0 }));
         expect(await store.openEditor()).toBe(false);

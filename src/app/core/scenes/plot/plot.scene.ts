@@ -1,4 +1,5 @@
-import { Injector, effect, inject, untracked } from '@angular/core';
+import { HomeRoomsDialogComponent, type HomeRoomsData } from '../../../shared/components/dialog/home-rooms-dialog/home-rooms-dialog.component';
+import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { interactInRoom, roomInteractionCell, handoffRoom } from './room-input';
@@ -358,6 +359,7 @@ export class PlotScene extends DistrictScene {
     private visitBusy = false;
     /** The pointing hand in a VISITED house (the editor's cursor is ours). */
     private visitCursor = { x: 1, y: 1 };
+    private readonly visitedRoomId = signal('main');
 
     /** Room prompts share the interior label band; yard prompts use district depth. */
     protected override promptDepth = INTERIOR_DEPTH + 20;
@@ -377,6 +379,7 @@ export class PlotScene extends DistrictScene {
      */
     protected override async resolveDescriptor(): Promise<DistrictDescriptor> {
         if (this.roomScene) {
+            this.visitedRoomId.set('main');
             await this.editor.loadForView();
             const room = this.viewRoom() ?? tentRoom();
             const descriptor = roomDescriptor(room);
@@ -514,7 +517,7 @@ export class PlotScene extends DistrictScene {
             );
         }
         // The yard follows the door, and the door is on the map.
-        this.yardOrigin = yardOrigin(this.doorPoint(), this.editor.tier());
+        this.yardOrigin = yardOrigin(this.doorPoint(), this.editor.tier(), this.yardSize());
     }
 
     /** Where the structure stands. The map's `house` point, or the spawn. */
@@ -878,7 +881,7 @@ export class PlotScene extends DistrictScene {
     private refreshYardGeometry(): void {
         const tier = this.visits.snapshot()?.tier ?? this.editor.tier();
         const door = this.doorPoint();
-        this.yardOrigin = yardOrigin(door, tier);
+        this.yardOrigin = yardOrigin(door, tier, this.yardSize());
         const house = this.viewStructure();
         this.structure = house;
         // A visitor's yard is the OWNER's, drawn on the owner's terrain: the
@@ -1296,7 +1299,8 @@ export class PlotScene extends DistrictScene {
             this.nearestTarget = null;
             this.yardInteraction = undefined;
             const verb = this.interiorInteraction();
-            const label = this.atDoor() ? this.storyText('story.home.plot.leave')
+            const label = this.atDoor() ? this.storyText(this.interiorRooms().length > 1
+                ? 'story.home.room.travel' : 'story.home.plot.leave')
                 : this.nearbyResident()?.name ?? (verb ? this.interactionLabel(verb) : '');
             this.interactPrompt.setText(this.interactionPrompt(label))
                 .setVisible(!!label && !this.isUiCaptured());
@@ -1535,7 +1539,7 @@ export class PlotScene extends DistrictScene {
             if (Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS) return;
             interactInRoom({
                 atDoor: this.atDoor(),
-                leave: () => { void this.leaveInterior(); },
+                leave: () => { void this.openRoomDoor(); },
                 talk: () => this.houseOpen && this.talkToResidentUnderCursor(),
                 useFurniture: () => { if (this.houseOpen) this.dispatch(this.interiorInteraction(), this.houseOrigin); },
             });
@@ -1970,7 +1974,8 @@ export class PlotScene extends DistrictScene {
      */
     private viewRoom(): RoomLayout | undefined {
         const snapshot = this.visits.snapshot();
-        if (snapshot) return snapshot.rooms[0];
+        if (snapshot) return snapshot.rooms.find(room => room.id === this.visitedRoomId())
+            ?? snapshot.rooms.find(room => room.id !== EXTERIOR_ID);
         return this.editor.room();
     }
 
@@ -2016,6 +2021,35 @@ export class PlotScene extends DistrictScene {
         this.editor.setInsideHouse(!!saved && !this.visits.readOnly());
         await this.spawnResidents(room);
         this.player.inputLocked = false;
+    }
+
+    private interiorRooms(): RoomLayout[] {
+        return (this.visits.snapshot()?.rooms ?? this.editor.rooms())
+            .filter(room => room.id !== EXTERIOR_ID);
+    }
+
+    private async openRoomDoor(): Promise<void> {
+        const rooms = this.interiorRooms();
+        if (rooms.length <= 1) return this.leaveInterior();
+        this.dialogBusy = true;
+        try {
+            const ref = this.dialogService.open<HomeRoomsDialogComponent, HomeRoomsData>(
+                HomeRoomsDialogComponent,
+                { data: { rooms, currentId: this.viewRoom()?.id ?? 'main' } },
+            );
+            const destination = (await firstValueFrom(ref.closed)) as unknown as string | undefined;
+            if (!this.scene.isActive()) return;
+            if (destination === 'outside') {
+                await this.leaveInterior();
+            } else if (destination && this.interiorRooms().some(room => room.id === destination)) {
+                // Visitors only change a local view selection; no save write.
+                if (this.visits.readOnly()) this.visitedRoomId.set(destination);
+                else this.editor.selectRoom(this.editor.rooms().findIndex(room => room.id === destination));
+                this.interiorEnteredAt = Date.now();
+            }
+        } finally {
+            this.dialogBusy = false;
+        }
     }
 
     private async leaveInterior(): Promise<void> {
@@ -2116,9 +2150,8 @@ export class PlotScene extends DistrictScene {
         // visitor (doc 22 §6.1 re-sends the snapshot on commit).
         this.roomWatcher = effect(
             () => {
-                const visited = this.visits.snapshot();
                 this.editor.open(); // Reconcile the walker when the editor closes.
-                const next = (visited ? visited.rooms[0] : this.editor.room()) ?? tentRoom();
+                const next = this.viewRoom() ?? tentRoom();
                 untracked(() => {
                     if (!next) return;
                     // A room SWITCH is not a commit. The editor's room
@@ -2195,6 +2228,9 @@ export class PlotScene extends DistrictScene {
      * watcher that would then be watching itself.
      */
     private stageRoom(room: RoomLayout): void {
+        // Light and ambience geometry must grow even when their swatches
+        // stay the same across an expansion or a room switch.
+        this.clearRoomEffects();
         this.houseSet?.destroy();
         this.gridLines?.destroy();
         this.cursorRect?.destroy();
