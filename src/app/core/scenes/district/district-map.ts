@@ -263,6 +263,33 @@ export function nearestWithin<T extends MapPoint>(
     return nearest;
 }
 
+/**
+ * How far above a walk-up target its label sits, in world px, and how far
+ * above the player's own head when the label names no target.
+ *
+ * 30 is where the always-on station names hung before the walk-up prompt
+ * became the only label: a 12px box with `origin(0.5, 1)` there clears an
+ * idling keeper's head. 24 is the player's, unchanged — a shorter lift,
+ * because a walker has no sign above them to clear.
+ */
+export const PROMPT_LIFT_PX = { target: 30, player: 24 } as const;
+
+/**
+ * Where the one walk-up label goes this frame.
+ *
+ * Over the THING it names when it names one — a counter, a door, the dungeon
+ * gate — and over the player only when it does not (the plot's "stand up",
+ * its interior verbs, a yard stool). Two labels for one interaction is the
+ * bug this replaces: the square drew a name over every counter permanently
+ * AND `[E] <name>` over the player's head once you were near one, so walking
+ * up to Persian printed "Persian Bank" twice, overlapping.
+ */
+export function promptPosition(anchor: MapPoint | null, player: MapPoint): MapPoint {
+    return anchor
+        ? { x: anchor.x, y: anchor.y - PROMPT_LIFT_PX.target }
+        : { x: player.x, y: player.y - PROMPT_LIFT_PX.player };
+}
+
 /** One map-level custom property as a string. */
 function mapProperty(json: TiledMapJson, name: string): string | undefined {
     const value = json.properties?.find(property => property.name === name)?.value;

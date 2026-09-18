@@ -1,3 +1,4 @@
+import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { SaveService } from '../save/save.service';
@@ -173,6 +174,9 @@ export class HomeEditorStore {
     /** Monotonic instance counter — never Date.now() (doc 22 §4). */
     private instanceCounter = 0;
 
+    private readonly _saving = signal(false);
+    readonly saving = this._saving.asReadonly();
+
     // ─── derived ───
 
     /**
@@ -222,6 +226,7 @@ export class HomeEditorStore {
      * editor with nowhere to put a chair.
      */
     async openEditor(): Promise<boolean> {
+        if (this.refuseWhileSaving()) return false;
         // MP-1 (doc 22 §6): a visitor renders, never writes. The visit store
         // has no write path at all, so this refusal is not the guard — it is
         // the *explanation*, said out loud instead of a dead button.
@@ -245,6 +250,7 @@ export class HomeEditorStore {
      * about what is placed where.
      */
     async loadForView(): Promise<boolean> {
+        if (this.refuseWhileSaving()) return false;
         return this.load();
     }
 
@@ -289,6 +295,7 @@ export class HomeEditorStore {
      * — and any live visitor standing in the room right now.
      */
     close(): void {
+        if (this.refuseWhileSaving()) return;
         this._open.set(false);
         this._held.set(null);
         this._undo.set(null);
@@ -300,6 +307,7 @@ export class HomeEditorStore {
     // ─── cursor and selection ───
 
     moveCursor(dx: number, dy: number): void {
+        if (this.refuseWhileSaving()) return;
         const before = this._cursor();
         const next = this.clamp({ x: before.x + dx, y: before.y + dy });
         if (next.x === before.x && next.y === before.y) return;
@@ -308,10 +316,18 @@ export class HomeEditorStore {
 
     /** Touch: tap a cell to move the cursor there (no drag-only ops, 2.5.7). */
     setCursor(cell: Cell): void {
+        if (this.refuseWhileSaving()) return;
         this._cursor.set(this.clamp(cell));
     }
 
+    /** Hover previews the actual pointed cell, including refused room edges. */
+    previewAt(cell: Cell): void {
+        if (this._saving() || !this._held()) return;
+        this._cursor.set(cell);
+    }
+
     selectRoom(index: number): void {
+        if (this.refuseWhileSaving()) return;
         if (index < 0 || index >= this._rooms().length) return;
         this._activeRoom.set(index);
         this._cursor.set(this.clamp({ x: 1, y: 1 }));
@@ -319,6 +335,7 @@ export class HomeEditorStore {
 
     /** Pick a piece out of the palette; the cursor starts carrying it. */
     select(furnitureId: string | null): void {
+        if (this.refuseWhileSaving()) return;
         if (furnitureId === null) {
             this._held.set(null);
             return;
@@ -342,6 +359,7 @@ export class HomeEditorStore {
      * follows `heldFurnitureId` and un-presses itself).
      */
     cancelHeld(): void {
+        if (this.refuseWhileSaving()) return;
         if (!this._held()) return;
         this._held.set(null);
         this._rot.set(0);
@@ -349,6 +367,7 @@ export class HomeEditorStore {
     }
 
     rotate(): void {
+        if (this.refuseWhileSaving()) return;
         const def = this.heldDef();
         if (!def) {
             this.refuse('story.home.editor.nothing-held');
@@ -366,40 +385,49 @@ export class HomeEditorStore {
 
     /** Place the carried piece at the cursor. */
     async place(): Promise<boolean> {
+        if (this.refuseWhileSaving()) return false;
         const def = this.heldDef();
-        const room = this.room();
-        if (!def || !room) {
+        if (!def || !this.room()) {
             this.refuse('story.home.editor.nothing-held');
             return false;
         }
-        if (isFlowerRow(def.id)) await this.daily.resolve();
-        const candidate = this.candidate(def);
-        const result = validatePlacement(this.contextFor(room), candidate);
-        if (!result.ok) {
-            // Announced, not merely drawn in red (doc 22 §10 / WCAG 4.1.3)
-            this.refuse(refusalKey(result.reason), def.nameKey);
+        this._saving.set(true);
+        try {
+            // Resolve the day BEFORE reading the room: a garden refresh can
+            // land during that await. Input stays steady until the commit.
+            if (isFlowerRow(def.id)) await this.daily.resolve();
+            const room = this.room()!;
+            const candidate = this.candidate(def);
+            const result = validatePlacement(this.contextFor(room), candidate);
+            if (!result.ok) {
+                this.refuse(refusalKey(result.reason), def.nameKey);
+                return false;
+            }
+            const rooms = this._rooms().map(r => r.id === room.id
+                ? { ...r, placed: [...r.placed, candidate] } : r);
+            this.announce('story.home.editor.saving');
+            if (!(await this.save.placeHomeItem(def.id, this.homePatch(rooms)))) {
+                this.refuse('story.home.editor.none-left', def.nameKey);
+                return false;
+            }
+            // No awaits between publishing the room, inventory count and hand.
+            // A redraw observes one completed transfer, never an optimistic room.
+            this._rooms.set(rooms);
+            this.instanceCounter++;
+            this._undo.set({ kind: 'place', roomId: room.id, item: candidate });
+            this._catalogue.update(rows => rows.map(row => row.furnitureId === def.id
+                ? { ...row, owned: Math.max(0, row.owned - 1) } : row)
+                .filter(row => row.owned > 0));
+            if (!this.ownedCount(def.id)) this._held.set(null);
+            this.sync.markDirty();
+            this.announce('story.home.editor.placed', def.nameKey);
+            return true;
+        } catch {
+            this.refuse('story.home.editor.save-failed', def.nameKey);
             return false;
+        } finally {
+            this._saving.set(false);
         }
-        // Inventory truth (doc 22 §4): the piece LEAVES the storeroom. If it
-        // isn't really there, nothing is placed — no duplication, ever.
-        if (!(await this.takeFromInventory(def.id))) {
-            this.refuse('story.home.editor.none-left', def.nameKey);
-            await this.refreshCatalogue();
-            return false;
-        }
-        this.mutateRoom(room.id, r => ({ ...r, placed: [...r.placed, candidate] }));
-        // The id is spent — the next piece gets the next number, so two
-        // pieces can never collide even inside one editor session.
-        this.instanceCounter++;
-        this._undo.set({ kind: 'place', roomId: room.id, item: candidate });
-        await this.persist();
-        await this.refreshCatalogue();
-        // Carry on holding the piece while copies remain — decorating is
-        // repetitive by nature and re-picking the palette row every time is
-        // the kind of friction that ends a session.
-        if (!this.ownedCount(def.id)) this._held.set(null);
-        this.announce('story.home.editor.placed', def.nameKey);
-        return true;
     }
 
     /**
@@ -420,6 +448,7 @@ export class HomeEditorStore {
      * point — and swallowing it instead is the dead click again.
      */
     async placeAt(cell: Cell): Promise<boolean> {
+        if (this.refuseWhileSaving()) return false;
         const def = this.heldDef();
         const room = this.room();
         if (!def || !room) {
@@ -436,27 +465,33 @@ export class HomeEditorStore {
 
     /** Take the piece under the cursor back into the storeroom. */
     async pickUp(): Promise<boolean> {
-        const room = this.room();
-        const target = this.itemUnderCursor();
-        if (!room || !target) {
-            this.refuse('story.home.editor.nothing-here');
-            return false;
+        if (this.refuseWhileSaving()) return false;
+        this._saving.set(true);
+        try {
+            const room = this.room();
+            const target = this.itemUnderCursor();
+            if (!room || !target) {
+                this.refuse('story.home.editor.nothing-here');
+                return false;
+            }
+            const def = getFurnitureDef(target.furnitureId);
+            this.mutateRoom(room.id, r => ({
+                ...r,
+                placed: r.placed.filter(p => p.instanceId !== target.instanceId),
+            }));
+            await this.returnToInventory(target.furnitureId);
+            this._undo.set({ kind: 'pick-up', roomId: room.id, item: target });
+            await this.persist();
+            await this.refreshCatalogue();
+            this.announce(
+                'story.home.editor.picked-up',
+                def?.nameKey,
+                def ? undefined : { item: target.furnitureId },
+            );
+            return true;
+        } finally {
+            this._saving.set(false);
         }
-        const def = getFurnitureDef(target.furnitureId);
-        this.mutateRoom(room.id, r => ({
-            ...r,
-            placed: r.placed.filter(p => p.instanceId !== target.instanceId),
-        }));
-        await this.returnToInventory(target.furnitureId);
-        this._undo.set({ kind: 'pick-up', roomId: room.id, item: target });
-        await this.persist();
-        await this.refreshCatalogue();
-        this.announce(
-            'story.home.editor.picked-up',
-            def?.nameKey,
-            def ? undefined : { item: target.furnitureId },
-        );
-        return true;
     }
 
     /** Enter places the carried piece; with empty hands it picks one up. */
@@ -466,36 +501,42 @@ export class HomeEditorStore {
 
     /** Re-skin the active room from an owned swatch (doc 22 §5.3). */
     async applySwatch(swatchId: string): Promise<boolean> {
-        const room = this.room();
-        const def = getSwatchDef(swatchId);
-        if (!room || !def) return false;
-        if (room.id === EXTERIOR_ID) {
-            this.refuse('story.home.editor.no-swatch-outdoors');
-            return false;
+        if (this.refuseWhileSaving()) return false;
+        this._saving.set(true);
+        try {
+            const room = this.room();
+            const def = getSwatchDef(swatchId);
+            if (!room || !def) return false;
+            if (room.id === EXTERIOR_ID) {
+                this.refuse('story.home.editor.no-swatch-outdoors');
+                return false;
+            }
+            if (!this._swatches().some(s => s.swatchId === swatchId)) {
+                this.refuse('story.home.editor.swatch-locked', undefined, { item: def.themeName });
+                return false;
+            }
+            const previous = def.section === 'wall' ? room.wallpaper : room.floor;
+            this.mutateRoom(room.id, r =>
+                def.section === 'wall'
+                    ? { ...r, wallpaper: swatchRef(def) }
+                    : { ...r, floor: swatchRef(def) },
+            );
+            this._undo.set({ kind: 'swatch', roomId: room.id, section: def.section, previous });
+            await this.persist();
+            this.announce(
+                def.section === 'wall'
+                    ? 'story.home.editor.wallpaper-set'
+                    : 'story.home.editor.floor-set',
+                // A swatch's display name is not keyed anywhere yet (the palette
+                // renders `def.themeName` raw too), so this one still passes the
+                // string. It is the same gap, recorded rather than widened.
+                undefined,
+                { item: def.themeName },
+            );
+            return true;
+        } finally {
+            this._saving.set(false);
         }
-        if (!this._swatches().some(s => s.swatchId === swatchId)) {
-            this.refuse('story.home.editor.swatch-locked', undefined, { item: def.themeName });
-            return false;
-        }
-        const previous = def.section === 'wall' ? room.wallpaper : room.floor;
-        this.mutateRoom(room.id, r =>
-            def.section === 'wall'
-                ? { ...r, wallpaper: swatchRef(def) }
-                : { ...r, floor: swatchRef(def) },
-        );
-        this._undo.set({ kind: 'swatch', roomId: room.id, section: def.section, previous });
-        await this.persist();
-        this.announce(
-            def.section === 'wall'
-                ? 'story.home.editor.wallpaper-set'
-                : 'story.home.editor.floor-set',
-            // A swatch's display name is not keyed anywhere yet (the palette
-            // renders `def.themeName` raw too), so this one still passes the
-            // string. It is the same gap, recorded rather than widened.
-            undefined,
-            { item: def.themeName },
-        );
-        return true;
     }
 
     /**
@@ -505,44 +546,50 @@ export class HomeEditorStore {
      * stay honest about where each piece went.
      */
     async undo(): Promise<boolean> {
-        const step = this._undo();
-        if (!step) {
-            this.refuse('story.home.editor.nothing-to-undo');
-            return false;
-        }
-        this._undo.set(null);
-        switch (step.kind) {
-            case 'place': {
-                this.mutateRoom(step.roomId, r => ({
-                    ...r,
-                    placed: r.placed.filter(p => p.instanceId !== step.item.instanceId),
-                }));
-                await this.returnToInventory(step.item.furnitureId);
-                break;
+        if (this.refuseWhileSaving()) return false;
+        this._saving.set(true);
+        try {
+            const step = this._undo();
+            if (!step) {
+                this.refuse('story.home.editor.nothing-to-undo');
+                return false;
             }
-            case 'pick-up': {
-                // Put it back exactly where it was — and take the copy the
-                // pick-up handed us back out of the storeroom again.
-                if (!(await this.takeFromInventory(step.item.furnitureId))) {
-                    this.refuse('story.home.editor.nothing-to-undo');
-                    return false;
+            this._undo.set(null);
+            switch (step.kind) {
+                case 'place': {
+                    this.mutateRoom(step.roomId, r => ({
+                        ...r,
+                        placed: r.placed.filter(p => p.instanceId !== step.item.instanceId),
+                    }));
+                    await this.returnToInventory(step.item.furnitureId);
+                    break;
                 }
-                this.mutateRoom(step.roomId, r => ({ ...r, placed: [...r.placed, step.item] }));
-                break;
+                case 'pick-up': {
+                    // Put it back exactly where it was — and take the copy the
+                    // pick-up handed us back out of the storeroom again.
+                    if (!(await this.takeFromInventory(step.item.furnitureId))) {
+                        this.refuse('story.home.editor.nothing-to-undo');
+                        return false;
+                    }
+                    this.mutateRoom(step.roomId, r => ({ ...r, placed: [...r.placed, step.item] }));
+                    break;
+                }
+                case 'swatch': {
+                    this.mutateRoom(step.roomId, r =>
+                        step.section === 'wall'
+                            ? { ...r, wallpaper: step.previous }
+                            : { ...r, floor: step.previous },
+                    );
+                    break;
+                }
             }
-            case 'swatch': {
-                this.mutateRoom(step.roomId, r =>
-                    step.section === 'wall'
-                        ? { ...r, wallpaper: step.previous }
-                        : { ...r, floor: step.previous },
-                );
-                break;
-            }
+            await this.persist();
+            await this.refreshCatalogue();
+            this.announce('story.home.editor.undone');
+            return true;
+        } finally {
+            this._saving.set(false);
         }
-        await this.persist();
-        await this.refreshCatalogue();
-        this.announce('story.home.editor.undone');
-        return true;
     }
 
     // ─── inventory truth (doc 22 §4) ───
@@ -665,8 +712,12 @@ export class HomeEditorStore {
      * no half-committed state a crash can leave behind.
      */
     private async persist(): Promise<void> {
-        const rooms = this._rooms();
-        await this.save.updateHome({
+        await this.save.updateHome(this.homePatch(this._rooms()));
+        this.sync.markDirty();
+    }
+
+    private homePatch(rooms: RoomLayout[]) {
+        return {
             tier: this._tier(),
             rooms: rooms.map(r => ({
                 id: r.id,
@@ -676,8 +727,13 @@ export class HomeEditorStore {
                 ...(r.floor ? { floor: r.floor } : {}),
                 placed: r.placed.map(p => ({ ...p })),
             })),
-        });
-        this.sync.markDirty();
+        };
+    }
+
+    private refuseWhileSaving(): boolean {
+        if (!this._saving()) return false;
+        this.refuse('story.home.editor.saving');
+        return true;
     }
 
     // ─── internals ───
@@ -687,7 +743,7 @@ export class HomeEditorStore {
         shapes: { w: number; h: number }[],
     ): RoomLayout[] {
         const saved = new Map<string, Record<string, unknown>>();
-        for (const raw of home.rooms ?? []) {
+        for (const raw of growHomeRooms(this._tier(), home.rooms)) {
             if (typeof raw?.['id'] === 'string') saved.set(raw['id'] as string, raw);
         }
         const rooms: RoomLayout[] = shapes.map((shape, index) => {
@@ -740,8 +796,8 @@ export class HomeEditorStore {
         }
         return {
             id,
-            w,
-            h,
+            w: typeof raw?.['w'] === 'number' ? raw['w'] : w,
+            h: typeof raw?.['h'] === 'number' ? raw['h'] : h,
             // Read, never cast: since D3 a surface has two shapes (doc 31
             // §2.2) and a save written by a later build — or by a build
             // whose sheet row has since been retuned — must hydrate into

@@ -40,8 +40,8 @@ import { ItemGrantService } from '../grant/item-grant.service';
 import { StoryStateService } from '../story/story-state.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 
-/** Overlay-facing phase: machine phases plus idle (no session) and result. */
-export type FishingUiPhase = 'idle' | FishingPhase;
+/** Overlay-facing phase: machine phases plus idle and cancellable preparation. */
+export type FishingUiPhase = 'idle' | 'starting' | FishingPhase;
 
 const TICK_MS = 33;
 
@@ -65,6 +65,7 @@ export class FishingService {
     private readonly trans = inject(TranslationService);
     private readonly destroyRef = inject(DestroyRef);
 
+    private castId = 0;
     private machine: FishingMachine | null = null;
     private timer: ReturnType<typeof setInterval> | null = null;
     private pendingCatch: FishingCatch | null = null;
@@ -151,16 +152,35 @@ export class FishingService {
     /** Cast the line. Resolves the rod from live progress; no-op if none. */
     async start(): Promise<void> {
         if (this.active()) return;
+        const castId = ++this.castId;
+        this._phase.set('starting');
+        this._messages.set([]);
+        try {
+            await this.prepareCast(castId);
+        } catch (error) {
+            if (castId === this.castId) this.end();
+            console.error('[Fishing] cast failed', error);
+        }
+    }
+
+    private async prepareCast(castId: number): Promise<void> {
         await this.progress.whenLoaded();
+        if (castId !== this.castId) return;
         await this.loadSettings();
+        if (castId !== this.castId) return;
         const ctx = await this.gateContext();
+        if (castId !== this.castId) return;
         const rod = bestRod(ctx);
-        if (!rod) return;
+        if (!rod) {
+            this.end();
+            return;
+        }
         // The ladder is progress-derived; keep the Log's rod field current.
         // `applyRod` hands the record straight back when the ladder did not
         // move, and an updater that does that writes nothing — so casting a
         // line does not upsert the town doc on every cast.
         await this.records.updateFishing(rec => applyRod(rec, rod));
+        if (castId !== this.castId) return;
         this._rod.set(rod);
         this._messages.set([this.t('story.fishing.msg.cast')]);
         this.pendingCatch = null;
@@ -190,7 +210,12 @@ export class FishingService {
 
     press(): void {
         if (!this.machine) return;
-        this.onPhase(this.machine.press(performance.now()));
+        const now = performance.now();
+        // An input may be the first update after the wait. Publish the bite
+        // (and roll its catch) before the same press moves on to reel/landed.
+        this.onPhase(this.machine.tick(now));
+        this.onPhase(this.machine.press(now));
+        this._snapshot.set(this.machine.snapshot());
     }
 
     release(): void {
@@ -200,6 +225,7 @@ export class FishingService {
 
     /** Leave the pond / dismiss a result. Always safe to call. */
     end(): void {
+        this.castId++;
         this.stopTimer();
         this.machine = null;
         this.pendingCatch = null;

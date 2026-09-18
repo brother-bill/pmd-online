@@ -30,6 +30,7 @@
         "casino": {
             "in-air": "{{side}}に{{bet}}ポケ — コインは空中に…",
             "flipping": "コインが宙を舞っている…",
+            "table-rules": "テーブルルール",
             "daily": "毎日の無料コイン投げ",
             "station": "ニャースのカジノ",
             "title": "遊び場のカジノ",
@@ -41,7 +42,7 @@
             "limits": "賭け金：{{min}}～{{max}}ポケ（{{step}}ポケ刻み）。",
             "carried": "手持ち：{{money}}ポケ",
             "coin-rules": "表か裏を選ぼう。表の確率は{{odds}}%。当たると賭け金の{{payout}}倍が戻り、外れると賭け金を失います。",
-            "blackjack-rules": "デッキは1組。{{target}}を超えずに近づけよう。ディーラーはソフトを含む{{stand}}以上で止まります。勝利で賭け金の{{win}}倍、最初の2枚のブラックジャックで{{natural}}倍、引き分けで{{push}}倍が戻ります。スプリット・ダブル・保険はありません。",
+            "blackjack-rules": "{{decks}}デッキ使用。毎ラウンドシャッフル。目標は{{target}}。ディーラーはソフトを含むすべての{{stand}}でスタンド。払い戻しは勝利{{win}}倍、ナチュラル{{natural}}倍、引き分け{{push}}倍（賭け金込み）。最初の2枚でダブル可能（スプリット後も可）。同じ点数のカードを{{maxHands}}ハンドに分割可能。分割したエースには各{{aceDraws}}枚のみ追加。分割後の21は通常の勝利扱い。再スプリット、保険、イーブンマネー、サレンダーはありません。",
             "resume-other": "次の賭けをする前に、カジノでブラックジャックの続きを終えてください。",
             "resume": "賭け金は支払い済みです。閉じたり再読み込みしても、この手札から再開できます。",
             "player": "あなた：{{cards}}（{{total}}）",
@@ -61,7 +62,22 @@
             "blackjack-result": "ブラックジャック",
             "result": "{{outcome}}。賭け金：{{bet}}ポケ。受取額：{{payout}}ポケ（賭け金を含む）。",
             "error": "保存できませんでした。カジノを開き直し、保存された手札を確認してから遊んでください。",
-            "refused": "賭けまたは操作を受け付けられませんでした。保存された残高と手札を表示しています。残高を確認して再度お試しください。"
+            "refused": "賭けまたは操作を受け付けられませんでした。保存された残高と手札を表示しています。残高を確認して再度お試しください。",
+            "house": "ディーラー",
+            "hand": "あなたのハンド {{n}}",
+            "hidden-total": "{{total}} + ?",
+            "soft-total": "ソフト {{total}}",
+            "hard-total": "ハード {{total}}",
+            "bust-total": "バスト {{total}}",
+            "wager": "賭け金：{{bet}} ポケ",
+            "returned": "払い戻し：{{payout}} ポケ",
+            "stood": "スタンド",
+            "dealing": "配っています…",
+            "dealer-turn": "ディーラーの番 — 伏せたカードを公開",
+            "player-turn": "あなたの番 — ハンド {{n}}",
+            "settled": "ラウンド終了",
+            "double": "ダブル（＋{{bet}} ポケ）",
+            "split": "スプリット（＋{{bet}} ポケ）"
         },
         "common": {
             "castswap": {
@@ -403,7 +419,6 @@
             },
             "station": {
                 "gate": "ダンジョンの もん",
-                "gate-sub": "ぼうけんに でかけよう！",
                 "board": "けいじばん",
                 "shop": "カクレオンの みせ",
                 "tmshop": "カクレオンの わざマシン",
@@ -1413,6 +1428,7 @@
                 "surface": "Tabletop"
             },
             "room": {
+                "travel": "部屋と外への移動",
                 "main": "Main Room",
                 "ext": "Back Room",
                 "yard": "Yard"
@@ -1531,6 +1547,8 @@
                 "move-left": "Move the cursor left",
                 "move-right": "Move the cursor right",
                 "holding": "Holding {{item}}.",
+                "save-failed": "{{item}}を保存できませんでした。まだ手に持っています。もう一度お試しください。",
+                "saving": "前の変更を保存しています。少しお待ちください。",
                 "empty-hands": "Nothing in hand. Pick something from the palette.",
                 "pick-something": "Pick a piece from the palette to place it.",
                 "selected": "{{item}} in hand.",
@@ -1595,6 +1613,11 @@
                 "in-hand": "in hand"
             },
             "deed": {
+                "benefit1": "小屋：奥の壁を含めて{{w}}×{{h}}マス。",
+                "benefit2": "メインルームを{{w}}×{{h}}マスに拡張。家具はそのまま残ります。",
+                "benefit3": "{{w}}×{{h}}マスの奥の部屋を追加。出入口で部屋を選べます。",
+                "benefit4": "庭を出入口の周囲{{w}}×{{h}}マスに拡張。",
+                "save-failed": "権利書を保存できませんでした。もう一度お試しください。",
                 "title": "West-road deeds",
                 "buy": "Buy",
                 "buy-label": "Buy the {{item}} deed for {{price}} Poké",
@@ -1875,6 +1898,7 @@
                 "aquarium": "Aquarium (placeholder)"
             },
             "ui": {
+                "active": "つり中",
                 "title": "Whiscash Pond",
                 "tickets": "tickets",
                 "tab": {
@@ -1908,6 +1932,7 @@
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
                 "phase": {
+                    "starting": "つりの準備中…",
                     "wait": "The bobber drifts…",
                     "bite": "NOW! Set the hook!",
                     "reel": "Reel it in!",
@@ -2446,11 +2471,9 @@
             }
         },
         "district": {
-            "interaction-hint": "ラベルがある場所で交流できます。他のポケモンは町の風景の一部です。",
             "north": {
                 "station": {
                     "guildhall": "ギルド",
-                    "guildhall-sub": "チームのきろくを よむ",
                     "megashop": "メガストーン",
                     "quiz": "せいかく しんだんの テント",
                     "dojo": "ガラガラどうじょう"

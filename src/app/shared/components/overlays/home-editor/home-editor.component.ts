@@ -304,23 +304,23 @@ const ZERO_WIDTH_SPACE = '\u200B';
                     <!-- Touch action bar: every pad face button has a visible
                          twin, so no operation is pad- or drag-only (2.5.7) -->
                     <div class="actions" [class.touch]="isTouch()">
-                        <button type="button" class="pmd-button action" (click)="rotate()">
+                        <button type="button" class="pmd-button action" [disabled]="store.saving()" (click)="rotate()">
                             {{ t('story.home.editor.action.rotate') }}
                         </button>
-                        <button type="button" class="pmd-button action" (click)="confirm()">
+                        <button type="button" class="pmd-button action" [disabled]="store.saving()" (click)="confirm()">
                             {{ t('story.home.editor.action.place') }}
                         </button>
-                        <button type="button" class="pmd-button action" (click)="pickUp()">
+                        <button type="button" class="pmd-button action" [disabled]="store.saving()" (click)="pickUp()">
                             {{ t('story.home.editor.action.pick-up') }}
                         </button>
                         <button
                             type="button"
                             class="pmd-button action"
-                            [disabled]="!store.canUndo()"
+                            [disabled]="store.saving() || !store.canUndo()"
                             (click)="undo()">
                             {{ t('story.home.editor.action.undo') }}
                         </button>
-                        <button type="button" class="pmd-button action done" (click)="done()">
+                        <button type="button" class="pmd-button action done" [disabled]="store.saving()" (click)="done()">
                             {{ t('story.home.editor.action.done') }}
                         </button>
                     </div>
@@ -332,6 +332,7 @@ const ZERO_WIDTH_SPACE = '\u200B';
                             class="pmd-button action"
                             [attr.aria-pressed]="i === store.activeRoomIndex()"
                             [class.active]="i === store.activeRoomIndex()"
+                            [disabled]="store.saving()"
                             (click)="store.selectRoom(i)">
                             {{ roomLabel(room.id) }}
                         </button>

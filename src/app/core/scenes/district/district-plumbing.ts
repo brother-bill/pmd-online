@@ -56,8 +56,12 @@ export const DISTRICT_DEPTHS = {
      * two bands could meet at all.
      */
     above: 30,
-    /** Station keepers: above the map's own set dressing, below the labels. */
+    /** Station keepers: above the map's own set dressing, below the signs. */
     stationNpc: 40,
+    /**
+     * Road signposts. Above the keepers, below the walk-up prompt — which is
+     * the only other world text and now the only one that MOVES.
+     */
     stationLabel: 50,
     /** Ghost sprites and their name labels. */
     ghost: 40,

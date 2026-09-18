@@ -1,3 +1,5 @@
+import { HomeService } from '../../../../core/services/home/home.service';
+import { roomsForTier, exteriorSize } from '../../../lib/home/placement';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -88,7 +90,7 @@ import type { TerrainId } from '../../../config/terrain-registry';
                     <button
                         type="button"
                         class="pmd-button action"
-                        [disabled]="!offer.affordable"
+                        [disabled]="buying() || !offer.affordable"
                         [attr.aria-label]="buyLabel(offer)"
                         (click)="buyDeed(offer)">
                         {{ t('story.home.deed.buy') }}
@@ -99,6 +101,7 @@ import type { TerrainId } from '../../../config/terrain-registry';
                     <span class="deed-locked">{{ t('story.home.deed.locked') }}</span>
                     }
                 </div>
+                <p class="deed-hint">{{ benefit(offer) }}</p>
                 @if (offer.def.hintKey) {
                 <p class="deed-hint">{{ t(offer.def.hintKey) }}</p>
                 }
@@ -230,6 +233,8 @@ export class PersianBankDialogComponent {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly deedsService = inject(HomeDeedsService);
+    private readonly homes = inject(HomeService);
+    protected readonly buying = signal(false);
     private readonly terrains = inject(HomeTerrainService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
@@ -274,14 +279,33 @@ export class PersianBankDialogComponent {
 
     /** Buy the next deed; Persian says the line either way (doc 22 §1.1). */
     protected async buyDeed(offer: DeedOffer): Promise<void> {
-        const result = await this.deedsService.buy(offer.def.tier);
-        this.notice.set(
-            result.ok
-                ? this.t(this.deedsService.purchaseLineKey(offer.def.tier))
-                : this.t(deedRefusalKey(result.reason)),
-        );
-        await this.refresh();
-        if (result.ok) await this.maybeAskForGround();
+        if (this.buying()) return;
+        this.buying.set(true);
+        try {
+            const result = await this.deedsService.buy(offer.def.tier);
+            this.notice.set(
+                result.ok
+                    ? this.t(this.deedsService.purchaseLineKey(offer.def.tier))
+                    : this.t(deedRefusalKey(result.reason)),
+            );
+            await this.refresh();
+            if (result.ok) {
+                this.homes.markDirty();
+                await this.maybeAskForGround();
+            }
+        } catch {
+            this.notice.set(this.t('story.home.deed.save-failed'));
+        } finally {
+            this.buying.set(false);
+        }
+    }
+
+    protected benefit(offer: DeedOffer): string {
+        const rooms = roomsForTier(offer.def.tier);
+        const size = offer.def.id === 'yard' ? exteriorSize(offer.def.tier) : rooms[rooms.length - 1];
+        return this.t(`story.home.deed.benefit${offer.def.tier}`, {
+            w: String(size.w), h: String(size.h),
+        });
     }
 
     /**

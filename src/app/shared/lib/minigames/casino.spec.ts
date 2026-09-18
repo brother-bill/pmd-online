@@ -6,6 +6,7 @@ import {
     casinoDeck,
     coinRound,
     handTotal,
+    handValue,
     playBlackjack,
     tossCoin,
     validBet,
@@ -48,7 +49,8 @@ describe('casino rules', () => {
     });
 
     it('values face cards and demotes multiple aces only as needed', () => {
-        expect(handTotal([1, 1, 9])).toBe(21);
+        expect(handValue([1, 1, 9])).toEqual({ total: 21, soft: true });
+        expect(handValue([1, 1, 9, 13])).toEqual({ total: 21, soft: false });
         expect(handTotal([1, 1, 9, 13])).toBe(21);
         expect(handTotal([11, 12, 13])).toBe(30);
     });
@@ -91,5 +93,79 @@ describe('casino rules', () => {
         );
         expect(playBlackjack(blackjackRound(1, 100, [10, 10, 8, 9]), 'stand').outcome).toBe('loss');
         expect(playBlackjack(blackjackRound(1, 100, [10, 10, 8, 8]), 'stand').outcome).toBe('push');
+    });
+});
+
+describe('blackjack double and split', () => {
+    it('doubles on two cards, draws once and stands, with ordinary doubled returns', () => {
+        const original = blackjackRound(1, 100, [5, 10, 6, 8, 10, 3]);
+        const result = playBlackjack(original, 'double');
+        expect(result).toMatchObject({
+            payout: 400,
+            outcome: 'win',
+            player: [5, 6, 10],
+            deck: [3],
+        });
+        expect(result.hands?.[0]).toMatchObject({ bet: 200, stood: true });
+        expect(original.player).toEqual([5, 6]);
+        expect(playBlackjack(result, 'double')).toBe(result);
+    });
+
+    it('refuses doubling after hitting and splitting unequal values', () => {
+        const original = blackjackRound(1, 100, [2, 10, 3, 8, 4]);
+        expect(playBlackjack(original, 'split')).toBe(original);
+        const hit = playBlackjack(original, 'hit');
+        expect(playBlackjack(hit, 'double')).toBe(hit);
+        expect(playBlackjack(hit, 'split')).toBe(hit);
+    });
+
+    it('plays split hands in order, then settles both against one dealer hand', () => {
+        const original = blackjackRound(1, 100, [8, 10, 8, 8, 10, 3, 10]);
+        const split = playBlackjack(original, 'split');
+        expect(split).toMatchObject({ activeHand: 0, player: [8, 10], payout: 0 });
+        expect(split.hands?.[1].cards).toEqual([8]);
+        const second = playBlackjack(split, 'stand');
+        expect(second).toMatchObject({ activeHand: 1, player: [8, 3], payout: 0 });
+        const settled = playBlackjack(second, 'double');
+        expect(settled.hands).toMatchObject([
+            { cards: [8, 10], outcome: 'push', bet: 100, payout: 100 },
+            { cards: [8, 3, 10], outcome: 'win', bet: 200, payout: 400 },
+        ]);
+        expect(settled).toMatchObject({ outcome: 'win', payout: 500, dealer: [10, 8] });
+        expect(original.player).toEqual([8, 8]);
+    });
+
+    it('allows equal ten-valued ranks and refuses resplitting', () => {
+        const split = playBlackjack(blackjackRound(1, 100, [11, 10, 12, 8, 13]), 'split');
+        expect(split.hands).toHaveLength(2);
+        expect(playBlackjack(split, 'split')).toBe(split);
+    });
+
+    it('gives split aces one card each; split 21 is never a natural', () => {
+        const result = playBlackjack(blackjackRound(1, 100, [1, 10, 1, 8, 13, 1, 9]), 'split');
+        expect(result.hands).toMatchObject([
+            { cards: [1, 13], stood: true, outcome: 'win', payout: 200 },
+            { cards: [1, 1], stood: true, outcome: 'loss', payout: 0 },
+        ]);
+        expect(result).toMatchObject({ outcome: 'push', payout: 200, deck: [9] });
+        expect(playBlackjack(result, 'hit')).toBe(result);
+    });
+
+    it('keeps a split bust lost when the dealer later busts', () => {
+        const split = playBlackjack(blackjackRound(1, 100, [8, 10, 8, 6, 10, 9, 10, 10]), 'split');
+        const busted = playBlackjack(split, 'hit');
+        expect(busted).toMatchObject({ activeHand: 1, player: [8, 10], payout: 0 });
+        const result = playBlackjack(busted, 'stand');
+        expect(result.hands).toMatchObject([
+            { outcome: 'loss', payout: 0 },
+            { outcome: 'win', payout: 200 },
+        ]);
+        expect(result.dealer).toEqual([10, 6, 10]);
+    });
+
+    it('a doubled bust loses the entire doubled stake without dealer draws', () => {
+        const result = playBlackjack(blackjackRound(1, 100, [10, 10, 6, 6, 10, 5]), 'double');
+        expect(result).toMatchObject({ outcome: 'loss', payout: 0, dealer: [10, 6], deck: [5] });
+        expect(result.hands?.[0].bet).toBe(200);
     });
 });

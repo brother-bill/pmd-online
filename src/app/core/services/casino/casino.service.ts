@@ -4,13 +4,15 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import {
     blackjackRound,
+    blackjackActionCost,
+    canBlackjackAct,
     casinoDeck,
     coinRound,
     playBlackjack,
     tossCoin,
     validBet,
 } from '../../../shared/lib/minigames/casino';
-import type { CasinoRound, CoinSide } from '../../../shared/lib/minigames/casino';
+import type { BlackjackAction, CasinoRound, CoinSide } from '../../../shared/lib/minigames/casino';
 import type { PmdProfile } from '../database/database.service';
 
 /**
@@ -43,8 +45,41 @@ function isRound(value: unknown): value is CasinoRound {
     const round = value as CasinoRound;
     const cards = (ranks: unknown): ranks is number[] =>
         Array.isArray(ranks) &&
-        ranks.every(rank => Number.isInteger(rank) && rank >= 1 && rank <= BALANCE.casino.ranks);
+        ranks.every(
+            rank =>
+                Number.isInteger(rank) &&
+                rank >= BALANCE.casino.aceLow &&
+                rank <= BALANCE.casino.ranks,
+        );
+    const handsValid =
+        round.hands === undefined
+            ? round.activeHand === undefined
+            : round.game === 'blackjack' &&
+              Array.isArray(round.hands) &&
+              round.hands.length > 0 &&
+              round.hands.length <= BALANCE.casino.maxHands &&
+              Number.isInteger(round.activeHand) &&
+              round.activeHand! >= 0 &&
+              round.activeHand! < round.hands.length &&
+              round.hands.every(
+                  hand =>
+                      hand &&
+                      cards(hand.cards) &&
+                      hand.cards.length > 0 &&
+                      (hand.bet === round.bet ||
+                          hand.bet === round.bet * BALANCE.casino.doubleMultiplier) &&
+                      Number.isSafeInteger(hand.bet) &&
+                      typeof hand.stood === 'boolean' &&
+                      Number.isSafeInteger(hand.payout) &&
+                      hand.payout >= 0 &&
+                      (hand.outcome === undefined ||
+                          ['win', 'loss', 'push'].includes(hand.outcome)),
+              ) &&
+              JSON.stringify(round.player) ===
+                  JSON.stringify(round.hands[round.activeHand!].cards) &&
+              round.payout === round.hands.reduce((sum, hand) => sum + hand.payout, 0);
     return (
+        handsValid &&
         Number.isSafeInteger(round.id) &&
         round.id > 0 &&
         Number.isSafeInteger(round.revision) &&
@@ -60,10 +95,13 @@ function isRound(value: unknown): value is CasinoRound {
         cards(round.deck) &&
         (round.game === 'coin'
             ? !!round.outcome && (round.side === 'heads' || round.side === 'tails')
-            : round.player.length >= 2 &&
-              round.dealer.length >= 2 &&
-              round.player.length + round.dealer.length + round.deck.length ===
-                  BALANCE.casino.ranks * BALANCE.casino.suits)
+            : round.player.length >= BALANCE.casino.openingCards &&
+              round.dealer.length >= BALANCE.casino.openingCards &&
+              (round.hands?.reduce((sum, hand) => sum + hand.cards.length, 0) ??
+                  round.player.length) +
+                  round.dealer.length +
+                  round.deck.length ===
+                  BALANCE.casino.ranks * BALANCE.casino.suits * BALANCE.casino.decks)
     );
 }
 
@@ -97,6 +135,7 @@ export class CasinoService {
                 !Number.isSafeInteger(expectedId + 1) ||
                 (previous?.id ?? 0) !== expectedId ||
                 (previous && !previous.outcome) ||
+                !Number.isSafeInteger(profile.money) ||
                 profile.money < bet
             )
                 return refused;
@@ -105,7 +144,8 @@ export class CasinoService {
                     ? coinRound(expectedId + 1, bet, choice, side)
                     : blackjackRound(expectedId + 1, bet, deck);
             const money = profile.money - bet + round.payout;
-            if (!Number.isSafeInteger(money)) return refused;
+            if (!Number.isSafeInteger(money) || money < 0 || !Number.isSafeInteger(round.payout))
+                return refused;
             return {
                 patch: {
                     money,
@@ -119,7 +159,7 @@ export class CasinoService {
     }
 
     /** State revision and payout commit together; a replay cannot hit twice or pay twice. */
-    async act(id: number, revision: number, action: 'hit' | 'stand'): Promise<CasinoResult> {
+    async act(id: number, revision: number, action: BlackjackAction): Promise<CasinoResult> {
         const result = await this.save.mutateProfile<CasinoResult>(profile => {
             const previous = readRound(profile);
             const refused = {
@@ -131,12 +171,17 @@ export class CasinoService {
                 previous.id !== id ||
                 previous.revision !== revision ||
                 previous.outcome ||
-                previous.game !== 'blackjack'
+                previous.game !== 'blackjack' ||
+                !Number.isSafeInteger(profile.money) ||
+                !canBlackjackAct(previous, action)
             )
                 return refused;
+            const cost = blackjackActionCost(previous, action);
+            if (!Number.isSafeInteger(cost) || cost < 0 || profile.money < cost) return refused;
             const round = playBlackjack(previous, action);
-            const money = profile.money + round.payout;
-            if (!Number.isSafeInteger(money)) return refused;
+            const money = profile.money - cost + round.payout;
+            if (!Number.isSafeInteger(money) || money < 0 || !Number.isSafeInteger(round.payout))
+                return refused;
             return {
                 patch: {
                     money,
