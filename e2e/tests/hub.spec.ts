@@ -75,8 +75,14 @@ test.describe('hub stations (doc 08)', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
         const storage = page.getByRole('dialog', { name: 'Kangaskhan Storage' });
         await expect(storage).toBeVisible();
-        // (Items-only since 2026-07-21 — the roster list lives in the
-        // Chansey team dialog, so there are no tabs anymore.)
+        // Items-only since 2026-07-21 — the roster list lives in the Chansey
+        // team dialog. The two item lists became TABS on 2026-09-17 (pmd-online
+        // 7ed7f85), so each side of the transfer is only reachable from its own
+        // tab: the bag's Deposit buttons on "Your bag", the vault's Withdraw
+        // buttons on "In storage".
+        const bagTab = storage.getByRole('tab', { name: 'Your bag' });
+        const vaultTab = storage.getByRole('tab', { name: 'In storage' });
+        await expect(bagTab).toHaveAttribute('aria-selected', 'true');
 
         // Deposit: bag → vault
         await storage.getByRole('button', { name: 'Deposit one Oran Berry' }).click();
@@ -91,7 +97,9 @@ test.describe('hub stations (doc 08)', () => {
             ),
         ).toBe(1);
 
-        // Withdraw: vault → bag
+        // Withdraw: vault → bag, from the vault's own tab
+        await vaultTab.click();
+        await expect(vaultTab).toHaveAttribute('aria-selected', 'true');
         await storage.getByRole('button', { name: 'Withdraw one Oran Berry' }).click();
         await expect(storage.getByText('Took back 1 Oran Berry.')).toBeVisible();
         const bag = await page.evaluate(() => (window as any).__pmdTestApi.getBag());

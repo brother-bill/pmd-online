@@ -11,7 +11,7 @@ import type { PmdRosterEntry } from '../../services/database/database.service';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictPromptTarget } from '../district/district.scene';
 import type { DistrictDescriptor } from '../district/district-descriptor';
-import type { DistrictMapData, MapPoint } from '../district/district-map';
+import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
 import type { DistrictPropSet } from '../district/district-props';
 import { mountMapDecorations } from '../district/district-props';
 import { DISTRICT_DEPTHS } from '../district/district-plumbing';
@@ -1352,6 +1352,18 @@ export class PlotScene extends DistrictScene {
          */
         spawn: MapPoint;
         anchors: Record<string, MapPoint>;
+        /**
+         * The camp's exit rects, straight off its map — `hub` being the road
+         * home.
+         *
+         * Same reason `spawn` is here: a spec that carries a copy of where
+         * the way out is goes stale the day the camps move, and this one did.
+         * The e2e walk used to head SOUTH out of the forest camp; the road
+         * home has been on its EAST side since the camps were re-cut, so the
+         * walker spent its whole budget against the southern tree line while
+         * every unit spec stayed green. Read the rect, walk at the rect.
+         */
+        exits: Record<string, MapRect>;
         yard: { origin: MapPoint; w: number; h: number; blocked: number; placed: number };
     } {
         const size = this.yardSize();
@@ -1367,6 +1379,9 @@ export class PlotScene extends DistrictScene {
                 (Object.entries(this.anchors) as [PlotAnchorKey, MapPoint][])
                     .filter(([, point]) => !!point)
                     .map(([key, point]) => [key, { ...point }]),
+            ),
+            exits: Object.fromEntries(
+                [...this.exitRects].map(([name, rect]) => [name, { ...rect }]),
             ),
             yard: {
                 origin: { ...this.yardOrigin },
