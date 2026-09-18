@@ -241,7 +241,7 @@ export class LandingScene extends DistrictScene {
         void this.hasPondBeat().then(unlocked => {
             if (!this.scene.isActive() || unlocked === this.pondUnlocked) return;
             this.pondUnlocked = unlocked;
-            this.refreshStationLabels();
+            this.refreshStationTints();
         });
     }
 
@@ -326,7 +326,7 @@ export class LandingScene extends DistrictScene {
             );
             await this.storyState.markBeat('square.pond');
             this.pondUnlocked = true;
-            this.refreshStationLabels();
+            this.refreshStationTints();
         } catch (error) {
             // A cutscene failure must never gate the feature behind it.
             console.error('[Story] pond unlock failed', error);

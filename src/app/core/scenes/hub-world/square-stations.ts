@@ -81,16 +81,13 @@ export const VISITOR_POINT: MapPoint = { x: 505, y: 268 };
  * later re-cut of the map can override them the way every other map does.
  */
 export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = [
-    // The loop's exit, on the east road. Gold since doc 08 — it is the only
-    // station that is a way OFF the map, and the one a new player must find.
+    // The loop's exit, on the east road — the dungeon departure point.
     {
         key: 'gate',
         anchor: 'gate',
         x: 881,
         y: 318,
         labelKey: 'story.square.station.gate',
-        labelColor: '#ffd54f',
-        sublabelKey: 'story.square.station.gate-sub',
     },
     // The loop's start — and, since W1, a board rather than a bush.
     //
@@ -122,9 +119,6 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
     //   the west wall and it is `shop`, to the east wall and it is `tmshop`,
     //   by ~8 px of margin either way. `hub-station-reach.spec.ts` measures
     //   that split and `e2e/tests/kecleon-brothers.spec.ts` walks it.
-    // - Their labels are the one pair in town that needs an offset (see
-    //   `DistrictStationDef.labelOffsetY`): 24 px apart, two 12 px labels
-    //   would print through each other.
     {
         key: 'shop',
         anchor: 'shop',
@@ -142,7 +136,6 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         x: 304,
         y: 237,
         labelKey: 'story.square.station.tmshop',
-        labelOffsetY: -18,
         npcId: '0352',
         npcName: 'Kecleon',
         npcVariant: '0001',
@@ -215,7 +208,7 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         cast: 'guild',
     },
     // The west road's signpost — a forgotten place until Persian hands the
-    // deed over (doc 19). The label comes from the feature's own subtree.
+    // deed over (doc 19). The prompt name comes from the feature's own subtree.
     //
     // It stood at (170,520) while the west road's mouth was up by the bushes.
     // W1 moved the mouth down into the fence gap the painting actually leaves
@@ -235,12 +228,15 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
 ];
 
 /**
- * The wayfinding sign at a road head (doc 32 §4).
+ * The wayfinding words at a road's mouth (doc 32 §4).
  *
- * Says what is down there, and — in WORDS, never by colour alone (WCAG
- * 1.4.1) — which of it is still shut. The locked line reads the SAME gate the
- * station down there reads, so a sign can never claim a door is shut that
- * opens.
+ * This is SIGNAGE, not a walk-up label: it names a place you cannot yet see
+ * from a road you are standing on, so it has to be readable from the road.
+ * The counters' names are the opposite case and appear only within reach —
+ * see `DistrictScene.promptAnchor`.
+ *
+ * The locked line reads the SAME gate the station behind it reads, so a sign
+ * can never claim a door is shut that opens.
  */
 export interface RoadSignpost {
     /** Where the TITLE's baseline sits; the other lines stack under it. */

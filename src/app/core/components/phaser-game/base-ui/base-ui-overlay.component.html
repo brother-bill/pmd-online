@@ -16,12 +16,6 @@
     <!-- Fishing owns its visibility. Keep its cancel handlers mounted across
          scene changes: the pond now lives in the southern district. -->
     <app-fishing-overlay></app-fishing-overlay>
-    <!-- Both maps use the same ambient NPC layer. Station labels and the
-         walk-up prompt are the interaction cue; scenery gets neither. -->
-    @let sceneKey = (currentScene$ | async)?.scene?.key;
-    @if (sceneKey === Scenes.DistrictNorth || sceneKey === Scenes.DistrictSouth) {
-        <p class="district-hint">{{ trans.instant('story.district.interaction-hint') }}</p>
-    }
 </div>
 <!-- F3 debug menu: every scene, dev/?debug only (renders nothing otherwise) -->
 <app-debug-menu></app-debug-menu>

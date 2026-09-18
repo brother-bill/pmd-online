@@ -29,13 +29,13 @@ export interface DistrictStationDef<Key extends string = string> {
     x: number;
     y: number;
     /**
-     * i18n key for the walk-up label. Required for every authored station —
-     * omit it ONLY alongside `label` below.
+     * i18n key for the keyboard/gamepad walk-up prompt. Required for every
+     * authored station — omit it ONLY alongside `label` below.
      */
     labelKey?: string;
     /**
-     * Already-resolved label, winning over `labelKey`. Exactly one station in
-     * town uses it, and it could not use a key: the square's daily visitor is
+     * Already-resolved prompt name, winning over `labelKey`. Exactly one
+     * station uses it, and it could not use a key: the square's daily visitor is
      * named by SPECIES, which `StoryStateService.speciesName` has localised
      * already and which has no `story.*` key of its own.
      */
@@ -53,27 +53,6 @@ export interface DistrictStationDef<Key extends string = string> {
     npcVariant?: string;
     /** Shiny coat — the day's visitor rolls one roughly once a month. */
     shiny?: boolean;
-    /**
-     * Label colour override. One station in town has one: the dungeon gate,
-     * gold since doc 08 because it is the way out of the map. Everything
-     * else is white, or the forgotten gray.
-     */
-    labelColor?: string;
-    /** Second, smaller line under the label (the gate's "Start your adventure!"). */
-    sublabelKey?: string;
-    /**
-     * Lift this station's label clear of its neighbour's, in world px.
-     *
-     * Only ever needed by two counters served across the SAME stall, which is
-     * one pair in town: doc 32 §3's owner correction (playtest 2026-09-15) put
-     * the TM Kecleon back beside his brother on the square's north-west
-     * carpet, 24px apart, and two 12px labels centred 24px apart overlap for
-     * the whole length of both words. Anything further apart than a stall does
-     * not need this — the 64px rule the reach specs enforce already keeps
-     * labels from touching, which is why H4 could delete the four-brother
-     * offsets outright.
-     */
-    labelOffsetY?: number;
     /** Draw a table prop here (the Play Yard's three games, doc 26 §2). */
     table?: boolean;
     /**
@@ -88,7 +67,7 @@ export interface DistrictStationDef<Key extends string = string> {
      * How this station renders while its gate is shut (doc 19's fiction):
      *
      * - `hidden` (the default) — no keeper at all, the way the square drew
-     *   the closed dojo: a gray sign and a closed line.
+     *   the closed dojo: the walk-up prompt and dialog state the gate.
      * - `gray` — the keeper IS standing there, tinted out, which is how the
      *   square drew the forgotten pond (Whiscash asleep in the mud). The
      *   pond's rendering moved south with the pond (doc 32 §6 H3).
@@ -102,6 +81,5 @@ export interface DistrictStationDef<Key extends string = string> {
     cast?: HubCastId;
 }
 
-/** Forgotten-place label colour and tint — the square's own (doc 19). */
-export const FORGOTTEN_LABEL_COLOR = '#8892a8';
+/** Forgotten-place keeper tint — the square's own (doc 19). */
 export const FORGOTTEN_TINT = 0x9aa0a8;

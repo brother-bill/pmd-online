@@ -61,15 +61,13 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
     // dispatched at the dungeon gate. What is left is the DOOR — no keeper,
     // and deliberately still a station: the guild hall is the one building on
     // this map a player walks up to, and a door whose prompt disappeared with
-    // the clerk reads as scenery. The label says whose it is and the sublabel
-    // says what it opens (doc 32 §3), which is the dungeon gate's idiom.
+    // the clerk reads as scenery. The walk-up prompt still names the guild.
     {
         key: 'guildhall',
         anchor: 'entrance_post_office',
         x: 416,
         y: 176,
         labelKey: 'story.district.north.station.guildhall',
-        sublabelKey: 'story.district.north.station.guildhall-sub',
     },
     // Battle gear by the dojo: the mega-stone brother takes the market
     // stall PMDO already painted a Kecleon behind.
