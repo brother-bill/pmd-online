@@ -566,24 +566,36 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
 
             /* Touch layouts (keep the query in sync with TouchDeviceService) */
             @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
-                /* Deck tab: the pill sits at the top of the control deck
-                   (just under the canvas strip — its height is
-                   100vw / aspect, see --pmd-game-aspect), and the panel
-                   docks over the DECK, so the canvas is never covered */
+                /* Deck tab: both dock over the control DECK rather than the
+                   canvas (its height is 100vw / aspect, see
+                   --pmd-game-aspect), so live gameplay is never covered — but
+                   BELOW the deck's shoulder row, which owns the top of it.
+                   Being fixed at z-index 45 over a statically-positioned deck,
+                   this used to win over L / START / R outright: on a 390px
+                   phone the docked dungeon log covered all three, and a run
+                   had no reachable move wheel or menu. --pmd-touch-shoulder-h
+                   is the one number both sides read. */
                 .chat-pill {
-                    top: calc(100vw / var(--pmd-game-aspect, 1.78) + 8px);
+                    top: calc(
+                        100vw / var(--pmd-game-aspect, 1.78) +
+                            var(--pmd-touch-shoulder-h, 62px) + 8px
+                    );
                     bottom: auto;
                     right: 8px;
                 }
 
                 .chat-panel, .chat-panel.with-keyboard {
-                    top: calc(100vw / var(--pmd-game-aspect, 1.78) + 8px);
+                    top: calc(
+                        100vw / var(--pmd-game-aspect, 1.78) +
+                            var(--pmd-touch-shoulder-h, 62px) + 8px
+                    );
                     left: 8px;
                     right: 8px;
                     bottom: auto;
                     width: auto;
                     max-height: calc(
-                        100dvh - 100vw / var(--pmd-game-aspect, 1.78) - 16px -
+                        100dvh - 100vw / var(--pmd-game-aspect, 1.78) -
+                            var(--pmd-touch-shoulder-h, 62px) - 16px -
                             env(safe-area-inset-bottom)
                     );
                 }
