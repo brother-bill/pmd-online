@@ -7,6 +7,7 @@ import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-
 import { getPMDMove } from '../lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padVector } from '../lib/input/gamepad-poll';
+import { PlayerLifetime } from './player-lifetime';
 
 export class HubWorldPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
@@ -25,6 +26,8 @@ export class HubWorldPlayer {
     private runKey?: Phaser.Input.Keyboard.Key;
     private prevGamepadA = false;
     private isInitialized = false;
+    private readonly lifetime: PlayerLifetime;
+    private unbindSprite?: () => void;
     /**
      * While a one-shot anim (attack/move flourish) plays, the idle-every-frame
      * refresh in update() must not stomp it. Timestamp (not a bool) so a move
@@ -47,6 +50,7 @@ export class HubWorldPlayer {
         private pokemonId = '0001',
         animations?: readonly string[],
     ) {
+        this.lifetime = new PlayerLifetime(this.scene.events, () => this.releaseResources());
         this.pokemonId = pokemonId.padStart(4, '0');
         this.animations = animations;
         // Start async initialization
@@ -71,7 +75,14 @@ export class HubWorldPlayer {
             this.scene.load.start();
         });
 
-        await this.pokemonManager.initialize();
+        if (!this.lifetime.active) return;
+        const manager = this.pokemonManager;
+        await manager.initialize();
+        if (!this.lifetime.active) {
+            // A completion callback may have acquired keys after shutdown.
+            manager.destroy();
+            return;
+        }
 
         // Create animation driver
         this.animationDriver = new PMDAnimationDriver(this.scene, this.pokemonManager);
@@ -92,14 +103,14 @@ export class HubWorldPlayer {
         this.setupControls();
 
         // Setup animation complete handler
-        this.sprite.on('animationcomplete', this.onAnimationComplete, this);
+        this.bindSprite();
 
         // Setup update loop
-        this.scene.events.on('update', this.update, this);
+        this.lifetime.listen(this.scene.events, 'update', () => this.update());
         // Shadow syncs in POST-update: Arcade writes the body's final
         // position to the sprite after the update phase, so copying during
         // 'update' leaves the shadow a frame behind (visible stutter).
-        this.scene.events.on('postupdate', this.syncShadow, this);
+        this.lifetime.listen(this.scene.events, 'postupdate', () => this.syncShadow());
 
         // Mark as initialized
         this.isInitialized = true;
@@ -119,12 +130,11 @@ export class HubWorldPlayer {
         }
 
         // Space for testing animations (never while a dialog owns input)
-        this.scene.input.keyboard
-            ?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE)
-            .on('down', () => {
-                if (this.inputLocked || this.isUiCaptured?.()) return;
-                this.playAttack();
-            });
+        const attackKey = kb?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+        if (attackKey) this.lifetime.listen(attackKey, 'down', () => {
+            if (!this.isInitialized || this.inputLocked || this.isUiCaptured?.()) return;
+            this.playAttack();
+        });
     }
 
     /** Facing for presence broadcasts — ghosts mirror the real rotation. */
@@ -159,7 +169,15 @@ export class HubWorldPlayer {
     public isUiCaptured?: () => boolean;
 
     private update() {
-        if (!this.isInitialized || !this.sprite?.body) return;
+        if (!this.isInitialized) return;
+        // Texture eviction can precede GameObject destruction during a handoff.
+        // Retire the entity, including its input and postupdate callbacks.
+        if (!this.sprite?.scene || !this.sprite.frame?.source ||
+            !this.shadow?.scene || !this.shadow.frame?.source) {
+            this.destroy();
+            return;
+        }
+        if (!this.sprite.body) return;
 
         if (this.inputLocked || this.isUiCaptured?.()) {
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
@@ -308,8 +326,11 @@ export class HubWorldPlayer {
      * is re-stated rather than carried over from the previous walker.
      */
     public async switchPokemon(pokemonId: string, animations = this.animations) {
-        // Clean up current sprites
-        this.sprite.off('animationcomplete', this.onAnimationComplete, this);
+        if (!this.isInitialized || !this.lifetime.active) return;
+        this.isInitialized = false;
+        // An intentional replacement keeps the player lifetime, not the old
+        // sprite's listeners. An external sprite destroy retires the player.
+        this.unbindSprite?.();
         const accessories = this.animationDriver.getAccessories();
         const oldX = this.sprite.x;
         const oldY = this.sprite.y;
@@ -336,7 +357,14 @@ export class HubWorldPlayer {
             this.scene.load.start();
         });
 
-        await this.pokemonManager.initialize();
+        if (!this.lifetime.active) return;
+        const manager = this.pokemonManager;
+        await manager.initialize();
+        if (!this.lifetime.active) {
+            // A completion callback may have acquired keys after shutdown.
+            manager.destroy();
+            return;
+        }
         this.animationDriver = new PMDAnimationDriver(this.scene, this.pokemonManager);
 
         this.animationDriver.setAccessories(accessories);
@@ -353,25 +381,40 @@ export class HubWorldPlayer {
         body.setOffset(8, 16);
         body.setCollideWorldBounds(true);
 
-        this.sprite.on('animationcomplete', this.onAnimationComplete, this);
+        this.bindSprite();
+        this.isInitialized = true;
+    }
+
+    private bindSprite(): void {
+        const unbindComplete = this.lifetime.listen(this.sprite, 'animationcomplete',
+            (animation: Phaser.Animations.Animation) => this.onAnimationComplete(animation));
+        const unbindDestroy = this.lifetime.listen(this.sprite, 'destroy', () => this.destroy());
+        const unbindShadow = this.lifetime.listen(this.shadow, 'destroy', () => this.destroy());
+        this.unbindSprite = () => {
+            unbindComplete();
+            unbindDestroy();
+            unbindShadow();
+        };
     }
 
     private syncShadow() {
-        if (this.sprite && this.shadow) {
+        if (this.isInitialized && this.sprite && this.shadow) {
             this.shadow.setPosition(this.sprite.x, this.sprite.y);
         }
     }
 
     public destroy() {
-        this.scene.events.off('update', this.update, this);
-        this.scene.events.off('postupdate', this.syncShadow, this);
-        // A fast hub exit can outrun the async sprite init (CDN sheets still
-        // loading) — destroy() runs inside Phaser's scene-transition step, so
-        // a throw here aborts the hub→dungeon handoff and wedges the run
-        // (dungeon scene starts but never activates; hit on mobile first).
-        this.sprite?.off('animationcomplete', this.onAnimationComplete, this);
-        this.sprite?.destroy();
-        this.shadow?.destroy();
+        this.lifetime.release();
+    }
+
+    private releaseResources(): void {
+        this.isInitialized = false;
+        this.velocity.x = 0;
+        this.velocity.y = 0;
+        // Sprite.preDestroy clears anims BEFORE emitting destroy, while scene
+        // is still set. Do not recursively destroy that same sprite here.
+        if (this.sprite?.anims) this.sprite.destroy();
+        if (this.shadow?.anims) this.shadow.destroy();
         this.pokemonManager?.destroy();
     }
 }
