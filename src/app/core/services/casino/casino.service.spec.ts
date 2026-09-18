@@ -49,6 +49,17 @@ afterEach(() => {
 });
 
 describe('casino money and receipt commit together', () => {
+    it('uses exactly one seeded draw and saves that side before returning to the animation', async () => {
+        const { casino, stored } = setup();
+        const draw = vi.fn(() => 0.2);
+        setGameplayRng(draw);
+        const result = await casino.start('coin', 100, 0, 'heads');
+        expect(draw).toHaveBeenCalledTimes(1);
+        expect(result).toMatchObject({ money: 1100, round: { side: 'heads', outcome: 'win' } });
+        expect(JSON.parse(stored().settings!['casino.round.v1'] as string)).toEqual(result.round);
+        expect(await casino.snapshot()).toEqual({ money: 1100, round: result.round });
+        expect(draw).toHaveBeenCalledTimes(1);
+    });
     it('debits carried money and resumes the identical hand after reload', async () => {
         const first = setup({ settings: { musicVolume: 0.5 } });
         const result = await first.casino.start('blackjack', 100, 0);

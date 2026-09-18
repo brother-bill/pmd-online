@@ -11,6 +11,7 @@ import {
     afterNextRender,
 } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
+import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { CasinoService } from '../../../../core/services/casino/casino.service';
 import type { CasinoResult, CasinoSnapshot } from '../../../../core/services/casino/casino.service';
@@ -32,13 +33,15 @@ import type {
 } from '../../../lib/minigames/casino';
 
 import { CasinoCardComponent } from './casino-card.component';
+import { CoinTossComponent } from '../coin-flip-dialog/coin-toss.component';
+import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { AssetService } from '../../../../core/services/asset.service';
 
 /** Shared betting controls; Meowth keeps his existing dialog and daily reward. */
 @Component({
     selector: 'app-casino-table',
     standalone: true,
-    imports: [CasinoCardComponent, NgOptimizedImage],
+    imports: [CasinoCardComponent, CoinTossComponent, NgOptimizedImage],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <h3>{{ t(game() === 'coin' ? 'coin' : 'blackjack') }}</h3>
@@ -50,7 +53,17 @@ import { AssetService } from '../../../../core/services/asset.service';
         <p>{{ t('carried', { money: state().money }) }}</p>
         @if (activeOther()) {
         <p>{{ t('resume-other') }}</p>
-        } @else { @for (hand of displayRounds(); track hand.id) { @if (hand.game === 'blackjack') {
+        } @else { @if (game() === 'coin') {
+        <app-coin-toss
+            [side]="flight()?.side ?? displayRound()?.side ?? 'heads'"
+            [spinning]="!!flight()"
+            [reduced]="flight()?.reduced ?? false"
+            [duration]="flight()?.duration ?? 0" />
+        @if (flight(); as toss) {
+        <p class="stake">{{ t('in-air', { bet: toss.bet, side: t(toss.choice) }) }}</p>
+        } @else {
+        <p class="coin-face">{{ t(displayRound()?.side ?? 'heads') }}</p>
+        } } @for (hand of displayRounds(); track hand.id) { @if (hand.game === 'blackjack') {
         <section
             class="table"
             [style.--deal-ms]="rules.dealMs + 'ms'"
@@ -255,6 +268,11 @@ import { AssetService } from '../../../../core/services/asset.service';
                 gap: 8px;
                 margin-bottom: 12px;
             }
+            .stake,
+            .coin-face {
+                text-align: center;
+                color: var(--pmd-gold-bright);
+            }
         `,
     ],
 })
@@ -262,6 +280,7 @@ export class CasinoTableComponent {
     readonly game = input<'coin' | 'blackjack'>('blackjack');
     private readonly casino = inject(CasinoService);
     private readonly trans = inject(TranslationService);
+    private readonly soundFx = inject(LibSoundFxService);
     protected readonly rules = BALANCE.casino;
     private readonly destroyRef = inject(DestroyRef);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -270,6 +289,24 @@ export class CasinoTableComponent {
     protected readonly total = handTotal;
     protected readonly value = handValue;
     protected readonly hands = blackjackHands;
+    /**
+     * The coin while it is in the air: what it will land on, what the player
+     * called, and how long the presentation takes. Null the rest of the time.
+     *
+     * The draw and the money transaction have ALREADY happened when this is
+     * set — see `flip()`. This is presentation only, which is why it carries
+     * the landed `side` rather than deciding it.
+     */
+    protected readonly flight = signal<{
+        side: CoinSide;
+        choice: CoinSide;
+        bet: number;
+        duration: number;
+        reduced: boolean;
+    } | null>(null);
+    /** True across an animation, so a background refresh cannot reveal early. */
+    private presenting = false;
+    private refreshPending = false;
     protected readonly displayRound = signal<CasinoRound | null>(null);
     protected readonly displayRounds = computed(() => {
         const round = this.displayRound();
@@ -315,6 +352,7 @@ export class CasinoTableComponent {
               }),
     );
     protected readonly notice = computed(() => {
+        if (this.flight()) return this.t('flipping');
         const round = this.displayRound();
         if (!round) return '';
         if (!round.outcome)
@@ -346,6 +384,12 @@ export class CasinoTableComponent {
     }
 
     async refresh(): Promise<void> {
+        // Meowth's daily prize can refresh this table mid-animation. Its saved
+        // receipt is the RESULT, so publishing it now would land the coin early.
+        if (this.presenting) {
+            this.refreshPending = true;
+            return;
+        }
         try {
             const snapshot = await this.casino.snapshot();
             this.state.set(snapshot);
@@ -379,8 +423,9 @@ export class CasinoTableComponent {
 
     protected async start(choice: CoinSide = 'heads'): Promise<void> {
         if (!this.canBet()) return;
-        await this.run(() =>
-            this.casino.start(this.game(), this.bet(), this.state().round?.id ?? 0, choice),
+        await this.run(
+            () => this.casino.start(this.game(), this.bet(), this.state().round?.id ?? 0, choice),
+            choice,
         );
     }
 
@@ -390,15 +435,21 @@ export class CasinoTableComponent {
         await this.run(() => this.casino.act(round.id, round.revision, action));
     }
 
-    private async run(work: () => Promise<CasinoResult>): Promise<void> {
+    private async run(work: () => Promise<CasinoResult>, choice?: CoinSide): Promise<void> {
         const restoreFocus = this.element.nativeElement.contains(document.activeElement);
         this.busy.set(true);
         this.error.set('');
         try {
             const result = await work();
-            this.state.set(result);
-            if (result.ok && result.round) await this.present(result.round);
+            // The coin's landing IS its reveal, so its receipt is published
+            // after the flight — carried money moving first would say who won
+            // before the coin came down. Blackjack deals cards ONTO a receipt
+            // that is already on screen, so it keeps publishing first.
+            const coin = result.ok && result.round?.game === 'coin';
+            if (!coin) this.state.set(result);
+            if (result.ok && result.round) await this.present(result.round, choice);
             else this.showSaved(result.round);
+            if (coin) this.state.set(result);
             if (!result.ok) this.error.set(this.t('refused'));
         } catch {
             this.error.set(this.t('error'));
@@ -413,6 +464,12 @@ export class CasinoTableComponent {
             }
         }
         this.busy.set(false);
+        // A refresh that arrived mid-animation was held; take it now, so a
+        // daily prize won while the coin was up still reaches the money line.
+        if (this.refreshPending && !this.destroyRef.destroyed) {
+            this.refreshPending = false;
+            void this.refresh();
+        }
         if (restoreFocus && !this.destroyRef.destroyed) {
             afterNextRender(
                 () => {
@@ -467,7 +524,46 @@ export class CasinoTableComponent {
     }
 
     /** Animate only the presentation; the full receipt was already committed atomically. */
-    private async present(round: CasinoRound): Promise<void> {
+    private async present(round: CasinoRound, choice?: CoinSide): Promise<void> {
+        this.presenting = true;
+        try {
+            await (round.game === 'coin'
+                ? this.flip(round, choice)
+                : this.deal(round));
+        } finally {
+            this.presenting = false;
+        }
+    }
+
+    /**
+     * The coin's flight: spin, land, then say what it landed on.
+     *
+     * Reduced motion shortens the flight rather than removing it — the coin
+     * turning over is the only thing that says "this was a toss and you have
+     * not yet been told"; cutting it would make the result arrive with no
+     * indication it was ever in doubt. A receipt with no `side`, or a call we
+     * do not know (a resumed round, a legacy save), goes straight to settled.
+     */
+    private async flip(round: CasinoRound, choice?: CoinSide): Promise<void> {
+        if (!round.side || !choice) {
+            this.showSaved(round);
+            return;
+        }
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+        const duration = reduced ? this.rules.coinFlipReducedMs : this.rules.coinFlipMs;
+        this.flight.set({ side: round.side, choice, bet: round.bet, duration, reduced });
+        this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+        await new Promise<void>(resolve => setTimeout(resolve, duration));
+        this.flight.set(null);
+        if (this.destroyRef.destroyed) return;
+        this.showSaved(round);
+        this.soundFx.play(round.outcome === 'win' ? 'menuConfirm' : 'menuCancel', {
+            volume: UI_SFX_VOLUME.textConfirm,
+        });
+    }
+
+    /** Blackjack's deal, card by card. */
+    private async deal(round: CasinoRound): Promise<void> {
         if (
             round.game !== 'blackjack' ||
             window.matchMedia?.('(prefers-reduced-motion: reduce)').matches

@@ -111,6 +111,9 @@ export const BALANCE = {
         betStep: 10,
         defaultBet: 100,
         headsChance: 0.5,
+        // Presentation only: the result is saved before either flip starts.
+        coinFlipMs: 1400,
+        coinFlipReducedMs: 180,
         coinReturn: 2,
         winReturn: 2,
         blackjackReturn: 2.5,
