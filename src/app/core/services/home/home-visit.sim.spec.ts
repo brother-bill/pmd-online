@@ -1,3 +1,4 @@
+import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { Injector } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
@@ -280,6 +281,24 @@ describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
         expect(bus.sends).toHaveLength(2);
         // The room changed under the visitor's feet — which is the point
         expect(visitor.store.snapshot()!.rooms[0].placed[0].furnitureId).toBe('bed');
+    });
+
+    it('sends floor growth and the new room to a visitor already inside', async () => {
+        const visit = visitor.store.begin({ kind: 'live', peerId: owner.id, teamName: 'Owner Team' });
+        await hostTick(owner);
+        await visit;
+        const before = ownerHome();
+        owner.homes.snapshot = { ...before, tier: 3,
+            rooms: growHomeRooms(3, before.rooms.map(room => ({ ...room }))) as unknown as HomeSnapshot['rooms'],
+        };
+        // The host compares snapshots each tick, so bank purchases do not
+        // depend on the owner opening or closing the furniture editor.
+        await hostTick(owner);
+        const received = visitor.store.snapshot()!;
+        expect(received.rooms).toEqual(owner.homes.snapshot.rooms);
+        expect(received.rooms[0]).toMatchObject({ w: 12, h: 8, placed: [{ x: 4, y: 2 }] });
+        expect(received.rooms[1]).toMatchObject({ id: 'ext', w: 8, h: 6 });
+        expect(visitor.store.readOnly()).toBe(true);
     });
 
     it('a visitor cannot mutate the owner: the copy is a copy', async () => {

@@ -120,9 +120,8 @@ export class HomeDeedsService {
     }
 
     /**
-     * Buy the next deed. Money moves first and the tier is stamped second,
-     * so a failure between them costs the player nothing they can see —
-     * and the reverse order would hand out free houses.
+     * Buy the next deed. The save serialises the tier/layout purchase and
+     * refunds the bank debit if writing the expanded home fails.
      */
     async buy(tier: number): Promise<DeedResult> {
         const def = homeTier(tier);
@@ -136,10 +135,9 @@ export class HomeDeedsService {
         });
         if (!satisfied) return { ok: false, reason: 'gate-locked' };
 
-        if (!(await this.save.spendBankMoney(def.loanPoke))) {
-            return { ok: false, reason: 'not-enough-banked' };
-        }
-        await this.save.updateHome({ tier: def.tier });
+        const purchase = await this.save.buyHomeDeed(def.tier, def.loanPoke);
+        if (purchase === 'stale') return { ok: false, reason: 'no-next-tier' };
+        if (purchase === 'short') return { ok: false, reason: 'not-enough-banked' };
         // The standing axis moves +1 toward Persian on each deed (doc 22 §1.1)
         try {
             await this.story.markBeat(`home.deed.${def.tier}`);

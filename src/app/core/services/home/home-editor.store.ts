@@ -1,3 +1,4 @@
+import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { SaveService } from '../save/save.service';
@@ -742,7 +743,7 @@ export class HomeEditorStore {
         shapes: { w: number; h: number }[],
     ): RoomLayout[] {
         const saved = new Map<string, Record<string, unknown>>();
-        for (const raw of home.rooms ?? []) {
+        for (const raw of growHomeRooms(this._tier(), home.rooms)) {
             if (typeof raw?.['id'] === 'string') saved.set(raw['id'] as string, raw);
         }
         const rooms: RoomLayout[] = shapes.map((shape, index) => {
@@ -795,8 +796,8 @@ export class HomeEditorStore {
         }
         return {
             id,
-            w,
-            h,
+            w: typeof raw?.['w'] === 'number' ? raw['w'] : w,
+            h: typeof raw?.['h'] === 'number' ? raw['h'] : h,
             // Read, never cast: since D3 a surface has two shapes (doc 31
             // §2.2) and a save written by a later build — or by a build
             // whose sheet row has since been retuned — must hydrate into

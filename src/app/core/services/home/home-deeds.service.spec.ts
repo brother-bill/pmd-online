@@ -24,6 +24,13 @@ class FakeSave {
         return this.profile as never;
     }
 
+    async buyHomeDeed(tier: number, price: number) {
+        if (tier !== ((this.home['tier'] as number | undefined) ?? -1) + 1) return 'stale';
+        if (!(await this.spendBankMoney(price))) return 'short';
+        await this.updateHome({ tier });
+        return 'bought';
+    }
+
     async spendBankMoney(amount: number) {
         if (this.profile.bankMoney < amount) return false;
         this.profile.bankMoney -= amount;
