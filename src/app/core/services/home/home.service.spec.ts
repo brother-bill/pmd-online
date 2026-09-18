@@ -105,6 +105,15 @@ describe('HomeService (doc 22 §6.2)', () => {
         vi.unstubAllGlobals();
     });
 
+    it('publishes legacy growth with its furnishings and purchased extension intact', async () => {
+        save.home['tier'] = 3;
+        const snapshot = await service.buildMine();
+        expect(snapshot!.rooms.map(room => [room.id, room.w, room.h]))
+            .toEqual([['main', 12, 8], ['ext', 8, 6], ['yard', 9, 9]]);
+        expect(snapshot!.rooms[0].placed[0]).toMatchObject({ instanceId: 'chest-1', x: 4, y: 2 });
+        expect(await service.buildMine()).toEqual(snapshot);
+    });
+
     describe('the directory, offline', () => {
         it('shows the model homes and never throws', async () => {
             fetchSpy.mockImplementation(offlineFetch);

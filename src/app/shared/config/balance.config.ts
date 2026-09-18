@@ -121,6 +121,13 @@ export const BALANCE = {
         lossReturn: 0,
         target: 21,
         dealerStand: 17, // stands on soft 17 too
+        decks: 1, // fresh shuffle before every round; never reshuffle mid-hand
+        openingCards: 2,
+        maxHands: 2, // one split, no resplitting
+        doubleMultiplier: 2,
+        splitAceDraws: 1, // then automatically stand
+        dealMs: 220,
+        holeFlipMs: 300,
         ranks: 13,
         suits: 4,
         faceValue: 10,
@@ -1114,7 +1121,12 @@ export const BALANCE = {
     terrainSeedFlowerCap: 2,
     /** Residents a house holds per tier (doc 22 §7); the tent holds none. */
     homeResidentsByTier: [0, 1, 3, 6, 8],
-    /** Interior rooms per tier: [w, h] each. The tent has no interior grid. */
+    /**
+     * Purchased interior progression: cabin, larger main floor, back room.
+     * [w, h] includes the back-wall row. growHomeRooms migrates smaller saved
+     * layouts forward at purchase/load; never lower a size to rebalance it.
+     * The tent has no editable interior grid.
+     */
     homeRoomsByTier: [[], [[8, 6]], [[12, 8]], [[12, 8], [8, 6]], [[12, 8], [8, 6]]],
     // ─── Home visiting (doc 22 §6, T2c) ───
     /**

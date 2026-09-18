@@ -2,7 +2,6 @@ import type { AfterViewInit, OnDestroy } from '@angular/core';
 import { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { Subject } from 'rxjs';
-import { TranslationService } from '@singularity/ngx-utils';
 import { SceneService } from '../../../services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { CommonModule } from '@angular/common';
@@ -39,7 +38,6 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
 
     // Expose Scenes to the template
     protected readonly Scenes = Scenes;
-    protected readonly trans = inject(TranslationService);
 
     currentScene$ = inject(SceneService).getSceneChanges();
 

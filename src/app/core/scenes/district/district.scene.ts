@@ -36,7 +36,7 @@ import type {
     StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
-import { nearestWithin } from './district-map';
+import { nearestWithin, promptPosition } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
 import { releaseCollider } from './collider-swap';
 import { bindPromptUpdates } from './prompt-lifetime';
@@ -47,7 +47,7 @@ import {
     mountDistrictMap,
 } from './district-descriptor';
 import type { DistrictStationDef } from './district-stations';
-import { FORGOTTEN_LABEL_COLOR, FORGOTTEN_TINT } from './district-stations';
+import { FORGOTTEN_TINT } from './district-stations';
 import type { ChatterHost } from './district-chatter';
 import { DistrictChatter, castWithinEarshot } from './district-chatter';
 import type { BubbleLike } from '../../../shared/lib/chat/chat-bubbles';
@@ -165,6 +165,23 @@ export abstract class DistrictScene extends BaseScene {
     protected exitRects = new Map<string, MapRect>();
 
     protected interactPrompt?: Phaser.GameObjects.Text;
+    /**
+     * Where the prompt is drawn this frame: over the THING it names, or over
+     * the player when it names no thing.
+     *
+     * One walk-up label, not two. The square used to carry a name over every
+     * counter all the time AND a `[E] <name>` over the player's head once you
+     * were near one — so walking up to Persian printed "Persian Bank" twice,
+     * the two boxes overlapping, and the far-away names told you nothing you
+     * could act on. The name now belongs to the counter and appears only
+     * within `BALANCE.walkUpPromptRadiusPx`, which is the moment it becomes
+     * true: you can interact NOW.
+     *
+     * Null means the prompt names something with no place on the map — the
+     * plot's "stand up", its interior verbs, a yard stool — and those stay
+     * glued to the player, which is the thing they are about.
+     */
+    protected promptAnchor: MapPoint | null = null;
     /** The prompt target the walk-up resolved this frame, or null. */
     protected nearestTarget: string | null = null;
     protected dialogBusy = false;
@@ -178,9 +195,9 @@ export abstract class DistrictScene extends BaseScene {
     /** Prompt depth; the plot raises it above its interior overlay. */
     protected promptDepth: number = DISTRICT_DEPTHS.ghostLabel;
     /**
-     * Nudge world labels — station names and the walk-up prompt — fully
+     * Nudge world labels — the walk-up prompt and the road signposts — fully
      * inside the map. On for the square, whose dungeon gate sits at x=881 of
-     * 944 and whose label would otherwise run off the camera bounds; off for
+     * 944 and whose prompt would otherwise run off the camera bounds; off for
      * the plot and the districts, which never clamped.
      */
     protected clampLabelsToMap = false;
@@ -189,7 +206,6 @@ export abstract class DistrictScene extends BaseScene {
     protected readonly stationPoints = new Map<string, MapPoint>();
     /** Station keepers by key — cutscene reactions and chatter hang off these. */
     protected readonly stationNpcs = new Map<string, DistrictStationNpc>();
-    protected readonly stationLabels = new Map<string, Phaser.GameObjects.Text>();
 
     /** True while a scripted scene owns input (gates stations and exits). */
     protected cutsceneActive = false;
@@ -326,7 +342,6 @@ export abstract class DistrictScene extends BaseScene {
         this.chatterLayer = undefined;
         this.stationPoints.clear();
         this.stationNpcs.clear();
-        this.stationLabels.clear();
         this.resetVisitState();
 
         // Hold the scene invisible until staged (the hub's anti-pop-in).
@@ -589,29 +604,23 @@ export abstract class DistrictScene extends BaseScene {
 
     /**
      * Is this station's gate shut right now? A forgotten place states that in
-     * WORDS as well as by colour (WCAG 1.4.1) — see `stationLabel`.
+     * WORDS in its walk-up prompt or dialog as well as by colour (WCAG 1.4.1).
      */
     protected stationForgotten(_station: DistrictStationDef): boolean {
         return false;
     }
 
-    /** The words over a station. */
-    protected stationLabel(station: DistrictStationDef): string {
+    /** The station name used by the keyboard/gamepad interaction prompt. */
+    protected stationPromptLabel(station: DistrictStationDef): string {
         if (station.label !== undefined) return station.label;
         return station.labelKey ? this.storyText(station.labelKey) : '';
-    }
-
-    /** The colour of those words — gray while a gate is shut (doc 19). */
-    protected stationLabelColor(station: DistrictStationDef, forgotten: boolean): string {
-        if (forgotten) return FORGOTTEN_LABEL_COLOR;
-        return station.labelColor ?? '#ffffff';
     }
 
     /** Extra art for one station (the Play Yard's table stand-ins). */
     protected decorateStation(_station: DistrictStationDef, _point: MapPoint): void {}
 
     /**
-     * Stage the map's counters: a label, and a keeper for the ones that have
+     * Stage the map's counters: props, and a keeper for the ones that have
      * one. A station whose gate is shut renders the way it did in the square
      * — `hidden` (no keeper, the closed dojo) or `gray` (the keeper tinted
      * out, the sleeping pond), declared per row rather than branched on here.
@@ -638,28 +647,6 @@ export abstract class DistrictScene extends BaseScene {
         const forgotten = this.stationForgotten(station);
 
         this.decorateStation(station, point);
-
-        const label = this.addDistrictText(
-            point.x,
-            point.y - 30 + (station.labelOffsetY ?? 0),
-            this.stationLabel(station),
-            12,
-            { color: this.stationLabelColor(station, forgotten) },
-        )
-            .setOrigin(0.5, 1)
-            .setDepth(DISTRICT_DEPTHS.stationLabel);
-        this.keepOnMap(label);
-        this.stationLabels.set(station.key, label);
-
-        if (station.sublabelKey) {
-            this.keepOnMap(
-                this.addDistrictText(point.x, point.y - 16, this.storyText(station.sublabelKey), 8, {
-                    color: '#ffffff',
-                })
-                    .setOrigin(0.5, 1)
-                    .setDepth(DISTRICT_DEPTHS.stationLabel),
-            );
-        }
 
         if (!station.npcId) return;
         if (forgotten && (station.forgottenAs ?? 'hidden') === 'hidden') return;
@@ -691,20 +678,13 @@ export abstract class DistrictScene extends BaseScene {
     }
 
     /**
-     * Re-read every label and tint whose text states a live condition (the
+     * Re-read every keeper tint that reflects a live condition (the
      * dojo's doors, the pond's water). Called when a dialog closes: a station
      * visit can be the very thing that opens the gate next door.
      */
-    protected refreshStationLabels(): void {
+    protected refreshStationTints(): void {
         for (const station of this.districtStations()) {
             const forgotten = this.stationForgotten(station);
-            const label = this.stationLabels.get(station.key);
-            if (label) {
-                label
-                    .setText(this.stationLabel(station))
-                    .setColor(this.stationLabelColor(station, forgotten));
-                this.keepOnMap(label);
-            }
             const npc = this.stationNpcs.get(station.key);
             if (!npc) continue;
             if (forgotten) npc.sprite.setTint(FORGOTTEN_TINT).setAlpha(0.85);
@@ -765,7 +745,7 @@ export abstract class DistrictScene extends BaseScene {
 
     /** Any dialog just closed — re-read whatever it might have changed. */
     protected onUiClosed(): void {
-        this.refreshStationLabels();
+        this.refreshStationTints();
     }
 
     /**
@@ -782,9 +762,7 @@ export abstract class DistrictScene extends BaseScene {
             speakerAt: castId => {
                 const npc = this.stationNpcs.get(castId);
                 if (!npc || !npc.sprite.visible) return null;
-                // Above the NPC AND above its station sign (labels sit at
-                // y-30 with a 12px box), so a line never covers the name of
-                // the counter it is about.
+                // Keep ambient speech above the keeper and the walk-up prompt.
                 return { x: npc.sprite.x, y: npc.sprite.y - 46 };
             },
             castInEarshot: () => castWithinEarshot(this.player?.sprite, this.castSprites()),
@@ -825,7 +803,7 @@ export abstract class DistrictScene extends BaseScene {
     /** The prompt text for a target, WITHOUT the `[E]`. */
     protected promptLabel(key: string): string {
         const station = this.districtStations().find(candidate => candidate.key === key);
-        return station ? this.stationLabel(station) : '';
+        return station ? this.stationPromptLabel(station) : '';
     }
 
     protected interactionPrompt(label: string): string {
@@ -833,6 +811,7 @@ export abstract class DistrictScene extends BaseScene {
     }
 
     protected updatePrompt(): void {
+        this.promptAnchor = null;
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt) return;
         const nearest = nearestWithin(
@@ -843,6 +822,7 @@ export abstract class DistrictScene extends BaseScene {
         );
         this.nearestTarget = nearest?.key ?? null;
         if (nearest) {
+            this.promptAnchor = { x: nearest.x, y: nearest.y };
             this.interactPrompt.setText(this.interactionPrompt(this.promptLabel(nearest.key))).setVisible(true);
         } else {
             this.interactPrompt.setVisible(false);
@@ -852,7 +832,8 @@ export abstract class DistrictScene extends BaseScene {
     private followPrompt(): void {
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt?.visible) return;
-        this.interactPrompt.setPosition(sprite.x, sprite.y - 24);
+        const at = promptPosition(this.promptAnchor, sprite);
+        this.interactPrompt.setPosition(at.x, at.y);
         this.keepOnMap(this.interactPrompt);
     }
 
@@ -1286,7 +1267,6 @@ export abstract class DistrictScene extends BaseScene {
         this.chatterLayer?.destroy();
         this.chatterLayer = undefined;
         this.stationNpcs.clear();
-        this.stationLabels.clear();
         this.destroyGhosts();
         this.ghostsLoading.clear();
         this.player?.destroy();

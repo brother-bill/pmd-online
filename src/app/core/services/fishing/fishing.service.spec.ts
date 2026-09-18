@@ -169,4 +169,83 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         await seams.resolveJunk({ kind: 'junk', junk: pearl, berryItemId: null });
         expect(earnMoney).toHaveBeenCalledWith(BALANCE.fishPearlMoney);
     });
+
+    for (const phase of ['wait', 'bite', 'reel'] as const) {
+        it(`cancels during ${phase}, clears presence and never resumes or awards a catch`, async () => {
+            vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
+            const presence = vi.spyOn(TestBed.inject(PartySessionService), 'updateLocalStatus');
+            vi.spyOn(TestBed.inject(StoryStateService), 'hasBeat').mockResolvedValue(true);
+            try {
+                await service.start();
+                if (phase !== 'wait') {
+                    for (let elapsed = 0; elapsed <= BALANCE.fishWaitMaxMs && service.phase() === 'wait'; elapsed += 33) {
+                        vi.advanceTimersByTime(33);
+                    }
+                }
+                if (phase === 'reel') service.press();
+                expect(service.phase()).toBe(phase);
+                service.end();
+                service.press();
+                service.release();
+                vi.advanceTimersByTime(60_000);
+                expect(service.active()).toBe(false);
+                expect(service.phase()).toBe('idle');
+                expect(service.snapshot()).toBeNull();
+                expect(presence).toHaveBeenLastCalledWith({ fs: 0 });
+                expect(vi.getTimerCount()).toBe(0);
+                expect(addToRoster).not.toHaveBeenCalled();
+                expect(earnMoney).not.toHaveBeenCalled();
+            } finally {
+                service.end();
+                vi.useRealTimers();
+                vi.restoreAllMocks();
+            }
+        });
+    }
+
+    it('cancels a cast still loading without allowing it to lock the player later', async () => {
+        let loaded!: () => void;
+        vi.spyOn(TestBed.inject(ProgressService), 'whenLoaded').mockReturnValue(
+            new Promise<void>(resolve => { loaded = resolve; }),
+        );
+        try {
+            const start = service.start();
+            expect(service.phase()).toBe('starting');
+            service.end();
+            loaded();
+            await start;
+            expect(service.active()).toBe(false);
+            expect(service.snapshot()).toBeNull();
+        } finally {
+            vi.restoreAllMocks();
+        }
+    });
+
+    it('returns control if preparing the cast fails', async () => {
+        vi.spyOn(TestBed.inject(ProgressService), 'whenLoaded').mockRejectedValue(new Error('load failed'));
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            await service.start();
+            expect(service.active()).toBe(false);
+            expect(log).toHaveBeenCalled();
+        } finally {
+            vi.restoreAllMocks();
+        }
+    });
+
+    it('publishes the bite before a strike that arrives ahead of the delayed timer', async () => {
+        const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+        vi.spyOn(TestBed.inject(StoryStateService), 'hasBeat').mockResolvedValue(true);
+        try {
+            await service.start();
+            clock.mockReturnValue(BALANCE.fishWaitMaxMs + 1);
+            service.press();
+            expect(service.phase()).toBe('reel');
+            expect(service.messages()).toContain('story.fishing.msg.bite');
+            expect(service.messages()).toContain('story.fishing.msg.reel');
+        } finally {
+            service.end();
+            vi.restoreAllMocks();
+        }
+    });
 });
