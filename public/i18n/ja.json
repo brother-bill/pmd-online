@@ -417,7 +417,6 @@
             },
             "station": {
                 "gate": "ダンジョンの もん",
-                "gate-sub": "ぼうけんに でかけよう！",
                 "board": "けいじばん",
                 "shop": "カクレオンの みせ",
                 "tmshop": "カクレオンの わざマシン",
@@ -2464,11 +2463,9 @@
             }
         },
         "district": {
-            "interaction-hint": "ラベルがある場所で交流できます。他のポケモンは町の風景の一部です。",
             "north": {
                 "station": {
                     "guildhall": "ギルド",
-                    "guildhall-sub": "チームのきろくを よむ",
                     "megashop": "メガストーン",
                     "quiz": "せいかく しんだんの テント",
                     "dojo": "ガラガラどうじょう"

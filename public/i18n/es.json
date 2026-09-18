@@ -417,7 +417,6 @@
             },
             "station": {
                 "gate": "Puerta de la mazmorra",
-                "gate-sub": "¡Empieza tu aventura!",
                 "board": "Tablón de anuncios",
                 "shop": "Tienda de Kecleon",
                 "tmshop": "MT de Kecleon",
@@ -2464,11 +2463,9 @@
             }
         },
         "district": {
-            "interaction-hint": "Las etiquetas indican dónde interactuar. Los demás Pokémon son parte del ambiente.",
             "north": {
                 "station": {
                     "guildhall": "El Gremio",
-                    "guildhall-sub": "Lee el diario del equipo",
                     "megashop": "Megapiedras",
                     "quiz": "Carpa del test",
                     "dojo": "Dojo de Marowak"

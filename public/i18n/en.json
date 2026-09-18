@@ -1302,7 +1302,6 @@
             },
             "station": {
                 "gate": "Dungeon Gate",
-                "gate-sub": "Start your adventure!",
                 "board": "Bulletin Board",
                 "shop": "Kecleon Shop",
                 "tmshop": "Kecleon TMs",
@@ -3349,11 +3348,9 @@
             }
         },
         "district": {
-            "interaction-hint": "Labels mark interactions. Other Pokémon are scenery.",
             "north": {
                 "station": {
                     "guildhall": "The Guild",
-                    "guildhall-sub": "Read the Team Log",
                     "megashop": "Mega Stones",
                     "quiz": "Quiz Tent",
                     "dojo": "Marowak Dojo"

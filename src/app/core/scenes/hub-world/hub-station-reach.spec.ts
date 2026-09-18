@@ -179,18 +179,8 @@ describe('hub stations are reachable on foot (doc 08)', () => {
             }
         });
 
-        it('gives each brother his own label, clear of the other', () => {
+        it('names each brother distinctly in the walk-up prompt', () => {
             expect(shop.labelKey).not.toBe(tms.labelKey);
-            // Two 12px labels centred 24px apart print through each other, so
-            // exactly one of the pair is lifted, by more than a line.
-            const offsets = [shop.labelOffsetY ?? 0, tms.labelOffsetY ?? 0];
-            expect(Math.abs(offsets[0] - offsets[1]), 'label rows').toBeGreaterThanOrEqual(12);
-            // …and nothing else in the square carries one: the offsets only
-            // ever existed for keepers sharing a counter (doc 32 §1).
-            for (const station of SQUARE_STATIONS) {
-                if (BROTHERS.has(station.key)) continue;
-                expect(station, `${station.key} label offset`).not.toHaveProperty('labelOffsetY');
-            }
         });
 
         it('splits the alcove in front of the counter between them', () => {

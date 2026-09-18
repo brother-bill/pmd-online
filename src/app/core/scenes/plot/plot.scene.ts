@@ -1275,6 +1275,11 @@ export class PlotScene extends DistrictScene {
      * both the base class's.
      */
     protected override updatePrompt(): void {
+        // Two of the three extra states name no place on the map, so they
+        // keep the prompt on the player (see `promptAnchor`). Cleared here
+        // rather than in each branch: the shared pass below sets it again
+        // when an anchor IS in reach.
+        this.promptAnchor = null;
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt) return;
 
