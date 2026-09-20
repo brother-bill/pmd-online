@@ -95,6 +95,29 @@ export class TrapEffectHandler {
     /**
      * Grimy Trap: a bag item turns into Grimy Food. Only the leader carries a
      * bag, so an enemy that steps on one is simply unlucky about nothing.
+     *
+     * ## "unusable permanently" — what this model does and does not give you
+     *
+     * The SUBSTITUTION is the EoS model and it is the one we keep. What the
+     * trap takes is gone for good: nothing in the game turns Grimy Food back
+     * into the Reviver Seed it used to be — not a Cleanse Orb, not a berry,
+     * not leaving the floor. It survives a save and a sync by construction,
+     * because the result is an ordinary item id (`grimy_food`) and not a
+     * flag some schema has to learn.
+     *
+     * What it does NOT give you is the stronger reading: an item that keeps
+     * its NAME and becomes a brick ("Grimy Oran Berry, unusable"). That is a
+     * per-slot flag like `sticky`, and `sticky` is the measure of what it
+     * costs: `InventoryItem`, the bag/storage/shop lists, `splitIntoStacks`,
+     * `pmdBag`'s schema version and the run-collapse path all had to learn
+     * about it. Every one of those is the item lane's, not this file's — so
+     * if that reading is wanted, it is an item-lane ticket, not a change
+     * here. The one thing this file would owe it is a call that sets the
+     * flag instead of `convertRandomItem`.
+     *
+     * Grimy Food itself stays edible-with-a-risk (`grimyRisk`,
+     * `BALANCE.grimyStatusChance`), which is also EoS: the punishment is
+     * losing what you had, not gaining a rock.
      */
     grimy(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
         if (!entity.isPlayer) {
@@ -169,12 +192,30 @@ export class TrapEffectHandler {
         return {};
     }
 
-    /** Wonder Tile: every stat change the stepper is carrying is wiped. */
+    /**
+     * Wonder Tile: every stat change the stepper is carrying is wiped, and
+     * so is every status condition a TILE is allowed to cure (doc 07 §5).
+     *
+     * The second half landed 2026-09-20. Before it, the tile was stat-only:
+     * you could walk onto a Wonder Tile asleep, confused and badly poisoned
+     * and walk off it asleep, confused and badly poisoned, which is what
+     * "wonder tiles should reset status conditions" was reporting.
+     *
+     * What it will NOT cure is the EoS exception the owner named — poison,
+     * bad poison, burn and Leech Seed need an item, and a boon the stepper
+     * put on itself (Protect, the screens, Safeguard, Mist) is not an
+     * affliction to shake off. The rule and the reason per status live in
+     * `curableByWonderTile`, not in a switch here.
+     *
+     * It fires for whoever stands on it — the tile is scenery, not an
+     * ambush — so an enemy can walk its own paralysis off one too.
+     */
     wonderTile(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
         entity.stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
         entity.stats.travelSpeed = 1;
         context.addMessage(`${entity.speciesName} stepped on a Wonder Tile!`);
         context.addMessage(`${entity.speciesName}'s stat changes were nullified!`);
+        this.statusEngine.clearWonderTileCurable(entity, msg => context.addMessage(msg));
         return {};
     }
 
@@ -189,9 +230,24 @@ export class TrapEffectHandler {
         return this.applyTrapEffect(choice, entity, context);
     }
 
-    /** Trip Trap: an item is knocked out of the bag onto the floor. */
+    /**
+     * Trip Trap: the stepper drops something on the floor.
+     *
+     * WHOSE something is the whole rule, and it was wrong until 2026-09-20:
+     * this reached straight into `store` — the LEADER's Treasure Bag —
+     * whoever tripped. A Rattata on the far side of the room stepping on a
+     * Trip Trap emptied a slot of your bag and scattered it at the Rattata's
+     * feet ("Rattata tripped and dropped a Reviver Seed!"), because the bag
+     * is the only inventory this handler could see and nothing checked that
+     * the tripper owned it. Traps started firing for every entity on
+     * 2026-09-14; this is what that let through.
+     *
+     * EoS: only the leader carries the bag, so only the leader loses a bag
+     * item. Everything else drops what it is HOLDING, and an empty-handed
+     * mob just trips.
+     */
     trip(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
-        const droppedKey = this.store.dropRandomItem();
+        const droppedKey = entity.isPlayer ? this.store.dropRandomItem() : this.dropHeldItem(entity);
         if (droppedKey) {
             const name = ITEM_CONFIGS[droppedKey]?.name ?? droppedKey;
             context.addMessage(`${entity.speciesName} tripped and dropped a ${name}!`);
@@ -199,6 +255,14 @@ export class TrapEffectHandler {
         }
         context.addMessage(`${entity.speciesName} tripped!`);
         return {};
+    }
+
+    /** Shake an ally's or a mob's held item loose; null when it holds none. */
+    private dropHeldItem(entity: DungeonEntity): string | null {
+        const held = entity.heldItem;
+        if (!held) return null;
+        entity.heldItem = null;
+        return held;
     }
 
     /** Apply a status through the StatusEngine (immunities, messages). */

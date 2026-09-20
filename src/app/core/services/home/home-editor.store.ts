@@ -238,6 +238,13 @@ export class HomeEditorStore {
             this.refuse('story.home.editor.no-room');
             return false;
         }
+        // The storage dialog's own rebalance, run once on open: it promotes
+        // over-cap deliveries back into usable storage when the storeroom has
+        // room for them. A locked copy is one the editor cannot debit, so
+        // healing what the cap already allows before drawing the palette beats
+        // refusing at the commit. Idempotent, deterministic, and it changes
+        // only the usable/locked split — never what the player owns.
+        await this.save.normalizeStorageOverflow();
         this._open.set(true);
         this.announce('story.home.editor.opened');
         return true;
@@ -406,9 +413,23 @@ export class HomeEditorStore {
             const rooms = this._rooms().map(r => r.id === room.id
                 ? { ...r, placed: [...r.placed, candidate] } : r);
             this.announce('story.home.editor.saving');
-            if (!(await this.save.placeHomeItem(def.id, this.homePatch(rooms)))) {
-                this.refuse('story.home.editor.none-left', def.nameKey);
-                return false;
+            const patch = this.homePatch(rooms);
+            if (!(await this.save.placeHomeItem(def.id, patch))) {
+                // The debit reads usable storage and the bag. A copy parked in
+                // the locked over-cap bin is in neither, so the palette can
+                // honestly say you own one while this refuses — heal that one
+                // piece and try again rather than lying about the count.
+                const unstuck = await this.unstickLockedCopy(def.id);
+                if (unstuck === 'none') {
+                    this.refuse('story.home.editor.none-left', def.nameKey);
+                    // The count we offered was wrong; say what is really there.
+                    await this.refreshCatalogue();
+                    return false;
+                }
+                if (unstuck === 'stuck' || !(await this.save.placeHomeItem(def.id, patch))) {
+                    this.refuse('story.home.editor.stuck-in-storage', def.nameKey);
+                    return false;
+                }
             }
             // No awaits between publishing the room, inventory count and hand.
             // A redraw observes one completed transfer, never an optimistic room.
@@ -475,11 +496,23 @@ export class HomeEditorStore {
                 return false;
             }
             const def = getFurnitureDef(target.furnitureId);
+            // Inventory FIRST, room second. The other order took the piece off
+            // the floor and then found nowhere to put it — the same
+            // compensating-transfer discipline `placeHomeItem` uses, pointing
+            // the same way: an interruption can leave an extra copy, never a
+            // hole where the player's furniture was.
+            if (!(await this.returnToInventory(target.furnitureId))) {
+                this.refuse(
+                    'story.home.editor.no-storage-room',
+                    def?.nameKey,
+                    def ? undefined : { item: target.furnitureId },
+                );
+                return false;
+            }
             this.mutateRoom(room.id, r => ({
                 ...r,
                 placed: r.placed.filter(p => p.instanceId !== target.instanceId),
             }));
-            await this.returnToInventory(target.furnitureId);
             this._undo.set({ kind: 'pick-up', roomId: room.id, item: target });
             await this.persist();
             await this.refreshCatalogue();
@@ -557,11 +590,21 @@ export class HomeEditorStore {
             this._undo.set(null);
             switch (step.kind) {
                 case 'place': {
+                    // Same order, same reason, as `pickUp`: find the piece a
+                    // home before taking it out of this one. Refusing keeps
+                    // the step, so the player can make room and undo then.
+                    if (!(await this.returnToInventory(step.item.furnitureId))) {
+                        this._undo.set(step);
+                        this.refuse(
+                            'story.home.editor.no-storage-room',
+                            getFurnitureDef(step.item.furnitureId)?.nameKey,
+                        );
+                        return false;
+                    }
                     this.mutateRoom(step.roomId, r => ({
                         ...r,
                         placed: r.placed.filter(p => p.instanceId !== step.item.instanceId),
                     }));
-                    await this.returnToInventory(step.item.furnitureId);
                     break;
                 }
                 case 'pick-up': {
@@ -605,12 +648,60 @@ export class HomeEditorStore {
     }
 
     /**
-     * Give one copy back. Always to the storeroom, cap-aware: what fits goes
-     * in normally and the rest waits in the locked over-cap bin exactly as
-     * run loot does, so a picked-up piece is never destroyed by a full store.
+     * Give one copy back — into somewhere `takeFromInventory` can reach.
+     *
+     * This used to be `bankToStorage`, the LOOT path, whose over-cap surplus
+     * lands in the withdraw-only locked bin. That is right for a haul carried
+     * out of a dungeon and wrong for a round trip inside the player's own
+     * house: the debit above (and `placeHomeItem`'s, which is the same pair)
+     * reads usable storage and the bag and can reach NEITHER half of a locked
+     * row. With a full storeroom every picked-up piece therefore became a copy
+     * the palette listed and the editor refused — and `lockedQty` is saved, so
+     * a refresh reloaded the same dead end (owner report 2026-09-20).
+     *
+     * It is the identical trap `storeGranted` was written for three weeks
+     * earlier (see its doc comment in `save.service.ts`, playtest 2026-09-12):
+     * an item that can only be *withdrawn* needs the bag space that was the
+     * problem in the first place.
+     *
+     * So: usable storage under the rank cap first (furniture is bulky and the
+     * storeroom is where it belongs), the bag second. **False means there is
+     * nowhere to put it**, and every caller must then leave the piece on the
+     * floor rather than take it off. Nothing is destroyed and nothing is
+     * stranded — the piece stays where the player can still see and use it.
      */
-    private async returnToInventory(itemId: string): Promise<void> {
-        await this.save.bankToStorage(itemId, 1);
+    private async returnToInventory(itemId: string): Promise<boolean> {
+        if (await this.save.storeGranted(itemId, 1)) return true;
+        return this.save.addToBag(itemId, 1, { enforceCap: true });
+    }
+
+    /**
+     * Make an already-stuck copy placeable again — the heal for saves the bug
+     * above has already bitten (they exist: `lockedQty` persists).
+     *
+     * Deliberately narrow. It touches ONE furniture id, the one the player
+     * just asked to place, and it only ever runs after the debit has actually
+     * refused — there is no sweep over the storeroom and no rewrite of saved
+     * state. Two steps, cheapest first:
+     *
+     *  1. `normalizeStorageOverflow()` — the storage dialog's own rebalance,
+     *     which promotes locked rows into free space. If the storeroom has
+     *     made room since, that alone unsticks the piece and moves nothing.
+     *  2. otherwise route exactly one copy out through the bag, which the
+     *     debit can reach. `place` empties that bag slot again in the same
+     *     breath, so the bag is no fuller afterwards than it was before.
+     *
+     * `'stuck'` means both are full and the player has to make room; that is
+     * said out loud rather than reported as "you own none of these".
+     */
+    private async unstickLockedCopy(itemId: string): Promise<'none' | 'freed' | 'stuck'> {
+        const row = async () => (await this.save.getStorage()).find(e => e.itemId === itemId);
+        if (((await row())?.lockedQty ?? 0) <= 0) return 'none';
+        await this.save.normalizeStorageOverflow();
+        const after = await row();
+        if ((after?.qty ?? 0) > 0) return 'freed';
+        if ((after?.lockedQty ?? 0) <= 0) return 'none';
+        return (await this.save.withdrawLockedFromStorage(itemId, 1)) ? 'freed' : 'stuck';
     }
 
     private ownedCount(itemId: string): number {
@@ -621,6 +712,11 @@ export class HomeEditorStore {
         const [storage, bag] = await Promise.all([this.save.getStorage(), this.save.getBag()]);
         const counts = new Map<string, number>();
         for (const entry of storage) {
+            // Locked over-cap copies count as owned — because they ARE, and
+            // because `unstickLockedCopy` can nearly always get one out. The
+            // one case it cannot (bag and storeroom both full) is announced as
+            // `stuck-in-storage`, not hidden: a palette that quietly dropped
+            // the row would leave the player with no way to ask why.
             counts.set(entry.itemId, (counts.get(entry.itemId) ?? 0) + entry.qty + entry.lockedQty);
         }
         for (const entry of bag) {

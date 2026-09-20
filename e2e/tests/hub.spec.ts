@@ -78,13 +78,24 @@ test.describe('hub stations (doc 08)', () => {
         // Items-only since 2026-07-21 — the roster list lives in the Chansey
         // team dialog. The two item lists became TABS on 2026-09-17 (pmd-online
         // 7ed7f85), so each side of the transfer is only reachable from its own
-        // tab: the bag's Deposit buttons on "Your bag", the vault's Withdraw
-        // buttons on "In storage".
+        // tab: the bag's cells on "Your bag", the vault's on "In storage".
         const bagTab = storage.getByRole('tab', { name: 'Your bag' });
         const vaultTab = storage.getByRole('tab', { name: 'In storage' });
         await expect(bagTab).toHaveAttribute('aria-selected', 'true');
 
+        // …and each side became an ICON GRID on 2026-09-20 (doc 29 §6c), so a
+        // transfer is TWO presses rather than one: the cell opens its action
+        // menu over the grid, and the menu carries Deposit / Withdraw. The
+        // cell is named for what it holds ("Oran Berry, ×1"), which is what
+        // makes an icon addressable by role and name at all — if this locator
+        // ever has to become a CSS selector, the label regressed.
+        const cell = (name: string) =>
+            storage.getByRole('gridcell').getByRole('button', {
+                name: new RegExp(`^${name},`),
+            });
+
         // Deposit: bag → vault
+        await cell('Oran Berry').click();
         await storage.getByRole('button', { name: 'Deposit one Oran Berry' }).click();
         await expect(storage.getByText('Stored 1 Oran Berry.')).toBeVisible();
         expect(
@@ -100,6 +111,7 @@ test.describe('hub stations (doc 08)', () => {
         // Withdraw: vault → bag, from the vault's own tab
         await vaultTab.click();
         await expect(vaultTab).toHaveAttribute('aria-selected', 'true');
+        await cell('Oran Berry').click();
         await storage.getByRole('button', { name: 'Withdraw one Oran Berry' }).click();
         await expect(storage.getByText('Took back 1 Oran Berry.')).toBeVisible();
         const bag = await page.evaluate(() => (window as any).__pmdTestApi.getBag());

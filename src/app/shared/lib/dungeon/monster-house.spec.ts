@@ -17,6 +17,11 @@ import type { DungeonStateManager as DungeonState } from './dungeon-state';
 const { DungeonStateManager } = await import('./dungeon-state');
 const { TileInteractionHandler } = await import('./turn-system/tile-interaction-handler');
 const { AppEvents, EventBus } = await import('../../events');
+const { playMonsterHouseDropIn, monsterHouseDropDurationMs } = await import(
+    './monster-house-drop'
+);
+const { BALANCE } = await import('../../config/balance.config');
+import type { DropInSprite, DropInTweenConfig } from './monster-house-drop';
 import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-types';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import type { Tile } from '../dungeon-mystery';
@@ -131,5 +136,143 @@ describe('monster house — step trigger', () => {
         handler.checkTile(ally, { x: 2, y: 1 }, context);
 
         expect(state.monsterHouseArmed()).toBe(true);
+    });
+});
+
+/**
+ * The drop-in (doc 30 §1.7). `monster-house-drop.ts` is deliberately
+ * Phaser-free at the type level, so the fall is verified by recording the
+ * tweens it asks for rather than by running any — the same trick
+ * `screen-flash.spec.ts` uses on the camera.
+ */
+describe('monster house — the wave drops in', () => {
+    const TILE_X = 120;
+    const TILE_Y = 96;
+
+    function fakeSprite(): DropInSprite & {
+        alpha: number;
+        scaleX: number;
+        scaleY: number;
+    } {
+        return {
+            x: TILE_X,
+            y: TILE_Y,
+            alpha: 1,
+            scaleX: 1,
+            scaleY: 1,
+            setPosition(x: number, y: number) {
+                this.x = x;
+                this.y = y;
+            },
+            setAlpha(alpha: number) {
+                this.alpha = alpha;
+            },
+            setScale(x: number, y = x) {
+                this.scaleX = x;
+                this.scaleY = y;
+            },
+        };
+    }
+
+    function recorder() {
+        const added: DropInTweenConfig[] = [];
+        return { added, add: (config: DropInTweenConfig) => void added.push(config) };
+    }
+
+    it('starts the sprite above its tile and falls it onto the shadow', () => {
+        const sprite = fakeSprite();
+        const shadow = fakeSprite();
+        const tweens = recorder();
+
+        playMonsterHouseDropIn(tweens, sprite, shadow, { index: 0, reducedMotion: false });
+
+        // Lifted off the floor; the shadow never leaves it.
+        expect(sprite.y).toBe(TILE_Y - BALANCE.monsterHouseDrop.heightPx);
+        expect(shadow.y).toBe(TILE_Y);
+        // The shadow is what says "that sprite is in the air".
+        expect(shadow.scaleX).toBe(BALANCE.monsterHouseDrop.shadowStartScale);
+        // Nothing is drawn until its own fall starts — a queued member must
+        // not hang in the air waiting for its stagger.
+        expect(sprite.alpha).toBe(0);
+        expect(shadow.alpha).toBe(0);
+
+        const fall = tweens.added.find(c => c.targets === sprite && c.y !== undefined);
+        expect(fall?.y).toBe(TILE_Y);
+        expect(fall?.duration).toBe(BALANCE.monsterHouseDrop.fallMs);
+        // Gravity, not a glide.
+        expect(fall?.ease).toBe('Quad.easeIn');
+
+        const appear = tweens.added.find(c => c.targets === sprite && c.alpha !== undefined);
+        expect(appear?.alpha).toBe(1);
+        expect(appear?.duration).toBe(BALANCE.monsterHouseDrop.appearMs);
+
+        const grow = tweens.added.find(c => c.targets === shadow);
+        expect(grow?.scaleX).toBe(1);
+        expect(grow?.alpha).toBe(1);
+    });
+
+    it('staggers the wave by its spawn order, and nothing else', () => {
+        const stagger = BALANCE.monsterHouseDrop.staggerMs;
+        for (const index of [0, 1, 4]) {
+            const tweens = recorder();
+            const landed = playMonsterHouseDropIn(tweens, fakeSprite(), fakeSprite(), {
+                index,
+                reducedMotion: false,
+            });
+            expect(tweens.added.every(c => c.delay === index * stagger)).toBe(true);
+            expect(landed).toBe(
+                index * stagger +
+                    BALANCE.monsterHouseDrop.fallMs +
+                    BALANCE.monsterHouseDrop.squashMs,
+            );
+        }
+    });
+
+    it('the whole wave arrives well inside a second', () => {
+        // The pacing contract, held as a number rather than a comment: this
+        // is cosmetic and on no await, but a wave that took three seconds to
+        // finish landing would still read as the game having stopped. If a
+        // retune makes this go red, the retune is the thing to look at.
+        expect(monsterHouseDropDurationMs(BALANCE.monsterHouseWaveSize)).toBeLessThan(1000);
+        expect(
+            monsterHouseDropDurationMs(BALANCE.monsterHouseWaveSize, true),
+        ).toBeLessThan(1000);
+    });
+
+    it('reports the whole wave as one duration', () => {
+        expect(monsterHouseDropDurationMs(0)).toBe(0);
+        expect(monsterHouseDropDurationMs(1)).toBe(
+            BALANCE.monsterHouseDrop.fallMs + BALANCE.monsterHouseDrop.squashMs,
+        );
+        expect(monsterHouseDropDurationMs(BALANCE.monsterHouseWaveSize)).toBe(
+            (BALANCE.monsterHouseWaveSize - 1) * BALANCE.monsterHouseDrop.staggerMs +
+                BALANCE.monsterHouseDrop.fallMs +
+                BALANCE.monsterHouseDrop.squashMs,
+        );
+    });
+
+    it('under reduced motion the arrival fades instead of falling', () => {
+        const sprite = fakeSprite();
+        const shadow = fakeSprite();
+        const tweens = recorder();
+
+        const landed = playMonsterHouseDropIn(tweens, sprite, shadow, {
+            index: 2,
+            reducedMotion: true,
+        });
+
+        // Nothing is ever off its tile, and nothing is ever tweened THERE.
+        expect(sprite.y).toBe(TILE_Y);
+        expect(shadow.scaleX).toBe(1);
+        expect(tweens.added.every(c => c.y === undefined)).toBe(true);
+        expect(tweens.added.every(c => c.scaleX === undefined)).toBe(true);
+        // But the arrival is still perceivable — it is the only non-audio,
+        // non-text cue that the room just filled.
+        expect(sprite.alpha).toBe(0);
+        expect(tweens.added).toHaveLength(1);
+        expect(tweens.added[0].alpha).toBe(1);
+        expect(landed).toBe(
+            2 * BALANCE.monsterHouseDrop.staggerMs + BALANCE.monsterHouseDrop.reducedFadeMs,
+        );
     });
 });

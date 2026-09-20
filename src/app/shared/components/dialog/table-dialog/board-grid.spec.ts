@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -190,6 +192,57 @@ describe('BoardGridComponent (doc 26 §5)', () => {
         expect(cells()[0].querySelector('img')?.getAttribute('src')).toBe('koffing.png');
         // Decorative: it must not add a second announcement of the piece.
         expect(cells()[0].querySelector('img')?.getAttribute('alt')).toBe('');
+    });
+
+    describe('sizing to the space it is given', () => {
+        // jsdom has no layout engine and no container queries, so — as the
+        // frame's own style audits do — these assert the mechanism at the
+        // source plus the two custom properties the mechanism reads.
+        const source = readFileSync(
+            join(
+                (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '',
+                'src/app/shared/components/dialog/table-dialog/board-grid.component.ts',
+            ),
+            'utf8',
+        );
+
+        it('publishes BOTH board dimensions on the host, where the floor can read them', () => {
+            const { fixture } = render();
+            const host: HTMLElement = fixture.nativeElement.querySelector('app-board-grid');
+            expect(host.style.getPropertyValue('--cols')).toBe('8');
+            expect(host.style.getPropertyValue('--rows')).toBe('8');
+        });
+
+        it('derives the cell from the container, not from the content', () => {
+            // The bug this replaced: `width: max-content` over
+            // `minmax(44px, 1fr)` tracks, which can only ever resolve to
+            // the minimum, so the board was 366px in a dialog of any size.
+            expect(source).toMatch(/container-type:\s*size/);
+            expect(source).toMatch(/--cell:\s*max\(\s*var\(--cell-min\)/);
+            expect(source).toContain('100cqw');
+            expect(source).toContain('100cqh');
+            // Square cells, driven by the one computed size.
+            expect(source).toMatch(/\.cell\s*\{[^}]*width:\s*var\(--cell\);/);
+            expect(source).toMatch(/\.cell\s*\{[^}]*height:\s*var\(--cell\);/);
+        });
+
+        it('floors the cell at 44 RENDERED px — the zoom correction is the point', () => {
+            // A dialog pane is `zoom: var(--ui-magnification)`, so a plain
+            // 44px here is 44px on screen at magnification 1 and nowhere
+            // else. --ui-dialog-zoom-inv is the same correction every
+            // viewport-relative length in the frame carries; without it an
+            // 8x8 board (366 authored px) cannot fit the frame's own 92dvh
+            // cap (331 authored px at magnification 3) on any 16:9 display.
+            expect(source).toMatch(
+                /--cell-min:\s*calc\(44px\s*\*\s*var\(--ui-dialog-zoom-inv,\s*1\)\)/,
+            );
+            // Nothing may sink under it: the cell's own min-* and the
+            // host's floor are the SAME number, not a second opinion.
+            expect(source).toMatch(/min-width:\s*var\(--cell-min\)/);
+            expect(source).toMatch(/min-height:\s*var\(--cell-min\)/);
+            expect(source).toMatch(/min-width:\s*calc\(\s*var\(--cols, 8\) \* var\(--cell-min\)/);
+            expect(source).toMatch(/min-height:\s*calc\(\s*var\(--rows, 8\) \* var\(--cell-min\)/);
+        });
     });
 
     it('artKey separates the three art kinds', () => {

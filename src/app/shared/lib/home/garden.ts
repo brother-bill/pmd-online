@@ -113,6 +113,27 @@ export function initialFlowerState(
     };
 }
 
+/**
+ * A placement with its flower state stamped on, if it is a flower and has
+ * none yet — otherwise the SAME object, untouched.
+ *
+ * `asFlower` refuses a placement whose `state` does not sanitize, so a bed
+ * minted without one is not a flower at all: it never grows, never breeds,
+ * never glints, and the water verb answers "there is nothing to water here".
+ * `HomeEditorStore.candidate` stamps a bought bed at the moment it is
+ * placed; the camp-seeded beds (`seedYardPlacements`, doc 33 §2) skip the
+ * editor entirely and went unstamped until 2026-09-20 — which on a fresh
+ * save is every flower the player owns.
+ *
+ * Idempotent on purpose: seeding is stamped per terrain, but a caller that
+ * runs twice must not reset a bed the owner has been watering for a week.
+ */
+export function plantedFlower(item: PlacedItem, dayKey: string): PlacedItem {
+    if (item.state) return item;
+    const state = initialFlowerState(item.furnitureId, dayKey);
+    return state ? { ...item, state } : item;
+}
+
 /** The flower a placement is, or undefined. Unknown rows are not flowers. */
 export function asFlower(item: PlacedItem): Flower | undefined {
     const species = flowerSpeciesOf(item.furnitureId);
@@ -210,8 +231,26 @@ export interface FlowerLook {
      * until the day rolls". Only on a BLOOM: the point of the glint is to say
      * "this one is done and drinking", and a watered seed says it by growing
      * tomorrow.
+     *
+     * A bloom that glints is also, by the rules in `rollGarden`, a bloom that
+     * BREEDS tonight — the glint and "eligible to pollinate" are the same
+     * fact, which is why the cue is worth loading.
      */
     glint: boolean;
+    /**
+     * This plant drank today, at ANY stage — the glint's wider sibling.
+     *
+     * The glint answers "will this one breed tonight"; `damp` answers "have I
+     * already watered this one", which is the question a player standing over
+     * twelve beds with a can actually has. A watered seed, sprout or bud gets
+     * no glint by design, so before 2026-09-20 two thirds of a growing garden
+     * gave no sign at all that the can had been there — and the only other
+     * feedback watering has is a particle sequence that lasts half a second.
+     *
+     * True on a WILTED flower too: watering one is what brings it back, so
+     * "this one has been saved" is the most load-bearing damp mark there is.
+     */
+    damp: boolean;
 }
 
 /** Mix a colour toward grey — what "desaturated tint" means in one number. */
@@ -247,6 +286,7 @@ export function flowerLook(item: PlacedItem, gardenDay?: string): FlowerLook | n
             flower.state.stage === 'bloom' &&
             !!gardenDay &&
             flower.state.wateredDay === gardenDay,
+        damp: !!gardenDay && flower.state.wateredDay === gardenDay,
     };
 }
 

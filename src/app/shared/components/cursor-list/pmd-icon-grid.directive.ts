@@ -1,0 +1,516 @@
+import {
+    DestroyRef,
+    Directive,
+    ElementRef,
+    afterRenderEffect,
+    computed,
+    inject,
+    input,
+    signal,
+    untracked,
+} from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { BALANCE } from '../../config/balance.config';
+import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
+import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
+import { measureRowFit } from './row-fit';
+import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
+
+/** One rendered cell: the item, where it sits, and whether it is the cursor. */
+export interface PmdIconSlot<T> {
+    item: T;
+    /**
+     * Position in the WHOLE list, not in the rendered page — the same rule
+     * `PmdCursorSlot.index` states. Everything a consumer hands back
+     * (`pointTo`, `moveTo`) speaks in absolute indices.
+     */
+    index: number;
+    /** 1-based column, so a consumer can state `[colIndex]` on the cell. */
+    column: number;
+    active: boolean;
+}
+
+/** One rendered row of cells, carrying its ABSOLUTE row number. */
+export interface PmdIconRow<T> {
+    /** 1-based row index across the whole list, for `[rowIndex]`. */
+    index: number;
+    cells: readonly PmdIconSlot<T>[];
+}
+
+/**
+ * Page turning from a controller. Its own action names, deliberately NOT
+ * the cursor list's: `LibGamepadService.registerAction` is keyed by name on
+ * a root singleton and fires every action whose mapping holds the button,
+ * so two names on L1/R1 coexist while ONE name shared between two owners
+ * would let the first teardown unregister the survivor's binding.
+ */
+const PAD = {
+    PAGE_PREV: 'pmdIconGridPagePrev',
+    PAGE_NEXT: 'pmdIconGridPageNext',
+} as const;
+
+/** Live icon grids per gamepad service — see `padHolders` in the cursor list. */
+const padHolders = new WeakMap<LibGamepadService, number>();
+
+const ROW = '[role="row"]';
+const CELL = '[role="gridcell"]';
+
+/**
+ * A measured, paged grid of ICONS — the third surface shape doc 29 covers,
+ * and deliberately the SECOND roving model rather than a third one
+ * (docs/design/29-retro-lists.md §6c).
+ *
+ * The owner's complaint that produced it (2026-09-20): a one-control row is
+ * a whole line of dialog for one Pokémon, so "could move in" showed one or
+ * two entries and storage showed six. An icon is ~48px square, so the same
+ * box holds four to seven of them a row and three to five rows — an order
+ * of magnitude more of the list on screen, which is what the GBA menus this
+ * imitates actually did.
+ *
+ * ## Why it is not a third roving model
+ *
+ * §7a's rule is about the ROW: one control means `appPmdCursorList`, two or
+ * more mean an `@angular/aria` grid. A row of icons is N controls, so this
+ * IS the grid case — the arrows, the roving tabindex and the one tab stop
+ * are `ngGrid`'s, exactly as in the register. What this directive adds is
+ * the half `ngGrid` has no opinion about: how many cells fit, which page of
+ * the list they are, and what to do with an arrow the grid clamped.
+ * `PmdGridWindowDirective` answers the same three questions for a list
+ * whose DATA is paged elsewhere (the register's `RosterQueryStore`); this
+ * one answers them for a list already in hand, which is why it owns the
+ * cursor and the window the way `PmdCursorListDirective` does.
+ *
+ * A directive rather than a component, for the reason the cursor list gives:
+ * a component that PROJECTED cells could not render a slice at all, since
+ * the consumer's `@for` is what produces the nodes.
+ *
+ * ## The markup contract
+ *
+ * ```html
+ * <ul class="grid" ngGrid focusMode="roving" rowWrap="nowrap" colWrap="continuous"
+ *     [appPmdIconGrid]="items()" #grid="appPmdIconGrid" [ariaLabel]="…">
+ *   @for (row of grid.rows(); track row.index) {
+ *     <li ngGridRow [rowIndex]="row.index">
+ *       @for (slot of row.cells; track …) {
+ *         <span class="cell" ngGridCell [colIndex]="slot.column">
+ *           <button ngGridCellWidget (focus)="grid.pointTo(slot.index)" …>…</button>
+ *         </span>
+ *       }
+ *     </li>
+ *   } @empty { <li ngGridRow><span ngGridCell>…</span></li> }
+ * </ul>
+ * <app-pmd-cursor-rail [list]="grid" />
+ * ```
+ *
+ * `rowWrap="nowrap"` is load-bearing: it makes Up on the first row and Down
+ * on the last CLAMP, which is the clamp this directive turns into a page
+ * turn (doc 29 §3.2 — a wrap would make "▲ is hidden" and "Up goes to the
+ * bottom" true at once). `colWrap="continuous"` is the other half: Right at
+ * the end of a row lands on the NEXT row's first cell, so the grid reads in
+ * text order and a player sweeping Right walks the whole page.
+ *
+ * Two things the consumer owes the measurement:
+ *
+ * - **Cells of a FIXED size**, laid out in a row that does not wrap (a flex
+ *   row of `flex: 0 0 auto` cells is the shape all three adopters use). The
+ *   column count is `floor(box / cell stride)`, so a cell whose width
+ *   depends on how many cells are in the row makes that circular — and a
+ *   row that WRAPS is a row of non-uniform height, which desynchronises the
+ *   measured window from what it measured.
+ * - **A container bounded by something other than this grid** — a frame
+ *   with a definite height, not a content-sized one. `measureRowFit`
+ *   documents why and fails safe; an unbounded box measures nothing and the
+ *   `BALANCE.iconGrid*` fallbacks stand.
+ */
+@Directive({
+    selector: '[appPmdIconGrid]',
+    standalone: true,
+    exportAs: 'appPmdIconGrid',
+    host: {
+        // `role="grid"` comes from `ngGrid` itself — which is also what makes
+        // DialogService stop consuming the arrows (its ARROW_OWNER_SELECTOR
+        // already matches `[role="grid"]`, so this needs no second selector).
+        '[attr.aria-label]': 'ariaLabel() || null',
+        '[attr.aria-describedby]': 'describedBy() || null',
+        // The WHOLE list, not the page: a screen reader should say "row 9 of
+        // 26", not "row 1 of 3" (the register's reasoning for aria-rowcount).
+        '[attr.aria-rowcount]': 'rowCount()',
+        '[attr.aria-colcount]': 'columns()',
+        // What the window measured, for a layout probe: jsdom cannot measure
+        // a window and a screenshot cannot count one that is partly off-box.
+        '[attr.data-pmd-icon-window]': 'columns() + "x" + rowsPerPage()',
+        // Host bindings, not stylesheet rules, for the reason the cursor list
+        // gives: the literal "overflow-y: auto" never appears in a consumer's
+        // source, so dialog-scroll-ownership.spec.ts's regex audit stays
+        // honest. `flex: 1 1 0` makes the measured box "what the container
+        // had left" rather than "what the cells add up to".
+        '[style.overflow]': '"hidden"',
+        '[style.flex]': '"1 1 0"',
+        '[style.min-height]': '"0"',
+        '(keydown)': 'onKeydown($event)',
+    },
+})
+export class PmdIconGridDirective<T> implements PmdCursorRailHost {
+    readonly items = input.required<readonly T[]>({ alias: 'appPmdIconGrid' });
+    readonly ariaLabel = input('');
+
+    private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly documentRef = inject(DOCUMENT);
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly soundFx = inject(LibSoundFxService);
+    private readonly dialog = inject(DialogService);
+    private readonly destroyRef = inject(DestroyRef);
+
+    /** The grid element — a consumer asks it "is focus still inside me?". */
+    readonly element = this.hostRef.nativeElement;
+
+    /** Set by the rail, which renders the description it points at. */
+    readonly describedBy = signal('');
+
+    private readonly rawCursor = signal(0);
+    /** Null until measured, and forever in jsdom (no layout to measure). */
+    private readonly measuredCols = signal<number | null>(null);
+    private readonly measuredRows = signal<number | null>(null);
+    /** Bumped by key/pad moves only, so first paint never steals focus. */
+    private readonly focusRequest = signal(0);
+    /**
+     * Where the next focus request lands. A page turn lands on an EDGE row
+     * in the column the cursor was travelling in; everything else lands on
+     * the cursor's own cell, which is `0` — and which cannot be expressed as
+     * an edge, because after a resize or a restore the cursor is somewhere
+     * in the middle of the page.
+     */
+    private landingColumn = 0;
+    private landingEdge: 1 | -1 | 0 = 0;
+
+    readonly total = computed(() => this.items().length);
+    readonly columns = computed(() => this.measuredCols() ?? BALANCE.iconGridColumns);
+    readonly rowsPerPage = computed(() => this.measuredRows() ?? BALANCE.iconGridRows);
+    /** Cells per page. Never 0 — a zero window would divide by it below. */
+    readonly windowSize = computed(() => Math.max(1, this.columns() * this.rowsPerPage()));
+    /** Rows the WHOLE list occupies, for `aria-rowcount`. */
+    readonly rowCount = computed(() => Math.ceil(this.total() / this.columns()));
+
+    /**
+     * Clamped, so a list that SHRANK under the cursor (an item deposited, a
+     * resident moved out) cannot leave it pointing past the end.
+     */
+    readonly cursor = computed(() =>
+        Math.min(Math.max(0, this.rawCursor()), Math.max(0, this.total() - 1)),
+    );
+
+    /**
+     * Page-ALIGNED, unlike the cursor list's edge-triggered window. A
+     * one-dimensional list can slide its window by a row and still be
+     * describable ("rows 2–9 of 104"); a grid cannot — a window starting
+     * mid-row would put the same row number on two screen rows and make
+     * `aria-rowindex` a lie. So the page is derived from the cursor and the
+     * offset is always a multiple of the window, which is also what lets the
+     * counter and the rendered rows agree by construction (doc 29 §3.1).
+     */
+    readonly pageIndex = computed(() => Math.floor(this.cursor() / this.windowSize()));
+    readonly pageCount = computed(() => pageCountFor(this.total(), this.windowSize()));
+    readonly atStart = computed(() => this.pageIndex() === 0);
+    readonly atEnd = computed(() => this.pageIndex() >= this.pageCount() - 1);
+
+    /** The page, chunked into rows of `columns()`. */
+    readonly rows = computed<readonly PmdIconRow<T>[]>(() => {
+        const cols = this.columns();
+        const size = this.windowSize();
+        const offset = this.pageIndex() * size;
+        const cursor = this.cursor();
+        const slice = this.items().slice(offset, offset + size);
+        const out: PmdIconRow<T>[] = [];
+        for (let first = 0; first < slice.length; first += cols) {
+            out.push({
+                // offset is a whole number of rows (page-aligned), so this is
+                // the true row number rather than an approximation.
+                index: (offset + first) / cols + 1,
+                cells: slice.slice(first, first + cols).map((item, column) => ({
+                    item,
+                    index: offset + first + column,
+                    column: column + 1,
+                    active: offset + first + column === cursor,
+                })),
+            });
+        }
+        return out;
+    });
+
+    /** The cursor's item, for a details pane that follows focus. */
+    readonly activeItem = computed<T | null>(() => this.items()[this.cursor()] ?? null);
+
+    constructor() {
+        afterRenderEffect(() => {
+            if (this.focusRequest() === 0) return;
+            untracked(() => this.focusLanding());
+        });
+
+        const holders = padHolders.get(this.gamepad) ?? 0;
+        if (holders === 0) {
+            this.gamepad.registerAction(PAD.PAGE_PREV, {
+                gamepad: { buttons: [LibGamepadButton.LB] },
+            });
+            this.gamepad.registerAction(PAD.PAGE_NEXT, {
+                gamepad: { buttons: [LibGamepadButton.RB] },
+            });
+        }
+        padHolders.set(this.gamepad, holders + 1);
+
+        const pad = this.gamepad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down') return;
+            // Pad actions are global: without this every grid in the app
+            // would turn its page on one press of L1.
+            if (!this.element.contains(this.documentRef.activeElement)) return;
+            if (event.action === PAD.PAGE_PREV) this.pageBy(-1);
+            else if (event.action === PAD.PAGE_NEXT) this.pageBy(1);
+        });
+
+        const observer =
+            typeof ResizeObserver === 'undefined'
+                ? null
+                : new ResizeObserver(() => this.remeasure());
+        afterRenderEffect(() => {
+            // Read the rendered rows so every render checks the measurement
+            // again — the first paint is usually the `@empty` placeholder (a
+            // dialog's data arrives from RxDB a beat later) and a window
+            // sized off a row that is not a row is worse than no measurement.
+            const rendered = this.rows().length;
+            observer?.disconnect();
+            observer?.observe(this.element);
+            // A loaded font, or an icon that arrived and changed a cell's
+            // box, moves the fit without resizing the bounded grid itself.
+            const first = this.element.querySelector<HTMLElement>(ROW);
+            if (first) observer?.observe(first);
+            untracked(() => {
+                if (rendered > 0) this.remeasure();
+            });
+        });
+
+        this.destroyRef.onDestroy(() => {
+            observer?.disconnect();
+            pad.unsubscribe();
+            const left = (padHolders.get(this.gamepad) ?? 1) - 1;
+            padHolders.set(this.gamepad, left);
+            if (left === 0) {
+                this.gamepad.unregisterAction(PAD.PAGE_PREV);
+                this.gamepad.unregisterAction(PAD.PAGE_NEXT);
+            }
+        });
+    }
+
+    // ─── Measurement ───
+
+    /**
+     * Two numbers, one fixed point. Rows come from `measureRowFit` — the
+     * shared pixel traps (stride not height, offset* not rects under the
+     * pane zoom, one pixel in reserve) are all documented there. Columns are
+     * the same arithmetic sideways, and they can only be honest because the
+     * consumer's cells are a fixed size: `cellWidth` does not depend on how
+     * many cells this directive decided to render, so rendering fewer does
+     * not shrink the thing that produced the number.
+     */
+    private remeasure(): void {
+        if (this.rows().length === 0) return;
+        const host = this.element;
+        const row = host.querySelector<HTMLElement>(ROW);
+        const cell = row?.querySelector<HTMLElement>(CELL);
+        const view = host.ownerDocument?.defaultView;
+        let moved = false;
+
+        const avail = host.clientWidth;
+        const cellWidth = cell?.offsetWidth ?? 0;
+        if (row && avail > 0 && cellWidth > 0) {
+            const gap = Number.parseFloat(view?.getComputedStyle(row).columnGap ?? '') || 0;
+            const cols = Math.max(1, Math.floor((avail + gap) / (cellWidth + gap)));
+            if (cols !== this.measuredCols()) {
+                this.measuredCols.set(cols);
+                moved = true;
+            }
+        }
+
+        const fits = measureRowFit(host);
+        if (fits !== null && fits !== this.measuredRows()) {
+            this.measuredRows.set(fits);
+            moved = true;
+        }
+
+        // A resize must keep the cursor on screen. It always is — the page is
+        // derived from the cursor — but the FOCUSED cell moved, so the
+        // roving tabindex has to follow it.
+        if (moved && this.holdsFocus()) this.focusCursor();
+    }
+
+    // ─── Commands ───
+
+    /** One page, landing on the same column of the new page's edge row. */
+    pageBy(delta: 1 | -1): void {
+        const size = this.windowSize();
+        const page = clampPage(this.pageIndex() + delta, this.total(), size);
+        if (page === this.pageIndex()) return;
+        const column = this.cursorColumn();
+        // Down enters the next page at its FIRST row and Up backs into the
+        // previous page at its LAST, so the cursor keeps travelling the way
+        // the player pushed it — the one thing a page turn must not lose.
+        const edge: 1 | -1 = delta === 1 ? -1 : 1;
+        this.rawCursor.set(this.edgeIndex(page, edge, column));
+        this.requestFocus(column, edge);
+        this.blip();
+    }
+
+    /**
+     * Put the cursor back on an absolute index and take focus with it —
+     * what a dialog calls when it returns from a sub-panel. Silent, and
+     * NOT gated on holding focus: this is the one move that starts from
+     * outside the grid, because the panel it is returning from is what had
+     * focus a moment ago. Returning a player to cell 1 of page 1 is the
+     * same defect as a page turn that drops focus (doc 29 §6b).
+     */
+    restoreCursor(index: number): void {
+        this.rawCursor.set(Math.min(Math.max(0, index), Math.max(0, this.total() - 1)));
+        this.focusCursor();
+    }
+
+    /**
+     * Move the cursor WITHOUT taking focus — for `(focus)` on a cell, where
+     * focus is already where it belongs. This is what keeps the cursor, the
+     * details pane and DOM focus one thing rather than three: every way of
+     * reaching a cell (arrows, Tab, a click, a mouse hover) ends here.
+     */
+    pointTo(index: number): void {
+        if (index === this.cursor()) return;
+        this.rawCursor.set(index);
+    }
+
+    /**
+     * Mouse hover points the cursor; a TAP does not (doc 29 §3.4).
+     * `pointerenter` fires for touch too, and a phantom cursor move before
+     * the tap's own activation is the double-fire that gate exists to stop.
+     */
+    hover(event: PointerEvent, index: number): void {
+        if (event.pointerType !== 'mouse') return;
+        this.pointTo(index);
+    }
+
+    /** True while DOM focus is on one of this grid's cells. */
+    holdsFocus(): boolean {
+        return this.element.contains(this.documentRef.activeElement);
+    }
+
+    /**
+     * Put DOM focus on the cursor cell — after the next render, never now:
+     * the cell to focus may be on a page that has not been rendered yet
+     * (a restore that moved the cursor, a resize that re-chunked the rows).
+     */
+    focusCursor(): void {
+        this.landingEdge = 0;
+        this.focusRequest.update(n => n + 1);
+    }
+
+    // ─── Internals ───
+
+    /** Zero-based column the cursor sits in. */
+    private cursorColumn(): number {
+        return this.cursor() % this.columns();
+    }
+
+    /** First/last row of `page`, in `column`, clamped to what exists. */
+    private edgeIndex(page: number, edge: 1 | -1, column: number): number {
+        const size = this.windowSize();
+        const cols = this.columns();
+        const start = page * size;
+        const last = Math.min(start + size, this.total()) - 1;
+        const rowStart = edge === -1 ? start : last - ((last - start) % cols);
+        return Math.min(rowStart + column, last);
+    }
+
+    protected onKeydown(event: KeyboardEvent): void {
+        if (event.key === 'PageUp' || event.key === 'PageDown') {
+            this.pageBy(event.key === 'PageDown' ? 1 : -1);
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
+        const direction = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+        if (direction === 0) return;
+        if (!this.clamped(event.target as HTMLElement | null, direction)) return;
+        // The grid clamped and still consumed the key, so nobody downstream
+        // can tell. Turn the page if there is one; otherwise hand the
+        // direction to the dialog's walk, which is a pad's only way out of a
+        // grid (it has no Tab). A widget that clamps AND eats all four
+        // arrows is a 2.1.1 keyboard trap.
+        if (direction === 1 ? !this.atEnd() : !this.atStart()) {
+            this.pageBy(direction);
+        } else {
+            this.dialog.walkFocus(direction);
+        }
+        event.preventDefault();
+        event.stopPropagation();
+    }
+
+    /**
+     * Did that arrow have nowhere to go? Decided POSITIONALLY and
+     * synchronously, for the reason `PmdGridWindowDirective` spells out: the
+     * Aria grid moves DOM focus in an `afterRenderEffect`, so a before/after
+     * comparison of `document.activeElement` reports "declined" on every
+     * press.
+     *
+     * Read off the rendered cells rather than off `cursor()`, because the
+     * two can differ for one frame after a click — and because a partial
+     * last row makes "is there a cell below me" a question about the DOM
+     * rather than about arithmetic: Down from the second-to-last row into a
+     * gap has nowhere to go either, and the grid clamps there too.
+     */
+    private clamped(target: HTMLElement | null, direction: 1 | -1): boolean {
+        const cell = target?.closest<HTMLElement>(CELL);
+        if (!cell || !this.element.contains(cell)) return false;
+        const cells = [...this.element.querySelectorAll<HTMLElement>(CELL)];
+        const at = cells.indexOf(cell);
+        if (at < 0) return false;
+        const cols = this.columns();
+        return direction === -1 ? at < cols : at + cols >= cells.length;
+    }
+
+    /**
+     * Pull DOM focus to the landing cell — but only if focus was already
+     * INSIDE the grid. A rail chevron TAP does not satisfy that, and must
+     * not: yanking focus off the ▼ the player just pressed means they
+     * cannot press it twice (doc 29 §3.2).
+     */
+    private requestFocus(column: number, edge: 1 | -1): void {
+        if (!this.holdsFocus()) return;
+        this.landingColumn = column;
+        this.landingEdge = edge;
+        this.focusRequest.update(n => n + 1);
+    }
+
+    private focusLanding(): void {
+        if (this.landingEdge === 0) {
+            const cells = this.element.querySelectorAll<HTMLElement>(CELL);
+            const cell = cells[this.cursor() - this.pageIndex() * this.windowSize()] ?? cells[0];
+            if (cell) this.focusNode(cell);
+            return;
+        }
+        const rows = this.element.querySelectorAll<HTMLElement>(ROW);
+        const row = this.landingEdge === -1 ? rows[0] : rows[rows.length - 1];
+        const cells = row?.querySelectorAll<HTMLElement>(CELL);
+        if (!cells?.length) return;
+        this.focusNode(cells[Math.min(Math.max(0, this.landingColumn), cells.length - 1)]);
+    }
+
+    /**
+     * A cell holding a single `ngGridCellWidget` delegates its tab stop to
+     * that control and carries `tabindex="-1"` itself, so focusing the cell
+     * would land the ring on an inert wrapper.
+     */
+    private focusNode(cell: HTMLElement): void {
+        (cell.querySelector<HTMLElement>('[ngGridCellWidget]') ?? cell).focus();
+    }
+
+    /** The same navigate blip the dialog walk and the game menus play. */
+    private blip(): void {
+        this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+    }
+}

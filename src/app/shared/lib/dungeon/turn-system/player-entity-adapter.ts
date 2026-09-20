@@ -75,6 +75,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return this.player.isRunHeld;
     }
 
+    /** Wall-clock left in the leader's step — the party walks to this. */
+    remainingStepDurationMs(): number {
+        return this.player.remainingStepDurationMs();
+    }
+
     /** Warp: grid + sprite + camera together (see DungeonPlayer.warpTo). */
     warpTo(pos: GridPosition): void {
         this.player.warpTo(pos.x, pos.y);

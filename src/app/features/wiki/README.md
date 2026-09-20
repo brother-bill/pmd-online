@@ -5,23 +5,75 @@ from `wiki.content.ts`, with no Markdown parser or trusted HTML. Add a
 `WikiSection` to that array to get a section and table-of-contents link.
 Use stable kebab-case IDs so shared `/wiki#section` links keep working.
 
-Each section cites repository-relative implementation paths. Read the runtime
-call sites, not only comments or design proposals, when changing the prose.
-Keep uncertainty visible in a topic's `note`. Upstream links belong beside the
-relevant credits. Never treat an upstream repository's code license as blanket
-permission for its art.
+## The three states, and why they are separate fields
 
-The type chart, accuracy stages, recovery item amounts and flower collections
-read the game data directly. The remaining prose is a reviewed snapshot: when
-changing mechanics, update the relevant section and the review date in the
-page header. The immunity test deliberately detects when the documented
-minimum-damage caveat stops matching combat.
+`WikiTopic` distinguishes what a sentence can mean, because a player who
+cannot tell a gap from a bug has no way to act on either:
+
+- plain `paragraphs` / `bullets` — it works today;
+- `difference` — it works, and deliberately not the way the main series
+  taught you (PMD type factors, 0–20 stat stages, grid ranges, held-stone
+  Mega Evolution). Rendered as "Different from the main Pokémon games";
+- `note` — missing, partial, or unwired. Rendered as "Current limitation".
+
+A gap documented as a gap is worth more than a gap left out. The `gaps`
+section collects them in one place and the page header explains the three
+states before the table of contents.
+
+## Derived tables, and the two things that keep them honest
+
+Most reference tables are **generated from the registry the game runs on**,
+not written here: the type chart, accuracy stages, statuses (`STATUS_META`),
+the Wonder Tile cure rule (`wonderTileCureLists`), traps (`TRAP_TABLE`),
+abilities (`PMD_ABILITY_EFFECTS`), IQ skills (`IQ_SKILLS`), items
+(`ITEM_REGISTRY` + `describeItem`), the rank ladder (`RANK_TIERS`), town
+features (`TOWN_FEATURES`), dungeon scale (`dungeon-registry`) and the
+implemented/blocked move split (`isMoveImplemented` over the gen-9 dex).
+A hand-kept list of 900 moves is wrong within a week and nothing tells you;
+a derived one cannot be.
+
+Four things a registry genuinely cannot state are curated here and **fenced
+by `wiki.content.spec.ts`**, which fails the moment the registry moves:
+
+| Constant | Fence |
+|---|---|
+| `TRAP_EFFECTS` | keys must equal `TRAP_DEFS` exactly |
+| `ABILITY_HANDLED_ELSEWHERE` | each name must still have `mechanic.kind === 'none'` |
+| `IQ_SKILLS_INERT` | each name must be a real `IQ_SKILLS` entry |
+| `UNMODELLED_STATUSES` | no name may appear as a `STATUS_META` label |
+
+So a mechanic that ships turns a test red rather than leaving the page
+quietly lying. When that happens, move the row out — do not loosen the test.
+
+## Sources and accuracy
+
+Each section cites repository-relative implementation paths, checked on disk
+by the spec. Read the runtime call sites, not only comments or design
+proposals, when changing the prose: several `docs/design/` documents are
+stale about their own subject, and the code wins. Keep uncertainty visible
+in a topic's `note`. Upstream links belong beside the relevant credits.
+Never treat an upstream repository's code license as blanket permission for
+its art.
+
+The remaining prose is a reviewed snapshot: when changing mechanics, update
+the relevant section and the review date in the page header. The immunity
+test deliberately detects when the documented minimum-damage caveat stops
+matching combat.
+
+## Rendering and accessibility
 
 The wiki is outside the game's transformed overlay. Its own scrolling host
 restores text selection and native touch gestures without changing the game
-viewport. Semantic links, headings, native details and tables provide browser
-keyboard and assistive-technology navigation. Wide tables have named,
-keyboard-focusable scroll regions. No custom widget needs an ARIA imitation.
+viewport. Semantic links, headings (h1 → section h2 → topic h3), native
+details and tables provide browser keyboard and assistive-technology
+navigation. Wide tables have named, keyboard-focusable scroll regions and
+render through one `ng-template`, so a topic's second table cannot drift
+from its first. No custom widget needs an ARIA imitation, and no roving
+model is introduced — `docs/design/29-retro-lists.md` §7a allows exactly two
+and this page needs neither.
+
+The route is lazy, so the content weight lands in its own chunk and never in
+the initial bundle.
 
 Checks: app lint, all app/editor/spec typechecks, the full unit suite, and an
 Angular build (template compilation). Fleet runs leave browser/e2e and manual

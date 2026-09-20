@@ -1,4 +1,12 @@
-import { FLOOR_LOOT_POOL, ITEM_REGISTRY, getItemDef } from './item-registry';
+import {
+    FLOOR_LOOT_POOL,
+    ITEM_REGISTRY,
+    canZoomDungeon,
+    describeItem,
+    getItemDef,
+    minimapRevealsFor,
+} from './item-registry';
+import { BALANCE } from './balance.config';
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
 import { SHOP_PRICING, dailyShopStock } from './shop.config';
 
@@ -47,6 +55,19 @@ describe('item registry (doc 06)', () => {
         expect(ITEM_REGISTRY['power_band'].held?.atk).toBeGreaterThan(0);
     });
 
+    it('the Specs are on the shelf and OFF the floor-loot pool', () => {
+        for (const id of ['xray_specs', 'farsight_specs']) {
+            const def = getItemDef(id);
+            expect(def, id).toBeDefined();
+            expect(def!.category).toBe('held');
+            // Shop-only: FLOOR_LOOT_POOL is indexed by a seeded draw, so a
+            // new row in it silently re-rolls every existing floor seed.
+            expect(def!.shopWeight).toBeGreaterThan(0);
+            expect(def!.floorLoot).toBeUndefined();
+            expect(FLOOR_LOOT_POOL).not.toContain(id);
+        }
+    });
+
     it('the shop still rotates 6–10 items from the bigger registry', () => {
         const stock = dailyShopStock('2026-07-04');
         expect(stock.length).toBeGreaterThanOrEqual(6);
@@ -54,5 +75,114 @@ describe('item registry (doc 06)', () => {
         for (const entry of stock) {
             expect(ITEM_REGISTRY[entry.itemKey].shopWeight).toBeGreaterThan(0);
         }
+    });
+});
+
+/**
+ * The two Specs rules (doc 06 §3.7–§3.8), asserted at the predicates rather
+ * than at their call sites — which is the point of there being predicates.
+ * The minimap and the dungeon camera both hold exactly one reference each.
+ */
+describe('the Specs (doc 06 §3.7–§3.8)', () => {
+    /**
+     * `as const` is a compile-time assertion, not `Object.freeze`, so the
+     * switch really is writable here. Restored in a `finally` in every test
+     * that touches it: `isolate: false` means this module object is SHARED
+     * with every other spec in the same worker, and a leaked `false` would
+     * turn the gate off for whichever file ran next.
+     */
+    const switchable = BALANCE as unknown as { dungeonZoomRequiresSpecs: boolean };
+    const withSwitch = (value: boolean, body: () => void) => {
+        const original = switchable.dungeonZoomRequiresSpecs;
+        switchable.dungeonZoomRequiresSpecs = value;
+        try {
+            body();
+        } finally {
+            switchable.dungeonZoomRequiresSpecs = original;
+        }
+    };
+
+    it('ships with the gate ON', () => {
+        expect(BALANCE.dungeonZoomRequiresSpecs).toBe(true);
+    });
+
+    describe('canZoomDungeon — the one predicate every zoom route asks', () => {
+        it('gate ON: only Farsight Specs unlock it', () => {
+            withSwitch(true, () => {
+                expect(canZoomDungeon('farsight_specs')).toBe(true);
+                // Everything else a leader could be holding, including the
+                // OTHER pair of Specs, is refused.
+                expect(canZoomDungeon('xray_specs')).toBe(false);
+                expect(canZoomDungeon('power_band')).toBe(false);
+                expect(canZoomDungeon('oran_berry')).toBe(false);
+                expect(canZoomDungeon(null)).toBe(false);
+                expect(canZoomDungeon(undefined)).toBe(false);
+                expect(canZoomDungeon('')).toBe(false);
+                // An id that is not in the registry at all (a stale save)
+                // must refuse rather than throw or pass.
+                expect(canZoomDungeon('no_such_item')).toBe(false);
+            });
+        });
+
+        it('gate OFF: the pre-2026-09-20 behaviour, for everyone', () => {
+            withSwitch(false, () => {
+                expect(canZoomDungeon(null)).toBe(true);
+                expect(canZoomDungeon(undefined)).toBe(true);
+                expect(canZoomDungeon('oran_berry')).toBe(true);
+                // The item is redundant, not broken.
+                expect(canZoomDungeon('farsight_specs')).toBe(true);
+            });
+        });
+    });
+
+    describe('minimapRevealsFor — what X-Ray Specs show', () => {
+        it('items and foes, and nothing else', () => {
+            expect([...minimapRevealsFor('xray_specs')].sort()).toEqual(['foes', 'items']);
+        });
+
+        it('never stairs: no reveal family exists for them (doc 30 §1.3)', () => {
+            for (const def of Object.values(ITEM_REGISTRY)) {
+                expect(
+                    (def.held?.revealsOnMap ?? []).filter(
+                        r => r !== 'items' && r !== 'foes',
+                    ),
+                    def.id,
+                ).toEqual([]);
+            }
+        });
+
+        it('is empty for everyone else', () => {
+            expect(minimapRevealsFor('farsight_specs')).toEqual([]);
+            expect(minimapRevealsFor('pecha_scarf')).toEqual([]);
+            expect(minimapRevealsFor(null)).toEqual([]);
+            expect(minimapRevealsFor(undefined)).toEqual([]);
+            expect(minimapRevealsFor('no_such_item')).toEqual([]);
+        });
+
+        it('does not depend on the zoom switch', () => {
+            withSwitch(false, () => {
+                expect([...minimapRevealsFor('xray_specs')].sort()).toEqual([
+                    'foes',
+                    'items',
+                ]);
+            });
+        });
+    });
+
+    it('both say what they do in their Info pane', () => {
+        expect(describeItem('xray_specs')).toContain('on the map');
+        expect(describeItem('farsight_specs')).toContain('zoom');
+    });
+
+    it('the camera bounds bracket the base zoom', () => {
+        const { base, min, max, step } = BALANCE.dungeonZoom;
+        expect(min).toBeLessThan(base);
+        expect(base).toBeLessThan(max);
+        expect(step).toBeGreaterThan(0);
+        expect(BALANCE.dungeonZoomRefusalCooldownMs).toBeGreaterThan(0);
+        // A refusal that outlasts the banner would leave silent gaps.
+        expect(BALANCE.dungeonZoomRefusalCooldownMs).toBeLessThan(
+            BALANCE.floorWindBannerMs,
+        );
     });
 });

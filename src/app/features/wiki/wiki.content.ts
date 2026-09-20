@@ -1,7 +1,22 @@
 import type { TypeName } from '@pkmn/data';
-import { BALANCE } from '../../shared/config/balance.config';
+import { BALANCE, BOARD } from '../../shared/config/balance.config';
+import {
+    DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS,
+    bossLevel, dungeonLevel, floorsForDungeon, rankBand,
+} from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
-import { getItemDef } from '../../shared/config/item-registry';
+import type { ItemDef } from '../../shared/config/item-registry';
+import { ITEM_REGISTRY, describeItem, getItemDef } from '../../shared/config/item-registry';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
+import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../../shared/config/raid-config';
+import { RANK_TIERS } from '../../shared/config/rank.config';
+import { STORY_QUESTS } from '../../shared/config/story-quests';
+import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
+import { TOWN_FEATURES } from '../../shared/config/town-features';
+import { STATUS_META, wonderTileCureLists } from '../../shared/lib/dungeon/turn-system/status-engine';
+import { isMoveImplemented } from '../../shared/lib/dungeon/turn-system/move-support';
+import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
+import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
@@ -34,6 +49,327 @@ export const ACCURACY_STAGES: WikiTable = {
     ]),
 };
 
+// ─────────────────────────────────────────────────────────────────────────
+// Derived reference tables
+//
+// Everything below reads the SAME registry the game runs on. That is the
+// whole design: a hand-kept list of 900 moves or 100 abilities is wrong the
+// week after it is written, and nothing tells you. These regenerate on every
+// build, and `wiki.content.spec.ts` fences the few places where this file
+// still has to know something the registry cannot say — each of those is a
+// named constant below with a spec that fails if the registry moves under it.
+// ─────────────────────────────────────────────────────────────────────────
+
+function percent(fraction: number): string {
+    return `${Math.round(fraction * 1000) / 10}%`;
+}
+
+// ─── Moves ───
+
+/**
+ * Why a move the game will never hand you is blocked. Derived from the dex
+ * entry, not from a list: `isMoveImplemented` is the gate, and these buckets
+ * only explain its answer. A new mechanic moves names OUT of here the day it
+ * lands, with no edit to this file.
+ */
+function blockedReason(move: {
+    ohko?: unknown;
+    sideCondition?: unknown;
+    terrain?: unknown;
+    pseudoWeather?: unknown;
+    slotCondition?: unknown;
+    selfSwitch?: unknown;
+    forceSwitch?: unknown;
+    volatileStatus?: unknown;
+}): string {
+    if (move.ohko) return 'One-hit knockout';
+    if (move.sideCondition) return 'Team-wide field effect';
+    if (move.terrain || move.pseudoWeather) return 'Battlefield rule';
+    if (move.slotCondition) return 'Delayed wish';
+    if (move.selfSwitch || move.forceSwitch) return 'Switching a Pokémon out';
+    if (move.volatileStatus) return 'A condition the engine has no state for';
+    return 'Something else the engine does not model';
+}
+
+/** The order blocked-move buckets are presented in (worst-understood last). */
+const BLOCKED_REASON_ORDER: readonly string[] = [
+    'One-hit knockout',
+    'Team-wide field effect',
+    'Battlefield rule',
+    'Switching a Pokémon out',
+    'Delayed wish',
+    'A condition the engine has no state for',
+    'Something else the engine does not model',
+];
+
+interface MoveSupportSplit {
+    total: number;
+    implemented: number;
+    statusTotal: number;
+    statusImplemented: number;
+    blocked: Map<string, string[]>;
+}
+
+function splitMoves(): MoveSupportSplit {
+    const blocked = new Map<string, string[]>();
+    let total = 0;
+    let implemented = 0;
+    let statusTotal = 0;
+    let statusImplemented = 0;
+    for (const move of gen.moves) {
+        total++;
+        const isStatus = move.category === 'Status';
+        if (isStatus) statusTotal++;
+        if (isMoveImplemented(move.name)) {
+            implemented++;
+            if (isStatus) statusImplemented++;
+            continue;
+        }
+        const reason = blockedReason(move);
+        const names = blocked.get(reason) ?? [];
+        names.push(move.name);
+        blocked.set(reason, names);
+    }
+    return { total, implemented, statusTotal, statusImplemented, blocked };
+}
+
+export const MOVE_SUPPORT: MoveSupportSplit = splitMoves();
+
+export const BLOCKED_MOVES: WikiTable = {
+    caption: 'Moves the game will never teach, spawn or let you cast, and why (read from the game data)',
+    headings: ['Reason it is blocked', 'How many', 'Moves'],
+    rows: BLOCKED_REASON_ORDER
+        .filter(reason => MOVE_SUPPORT.blocked.has(reason))
+        .map(reason => {
+            const names = [...(MOVE_SUPPORT.blocked.get(reason) ?? [])].sort();
+            return [reason, String(names.length), names.join(', ')];
+        }),
+};
+
+// ─── Status conditions ───
+
+export const STATUS_TABLE: WikiTable = {
+    caption: 'Every condition the dungeon engine models (read from the game data)',
+    headings: ['Condition', 'Kind', 'How long it lasts', 'Types it cannot touch', 'On a boss'],
+    rows: Object.values(STATUS_META).map(meta => [
+        meta.label,
+        meta.beneficial
+            ? 'A guard you put on yourself'
+            : meta.major
+                ? 'Major — only one major condition at a time'
+                : 'Minor — stacks with anything',
+        meta.duration === null
+            ? 'Until cured, or the floor ends'
+            : meta.duration[0] === meta.duration[1]
+                ? `${meta.duration[0]} turn${meta.duration[0] === 1 ? '' : 's'}`
+                : `${meta.duration[0]}–${meta.duration[1]} turns`,
+        meta.immuneTypes.length > 0 ? `${meta.immuneTypes.join(', ')} types` : 'No type resists it',
+        meta.bossBlocked
+            ? 'Never lands'
+            : meta.bossMaxTurns !== undefined
+                ? `Halved, then capped at ${meta.bossMaxTurns} turn${meta.bossMaxTurns === 1 ? '' : 's'}`
+                : 'Halved duration',
+    ]),
+};
+
+/**
+ * PMD conditions the engine does NOT have (design doc 30 §1.1). Curated —
+ * an absence cannot be derived from a registry that has no row for it — but
+ * fenced: `wiki.content.spec.ts` fails if any name here turns up as a real
+ * `STATUS_META` label, which is exactly what happens when one gets built.
+ */
+export const UNMODELLED_STATUSES: readonly string[] = [
+    'Blinker', 'Cross-Eyed', 'Disable', 'Exposed', 'Ingrain', 'Invisible',
+    'Magnet Rise', 'Muzzled', 'Napping', 'Nightmare', 'Perish Song',
+    'Terrified', 'Torment', 'Transformed',
+];
+
+// ─── Traps ───
+
+/**
+ * What each trap does, in a player's words. The trap TABLE owns identity,
+ * art and spawn weights; the effects live in the turn system, which is code
+ * rather than data, so these sentences are the one part of this section that
+ * is written rather than read. `wiki.content.spec.ts` requires this map's
+ * keys to be exactly the table's rows, so a new trap cannot ship undocumented
+ * and a removed one cannot linger here.
+ */
+const TRAP_EFFECTS: Record<TrapType, string> = {
+    [TrapType.Warp]: 'Throws whoever steps on it to a random spot elsewhere on the floor.',
+    [TrapType.Spin]: 'Spins the stepper on the spot, leaving it confused and facing the wrong way.',
+    [TrapType.Poison]: 'Poisons the stepper, which then bleeds HP until it is cured or the floor ends.',
+    [TrapType.Trip]: 'Trips the stepper: it drops a held or carried item on the floor.',
+    [TrapType.Mud]: `Knocks ${BALANCE.trapMudStages} stage off one of the stepper's stats.`,
+    [TrapType.Grimy]: 'Turns food in the bag grimy, so eating it may poison or sleep you.',
+    [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies to the tiles around the stepper.`,
+    [TrapType.Pitfall]: 'Drops the stepper straight through to the next floor, alone.',
+    [TrapType.Gust]: 'A blast of wind that blows the stepper back and can leave it reeling.',
+    [TrapType.Slumber]: 'Puts the stepper to sleep.',
+    [TrapType.Slow]: 'Lowers the stepper’s travel speed, so it moves less often than everyone else.',
+    [TrapType.Seal]: 'Seals the stepper’s moves: only the regular attack is left until it wears off.',
+    [TrapType.SelfDestruct]: `Explodes on the stepper and the ring of tiles around it, for ${percent(BALANCE.trapSelfDestructHpFraction)} of each victim’s own maximum HP (never less than ${BALANCE.trapBlastMinDamage}).`,
+    [TrapType.Explosion]: `A bigger blast, ${BALANCE.trapExplosionRadius} tiles across, for ${percent(BALANCE.trapExplosionHpFraction)} of each victim’s own maximum HP (never less than ${BALANCE.trapBlastMinDamage}).`,
+    [TrapType.PpZero]: 'Empties the PP of one of the stepper’s moves.',
+    [TrapType.Chestnut]: `Drops a chestnut for a flat ${BALANCE.trapChestnutDamage} damage — it never scales with level, so it stings early and is nothing late.`,
+    [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items lying on the floor into enemies.`,
+    [TrapType.Random]: 'Fires a different trap’s effect at random.',
+    [TrapType.Sticky]: 'Glues one pile in the bag shut. A stuck pile cannot be used, thrown, given, dropped or sold; a Cleanse Orb is the only way out.',
+    [TrapType.Trigger]: 'Rings the floor rather than doing anything itself — everything nearby knows where you are.',
+    [TrapType.WonderTile]: 'Not a trap at all. A permanent, always-visible tile that wipes stat changes and shakes off conditions.',
+};
+
+const WONDER_TILE = wonderTileCureLists();
+
+export const WONDER_TILE_TABLE: WikiTable = {
+    caption: 'What a Wonder Tile shakes off, and what it leaves alone (read from the game data)',
+    headings: ['Outcome', 'Conditions'],
+    rows: [
+        ['Cured', WONDER_TILE.cured.map(type => STATUS_META[type].label).join(', ')],
+        ['Left on you', WONDER_TILE.kept.map(type => STATUS_META[type].label).join(', ')],
+    ],
+};
+
+export const TRAP_TABLE_WIKI: WikiTable = {
+    caption: 'Traps and floor tiles a dungeon can lay (read from the game data)',
+    headings: ['Name', 'Hidden?', 'Can a floater avoid it?', 'Where it shows up', 'What it does'],
+    rows: TRAP_DEFS.map(def => {
+        const bands = (['early', 'mid', 'late'] as const)
+            .filter(band => def.weight[band] > 0)
+            .map(band => `${band} ${def.weight[band]}`);
+        return [
+            trapDisplayName(def.type),
+            def.kind === 'tile' ? 'No — always drawn' : 'Yes, until stepped on or revealed',
+            def.ground ? 'Yes — Flying types and Levitate float over it' : 'No — it catches everyone',
+            bands.length > 0 ? bands.join(', ') : 'Never laid',
+            TRAP_EFFECTS[def.type],
+        ];
+    }),
+};
+
+// ─── Abilities ───
+
+/**
+ * Abilities whose `mechanic` is `none` in the PMD table but which DO change
+ * the game somewhere else. Today that is exactly one: Levitate is a movement
+ * rule, resolved by the terrain system, and never reaches the battle engine.
+ * Fenced by the spec — a name here that stops being `none` is a red test,
+ * which is the moment the ability got a real mechanic and this row is a lie.
+ */
+const ABILITY_HANDLED_ELSEWHERE: Record<string, string> = {
+    Levitate: 'Works, but as movement, not as a battle effect: the holder is airborne, so it crosses water, lava and chasms and floats over ground traps. It does not grant the main series’ Ground immunity here.',
+};
+
+function abilityState(name: string, kind: string): string {
+    if (ABILITY_HANDLED_ELSEWHERE[name]) return 'Works — outside the battle engine';
+    switch (kind) {
+        case 'none': return 'Described only — no effect yet';
+        case 'smogonDamage': return 'Works — through the damage calculator';
+        default: return 'Works — this game’s own engine applies it';
+    }
+}
+
+export const ABILITY_TABLE: WikiTable = {
+    caption: 'Abilities with a Mystery Dungeon description, and whether this game acts on them (read from the game data)',
+    headings: ['Ability', 'State', 'What it is supposed to do'],
+    rows: Object.values(PMD_ABILITY_EFFECTS)
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(effect => [
+            effect.name,
+            abilityState(effect.name, effect.mechanic.kind),
+            ABILITY_HANDLED_ELSEWHERE[effect.name] ?? effect.pmdDesc,
+        ]),
+};
+
+export const ABILITY_COUNTS = {
+    total: Object.keys(PMD_ABILITY_EFFECTS).length,
+    inert: Object.values(PMD_ABILITY_EFFECTS).filter(
+        e => e.mechanic.kind === 'none' && !ABILITY_HANDLED_ELSEWHERE[e.name],
+    ).length,
+};
+
+// ─── IQ skills ───
+
+/**
+ * IQ skills that unlock but do nothing, and why (design doc 30 §1.5 and the
+ * NOT WIRED block at the top of `turn-system/iq-skills.ts`). Curated for the
+ * same reason as the statuses: "there is no code for this" is not a field on
+ * a data row. The spec checks every name is a real skill, so a rename in the
+ * generated table is caught here rather than discovered by a player.
+ */
+const IQ_SKILLS_INERT: Record<string, string> = {
+    Escapist: 'The original FAQ says it has no real effect. It has none here either.',
+    Collector: 'There are no deposit boxes to drop, so there is nothing for it to raise.',
+    'No-Charger': 'Charge-up moves exist, but this shortcut is not wired to them.',
+    'Item Master': 'Allies never decide to use an item on their own, so there is nothing to improve.',
+    'Item Catcher': 'Nothing in this game throws items at your team.',
+    'Course Checker': 'The ally AI already refuses to fire a move that cannot reach, so this adds nothing.',
+    'Exclusive Move-User': 'The ally AI already prefers a real move over the regular attack.',
+    'Status Checker': 'The ally AI already skips a status move aimed at an already-afflicted target.',
+    'Nature Gifter': 'Seeds and berries still affect only the Pokémon that eats them.',
+};
+
+export const IQ_TABLE: WikiTable = {
+    caption: 'Every IQ skill, the IQ that unlocks it, and whether it does anything (read from the game data)',
+    headings: ['Skill', 'IQ needed', 'IQ groups', 'State', 'Effect'],
+    rows: IQ_SKILLS.map(skill => [
+        skill.name,
+        String(skill.iqvReq),
+        skill.groups.length === 10 ? 'All groups' : skill.groups.split('').join(', '),
+        IQ_SKILLS_INERT[skill.name] ? 'Unlocks, but does nothing' : 'Works',
+        IQ_SKILLS_INERT[skill.name] ?? skill.effect,
+    ]),
+};
+
+export const IQ_COUNTS = {
+    total: IQ_SKILLS.length,
+    inert: Object.keys(IQ_SKILLS_INERT).length,
+};
+
+// ─── Items ───
+
+function itemLine(item: ItemDef): string {
+    const parts = [describeItem(item.id)];
+    if (item.megaStone) {
+        parts.push('Mega stone: the matching species holds it and enters dungeons already Mega Evolved.');
+    }
+    if (item.evolutionItem) parts.push('Used up at the Luminous Spring, not carried into battle.');
+    if (item.shopWeight === 0 && item.category !== 'furniture') parts.push('Kecleon never stocks it.');
+    if (item.stackable === false) parts.push('Does not stack — every copy takes its own bag slot.');
+    if (item.vaultEligible) parts.push('May be listed at Pelipper’s Trade Post.');
+    return parts.join(' ');
+}
+
+function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTable {
+    return {
+        caption: `${caption} (read from the item registry)`,
+        headings: ['Item', 'What it does'],
+        rows: Object.values(ITEM_REGISTRY)
+            .filter(match)
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map(item => [item.name, itemLine(item)]),
+    };
+}
+
+const isPlainHeld = (item: ItemDef): boolean =>
+    item.category === 'held' && !item.megaStone && !item.evolutionItem;
+
+export const FOOD_TABLE = itemTable('Food, berries and drinks',
+    i => i.category === 'food' || i.category === 'berry' || i.category === 'drink');
+export const SEED_ORB_TABLE = itemTable('Seeds and orbs',
+    i => i.category === 'seed' || i.category === 'orb');
+export const HELD_TABLE = itemTable('Held items and tools', isPlainHeld);
+export const STONE_TABLE = itemTable('Mega stones and evolution items',
+    i => !!i.megaStone || !!i.evolutionItem);
+export const THROWABLE_TM_TABLE = itemTable('Ammunition and TMs',
+    i => i.category === 'throwable' || i.category === 'tm');
+
+export const ITEM_COUNTS = {
+    total: Object.keys(ITEM_REGISTRY).length,
+    furniture: Object.values(ITEM_REGISTRY).filter(i => i.category === 'furniture').length,
+    stones: Object.values(ITEM_REGISTRY).filter(i => i.megaStone).length,
+};
+
 /** Small numeric item descriptions read the registry instead of copying its tuning. */
 function recoveryItem(id: string): readonly string[] {
     const item = getItemDef(id);
@@ -54,6 +390,94 @@ function recoveryItem(id: string): readonly string[] {
     }
     return [item.name, description];
 }
+
+// ─── Team rank ───
+
+export const RANK_TABLE: WikiTable = {
+    caption: 'The rank ladder (read from the game data)',
+    headings: ['Rank', 'Rank points', 'Bag slots', 'Storage', 'Recruit bonus', 'Trade Post stalls', 'Reward for reaching it'],
+    rows: RANK_TIERS.map(tier => {
+        const rewards: string[] = [];
+        if (tier.rewardMoney > 0) rewards.push(`${tier.rewardMoney.toLocaleString('en')} Poké`);
+        for (const item of tier.rewardItems) {
+            const def = getItemDef(item.itemId);
+            rewards.push(item.qty > 1 ? `${def?.name ?? item.itemId} ×${item.qty}` : def?.name ?? item.itemId);
+        }
+        if (tier.unlocksPhrases?.length) rewards.push(`${tier.unlocksPhrases.length} more Quick Chat phrases`);
+        return [
+            tier.name,
+            tier.rpNeeded.toLocaleString('en'),
+            String(tier.bagSlots),
+            String(tier.storageCap),
+            tier.recruitBonus > 0 ? `+${percent(tier.recruitBonus)}` : 'None',
+            String(tier.stallSlots),
+            rewards.length > 0 ? rewards.join(', ') : 'The badge itself',
+        ];
+    }),
+};
+
+// ─── Dungeon scale ───
+
+const SCALE_SAMPLES: readonly number[] = [1, 5, 6, 10, 20, 40, 60, 80, 96, DUNGEON_REGISTRY.length];
+
+export const DUNGEON_SCALE_TABLE: WikiTable = {
+    caption: 'How an expedition grows across the main quest (read from the dungeon registry)',
+    headings: ['Dungeon', 'Name', 'Regular floors', 'Floor levels', 'Boss level', 'Map band'],
+    rows: SCALE_SAMPLES.map(index => {
+        const def = DUNGEON_REGISTRY[index - 1];
+        const dl = dungeonLevel(index);
+        const top = Math.min(100, dl + 4);
+        return [
+            `#${index}`,
+            def?.displayName ?? '—',
+            String(floorsForDungeon(index)),
+            dl === top ? String(dl) : `${dl}–${top}`,
+            String(bossLevel(dl)),
+            rankBand(index),
+        ];
+    }),
+};
+
+// ─── Town features ───
+
+/** Friendly names for the story beats the town gates read; anything else stays vague. */
+const BEAT_NAMES: Record<string, string> = {
+    'square.charter': 'recovering the guild’s Charter',
+    'act1.guild-induction': 'joining the guild',
+};
+
+function gateText(gate: { kind: string; of?: readonly unknown[]; beat?: string; dungeonId?: string; tier?: number }): string {
+    switch (gate.kind) {
+        case 'beat': return BEAT_NAMES[gate.beat ?? ''] ?? 'a story moment';
+        case 'cleared': return `clearing ${DUNGEON_REGISTRY.find(d => d.id === gate.dungeonId)?.displayName ?? gate.dungeonId}`;
+        case 'rank': return `reaching ${RANK_TIERS.find(t => t.tier === gate.tier)?.name ?? `rank ${gate.tier}`} rank`;
+        case 'all': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' and ');
+        case 'any': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' or ');
+        default: return gate.kind;
+    }
+}
+
+/** Player-facing names for the town-feature ids; keyed so a new id fails loudly. */
+const TOWN_FEATURE_NAMES: Record<string, string> = {
+    chat: 'Talking to other players',
+    pond: 'The pond',
+    yard: 'The Play Yard',
+    dojo: 'The dojo',
+    plot: 'Your own plot',
+    post: 'The Trade Post',
+};
+
+export const TOWN_FEATURE_TABLE: WikiTable = {
+    caption: 'Places the town can remember, and the two ways to remember each (read from the game data)',
+    headings: ['Place', 'Has a station?', 'Usual route', 'The slow route', 'Who mentions it in the Charter'],
+    rows: TOWN_FEATURES.map(feature => [
+        TOWN_FEATURE_NAMES[feature.id] ?? feature.id,
+        feature.station ? 'Yes — walk up to it' : 'No — it is part of the interface',
+        gateText(feature.unlock),
+        gateText(feature.slowPath),
+        feature.keeper,
+    ]),
+};
 
 /**
  * Add a section here; navigation and rendering need no change. Evidence paths
@@ -78,12 +502,87 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A leader faint normally ends a solo run unless a Reviver Seed intervenes. In multiplayer, a downed player can spectate while teammates continue; a revive or reaching the next floor can bring them back.',
                 'The killer receives full knockout experience; other party members receive half. Level-ups can teach new moves.',
             ] },
+            { title: 'The shape of the main quest', paragraphs: [
+                `There are ${DUNGEON_REGISTRY.length} main-quest dungeons, each ending in a boss floor, and they run in National Dex order of their bosses rather than in order of difficulty of the place. Dungeon #1 is Tiny Woods and its boss is a pair of Bidoof; the last is level 100.`,
+                `Expeditions get longer as you go. A dungeon has ${MIN_DUNGEON_FLOORS} regular floors to begin with and gains five more every five dungeons, up to a ceiling of ${MAX_DUNGEON_FLOORS}. Enemy levels ramp across those floors from the dungeon’s own level to four above it, and the boss waits five above that.`,
+                'The band shown beside a dungeon on the map (Normal, Bronze, Silver and so on) is decoration that tracks the dungeon number. It is not your team rank, and clearing a Gold-band dungeon does not make you Gold.',
+            ], table: DUNGEON_SCALE_TABLE,
+            note: 'Unlocking is still a single chain: you open dungeon N by clearing dungeon N−1. The design that replaces it with regions and story gates — so that several doors are open at once, and a dungeon you cannot beat is never the end of the road — is written up but not built. Nothing in the game reads a region today.' },
+            { title: 'Other ways to spend a run', bullets: [
+                `The Pit is an endless descent. Everyone enters as a level-${PIT_ENTRY_LEVEL} copy of their Pokémon and levels normally inside, but nothing about the party persists afterwards; the bag does. The scenery changes every ${PIT_SEGMENT_FLOORS} floors and a boss arena lands every ${PIT_BOSS_INTERVAL}.`,
+                `The weekly raid is a ${RAID_FLOORS}-floor, level-${RAID_DUNGEON_LEVEL}-and-above wall holding a shiny legendary, and one member of the winning team may take it home — whoever has not already claimed that week. A veteran can re-run it purely to carry somebody to their own copy.`,
+                'The bulletin board posts a fresh set of jobs every day, the same set for everybody. Player rescues go up when somebody’s team collapses.',
+            ], note: `The raid’s difficulty does not look at who is playing: it is a flat ${RAID_FLOORS}-floor, level-${RAID_DUNGEON_LEVEL} expedition ending in a level-${raidBossLevel()} boss, and it is offered from the moment you clear the first dungeon. The design that scales the fight to the party — lending every raider a floor level so a newcomer can be carried without taxing the veteran who invited them — is written up and not built.` },
             { title: 'A town worth returning to', bullets: [
                 'Pokémon Square is the central hub for shops, storage, banking, team preparation, missions, and story conversations. Follow the district roads to other activities.',
                 'The Guild Grounds contain the Play Yard and dojo. The Landing contains the pond and Trade Post. Your home plot is another place to explore and furnish.',
                 'The Charter records town features. Story progress, cleared dungeons, and team rank open activities. Many have an alternate progression route, so an unfinished story thread need not lock you out forever.',
                 'Beyond story dungeons, look for board missions, player rescues, weekly raids, and the Pit. Their entry screens show the rules and rewards for that activity.',
+            ], table: TOWN_FEATURE_TABLE },
+        ],
+    },
+    {
+        id: 'floors', title: 'Inside a floor',
+        summary: 'What a generated floor can contain, how long you may stay, and what is watching you.',
+        sources: [
+            'src/app/shared/config/balance.config.ts',
+            'src/app/shared/config/dungeon.config.ts',
+            'src/app/shared/lib/dungeon/turn-system/terrain-traversal.ts',
+            'src/app/shared/lib/dungeon/turn-system/tile-interaction-handler.ts',
+            'src/app/shared/lib/dungeon/turn-system/enemy-ai.ts',
+            'src/app/core/scenes/dungeon/dungeon.scene.ts',
+        ],
+        topics: [
+            { title: 'Sight, stairs and the clock', bullets: [
+                `In a room you see ${BALANCE.roomSight} tiles around you; in a corridor, ${BALANCE.corridorSight}. Enemies use the same rule, so a corridor cuts both ways.`,
+                `A floor has a turn limit of ${BALANCE.floorTurnLimit} turns (${BALANCE.pitFloorTurnLimit} in the Pit). You are warned three times as it runs down, and then a wind sweeps the team out of the dungeon entirely. Boss arenas and dojo mats have no clock.`,
+                `Enemies restock. A floor holds up to ${BALANCE.maxEnemiesPerFloor} at once, and every ${BALANCE.reinforcementIntervalTurns} turns on that floor something stirs and adds one, up to ${BALANCE.maxEnemiesAfterReinforcements}. Lingering costs you; exploring does not.`,
+                `Walking heals: the team recovers 1 HP every ${BALANCE.naturalRegenEveryTurns} turns. An empty Belly, a damaging status, damaging weather or attacking all pause it.`,
+                'Resting at a quicksave carries the floor clock with it — sleeping at turn 990 does not buy you a fresh thousand.',
             ] },
+            { title: 'What can be on a floor', bullets: [
+                `Items and Poké. Roughly ${BALANCE.floorItemDensityByDL[0].density}–${BALANCE.floorItemDensityByDL[0].density + 3} pickups on a starter floor, growing to ${BALANCE.floorItemDensityByDL[3].density}–${BALANCE.floorItemDensityByDL[3].density + 3} deep down; about ${percent(BALANCE.moneyPileChance)} of them are Poké piles rather than items, and a pile is worth more the deeper you are.`,
+                'Water, lava and chasms. Water is crossed by Water types, anything airborne and Ghosts; lava by Fire types, anything airborne and Ghosts, and it burns anyone crossing who is not Fire; a chasm is a hole, so only something that flies gets over it. Ghosts walk through walls. The All-Terrain Hiker and Absolute Mover IQ skills grant the first two and the last.',
+                'Monster Houses: a room that wakes up all at once. The music changes and the wave drops in around you.',
+                `Kecleon shops. His wares sit on a carpet; pick one up and you are holding it, not owning it. Pay at the counter on the way out or he and his relatives will take it up with you. Prices climb about ${percent(BALANCE.dungeonShopDepthMarkup)} per floor of depth, and he pays roughly ${percent(BALANCE.dungeonShopSellShare)} of a price when buying from you.`,
+                `Hidden stairs. About a ${percent(BALANCE.hiddenStairsChance)} chance per floor, invisible until you are next to them unless something senses them, and they lead to a ${BALANCE.secretRoomWidth}×${BALANCE.secretRoomHeight} secret room with about ${BALANCE.secretRoomItems} items in it and nothing to fight. Its exit puts you on the floor you would have reached anyway.`,
+                `Shiny Pokémon. About 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild spawns, and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} story bosses. A shiny you recruit keeps its colours.`,
+            ], note: 'The Secret Bazaar the original games put behind some hidden stairs is not built; every hidden staircase here leads to the treasure room. Sealed chambers and their keys, deposit boxes and the darkness that shrinks your sight radius on certain floors are all absent too — a floor here is always fully lit.' },
+            { title: 'Weather', paragraphs: [
+                `Each floor rolls weather from its dungeon’s own pool with about a ${percent(BALANCE.floorWeatherChance)} chance. Damaging weather blows out after ${BALANCE.damagingWeatherTurns} turns; the rest lasts the floor. Some abilities set the weather the moment their owner walks in, and Air Lock and Cloud Nine clear it.`,
+                `Sandstorm and hail (and snow) chip 1 HP off everybody every ${BALANCE.damagingWeatherTickEvery} turns, except the types that shrug them off. Sun and rain do what you expect to Fire and Water. Fog halves Electric damage and halves how far enemies can see. Cloudy weakens every move that is not Normal, multiplying its damage by ${BALANCE.cloudyNonNormalScalar}.`,
+            ], difference: `Fog and Cloudy are Mystery Dungeon weathers with no main-series equivalent, and Snow here does NOT give Ice types the generation-9 Defense boost — in these games Snow is about visibility and Hail is about chip damage, so they are kept as separate weathers. Fog’s sight penalty deliberately applies to enemies only: halving your own party’s range for a floor effect you did not choose is a punishment, not a mechanic.` },
+            { title: 'Enemies and your allies', bullets: [
+                'Enemies path around obstacles, remember where they last saw you, and choose moves by scoring them. They step on traps just as you do.',
+                `Wild enemies never use a move above a base power ceiling set by the dungeon’s level: ${BALANCE.enemyMoveBpCapByDL.slice(0, 3).map(row => `${row.bpCap} up to level ${row.maxDL}`).join(', ')}, uncapped after that. It is why an early Zubat cannot open with something enormous.`,
+                'You can give each ally standing orders — seven of them, the same set the original games use — and you can hand leadership to an ally in the middle of a floor.',
+                'A move that hits everything in its range hits your own team too. The menu warns you before you fire one next to a partner.',
+            ], note: 'Allies do not tick status conditions at all. An ally’s poison never hurts it, an enemy’s Leech Seed on your partner drains nothing, and a burn on your partner still weakens its physical damage but never burns away. This is long-standing and known; fixing it changes the balance of every damage-over-time effect at once.' },
+        ],
+    },
+    {
+        id: 'traps', title: 'Traps & tiles',
+        summary: 'Twenty traps and one tile that is a gift. The table is generated from the trap registry, so it is never behind the game.',
+        sources: [
+            'src/app/shared/config/trap-table.ts',
+            'src/app/shared/lib/dungeon/turn-system/trap-effect-handler.ts',
+            'src/app/shared/lib/dungeon/turn-system/tile-interaction-handler.ts',
+            'src/app/shared/config/balance.config.ts',
+        ],
+        topics: [
+            { title: 'How traps work here', bullets: [
+                'A trap is hidden until something steps on it. Once seen it is drawn and it does not fire again.',
+                'Which trap a tile is depends on the floor seed and the tile’s position, so in multiplayer everybody finds the same trap on the same tile.',
+                `Deeper floors lay nastier traps. A dungeon level below ${BALANCE.trapBandMidDl} draws from the early weights, ${BALANCE.trapBandMidDl}–${BALANCE.trapBandLateDl - 1} from the middle ones, and from ${BALANCE.trapBandLateDl} onwards the run-ending ones become common.`,
+                'Ground traps need a foot on the plate, so Flying types and Pokémon with Levitate float over them. Gas, falling and summoning traps catch everyone.',
+                'Trap Seer stops a hidden trap from firing and reveals it instead. Trap Buster gives you a chance to destroy one outright. Trap Avoider keeps allies off them.',
+                'Enemies trigger traps too, which is occasionally worth arranging.',
+            ], table: TRAP_TABLE_WIKI,
+            note: 'The Grudge Trap is the one canon trap with no row here. Everything it needs now exists, so it is a missing table entry rather than a missing mechanic.' },
+            { title: 'The Wonder Tile', paragraphs: [
+                'The Wonder Tile is the exception to everything above: permanent, always drawn, never used up, and worth walking onto. It wipes every stat change — yours included, so it is not free — and shakes off the conditions a tile is allowed to cure.',
+                'Which conditions those are is decided by a rule rather than a list. A guard you put on yourself is never stripped, because a tile that removed your own Reflect would be a hazard wearing a boon’s sprite. An affliction with no timer — the poisons, burn, a Leech Seed — is the kind that needs an item or the end of the floor, and the tile leaves it. Everything with a turn counter of its own is ended early.',
+            ], table: WONDER_TILE_TABLE },
         ],
     },
     {
@@ -111,6 +610,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Erratic Player IQ sharpens these factors to ×1.7, ×0.5, and ×0.25 respectively. The declared zero pairings remain zero.',
                 'For example, Pikachu’s Thunder Shock against Sandshrew is declared ×0, while Sandshrew’s Earthquake against Pidgey is declared ×0.5. The current calculator returns a 1–1 damage range for both, before later combat modifiers.',
             ], table: TYPE_CHART,
+            difference: 'A super-effective hit is ×1.4 here, not ×2, and a resisted one ×0.7, not ×0.5. Almost every immunity is only a heavy resistance. The practical consequence is that type coverage matters far less than in the console games: bringing the wrong type to a dungeon costs you about 30% of your damage, not 75%, and nothing is ever safe to ignore.',
             note: '*The chart declares Normal → Ghost, Ghost → Normal, Electric → Ground, and Fighting → Ghost as zero. However, the current damage routine floors its rolls at 1. Also, a mainline immunity makes the base calculator return zero, so even a declared ×0.5 pairing cannot recover a normal half-damage roll and usually reaches that minimum instead. Do not read either column as a guarantee of zero damage or half damage in combat. Ability absorption and move protection have separate blocking paths.' },
             { title: 'Same-type moves and the regular attack', paragraphs: [
                 'A damaging move matching the attacker’s original type normally receives the base calculator’s ×1.5 same-type attack bonus (STAB), or ×2 with Adaptability.',
@@ -120,7 +620,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Attack, Defense, Special Attack and Special Defense store stages from 0 to 20, with 10 neutral. For damage, the offset from neutral is multiplied by 0.6, rounded with JavaScript Math.round, and clamped to −6…+6 before going into the base calculator.',
                 'For example, +1 and +2 PMD stages both become +1 calculator boost; −1 and −2 both become −1. A +1 calculator boost normally multiplies that stat by 1.5, and −1 by 2/3. More generally, positive boost b uses (2+b)/2 and negative boost b uses 2/(2−b). Critical-hit rules can ignore disadvantageous boosts.',
                 'Accuracy and evasion do not use that conversion. They use the table below directly. Movement speed is a separate system, not a damage multiplier.',
-            ], table: ACCURACY_STAGES },
+            ], table: ACCURACY_STAGES,
+            difference: `Stat stages run 0 to 20 with 10 neutral, not −6 to +6, and roughly ${BALANCE.pmdStagesPerMainlineStage} of these stages equal one main-series stage. So a single Swords Dance does noticeably less here than you expect, and stacking them is worth more than it looks.` },
             { title: 'Accuracy', paragraphs: [
                 'Hit probability = move accuracy / 100 × attacker accuracy-stage multiplier / defender evasion-stage multiplier × accuracy IQ modifiers. A chance above 100% always succeeds. For example, an 80%-accurate move at +2 accuracy against neutral evasion has 80% × 1.25 = 100% before IQ modifiers.',
                 'Moves recorded with accuracy 0 are sure-hit. Sure-Hit Attacker IQ also bypasses the accuracy roll. These bypass accuracy, not protection or ability absorption. Compound Eyes adds two accuracy stages, capped at stage 20.',
@@ -129,16 +630,98 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Critical hits', paragraphs: [
                 `The base critical chance is ${BALANCE.critRate * 100}%. Sharp Shooter adds 15 percentage points; Type-Advantage Master adds another 15 points when the typed attack is super-effective. Battle Armor, Shell Armor, and Critical Dodger block critical hits.`,
                 'The critical flag is passed to the generation-9 calculator, where an ordinary critical uses ×1.5 damage and ignores negative attacking boosts and positive defending boosts. Ability interactions can modify it. The combat resolver uses its own critical chance rather than deriving a separate high-critical-move rate.',
-            ] },
+            ], difference: 'Every move shares one critical-hit rate. Moves the main series marks as “high critical-hit ratio” — Slash, Stone Edge, Night Slash — get no extra chance here.' },
             { title: 'Other modifiers you can plan around', bullets: [
                 'Non-team attackers have calculated damage divided by 340/256 (about ×0.753) before final difficulty tuning.',
                 `Ordinary AI enemies attacking the player side then use ×${BALANCE.enemyDamageScalar}, with another ×${BALANCE.enemyRangedPenalty} for non-melee ranges. Story bosses use ×${BALANCE.bossDamageScalar} without that ranged penalty. Player-versus-player hits skip this AI difficulty layer.`,
-                `Raid bosses use ×${BALANCE.raidBossDamageScalar}, with another ×${BALANCE.raidBossEnrageDamage} below ${BALANCE.raidBossEnrageAtHpFraction * 100}% HP.`,
-                'Burn reduces physical damage unless the attacker has Guts. Reflect halves physical damage and Light Screen halves special damage after enemy tuning; each retains a 1-damage minimum.',
+                `Story bosses also carry ×${BALANCE.bossHpMultiplier} HP, plus ${BALANCE.bossHpPerExtraMember} more for every teammate or peer standing on the boss floor when it spawns — a bigger team meets a bigger boss.`,
+                `Raid bosses use ×${BALANCE.raidBossDamageScalar}, with another ×${BALANCE.raidBossEnrageDamage} below ${BALANCE.raidBossEnrageAtHpFraction * 100}% HP, and ×${BALANCE.raidBossHpMultiplier} HP plus ${BALANCE.raidBossHpPerExtraMember} per extra body.`,
+                `Burn reduces physical damage to ×${BALANCE.burnPhysicalScalar} unless the attacker has Guts. Reflect halves physical damage and Light Screen halves special damage after enemy tuning; each retains a 1-damage minimum.`,
                 'Below 25% HP, Torrent, Blaze, Overgrow, and Swarm double damage of their matching move type. Guts doubles physical damage while afflicted; Marvel Scale divides incoming physical damage by 1.5 while afflicted. Intimidate multiplies incoming physical damage by 0.8.',
                 'Sunny, rain, sandstorm and hail map into the base calculator. Fog halves Electric damage; cloudy multiplies non-Normal damage by 0.75. Snow does not grant the mainline generation-9 Ice Defense bonus.',
                 'Vitamins and held stat bands enter damage through tracked flat combat bonuses, expressed as ratios against the calculator’s unboosted stats. Their effect is not an extra stat stage.',
+            ], note: `A mercy rule that lets the leader survive the first otherwise-lethal hit on each floor exists as a switch and is turned off (${BALANCE.minPlayerHpAfterFullHit}). Rivalry is the one ability in the table whose effect could be calculated and is not: Pokémon carry a gender now, but the damage path has nowhere to put it.` },
+        ],
+    },
+    {
+        id: 'moves', title: 'Moves: what works and what does not',
+        summary: 'The game knows every move in generation 9 and performs most of them. The ones it cannot perform are hidden rather than broken — you will never be taught one.',
+        sources: [
+            'src/app/shared/lib/dungeon/turn-system/move-support.ts',
+            'src/app/shared/lib/dungeon/turn-system/combat-resolver.ts',
+            'src/app/shared/lib/dungeon/turn-system/range-resolver.ts',
+            'src/app/shared/lib/dungeon/progression/move-learn.ts',
+            'src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts',
+            'src/app/shared/lib/pokemon-data/pmd-move-overrides.ts',
+        ],
+        topics: [
+            { title: 'The no-mislabelled-moves rule', paragraphs: [
+                `Of the ${MOVE_SUPPORT.total} moves in the generation-9 data, this game performs ${MOVE_SUPPORT.implemented}. The remaining ${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} are not broken; they are withheld. A move the engine cannot carry out is never offered by a level-up, never rolled onto a wild Pokémon’s moveset, and never given to a boss.`,
+                `Almost all of the gap is status moves: ${MOVE_SUPPORT.statusImplemented} of the ${MOVE_SUPPORT.statusTotal} status moves work. Every damaging move works, including fixed damage, weight- and level-based damage, drain and recoil — with one deliberate exception, the one-hit knockout moves, which are not modelled on purpose.`,
+                'If an old save still holds a move the engine has since stopped supporting, using it prints a line saying so rather than pretending something happened.',
+            ], table: BLOCKED_MOVES,
+            note: 'The table above is generated from the same check the engine uses, so it is a live list rather than a snapshot. When one of these mechanics is built, its moves reappear in learnsets and drop out of this table in the same change.' },
+            { title: 'Range is the thing to learn first', paragraphs: [
+                'Mystery Dungeon moves have a reach on the grid instead of a target in a battle line-up. The ranges the engine resolves are: the tile in front; the three tiles in front; two tiles ahead; a ten-tile line; a ten-tile piercing line; a line that runs until it hits something; all eight tiles around you; the whole room; the user only; and the whole floor.',
+                'A single-target line stops at the first body in the way, including your own partner. An area range hits everything standing in it. A dash does not cut corners.',
+                'Move ranges come from an override table first, then a table transcribed from the original games’ wiki, then a classifier that reads the move’s animation. Thunderbolt, for example, is a short-range burst here rather than a ranged beam.',
+            ], difference: 'A move’s “range” in the main series (how many targets in a double battle) has nothing to do with its range here. Surf does not hit the whole floor and Earthquake does not hit everyone — both are area effects centred on you, which means they hit your partner. Check a move’s reach before firing it in a corridor.' },
+            { title: 'PP, Struggle and sealed moves', bullets: [
+                'Every move has its own PP. The regular attack is free and always available.',
+                'With no PP anywhere, you Struggle, as in the main series.',
+                'A Seal Trap shuts your moves for a while, leaving you the regular attack. The move menu shows those as sealed.',
+                'Taunt refuses status moves, and Encore locks you into repeating one move. Both are refusals the engine prints, not options greyed out in the menu — the menu has only one “sealed” marker and it means the trap.',
+                'Charging moves take a turn to wind up and recharging moves cost you the turn after. Both are modelled.',
             ] },
+        ],
+    },
+    {
+        id: 'statuses', title: 'Status conditions',
+        summary: 'Every condition the engine tracks, how long it lasts, and which ones the original games have that this one does not. Conditions are per-Pokémon states, not battle-long afflictions — there is no switching out to shed one.',
+        sources: [
+            'src/app/shared/lib/dungeon/turn-system/status-engine.ts',
+            'src/app/shared/lib/dungeon/turn-system/entity-types.ts',
+            'src/app/shared/config/balance.config.ts',
+            'src/app/shared/lib/dungeon/badges/status-badge-rig.ts',
+        ],
+        topics: [
+            { title: 'The rules that apply to all of them', bullets: [
+                'A major condition — sleep, the poisons, burn, paralysis, freeze, petrification — excludes the others. Everything else stacks freely.',
+                'A type immune to a condition never receives it, no matter the source: a move, a trap, an orb, an ability’s contact effect. Held items and abilities add their own immunities on top.',
+                'Safeguard blocks new major conditions while it holds. It does not block Yawn — but it does block the sleep Yawn turns into.',
+                `Bosses take timed conditions at halved duration and then capped again, and refuse petrification and immobilisation outright. Sleep on a boss lasts one turn.`,
+                `Poison takes ${BALANCE.statusDot.poison.damage} HP every ${BALANCE.statusDot.poison.everyTurns} turns, bad poison ${BALANCE.statusDot.badPoison.damage} every ${BALANCE.statusDot.badPoison.everyTurns}, and burn ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns} as well as weakening physical attacks.`,
+                `Sleeping Pokémon wake on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions somewhere you did not aim them — including at your own partner, unless the acting Pokémon has Nontraitor.`,
+                'Each condition shows as a small animated badge above the Pokémon’s head, with a full-size flash as it lands and a fade as it lifts. Stat changes float an arrow.',
+            ], table: STATUS_TABLE },
+            { title: 'Conditions with an author', paragraphs: [
+                'Some states remember who applied them, and that changes how they end. Leech Seed drains only while the Pokémon that laid it is adjacent or in the same room, and ends the moment that Pokémon leaves the floor or faints. A Bind squeezes only while the binder stays next to you — step away and you are free. Infatuation needs an opposite-gender source and skips about half your turns.',
+                'Curse is two different moves wearing one name, as it is in the main series. A Ghost pays a quarter of its own HP to lay a timed bleed on the Pokémon in front; everybody else gets the Attack and Defense up, Speed down trade.',
+                'Substitute puts a body on the floor — what these games call a Decoy. It stands on its own tile with its own HP and foes attack it.',
+            ], note: 'A Decoy is spawned by whoever cast it and is not replicated to other players: in multiplayer your teammates see nothing standing there, though everything the decoy does on your own screen is real.' },
+            { title: 'Conditions from the original games that are not here', paragraphs: [
+                `The engine models ${Object.keys(STATUS_META).length} states. The Explorers of Sky set is larger, and these are the ones with no equivalent: ${UNMODELLED_STATUSES.join(', ')}.`,
+                'Every move that would inflict one of them is blocked rather than broken — see the moves section. Torment and Disable are the two that look closest to something that already works (Taunt and Encore), which is exactly why the list of conditions the engine recognises is a deliberate whitelist rather than a pass-through.',
+            ], note: 'Nothing above is scheduled. When one lands, the moves that cause it become learnable again in the same change and it drops out of this list.' },
+        ],
+    },
+    {
+        id: 'abilities', title: 'Abilities',
+        summary: 'Abilities are described in the words the original games used, and a good many of those descriptions are the only thing that happens.',
+        sources: [
+            'src/app/shared/lib/pokemon-data/pmd-ability-effects.ts',
+            'src/app/shared/lib/dungeon/turn-system/ability-engine.ts',
+            'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+            'src/app/shared/lib/dungeon/turn-system/terrain-traversal.ts',
+        ],
+        topics: [
+            { title: 'Three ways an ability can reach the game', paragraphs: [
+                `${ABILITY_COUNTS.total} abilities carry a Mystery Dungeon description transcribed from Explorers of Sky, and that description — not the main-series one — is what the game shows you. Of those, ${ABILITY_COUNTS.inert} currently do nothing but describe themselves.`,
+                'An ability that works does so by one of two routes. Some are handed straight to the damage calculator by name, which is how Thick Fat, Filter, Huge Power, Hustle, Download, Tinted Lens and the rest arrive. The others are implemented here, because the calculator never sees live HP, live status or the floor: the contact effects, the type absorbers, the immunities, the weather setters, Sturdy, Shed Skin, Speed Boost and the pinch quartet.',
+                'An ability that is not in the table at all — mostly later-generation ones — still reaches the calculator by name, so it can affect damage even though no Mystery Dungeon description exists for it. What it will not do is anything outside damage.',
+            ], table: ABILITY_TABLE,
+            difference: 'Several abilities were rewritten by the original Mystery Dungeon games and the table keeps those versions. Intimidate is a flat ×0.8 to incoming physical damage for as long as you hold it, not a one-time drop when you enter; Arena Trap, Shadow Tag and Magnet Pull immobilise an attacker for a few turns rather than preventing switching, because there is no switching to prevent. Anticipation’s own in-game description reads, in full, “Effectively useless.”',
+            note: `The ${ABILITY_COUNTS.inert} inert abilities are listed above with their state. They unlock nothing and cost nothing; they simply do not fire. Rivalry is a special case — its effect is a damage multiplier the calculator could apply, and Pokémon here do carry a gender for Infatuation’s sake, but the damage path has no gender term to thread it through.` },
         ],
     },
     {
@@ -147,9 +730,18 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/shared/config/item-registry.ts',
             'src/app/shared/lib/dungeon/turn-system/item-use-handler.ts',
+            'src/app/shared/lib/dungeon/turn-system/item-throw-path.ts',
+            'src/app/shared/lib/items/item-stacking.ts',
             'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
         ],
         topics: [
+            { title: 'The bag', bullets: [
+                `Your bag holds a number of slots set by team rank, from ${RANK_TIERS[0].bagSlots} to ${RANK_TIERS[RANK_TIERS.length - 1].bagSlots}. Rank-ups are worked out in town, never mid-run, so the bag never changes size while you are underground.`,
+                `A stackable item fills a slot to ${BALANCE.itemStackCap} and then opens another. Held items, TMs and furniture never stack, so each copy costs a slot of its own.`,
+                'An item you cannot fit is not lost. It is owed to you, and offered back at a make-room panel in town, exactly once.',
+                'A Sticky Trap glues one pile shut: it cannot be used, thrown, given, dropped, sold or deposited, and it survives saving and even a collapse. The Cleanse Orb is the only cure.',
+                `A team collapse costs you all the Poké you were carrying — money banked with Persian is safe — and about ${percent(BALANCE.collapseItemLossPct)} of what was in the bag.`,
+            ] },
             { title: 'Recovery and vitamins', table: {
                 caption: 'Common recovery items (amounts read from the item registry)',
                 headings: ['Item', 'Effect'],
@@ -182,9 +774,49 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ],
             } },
             { title: 'Throwing and sticky items', paragraphs: [
-                'Many seeds deliver their effect to a thrown target. Berries can support teammates. Straight throws stop at walls, while lobbed rocks can cross walls; range and piercing depend on the item and IQ skills.',
+                `Many seeds deliver their effect to a thrown target. Berries can support teammates. Straight throws stop at walls and fly up to ${BALANCE.throwRange} tiles, while lobbed rocks sail over them; range and piercing depend on the item and on the Power Pitcher, Pierce Hurler and Gap Prober IQ skills.`,
                 'Sticky items are unusable until cleansed. The Cleanse Orb is the explicit counter to sticky bag items. Check what you are throwing: using a status seed yourself can inflict its status on you.',
+            ], note: 'An item stuck to a Pokémon rather than sitting in the bag is not modelled — a held item can never become sticky.' },
+            { title: 'The full catalogue', paragraphs: [
+                `There are ${ITEM_COUNTS.total} item rows in the game, of which ${ITEM_COUNTS.furniture} are furniture, wallpapers and floors for your home; those are browsed at Wares rather than listed here. The rest are below, generated from the registry.`,
+                'Every description is the one the game’s own information panel shows you, so nothing here can quietly disagree with what you read in the bag.',
+            ], table: FOOD_TABLE, extraTable: SEED_ORB_TABLE },
+            { title: 'Held items, tools and ammunition', table: HELD_TABLE, extraTable: THROWABLE_TM_TABLE },
+            { title: 'Stones and evolution items', paragraphs: [
+                `${ITEM_COUNTS.stones} Mega stones are in the game. A stone is held, not used: equip it on the species it belongs to and that Pokémon walks into the dungeon already Mega Evolved, for the whole run, reversibly.`,
+            ], table: STONE_TABLE,
+            difference: 'Mega Evolution is a mode you enter the dungeon in, not a once-per-battle transformation. There is no Key Stone and no mid-fight button; you buy the stone in town, equip it, and it holds until you unequip it.',
+            note: 'Wands, Boxes and the keys that open sealed chambers are categories the game does not have at all.' },
+        ],
+    },
+    {
+        id: 'party', title: 'Your team',
+        summary: 'Levels, moves, evolution and who comes with you.',
+        sources: [
+            'src/app/shared/lib/dungeon/progression/xp-engine.ts',
+            'src/app/shared/lib/dungeon/progression/level-up.ts',
+            'src/app/shared/lib/dungeon/progression/move-learn.ts',
+            'src/app/shared/lib/dungeon/progression/evolution.ts',
+            'src/app/core/services/save/party-slots.ts',
+            'src/app/shared/lib/dungeon/turn-system/leader-switch.ts',
+        ],
+        topics: [
+            { title: 'Who goes in', paragraphs: [
+                'A dungeon party is the leader plus one partner. It was three for a while and came down to two: parties stack in multiplayer, and three Pokémon each made bosses trivial. Everyone else waits in storage, and the party is arranged in town.',
+                'You can hand leadership to your partner in the middle of a floor. If the leader faints, the next member takes over; when the last one falls, the team collapses.',
+                'A run that ends in collapse can be rescued by another player, or abandoned for the ordinary penalty. Either way the items you were carrying live in exactly one place at a time, so nothing is duplicated and nothing is silently dropped.',
             ] },
+            { title: 'Experience and levels', paragraphs: [
+                'The killer takes full experience and every other party member takes half. Levelling uses one curve for every species — total experience is level cubed — so nothing gains levels faster than anything else by being a different species.',
+                'The generation-9 data ships no experience yields, so a Pokémon’s worth is approximated from its base stat total, and a catch-up factor means an under-levelled recruit climbs quickly while an over-levelled one gains a trickle. That factor is the main-series one.',
+                'Level-ups can teach a move. When all four slots are full you are asked which to forget. Only moves the engine can actually perform are ever offered.',
+            ], note: 'There is no move relearner, no egg moves, and no move linking. A move you forget is gone, and the moves your Pokémon would have learned earlier cannot be recovered.' },
+            { title: 'Evolution', paragraphs: [
+                'Evolution happens at the Luminous Spring in town and never inside a dungeon. A member that meets its conditions is listed there with a preview of what it becomes.',
+                'Four kinds of condition are recognised, taken from the original games rather than from the main series: a level; an IQ threshold, which means Gummis; a specific item, which is consumed; or the catch-all Luminous Ribbon, which stands in for trade and friendship evolutions. Gender and known-move conditions are read too, so Burmy becomes Wormadam or Mothim as it should.',
+                'Evolving keeps your moves, your roster entry, your party slot and your experience total, and recomputes stats at the same level. It never jumps you a level.',
+                'An evolution whose target has no sprite is hidden rather than shown and then failing.',
+            ], difference: 'Friendship and trade evolutions do not exist as such. Those species evolve with a Luminous Ribbon, sold rarely. And IQ — the Gummi stat — is a real evolution condition here, which it never is in the main series.' },
         ],
     },
     {
@@ -192,10 +824,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Recruitment expands your roster; feeding Gummis develops each Pokémon’s own IQ skills.',
         sources: [
             'src/app/shared/lib/dungeon/progression/recruitment.ts',
+            'src/app/shared/lib/dungeon/progression/pmd-recruit-data.generated.ts',
             'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
             'src/app/core/scenes/dungeon/dungeon.scene.ts',
             'src/app/shared/lib/pokemon-data/pmd-gummi.ts',
             'src/app/shared/lib/pokemon-data/pmd-iq.ts',
+            'src/app/shared/lib/pokemon-data/pmd-iq-data.generated.ts',
             'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
         ],
         topics: [
@@ -207,17 +841,73 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: {
                 caption: 'Leader level bonus for boostable wild recruitment', headings: ['Leader level', 'Added chance'],
                 rows: [['1–29', '0 percentage points'], ['30–39', '5 points'], ['40–49', '7.5 points'], ['50–98', '12.5 points'], ['99–100', '24.5 points']],
-            } },
+            },
+            difference: 'Capture rate from the main series has nothing to do with this. Rates come from the original Mystery Dungeon tables, where an evolved Pokémon’s base rate is a negative number: several species genuinely cannot be recruited at all until level bands, rank and a Friend Bow have pushed the total above zero. A legendary boss is only recruitable on a revisit, never on the clear that first beat it, and only once ever.' },
             { title: 'Feeding Gummis', paragraphs: [
                 'IQ belongs to an individual Pokémon and is capped at 999. A Gummi matching either of the eater’s types gives +5 IQ. Otherwise, compare the Gummi’s type against each defending type: super-effective gives +4, neutral +3, resisted +2, and immunity +1. For dual types, take the better single-type result, not their product.',
                 'Wonder Gummi gives +15 IQ and Nectar +10 regardless of type. In a dungeon, the IQ-gain item path also restores 20 Belly. Feeding at base develops the selected roster member.',
                 'IQ groups determine which skills unlock at each threshold. Older species have authored groups; species absent from that table use an egg-group mapping, with F as the fallback. Skills activate when the IQ threshold and group match; this is not a free choice of every skill.',
-            ], note: 'An unlocked skill name does not always mean a separate mechanic exists. Escapist, Collector, No-Charger, Item Master and Item Catcher have no dedicated effect here. Course Checker, Exclusive Move-User and Status Checker overlap existing AI behavior; Nature Gifter’s party-wide seed effect is not wired. Use this guide’s implemented examples rather than assuming every original-game skill works.' },
-            { title: 'Useful implemented skills', bullets: [
-                'Sure-Hit Attacker bypasses accuracy; Critical Dodger prevents critical hits. Erratic Player sharpens type matchups.',
-                'PP Saver can prevent PP spending; Fast Friend helps recruitment; Haggler affects Kecleon prices.',
-                'Map Surveyor, Stair Sensor, and Acute Sniffer assist exploration. Trap Seer and Trap Buster interact with traps.',
-                'All-Terrain Hiker permits water and lava traversal; Absolute Mover allows wall traversal while still respecting the floor boundary.',
+            ] },
+            { title: 'Every IQ skill', paragraphs: [
+                `There are ${IQ_COUNTS.total} skills. ${IQ_COUNTS.total - IQ_COUNTS.inert} of them do something; ${IQ_COUNTS.inert} unlock and then sit there. Which ones a given Pokémon can ever unlock depends on its IQ group, shown in the table — a skill your Pokémon’s group does not include will never appear no matter how many Gummis it eats.`,
+                'Skills marked for an ally act on the ally AI and do nothing for whoever is leading; skills marked for the leader are the other way round.',
+            ], table: IQ_TABLE,
+            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behaviour the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on: there are no deposit boxes to collect, nothing throws items at your team, and seeds still affect only the Pokémon that eats them.` },
+        ],
+    },
+    {
+        id: 'rank', title: 'Team rank & jobs',
+        summary: 'Rank is a second track beside your Pokémon’s levels. It buys bag space, storage, better recruiting and a bigger stall at the Trade Post.',
+        sources: [
+            'src/app/shared/config/rank.config.ts',
+            'src/app/shared/lib/dungeon/progression/rank-engine.ts',
+            'src/app/shared/lib/missions/run-missions.ts',
+            'src/app/shared/config/story-quests.ts',
+        ],
+        topics: [
+            { title: 'The ladder', paragraphs: [
+                'Rank points come from jobs, story quests, player rescues and, in small amounts, from clearing a dungeon for the first time. They only ever go up, and rank is recalculated in town rather than mid-expedition, so your bag cannot change size underground.',
+                'The badges are placeholders — an emoji each — until a real set of rank badge sprites is drawn.',
+            ], table: RANK_TABLE },
+            { title: 'The bulletin board', bullets: [
+                'A new board is generated every day at midnight UTC, from the date alone, which means every player in the world sees the same jobs. You can play the board offline; the same list is produced on your own device from the same rule.',
+                'Five kinds of job: rescue a Pokémon, defeat an outlaw, find an item, deliver an item, and escort somebody fragile to a destination.',
+                `You may hold ${BOARD.maxAcceptedMissions} accepted jobs at once, and several can resolve in the same run — that is encouraged, not an exploit.`,
+                'A job pays money and rank points by difficulty, and some pay an item. Deeper target floors pay more than shallow ones in the same dungeon.',
+                `Story quests are hand-written and pay more. There are ${STORY_QUESTS.length} of them.`,
+            ] },
+            { title: 'Player rescues', paragraphs: [
+                'A fallen team can post an SOS. A rescuer claims a job and enters the same seeded dungeon to reach the fallen-team marker. These jobs need sign-in and an online service; ordinary solo play does not require a rescue connection.',
+                'The rescue mission carries the team name, leader species, collapse floor and dungeon seed. The current mission adapter places a boss-floor collapse marker on the last regular floor (target floor capped at 5).',
+                'Rescue rewards include 30 rank points and a difficulty-based item, plus an optional thank-you item from the fallen player. The job can be open, claimed, rescued, or expired; the fallen player can cancel their own request.',
+                'You cannot rescue yourself, and a team awaiting rescue cannot start a new story expedition until the matter is settled — though the Pit stays open.',
+            ], note: 'Rescue codes — the passwords the original games used to pass a rescue between players who are not connected — do not exist. Wonder Mail does not exist either. Everything goes through the online job board.' },
+        ],
+    },
+    {
+        id: 'multiplayer', title: 'Playing together',
+        summary: 'Rooms are peer to peer, the dungeon is shared by its seed, and your save is always yours.',
+        sources: [
+            'src/app/core/services/party/party-session.service.ts',
+            'src/app/core/services/party/floor-sync.service.ts',
+            'src/app/core/services/chat/chat.service.ts',
+            'src/app/shared/lib/dungeon/rng.ts',
+            'src/app/shared/lib/dungeon/turn-system/entity-types.ts',
+            'src/app/core/services/database/database.service.ts',
+        ],
+        topics: [
+            { title: 'How a shared dungeon works', bullets: [
+                'Players connect to each other directly; there is no game server in the middle. One player hosts the floor.',
+                'The floor itself is generated from a seed, so every player builds the same map, the same items and the same traps from the same number rather than being sent a copy of it.',
+                'The host resolves the enemies: their HP, their knockouts and their turns are its answers, and everybody else is shown them. Things that are yours alone — your recruits, your bag, your IQ rolls — are decided on your own machine.',
+                'A downed player can watch while the others keep going, and comes back on a revive or at the next floor.',
+                'Anything you can do alone you can do offline. Saving is local first and synced afterwards; no door in the game waits on a server answer.',
+            ], note: 'A Decoy cast by one player is invisible to the others. The knockout report a non-host sends has no acknowledgement and no retry, so a lost message can leave two players disagreeing about whether something died.' },
+            { title: 'Talking', bullets: [
+                'Quick Chat is a fixed vocabulary of phrases, available everywhere, and your team rank unlocks more of them.',
+                'Team Talk is free typing, scoped to your party, and it is on whenever you are in a party.',
+                'What is said appears as a bubble over the speaker and in a corner log.',
+                'Emotes are bought in town and played from a wheel.',
             ] },
         ],
     },
@@ -229,12 +919,17 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/core/services/home/home-visit.store.ts',
             'src/app/shared/config/furniture-registry.ts',
             'src/app/shared/config/swatch-registry.ts',
+            'src/app/shared/config/home.config.ts',
         ],
         topics: [
             { title: 'Furniture is inventory', paragraphs: [
                 'Buy furniture through Wares, then place it with the home editor. A placed piece moves out of the bag: one piece occupies one place. Pick it back up to rearrange your inventory. Placement checks room limits and blocked spaces.',
                 'Furniture, wallpaper, floor swatches, terrain and home upgrades provide different ways to customize the plot. Keep paths and entrances usable as you arrange a room.',
                 'Live visits show the host’s home. Visitors cannot edit the owner’s layout or water their flowers; those changes belong to the owner.',
+            ] },
+            { title: 'Growing the house', paragraphs: [
+                `Your plot starts as a tent and grows through tiers paid for with Persian’s loans — ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(n => n.toLocaleString('en')).join(', ')} Poké. Each tier adds placement slots inside and out, a bigger yard, and room for more residents.`,
+                'Wallpapers and floors are chosen in the editor rather than placed; both come from the dungeon tilesets, so a room can be dressed as any place you have been.',
             ] },
         ],
     },
@@ -300,24 +995,78 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Solo bouts award a belt on the first clear and unlock the next challenge. The ladder runs from Marowak through the Bidoof gang, Magnemite patrol, Kecleon dispute, Team Rascal, Team Alakazam, and a final Marowak bout.',
                 'Rulesets change the arena and level cap: Bare 15, Pillars 20, Hazard 30, Tide 40, Master 55. Pillars, traps and water make positioning part of the challenge. Some first clears award an item; repeat wins pay tickets.',
                 'The dojo also has multiplayer sparring sessions. Their arena and team rules are separate from a normal dungeon expedition; AI enemy damage tuning does not weaken a peer’s attacks.',
-            ] },
+            ], difference: 'Sparring caps the level and nothing else. Your moves, your held item and your IQ skills all come through the door with you, so a lower-level team that has been prepared carefully beats a higher-level one that has not. Nothing that happens on the mat touches your progression.' },
         ],
     },
     {
-        id: 'trading-rescues', title: 'Trading & rescues',
-        summary: 'Help other teams and exchange goods through the online services.',
-        sources: ['src/app/core/services/market/market.service.ts', 'src/app/core/services/rescue/rescue.service.ts'],
+        id: 'pastimes', title: 'The Play Yard & other pastimes',
+        summary: 'Games that pay tickets rather than experience. Nothing here can set your progress back.',
+        sources: [
+            'src/app/shared/lib/minigames/yard-games.ts',
+            'src/app/shared/lib/minigames/casino.ts',
+            'src/app/core/services/casino/casino.service.ts',
+            'src/app/shared/lib/minigames/rock-paper-scissors.ts',
+            'src/app/shared/config/yard-prizes.ts',
+            'src/app/core/services/party/table-session.service.ts',
+        ],
+        topics: [
+            { title: 'Tables in the Play Yard', bullets: [
+                'Three games are built: chess, Gummi Drop and Concentration. Each is a table you sit at, against another player or against an NPC with a personality of its own.',
+                'A table runs the same way whether the opponent is a person or an NPC: the game itself is a deterministic set of rules, and the moves are what travel.',
+                `Wins pay tickets, draws pay fewer, and there is a daily ceiling — ${BALANCE.yardTicketsPerWin} per win up to ${BALANCE.yardTicketCapPerDay} a day. Tickets buy prizes at the yard rather than anything that affects a dungeon.`,
+                'Tables can be bought as furniture and played at home, under the same daily ceiling. Furniture never has stats.',
+            ] },
+            { title: 'Other things to do', bullets: [
+                'Munchlax plays rock-paper-scissors. One scored game a day; practise as much as you like. His bias for the day is fixed and identical for everybody, so his tell is honest.',
+                'The casino runs a coin toss and a hand of blackjack against the house, and a dig you may take once a day.',
+                `Sparring at the dojo caps the level and nothing else. Money staked on a spar is held in a pool for ${Math.round(BALANCE.casino.sparPoolLifetimeMs / 60000)} minutes and settled when the bout ends.`,
+            ], note: 'Games in this section are being worked on right now and this description is deliberately brief; it will be filled in once they settle.' },
+        ],
+    },
+    {
+        id: 'trading-rescues', title: 'Trading & the Trade Post',
+        summary: 'Exchange goods through the online services, and understand what can and cannot leave your save.',
+        sources: ['src/app/core/services/market/market.service.ts', 'src/app/core/services/rescue/rescue.service.ts', 'src/app/shared/config/item-registry.ts'],
         topics: [
             { title: 'Pelipper’s Trade Post', paragraphs: [
                 'The Post handles listings, purchases, parcels, import stock, and Vault withdrawals. Trading requires sign-in and a working connection. If the courier is unavailable, a cached page may still be visible; it is not proof that a trade can complete.',
                 'Only server-held Vault goods trade. Your local bag, storage, roster, and carried Poké are separate. There is no general deposit button that turns a locally saved item or Pokémon into a tradeable Vault good.',
                 'Withdrawal moves eligible goods from the Vault into your save. Treat it as a one-way move, not a way to shuttle local goods back onto the market.',
+                'How many listings you may keep open at once is a rank perk, from one stall at Normal to twelve at Guildmaster.',
+            ], difference: 'This is not main-series trading, and the restriction is the point. Your save is authoritative on your own machine, which means anything in it could in principle be edited; so only goods the server itself minted — starters, partners, raid prizes, Vault stock — can ever be traded or sparred with. Everything else stays yours and stays home.' },
+        ],
+    },
+    {
+        id: 'gaps', title: 'What is not built yet',
+        summary: 'One place that collects everything this guide marks as missing, so you can tell a gap from a bug.',
+        sources: [
+            'docs/design/30-pmd-feature-gaps.md',
+            'src/app/shared/lib/dungeon/turn-system/move-support.ts',
+            'src/app/shared/lib/pokemon-data/pmd-ability-effects.ts',
+            'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
+            'src/app/shared/lib/dungeon/turn-system/status-engine.ts',
+        ],
+        topics: [
+            { title: 'In a dungeon', bullets: [
+                `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld rather than performed, including every one-hit knockout move. They are listed by reason in the moves section.`,
+                `${UNMODELLED_STATUSES.length} status conditions from the original games have no equivalent state here.`,
+                `${ABILITY_COUNTS.inert} abilities are described but do nothing.`,
+                `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
+                'The Grudge Trap is the one canon trap with no entry.',
+                'The Secret Bazaar, sealed chambers and their keys, deposit boxes, and the darkness that shrinks your sight on some floors are all absent.',
+                'Allies do not tick status conditions, so an ally’s poison never hurts it and a seed on your partner drains nothing.',
+                'Held items never become sticky, although bag items do.',
+                'Move linking, egg moves and a move relearner do not exist.',
+                'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',
+                'The combat log is English only. Story and dialogue are translated; the dungeon log is not.',
             ] },
-            { title: 'Player rescues', paragraphs: [
-                'A fallen team can post an SOS. A rescuer claims a job and enters the same seeded dungeon to reach the fallen-team marker. These jobs need sign-in and an online service; ordinary solo play does not require a rescue connection.',
-                'The rescue mission carries the team name, leader species, collapse floor and dungeon seed. The current mission adapter places a boss-floor collapse marker on the last regular floor (target floor capped at 5).',
-                'Rescue rewards include 30 rank points and a difficulty-based item, plus an optional thank-you item from the fallen player. The job can be open, claimed, rescued, or expired; the fallen player can cancel their own request.',
-            ] },
+            { title: 'Around the game', bullets: [
+                'Dungeon unlocking is still a single chain, one dungeon at a time. Regions, story gates on dungeons and lateral routes are designed and not built; the same declarative gate the design calls for is real and in use, but for town places, your home and story steps rather than for dungeons.',
+                'The weekly raid does not scale to the party. It is a flat endgame wall offered from your first clear.',
+                'Rescue codes and Wonder Mail passwords do not exist; rescues go through the online board.',
+                'Rank badges are emoji placeholders.',
+                'Some fishing prizes are recorded as owned without a placeable object behind them.',
+            ], note: 'This list is generated from the same registries the rest of the guide reads, so the counts above move on their own as things are built. The prose beside them is maintained by hand and reviewed with the page.' },
         ],
     },
     {
@@ -386,3 +1135,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
     },
 ];
+
+/** Exported for the spec: the curated lists it fences against the registries. */
+export const WIKI_CURATED = {
+    trapEffects: TRAP_EFFECTS,
+    abilityHandledElsewhere: ABILITY_HANDLED_ELSEWHERE,
+    townFeatureNames: TOWN_FEATURE_NAMES,
+    iqSkillsInert: IQ_SKILLS_INERT,
+    unmodelledStatuses: UNMODELLED_STATUSES,
+    blockedReasonOrder: BLOCKED_REASON_ORDER,
+};

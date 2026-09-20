@@ -65,7 +65,7 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // register back to the square and left her anchor here carrying the
         // tree-hut DOOR (`guildhall`), which is PMDO's own marker anyway.
         // The casino adds one anchor on the east edge of the Play Yard.
-        expect(STATIONS).toHaveLength(22);
+        expect(STATIONS).toHaveLength(23);
         expect(new Set(STATIONS.map(s => s.name))).toContain('mission_board');
         // Every row the scene mounts names a point that is actually there —
         // a typo'd anchor would otherwise fall back to its hardcoded
@@ -139,6 +139,31 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
                 ).toBeGreaterThanOrEqual(64);
             }
         }
+    });
+
+    it('declares every keeper standing on walkable ground swappable', () => {
+        // The keeper place-swap's declaration rule, checked both ways against
+        // the shipped colliders (owner 2026-09-20; `district-stations.ts`).
+        // A keeper the walker can stand on top of is one the walker has been
+        // silently walking THROUGH and must trade places with; a keeper
+        // behind a counter must not, because the swap would put the walker
+        // inside the obstacle layer.
+        //
+        // The mega-stone Kecleon is the second case and the one the owner's
+        // report named: `shop` is PMDO's painted market counter, his post is
+        // inside it, and the nearest ground a player can stand on is 9px
+        // south of him on the other side of the stall. Nothing about him can
+        // be swapped with, and what stops a player there is the counter.
+        for (const station of NORTH_STATIONS.filter(s => s.npcId)) {
+            const point = marker(station.anchor);
+            const onGround = SOUTH_REACH.standable(point);
+            expect(
+                station.swappable ?? false,
+                `keeper '${station.key}' at (${point.x},${point.y}) stands on ` +
+                    `${onGround ? 'walkable ground' : 'a collider'} — swappable must say so`,
+            ).toBe(onGround);
+        }
+        expect(NORTH_STATIONS.find(s => s.key === 'megashop')!.swappable ?? false).toBe(false);
     });
 
     it('every entrance marker is standable ground, not scenery', () => {
@@ -248,6 +273,23 @@ describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
                         `${Math.round(distance)}px apart`,
                 ).toBeGreaterThanOrEqual(64);
             }
+        }
+    });
+
+    it('leaves all three Landing keepers behind their counters, unswappable', () => {
+        // The same both-ways rule as the Guild Grounds. All three of the
+        // Landing's keepers are on the water side of something — Pelipper's
+        // post, the spring statue, Whiscash at the end of the pier — so none
+        // of them stands on ground a walker could be put on, and none is
+        // declared `swappable`.
+        for (const station of SOUTH_STATIONS.filter(s => s.npcId)) {
+            const point = southMarker(station.anchor);
+            const onGround = SOUTH_REACH_FROM_ROAD.standable(point);
+            expect(
+                station.swappable ?? false,
+                `keeper '${station.key}' stands on ` +
+                    `${onGround ? 'walkable ground' : 'a collider'}`,
+            ).toBe(onGround);
         }
     });
 

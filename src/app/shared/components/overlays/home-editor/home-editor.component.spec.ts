@@ -85,10 +85,39 @@ class FakeSave {
         return true;
     }
 
-    async bankToStorage(itemId: string, qty = 1) {
+    /**
+     * Uncapped here on purpose — these screens are about what the overlay
+     * DRAWS, and the cap arithmetic that decides where a picked-up piece
+     * lands (and the locked-bin dead end it used to create) is spec'd
+     * against the real semantics in `home-editor.store.spec.ts`.
+     */
+    async storeGranted(itemId: string, qty = 1) {
         const row = this.storage.find(e => e.itemId === itemId);
         if (row) row.qty += qty;
         else this.storage.push({ itemId, qty, lockedQty: 0 });
+        return true;
+    }
+
+    async addToBag(itemId: string, qty = 1) {
+        const row = this.bag.find(e => e.itemId === itemId);
+        if (row) row.qty += qty;
+        else this.bag.push({ itemId, qty });
+        return true;
+    }
+
+    async withdrawLockedFromStorage(itemId: string, qty = 1) {
+        const row = this.storage.find(e => e.itemId === itemId);
+        if (!row || row.lockedQty < qty) return false;
+        row.lockedQty -= qty;
+        await this.addToBag(itemId, qty);
+        return true;
+    }
+
+    async normalizeStorageOverflow() {
+        for (const row of this.storage) {
+            row.qty += row.lockedQty;
+            row.lockedQty = 0;
+        }
     }
 }
 
