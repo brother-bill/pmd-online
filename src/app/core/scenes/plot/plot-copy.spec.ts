@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 
 import {
     ConfirmDialogComponent,
@@ -152,6 +153,7 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
                 { provide: DialogRef, useValue: { close: vi.fn() } },
                 { provide: LibSoundFxService, useValue: { play: () => undefined } },
                 { provide: PortraitLoaderService, useValue: { getPortraitUrl: async () => null } },
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
             ],
         });
         const fixture = TestBed.createComponent(StoryTextDialogComponent);

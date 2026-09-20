@@ -222,10 +222,38 @@ scrollable history above the native input and Quick Chat controls. Help and
 the solo Start Party action sit in a disclosure to keep the bar compact.
 The bar uses `--ui-magnification` directly, with lengths in `em` and viewport
 caps in real pixels (screen-space sibling of the design-space overlay).
+The log shows **~5–6 lines** (`min(10em, 30dvh)`, panel capped at `55dvh`);
+3.8em drew two, which is not enough of a combat log to follow a fight.
+Its fill is `rgba(10, 10, 18, 0.78)` — you can see the floor you are standing
+on through it, and against the worst backdrop there is (a pure white tile) the
+composite is `rgb(64,64,70)`: body copy 10.3:1, the 0.85-opacity notices
+8.0:1, the gold hint row 6.4:1. Touch landscape goes further (0.7 → 7.6 /
+6.0 / 4.8:1) because there it covers live gameplay. Redo that arithmetic
+before taking either one lower; the gold is the first thing to fail.
 
 **Dungeon.** The same bar is the combat log and stays visible during play.
 Opening chat adds the composer to it; Escape removes the composer while
 leaving the shared transcript visible. There is no separate log preview.
+Shut, the affordance is the same compact Chat button the hub shows, not a
+full-width row restating the shortcut — the shortcut lives in its title and
+its accessible name.
+
+**It does not stay forever.** Closed and with nothing new for
+`BALANCE.chatIdleFadeMs` (5s), the log fades out and the bar's own fill and
+border go with it, leaving only the compact button in the corner. Any new
+line — combat or chat — brings it straight back, and opening the panel
+suspends the clock entirely. The **button never fades**: it is the only way
+back in on touch, and the 2026-09-12 report ("no chat appears") is what a
+hidden entry point costs. The fade uses `visibility`, not `aria-hidden`: the
+log is a focusable `role="log"` region, so `aria-hidden` on it would be a
+4.1.2 violation and a tab stop into nothing.
+
+**And it is not there during a dungeon cutscene.** A boss intro or outro is a
+composed shot; a combat log floating over it is a blemish on it. The hub and
+the districts deliberately keep chat up through *their* cutscenes — there the
+party is standing around watching together and talking over it is the point.
+`DungeonTurnStore.cutsceneActive` is the one flag, written only by the
+dungeon scene, which already tracked it privately for the round auto-pass.
 
 **Touch.** Portrait docks the bar below the canvas, over the control deck.
 Landscape docks it across the top, clear of the bottom corner controls.
@@ -235,6 +263,16 @@ The input remains native so the platform keyboard can open.
 `role="log" aria-live="off"`: combat does not queue a stream of speech.
 A separate polite status region announces only the latest incoming peer chat.
 Players can scroll back without new arrivals pulling them away from history.
+
+**Scroll pinning.** The log follows the newest line unless the player has
+deliberately scrolled up, and "at the bottom" is judged with one line's worth
+of slack (`LOG_STICK_EPSILON_PX`), not one pixel. The one-pixel test is what
+broke it: `scrollTop` is fractional under a fractional device pixel ratio
+while `scrollHeight`/`clientHeight` are rounded integers, so a box scrolled
+fully to its end could report a gap bigger than the tolerance that was
+supposed to turn following back on — and once it latched off, every new line
+arrived off screen. The log also sets `overflow-anchor: none`, because scroll
+anchoring pins the viewport near the top when content is appended below it.
 
 ---
 
@@ -246,9 +284,19 @@ the existing short release grace. The dungeon and shared district input gates
 include it. Keydowns inside the bar stop before scene/global menu handlers;
 keyup still reaches Phaser to release keys held before focus moved.
 
-- **T** opens chat and focuses the native input. Clicking the pill does the
-  same. **Y** and **/** remain aliases. Text fields, contenteditable regions,
-  modified shortcuts, composition, repeated keys and modal dialogs are excluded.
+- **T toggles** chat: it opens the bar and focuses the native input, and it
+  shuts it again. Clicking the pill opens it. **Y** and **/** are aliases of
+  the same toggle. Text fields, contenteditable regions, modified shortcuts,
+  composition, repeated keys and modal dialogs are excluded — so a T typed
+  into the composer is text, never the shortcut.
+  The key and its on-screen label come from **one constant**
+  (`CHAT_TOGGLE_KEYS` / `CHAT_KEY_LABEL` in the widget). Until 2026-09-20 they
+  did not: the binding was T and `aria-keyshortcuts` said T, while every hint
+  was built from `choose('Y', 'SELECT')` and taught Y. The owner hit exactly
+  that ("I thought it was T but it says Y"). The hint string is
+  `story.chat.hintToggle`; `story.chat.hint` (open-only) survives for the
+  Play Together dialog, which still names Y and should be moved onto the
+  constant the next time that file is open.
 - **Enter** sends only when the input owns it. IME confirmation does not send.
 - **Escape** closes the composer and returns focus to the game canvas, so
   Space/Enter act on gameplay rather than reopening the pill. The release

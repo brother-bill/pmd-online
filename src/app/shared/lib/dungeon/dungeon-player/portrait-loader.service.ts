@@ -126,6 +126,26 @@ export class PortraitLoaderService {
     }
 
     /**
+     * The memoised answer `getTraitsForVariant` already holds, or null when
+     * this id has never been resolved.
+     *
+     * Synchronous on purpose. Awaiting the async twin costs a microtask even
+     * on a pure cache hit, and a microtask is a rendered frame: the story box
+     * swapping a speaker's emotion repainted with NO portrait for that frame
+     * and then popped the new one in. With this the common case (the trait is
+     * memoised and its bitmap is already decoded — `preloadTraits` on the
+     * previous line saw to that) resolves in the same tick the line changes,
+     * so there is no frame where the portrait is missing.
+     */
+    peekTraitsForVariant(
+        pokemonId: string,
+        variantId?: string,
+    ): { variantId: string; variant: PortraitVariant | null } | null {
+        const id = this.pad4(pokemonId);
+        return this.traitsMemo.get(`${id}:${variantId || '0000'}`) ?? null;
+    }
+
+    /**
      * Load a single image and cache it properly
      */
     private async loadImage(rel: string): Promise<CachedImage> {
