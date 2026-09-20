@@ -1,4 +1,4 @@
-import { decideTransferRepair, isPlaced, ownedCopies } from './transfer-recovery';
+import { decideTransferRepair, isPlaced, movedInstance, ownedCopies } from './transfer-recovery';
 import type { PmdFurnitureTransferDirection } from '../../../core/services/database/database.service';
 
 /**
@@ -106,6 +106,36 @@ describe('ownedCopies', () => {
 
     it('is zero for an id nobody owns', () => {
         expect(ownedCopies('lamp', [{ itemId: 'table', qty: 5 }])).toBe(0);
+    });
+});
+
+describe('movedInstance', () => {
+    const before = [{ id: 'main', placed: [{ instanceId: 'lamp-1' }] }, { id: 'ext', placed: [] }];
+
+    it('names the piece a placement adds', () => {
+        const after = [
+            { id: 'main', placed: [{ instanceId: 'lamp-1' }, { instanceId: 'chair-2' }] },
+            { id: 'ext', placed: [] },
+        ];
+        expect(movedInstance(before, after)).toEqual({ added: 'chair-2' });
+    });
+
+    it('names the piece a pick-up removes', () => {
+        expect(movedInstance(before, [{ id: 'main', placed: [] }])).toEqual({ removed: 'lamp-1' });
+    });
+
+    it('says nothing about a write that moves no furniture', () => {
+        // A swatch, a garden roll, a tier bump: same placements, new layout.
+        expect(movedInstance(before, structuredClone(before))).toEqual({});
+        expect(movedInstance(undefined, undefined)).toEqual({});
+    });
+
+    it('says nothing about a multi-piece rewrite', () => {
+        // A restore or a tier growth is not a transfer, and repairing it
+        // one instance at a time would be repairing the wrong thing.
+        const after = [{ id: 'main', placed: [{ instanceId: 'a' }, { instanceId: 'b' }] }];
+        expect(movedInstance(before, after)).toEqual({});
+        expect(movedInstance(after, [{ id: 'main', placed: [] }])).toEqual({});
     });
 });
 
