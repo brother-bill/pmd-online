@@ -17,6 +17,7 @@ import { DungeonObjectManager } from '../../../shared/lib/dungeon/dungeon-object
 import { DungeonItemManager } from '../../../shared/lib/dungeon/dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from '../../../shared/lib/dungeon/dungeon-state';
 import { DialogService } from '../../services/dialog/dialog.service';
+import { StorySayService } from '../../services/dialog/story-say.service';
 import { DialogDungeonGeneratorComponent } from '../../../shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { DialogPokemonSelectorComponent } from '../../../shared/components/dialog/pokemon-selector-dialog/pokemon-selector-dialog.component';
 import { inject } from '@angular/core';
@@ -230,10 +231,7 @@ import type {
     RescueRewardResult,
 } from '../../../shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import type {
-    StoryTextData,
-    StoryTextResult,
-} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { MoveReplaceDialogComponent } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import type { MoveReplaceData } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
@@ -273,6 +271,7 @@ export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly assetService = inject(AssetService);
     private readonly dialogService = inject(DialogService);
+    private readonly storySay = inject(StorySayService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly dungeonLoader = inject(DungeonLoaderService);
 
@@ -389,8 +388,23 @@ export class DungeonScene extends BaseScene {
      * The round auto-pass reads it: a watcher who is also in combat range
      * counts as engaged, so without passing they'd hold the party's round
      * until the 60s AFK backstop — every round, for the whole cutscene.
+     *
+     * Writing it also mirrors it into `DungeonTurnStore.cutsceneActive`,
+     * which is how the screen-space chat widget knows to get out of the way
+     * (doc 23 §4). A getter/setter rather than N call sites: the four places
+     * that flip this are already paired try/finally, and a fifth one that
+     * forgot the mirror would read as "chat sat over the boss intro again".
      */
-    private cutsceneActive = false;
+    private _cutsceneActive = false;
+
+    private get cutsceneActive(): boolean {
+        return this._cutsceneActive;
+    }
+
+    private set cutsceneActive(active: boolean) {
+        this._cutsceneActive = active;
+        this.dungeonTurnStore.setCutsceneActive(active);
+    }
 
     /** The saved roster leader driving species/level/xp/moves this run. */
     private leaderEntry?: PmdRosterEntry;
@@ -6354,16 +6368,10 @@ export class DungeonScene extends BaseScene {
             boss: { species: def.boss.species, dexNo: def.boss.dexNo },
             dungeonId: def.id,
             script: await this.buildDungeonStoryScript(),
-            say: async lines => {
-                const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
-                    StoryTextDialogComponent,
-                    { data: { lines }, disableClose: true, ...STORY_DIALOG_BACKDROP },
-                );
-                const picks = (await firstValueFrom(ref.closed)) as unknown as
-                    | StoryTextResult
-                    | undefined;
-                return picks ?? {};
-            },
+            // StorySayService, not a dialog per batch: consecutive beats
+            // reuse the box that is already open, so the panel and the
+            // speaker's portrait never blink out between two sentences.
+            say: lines => this.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP }),
             spawnLoneBoss: pos => this.spawnCutsceneActor(def.boss.species, pos),
             placeGoldenChest: pos => this.placeGoldenChest(pos),
             // Chest money is run-locked (doc 03): profile-credited only on

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { StoryTextDialogComponent } from './story-text-dialog.component';
 import type { StoryTextData } from './story-text-dialog.component';
+import { TranslationService } from '@singularity/ngx-utils';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { providePmdSoundFx } from '../../../providers/pmd-sound-fx.provider';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -62,6 +63,10 @@ function render(lines: StoryTextData['lines'], cache?: Set<string>) {
             { provide: DIALOG_DATA, useValue: { lines } satisfies StoryTextData },
             { provide: DialogRef, useValue: { close: vi.fn() } },
             { provide: PortraitLoaderService, useValue: {} },
+            // The box keys its own chrome (the ▼ advance control, the choice
+            // group's name); this spec is about sound, so a pass-through
+            // keeps it out of ngx-translate's provider graph.
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: SceneService, useValue: { getCurrentScene: () => hub.scene } },
             providePmdSoundFx(),
         ],

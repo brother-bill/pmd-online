@@ -74,6 +74,31 @@ const ARROW_NATIVE_INPUT_TYPES = new Set([
     'radio',
 ]);
 
+/**
+ * `<input>` types that hold no typed text, so W/A/S/D on one is a direction
+ * rather than a character. Everything NOT here (text, search, number, date,
+ * and any unknown type — the DOM reports those as `'text'`) keeps the letter.
+ */
+const NON_TEXT_INPUT_TYPES = new Set([
+    'checkbox',
+    'radio',
+    'range',
+    'color',
+    'file',
+    'button',
+    'submit',
+    'reset',
+    'image',
+]);
+
+/** The walker's keys, mirrored onto the dialog cursor (see `navKeyFor`). */
+const WASD_TO_ARROW: Record<string, string> = {
+    w: 'ArrowUp',
+    a: 'ArrowLeft',
+    s: 'ArrowDown',
+    d: 'ArrowRight',
+};
+
 /** Pad actions the dialog bridge registers (namespaced, doc 10 input worlds). */
 const PAD_ACTIONS = {
     UP: 'pmdDialogUp',
@@ -93,10 +118,11 @@ const PAD_ACTIONS = {
  *   the character doesn't keep walking behind an open dialog: Phaser reads
  *   key STATE, so a dialog's preventDefault can never stop it — only a
  *   shared flag can.
- * - Roving arrow/gamepad navigation: ArrowUp/Down (and d-pad) move focus
- *   between the top dialog's controls with wrap-around, A clicks, B
- *   closes (unless disableClose). Elements that use arrows natively
- *   (sliders, selects, text inputs) keep them.
+ * - Roving arrow/gamepad navigation: ArrowUp/Down (and d-pad, and W/A/S/D —
+ *   the walker's keys, see `navKeyFor`) move focus between the top dialog's
+ *   controls with wrap-around, A clicks, B closes (unless disableClose).
+ *   Elements that use arrows natively (sliders, selects, text inputs) keep
+ *   them, and anything that takes typed text keeps its letters.
  *
  * Accessible name and role belong to the CDK container, which is the
  * `role="dialog"` AT announces — pass `ariaLabel` (and `role: 'alertdialog'`
@@ -328,13 +354,15 @@ export class DialogService {
      * owners — an `appPmdCursorList`, whose cursor drives its own window
      * (docs/design/29-retro-lists.md).
      *
-     * ⚠ Do NOT widen this to `[role="listbox"]`. `partner-select-dialog` and
-     * `story-text-dialog` declare that role with no arrow handling at all
-     * and depend entirely on this walk to be reachable: matching listbox
-     * would make this listener bail, nothing else would handle the keys,
-     * and every partner card would become keyboard-unreachable — a 2.1.1
-     * failure on the character-creation flow. Owning arrows is a claim a
-     * widget makes for itself, which is what the attribute is.
+     * ⚠ Do NOT widen this to `[role="listbox"]`. `partner-select-dialog`
+     * declares that role with no arrow handling at all and depends entirely
+     * on this walk to be reachable: matching listbox would make this
+     * listener bail, nothing else would handle the keys, and every partner
+     * card would become keyboard-unreachable — a 2.1.1 failure on the
+     * character-creation flow. Owning arrows is a claim a widget makes for
+     * itself, which is what the attribute is. (`story-text-dialog` used to
+     * be the second example and stopped claiming the role at all, for the
+     * same reason: a listbox it was not.)
      */
     private arrowOwner(element: Element | null): HTMLElement | null {
         return element?.closest<HTMLElement>(ARROW_OWNER_SELECTOR) ?? null;
@@ -401,6 +429,47 @@ export class DialogService {
         return ARROW_NATIVE_INPUT_TYPES.has((target as HTMLInputElement).type);
     }
 
+    /**
+     * Does this control turn a typed letter into text? W/A/S/D is a direction
+     * everywhere EXCEPT here, where it is four letters of someone's team name.
+     *
+     * Deliberately the opposite shape to `usesArrowsNatively`: that one lists
+     * the input types that DO answer arrows, this one lists the few that do
+     * NOT take typed characters, so an unknown or unrecognised `type` (which
+     * the DOM normalises to `'text'`) lands on the side that keeps the letter.
+     * Eating a keystroke in a text field is not recoverable by the player;
+     * declining to walk the cursor is.
+     */
+    private acceptsTypedText(target: HTMLElement | null): boolean {
+        if (!target) return false;
+        if (target.isContentEditable) return true;
+        // A select's own typeahead jumps to the option starting with the letter
+        if (target.tagName === 'SELECT' || target.tagName === 'TEXTAREA') return true;
+        if (target.tagName !== 'INPUT') return false;
+        return !NON_TEXT_INPUT_TYPES.has((target as HTMLInputElement).type);
+    }
+
+    /**
+     * The direction this keypress means, or null when it means nothing here.
+     *
+     * W/A/S/D answers exactly where the arrow keys answer — reported as "I can
+     * pick both options, but WASD doesn't work, only arrow keys/controller".
+     * Translating here rather than in each dialog is what keeps the three
+     * input routes in step: the d-pad already arrives as `moveFocus`/
+     * `forwardToArrowOwner`, and mapping the letters onto the SAME arrow
+     * string means a widget that owns the arrows (a cursor list, an
+     * `@angular/aria` grid) gets its keydown re-dispatched in the shape it
+     * already understands, with no second key table to keep in sync.
+     */
+    private navKeyFor(event: KeyboardEvent, target: HTMLElement | null): string | null {
+        if (event.key.startsWith('Arrow')) return event.key;
+        // Ctrl/Alt/Cmd + a letter is a shortcut, never a direction
+        if (event.ctrlKey || event.metaKey || event.altKey) return null;
+        const mapped = WASD_TO_ARROW[event.key.toLowerCase()];
+        if (!mapped) return null;
+        return this.acceptsTypedText(target) ? null : mapped;
+    }
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
         if (this.openRefs.length === 0) return;
         if (event.key === 'Enter' && this.activateFocusedCheckbox()) {
@@ -408,16 +477,33 @@ export class DialogService {
             event.stopPropagation();
             return;
         }
-        const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
-        const backward = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
+        const target = event.target as HTMLElement | null;
+        const key = this.navKeyFor(event, target);
+        if (!key) return;
+        /** A letter standing in for an arrow: the browser will do nothing. */
+        const typed = key !== event.key;
+        const forward = key === 'ArrowDown' || key === 'ArrowRight';
+        const backward = key === 'ArrowUp' || key === 'ArrowLeft';
         if (!forward && !backward) return;
         // Sliders/selects/text fields use arrows natively — leave them alone.
         // A checkbox does not, and must keep walking (see usesArrowsNatively).
-        const target = event.target as HTMLElement | null;
-        if (this.usesArrowsNatively(target)) return;
-        if (target?.isContentEditable) return;
+        // A TYPED direction gets none of that for free, so it is served below
+        // instead of declined: nothing else is going to act on the letter.
+        if (!typed && this.usesArrowsNatively(target)) return;
+        if (!typed && target?.isContentEditable) return;
         // …and so do grids and cursor lists (see arrowOwner)
-        if (this.arrowOwner(target)) return;
+        if (this.arrowOwner(target)) {
+            if (!typed) return;
+            event.preventDefault();
+            event.stopPropagation();
+            target?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+            return;
+        }
+        if (typed && this.adjustFocusedRange(forward ? 1 : -1)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         event.preventDefault();
         event.stopPropagation();
         this.moveFocus(forward ? 1 : -1);

@@ -127,6 +127,18 @@ export interface DungeonTurnState {
     leaderSwitchLocked: boolean;
     /** True while the Q-hold move wheel is open — same input suppression. */
     moveWheelOpen: boolean;
+    /**
+     * True while a scripted dungeon cutscene owns the screen (boss intro /
+     * outro). The dungeon scene already tracked this privately for the round
+     * auto-pass; it lives here too because screen-space overlays that are NOT
+     * design-space children of the canvas — the chat widget above all — have
+     * no other way to know a cinematic is playing, and a combat log floating
+     * over a boss intro is exactly what doc 23 §4 did not intend (owner,
+     * 2026-09-20: "the chat also shouldn't be visible during cutscenes like
+     * that. Unless in the hub world"). Districts keep their own field: chat
+     * stays up there on purpose.
+     */
+    cutsceneActive: boolean;
     /** Accepted missions targeting THIS dungeon — the HUD job tracker. */
     missionObjectives: { label: string; done: boolean }[];
     /**
@@ -182,6 +194,7 @@ const initialState: DungeonTurnState = {
     allyTactics: {} as Record<string, AllyTactic>,
     leaderSwitchLocked: false,
     moveWheelOpen: false,
+    cutsceneActive: false,
     missionObjectives: [],
     runMoney: 0,
     unpaidItems: [],
@@ -247,6 +260,7 @@ export const DungeonTurnStore = signalStore(
         startDungeon() {
             patchState(store, {
                 dungeonActive: true,
+                cutsceneActive: false,
                 turnNumber: 0,
                 phase: 'player' as TurnPhase,
                 // Root singleton: without this reset, a SECOND run in one
@@ -371,6 +385,12 @@ export const DungeonTurnStore = signalStore(
         },
         setGroundMenuOpen(open: boolean) {
             patchState(store, { groundMenuOpen: open });
+        },
+        /** Mirrors the dungeon scene's own cutscene flag (see the state doc). */
+        setCutsceneActive(active: boolean) {
+            if (store.cutsceneActive() !== active) {
+                patchState(store, { cutsceneActive: active });
+            }
         },
         /** Give one ally its standing order (ground menu → Party → Tactics). */
         setAllyTactic(allyId: string, tactic: AllyTactic) {
@@ -746,6 +766,7 @@ export const DungeonTurnStore = signalStore(
             // Combat messages are synchronous; capture only after the final faint line.
             patchState(store, {
                 dungeonActive: false,
+                cutsceneActive: false,
                 phase: 'idle' as TurnPhase,
                 defeatMessages: store.endReason() === 'defeat'
                     ? store.messages().slice(-BALANCE.defeatLogLines).map(message => ({ ...message }))

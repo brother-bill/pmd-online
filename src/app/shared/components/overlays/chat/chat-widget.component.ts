@@ -55,9 +55,46 @@ const PAD_ACTIONS = {
 type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
 
 /**
+ * The one chat key, and the one label for it.
+ *
+ * T has always been the documented binding (doc 23 §5, and the
+ * `aria-keyshortcuts` below has said so since T1) — but the on-screen hint
+ * was built from `choose('Y', 'SELECT')`, so every surface that teaches the
+ * shortcut taught Y. The owner hit exactly that on 2026-09-20 ("I thought it
+ * was T but it says Y"). The label is now derived from the key list, so the
+ * two cannot drift again.
+ *
+ * Y and / stay as aliases — muscle memory from the shipped hint, and `/` is
+ * the chat idiom everywhere else — but they are aliases of a TOGGLE now, not
+ * of an opener. "Feels like we can simplify with less keypresses here": the
+ * same key that opens chat closes it, so a glance at the log is T·T rather
+ * than T then hunting for Escape. Escape still closes (2.1.2 needs a way out
+ * that is not a guessed letter), and a key typed into the composer is text,
+ * never a shortcut — `onDocumentKeydown` bails on editable targets first.
+ */
+const CHAT_TOGGLE_KEYS = ['t', 'y', '/'] as const;
+const CHAT_KEY_LABEL = CHAT_TOGGLE_KEYS[0].toUpperCase();
+
+/**
+ * How close to the bottom still counts as "following the newest line".
+ *
+ * It used to be 1px, and that is why the log stopped auto-scrolling (owner,
+ * 2026-09-20: "doesn't autoscroll to the bottom ... needing to manually
+ * scroll everytime"). `scrollTop` is fractional under a fractional device
+ * pixel ratio while `scrollHeight`/`clientHeight` are rounded integers, so a
+ * box scrolled fully to its end can still report a gap of more than a pixel —
+ * at which point `followLatest` latched false and never recovered, because
+ * the same too-tight test is what had to turn it back on. One line's worth of
+ * slack is the honest tolerance: anything inside it is visually the bottom.
+ */
+const LOG_STICK_EPSILON_PX = 24;
+
+/**
  * Screen-space chat bar, shared with the dungeon's combat transcript.
- * T (also Y or /) opens typing; Escape returns to gameplay. The transcript
- * is readable on demand; only peer chat gets a polite live announcement.
+ * T (also Y or /) TOGGLES typing; Escape also returns to gameplay. The
+ * transcript is readable on demand; only peer chat gets a polite live
+ * announcement. Shut and quiet for `BALANCE.chatIdleFadeMs`, the log fades
+ * out and leaves the compact Chat button behind.
  */
 @Component({
     selector: 'app-chat-widget',
@@ -73,7 +110,7 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
             class="chat-pill"
             [class.has-unread]="chat.unread() > 0"
             (click)="openPanel()"
-            aria-keyshortcuts="T"
+            [attr.aria-keyshortcuts]="keyLabel"
             [attr.title]="pillTitle()"
             [attr.aria-label]="pillLabel()">
             <!-- A bare 💬 was the entire affordance in T1, and in the
@@ -94,6 +131,8 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
             #panelBox
             class="chat-panel"
             [class.with-keyboard]="keyboardOpen()"
+            [class.collapsed]="!chat.panelOpen()"
+            [class.idle]="logIdle()"
             tabindex="-1"
             (keydown)="onPanelKeydown($event)"
             (focusin)="chat.setInputFocused(true)"
@@ -218,15 +257,26 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 </details>
             </div>
             } @else {
+            <!-- Compact on purpose: this used to be a full-width bar
+                             reading "Chat · Press Y to open chat.", which is the
+                             other half of "the chat when closed is taking up too
+                             much space". The shortcut moved into the title and
+                             the accessible name, where it is still one hover (or
+                             one screen reader stop) away. -->
             <button
                 #pillButton
                 type="button"
                 class="pmd-button dungeon-chat-open"
-                aria-keyshortcuts="T"
+                [class.has-unread]="chat.unread() > 0"
+                [attr.aria-keyshortcuts]="keyLabel"
                 (click)="openPanel()"
                 [attr.aria-label]="pillLabel()"
                 [attr.title]="pillTitle()">
-                {{ t('story.chat.pill') }} · {{ hintText() }}
+                <span class="pill-glyph" aria-hidden="true">💬</span>
+                <span aria-hidden="true">{{ t('story.chat.pill') }}</span>
+                @if (chat.unread() > 0) {
+                <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
+                }
             </button>
             } }
         </section>
@@ -374,7 +424,7 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 /* Real viewport caps: help and controls remain reachable at
                    high magnification by scrolling the bar if necessary. */
                 max-width: calc(100dvw - 24px);
-                max-height: 45dvh;
+                max-height: 55dvh;
                 overflow-y: auto;
                 display: flex;
                 flex-direction: column;
@@ -382,14 +432,20 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 padding: 0.5em;
                 border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
                 border-radius: 0.3em;
-                /* Its own fill rather than the shared --hud-panel-bg (0.8
-                   black): this panel floats over an arbitrary tileset, and at
-                   0.8 a near-white tile under it lifts the box to ~0.2
-                   luminance, which puts the body copy at ~4.2:1 — under
-                   1.4.3. It now carries the reason Team Talk is unavailable,
-                   so it gets the same 0.92 dark fill the pill already uses
-                   for the same reason (~8:1 in the worst case). */
-                background: rgba(10, 10, 18, 0.92);
+                /* Its own fill rather than the shared --hud-panel-bg: this
+                   panel floats over an arbitrary tileset, so the floor on it
+                   is a contrast one, not a taste one.
+                   0.78 is the owner's "a bit more transparent the chat
+                   background" (2026-09-20) taken as far as 1.4.3 allows with
+                   room to spare. Measured against the WORST backdrop there
+                   is — a pure white tile showing through — the composite is
+                   rgb(64,64,70): body copy 10.3:1, the 0.85-opacity notices
+                   8.0:1, the gold hint row 6.4:1. The previous 0.92 bought
+                   nothing a player could see and hid the floor they are
+                   standing on. Do not go past ~0.7 without redoing that
+                   arithmetic; the nearby pill keeps its own 0.92 because it
+                   is a small control that has to be FOUND (2026-09-12). */
+                background: rgba(10, 10, 18, 0.78);
                 color: #fff;
                 /* The Quick Chat wheel is a themed lib component whose own
                    token is 'calc(24px * var(--ui-font-scale, 1))' — the same
@@ -442,17 +498,88 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 min-height: max(32px, 1.6em);
             }
 
+            /* Matches the pill's shape so the closed state reads the same in
+               a dungeon as it does in the hub. 44px is the 2.5.8 floor on the
+               RENDERED size, so it does not scale. */
+            .dungeon-chat-open {
+                position: relative;
+                align-self: flex-end;
+                display: flex;
+                align-items: center;
+                gap: 0.35em;
+                min-width: 44px;
+                min-height: 44px;
+            }
+
+            .dungeon-chat-open .unread {
+                position: absolute;
+                top: -0.3em;
+                right: -0.3em;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 1.5em;
+                height: 1.5em;
+                border-radius: 0.75em;
+                background: var(--pmd-gold, #ffd76a);
+                color: #1d1f3e;
+                font-size: max(12px, 0.8em);
+                line-height: 1;
+                padding: 0 0.25em;
+            }
+
             .chat-log {
                 flex: 1 1 auto;
-                /* A few lines across the screen, with full history on scroll. */
+                /* Several lines across the screen, with full history on
+                   scroll. 3.8em drew TWO lines at the shipped magnification
+                   (a line box is ~1.8em once its padding and the flex gap are
+                   counted), which is not enough of a combat log to follow a
+                   fight — owner, 2026-09-20: "I can only see 2 lines at a
+                   time". 10em is ~5.5 lines and still leaves the panel inside
+                   its 55dvh cap with the composer and the help row. The dvh
+                   half is the real cap on a short window. */
                 min-height: 0;
-                max-height: min(3.8em, 18dvh);
+                max-height: min(10em, 30dvh);
                 flex-shrink: 0;
                 overflow-y: auto;
                 display: flex;
                 flex-direction: column;
                 gap: 0.15em;
                 overscroll-behavior: contain;
+                /* Scroll anchoring pins the viewport to an element near the
+                   top when content is appended below it, which fights the
+                   stick-to-bottom effect and produces exactly the "recent
+                   chat shown off screen" the owner reported. */
+                overflow-anchor: none;
+            }
+
+            /*
+             * Idle fade (BALANCE.chatIdleFadeMs).
+             *
+             * 'visibility' rather than 'aria-hidden': the log is a focusable
+             * region (tabindex=0, role=log), and aria-hidden on a focusable
+             * element is a 4.1.2 violation and a tab stop into nothing.
+             * 'visibility: hidden' takes it out of the a11y tree AND the tab
+             * order, and — unlike 'display: none' — it animates, delayed to
+             * the end of the opacity run so the fade is actually seen.
+             *
+             * Only the LOG fades. The panel chrome goes transparent with it,
+             * so what is left in the corner is the compact Chat button: the
+             * affordance never disappears, which is the whole lesson of the
+             * 2026-09-12 "no chat appears" report.
+             */
+            .chat-panel.collapsed.idle {
+                background: transparent;
+                border-color: transparent;
+                /* Hug the button instead of spanning the screen. */
+                left: auto;
+                align-items: flex-end;
+            }
+
+            .chat-panel.collapsed.idle .chat-log {
+                opacity: 0;
+                visibility: hidden;
+                max-height: 0;
             }
 
             .line {
@@ -604,9 +731,11 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 /* Top-right corner: the virtual diamond + R shoulder own the
                    bottom-right. The panel stays MORE translucent here than on
-                   desktop (it covers gameplay on a small screen) — but 0.72
-                   put its text at ~3.2:1 over a pale tile, so it is 0.88: you
-                   can still read the square through it, and 1.4.3 holds. */
+                   desktop, because here it covers live gameplay on a small
+                   screen. 0.7 over a pure white tile composites to
+                   rgb(84,84,89): body copy 7.6:1, notices 6.0:1, the gold
+                   hint 4.8:1 — all still past 1.4.3, with the gold the one to
+                   watch if this drops further. */
                 .chat-pill {
                     top: calc(12px + env(safe-area-inset-top));
                     bottom: auto;
@@ -618,14 +747,30 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                     bottom: auto;
                     left: calc(12px + env(safe-area-inset-left));
                     right: calc(12px + env(safe-area-inset-right));
-                    background: rgba(10, 10, 18, 0.88);
-                    max-height: 45dvh;
+                    background: rgba(10, 10, 18, 0.7);
+                    max-height: 50dvh;
                 }
             }
 
             @media (prefers-reduced-motion: no-preference) {
                 .chat-panel {
                     animation: chat-panel-in 140ms ease-out;
+                }
+
+                /* The fade itself is motion, so it is opt-out like the rest:
+                   with reduced motion the log simply is or is not there. */
+                .chat-log {
+                    transition:
+                        opacity 400ms ease,
+                        max-height 400ms ease,
+                        visibility 0s;
+                }
+
+                .chat-panel.collapsed.idle .chat-log {
+                    transition:
+                        opacity 400ms ease,
+                        max-height 400ms ease,
+                        visibility 0s linear 400ms;
                 }
 
                 @keyframes chat-panel-in {
@@ -709,9 +854,21 @@ export class ChatWidgetComponent {
     /**
      * The widget is up in any world scene, party or not (doc 23 §1). Chat
      * sends locally when solo and to peers when in a party.
+     *
+     * …except while a scripted DUNGEON cutscene owns the screen (owner,
+     * 2026-09-20: "the chat also shouldn't be visible during cutscenes like
+     * that. Unless in the hub world and players want to talk while a cutscene
+     * is happening"). A boss intro is a composed shot and a combat log
+     * floating over it is a blemish on it; the hub and the districts keep
+     * chat up through their own cutscenes on purpose, because there the party
+     * is standing around watching together and talking over it is the point.
+     * `store.cutsceneActive()` is only ever written by the dungeon scene.
      */
     protected readonly visible = computed(
-        () => this.chat.chatEnabled && WORLD_SCENES.includes(this.sceneKey() ?? ''),
+        () =>
+            this.chat.chatEnabled &&
+            WORLD_SCENES.includes(this.sceneKey() ?? '') &&
+            !(this.store.dungeonActive() && this.store.cutsceneActive()),
     );
 
     /** In a party = peers can hear us (there is no global/lobby chat). */
@@ -754,12 +911,31 @@ export class ChatWidgetComponent {
     protected readonly hintText = computed(() =>
         this.inputDevice.isTouch()
             ? this.t('story.chat.hintTouch')
-            : this.t('story.chat.hint', { key: this.inputDevice.choose('Y', 'SELECT') }),
+            : this.t('story.chat.hintToggle', {
+                  key: this.inputDevice.choose(CHAT_KEY_LABEL, 'SELECT'),
+              }),
     );
+
+    /** The template's `aria-keyshortcuts`, from the same constant as the hint. */
+    protected readonly keyLabel = CHAT_KEY_LABEL;
 
     /** Only the latest peer line is spoken, never the combat transcript. */
     protected readonly announcement = signal('');
     private followLatest = true;
+
+    /**
+     * True when the panel is shut and nothing new has arrived for
+     * `BALANCE.chatIdleFadeMs`. Drives the CSS fade only — the compact Chat
+     * button stays, so nothing becomes unreachable.
+     *
+     * A signal plus one timer rather than a clock read: this has to flip on
+     * its own with no further input, and a computed over `Date.now()` would
+     * be a lie in a zoneless app (nothing would re-evaluate it).
+     */
+    protected readonly logIdle = signal(false);
+    private idleTimer?: ReturnType<typeof setTimeout>;
+    /** The newest line id the fade timer has already been restarted for. */
+    private latestLineId = -1;
 
     protected readonly quickOpen = signal(false);
     private readonly quickGroup = signal<string | null>(null);
@@ -833,18 +1009,30 @@ export class ChatWidgetComponent {
             });
 
         effect(() => {
-            this.transcript.set(
-                this.history.update(
-                    this.chat.entries(),
-                    this.store.dungeonActive() ? this.store.messages() : [],
-                ),
+            const lines = this.history.update(
+                this.chat.entries(),
+                this.store.dungeonActive() ? this.store.messages() : [],
             );
+            this.transcript.set(lines);
+            // Ids are monotonic, so "the last id moved" is "a line arrived" —
+            // and a mute toggle or a floor reset, which only ever REMOVES
+            // lines, is correctly not treated as new output.
+            const latest = lines.length ? lines[lines.length - 1].id : -1;
+            untracked(() => {
+                if (latest === this.latestLineId) return;
+                this.latestLineId = latest;
+                this.logIdle.set(false);
+                this.armIdleFade();
+            });
         });
 
         // Rendering must finish before measuring the newly appended lines.
         afterRenderEffect(() => {
             this.transcript();
             this.chat.panelOpen();
+            // Coming back from the idle fade re-measures: the box was
+            // max-height: 0 while hidden, so its scrollHeight was meaningless.
+            this.logIdle();
             const box = this.logBox()?.nativeElement;
             if (box && this.followLatest) box.scrollTop = box.scrollHeight;
         });
@@ -879,7 +1067,20 @@ export class ChatWidgetComponent {
         // browsing the wheel never walks the player (doc 23 §4)
         effect(() => this.chat.wheelOpen.set(this.quickOpen()));
 
+        // One place owns the fade clock, so the pad toggle, the pointer, the
+        // keyboard and the scene-handoff force-close cannot each forget it.
+        // It also runs once on construction, which is what makes an untouched
+        // chat fade instead of sitting there forever.
+        effect(() => {
+            const open = this.chat.panelOpen();
+            untracked(() => {
+                if (open) this.logIdle.set(false);
+                this.armIdleFade();
+            });
+        });
+
         this.destroyRef.onDestroy(() => {
+            clearTimeout(this.idleTimer);
             this.chat.panelOpen.set(false);
             this.chat.wheelOpen.set(false);
             this.chat.setInputFocused(false);
@@ -923,10 +1124,13 @@ export class ChatWidgetComponent {
         }
         if (editable || event.repeat || this.store.groundMenuOpen() || this.store.moveWheelOpen())
             return;
-        if (['t', 'y', '/'].includes(event.key.toLowerCase())) {
+        if ((CHAT_TOGGLE_KEYS as readonly string[]).includes(event.key.toLowerCase())) {
             event.preventDefault();
             event.stopPropagation();
-            this.openPanel();
+            // A toggle, not an opener: the key that got you in gets you out.
+            // `editable` bailed out above, so this never eats a typed letter.
+            if (this.chat.panelOpen()) this.closePanel();
+            else this.openPanel();
         }
     }
 
@@ -1012,7 +1216,24 @@ export class ChatWidgetComponent {
 
     protected onLogScroll(event: Event): void {
         const box = event.target as HTMLElement;
-        this.followLatest = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+        this.followLatest =
+            box.scrollTop + box.clientHeight >= box.scrollHeight - LOG_STICK_EPSILON_PX;
+    }
+
+    /**
+     * Restart the idle fade. Open = suspended (the player is reading it);
+     * closed = it fades again `chatIdleFadeMs` after the newest line.
+     */
+    private armIdleFade(): void {
+        clearTimeout(this.idleTimer);
+        this.idleTimer = undefined;
+        if (this.chat.panelOpen()) return;
+        this.idleTimer = setTimeout(() => {
+            this.logIdle.set(true);
+            // Nothing visible is holding a read position any more, so the
+            // next line the player is shown is the newest one.
+            this.followLatest = true;
+        }, BALANCE.chatIdleFadeMs);
     }
 
     protected onPanelFocusOut(event: FocusEvent): void {
