@@ -97,6 +97,65 @@ function queuedAnimAtlases(atlas: ReturnType<typeof vi.fn>, variantId: string): 
         .map(key => key.split('_Anim_')[0]);
 }
 
+interface DeferredFakeScene {
+    scene: Scene;
+    finishLoad: () => void;
+    textureKeys: Set<string>;
+}
+
+/**
+ * Like `makeFakeScene`, but `load.start()` does not resolve `complete`
+ * synchronously — the caller triggers it via `finishLoad()`, so a test can
+ * call `destroy()` on the manager while a load is still in flight, the way
+ * a real Phaser download outlives a scene teardown.
+ */
+function makeDeferredFakeScene(manifest: PokemonManifest): DeferredFakeScene {
+    const textureKeys = new Set<string>();
+    const queuedAtlasKeys: string[] = [];
+    // Real Phaser `LoaderPlugin.once('complete', cb)` is a plain EventEmitter
+    // registration — every call adds its own one-shot listener, and all of
+    // them fire on the next 'complete' emit. Track a list, not a single slot,
+    // so two managers loading concurrently each get their callback invoked.
+    let completeCbs: (() => void)[] = [];
+    const scene = {
+        load: {
+            atlas: (key: string) => queuedAtlasKeys.push(key),
+            json: () => {},
+            xml: () => {},
+            once: (event: string, cb: () => void) => {
+                if (event === 'complete') completeCbs.push(cb);
+            },
+            start: () => {},
+        },
+        cache: {
+            json: {
+                get: (key: string) => (key.endsWith('_manifest') ? manifest : undefined),
+                remove: vi.fn(),
+            },
+            xml: { get: () => undefined, remove: vi.fn() },
+        },
+        textures: {
+            exists: (key: string) => textureKeys.has(key),
+            getFrame: () => undefined,
+            remove: (key: string) => textureKeys.delete(key),
+        },
+        anims: { exists: () => false, create: vi.fn(), generateFrameNames: () => [] },
+    } as unknown as Scene;
+    return {
+        scene,
+        textureKeys,
+        finishLoad: () => {
+            // Simulate Phaser inserting the queued atlases into the texture
+            // manager as part of running the load, independent of anything
+            // the owning manager still tracks by the time this fires.
+            for (const key of queuedAtlasKeys.splice(0)) textureKeys.add(key);
+            const cbs = completeCbs;
+            completeCbs = [];
+            cbs.forEach(cb => cb());
+        },
+    };
+}
+
 describe('PokemonSpriteManager animation-set scoping', () => {
     it('unscoped loadVariant queues every manifest animation (regression guard)', async () => {
         const { scene, atlas, json, xml } = makeFakeScene(makeManifest());
@@ -151,5 +210,85 @@ describe('PokemonSpriteManager animation-set scoping', () => {
 
         expect(queuedAnimAtlases(atlas, '0001').sort()).toEqual(['Idle', 'Walk']);
         expect(atlas).toHaveBeenCalledTimes(4);
+    });
+});
+
+/**
+ * Atlas-ownership audit: `destroy()` releases everything this manager
+ * currently holds, but Phaser's loader is shared by the scene and cannot be
+ * pulled back once a file is queued — a load this manager started can still
+ * land after `destroy()` already zeroed its keys out of the refcount map.
+ * Left unhandled, `createAnimations()` would `hold()` those late atlases
+ * fresh with no future `destroy()` call left to release them, pinning them
+ * in the texture manager for the life of the game.
+ */
+describe('PokemonSpriteManager destroy vs. in-flight loads', () => {
+    it('releases atlases from a load that completes after destroy()', async () => {
+        const manifest = makeManifest();
+        const { scene, finishLoad, textureKeys } = makeDeferredFakeScene(manifest);
+        const manager = new PokemonSpriteManager(scene, '0352');
+
+        const initPromise = manager.initialize();
+        finishLoad();
+        await initPromise;
+        expect(textureKeys.has('Walk_Anim_0352_0000')).toBe(true);
+
+        const switchPromise = manager.switchVariant('0001');
+        manager.destroy();
+        // The in-flight download Phaser already committed to still lands...
+        finishLoad();
+        await switchPromise;
+
+        // ...but nobody holds it, so it must not be left in the texture
+        // manager as an unowned atlas.
+        expect(textureKeys.has('Walk_Anim_0352_0001')).toBe(false);
+        expect(textureKeys.has('Walk_Shadow_0352_0001')).toBe(false);
+    });
+
+    it('leaves a late atlas alone if another live manager claimed the same key first', async () => {
+        const manifest = makeManifest();
+        const { scene, finishLoad, textureKeys } = makeDeferredFakeScene(manifest);
+        const doomed = new PokemonSpriteManager(scene, '0352');
+        const survivor = new PokemonSpriteManager(scene, '0352');
+
+        const doomedInit = doomed.initialize();
+        finishLoad();
+        await doomedInit;
+        const survivorInit = survivor.initialize();
+        finishLoad();
+        await survivorInit;
+
+        const switchPromise = doomed.switchVariant('0001');
+        // survivor also starts loading the same variant/keys before doomed's
+        // load resolves, so it holds the key by the time doomed's callback runs.
+        const survivorSwitch = survivor.switchVariant('0001');
+        doomed.destroy();
+        finishLoad();
+        await Promise.all([switchPromise, survivorSwitch]);
+
+        expect(textureKeys.has('Walk_Anim_0352_0001')).toBe(true);
+
+        survivor.destroy();
+        expect(textureKeys.has('Walk_Anim_0352_0001')).toBe(false);
+    });
+
+    it('does not resurrect queued-animation bookkeeping once destroyed', async () => {
+        const manifest = makeManifest();
+        const { scene, finishLoad } = makeDeferredFakeScene(manifest);
+        const manager = new PokemonSpriteManager(scene, '0352');
+
+        const initPromise = manager.initialize();
+        finishLoad();
+        await initPromise;
+
+        const switchPromise = manager.switchVariant('0001');
+        manager.destroy();
+        finishLoad();
+        await switchPromise;
+
+        // `destroy()` cleared `queuedAnimations`, and the late-arriving
+        // completion callback must not repopulate it for a manager that no
+        // longer owns anything.
+        expect(manager.getRequestedAnimationNames('0001')).toEqual([]);
     });
 });

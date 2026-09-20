@@ -322,6 +322,83 @@ export const pmdPendingGrantSchema = {
     required: ['id', 'itemId', 'qty', 'status', 'createdAt'],
 };
 
+/**
+ * In-flight furniture transfers between the player's things and the home
+ * (doc 22 §5.4, 2026-09-20).
+ *
+ * A transfer is two writes in two collections — the home layout and the
+ * bag/storage stack — and RxDB has no cross-collection transaction. The
+ * editor has always compensated (write the destination, then move the
+ * source, undo the destination if the source refuses), but compensation
+ * only covers a REFUSAL. A process that dies between the two writes, or a
+ * rollback write that itself fails, leaves the piece in both places: the
+ * furniture is placed AND still counted in the storeroom.
+ *
+ * So the transfer is recorded here before its first write and settled after
+ * its last, exactly as `pmdPendingGrants` records a grant before crediting
+ * it. A row left `open` is a transfer nobody finished, and the two facts it
+ * carries — `instanceId` (did the home write land?) and `expectOwned` (did
+ * the inventory write land?) — are what let the next load READ which half
+ * happened instead of guessing. Guessing costs a duplicate one way and the
+ * piece the other.
+ *
+ * Local-only, like the grant ledger: an in-flight transfer is not durable
+ * player property and never enters the sync blob.
+ */
+export const pmdFurnitureTransferSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 128,
+        },
+        /** Furniture id — the same string the bag/storage stack is keyed by. */
+        itemId: {
+            type: 'string',
+            maxLength: 64,
+        },
+        /** 'to-home' (placing) or 'to-inventory' (picking up). */
+        direction: {
+            type: 'string',
+        },
+        /**
+         * The placement this transfer creates or destroys. Present in the
+         * home layout = the home write landed; absent = it did not. A
+         * furniture id could not answer that — the player may own five
+         * lamps and have three of them down.
+         */
+        instanceId: {
+            type: 'string',
+            maxLength: 64,
+        },
+        /**
+         * What the player should own across bag + storage (locked copies
+         * included, as the editor's catalogue counts them) once the
+         * inventory half has landed. The other half of the read.
+         */
+        expectOwned: {
+            type: 'number',
+        },
+        /** 'open' = unfinished, nobody knows which half landed; 'settled'. */
+        status: {
+            type: 'string',
+        },
+        /** How a settled row ended — see PmdFurnitureTransferOutcome. */
+        outcome: {
+            type: 'string',
+        },
+        createdAt: {
+            type: 'string',
+        },
+        settledAt: {
+            type: 'string',
+        },
+    },
+    required: ['id', 'itemId', 'direction', 'instanceId', 'expectOwned', 'status', 'createdAt'],
+};
+
 /** Accepted missions (doc 05 §1): cap 8, mission payload stored verbatim. */
 export const pmdMissionSchema = {
     version: 0,
