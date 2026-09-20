@@ -27,6 +27,11 @@
             "ribbon-hat": "青いリボンの帽子",
             "gold-pendant": "金のペンダント"
         },
+        "box": {
+            "label": "Story dialogue",
+            "advance": "Continue",
+            "choices": "Choose a reply"
+        },
         "casino": {
             "in-air": "{{side}}に{{bet}}ポケ — コインは空中に…",
             "flipping": "コインが宙を舞っている…",
@@ -2066,6 +2071,7 @@
             },
             "pill": "Chat",
             "hint": "{{key}}でチャットを開きます。",
+            "hintToggle": "{{key}}でチャットを開閉できます。",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",

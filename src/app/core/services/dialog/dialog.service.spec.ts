@@ -172,12 +172,12 @@ describe('DialogService', () => {
         });
 
         it('still walks focus inside a plain role="listbox" that owns no arrows', () => {
-            // THE fence on arrowOwner. partner-select-dialog and
-            // story-text-dialog declare role="listbox" with no keydown
-            // handler of their own: inferring arrow ownership from the ROLE
-            // instead of the explicit attribute would make this walk bail,
-            // leave nobody handling the keys, and turn every partner card
-            // keyboard-unreachable (2.1.1) on character creation.
+            // THE fence on arrowOwner. partner-select-dialog declares
+            // role="listbox" with no keydown handler of its own: inferring
+            // arrow ownership from the ROLE instead of the explicit
+            // attribute would make this walk bail, leave nobody handling the
+            // keys, and turn every partner card keyboard-unreachable (2.1.1)
+            // on character creation.
             service.open(PlainListboxDialogComponent);
             const card = document.querySelector('.card-a')!;
             (card as HTMLElement).focus();
@@ -225,6 +225,91 @@ describe('DialogService', () => {
                     `${selector} must keep its own arrow keys`,
                 ).toBe(false);
             }
+        });
+
+        /**
+         * Playtest: "I can pick both options, but WASD doesn't work — only
+         * arrow keys/controller." The walker's keys are what a player's left
+         * hand is already on, and a dialog that answers two of the three
+         * input routes is a dialog they have to look away from. Translated
+         * once, here, onto the SAME arrow strings the d-pad already produces
+         * — so every branch below (walk, arrow owner, slider) is reached by
+         * all three routes or by none.
+         */
+        describe('W/A/S/D is the same direction the arrows are', () => {
+            it('walks focus exactly like the arrow keys', () => {
+                makeElementsVisible();
+                service.open(PlainDialogComponent);
+                const one = document.querySelector<HTMLElement>('.one')!;
+                one.focus();
+
+                expect(press(one, 's').defaultPrevented).toBe(true);
+                expect(document.activeElement).toBe(document.querySelector('.two'));
+
+                press(document.activeElement!, 'w');
+                expect(document.activeElement).toBe(one);
+                // …and left/right walk the same order, as the arrows do
+                press(one, 'd');
+                expect(document.activeElement).toBe(document.querySelector('.two'));
+                press(document.activeElement!, 'a');
+                expect(document.activeElement).toBe(one);
+            });
+
+            it('reaches an arrow owner as the arrow it stands for', () => {
+                // A cursor list understands ArrowDown and has never heard of
+                // 's'. Re-dispatching keeps ONE key table in the app.
+                service.open(CursorListDialogComponent);
+                const row = document.querySelector<HTMLElement>('.row-a')!;
+                const seen: string[] = [];
+                row.addEventListener('keydown', event => seen.push(event.key));
+                row.focus();
+
+                const typed = press(row, 's');
+                expect(typed.defaultPrevented).toBe(true);
+                // Only the arrow reaches the list: the letter is consumed in
+                // the capture phase and replaced, so the owner never has to
+                // know a second key table exists.
+                expect(seen).toEqual(['ArrowDown']);
+            });
+
+            it('nudges a focused slider, which has no letters of its own', () => {
+                service.open(InputZooDialogComponent);
+                const range = document.querySelector<HTMLInputElement>('.range')!;
+                range.value = '50';
+                range.focus();
+                expect(press(range, 'd').defaultPrevented).toBe(true);
+                expect(Number(range.value)).toBeGreaterThan(50);
+            });
+
+            it('leaves the letters alone wherever they are TEXT', () => {
+                // The fence. Eating a keystroke in a name field is not
+                // something the player can undo by pressing something else.
+                service.open(InputZooDialogComponent);
+                for (const selector of ['.text', '.number', '.select', '.area']) {
+                    const control = document.querySelector<HTMLElement>(selector)!;
+                    control.focus();
+                    for (const key of ['w', 'a', 's', 'd']) {
+                        expect(
+                            press(control, key).defaultPrevented,
+                            `${selector} must keep its own "${key}"`,
+                        ).toBe(false);
+                    }
+                }
+            });
+
+            it('leaves a letter alone when it is half of a shortcut', () => {
+                service.open(PlainDialogComponent);
+                const one = document.querySelector<HTMLElement>('.one')!;
+                one.focus();
+                const event = new KeyboardEvent('keydown', {
+                    key: 'a',
+                    ctrlKey: true,
+                    bubbles: true,
+                    cancelable: true,
+                });
+                one.dispatchEvent(event);
+                expect(event.defaultPrevented).toBe(false);
+            });
         });
 
         it('exposes walkFocus as the decline path for an arrow owner', () => {
