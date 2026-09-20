@@ -106,6 +106,38 @@ export function ownedCopies(
         .reduce((total, stack) => total + (stack.qty ?? 0) + (stack.lockedQty ?? 0), 0);
 }
 
+type LooseRooms = { placed?: { instanceId?: string }[] }[] | undefined;
+
+/**
+ * Which placement a layout write moves, read out of the write itself.
+ *
+ * The transfer's two sides are asked for by the editor as "here is the whole
+ * new layout", so the piece that is moving is the difference between the old
+ * layout and the new one. Taking it from the diff rather than from an extra
+ * argument is what makes every layout write journalled by construction: a
+ * call site cannot forget to name the instance, and a write that moves no
+ * piece (a swatch, a garden roll) identifies itself as not-a-transfer.
+ *
+ * Only a single-piece difference counts. A multi-piece write is a layout
+ * rewrite — tier growth, a restore — and not a transfer this can repair.
+ */
+export function movedInstance(before: LooseRooms, after: LooseRooms): {
+    added?: string;
+    removed?: string;
+} {
+    const ids = (rooms: LooseRooms) => new Set(
+        (rooms ?? []).flatMap(room =>
+            (room.placed ?? []).map(item => item.instanceId).filter((id): id is string => !!id)));
+    const was = ids(before);
+    const now = ids(after);
+    const added = [...now].filter(id => !was.has(id));
+    const removed = [...was].filter(id => !now.has(id));
+    return {
+        ...(added.length === 1 && removed.length === 0 ? { added: added[0] } : {}),
+        ...(removed.length === 1 && added.length === 0 ? { removed: removed[0] } : {}),
+    };
+}
+
 /** Is `instanceId` placed anywhere in these rooms? */
 export function isPlaced(
     rooms: { placed?: { instanceId?: string }[] }[] | undefined,
