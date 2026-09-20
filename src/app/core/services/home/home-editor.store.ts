@@ -5,6 +5,7 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { HomeService } from './home.service';
 import { HomeVisitStore } from './home-visit.store';
+import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
 import {
     FURNITURE_REGISTRY,
     getFurnitureDef,
@@ -109,6 +110,7 @@ export class HomeEditorStore {
     private readonly sync = inject(SyncService);
     private readonly homes = inject(HomeService);
     private readonly visits = inject(HomeVisitStore);
+    private readonly recovery = inject(FurnitureTransferRecovery);
 
     // ─── state ───
 
@@ -262,6 +264,11 @@ export class HomeEditorStore {
     }
 
     private async load(): Promise<boolean> {
+        // Before the layout and the palette are read, not after: both are
+        // built from the same two collections an interrupted transfer left
+        // disagreeing, and this is the single loader the plot scene and the
+        // editor both come through (doc 22 §5.4).
+        await this.recovery.recover();
         const home = await this.save.getHome();
         const tier = home.tier ?? 0;
         const shapes = roomsForTier(tier);
@@ -496,12 +503,22 @@ export class HomeEditorStore {
                 return false;
             }
             const def = getFurnitureDef(target.furnitureId);
-            // Inventory FIRST, room second. The other order took the piece off
-            // the floor and then found nowhere to put it — the same
-            // compensating-transfer discipline `placeHomeItem` uses, pointing
-            // the same way: an interruption can leave an extra copy, never a
-            // hole where the player's furniture was.
-            if (!(await this.returnToInventory(target.furnitureId))) {
+            // Drop the placement in MEMORY first, then hand the rooms-without-it
+            // to the journalled transfer, which credits the player's things and
+            // persists the layout as one recoverable write.
+            //
+            // The refusal is what keeps the old ordering's guarantee. Nowhere to
+            // put the piece means `takeHomeItem` writes NO layout, so nothing is
+            // persisted — and the snapshot below puts the piece back on the
+            // floor in memory too. An interruption can still leave an extra
+            // copy, never a hole where the player's furniture was.
+            const before = this._rooms();
+            this.mutateRoom(room.id, r => ({
+                ...r,
+                placed: r.placed.filter(p => p.instanceId !== target.instanceId),
+            }));
+            if (!(await this.returnToInventory(target.furnitureId, this._rooms()))) {
+                this._rooms.set(before);
                 this.refuse(
                     'story.home.editor.no-storage-room',
                     def?.nameKey,
@@ -509,12 +526,8 @@ export class HomeEditorStore {
                 );
                 return false;
             }
-            this.mutateRoom(room.id, r => ({
-                ...r,
-                placed: r.placed.filter(p => p.instanceId !== target.instanceId),
-            }));
             this._undo.set({ kind: 'pick-up', roomId: room.id, item: target });
-            await this.persist();
+            this.sync.markDirty();
             await this.refreshCatalogue();
             this.announce(
                 'story.home.editor.picked-up',
@@ -588,12 +601,25 @@ export class HomeEditorStore {
                 return false;
             }
             this._undo.set(null);
+            // Undoing a place or a pick-up IS a transfer, so those two cases
+            // commit through the journalled paths themselves — which also
+            // write the layout. Only the swatch case still needs the blanket
+            // persist below; writing the same rooms twice would be harmless
+            // but would open a second transfer-shaped window for nothing.
+            let committed = false;
             switch (step.kind) {
                 case 'place': {
-                    // Same order, same reason, as `pickUp`: find the piece a
-                    // home before taking it out of this one. Refusing keeps
-                    // the step, so the player can make room and undo then.
-                    if (!(await this.returnToInventory(step.item.furnitureId))) {
+                    // Same shape as `pickUp`: drop the placement in memory,
+                    // then let the journalled transfer credit and persist as
+                    // one write. Refusing restores both the rooms and the undo
+                    // step, so the player can make room and undo then.
+                    const beforeUndo = this._rooms();
+                    this.mutateRoom(step.roomId, r => ({
+                        ...r,
+                        placed: r.placed.filter(p => p.instanceId !== step.item.instanceId),
+                    }));
+                    if (!(await this.returnToInventory(step.item.furnitureId, this._rooms()))) {
+                        this._rooms.set(beforeUndo);
                         this._undo.set(step);
                         this.refuse(
                             'story.home.editor.no-storage-room',
@@ -601,20 +627,26 @@ export class HomeEditorStore {
                         );
                         return false;
                     }
-                    this.mutateRoom(step.roomId, r => ({
-                        ...r,
-                        placed: r.placed.filter(p => p.instanceId !== step.item.instanceId),
-                    }));
+                    committed = true;
                     break;
                 }
                 case 'pick-up': {
                     // Put it back exactly where it was — and take the copy the
-                    // pick-up handed us back out of the storeroom again.
-                    if (!(await this.takeFromInventory(step.item.furnitureId))) {
+                    // pick-up handed us back out of the storeroom again. Same
+                    // transfer as `place()`, so it runs through the same call:
+                    // the layout goes down first and is rolled back if the
+                    // copy has since gone, and the room is only published
+                    // once the transfer has actually happened.
+                    const rooms = this._rooms().map(r => r.id === step.roomId
+                        ? { ...r, placed: [...r.placed, step.item] } : r);
+                    if (!(await this.save.placeHomeItem(
+                        step.item.furnitureId, this.homePatch(rooms)))) {
                         this.refuse('story.home.editor.nothing-to-undo');
                         return false;
                     }
-                    this.mutateRoom(step.roomId, r => ({ ...r, placed: [...r.placed, step.item] }));
+                    this._rooms.set(rooms);
+                    this.sync.markDirty();
+                    committed = true;
                     break;
                 }
                 case 'swatch': {
@@ -626,7 +658,7 @@ export class HomeEditorStore {
                     break;
                 }
             }
-            await this.persist();
+            if (!committed) await this.persist();
             await this.refreshCatalogue();
             this.announce('story.home.editor.undone');
             return true;
@@ -648,31 +680,23 @@ export class HomeEditorStore {
     }
 
     /**
-     * Give one copy back — into somewhere `takeFromInventory` can reach.
+     * Give one copy back, as ONE journalled transfer.
      *
-     * This used to be `bankToStorage`, the LOOT path, whose over-cap surplus
-     * lands in the withdraw-only locked bin. That is right for a haul carried
-     * out of a dungeon and wrong for a round trip inside the player's own
-     * house: the debit above (and `placeHomeItem`'s, which is the same pair)
-     * reads usable storage and the bag and can reach NEITHER half of a locked
-     * row. With a full storeroom every picked-up piece therefore became a copy
-     * the palette listed and the editor refused — and `lockedQty` is saved, so
-     * a refresh reloaded the same dead end (owner report 2026-09-20).
+     * Two fixes written in parallel meet here. `takeHomeItem` (PR #187) makes
+     * crediting the player's things and persisting the room a single recoverable
+     * transfer, so a process that dies between them is finished on the next
+     * load instead of leaving the piece in both places. The routing half lives
+     * inside it: it credits `storeGranted` then `addToBag`, NOT `bankToStorage`,
+     * because the loot path's over-cap surplus lands in the withdraw-only
+     * locked bin that the placement debit cannot reach — which is what made a
+     * picked-up piece unplaceable forever (owner report 2026-09-20). See
+     * `SaveService.takeHomeItem` for the full note.
      *
-     * It is the identical trap `storeGranted` was written for three weeks
-     * earlier (see its doc comment in `save.service.ts`, playtest 2026-09-12):
-     * an item that can only be *withdrawn* needs the bag space that was the
-     * problem in the first place.
-     *
-     * So: usable storage under the rank cap first (furniture is bulky and the
-     * storeroom is where it belongs), the bag second. **False means there is
-     * nowhere to put it**, and every caller must then leave the piece on the
-     * floor rather than take it off. Nothing is destroyed and nothing is
-     * stranded — the piece stays where the player can still see and use it.
+     * The caller has already removed the placement from `_rooms`, which is why
+     * the rooms it passes are the ones without it.
      */
-    private async returnToInventory(itemId: string): Promise<boolean> {
-        if (await this.save.storeGranted(itemId, 1)) return true;
-        return this.save.addToBag(itemId, 1, { enforceCap: true });
+    private async returnToInventory(itemId: string, rooms: RoomLayout[]): Promise<boolean> {
+        return this.save.takeHomeItem(itemId, this.homePatch(rooms));
     }
 
     /**

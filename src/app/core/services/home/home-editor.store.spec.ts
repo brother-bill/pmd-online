@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HomeEditorStore } from './home-editor.store';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
+import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, roomDoor } from '../../../shared/lib/home/placement';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
@@ -37,6 +38,28 @@ class FakeSave {
         } finally {
             if (!consumed) this.home = before;
         }
+    }
+
+    /**
+     * Mirrors SaveService.takeHomeItem: RESERVE the credit, then drop the
+     * layout — and refuse without writing the layout when there is nowhere to
+     * put the piece.
+     *
+     * Deliberately not `bankToStorage`: that is the dungeon-loot path, and its
+     * over-cap surplus lands in the withdraw-only locked bin that the
+     * placement debit cannot reach. A fake that credits the wrong bin passes
+     * while the real editor refuses, which is the bug this spec exists to
+     * catch.
+     */
+    async takeHomeItem(itemId: string, patch: Record<string, unknown>) {
+        if (
+            !(await this.storeGranted(itemId, 1)) &&
+            !(await this.addToBag(itemId, 1, { enforceCap: true }))
+        ) {
+            return false;
+        }
+        await this.updateHome(patch);
+        return true;
     }
 
     async getStorage() {
@@ -136,6 +159,10 @@ function setup(configure: (save: FakeSave) => void = () => undefined) {
             HomeEditorStore,
             { provide: SaveService, useValue: save },
             { provide: SyncService, useValue: { markDirty } },
+            // Recovery is a load-time read of the REAL database; the editor
+            // under test is not what it repairs, and letting it reach Dexie
+            // from jsdom would open a database no spec asked for.
+            { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
         ],
     });
     return { save, markDirty, store: TestBed.inject(HomeEditorStore) };

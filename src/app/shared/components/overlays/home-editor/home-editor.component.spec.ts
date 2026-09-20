@@ -10,6 +10,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { FurnitureTransferRecovery } from '../../../../core/services/home/furniture-transfer.recovery';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { HomeEditorComponent } from './home-editor.component';
@@ -119,6 +120,24 @@ class FakeSave {
             row.lockedQty = 0;
         }
     }
+
+    /**
+     * Mirrors SaveService.takeHomeItem: RESERVE the credit first, and only
+     * then drop the layout.
+     *
+     * Deliberately not `bankToStorage` — that is the loot path, whose over-cap
+     * surplus lands in the withdraw-only locked bin the placement debit cannot
+     * reach. Returning false without writing the layout is what lets the editor
+     * refuse a pick-up instead of taking a piece off the floor with nowhere to
+     * put it.
+     */
+    async takeHomeItem(itemId: string, patch: Record<string, unknown>) {
+        if (!(await this.storeGranted(itemId, 1)) && !(await this.addToBag(itemId, 1))) {
+            return false;
+        }
+        await this.updateHome(patch);
+        return true;
+    }
 }
 
 /**
@@ -171,6 +190,7 @@ async function setup(stocked: { itemId: string; qty: number }[] = [], options: S
             HomeEditorStore,
             { provide: SaveService, useValue: save },
             { provide: SyncService, useValue: { markDirty: () => undefined } },
+            { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
             { provide: LibGamepadService, useValue: pad },
             { provide: TranslationService, useValue: fakeTranslate },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
@@ -362,6 +382,7 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
                 HomeEditorStore,
                 { provide: SaveService, useValue: save },
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
+            { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
                 { provide: LibGamepadService, useValue: pad },
                 { provide: TranslationService, useValue: fakeTranslate },
                 { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
@@ -457,6 +478,7 @@ async function setupWithEnglish(stocked: { itemId: string; qty: number }[] = [])
             HomeEditorStore,
             { provide: SaveService, useValue: save },
             { provide: SyncService, useValue: { markDirty: () => undefined } },
+            { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
             { provide: LibGamepadService, useValue: new FakePad() },
             { provide: TranslationService, useValue: realTranslate },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
@@ -727,6 +749,7 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
                 HomeEditorStore,
                 { provide: SaveService, useValue: save },
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
+            { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
                 { provide: TranslationService, useValue: fakeTranslate },
                 { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },

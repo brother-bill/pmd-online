@@ -6,6 +6,7 @@ import { localDayKey } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
 import { DatabaseService } from '../database/database.service';
 import type {
+    PmdFurnitureTransferDirection,
     PmdHome,
     PmdMissionDoc,
     PmdMissionStatus,
@@ -15,6 +16,8 @@ import type {
     RosterOrigin,
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
+import { FurnitureTransferJournal } from '../home/furniture-transfer.journal';
+import { isPlaced, movedInstance, ownedCopies } from '../../../shared/lib/home/transfer-recovery';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
@@ -138,6 +141,11 @@ export class SaveService {
      * injects this service, so importing it back would close a DI cycle.
      */
     private readonly grants = inject(PendingGrantStore);
+    /**
+     * The in-flight furniture transfer ledger — the same split for the same
+     * reason: the repair that reads these rows needs this service back.
+     */
+    private readonly transfers = inject(FurnitureTransferJournal);
 
     // ─── profile (doc 09 §1) — THE owner of pmdProfile ───
     //
@@ -363,33 +371,172 @@ export class SaveService {
     }
 
     /**
-     * One furniture transfer. RxDB has no cross-collection transaction: write
-     * the destination FIRST, then debit the source, compensating the home on
-     * a refused/failed debit. A failed room write never touches inventory.
-     * Home writers share this lock so compensation cannot erase a later edit.
-     * The editor publishes the new room/hand only once this resolves true.
+     * One furniture transfer INTO the home. RxDB has no cross-collection
+     * transaction: write the destination FIRST, then debit the source,
+     * compensating the home on a refused/failed debit. A failed room write
+     * never touches inventory. Home writers share this lock so compensation
+     * cannot erase a later edit. The editor publishes the new room/hand only
+     * once this resolves true.
      *
-     * A process exit between these writes can leave an extra copy, never a
-     * lost one. This is a compensating transaction, not cross-document ACID.
+     * Compensation covers a REFUSAL and only a refusal. A process exit
+     * between the two writes, or a compensating write that itself fails,
+     * still lands between them — so the transfer is also RECORDED in
+     * `pmdFurnitureTransfers` before the first write and settled after the
+     * last, and `FurnitureTransferRecovery` finishes or reverses whatever is
+     * left open the next time the home is loaded. That is the durable half;
+     * this is still not cross-document ACID.
      */
     placeHomeItem(itemId: string, patch: Partial<Omit<PmdHome, 'id'>>): Promise<boolean> {
         return this.queueHomeWrite(async () => {
             const collections = await this.db.collections();
             const previous = await collections.pmdHome.findOne('main').exec();
             const before = previous?.toJSON() as PmdHome | undefined;
+            const journalId = await this.openTransfer('to-home', itemId, before, patch);
             await this.writeHome(patch);
             let consumed = false;
+            let answered = false;
             try {
                 consumed = await this.consumeFromStorage(itemId, 1)
                     || await this.removeFromBag(itemId, 1);
+                answered = true;
                 return consumed;
             } finally {
                 if (!consumed) {
                     if (before) await collections.pmdHome.upsert(before);
                     else await (await collections.pmdHome.findOne('main').exec())?.remove();
                 }
+                // Settled only when the debit ANSWERED — and after the
+                // compensating write, never before. A debit that threw may
+                // have landed anyway, and a rollback that throws takes this
+                // line with it: both leave the row open for the next load to
+                // read, which is the whole hole the row plugs. Settling on a
+                // guess here would re-open it.
+                if (journalId && answered) {
+                    await this.transfers.settle(journalId, consumed ? 'completed' : 'rolled-back');
+                }
             }
         });
+    }
+
+    /**
+     * One furniture transfer OUT of the home, and the mirror image of the
+     * one above: credit the destination FIRST (the storeroom, cap-aware, so
+     * a full store parks the piece rather than destroying it), then clear
+     * the placement. A piece that is never credited is never un-placed, so
+     * the failure mode is again an extra copy rather than a lost one — and
+     * the ledger row closes that too.
+     *
+     * `patch` is the layout WITHOUT the piece; the caller has already worked
+     * out which placement it is dropping, and `movedInstance` reads it back
+     * out of the diff rather than trusting a second argument to agree.
+     */
+    takeHomeItem(itemId: string, patch: Partial<Omit<PmdHome, 'id'>>): Promise<boolean> {
+        return this.queueHomeWrite(async () => {
+            const before = await this.readHome();
+            const journalId = await this.openTransfer('to-inventory', itemId, before, patch);
+            // `storeGranted` then `addToBag` — deliberately NOT `bankToStorage`,
+            // which is the dungeon-LOOT path. Its over-cap surplus lands in the
+            // withdraw-only `lockedQty` bin, and the debit that places a piece
+            // again (`consumeFromStorage` / `removeFromBag`) can reach neither
+            // half of a locked row. With a full storeroom every picked-up piece
+            // therefore became a copy the palette listed and the editor refused,
+            // and `lockedQty` persists, so a refresh reloaded the same dead end
+            // (owner report 2026-09-20).
+            //
+            // This is the merge point of two fixes that were written in
+            // parallel and solve different halves: the journal above makes the
+            // credit and the layout write one recoverable transfer, and this
+            // line decides WHICH BIN the credit lands in. Taking the journal
+            // without this line reintroduces the trap; taking this line without
+            // the journal leaves the two writes unjoined.
+            if (
+                !(await this.storeGranted(itemId, 1)) &&
+                !(await this.addToBag(itemId, 1, { enforceCap: true }))
+            ) {
+                // Nowhere to put it. Abandon the transfer WITHOUT writing the
+                // layout, so the piece stays on the floor where the player can
+                // still see and use it. Returning false is what lets the editor
+                // refuse before it takes the piece off the floor — the credit
+                // is reserved first, and only a reserved credit earns the
+                // removal. Losing the layout write here is the whole point.
+                // 'rolled-back', not 'abandoned': the contract's own words are
+                // "neither half had landed; nothing to repair", which is exactly
+                // this — the credit was refused before anything was written.
+                // 'abandoned' means a REPAIR could not be applied, which is a
+                // different and worse story to leave in the ledger.
+                if (journalId) await this.transfers.settle(journalId, 'rolled-back');
+                return false;
+            }
+            // A throw from here leaves the row OPEN on purpose: the credit
+            // landed and the layout did not, so the save holds the piece
+            // twice until the next load reads the row and un-places it.
+            await this.writeHome(patch);
+            if (journalId) await this.transfers.settle(journalId, 'completed');
+            return true;
+        });
+    }
+
+    /**
+     * Drop ONE placement from the stored layout by instance id, under the
+     * home lock. For transfer repair only: a piece that reached the player's
+     * things but never left the room is stale furniture, and this is what
+     * removes it without needing the editor's in-memory rooms (the repair
+     * runs before the editor has loaded anything).
+     *
+     * False = the instance was not there, which the repair reads as "already
+     * gone" rather than as a failure.
+     */
+    removeHomePlacement(instanceId: string): Promise<boolean> {
+        return this.queueHomeWrite(async () => {
+            const home = await this.readHome();
+            if (!isPlaced(home.rooms, instanceId)) return false;
+            const rooms = (home.rooms ?? []).map(room => {
+                const placed = room['placed'];
+                if (!Array.isArray(placed)) return room;
+                return {
+                    ...room,
+                    placed: placed.filter(item =>
+                        (item as Record<string, unknown> | null)?.['instanceId'] !== instanceId),
+                };
+            });
+            await this.writeHome({ rooms });
+            return true;
+        });
+    }
+
+    /**
+     * Record a transfer about to start, or return null if this layout write
+     * moves no single piece (a swatch, a tier bump, a restore) and so is not
+     * a transfer at all.
+     *
+     * `expectOwned` is captured HERE, inside the home lock and before either
+     * write, because it is the whole basis of the repair: it is what the
+     * player's copies of this piece must read once the inventory half has
+     * landed, and a count taken after the fact could not tell landed from
+     * never-attempted.
+     */
+    private async openTransfer(
+        direction: PmdFurnitureTransferDirection,
+        itemId: string,
+        before: PmdHome | undefined,
+        patch: Partial<Omit<PmdHome, 'id'>>,
+    ): Promise<string | null> {
+        const moved = movedInstance(before?.rooms, patch.rooms);
+        const instanceId = direction === 'to-home' ? moved.added : moved.removed;
+        if (!instanceId) return null;
+        const owned = await this.ownedFurnitureCopies(itemId);
+        return this.transfers.open({
+            itemId,
+            direction,
+            instanceId,
+            expectOwned: direction === 'to-home' ? owned - 1 : owned + 1,
+        });
+    }
+
+    /** Copies of one item the player holds, bag + storeroom, locked included. */
+    async ownedFurnitureCopies(itemId: string): Promise<number> {
+        const [bag, storage] = await Promise.all([this.getBag(), this.getStorage()]);
+        return ownedCopies(itemId, [...bag, ...storage]);
     }
 
     /**
@@ -1591,6 +1738,13 @@ export class SaveService {
         // in which case the blob keys are carried but not applied.
         await this.importSyncExtra('home', blob.home);
         await this.importSyncExtra('townRecords', blob.townRecords);
+
+        // An open transfer row counted `expectOwned` against the save that
+        // was just replaced, and the home it named is gone too. Repairing
+        // the restored save against those numbers would move a piece on the
+        // strength of a fact about a different save, so the ledger goes with
+        // the save it described.
+        await this.transfers.clear();
 
         // Done AFTER the restore, or the blob would put the queue straight
         // back. A restore replaces the roster wholesale, so queued MINTS now
