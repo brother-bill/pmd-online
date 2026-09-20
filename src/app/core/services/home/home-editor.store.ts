@@ -479,9 +479,9 @@ export class HomeEditorStore {
                 ...r,
                 placed: r.placed.filter(p => p.instanceId !== target.instanceId),
             }));
-            await this.returnToInventory(target.furnitureId);
+            await this.returnToInventory(target.furnitureId, this._rooms());
             this._undo.set({ kind: 'pick-up', roomId: room.id, item: target });
-            await this.persist();
+            this.sync.markDirty();
             await this.refreshCatalogue();
             this.announce(
                 'story.home.editor.picked-up',
@@ -555,23 +555,39 @@ export class HomeEditorStore {
                 return false;
             }
             this._undo.set(null);
+            // Undoing a place or a pick-up IS a transfer, so those two cases
+            // commit through the journalled paths themselves — which also
+            // write the layout. Only the swatch case still needs the blanket
+            // persist below; writing the same rooms twice would be harmless
+            // but would open a second transfer-shaped window for nothing.
+            let committed = false;
             switch (step.kind) {
                 case 'place': {
                     this.mutateRoom(step.roomId, r => ({
                         ...r,
                         placed: r.placed.filter(p => p.instanceId !== step.item.instanceId),
                     }));
-                    await this.returnToInventory(step.item.furnitureId);
+                    await this.returnToInventory(step.item.furnitureId, this._rooms());
+                    committed = true;
                     break;
                 }
                 case 'pick-up': {
                     // Put it back exactly where it was — and take the copy the
-                    // pick-up handed us back out of the storeroom again.
-                    if (!(await this.takeFromInventory(step.item.furnitureId))) {
+                    // pick-up handed us back out of the storeroom again. Same
+                    // transfer as `place()`, so it runs through the same call:
+                    // the layout goes down first and is rolled back if the
+                    // copy has since gone, and the room is only published
+                    // once the transfer has actually happened.
+                    const rooms = this._rooms().map(r => r.id === step.roomId
+                        ? { ...r, placed: [...r.placed, step.item] } : r);
+                    if (!(await this.save.placeHomeItem(
+                        step.item.furnitureId, this.homePatch(rooms)))) {
                         this.refuse('story.home.editor.nothing-to-undo');
                         return false;
                     }
-                    this.mutateRoom(step.roomId, r => ({ ...r, placed: [...r.placed, step.item] }));
+                    this._rooms.set(rooms);
+                    this.sync.markDirty();
+                    committed = true;
                     break;
                 }
                 case 'swatch': {
@@ -583,7 +599,7 @@ export class HomeEditorStore {
                     break;
                 }
             }
-            await this.persist();
+            if (!committed) await this.persist();
             await this.refreshCatalogue();
             this.announce('story.home.editor.undone');
             return true;
@@ -595,22 +611,19 @@ export class HomeEditorStore {
     // ─── inventory truth (doc 22 §4) ───
 
     /**
-     * Take one copy out of the player's things. The storeroom comes first —
-     * furniture is bulky and that is where the wares counter's deliveries
-     * settle — and the bag is the fallback for a piece just bought.
-     */
-    private async takeFromInventory(itemId: string): Promise<boolean> {
-        if (await this.save.consumeFromStorage(itemId, 1)) return true;
-        return this.save.removeFromBag(itemId, 1);
-    }
-
-    /**
      * Give one copy back. Always to the storeroom, cap-aware: what fits goes
      * in normally and the rest waits in the locked over-cap bin exactly as
      * run loot does, so a picked-up piece is never destroyed by a full store.
+     *
+     * The layout the piece is leaving goes with it. Crediting the storeroom
+     * and persisting the room used to be two calls with nothing joining
+     * them, so a process that died in between left the piece in the room AND
+     * in the storeroom; `takeHomeItem` makes them one journalled transfer
+     * the next load can finish. The caller has already removed the placement
+     * from `_rooms`, which is why the rooms it passes are the ones without it.
      */
-    private async returnToInventory(itemId: string): Promise<void> {
-        await this.save.bankToStorage(itemId, 1);
+    private async returnToInventory(itemId: string, rooms: RoomLayout[]): Promise<void> {
+        await this.save.takeHomeItem(itemId, this.homePatch(rooms));
     }
 
     private ownedCount(itemId: string): number {

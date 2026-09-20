@@ -15,15 +15,28 @@ function setup(source: 'storage' | 'bag' = 'storage', home = true) {
             ? [{ itemId: 'lamp', qty: 1, lockedQty: 2 }] : []),
         pmdBag: new FakeCollection('itemId', source === 'bag'
             ? [{ itemId: 'lamp', qty: 2, stickyQty: 1 }] : []),
+        pmdFurnitureTransfers: new FakeCollection<Record<string, unknown>>('id', []),
+        // The storeroom cap is read off the player's rank, so the pick-up
+        // direction needs a profile to bank into.
+        pmdProfile: new FakeCollection<Record<string, unknown>>('id', [
+            { id: 'main', teamName: 'Test', money: 0, rankPoints: 0, storyFlags: {}, updatedAt: '' },
+        ]),
     };
     TestBed.configureTestingModule({ providers: [
         { provide: DatabaseService, useValue: { collections: async () => collections } },
     ] });
     return {
         save: TestBed.inject(SaveService), collections,
+        // The ledger is deliberately NOT in the snapshot: it is a record of
+        // what was attempted, not player property, so a transfer that
+        // changed nothing still leaves a row behind. What the rows say is
+        // asserted on its own below.
         snapshot: () => structuredClone(Object.fromEntries(
-            Object.entries(collections).map(([key, collection]) => [key, collection.rows]),
+            Object.entries(collections)
+                .filter(([key]) => key !== 'pmdFurnitureTransfers')
+                .map(([key, collection]) => [key, collection.rows]),
         )),
+        transfers: () => collections.pmdFurnitureTransfers.rows,
     };
 }
 
@@ -110,5 +123,62 @@ describe('SaveService — furniture transfer', () => {
         await failed;
         // The read upgrades the legacy room list after compensation finishes.
         expect((await reload).rooms).toEqual([ROOM, { id: 'yard', w: 5, h: 5, placed: [] }]);
+    });
+});
+
+describe('SaveService — the transfer ledger (doc 22 §5.4)', () => {
+    it('records the placement and the count to check it by, then settles', async () => {
+        const { save, transfers } = setup();
+        expect(await save.placeHomeItem('lamp', PATCH)).toBe(true);
+        // Three copies owned (qty 1 + lockedQty 2), so two afterwards.
+        expect(transfers()).toEqual([expect.objectContaining({
+            id: 'furniture:to-home:lamp-1',
+            itemId: 'lamp',
+            direction: 'to-home',
+            instanceId: 'lamp-1',
+            expectOwned: 2,
+            status: 'settled',
+            outcome: 'completed',
+        })]);
+    });
+
+    it('settles a refused transfer as rolled back, not as done', async () => {
+        const { save, transfers } = setup();
+        expect(await save.placeHomeItem('table', PATCH)).toBe(false);
+        expect(transfers()[0]).toMatchObject({ status: 'settled', outcome: 'rolled-back' });
+    });
+
+    it('leaves the row OPEN when the transfer dies between its writes', async () => {
+        // This is the whole point: an open row is the only trace a process
+        // death leaves, and without it the extra copy is unfindable.
+        const { save, transfers } = setup();
+        vi.spyOn(save, 'consumeFromStorage').mockRejectedValueOnce(new Error('tab closed'));
+        vi.spyOn(save, 'removeFromBag').mockRejectedValueOnce(new Error('tab closed'));
+        await expect(save.placeHomeItem('lamp', PATCH)).rejects.toThrow('tab closed');
+        expect(transfers()[0]).toMatchObject({ status: 'open', expectOwned: 2 });
+    });
+
+    it('records a pick-up under the placement it clears', async () => {
+        const { save, collections, transfers } = setup();
+        collections.pmdHome.rows[0]['rooms'] = PATCH.rooms;
+        await save.takeHomeItem('lamp', { rooms: [ROOM] });
+        expect(transfers()).toEqual([expect.objectContaining({
+            id: 'furniture:to-inventory:lamp-1',
+            direction: 'to-inventory',
+            instanceId: 'lamp-1',
+            // Three owned, four once the piece is handed back.
+            expectOwned: 4,
+            status: 'settled',
+            outcome: 'completed',
+        })]);
+        expect(collections.pmdStorage.rows).toEqual([{ itemId: 'lamp', qty: 2, lockedQty: 2 }]);
+    });
+
+    it('ignores a home write that moves no furniture', async () => {
+        // A swatch, a tier bump, a restore: not a transfer, so not a row.
+        const { save, transfers } = setup();
+        await save.updateHome({ visibility: 'public' });
+        await save.takeHomeItem('lamp', { rooms: [ROOM] });
+        expect(transfers()).toEqual([]);
     });
 });

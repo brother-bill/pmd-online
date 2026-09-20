@@ -90,6 +90,12 @@ class FakeSave {
         if (row) row.qty += qty;
         else this.storage.push({ itemId, qty, lockedQty: 0 });
     }
+
+    /** Mirrors SaveService.takeHomeItem: credit first, then drop the layout. */
+    async takeHomeItem(itemId: string, patch: Record<string, unknown>) {
+        await this.bankToStorage(itemId, 1);
+        await this.updateHome(patch);
+    }
 }
 
 /**
