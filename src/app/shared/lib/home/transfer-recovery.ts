@@ -106,7 +106,26 @@ export function ownedCopies(
         .reduce((total, stack) => total + (stack.qty ?? 0) + (stack.lockedQty ?? 0), 0);
 }
 
-type LooseRooms = { placed?: { instanceId?: string }[] }[] | undefined;
+/**
+ * Rooms as the SAVE holds them, not as the editor models them: `pmdHome.rooms`
+ * is a free-form array by design (a nested schema would cost a version bump
+ * per furniture field), so both readers below pick their way through it
+ * rather than trusting a shape.
+ */
+type LooseRooms = readonly unknown[] | undefined;
+
+function placedInstanceIds(rooms: LooseRooms): Set<string> {
+    const ids = new Set<string>();
+    for (const room of rooms ?? []) {
+        const placed = (room as Record<string, unknown> | null)?.['placed'];
+        if (!Array.isArray(placed)) continue;
+        for (const item of placed) {
+            const id = (item as Record<string, unknown> | null)?.['instanceId'];
+            if (typeof id === 'string') ids.add(id);
+        }
+    }
+    return ids;
+}
 
 /**
  * Which placement a layout write moves, read out of the write itself.
@@ -125,11 +144,8 @@ export function movedInstance(before: LooseRooms, after: LooseRooms): {
     added?: string;
     removed?: string;
 } {
-    const ids = (rooms: LooseRooms) => new Set(
-        (rooms ?? []).flatMap(room =>
-            (room.placed ?? []).map(item => item.instanceId).filter((id): id is string => !!id)));
-    const was = ids(before);
-    const now = ids(after);
+    const was = placedInstanceIds(before);
+    const now = placedInstanceIds(after);
     const added = [...now].filter(id => !was.has(id));
     const removed = [...was].filter(id => !now.has(id));
     return {
@@ -139,10 +155,6 @@ export function movedInstance(before: LooseRooms, after: LooseRooms): {
 }
 
 /** Is `instanceId` placed anywhere in these rooms? */
-export function isPlaced(
-    rooms: { placed?: { instanceId?: string }[] }[] | undefined,
-    instanceId: string,
-): boolean {
-    return (rooms ?? []).some(room =>
-        (room.placed ?? []).some(item => item.instanceId === instanceId));
+export function isPlaced(rooms: LooseRooms, instanceId: string): boolean {
+    return placedInstanceIds(rooms).has(instanceId);
 }
