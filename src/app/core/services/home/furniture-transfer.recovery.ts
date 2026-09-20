@@ -3,7 +3,10 @@ import { LoggerService } from '../logger/logger.service';
 import { SaveService } from '../save/save.service';
 import { FurnitureTransferJournal } from './furniture-transfer.journal';
 import { decideTransferRepair, isPlaced } from '../../../shared/lib/home/transfer-recovery';
-import type { PmdFurnitureTransfer } from '../database/database.service';
+import type {
+    PmdFurnitureTransfer,
+    PmdFurnitureTransferOutcome,
+} from '../database/database.service';
 import type { TransferRepair } from '../../../shared/lib/home/transfer-recovery';
 
 /**
@@ -88,7 +91,7 @@ export class FurnitureTransferRecovery {
     private async apply(
         row: PmdFurnitureTransfer,
         repair: TransferRepair,
-    ): Promise<PmdFurnitureTransfer['outcome'] & string> {
+    ): Promise<PmdFurnitureTransferOutcome> {
         try {
             switch (repair.action) {
                 case 'debit': {
