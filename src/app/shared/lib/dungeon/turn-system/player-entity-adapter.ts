@@ -333,7 +333,9 @@ export class PlayerEntityAdapter implements DungeonEntity {
             this.badges.destroy();
             this.badges = undefined;
         }
-        this.badges ??= new StatusBadgeRig(sprite.scene, sprite);
+        // `stats` is read through the adapter, not captured: a mega evolution
+        // swaps the whole object, and the arrows follow the live one.
+        this.badges ??= new StatusBadgeRig(sprite.scene, sprite, { stats: () => this.stats });
         return this.badges;
     }
 
