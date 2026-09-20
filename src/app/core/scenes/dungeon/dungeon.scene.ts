@@ -5541,6 +5541,11 @@ export class DungeonScene extends BaseScene {
         adapter.stats = megaStats;
         adapter.megaForme = forme.forme;
         this.applyHeldBonuses(adapter); // mega stones carry no bonuses — no-op, but keep parity
+        // The badge rig was glued to the sprite `swapVisual` just replaced;
+        // this is what rebuilds it on the new one. Without it a mega that is
+        // still asleep — or still at -2 Defence — carries no indicator until
+        // the next status event happens to rebuild the rig.
+        adapter.updateStatusIndicator(adapter.statuses ?? []);
 
         EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         this.dungeonTurnStore.addMessage(
