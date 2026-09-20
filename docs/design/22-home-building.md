@@ -344,6 +344,29 @@ placed item → it returns to the palette), **swatch** (wallpaper/floor picker),
 `SyncService.markDirty()` (`sync.service.ts:62`) — the same throttle every
 other hub write uses.
 
+**Transfers are journalled, because a compensating write is not a
+transaction.** Placing and picking up each move one piece between two RxDB
+collections — the layout (`pmdHome`) and the player's things (`pmdBag` /
+`pmdStorage`) — and RxDB has no transaction spanning them. The editor writes
+the destination first and undoes it if the source refuses, which covers a
+*refusal* and nothing else: a process that dies between the two writes, or a
+compensating write that itself fails, used to leave the piece placed AND
+still counted in the storeroom, with nothing in the save that knew it.
+
+So a transfer is recorded in `pmdFurnitureTransfers` before its first write
+and settled after its last, and a row is settled only when the second write
+*answered* — a write that threw may have landed anyway. An open row carries
+the two facts that tell the halves apart afterwards: `instanceId` (is the
+placement in the layout?) and `expectOwned` (do the player's copies read what
+they would after the inventory write?). `FurnitureTransferRecovery` runs from
+`HomeEditorStore.load()` — the one loader the plot scene and the editor both
+come through — and applies the single action those two facts imply: debit the
+copy that was never taken, hand back the piece that reached nobody, or remove
+the placement the pick-up never cleared. Every path ends with the piece
+existing exactly once, on exactly one side. A snapshot restore clears the
+ledger, since an open row's `expectOwned` was counted against the save that
+was just replaced.
+
 **Rules the validator enforces** (pure function, spec-tested):
 
 1. Footprint within the room; cells free on that layer; `wall` items on the
