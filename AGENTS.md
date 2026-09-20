@@ -104,6 +104,17 @@ Video game application
 - Angular zoneless architecture
 - Game-specific patterns
 
+### apps/mediabot
+Local-first video production desk (Electron + Angular + Python GPU sidecar)
+- Transcript-driven editing: transcribe narration locally, cut by striking
+  words, render with ffmpeg
+- Beat-synced assembly for music videos (supersedes the former
+  `apps/beat-editor`, whose CLI now ships as `mediabot-ai`)
+- **Not a web app.** It runs on the user's machine and owns ffmpeg, the GPU
+  and the filesystem; the renderer is sandboxed and reaches all of it through
+  one typed IPC contract (`apps/mediabot/shared/bridge.ts`). Read
+  `apps/mediabot/CLAUDE.md` before changing anything under it.
+
 ## Git Submodules
 
 This repo uses git submodules (`apps/api-time`, `apps/pmd-online`). After cloning, run:
@@ -923,6 +934,25 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   to `angular.json` and run `ng test --watch=false --runner-config`
   (vitest's own `VITEST_MAX_THREADS`/`_FORKS` env vars do NOT reach this
   builder — they look like they work and change nothing).
+- **A backtick inside a `template:` or `styles:` template literal ends it.**
+  The rest of the file then parses as code and you get `TS1005: ',' expected`
+  / `TS1135` pointing at a line that looks innocent. The usual culprit is a
+  CSS or HTML COMMENT quoting a property or directive in backticks — which is
+  the house style for comments everywhere else in this repo, so it is easy to
+  write and hard to see. Three agents hit it in one day (2026-09-20), most
+  recently `daily-dig.component.ts` quoting `--pmd-ring-clearance`.
+  **`pnpm exec tsc --noEmit` names the real file and line in seconds. The
+  BUILD is the one that misleads** — a syntax error poisons the whole Angular
+  program, so `ng build`/`ng serve` report a secondary "Failed to resolve
+  styles at position 0 to a string" in some innocent, unmodified component
+  instead. On 2026-09-20 that sent an agent chasing a two-day-old file while
+  the real fault was a comment in a different lane. If the build names a file
+  you have not touched, run `tsc` before believing it. Use a quoted string or
+  plain words in comments inside a decorator's template literals.
+
+  Related: `ng test --include <single-spec-path>` is NOT a safe scoped run — it
+  changes what the AOT compiler sees and produces that same misleading `styles`
+  error. A directory-scoped `--include` is fine.
 - Deeper visual/behavioral verification: Playwright probe scripts against
   `ng serve --port 4201` using the `window.__pmdTestApi` hooks
   (`completeQuiz`, `recruitPartner`, `markStoryBeat`, `openHubStation`,
