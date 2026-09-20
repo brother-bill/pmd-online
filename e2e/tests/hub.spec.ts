@@ -32,7 +32,17 @@ test.describe('hub stations (doc 08)', () => {
         const shop = page.getByRole('dialog', { name: 'Kecleon Shop' });
         await expect(shop).toBeVisible();
 
-        // Buy: the seeded daily rotation always stocks 6–10 entries
+        // Buy: the seeded daily rotation always stocks 6–10 entries.
+        //
+        // TWO presses since the shop became an icon grid: open the ware's cell,
+        // then press the action in the panel that opens over the grid. Same
+        // shape as the storage dialog below, and the cell is addressed by role
+        // and accessible name for the same reason — an icon grid is only
+        // addressable at all if its cells are labelled, so this locator doubles
+        // as a fence on that.
+        const ware = shop.getByRole('gridcell').getByRole('button').first();
+        await expect(ware).toBeVisible();
+        await ware.click();
         const buyRow = shop.getByRole('button', { name: /^buy .+ for \d+/i }).first();
         await expect(buyRow).toBeVisible();
         await buyRow.click();
@@ -52,6 +62,14 @@ test.describe('hub stations (doc 08)', () => {
             bagBeforeSell.find((e: { itemId: string }) => e.itemId === 'oran_berry')?.qty ?? 0;
 
         await shop.getByRole('tab', { name: 'Sell' }).click();
+        // Two presses on the Sell shelf too: open the Oran Berry's cell, then
+        // press Sell in its panel. Addressed by accessible name so this fails
+        // loudly if the cell label regresses rather than silently selling
+        // whatever happens to be first.
+        await shop
+            .getByRole('gridcell')
+            .getByRole('button', { name: /^Oran Berry,/ })
+            .click();
         await shop.getByRole('button', { name: /^sell oran berry/i }).click();
         await expect(shop.getByText(/^Sold Oran Berry/)).toBeVisible();
 
@@ -129,14 +147,24 @@ test.describe('hub stations (doc 08)', () => {
         const shop = page.getByRole('dialog', { name: 'Kecleon TM Shop' });
         await expect(shop).toBeVisible();
 
-        // Every stocked row is a TM (the seeded rotation carries 4–6)
-        const rows = shop.getByRole('button', { name: /^buy tm .+ for \d+/i });
-        await expect(rows.first()).toBeVisible();
-        expect(await rows.count()).toBe(
-            await shop.getByRole('button', { name: /^buy .+ for \d+/i }).count(),
+        // Every stocked ware is a TM (the seeded rotation carries 4–6).
+        //
+        // Read the CELLS, not the buy buttons. Since the shop became an icon
+        // grid only the OPEN cell has an action button, so the old assertion —
+        // count the "buy TM …" buttons and compare to the "buy …" buttons —
+        // would now compare one against one and pass on an empty shelf. The
+        // cell labels are the whole visible stock, which is what this test is
+        // actually about.
+        const cells = shop.getByRole('gridcell').getByRole('button');
+        await expect(cells.first()).toBeVisible();
+        const labels = await cells.evaluateAll(els =>
+            els.map(el => el.getAttribute('aria-label') ?? ''),
         );
+        expect(labels.length).toBeGreaterThan(0);
+        expect(labels.filter(name => !/^TM /i.test(name))).toEqual([]);
 
-        await rows.first().click();
+        await cells.first().click();
+        await shop.getByRole('button', { name: /^buy .+ for \d+/i }).first().click();
         await expect(shop.getByText(/^Bought TM .+!/)).toBeVisible();
         const bag = await page.evaluate(() => (window as any).__pmdTestApi.getBag());
         expect(bag.some((e: { itemId: string }) => e.itemId.startsWith('tm_'))).toBe(true);
