@@ -198,7 +198,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Warp]: 'Throws whoever steps on it to a random spot elsewhere on the floor.',
     [TrapType.Spin]: 'Spins the stepper on the spot, leaving it confused and facing the wrong way.',
     [TrapType.Poison]: 'Poisons the stepper, which then bleeds HP until it is cured or the floor ends.',
-    [TrapType.Trip]: 'Trips the stepper: it drops a held or carried item on the floor.',
+    [TrapType.Trip]: 'Trips whoever steps on it, shaking one item loose onto the floor. Only the leader carries the Treasure Bag, so only the leader loses a bag item; everyone else drops what it was holding, and an empty-handed one just trips.',
     [TrapType.Mud]: `Knocks ${BALANCE.trapMudStages} stage off one of the stepper's stats.`,
     [TrapType.Grimy]: 'Turns food in the bag grimy, so eating it may poison or sleep you.',
     [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies to the tiles around the stepper.`,
@@ -328,8 +328,31 @@ export const IQ_COUNTS = {
 
 // ─── Items ───
 
+/**
+ * The two Specs hooks the game's own `describeItem` has no sentence for yet.
+ * Read off the same `held` flags the engine reads (`minimapRevealsFor`,
+ * `canZoomDungeon`), so a third pair — or a rename — needs no edit here.
+ */
+function specsLine(item: ItemDef): string | null {
+    const reveals = item.held?.revealsOnMap ?? [];
+    if (reveals.length > 0) {
+        const what = reveals.map(kind => (kind === 'foes' ? 'Pokémon' : 'items')).join(' and ');
+        const reach = BALANCE.xrayRevealRadiusTiles === null
+            ? 'anywhere on the floor, explored or not'
+            : `within ${BALANCE.xrayRevealRadiusTiles} tiles of you, explored or not`;
+        return `While the leader holds it, the minimap shows ${what} ${reach}.`;
+    }
+    if (item.held?.dungeonZoom) {
+        const { min, max } = BALANCE.dungeonZoom;
+        return `While the leader holds it, the dungeon camera zooms between ×${min} and ×${max}. Without it the view is pinned.`;
+    }
+    return null;
+}
+
 function itemLine(item: ItemDef): string {
     const parts = [describeItem(item.id)];
+    const specs = specsLine(item);
+    if (specs) parts.push(specs);
     if (item.megaStone) {
         parts.push('Mega stone: the matching species holds it and enters dungeons already Mega Evolved.');
     }
@@ -363,6 +386,23 @@ export const STONE_TABLE = itemTable('Mega stones and evolution items',
     i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Ammunition and TMs',
     i => i.category === 'throwable' || i.category === 'tm');
+
+/** The Specs, found by the flags the engine gates on — never by id. */
+export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
+    .filter(item => (item.held?.revealsOnMap?.length ?? 0) > 0);
+export const ZOOM_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
+    .filter(item => item.held?.dungeonZoom === true);
+
+export const SPECS_TABLE: WikiTable = {
+    caption: 'The Specs (read from the item registry)',
+    headings: ['Item', 'What it does', 'Buy', 'Sell'],
+    rows: [...XRAY_ITEMS, ...ZOOM_ITEMS].map(item => [
+        item.name,
+        specsLine(item) ?? describeItem(item.id),
+        `${item.buyPrice.toLocaleString('en')} Poké`,
+        `${item.sellPrice.toLocaleString('en')} Poké`,
+    ]),
+};
 
 export const ITEM_COUNTS = {
     total: Object.keys(ITEM_REGISTRY).length,
@@ -539,11 +579,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Enemies restock. A floor holds up to ${BALANCE.maxEnemiesPerFloor} at once, and every ${BALANCE.reinforcementIntervalTurns} turns on that floor something stirs and adds one, up to ${BALANCE.maxEnemiesAfterReinforcements}. Lingering costs you; exploring does not.`,
                 `Walking heals: the team recovers 1 HP every ${BALANCE.naturalRegenEveryTurns} turns. An empty Belly, a damaging status, damaging weather or attacking all pause it.`,
                 'Resting at a quicksave carries the floor clock with it — sleeping at turn 990 does not buy you a fresh thousand.',
+                BALANCE.dungeonZoomRequiresSpecs
+                    ? `The dungeon camera sits at ×${BALANCE.dungeonZoom.base} and stays there. Pulling the view out is a held item — see the Specs under Items — and until the leader is wearing that pair the wheel and the pinch will say so rather than move. Town and the districts are not gated.`
+                    : `The dungeon camera starts at ×${BALANCE.dungeonZoom.base}; the wheel and a two-finger pinch move it between ×${BALANCE.dungeonZoom.min} and ×${BALANCE.dungeonZoom.max}.`,
             ] },
             { title: 'What can be on a floor', bullets: [
                 `Items and Poké. Roughly ${BALANCE.floorItemDensityByDL[0].density}–${BALANCE.floorItemDensityByDL[0].density + 3} pickups on a starter floor, growing to ${BALANCE.floorItemDensityByDL[3].density}–${BALANCE.floorItemDensityByDL[3].density + 3} deep down; about ${percent(BALANCE.moneyPileChance)} of them are Poké piles rather than items, and a pile is worth more the deeper you are.`,
                 'Water, lava and chasms. Water is crossed by Water types, anything airborne and Ghosts; lava by Fire types, anything airborne and Ghosts, and it burns anyone crossing who is not Fire; a chasm is a hole, so only something that flies gets over it. Ghosts walk through walls. The All-Terrain Hiker and Absolute Mover IQ skills grant the first two and the last.',
-                'Monster Houses: a room that wakes up all at once. The music changes and the wave drops in around you.',
+                `Monster Houses: a room that wakes up all at once. The music changes to the ambush theme, and the wave — ${BALANCE.monsterHouseWaveSize} more of them — falls into the room from above rather than appearing in it. The whole drop takes well under a second and nothing waits on it; the engine has already placed every one of them before the first sprite moves. The music returns to the floor's once the room is clear and nothing is still on your heels.`,
                 `Kecleon shops. His wares sit on a carpet; pick one up and you are holding it, not owning it. Pay at the counter on the way out or he and his relatives will take it up with you. Prices climb about ${percent(BALANCE.dungeonShopDepthMarkup)} per floor of depth, and he pays roughly ${percent(BALANCE.dungeonShopSellShare)} of a price when buying from you.`,
                 `Hidden stairs. About a ${percent(BALANCE.hiddenStairsChance)} chance per floor, invisible until you are next to them unless something senses them, and they lead to a ${BALANCE.secretRoomWidth}×${BALANCE.secretRoomHeight} secret room with about ${BALANCE.secretRoomItems} items in it and nothing to fight. Its exit puts you on the floor you would have reached anyway.`,
                 `Shiny Pokémon. About 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild spawns, and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} story bosses. A shiny you recruit keeps its colours.`,
@@ -571,8 +614,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'How traps work here', bullets: [
-                'A trap is hidden until something steps on it. Once seen it is drawn and it does not fire again.',
-                'Which trap a tile is depends on the floor seed and the tile’s position, so in multiplayer everybody finds the same trap on the same tile.',
+                'A trap is hidden until something steps on it or a skill uncovers it. Once it is known, it is drawn on the floor, so you can see where it is and walk around it.',
+                'Which trap a tile is depends on the floor seed and the tile’s position, and on nothing else — so in multiplayer everybody finds the same trap on the same tile, and reloading does not reroll it.',
                 `Deeper floors lay nastier traps. A dungeon level below ${BALANCE.trapBandMidDl} draws from the early weights, ${BALANCE.trapBandMidDl}–${BALANCE.trapBandLateDl - 1} from the middle ones, and from ${BALANCE.trapBandLateDl} onwards the run-ending ones become common.`,
                 'Ground traps need a foot on the plate, so Flying types and Pokémon with Levitate float over them. Gas, falling and summoning traps catch everyone.',
                 'Trap Seer stops a hidden trap from firing and reveals it instead. Trap Buster gives you a chance to destroy one outright. Trap Avoider keeps allies off them.',
@@ -741,6 +784,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'An item you cannot fit is not lost. It is owed to you, and offered back at a make-room panel in town, exactly once.',
                 'A Sticky Trap glues one pile shut: it cannot be used, thrown, given, dropped, sold or deposited, and it survives saving and even a collapse. The Cleanse Orb is the only cure.',
                 `A team collapse costs you all the Poké you were carrying — money banked with Persian is safe — and about ${percent(BALANCE.collapseItemLossPct)} of what was in the bag.`,
+                'Kangaskhan Storage and the Kecleon counter show their stock as a grid of item icons rather than a list of names. Move the cursor over a cell and its name is read out; press it and what you can do with that item opens as a small panel over the grid, so the grid never scrolls away underneath you.',
             ] },
             { title: 'Recovery and vitamins', table: {
                 caption: 'Common recovery items (amounts read from the item registry)',
@@ -782,6 +826,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Every description is the one the game’s own information panel shows you, so nothing here can quietly disagree with what you read in the bag.',
             ], table: FOOD_TABLE, extraTable: SEED_ORB_TABLE },
             { title: 'Held items, tools and ammunition', table: HELD_TABLE, extraTable: THROWABLE_TM_TABLE },
+            { title: 'The Specs, and what you are allowed to see', paragraphs: [
+                `Two held items change what you can see rather than what you can do, and the leader is the one who has to be wearing them — an ally holding a pair does nothing for the team.`,
+                `${XRAY_ITEMS.map(i => i.name).join(' and ')} put items and other Pokémon on the minimap through ground you have never walked on. ${ZOOM_ITEMS.map(i => i.name).join(' and ')} unlock the dungeon camera: with them the mouse wheel and a two-finger pinch move the view between ×${BALANCE.dungeonZoom.min} and ×${BALANCE.dungeonZoom.max}, a wheel notch at a time or smoothly under a pinch.`,
+                BALANCE.dungeonZoomRequiresSpecs
+                    ? `Without the zoom pair the dungeon camera is pinned at ×${BALANCE.dungeonZoom.base} for the whole run. The wheel and the pinch are not ignored — they answer, out loud, naming the item that would let them work. Only the dungeon camera is gated: the town, the districts and the club are unchanged.`
+                    : `The dungeon camera currently zooms for everybody, so the zoom pair grants something already free.`,
+            ], table: SPECS_TABLE,
+            difference: 'X-Ray Specs deliberately do not show the stairs, and they do not show traps. Hiding the staircase is a rule this game has (a hidden staircase is only on the map once you have actually been next to it), and an item that handed it to you would make that rule unobservable. Traps were a separate pair of glasses in the original games, and that pair is not in this one.',
+            note: `Swapping the leader's held item mid-floor moves the camera on its own, and this is deliberate rather than a glitch: if you are zoomed out at ×3 wearing the zoom pair and you give yourself something else — or hand the lead to a teammate who is not wearing them — the view snaps back to ×${BALANCE.dungeonZoom.base} within a frame. A pulled-out view that outlived the item would be the gate leaking. No item reveals traps on the map at all.` },
             { title: 'Stones and evolution items', paragraphs: [
                 `${ITEM_COUNTS.stones} Mega stones are in the game. A stone is held, not used: equip it on the species it belongs to and that Pokémon walks into the dungeon already Mega Evolved, for the whole run, reversibly.`,
             ], table: STONE_TABLE,
@@ -975,7 +1028,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Cast, strike, reel', paragraphs: [
-                'Cast and wait for the bite, then strike. Hold to reel, but release during pulls to reduce tension; too much tension snaps the line. The fishing overlay provides the controls and state feedback.',
+                'Cast and wait for the bite, then strike. Hold to reel, but release during pulls to reduce tension; too much tension snaps the line.',
+                'The pond you fish in is a drawn scene rather than a list of numbers: the rod bends with the live tension, the line sags when it is slack and straightens when the fish pulls, and a silhouette only appears under the water once something is actually on your hook. None of it is decoration you have to watch — every phase is named in words as well as drawn, the danger band on the tension gauge is a hatched stripe rather than a colour, and if you have asked your system for reduced motion the scene becomes a still painting that still reads correctly.',
                 `The ordinary strike window is ${BALANCE.fishStrikeWindowMs} milliseconds. Patient fishing keeps that window open until you press, with the same catch odds. Reeling still has tension and a timeout unless Simple reel is enabled; that option lands the catch with one press and removes hold/release timing.`,
                 'Catches can be Pokémon or junk, including pearls, berries, and lost lines. The journal records your catches; daily contests and pond tickets give you further goals.',
             ] },
@@ -1053,6 +1107,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${ABILITY_COUNTS.inert} abilities are described but do nothing.`,
                 `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
                 'The Grudge Trap is the one canon trap with no entry.',
+                'Nothing reveals traps on the minimap. That was a separate pair of glasses in the original games and this one does not have it — the X-Ray pair shows items and Pokémon only.',
                 'The Secret Bazaar, sealed chambers and their keys, deposit boxes, and the darkness that shrinks your sight on some floors are all absent.',
                 'Allies do not tick status conditions, so an ally’s poison never hurts it and a seed on your partner drains nothing.',
                 'Held items never become sticky, although bag items do.',

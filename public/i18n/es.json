@@ -2555,7 +2555,11 @@
             },
             "item": {
                 "orb-no-effect": "¡El orbe se consumió, pero no tuvo ningún efecto!",
-                "orb-thrown": "¡No afecta a {{name}}! El orbe se consumió. Usa los orbes para activar sus efectos."
+                "orb-thrown": "¡No afecta a {{name}}! El orbe se consumió. Usa los orbes para activar sus efectos.",
+                "no-effect": "No pasó nada.",
+                "speed-boost": "¡{{name}} comió la {{item}}! ¡Se volvió más veloz!",
+                "speed-already": "¡{{name}} ya se mueve rápido!",
+                "team-protect": "¡Un escudo envolvió a todo el equipo!"
             },
             "defeat": {
                 "title": "Te han derrotado…",

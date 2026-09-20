@@ -168,6 +168,103 @@ why a dead control has to say why. Throttled by
 `BALANCE.dungeonZoomRefusalCooldownMs`, because a wheel arrives in bursts and
 a pinch fires every frame.
 
+## §3.9 The catalogue pass (2026-09-20)
+
+The owner's ask was "all the items" from Serebii's Explorers of Sky list, as
+dungeon drops, rewards and quest payouts. This pass added **42 rows** and
+**five new effect families**; what it deliberately did NOT add is the second
+half of this section, because an item that exists and does nothing is worse
+than one that is absent — the player can hold it.
+
+### Floor loot is in scope, and the re-roll was accepted
+
+`FLOOR_LOOT_POOL` is `Object.values(ITEM_REGISTRY).filter(floorLoot)`
+flat-mapped by weight, and `dungeon-state.ts` indexes it with a SEEDED draw:
+
+```ts
+FLOOR_LOOT_POOL[Math.floor(gameplayRng() * FLOOR_LOOT_POOL.length)]
+```
+
+So adding a row changes the array's length *and* its index mapping, and
+**every existing floor seed in the game draws different items**. The owner
+made that call knowingly: the new consumables carry `floorLoot`, because a
+catalogue you can only buy is a shop and not a dungeon. The two Specs stay
+off it (§3.7–§3.8) — that decision was theirs to make, and they stay shop-only
+so the reasoning in those sections still reads true.
+
+No committed fixture indexes the pool, so nothing had to be re-recorded here:
+`combat-replay.golden.json` is a scripted Tackle duel that never touches an
+item, and `dungeon-generation.golden.spec.ts` asserts self-consistency rather
+than pinned literals. The fixture that *does* move is
+`daily-board.golden.json`, and it moves one step later — see below.
+
+### What was added
+
+| Family | Rows | The new mechanic |
+|---|---|---|
+| Berries | Leppa Berry | — (`restore-pp`, thrown to a teammate across a room) |
+| Seeds | Totter, Violent, Vile, Quick, Life, Golden | `stat-stage`, `travel-speed` |
+| Orbs | Slumber, All-Protect | room effects `sleep-foes`, `team-protect` |
+| Held | Persim Band, Twist Band, Pierce Band | `held.thrownPierce` |
+| Throwables | Geo Pebble, Golden Thorn | — (the two ENDS of the ammo ladder) |
+| TMs | 28 more, 38 in total | — (generated from `TM_LIST`; the disc colour is now the damage class) |
+
+`stat-stage` uses `CombatResolver.applyStatStageDeltas`, so an item moves a
+stage exactly the way a move does — same 0–20 clamp, same log lines, same
+arrows. Speed is deliberately not reachable that way: PMD speed is a travel
+LEVEL, not a stage, which is why the Quick Seed is its own effect kind.
+
+`stat-stage` aimed at an ENEMY is refused on a multiplayer puppet, with a
+line in the log, for the same reason `warp` is: enemy stats are
+host-authoritative, so a puppet-side drop would be reconciled away while the
+host's AI kept hitting at full strength.
+
+### What was left out, and why
+
+- **Goggle Specs** (traps on the minimap). The minimap has no trap marker
+  family at all — no store field, no emitter, no draw — so this is a
+  minimap feature wearing an item's name, not an item.
+- **Blinker Seed, Silence/Blinder Orbs.** No blind or move-seal status
+  exists (doc 07's set is closed), so there is nothing to apply.
+- **Pure Seed, Rollcall Orb.** Both warp *to a named place* (the stairs, the
+  leader); `context.warpEntity` only warps to a random walkable tile.
+- **Trapbust / Trawl / Mug / Scanner Orbs.** The handler's `dungeonState`
+  hook can read one tile's item and write one tile's item; none of these can
+  be honoured with that.
+- **Weather orbs.** `TurnEngineContext` exposes `getWeather()` and no setter.
+- **Huge Apple, Golden Apple.** Max belly is 100 and the Big Apple already
+  restores 100, so both would be an existing item at a higher price. The
+  permanent max-belly raise that would make the Golden Apple distinct fights
+  with `setMaxBelly`, which the Survivalist IQ skill recomputes on every
+  leader swap.
+- **Treasure boxes** (Deluxe/Gorgeous). They need a bag category of their
+  own, and the wiki's catalogue assertion requires every non-furniture item
+  to sit in exactly one of its five tables — so a `box` category is a wiki
+  change, not an item change. Explorers' boxes are also an appraisal-station
+  feature, and there is no Xatu here.
+- **Cacnea Spike, Corsola Twig, Gold Fang, Stick.** Pure re-tiers of the
+  three throwables that already exist. Breadth of effects beat breadth of
+  rocks; the two ENDS of the ladder were added instead.
+- **Heal Ribbon, Stamina Band, No-Stick Cap, Mobile Scarf, Detect Band.**
+  Each needs a hook in a file this pass does not own (the turn engine's
+  regen tick, the belly tick, the sticky-trap handler, per-entity
+  walkability, the damage calculator's evasion term).
+- **Type-resist berries** (Occa, Passho, …). Same reason: the damage
+  calculator is where a resist berry lives.
+- **Wands.** Not in Explorers of Sky at all — they are a Rescue Team DX and
+  PMDO feature, and the owner's list is the Sky one.
+
+### The one fixture that moves, and when
+
+`libs/pmd-contracts/src/market-items.generated.ts` mirrors this registry into
+the shared contracts package, and `board-rewards.ts` builds
+`BOARD_REWARD_POOLS` from it — sorted by id and then indexed by a seeded
+draw. Every consumable added here therefore enters a board reward pool the
+moment that file is regenerated, which shifts `daily-board.golden.json`.
+`validate:market-items` goes red until the regeneration, and the golden must
+be re-recorded (`pnpm run test:goldens:update`) in the same change that
+regenerates the mirror — not before, or the two disagree.
+
 ## §4 Effect execution
 
 Refactor `item-use-handler.ts` from a switch into an executor keyed by the

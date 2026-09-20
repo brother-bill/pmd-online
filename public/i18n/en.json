@@ -3440,7 +3440,11 @@
             },
             "item": {
                 "orb-no-effect": "The orb was used up, but it had no effect!",
-                "orb-thrown": "{{name}} is unaffected! The orb was used up. Use orbs to activate their effects."
+                "orb-thrown": "{{name}} is unaffected! The orb was used up. Use orbs to activate their effects.",
+                "no-effect": "Nothing happened.",
+                "speed-boost": "{{name}} ate the {{item}}! It sped up!",
+                "speed-already": "{{name}} is already moving fast!",
+                "team-protect": "A shield settled over the whole team!"
             },
             "defeat": {
                 "title": "You were defeated…",

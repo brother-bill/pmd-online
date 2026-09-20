@@ -99,7 +99,23 @@ class FakeSave {
         return true;
     }
 
-    async addToBag(itemId: string, qty = 1) {
+    /**
+     * Mirrors SaveService.addToBag, INCLUDING the refusal.
+     *
+     * The `opts` parameter is not decoration. Without it this double could not
+     * express a full bag at all and returned true unconditionally, which made
+     * `takeHomeItem`'s refusal branch unreachable — while that method's own
+     * docblock promised the refusal. A double that cannot fail the way the real
+     * service fails is where a passing test hides a broken one: the sibling
+     * fake in `home-editor.store.spec.ts` had exactly this shape, and the
+     * pick-up refusal test passed against it for the wrong reason until the
+     * 2026-09-20 merge dug it out.
+     */
+    bagCap = Number.POSITIVE_INFINITY;
+
+    async addToBag(itemId: string, qty = 1, opts: { enforceCap?: boolean } = {}) {
+        const used = this.bag.reduce((sum, e) => sum + e.qty, 0);
+        if (opts.enforceCap && used + qty > this.bagCap) return false;
         const row = this.bag.find(e => e.itemId === itemId);
         if (row) row.qty += qty;
         else this.bag.push({ itemId, qty });
@@ -132,7 +148,10 @@ class FakeSave {
      * put it.
      */
     async takeHomeItem(itemId: string, patch: Record<string, unknown>) {
-        if (!(await this.storeGranted(itemId, 1)) && !(await this.addToBag(itemId, 1))) {
+        if (
+            !(await this.storeGranted(itemId, 1)) &&
+            !(await this.addToBag(itemId, 1, { enforceCap: true }))
+        ) {
             return false;
         }
         await this.updateHome(patch);

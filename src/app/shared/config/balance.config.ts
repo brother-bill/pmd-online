@@ -1592,6 +1592,40 @@ export const BALANCE = {
     districtWaterShimmerMin: 0.25,
     /** Neighbouring patches shimmer at different phases, in painting pixels. */
     districtWaterShimmerCellPx: 16,
+
+    // ─── Item catalogue pass, 2026-09-20 (doc 06 §2) ───
+    // The knobs the second wave of PMD items turns. Appended as a block so
+    // the catalogue's tuning reads together; every one of them is consulted
+    // from `item-use-handler.ts` and nowhere else.
+    /**
+     * Violent Seed: stages added to BOTH Attack and Sp. Attack on the 0–20
+     * PMD stage scale (neutral 10), so +3 is three steps up from neutral.
+     *
+     * The DELIBERATE deviation from the source game, stated because a reader
+     * checking us against Serebii will notice: Explorers maxes both stats
+     * outright. A max-out costs 300 Poké there because that game's floors are
+     * longer and its stages decay; here stages persist for the floor and a
+     * run is shorter, so "eat one seed, win the floor" is what maxing would
+     * buy. Three steps is a strong buff you still have to fight behind.
+     */
+    violentSeedStages: 3,
+    /**
+     * Vile Seed: stages subtracted from the target's Defense AND Sp. Defense.
+     * Symmetric with the Violent Seed above, and the same deviation from the
+     * source game's "down to the floor" for the same reason — a thrown seed
+     * that removes a boss's defences entirely is a boss that stops being one.
+     */
+    vileSeedStages: 3,
+    /** Life Seed: permanent max-HP gain (PMD's own +5). */
+    lifeSeedMaxHp: 5,
+    /** Golden Seed: levels gained at once (PMD's own +5). */
+    goldenSeedLevels: 5,
+    /**
+     * The travel-speed LEVEL an item can raise a Pokémon to (1 = normal).
+     * Shared by the All-Mach Orb (whole team) and the Quick Seed (one eater)
+     * so the two can never drift into granting different speeds.
+     */
+    itemTravelSpeedLevel: 2,
 } as const;
 
 /**
