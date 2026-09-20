@@ -35,7 +35,7 @@ export interface ItemDef {
 | Seeds | Reviver (auto-revive, consumed — checked before faint), Blast, Sleep, Stun, Warp, Heal, Doom (level −1, classic trap loot), Joy (level +1, rare) |
 | Drinks | Elixir, Max Elixir (exist), Protein/Iron/Calcium/Zinc (+1 permanent stat, rare) |
 | Orbs (room/floor scope) | Escape (exists), Petrify (exists), Luminous (reveal map), All-Mach (speed+1 team), Foe-Hold, Totter (confuse room), Warp (warp foes), Cleanse (unstick — later), Rescue-signal (MP flare, doc 10) |
-| Held | Power Band (+atk), Special Band (+spatk), Defense Scarf, Zinc Band, Pecha Scarf (immune poison), Sleepless (immune sleep), **Friend Bow** (+10% recruit), Joy Ribbon (XP on hit taken) |
+| Held | Power Band (+atk), Special Band (+spatk), Defense Scarf, Zinc Band, Pecha Scarf (immune poison), Sleepless (immune sleep), **Friend Bow** (+10% recruit), Joy Ribbon (XP on hit taken), **X-Ray Specs** (§3.7), **Farsight Specs** (§3.8) |
 | TMs | Single-use, teach compatible move (learnset check via `@pkmn/dex`); launch with ~10 classics (Dig, Thunderbolt, Ice Beam…) |
 | Throwables | Gravelerock (stack, 10 dmg arc), Iron Thorn (pierce line), Silver Spike |
 | Money/keys | Poké (floor pickup → wallet), Key (locked chambers — later) |
@@ -59,6 +59,114 @@ export interface ItemDef {
 6. **Animations** — throw arc tween (Phaser), orb room-flash particle (665
    particle effects available — map each orb to one in the registry), item
    sparkle on floor (exists), eat/drink bounce + message.
+
+## §3.7 X-Ray Specs — the minimap is a rule, not a redraw
+
+`xray_specs`, `Specs_Red.None`, 2,400 / 700, `shopWeight: 1`, held.
+
+**What it reveals: items and Pokémon. Not stairs, not traps.**
+
+The source game is the argument for the first half and the second half is
+ours:
+
+- **Items — yes.** Both the owner's ask ("X-Ray specs to see items on
+  minimap") and the source game, whose text across Rescue Team and the
+  Explorers line is "see the location of items and Pokémon on the map".
+- **Pokémon — yes**, same sentence. On our minimap that means enemies:
+  allies are drawn unconditionally already (you are not discovering where
+  your own party is), so the reveal is the red dots and only those.
+- **Traps — no.** Those are **Goggle Specs** in the source game, a separate
+  item. Folding trap sight into this pair would spend a design slot the
+  catalogue pass still needs and make the strongest held item in the game
+  strictly stronger for no reason.
+- **Stairs — no, and this one is ours rather than PMD's.** The hidden
+  staircase (doc 30 §1.3) only enters `minimapStairs` once the player has
+  actually seen it. A held item that hands it over turns that rule into
+  something no player can ever observe. The ordinary staircase is found by
+  walking, which is the floor's whole shape of play.
+
+**Shape of the implementation.** One exported rule,
+`minimapRevealsFor(heldItemId)` in `item-registry.ts`, returning the marker
+families this holder sees through unexplored ground
+(`MinimapReveal = 'items' | 'foes'`). The minimap asks it once per render and
+threads the answer into a single visibility predicate,
+`shows(kind, x, y)`, which every marker family goes through. There is no
+`if (hasXray)` anywhere in the drawing code, and no second drawing pass.
+
+A revealed marker is drawn **identically** to a walked-to one. That is
+deliberate: a new colour for "revealed" would encode a state in colour alone
+(1.4.1), and the honest signal is that the map simply shows more. The state
+itself — the Specs are on — is stated in **text** beside the map
+(`story.dungeon.specs.xray-active`, `role="status"`), because a canvas has no
+accessible content and "more dots than before" is not something a player can
+perceive as a change.
+
+Walls are NOT routed through the predicate. The drawn shape of the floor is
+the map itself; revealing that is a Luminous Orb's job.
+
+`BALANCE.xrayRevealRadiusTiles` bounds the reveal (chebyshev, from the
+leader). It ships `null` — the whole floor, as PMD does it — and exists so
+the strongest possible answer can be walked back without new code.
+
+**Multiplayer**: client-local by construction. It reads one snapshot field
+and changes only what this client paints; nothing is rolled, sent or shared,
+so there is nothing for a peer to disagree with.
+
+## §3.8 Farsight Specs — and the removal of free zoom
+
+`farsight_specs`, `Specs_Yellow.None`, 1,500 / 450, `shopWeight: 1`, held.
+**Original to this game — there is no PMD item behind it.**
+
+Until 2026-09-20 every player could zoom the dungeon camera freely with the
+mouse wheel or a two-finger pinch, between 1x and 10x. Pulling out to 1x
+turns a corridor crawl into a top-down map and removes the tension the
+dungeon is built on, so the owner asked for the ability to become an item.
+
+**What a player without the Specs loses.** The wheel and the pinch stop
+changing anything; the dungeon camera is pinned at `BALANCE.dungeonZoom.base`
+(5x, the zoom every run already started at) for the whole run. Nothing else
+changes — the minimap, the HUD and the town/district/club cameras are
+untouched, and this is the dungeon only.
+
+**Both items are shop-only.** Neither is in `FLOOR_LOOT_POOL`, because that
+array is indexed by a seeded draw: adding a row silently re-rolls every
+existing floor seed in the game. Whether the Specs should also drop is the
+catalogue pass's call, made deliberately rather than as a side effect.
+
+### The switch
+
+`BALANCE.dungeonZoomRequiresSpecs` (ships `true`). It is read in exactly one
+place — `canZoomDungeon(heldItemId)` in `item-registry.ts` — and every zoom
+route in the dungeon asks that one predicate. Flipping it to `false` restores
+the pre-2026-09-20 behaviour exactly: everyone zooms, and the Specs grant
+something already free rather than something broken.
+
+### Every route the gate covers
+
+| Route | Where | Behaviour when locked |
+|---|---|---|
+| Mouse wheel | `dungeon.scene.ts` `input.on('wheel')` | refused, banner |
+| Two-finger pinch (touch) | the scene's per-frame `update` listener | refused, banner |
+| Item leaves the leader mid-floor | same `update` listener | camera pinned back to `base` |
+
+There is no keyboard or gamepad zoom in the dungeon to gate — the hub's
+`+`/`-` keys, the districts' fixed zoom and the club's hold-to-zoom are
+town/overworld surfaces and are deliberately untouched.
+
+The third row is not a nicety: the Specs can leave the leader's hand mid-run
+(given to an ally, swapped in the ground menu, carried off by a leader
+switch), and a view that stayed pulled out after the item went is the gate
+leaking.
+
+### Saying no out loud
+
+A refused zoom prints `story.dungeon.specs.zoom-locked` through the HUD's
+floor banner (`role="status"`, i18n-keyed in en/es/ja) and names the item
+that would have worked. An input silently dropped is indistinguishable from
+a bug, and this one takes away something players had — see doc 29 §3.2 on
+why a dead control has to say why. Throttled by
+`BALANCE.dungeonZoomRefusalCooldownMs`, because a wheel arrives in bursts and
+a pinch fires every frame.
 
 ## §4 Effect execution
 

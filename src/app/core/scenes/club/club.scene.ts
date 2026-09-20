@@ -1,0 +1,1578 @@
+import Phaser from 'phaser';
+import { inject } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+import { LibGamepadButton } from '@singularity/ngx-ui';
+
+import { Scenes } from '../../../shared/enums/scenes';
+import {
+    CLUB_BAR,
+    CLUB_CAST,
+    CLUB_DANCER_ANIMATIONS,
+    CLUB_FLOOR,
+    CLUB_PLAYER_ANIMATIONS,
+    CLUB_PULSE,
+    CLUB_SITTER_ANIMATIONS,
+    CLUB_SPOTLIGHTS,
+    CLUB_WALK,
+    CLUB_ZOOM,
+    DEFAULT_CHART_ID,
+    type ClubCastMember,
+} from '../../../shared/config/rhythm.config';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { CLUB_BGM } from '../../../shared/config/music-registry';
+import { getEmoteDef, resolveEmoteAnimation } from '../../../shared/config/emote-registry';
+import { getItemDef } from '../../../shared/config/item-registry';
+import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
+import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
+import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
+import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { AppearanceService } from '../../services/appearance/appearance.service';
+import { DialogService } from '../../services/dialog/dialog.service';
+import { InputDeviceService } from '../../services/input/input-device.service';
+import { MusicService } from '../../services/music/music.service';
+import { RhythmService } from '../../services/rhythm/rhythm.service';
+import { SaveService } from '../../services/save/save.service';
+import { BaseScene } from '../base/base.scene';
+import { nearestWithin } from '../district/district-map';
+import type { MapPoint } from '../district/district-map';
+import { buildColliders } from '../district/district-plumbing';
+import { installDistrictPhysics } from '../district/district-physics';
+import {
+    approachZoom,
+    beatPulse,
+    clubWalkBounds,
+    dancerSpots,
+    floorRingStep,
+    floorTileColour,
+    floorTiles,
+    hueRing,
+    sortClubActor,
+    spotlightAngleDeg,
+    spotlightCone,
+    stoolSpots,
+    type FloorTile,
+} from './club-stage';
+
+/** Scene data: where to go back to when the player leaves the club. */
+export interface ClubSceneData {
+    /** Scene key to return to. Defaults to the hub. */
+    from?: string;
+    /** Chart to offer. Defaults to Stadium Rave. */
+    chartId?: string;
+}
+
+/** Sprite scale on this stage — the canvas is 1920x1080 at camera zoom 1. */
+const DANCER_SCALE = 3;
+const STAR_SCALE = 3.6;
+const DJ_SCALE = 2.9;
+const BAR_SCALE = 2.7;
+/** Half-width of the star's lane; the crowd is pushed out of it. */
+const STAR_CLEARANCE = 180;
+
+/** The horizon: wall above, dance floor below. */
+const FLOOR_Y = 700;
+/** Stage centre — left of screen centre, because the bar owns the right. */
+const STAGE_CX = 820;
+const RIG_Y = 40;
+const CONE_LENGTH = 980;
+const CONE_SPREAD_DEG = 7;
+
+/**
+ * Draw order. Spelled out because this room now has sixteen Pokémon, a bar
+ * they can stand behind and a floor they reflect in, and "why is the barkeep
+ * in front of his own counter" is not a question worth rediscovering.
+ *
+ * ## The gap between 8 and 40 is where the bodies are
+ *
+ * Nothing that STANDS ON THE FLOOR has a number here any more. The crowd, the
+ * two on the stools, the star, the DJ and (since the walker landed) the player
+ * are all y-sorted into the districts' one actor band by `sortClubActor` —
+ * which lands between ~25.3 and ~25.7 for this room's floor, i.e. inside the
+ * hole in this table. Fixed depths per ROLE cannot express "in front of":
+ * they give the same answer from every side, so a player walking down the
+ * floor would draw over a dancer they are standing behind.
+ *
+ * The two exceptions are the ones who are NOT on the floor:
+ * - `barkeep` is behind his own counter (`barFront`), permanently, and never
+ *   moves — sorting him by his feet would put him on top of it.
+ * - `doorway` is a hole in the floor, not a thing standing on it.
+ *
+ * The overhead band starts at 40 rather than the 20 it shipped at for exactly
+ * one reason: the actor band is at 25, so a cone at 20 would be light drawn
+ * UNDER the dancers it is lighting.
+ */
+const DEPTH = {
+    wall: 0,
+    farScenery: 1,
+    floor: 2,
+    sheen: 3,
+    /** The way out, painted into the floor at the front-left. */
+    doorway: 3.5,
+    reflection: 4,
+    barBack: 5,
+    barkeepShadow: 6,
+    barkeep: 7,
+    /** The counter itself — in front of the keeper, behind the customers. */
+    barFront: 8,
+    // ~25.3–25.7: every body on the floor, y-sorted. See `sortClubActor`.
+    cone: 40,
+    haze: 42,
+    spark: 44,
+    text: 50,
+} as const;
+
+/**
+ * How far below a dancer's own origin their reflection's origin sits. The
+ * sprite's origin is its centre, so this is roughly half a body plus half of
+ * the squashed mirror — measured by eye at `DANCER_SCALE`, which is the only
+ * scale anything reflected is drawn at.
+ */
+const REFLECTION_DROP = 74;
+
+/** Texture minted once for the room's particles — see `ensureSparkTexture`. */
+const SPARK_TEXTURE = 'pmd-club-spark';
+
+/**
+ * The way out, front-left on the dance floor.
+ *
+ * At the FRONT rather than in the back wall because the camera looks into
+ * this room from its entrance: the way out is towards the viewer, and the
+ * back wall is already carrying the booth, the speaker stacks, the stage and
+ * the bar. `x` is the centre of the steps and `y` their top edge, which is
+ * also the point the walk-up radius is measured from.
+ */
+const DOOR = { x: 210, y: 1000, halfWidth: 110 } as const;
+
+/**
+ * A thing on the floor you can walk up to and press E at.
+ *
+ * `x`/`y` is the point the RADIUS is measured from — a spot on the floor you
+ * can actually stand next to. `labelX`/`labelY` is where the prompt hangs,
+ * which is a different question: the bar's point is under its counter and its
+ * label belongs above it. Two plain numbers rather than a second `MapPoint`
+ * so that positioning the label allocates nothing, sixty times a second.
+ */
+interface ClubTarget extends MapPoint {
+    id: 'dance' | 'bar' | 'leave';
+    labelX: number;
+    labelY: number;
+    /** i18n key for the prompt's label, WITHOUT the `[E]`. */
+    key: string;
+    params?: Record<string, string | number>;
+    act: () => void | Promise<void>;
+}
+
+/** A sprite and the upside-down copy of it in the polished floor. */
+interface Reflection {
+    source: Phaser.GameObjects.Sprite;
+    mirror: Phaser.GameObjects.Sprite;
+    /** Floor line this pair mirrors about, for a body that never moves. */
+    baseY: number;
+    /**
+     * A MOVING body's mirror instead tracks its source, this far below it.
+     * Only the player has one — everybody else in this room stands still, and
+     * a constant is cheaper than a subtraction sixty times a second.
+     */
+    dropY?: number;
+}
+
+/**
+ * The Stadium — a club floor with a rhythm game in it (doc 26 §10.4).
+ *
+ * The operator's ask was "a stadium rave song, coloured ceiling spotlights
+ * moving and dancing Pokémon using their dancing animations; talking to the
+ * star dancer lets you jump into your own game". This scene is the room; the
+ * game itself is `RhythmOverlayComponent` over the top of it, because the
+ * highway is text and lines and the browser draws those better than a canvas
+ * does (see that component's header).
+ *
+ * ## The second pass (owner playtest 2026-09-20)
+ *
+ * "The dance room leaves a lot to be desired. needs much more special
+ * effects/lighting, changing rgb tiled flooring, maybe reflections, more
+ * pokemon, scenery, a bar with stools, you can drink dream juice."
+ *
+ * All of that is here, and all of it is still **no new art** — see below. The
+ * room now has six moving cones instead of four, a sixty-tile RGB floor that
+ * rotates through a hue ring, mirror reflections of everybody standing on it,
+ * fifteen Pokémon instead of seven, a DJ booth with speaker stacks, a back
+ * wall of silhouettes, neon strips, a haze, drifting sparks, and a bar with
+ * three stools that sells Dream Juice.
+ *
+ * ## No new art
+ *
+ * Every pixel here is either an existing sprite sheet or a primitive. The
+ * lights are additive triangles redrawn per frame (`spotlightCone` +
+ * `spotlightAngleDeg`); the room is rectangles, circles and one generated
+ * 8×8 dot for the particles; the dancers are the ordinary manifest sprites
+ * playing the `dance` emote's animation chain (`Dance -> Twirl -> Rotate ->
+ * Idle`), which is exactly how the emote wheel already makes a Pokémon dance.
+ * A species whose sheet has no `Dance` spins instead of rendering nothing —
+ * that degrade is `resolveEmoteAnimation`'s, not a second safety net here.
+ *
+ * ## What it costs, measured
+ *
+ * The owner reported choppiness elsewhere in the same session, so this was
+ * measured rather than asserted — headless Chromium on SwiftShader (software
+ * rasterisation), `__pmdTestApi.frameStats()`, 1600x900, 2026-09-20:
+ *
+ * | scene | median fps |
+ * |---|---|
+ * | the square / Guild Grounds | 25-28 |
+ * | this club, everything on | 14 |
+ * | this club with the floor, haze, cast and five of six cones removed | 16-18 |
+ *
+ * Read that bottom row before optimising anything here: **an EMPTY club still
+ * measures 16-18.** The gap to a district is not the content, it is that a
+ * district is a tilemap — one textured quad — and this room is painted, so a
+ * software rasteriser shades every pixel of it. Everything the second pass
+ * added costs about 4 fps of 18 in that renderer, which is fill a real GPU
+ * does not notice. Bisected individually: the six cones cost ~0 (one cone
+ * measures the same as six), the fifteen Pokémon cost ~1, the floor and haze
+ * together ~3, and the wall's gradient ~2.
+ *
+ * Two things were still changed on the strength of it, because both were free:
+ * the RGB floor is ONE `Graphics` rather than sixty `Rectangle`s (Phaser
+ * Shapes are not batched — that was 59 needless draw calls a frame), and the
+ * haze is a 380px band on the horizon rather than a full-screen additive wash
+ * (1.7M fewer blended pixels a frame).
+ *
+ * Per frame the scene now does: six `Graphics.clear()` + one triangle each,
+ * one texture/frame compare per reflection (~10), and one integer compare for
+ * the floor. The floor's geometry is rebuilt only when the hue ring turns —
+ * ~8 times a second at the shipped period, so ~52 frames in 60 touch it not at
+ * all. Everything else that moves (neon strips, speaker drivers, disco
+ * speckle, the record, sparks) is a Phaser tween or the particle emitter, i.e.
+ * no per-frame JavaScript of ours.
+ *
+ * ## You DO walk in here now (owner playtest 2026-09-20)
+ *
+ * "I can't see myself moving around the room at all. Not sure if its a
+ * rendering / zindex issue."
+ *
+ * It was neither: there was no avatar. The room shipped with a left/right
+ * SELECTOR over two fixed targets, on the reasoning that a walkable interior
+ * would need `DistrictScene`'s whole apparatus for a room with one
+ * conversation in it. That reasoning expired when the room grew a bar with
+ * three stools, a DJ, a plinth, speaker stacks and fifteen Pokémon.
+ *
+ * It did not, in the end, need the apparatus — only the IDIOM:
+ *
+ * - The avatar is a `HubWorldPlayer` on the player's real leader (the same
+ *   class, the same species, the same accessories the square walks around
+ *   with), so analog/octant movement, the stick deadzone, WASD, the arrows
+ *   and the touch pad are all inherited rather than rewritten.
+ * - Interaction is `nearestWithin(BALANCE.walkUpPromptRadiusPx)` with ONE
+ *   moving `[E]` prompt, exactly as a district station works. The selector,
+ *   its left/right keys and its pad edges are gone — two input models
+ *   fighting over the arrow keys is how a walker stops being able to walk.
+ * - Depth is `sortClubActor`, the districts' feet-sort. See `DEPTH`.
+ *
+ * What it does NOT have, and does not need: a tilemap, presence, ghosts, a
+ * following camera (the room is one screen at zoom 1) or exit zones.
+ *
+ * ## Where you can and cannot walk
+ *
+ * `CLUB_WALK` is the box, and it is chosen so that three of the four things
+ * you must not walk into need no collision at all — the DJ booth, the star's
+ * plinth and the back wall all end ABOVE the box's top edge. The fourth, the
+ * bar counter, hangs down into the floor band, so it is the one static
+ * collider this room owns. The stools are deliberately not solid, for the
+ * same reason a district's townsfolk are not: you walk past them, and the
+ * feet-sort is what makes that read correctly.
+ *
+ * ## Leaving, and why Ⓑ no longer does it
+ *
+ * Esc still leaves, and the doorway at the front-left is a walk-up target
+ * like any other, so Ⓧ on a pad and a tap on touch both leave as well.
+ * Ⓑ was retired the moment this room got a walker: `HubWorldPlayer` reads Ⓑ
+ * as RUN, in this room as in every other, so a club that also left on Ⓑ would
+ * eject anybody who tried to run across it.
+ *
+ * ## Reduced motion
+ *
+ * The lights park (they do not go out), the floor keeps its rainbow and stops
+ * rotating, the beat swell is zero, the sparks are never created and the
+ * dancers hold their first frame. The note highway itself keeps moving under
+ * the opt-out, because the notes moving IS the game — see the overlay's WCAG
+ * note.
+ */
+export class ClubScene extends BaseScene {
+    private readonly pokemonLoader = inject(PokemonLoaderService);
+    private readonly music = inject(MusicService);
+    private readonly rhythm = inject(RhythmService);
+    private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly save = inject(SaveService);
+    private readonly appearance = inject(AppearanceService);
+    private readonly inputDevice = inject(InputDeviceService);
+
+    private returnTo: string = Scenes.HubWorld;
+    private chartId = DEFAULT_CHART_ID;
+    private reducedMotion = false;
+
+    private cones: Phaser.GameObjects.Graphics[] = [];
+    private dancers: PMDAnimationDriver[] = [];
+    private star: PMDAnimationDriver | null = null;
+    private reflections: Reflection[] = [];
+
+    /** The RGB floor: the tile geometry, the quads drawing it, the palette. */
+    private tileDefs: FloorTile[] = [];
+    private floorLayer: Phaser.GameObjects.Graphics | null = null;
+    private palette: number[] = [];
+    /** Ring step painted last frame; -1 forces the first paint. */
+    private paintedStep = -1;
+
+    /**
+     * The player's own walker. Public because `__pmdTestApi.playerPos()` and
+     * `walkerInput()` both read `scene.player.sprite` — the same shape every
+     * district exposes, so a probe needs nothing club-specific to drive it.
+     */
+    player?: HubWorldPlayer;
+
+    /** Walk-up targets, the one prompt over them, and which one it is on. */
+    private targets: ClubTarget[] = [];
+    private nearestTarget: ClubTarget | null = null;
+    private interactPrompt: Phaser.GameObjects.Text | null = null;
+    private hint: Phaser.GameObjects.Text | null = null;
+    private leaveHint: Phaser.GameObjects.Text | null = null;
+    /** Transient line under the bar ("Cheers!", "You are short…"). */
+    private notice: Phaser.GameObjects.Text | null = null;
+    private noticeTimer: Phaser.Time.TimerEvent | null = null;
+
+    /** Pad edge state — gameplay polls, it does not listen (doc 10). */
+    private padInteractDown = false;
+
+    /** Hold-to-zoom: the key, and where the camera has got to. */
+    private zoomKey: Phaser.Input.Keyboard.Key | null = null;
+    private cameraZoom = 1;
+    private zoomHint: Phaser.GameObjects.Text | null = null;
+    /** Last rhythm phase seen, so the scene reacts to transitions only. */
+    private lastPhase = 'idle';
+    /** Next wall-clock ms at which the dance animations get re-kicked. */
+    private nextDanceRefresh = 0;
+    /** One bar purchase at a time — the dialog is awaited, the pad is not. */
+    private ordering = false;
+
+    constructor() {
+        super(Scenes.Club);
+    }
+
+    protected override onInit(data?: object): void {
+        const payload = (data ?? {}) as ClubSceneData;
+        if (payload.from) this.returnTo = payload.from;
+        if (payload.chartId) this.chartId = payload.chartId;
+    }
+
+    protected override onPreload(): void {}
+
+    protected override onCreate(): void {
+        this.reducedMotion = prefersReducedMotion();
+        // Before the walker: `HubWorldPlayer` registers its own `update`
+        // handler, and Arcade must already be stepping by hand when it does
+        // (the districts' ordering, and their reason — a fixed 60Hz step packs
+        // 0/1/2 steps into a rendered frame, and this room renders slowly).
+        installDistrictPhysics(this);
+        this.buildRoom();
+        this.buildFloor();
+        this.buildDoorway();
+        this.buildBar();
+        this.buildRig();
+        this.buildTargets();
+        this.buildSparks();
+        void this.buildCast();
+        void this.buildPlayer();
+
+        this.music.play(CLUB_BGM, { loop: true, fadeInMs: 600 });
+
+        // Keyboard. The overlay owns the arrows while a run is up, and the
+        // walker owns them the rest of the time; these only ever fire on the
+        // club floor (see `canInteract`). E and SPACE are the districts'
+        // interact keys, spelled the same way here — and the left/right
+        // selector they replaced is GONE, because A/D are now the walker's.
+        this.input.keyboard?.on('keydown-E', () => void this.activate());
+        this.input.keyboard?.on('keydown-SPACE', () => void this.activate());
+        this.input.keyboard?.on('keydown-ENTER', () => void this.activate());
+        this.input.keyboard?.on('keydown-ESC', () => this.leave());
+
+        // Hold-to-zoom. A HELD key, so it is `addKey` + `isDown` every frame
+        // (the walker's SHIFT-run idiom), not a keydown listener — a keydown
+        // repeat rate is the OS's, and this has to answer to the beat.
+        // Z is free in this room: the only other claimant in the game is the
+        // dungeon's Z-target (`dungeon-player.ts`), which is a different
+        // scene, and `input-bindings.config.ts` (the remappable actions) does
+        // not name it at all. The dungeon's binding is untouched.
+        if (!this.reducedMotion) {
+            this.zoomKey = this.input.keyboard?.addKey('Z') ?? null;
+        }
+    }
+
+    protected override onUpdate(time: number, delta: number): void {
+        // The beat the room moves to. The club's ambience IS the chart's
+        // track, so the audio clock is on the beat whether or not a run is
+        // up; the scene clock only stands in when the browser will not say.
+        const clock = this.music.positionMs() ?? time;
+        const pulse = this.reducedMotion ? 0 : beatPulse(clock) * CLUB_PULSE.amplitude;
+
+        this.updateCones(time, pulse);
+        this.updateFloor(time, pulse);
+        this.updateReflections();
+        this.updateWalker();
+        this.updateZoom(delta);
+        this.pollPad();
+
+        const phase = this.rhythm.phase();
+        if (phase !== this.lastPhase) {
+            // A run stops the music to play the chart from the top. Hand the
+            // room its own ambience back the moment the run stops being
+            // JUDGED — the results panel used to sit over a silent club.
+            const wasRunning = this.lastPhase === 'leadIn' || this.lastPhase === 'playing';
+            const nowRunning = phase === 'leadIn' || phase === 'playing';
+            if ((wasRunning && !nowRunning) || (this.lastPhase !== 'idle' && phase === 'idle')) {
+                this.music.play(CLUB_BGM, { loop: true, fadeInMs: 400 });
+            }
+            this.lastPhase = phase;
+        }
+
+        this.updatePrompts();
+
+        // PMD dance animations are short and not all of them loop; re-issuing
+        // the play call is cheaper than inspecting each manifest's repeat.
+        if (time >= this.nextDanceRefresh) {
+            this.nextDanceRefresh = time + 4000;
+            if (!this.reducedMotion) this.kickDance();
+        }
+    }
+
+    protected override onShutdown(): void {
+        // A run must not outlive the room it was started in.
+        if (this.rhythm.active()) void this.rhythm.quit();
+        this.noticeTimer?.remove();
+        this.noticeTimer = null;
+        this.cones = [];
+        this.dancers = [];
+        this.star = null;
+        this.reflections = [];
+        this.tileDefs = [];
+        this.floorLayer = null;
+        this.palette = [];
+        this.paintedStep = -1;
+        this.targets = [];
+        this.nearestTarget = null;
+        this.interactPrompt = null;
+        this.hint = null;
+        this.leaveHint = null;
+        this.zoomHint = null;
+        this.notice = null;
+        this.zoomKey = null;
+        this.cameraZoom = 1;
+        // The walker owns its own lifetime (`PlayerLifetime` listens for the
+        // scene's shutdown) — dropping the reference is all this side does.
+        this.player = undefined;
+    }
+
+    // ------------------------------------------------------------ the room
+
+    private buildRoom(): void {
+        const { width, height } = this.scale;
+        this.cameras.main.setBackgroundColor('#05020e');
+        // The room's own edges, and the ONLY thing that keeps the hold-to-zoom
+        // camera from showing past them. Deliberately the painting's extent
+        // and not `CLUB_WALK`: that box is the FLOOR, the part of the room a
+        // body may stand on, and a camera clamped to it could never show the
+        // ceiling rig the zoom is rising out of. Both read their extent from
+        // the same place — the 1920x1080 stage — so there is still one idea of
+        // how big this room is.
+        this.cameras.main.setBounds(0, 0, width, height);
+
+        // Back wall: a vertical gradient rather than a flat fill, so the room
+        // has a ceiling that falls away instead of a lid.
+        const wall = this.add.graphics().setDepth(DEPTH.wall);
+        wall.fillGradientStyle(0x1b0d3c, 0x1b0d3c, 0x0a0520, 0x0a0520, 1);
+        wall.fillRect(0, 0, width, FLOOR_Y);
+        // Floor slab under the tiles, so the grout between them is not the
+        // camera's background colour.
+        wall.fillStyle(0x07041a, 1).fillRect(0, FLOOR_Y, width, height - FLOOR_Y);
+
+        this.buildWallPanels();
+        this.buildSilhouettes();
+        this.buildSpeakers();
+        this.buildBooth();
+        this.buildStage();
+        this.buildHaze();
+    }
+
+    /** Vertical wall ribs + two neon strips that breathe. */
+    private buildWallPanels(): void {
+        const { width } = this.scale;
+        const ribs = this.add.graphics().setDepth(DEPTH.farScenery).setAlpha(0.5);
+        ribs.fillStyle(0x2a1660, 1);
+        for (let x = 40; x < width; x += 160) ribs.fillRect(x, 60, 26, FLOOR_Y - 120);
+
+        for (const [index, y] of [150, 470].entries()) {
+            const strip = this.add
+                .rectangle(width / 2, y, width - 80, 10, index === 0 ? 0x3ddcff : 0xff3d7f)
+                .setDepth(DEPTH.farScenery)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setAlpha(0.35);
+            if (this.reducedMotion) continue;
+            this.tweens.add({
+                targets: strip,
+                alpha: 0.7,
+                duration: 1800 + index * 430,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut',
+            });
+        }
+    }
+
+    /**
+     * A back wall of heads. Not sprites: fifteen animated Pokémon is already
+     * the honest cost of this room, and a crowd reads as a crowd at this size
+     * from silhouette alone.
+     */
+    private buildSilhouettes(): void {
+        const { width } = this.scale;
+        const crowd = this.add.graphics().setDepth(DEPTH.farScenery).setAlpha(0.72);
+        crowd.fillStyle(0x140a30, 1);
+        for (let i = 0; i < 22; i++) {
+            const x = 30 + i * (width / 22) + ((i % 3) - 1) * 14;
+            const bob = (i % 4) * 9;
+            crowd.fillCircle(x, FLOOR_Y - 178 - bob, 30);
+            crowd.fillRect(x - 26, FLOOR_Y - 178 - bob, 52, 182);
+        }
+    }
+
+    /** Two speaker stacks, flanking the stage, pumping on the beat. */
+    private buildSpeakers(): void {
+        for (const side of [-1, 1]) {
+            const x = STAGE_CX + side * 400;
+            const box = this.add.graphics().setDepth(DEPTH.farScenery);
+            box.fillStyle(0x140b2c, 1).fillRect(x - 58, FLOOR_Y - 300, 116, 300);
+            box.lineStyle(3, 0x3a2470, 1).strokeRect(x - 58, FLOOR_Y - 300, 116, 300);
+            box.fillStyle(0x0a0520, 1);
+            box.fillCircle(x, FLOOR_Y - 232, 40);
+            box.fillCircle(x, FLOOR_Y - 96, 54);
+
+            const driver = this.add
+                .circle(x, FLOOR_Y - 96, 40, 0xff3d7f)
+                .setDepth(DEPTH.farScenery)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setAlpha(0.2);
+            if (this.reducedMotion) continue;
+            this.tweens.add({
+                targets: driver,
+                scale: 1.18,
+                alpha: 0.42,
+                duration: CLUB_PULSE.beatMs,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeOut',
+            });
+        }
+    }
+
+    /** The DJ booth, back left, with a spinning record on it. */
+    private buildBooth(): void {
+        const x = 250;
+        const y = FLOOR_Y - 40;
+        const booth = this.add.graphics().setDepth(DEPTH.farScenery);
+        booth.fillStyle(0x201046, 1).fillRect(x - 150, y - 150, 300, 150);
+        booth.lineStyle(4, 0x6a4bd0, 1).strokeRect(x - 150, y - 150, 300, 150);
+        booth.fillStyle(0x2d1a63, 1).fillRect(x - 170, y - 166, 340, 22);
+
+        const record = this.add
+            .circle(x + 92, y - 84, 34, 0x0d0722)
+            .setDepth(DEPTH.farScenery + 0.1)
+            .setStrokeStyle(3, 0xffd23d, 0.8);
+        if (this.reducedMotion) return;
+        this.tweens.add({
+            targets: record,
+            angle: 360,
+            duration: 2600,
+            repeat: -1,
+            ease: 'Linear',
+        });
+    }
+
+    /** The star's plinth. */
+    private buildStage(): void {
+        // Top edge at the star's FEET, not at her waist: a plinth whose lip
+        // crosses the sprite reads as a screen behind her instead of a step
+        // she is standing on.
+        const top = FLOOR_Y - 104;
+        const stage = this.add.graphics().setDepth(DEPTH.farScenery);
+        stage.fillStyle(0x1a0f3a, 1).fillRect(STAGE_CX - 200, top, 400, FLOOR_Y - top + 10);
+        stage.fillStyle(0x2a1660, 1).fillRect(STAGE_CX - 212, top - 12, 424, 16);
+        stage.lineStyle(3, 0x8a5cff, 1).strokeRect(STAGE_CX - 212, top - 12, 424, 16);
+        stage.fillStyle(0x3ddcff, 0.3).fillRect(STAGE_CX - 212, top - 12, 424, 4);
+        // A pool of light on the lip, so the star is standing IN something.
+        stage.fillStyle(0xffd23d, 0.1).fillEllipse(STAGE_CX, top - 4, 300, 44);
+    }
+
+    /**
+     * A wash of colour over the whole room, plus disco speckle.
+     *
+     * The speckle is fourteen small additive dots on independent alpha
+     * tweens — a disco ball's throw, for the cost of fourteen tweens and no
+     * per-frame work. Each dot is a fraction of a percent of the screen, so
+     * it is nowhere near the "large area" a general flash needs, and it fades
+     * rather than blinking.
+     */
+    private buildHaze(): void {
+        const { width } = this.scale;
+        // A BAND on the horizon, not a full-screen wash. Additive blending
+        // over 1920x1080 is two megapixels of overdraw every frame for an
+        // effect the six cones already provide; 340px of it reads the same
+        // and is what the cones are rising out of.
+        const haze = this.add.graphics().setDepth(DEPTH.haze).setBlendMode(Phaser.BlendModes.ADD);
+        haze.fillGradientStyle(0x000000, 0x000000, 0x2a0b4a, 0x2a0b4a, 0.42);
+        haze.fillRect(0, FLOOR_Y - 260, width, 260);
+        haze.fillGradientStyle(0x2a0b4a, 0x2a0b4a, 0x000000, 0x000000, 0.42);
+        haze.fillRect(0, FLOOR_Y, width, 120);
+
+        const ball = this.add
+            .circle(STAGE_CX, RIG_Y + 90, 44, 0xd8d0ff)
+            .setDepth(DEPTH.farScenery)
+            .setAlpha(0.75);
+        this.add
+            .rectangle(STAGE_CX, RIG_Y + 24, 8, 92, 0x3a2470)
+            .setDepth(DEPTH.farScenery - 0.1)
+            .setOrigin(0.5, 1);
+
+        for (let i = 0; i < 8; i++) {
+            const dot = this.add
+                .circle(
+                    120 + ((i * 421) % (width - 240)),
+                    FLOOR_Y - 340 + ((i * 271) % 620),
+                    7 + (i % 3) * 3,
+                    0xffffff,
+                )
+                .setDepth(DEPTH.haze + 0.1)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setAlpha(0.12);
+            if (this.reducedMotion) continue;
+            this.tweens.add({
+                targets: dot,
+                alpha: 0.45,
+                duration: 1200 + ((i * 173) % 1400),
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut',
+            });
+        }
+
+        if (this.reducedMotion) return;
+        this.tweens.add({
+            targets: ball,
+            scaleX: 0.82,
+            duration: 2400,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut',
+        });
+    }
+
+    /**
+     * The way out: steps down and out of the room, with a lit lintel over
+     * them. Primitives, like everything else here — no new art.
+     *
+     * Drawn just above the floor's sheen and below the reflections, because
+     * it is a hole in the floor rather than a thing standing on it, and the
+     * walker who stands ON it is y-sorted far above either.
+     */
+    private buildDoorway(): void {
+        const { height } = this.scale;
+        const door = this.add.graphics().setDepth(DEPTH.doorway);
+        // Three steps, each wider than the last, receding out of the room.
+        for (let step = 0; step < 3; step++) {
+            const half = DOOR.halfWidth + step * 26;
+            const top = DOOR.y + step * 26;
+            door.fillStyle(step % 2 === 0 ? 0x160c30 : 0x1d1040, 1);
+            door.fillRect(DOOR.x - half, top, half * 2, height - top);
+        }
+        // The lintel: a lit bar over the opening, so it reads as a door and
+        // not as a stain on the floor.
+        door.fillStyle(0x2a1660, 1).fillRect(DOOR.x - DOOR.halfWidth - 14, DOOR.y - 26, DOOR.halfWidth * 2 + 28, 20);
+        door.lineStyle(3, 0x5cff9b, 0.9).strokeRect(DOOR.x - DOOR.halfWidth - 14, DOOR.y - 26, DOOR.halfWidth * 2 + 28, 20);
+        door.fillStyle(0x5cff9b, 0.16).fillEllipse(DOOR.x, DOOR.y + 6, DOOR.halfWidth * 2, 40);
+    }
+
+    // ----------------------------------------------------------- the floor
+
+    /**
+     * The RGB tiled floor, plus the sheen that sells the reflections.
+     *
+     * ONE `Graphics`, not sixty `Rectangle`s. Phaser's Shapes are not
+     * texture-batched the way sprites are — each one flushes its own batch —
+     * so the first pass spent sixty draw calls a frame on the floor alone,
+     * and the club measured at half the district's framerate because of it
+     * (12 fps against 26, headless, 2026-09-20). A Graphics is one draw call,
+     * and the geometry rebuild it costs happens only when the hue ring turns:
+     * ~8 times a second, not 60.
+     */
+    private buildFloor(): void {
+        const { width, height } = this.scale;
+        this.tileDefs = floorTiles(CLUB_FLOOR, width);
+        this.palette = hueRing(CLUB_FLOOR.ringSize, CLUB_FLOOR.saturation, CLUB_FLOOR.value);
+        const alpha = this.reducedMotion ? CLUB_FLOOR.reducedAlpha : CLUB_FLOOR.alpha;
+
+        this.floorLayer = this.add.graphics().setDepth(DEPTH.floor).setAlpha(alpha);
+        this.paintedStep = -1;
+
+        // A dark gloss from the horizon down, so an upside-down sprite on top
+        // of it reads as a reflection in a polished floor rather than as a
+        // second Pokémon standing on its head.
+        const sheen = this.add.graphics().setDepth(DEPTH.sheen);
+        sheen.fillGradientStyle(0x000000, 0x000000, 0x0d0726, 0x0d0726, 0.55);
+        sheen.fillRect(0, FLOOR_Y, width, height - FLOOR_Y);
+    }
+
+    private updateFloor(time: number, pulse: number): void {
+        const layer = this.floorLayer;
+        if (!layer) return;
+        const step = floorRingStep(CLUB_FLOOR, time, this.reducedMotion);
+        const base = this.reducedMotion ? CLUB_FLOOR.reducedAlpha : CLUB_FLOOR.alpha;
+
+        // The swell is one property on one object, so it can run every frame;
+        // the repaint rebuilds sixty quads of geometry, so it runs only when
+        // the ring has actually turned.
+        if (step !== this.paintedStep) {
+            this.paintedStep = step;
+            layer.clear();
+            for (const tile of this.tileDefs) {
+                layer.fillStyle(floorTileColour(this.palette, tile, step), 1);
+                layer.fillRect(tile.x, tile.y, tile.width, tile.height);
+            }
+        }
+        if (pulse !== 0) layer.setAlpha(base + pulse);
+    }
+
+    // ------------------------------------------------------------- the rig
+
+    private buildRig(): void {
+        const { width } = this.scale;
+        // The truss the cones hang from.
+        const truss = this.add.graphics().setDepth(DEPTH.farScenery);
+        truss.fillStyle(0x241442, 1).fillRect(0, RIG_Y - 22, width, 26);
+        truss.lineStyle(2, 0x4c2f8c, 1);
+        for (let x = 20; x < width; x += 60) truss.lineBetween(x, RIG_Y - 22, x + 30, RIG_Y + 4);
+
+        for (const def of CLUB_SPOTLIGHTS) {
+            const graphics = this.add
+                .graphics({ x: 0, y: 0 })
+                .setDepth(DEPTH.cone)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setAlpha(this.reducedMotion ? 0.14 : 0.2);
+            graphics.setData('def', def);
+            graphics.setData('apexX', def.anchorX * width);
+            this.cones.push(graphics);
+
+            // The lamp body, so a parked cone still has something hanging
+            // over it under the reduced-motion opt-out.
+            this.add
+                .rectangle(def.anchorX * width, RIG_Y + 6, 34, 26, 0x1a0e38)
+                .setDepth(DEPTH.farScenery + 0.2)
+                .setStrokeStyle(2, def.colour, 0.9);
+        }
+        this.updateCones(0, 0);
+    }
+
+    private updateCones(time: number, pulse: number): void {
+        for (const graphics of this.cones) {
+            const def = graphics.getData('def') as (typeof CLUB_SPOTLIGHTS)[number];
+            const apexX = graphics.getData('apexX') as number;
+            const angle = spotlightAngleDeg(def, time, this.reducedMotion);
+            const cone = spotlightCone(apexX, RIG_Y, angle, CONE_LENGTH, CONE_SPREAD_DEG);
+            graphics.clear();
+            graphics.fillStyle(def.colour, 1);
+            graphics.fillTriangle(cone.x1, cone.y1, cone.x2, cone.y2, cone.x3, cone.y3);
+            if (pulse !== 0) graphics.setAlpha(0.2 + pulse);
+        }
+    }
+
+    /**
+     * Drifting sparks over the dance floor.
+     *
+     * Capped hard: one every 520ms with a 3.2s life is ~7 alive, and the
+     * emitter is never built at all under the reduced-motion opt-out.
+     */
+    private buildSparks(): void {
+        if (this.reducedMotion) return;
+        const { width } = this.scale;
+        this.ensureSparkTexture();
+        this.add
+            .particles(0, 0, SPARK_TEXTURE, {
+                x: { min: 120, max: width - 120 },
+                y: { min: FLOOR_Y + 40, max: 1040 },
+                lifespan: 3200,
+                speedY: { min: -70, max: -26 },
+                speedX: { min: -16, max: 16 },
+                scale: { start: 1, end: 0 },
+                alpha: { start: 0.7, end: 0 },
+                frequency: 520,
+                quantity: 1,
+                blendMode: Phaser.BlendModes.ADD,
+            })
+            .setDepth(DEPTH.spark);
+    }
+
+    /** An 8×8 white dot, minted once per texture registry. */
+    private ensureSparkTexture(): void {
+        if (this.textures.exists(SPARK_TEXTURE)) return;
+        const dot = this.add.graphics().setVisible(false);
+        dot.fillStyle(0xffffff, 1).fillCircle(4, 4, 4);
+        dot.generateTexture(SPARK_TEXTURE, 8, 8);
+        dot.destroy();
+    }
+
+    // ------------------------------------------------------------- the bar
+
+    /**
+     * The bar (owner playtest 2026-09-20). Counter, back shelf, bottles,
+     * stools — all primitives, all in one place, all sized from `CLUB_BAR`.
+     */
+    private buildBar(): void {
+        const bar = CLUB_BAR;
+
+        // Back shelf, behind the keeper.
+        const back = this.add.graphics().setDepth(DEPTH.barBack);
+        back.fillStyle(0x160c30, 1).fillRect(bar.x + 20, bar.y - 250, bar.width - 40, 210);
+        back.lineStyle(3, 0x4c2f8c, 1).strokeRect(bar.x + 20, bar.y - 250, bar.width - 40, 210);
+        back.fillStyle(0x2a1660, 1).fillRect(bar.x + 30, bar.y - 150, bar.width - 60, 8);
+        const bottleStep = (bar.width - 80) / Math.max(1, bar.bottles);
+        for (let i = 0; i < bar.bottles; i++) {
+            const bx = bar.x + 52 + bottleStep * i;
+            const hue = [0x9b5cff, 0x3ddcff, 0xffd23d, 0xff3d7f][i % 4]!;
+            back.fillStyle(hue, 0.85);
+            back.fillRect(bx, bar.y - 196, 14, 46);
+            back.fillRect(bx + 5, bar.y - 210, 4, 16);
+        }
+
+        // Stools. Seat + post + foot ring, in front of the counter.
+        const stools = this.add.graphics().setDepth(DEPTH.barFront - 0.1);
+        for (const spot of stoolSpots(bar, bar.stools, bar.stoolStepPx, bar.stoolInsetPx)) {
+            stools.fillStyle(0x3a2470, 1).fillRect(spot.x - 7, spot.y, 14, 92);
+            stools.fillStyle(0x6a4bd0, 1).fillEllipse(spot.x, spot.y, 74, 26);
+            stools.lineStyle(4, 0x2a1660, 1).strokeEllipse(spot.x, spot.y + 58, 52, 14);
+        }
+
+        // The counter itself, last, so it stands in front of its own keeper.
+        const counter = this.add.graphics().setDepth(DEPTH.barFront);
+        counter.fillStyle(0x24123f, 1).fillRect(bar.x, bar.y, bar.width, bar.height);
+        counter.fillStyle(0x6a4bd0, 1).fillRect(bar.x - 10, bar.y - 14, bar.width + 20, 18);
+        counter.lineStyle(3, 0x8a5cff, 1).strokeRect(bar.x, bar.y, bar.width, bar.height);
+        counter.fillStyle(0xffd23d, 0.18).fillRect(bar.x - 10, bar.y - 14, bar.width + 20, 4);
+
+        this.nameplate(bar.x + bar.width / 2, bar.y - 272, 'story.rhythm.club.bar');
+    }
+
+    // ------------------------------------------------------------ the cast
+
+    private async buildCast(): Promise<void> {
+        const danceRow = getEmoteDef('dance');
+        const bar = CLUB_BAR;
+
+        // The star, on her plinth, facing the room.
+        const star = await this.spawn(CLUB_CAST.star, STAGE_CX, FLOOR_Y - 140, {
+            scale: STAR_SCALE,
+        });
+        if (star) {
+            // No reflection for the star: she is up on a plinth, and the
+            // polished floor is below it. A mirror image of somebody who is
+            // not standing on the mirror is the tell that it is a trick.
+            this.star = star.driver;
+            this.playDance(star.driver, danceRow);
+            this.nameplate(STAGE_CX, FLOOR_Y - 210, 'story.rhythm.club.star');
+        }
+
+        // The DJ, up on the booth.
+        const dj = await this.spawn(CLUB_CAST.dj, 250, FLOOR_Y - 210, {
+            scale: DJ_SCALE,
+        });
+        if (dj) {
+            this.dancers.push(dj.driver);
+            this.playDance(dj.driver, danceRow);
+            this.nameplate(250, FLOOR_Y - 290, 'story.rhythm.club.dj');
+        }
+
+        // The barkeep, behind his counter. He pours; he does not dance.
+        const keep = await this.spawn(CLUB_CAST.barkeep, bar.x + bar.width / 2, bar.y - 42, {
+            scale: BAR_SCALE,
+            depth: DEPTH.barkeep,
+            shadowDepth: DEPTH.barkeepShadow,
+            animations: CLUB_SITTER_ANIMATIONS,
+        });
+        keep?.driver.setIdle('down');
+
+        // The floor.
+        const spots = dancerSpots(
+            CLUB_CAST.crowd.length,
+            { left: 210, right: 1430, frontY: 905, backY: 790 },
+            STAR_CLEARANCE,
+        );
+        for (let i = 0; i < CLUB_CAST.crowd.length; i++) {
+            const spot = spots[i]!;
+            const driver = await this.spawn(CLUB_CAST.crowd[i]!, spot.x, spot.y, {
+                scale: DANCER_SCALE,
+            });
+            if (!driver) continue;
+            this.dancers.push(driver.driver);
+            this.mirror(driver.sprite, spot.y + REFLECTION_DROP);
+            // Stagger the start so the floor is a crowd, not a chorus line.
+            this.time.delayedCall(spot.phaseMs, () => this.playDance(driver.driver, danceRow));
+        }
+
+        // The two on the stools.
+        const stools = stoolSpots(bar, bar.stools, bar.stoolStepPx, bar.stoolInsetPx);
+        for (let i = 0; i < CLUB_CAST.barflies.length && i < stools.length; i++) {
+            const seat = stools[i]!;
+            const sitter = await this.spawn(CLUB_CAST.barflies[i]!, seat.x, seat.y - 18, {
+                scale: 2.5,
+                animations: CLUB_SITTER_ANIMATIONS,
+            });
+            if (!sitter) continue;
+            // `Sit` where the sheet has it, `Idle` where it does not — the
+            // driver's own degrade, not a second one here.
+            if (sitter.driver.hasAnimationInManifest('Sit')) sitter.driver.playNamed('Sit', 'up');
+            else sitter.driver.setIdle('up');
+        }
+    }
+
+    // ---------------------------------------------------------- the player
+
+    /**
+     * YOU, in the room (owner playtest 2026-09-20).
+     *
+     * A `HubWorldPlayer` on the real leader — the same class, and therefore
+     * the same movement, that the square and every district builds. Nothing
+     * about walking is re-implemented here: the analog/octant facing, the
+     * stick's 0.15 deadzone, WASD, the arrows, SHIFT-to-run and the touch
+     * pad's impersonated stick all come with the class.
+     *
+     * The three things this room DOES have to say:
+     *
+     * 1. **Scale.** A district draws its Pokémon at scale 1 under a camera
+     *    zoomed to 3; this room is a painting at zoom 1, so the walker is
+     *    drawn at the crowd's own `CLUB_WALK.scale` and is the same size as
+     *    the dancers next to it. Arcade rescales the body with the sprite
+     *    (`Body.updateBounds` reads the transform), so the 16×16 box becomes
+     *    48×48 and the feet stay on the sprite's bottom edge.
+     * 2. **Bounds.** `clubWalkBounds` turns `CLUB_WALK` into the Arcade world
+     *    rectangle; `setCollideWorldBounds` is already on from the class.
+     * 3. **The counter**, which is the only scenery inside the box.
+     *
+     * Failure is survivable on purpose: if the leader's sheet never arrives
+     * the room still works from the prompts, exactly as it did before there
+     * was an avatar at all.
+     */
+    private async buildPlayer(): Promise<void> {
+        const leader = await this.save.getLeader();
+        if (!this.scene.isActive()) return;
+
+        const bounds = clubWalkBounds(CLUB_WALK, CLUB_WALK.scale);
+        this.physics.world.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
+
+        const player = this.injectableService.createInjectableClass(HubWorldPlayer, [
+            this,
+            CLUB_WALK.spawnX,
+            CLUB_WALK.spawnY,
+            String(leader?.dexNo ?? 0).padStart(4, '0'),
+            CLUB_PLAYER_ANIMATIONS,
+        ]) as HubWorldPlayer;
+        this.player = player;
+
+        // The sheet is a CDN fetch; `HubWorldPlayer` builds its sprites when
+        // it lands. Poll rather than race it, the way `DistrictScene` does.
+        for (let waited = 0; !player.isReady() && waited < 8000; waited += 50) {
+            await new Promise(resolve => setTimeout(resolve, 50));
+            if (!this.scene.isActive()) return;
+        }
+        if (!player.isReady() || !this.scene.isActive()) {
+            console.warn('[Club] the leader sprite never arrived — no avatar this visit');
+            return;
+        }
+
+        player.sprite.setScale(CLUB_WALK.scale).setName('club-avatar');
+        player.shadow.setScale(CLUB_WALK.scale).setName('club-avatar-shadow');
+        sortClubActor(player.sprite, player.shadow, CLUB_WALK.scale);
+        player.face('up');
+        // Your own reflection in the polished floor, like every dancer's —
+        // built here, before anything that can throw, because a room where
+        // everyone else is mirrored and you are not is worse than no mirrors.
+        this.mirror(player.sprite, player.sprite.y + REFLECTION_DROP, REFLECTION_DROP);
+
+        // The one piece of scenery inside the walk box. Everything else you
+        // must not walk into (booth, plinth, back wall) is already above the
+        // box's top edge — see `CLUB_WALK`.
+        const counter = buildColliders(this, [
+            {
+                kind: 'rect',
+                x: CLUB_BAR.x - 10,
+                y: CLUB_BAR.y - 30,
+                w: CLUB_BAR.width + 20,
+                h: CLUB_BAR.height + 30,
+            },
+        ]);
+        this.physics.add.collider(player.sprite, counter);
+
+        // An open dialog owns input — Phaser reads key STATE, so only a gate
+        // like this stops the walker while the drink confirm is up.
+        player.isUiCaptured = () => this.dialogs.hasOpenDialogs();
+
+        // Whatever the leader is wearing, worn here too. Releases itself on
+        // this scene's shutdown (`AppearanceService.bind`). A hat that fails
+        // to arrive is not a reason to be standing in the club without a
+        // body, so it cannot take the rest of the walker down with it.
+        if (leader) {
+            try {
+                await this.appearance.bind(this, leader.id, ids =>
+                    this.player?.driver?.setAccessories(ids),
+                );
+            } catch {
+                console.warn('[Club] accessories did not load — walking bare-headed');
+            }
+        }
+    }
+
+    /**
+     * The walker's two per-frame questions: may it move, and what row is it
+     * on. Both are about the ONE thing in this room that moves under its own
+     * power, which is why neither is a loop.
+     */
+    private updateWalker(): void {
+        const player = this.player;
+        if (!player?.isReady()) return;
+        // The highway owns the arrow keys while a run is up, so the avatar
+        // must not also be walking on them — it stands and idles instead.
+        player.inputLocked = this.rhythm.active();
+        sortClubActor(player.sprite, player.shadow, CLUB_WALK.scale);
+    }
+
+    /**
+     * Hold-to-zoom, on the beat (owner playtest 2026-09-20).
+     *
+     * Hold Z — or a shoulder button, which is what the touch deck's L and R
+     * pills already send — and the camera closes smoothly on your own sprite;
+     * let go and it opens back out. The maths is `approachZoom`, and the
+     * reasons it is an exponential approach rather than a tween are there.
+     *
+     * ## Three deliberate refusals
+     *
+     * **Suppressed while a run is up.** The note highway is DOM drawn OVER the
+     * canvas (`RhythmOverlayComponent`), so it cannot zoom with the camera: a
+     * zoom mid-run would slide the room out from under a highway that stayed
+     * nailed to the screen, and the two would visibly disagree about where the
+     * floor is. It is also the moment the player's hands are busiest and the
+     * avatar is input-locked and standing still, so there is nothing to close
+     * in on. Holding Z during a run does nothing, and the camera returns to 1
+     * if a run starts mid-hold — it is not left stuck in.
+     *
+     * **Off entirely under `prefers-reduced-motion`.** A camera that can be
+     * driven in and out four times a second is exactly the vestibular trigger
+     * that setting exists for, and unlike the room's lights there is no
+     * information in it to preserve — so this one is disabled rather than
+     * tamed, the key is never even bound, and the hint that advertises it is
+     * never built.
+     *
+     * **It parks.** Once the camera has landed on its target this does no work
+     * at all: no `setZoom`, no `centerOn`, nothing. The cost when nobody is
+     * holding the key is one `isDown` read and two comparisons.
+     */
+    private updateZoom(deltaMs: number): void {
+        if (this.reducedMotion) return;
+        const held = !this.rhythm.active() && (this.zoomKey?.isDown === true || this.padZoomHeld());
+        const target = held ? CLUB_ZOOM.max : 1;
+        const settled = this.cameraZoom === target;
+        // Parked means BOTH: settled AND settled at 1. Settled at `max` is a
+        // sustained hold, and the camera has to keep following a walker who
+        // is still moving under it — stopping there would freeze the shot at
+        // wherever the zoom happened to finish.
+        if (settled && target === 1) return;
+
+        const camera = this.cameras.main;
+        if (!settled) {
+            this.cameraZoom = approachZoom(
+                this.cameraZoom,
+                target,
+                deltaMs,
+                CLUB_ZOOM.rateHz,
+                CLUB_ZOOM.epsilon,
+            );
+            camera.setZoom(this.cameraZoom);
+        }
+        // Centre on the avatar going in, and on the room coming out, so a
+        // release always lands back on the shot the room is composed for.
+        // `setBounds` clamps the scroll either way, which is what stops the
+        // zoomed view running off the edge of the painting.
+        const sprite = this.player?.sprite;
+        if (this.cameraZoom > 1 && sprite) camera.centerOn(sprite.x, sprite.y);
+        else camera.centerOn(this.scale.width / 2, this.scale.height / 2);
+    }
+
+    /**
+     * The pad's half of hold-to-zoom: either shoulder trigger, held.
+     *
+     * The gameplay input world (`gamepad-poll.ts`), like everything else this
+     * scene polls — not `LibGamepadService`, which owns menus. A trigger
+     * because the face buttons are all spoken for in this room (Ⓐ is the
+     * walker's flourish, Ⓑ its run, Ⓧ interact) and because the touch deck
+     * already renders L and R pills that send exactly these two, so mobile
+     * gets the feature with no new affordance and no new code path.
+     */
+    private padZoomHeld(): boolean {
+        const pad = activeGamepad();
+        return (
+            padButtonPressed(pad, LibGamepadButton.LT) ||
+            padButtonPressed(pad, LibGamepadButton.RT)
+        );
+    }
+
+    /**
+     * Load a species and stand it somewhere. Returns null when the sheet does
+     * not arrive — one dancer short is still a club, and the room must not
+     * take the prompt down with it.
+     */
+    private async spawn(
+        member: ClubCastMember,
+        x: number,
+        y: number,
+        opts: {
+            scale: number;
+            /**
+             * A FIXED depth, for the one body that is not standing on the
+             * floor (the barkeep, behind his counter). Everybody else omits
+             * it and is y-sorted by their feet — once, here, because nothing
+             * in this room moves except the player.
+             */
+            depth?: number;
+            shadowDepth?: number;
+            animations?: readonly string[];
+        },
+    ): Promise<{ driver: PMDAnimationDriver; sprite: Phaser.GameObjects.Sprite } | null> {
+        try {
+            const manager = await this.pokemonLoader.loadPokemon(this, member.dexNo, member.name, {
+                animations: opts.animations ?? CLUB_DANCER_ANIMATIONS,
+            });
+            if (!manager || !this.scene.isActive()) return null;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(x, y);
+            driver.ensureAnimations();
+            sprites.sprite.setScale(opts.scale);
+            sprites.shadow.setScale(opts.scale);
+            if (opts.depth === undefined) {
+                sortClubActor(sprites.sprite, sprites.shadow, opts.scale);
+            } else {
+                sprites.sprite.setDepth(opts.depth);
+                sprites.shadow.setDepth(opts.shadowDepth ?? opts.depth - 1);
+            }
+            return { driver, sprite: sprites.sprite };
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * Mirror a dancer into the floor (owner playtest: "maybe reflections").
+     *
+     * A second sprite, flipped, dimmed and squashed, whose texture and frame
+     * are copied from the original once a frame. Deliberately NOT a second
+     * animation: running the driver twice would double the animation state
+     * machines and could drift a frame out of step with the thing it is
+     * supposed to be a reflection of.
+     */
+    private mirror(source: Phaser.GameObjects.Sprite, baseY: number, dropY?: number): void {
+        const mirrorSprite = this.add
+            .sprite(source.x, baseY, '')
+            .setDepth(DEPTH.reflection)
+            .setOrigin(source.originX, source.originY)
+            .setScale(source.scaleX, -source.scaleY * 0.62)
+            .setAlpha(0.22)
+            .setTint(0x8f7dff);
+        this.reflections.push({ source, mirror: mirrorSprite, baseY, dropY });
+    }
+
+    private updateReflections(): void {
+        for (const entry of this.reflections) {
+            const frame = entry.source.frame;
+            if (!frame) continue;
+            if (
+                entry.mirror.texture.key !== entry.source.texture.key ||
+                entry.mirror.frame.name !== frame.name
+            ) {
+                entry.mirror.setTexture(entry.source.texture.key, frame.name);
+            }
+            entry.mirror.x = entry.source.x;
+            // A still body mirrors about a constant; the player's mirror has
+            // to follow them down the floor.
+            entry.mirror.y =
+                entry.dropY === undefined ? entry.baseY : entry.source.y + entry.dropY;
+            entry.mirror.flipX = entry.source.flipX;
+        }
+    }
+
+    private nameplate(x: number, y: number, key: string): void {
+        addWorldText(this, 1, x, y, this.trans.instant(key), 22, {
+            color: '#ffffff',
+            align: 'center',
+        })
+            .setOrigin(0.5)
+            .setDepth(DEPTH.text);
+    }
+
+    /**
+     * Play the `dance` emote's animation on a driver, degrading through its
+     * chain. Under reduced motion the sprite holds its idle instead.
+     */
+    private playDance(driver: PMDAnimationDriver, row = getEmoteDef('dance')): void {
+        if (this.reducedMotion || !row) {
+            driver.setIdle('down');
+            return;
+        }
+        const animation = resolveEmoteAnimation(row, name => driver.hasAnimationInManifest(name));
+        if (animation) driver.playNamed(animation, 'down');
+        else driver.setIdle('down');
+    }
+
+    private kickDance(): void {
+        const row = getEmoteDef('dance');
+        if (this.star) this.playDance(this.star, row);
+        for (const dancer of this.dancers) this.playDance(dancer, row);
+    }
+
+    // --------------------------------------------------------- the targets
+
+    /**
+     * The three walk-up targets, the one prompt over them, and the hints.
+     *
+     * The district idiom, now that there is somebody here to be NEAR
+     * something: every target is a POINT, `nearestWithin` picks the closest
+     * one inside `BALANCE.walkUpPromptRadiusPx`, and a single `[E]` label
+     * moves to it. The selector this replaced lit whichever target you had
+     * last cycled to, from anywhere in the room.
+     *
+     * The radius is the districts' one knob, times this room's scale: a
+     * district's 56px is measured on a 32px sprite under a camera zoomed to
+     * 3, and everything here is drawn three times as large in world pixels,
+     * so the same 56 would be a third of the reach it is everywhere else.
+     *
+     * Where the points are is a decision about the painting:
+     * - `dance` sits on the floor at the front of the star's plinth, which
+     *   is as close to her as anyone can stand.
+     * - `bar` sits just under the counter's front edge — the closest the
+     *   counter's collider lets a body get.
+     * - `leave` sits on the doorway at the front-left.
+     */
+    private buildTargets(): void {
+        const { width } = this.scale;
+        this.targets = [
+            {
+                id: 'dance',
+                x: STAGE_CX,
+                y: FLOOR_Y + 20,
+                labelX: STAGE_CX,
+                labelY: FLOOR_Y - 90,
+                key: 'story.rhythm.club.prompt',
+                act: () => this.startRun(),
+            },
+            {
+                id: 'bar',
+                x: CLUB_BAR.x + CLUB_BAR.width / 2,
+                y: CLUB_BAR.y + CLUB_BAR.height + 18,
+                labelX: CLUB_BAR.x + CLUB_BAR.width / 2,
+                labelY: CLUB_BAR.y - 10,
+                key: 'story.rhythm.club.barPrompt',
+                // BOTH params, always: a missing one renders as the literal
+                // `{{item}}` on the canvas, where nothing type-checks it.
+                params: { item: this.drinkName(), price: CLUB_BAR.price },
+                act: () => this.orderDrink(),
+            },
+            {
+                id: 'leave',
+                x: DOOR.x,
+                y: DOOR.y,
+                labelX: DOOR.x,
+                // Higher above its point than the other two need to be: the
+                // doorway is the one target you stand ON rather than in front
+                // of, so a short lift prints the prompt across your own face.
+                labelY: DOOR.y - 120,
+                key: 'story.rhythm.club.leavePrompt',
+                act: () => this.leave(),
+            },
+        ];
+
+        // ONE label, moved to whichever target is nearest — never scaled (see
+        // `addWorldText`: its scale IS the raster factor, and overwriting it
+        // renders the prompt at the raster's own 64px).
+        this.interactPrompt = addWorldText(this, 1, 0, 0, '', 26, {
+            color: '#ffd76a',
+            align: 'center',
+        })
+            .setOrigin(0.5, 1)
+            .setDepth(DEPTH.text)
+            .setVisible(false)
+            // Named so `__pmdTestApi.sceneSprites` can find it: a Text's own
+            // texture key is a generated canvas id, so the NAME is the only
+            // handle a probe has on "is the walk-up prompt lit, and at which
+            // target" (`sceneObjectKeys` matches on it).
+            .setName('club-prompt');
+
+        // Three lines, primary verb first: walk, then zoom, then leave.
+        this.hint = addWorldText(
+            this,
+            1,
+            width / 2,
+            970,
+            this.trans.instant('story.rhythm.club.floorHint'),
+            18,
+            { color: '#cfc8ff', align: 'center' },
+        )
+            .setOrigin(0.5)
+            .setDepth(DEPTH.text);
+
+        this.leaveHint = addWorldText(
+            this,
+            1,
+            width / 2,
+            1042,
+            this.trans.instant('story.rhythm.club.leaveHint'),
+            18,
+            { color: '#8f86c8', align: 'center' },
+        )
+            .setOrigin(0.5)
+            .setDepth(DEPTH.text);
+
+        // Only when the feature exists: under the reduced-motion opt-out the
+        // zoom is off, and a hint for a key that does nothing is worse than
+        // no hint (WCAG 3.2.4 — consistent identification).
+        if (!this.reducedMotion) {
+            this.zoomHint = addWorldText(this, 1, width / 2, 1006, '', 18, {
+                color: '#8f86c8',
+                align: 'center',
+            })
+                .setOrigin(0.5)
+                .setDepth(DEPTH.text);
+        }
+
+        this.notice = addWorldText(this, 1, CLUB_BAR.x + CLUB_BAR.width / 2, CLUB_BAR.y - 382, '', 20, {
+            color: '#ffd76a',
+            align: 'center',
+        })
+            .setOrigin(0.5)
+            .setDepth(DEPTH.text)
+            .setVisible(false);
+
+        this.updatePrompts();
+    }
+
+    /**
+     * Which target the player is standing at, and where its label hangs.
+     *
+     * The label does NOT follow the walker — it sits on the target, which in
+     * this room never moves — so unlike a district's there is nothing here to
+     * glue on `postupdate`; a fixed label cannot shake against a smooth
+     * sprite. `setText` is a no-op on an unchanged string (Phaser's own early
+     * return), so re-stating it every frame re-rasterises nothing, and
+     * re-reading it every frame is what keeps `[E]` and `[Ⓧ]` correct the
+     * instant the player picks up a pad.
+     */
+    private updatePrompts(): void {
+        const prompt = this.interactPrompt;
+        if (!prompt) return;
+        const active = this.rhythm.active();
+        this.hint?.setVisible(!active);
+        this.leaveHint?.setVisible(!active);
+        // The zoom is suppressed while the highway is up, so its hint goes
+        // with it rather than advertising a key that is being ignored.
+        if (this.zoomHint) {
+            this.zoomHint
+                .setText(
+                    this.inputDevice.prompt(
+                        this.trans.instant('story.rhythm.club.zoomHint'),
+                        ['Z'],
+                        [LibGamepadButton.RT],
+                    ),
+                )
+                .setVisible(!active);
+        }
+        if (active) this.notice?.setVisible(false);
+
+        const sprite = this.player?.sprite;
+        if (active || !sprite) {
+            this.nearestTarget = null;
+            if (prompt.visible) prompt.setVisible(false);
+            return;
+        }
+
+        const nearest = nearestWithin(
+            sprite.x,
+            sprite.y,
+            BALANCE.walkUpPromptRadiusPx * CLUB_WALK.scale,
+            this.targets,
+        );
+        this.nearestTarget = nearest;
+        if (!nearest) {
+            if (prompt.visible) prompt.setVisible(false);
+            return;
+        }
+        prompt
+            .setText(
+                this.inputDevice.prompt(
+                    this.trans.instant(nearest.key, nearest.params),
+                    ['E'],
+                    [LibGamepadButton.X],
+                ),
+            )
+            .setPosition(nearest.labelX, nearest.labelY)
+            .setVisible(true);
+    }
+
+    private async activate(): Promise<void> {
+        if (!this.canInteract()) return;
+        await this.nearestTarget?.act();
+    }
+
+    // --------------------------------------------------------- the barkeep
+
+    /**
+     * Buy a Dream Juice (doc 26 §10.4b).
+     *
+     * Money first, then the bag, in the order `KecleonShopDialog` uses and
+     * for the same reason: `spendMoney` is the atomic one, so a player who is
+     * short is never handed the bottle. Room in the bag is checked BEFORE the
+     * charge, so nobody is charged for a drink that has nowhere to go — and
+     * if the bag fills between the two (it cannot today, but the check and
+     * the charge are two awaits), the money goes straight back.
+     */
+    /** What the bar is pouring. The registry names it; the club just asks. */
+    private drinkName(): string {
+        return getItemDef(CLUB_BAR.itemId)?.name ?? 'Dream Juice';
+    }
+
+    private async orderDrink(): Promise<void> {
+        if (this.ordering) return;
+        this.ordering = true;
+        try {
+            const name = this.drinkName();
+            const wanted = await this.dialogs.confirm({
+                title: this.trans.instant('story.rhythm.club.drinkTitle', { item: name }),
+                body: this.trans.instant('story.rhythm.club.drinkBody', {
+                    item: name,
+                    price: CLUB_BAR.price,
+                }),
+                confirmLabel: this.trans.instant('story.rhythm.club.drinkYes'),
+                cancelLabel: this.trans.instant('story.rhythm.club.drinkNo'),
+            });
+            if (!wanted || !this.scene.isActive()) return;
+
+            if (!(await this.save.canAddToBag(CLUB_BAR.itemId))) {
+                this.say('story.rhythm.club.drinkNoRoom');
+                return;
+            }
+            if (!(await this.save.spendMoney(CLUB_BAR.price))) {
+                this.say('story.rhythm.club.drinkBroke');
+                return;
+            }
+            if (!(await this.save.addToBag(CLUB_BAR.itemId, 1, { enforceCap: true }))) {
+                await this.save.earnMoney(CLUB_BAR.price);
+                this.say('story.rhythm.club.drinkNoRoom');
+                return;
+            }
+            this.say('story.rhythm.club.drinkPoured', { item: name });
+            this.pourVfx();
+        } finally {
+            this.ordering = false;
+        }
+    }
+
+    /** A line over the bar that fades on its own. */
+    private say(key: string, params?: Record<string, string | number>): void {
+        if (!this.notice) return;
+        this.notice.setText(this.trans.instant(key, params)).setVisible(true).setAlpha(1);
+        this.noticeTimer?.remove();
+        this.noticeTimer = this.time.delayedCall(2600, () => this.notice?.setVisible(false));
+    }
+
+    /** A small burst over the counter when a bottle lands on it. */
+    private pourVfx(): void {
+        if (this.reducedMotion) return;
+        this.ensureSparkTexture();
+        const emitter = this.add
+            .particles(CLUB_BAR.x + CLUB_BAR.width / 2, CLUB_BAR.y - 20, SPARK_TEXTURE, {
+                lifespan: 900,
+                speed: { min: 40, max: 140 },
+                angle: { min: 200, max: 340 },
+                scale: { start: 1.4, end: 0 },
+                alpha: { start: 0.9, end: 0 },
+                tint: 0x9b5cff,
+                blendMode: Phaser.BlendModes.ADD,
+                emitting: false,
+            })
+            .setDepth(DEPTH.spark);
+        emitter.explode(18);
+        this.time.delayedCall(1200, () => emitter.destroy());
+    }
+
+    // ------------------------------------------------------------- the ask
+
+    /**
+     * Nothing on the floor answers input while the highway is up — or while
+     * any dialog owns it.
+     *
+     * The dialog half is not belt-and-braces over `ordering`. Esc LEAVES this
+     * room, and the drink confirm does not close on Esc (it has its own
+     * "Not tonight"), so without this gate a stray Esc over an open dialog
+     * would transition the scene out from under it — the dialog's promise
+     * then resolves into a club that has already shut down. `ordering`
+     * happens to cover today's one dialog; `hasOpenDialogs` covers the next
+     * one too, and it is the same gate the walker itself runs on.
+     */
+    private canInteract(): boolean {
+        return (
+            this.scene.isActive() &&
+            !this.rhythm.active() &&
+            !this.ordering &&
+            !this.dialogs.hasOpenDialogs()
+        );
+    }
+
+    /**
+     * THE ENTRY POINT the star dancer's conversation lands on. Public so a
+     * dialog, a test hook or a station handler can start a run without
+     * reaching into the scene's internals.
+     */
+    async startRun(): Promise<void> {
+        if (!this.scene.isActive() || this.rhythm.active()) return;
+        await this.rhythm.start(this.chartId);
+    }
+
+    /** Leave the club, back to whichever map sent us here. */
+    leave(): void {
+        if (!this.canInteract()) return;
+        // No music call here on purpose: the scene we hand back to sets its
+        // own BGM on create, and starting the club's track one frame before
+        // that is an audible blip for nothing.
+        this.transitionToKey(this.returnTo, { from: Scenes.Club });
+    }
+
+    /**
+     * Pad polling — the gameplay input world (`gamepad-poll.ts`), not
+     * `LibGamepadService`. Edge-detected so a held button is one press.
+     *
+     * Ⓧ ONLY, which is exactly what a district station takes, and the whole
+     * of what this room now reads off a pad directly. The other three faces
+     * belong to the walker: `HubWorldPlayer` reads Ⓐ as its flourish and Ⓑ as
+     * run, and the stick and d-pad are movement. That is why Ⓑ no longer
+     * leaves — a club that left on the run button would eject anybody who
+     * tried to run across it — and why the doorway is a walk-up target
+     * instead, so a pad can still get out without borrowing a key.
+     */
+    private pollPad(): void {
+        const interact = padButtonPressed(activeGamepad(), LibGamepadButton.X);
+        if (interact && !this.padInteractDown) void this.activate();
+        this.padInteractDown = interact;
+    }
+}

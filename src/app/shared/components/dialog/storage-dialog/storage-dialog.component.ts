@@ -1,32 +1,63 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
+import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
+import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
-import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
-import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
+import { ITEM_CONFIGS, ItemCategory } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
 import { slotsForQty } from '../../../lib/items/item-stacking';
 
-/** A vault row: what is stored, plus whether it is an over-cap delivery. */
-interface VaultRow {
+/**
+ * The kinds the filter splits on. `base` is home furniture and garden stock
+ * (doc 22 §5.1) — things that never go into a dungeon and are stored under
+ * different rules; `held` is what a team member can wear; `dungeon` is
+ * everything you actually carry down. Deliberately coarser than
+ * `ItemCategoryId`: the question a player is asking here is "hide the
+ * furniture", not "show me only orbs".
+ */
+type StorageKind = 'all' | 'dungeon' | 'held' | 'base';
+
+const HELD_CATEGORIES = new Set<ItemCategory>([
+    ItemCategory.Held,
+    ItemCategory.Band,
+    ItemCategory.Scarf,
+]);
+
+function kindOf(itemId: string): Exclude<StorageKind, 'all'> {
+    const category = ITEM_CONFIGS[itemId]?.category;
+    if (category === ItemCategory.Furniture) return 'base';
+    if (category && HELD_CATEGORIES.has(category)) return 'held';
+    return 'dungeon';
+}
+
+/** A bag or vault cell: what it is, how much of it, and what is stuck. */
+interface StorageCell {
     itemId: string;
     name: string;
     qty: number;
     stacks: number;
+    /** Copies that cannot be deposited (sticky, doc 30 §1.4); bag side only. */
+    stickyQty: number;
     /** Over-cap delivery, withdraw-only until vault space frees up. */
     locked: boolean;
-}
-
-/** What a row hands the cursor when a MOUSE passes over it (doc 29 §3.4). */
-interface CursorPointer {
-    pointTo(index: number): void;
 }
 
 /**
@@ -36,12 +67,40 @@ interface CursorPointer {
  * sit in a locked bin — withdraw-only until space frees up.
  *
  * Pokémon management deliberately lives ONLY in the Chansey team dialog —
- * this used to duplicate the roster list (removed 2026-07-21).
+ * this used to duplicate the roster list (removed 2026-07-21). The Pokémon
+ * half of "storage" is the register's own grid (doc 29 §6b) and the
+ * residents dialog's (§6c); what is stored HERE is items.
  *
  * Bag and storage take turns filling the body through Angular Aria tabs.
- * Only the active panel instantiates a cursor list and its shared pager.
- * The locked bin remains the tail of the storage list, with withdraw-only
- * rows, and item previews stay in the frame footer.
+ * Only the active panel instantiates its grid and pager. The locked bin
+ * remains the tail of the vault grid, with withdraw-only cells.
+ *
+ * ## An icon grid, not a column of rows (doc 29 §6c), 2026-09-20
+ *
+ * The owner's words:
+ *
+ * > "same for pokemon and items in storage. instead of just being single row
+ * > lists, they should be grid lists while still keeping pagination. grids
+ * > with pokemon icons and hovering / selecting the icon shows the
+ * > name/details."
+ *
+ * A row here was a name, a count and one button — one item per line of
+ * dialog, six of them on a 1080p desktop. The same box holds eight icons a
+ * row and four rows of them, which is the shape the bag actually had in the
+ * games this imitates. Pagination is unchanged in kind: the grid still
+ * renders a measured WINDOW with `app-pmd-cursor-rail` below it and nothing
+ * scrolls (`scroll="none"`), it is simply two-dimensional now.
+ *
+ * The name and the description follow the CURSOR, not the pointer: every
+ * cell's `aria-label` carries them for AT, and the info pane in the footer
+ * is written by `(focus)` as well as by a mouse hover. Hover is the one of
+ * the three a keyboard cannot reach, so it is the one that is not
+ * load-bearing.
+ *
+ * Pressing a cell opens its actions as a sub-panel over the grid — the
+ * register's Info/Give lesson (doc 29 §6b): an expander inside a cell makes
+ * the cell's height depend on its state, and a measured window over cells
+ * that change height clips cells with nothing to scroll to.
  */
 @Component({
     selector: 'app-storage-dialog',
@@ -54,18 +113,28 @@ interface CursorPointer {
         Tab,
         TabPanel,
         TabContent,
-        PmdCursorListDirective,
-        PmdCursorRowDirective,
+        Grid,
+        GridRow,
+        GridCell,
+        GridCellWidget,
+        PmdIconGridDirective,
         PmdCursorRailComponent,
     ],
     template: `
-        <app-pmd-dialog-frame ngTabs label="Kangaskhan Storage" scroll="none">
+        <app-pmd-dialog-frame
+            ngTabs
+            label="Kangaskhan Storage"
+            size="full"
+            scroll="none">
             <h2 class="title" pmdDialogHeader>Kangaskhan Storage</h2>
 
+            <!-- Tabs and the filter share ONE header row. Stacked, the
+                 filter cost a whole row of icons at the desktop pane zoom of
+                 3 — measured 12x3 before it and 12x2 after. -->
+            <div class="head-row" pmdDialogHeader>
             <div
                 class="tabs"
                 ngTabList
-                pmdDialogHeader
                 data-pmd-arrow-owner
                 [selectedTab]="side()"
                 (selectedTabChange)="selectSide($event)"
@@ -80,139 +149,213 @@ interface CursorPointer {
                 }
             </div>
 
-            @for (tab of sides; track tab) {
-            <div class="pane" ngTabPanel [value]="tab" [preserveContent]="false">
-                <ng-template ngTabContent>
-                @if (tab === 'bag') {
-                <ul
-                    class="rows bag"
-                    [appPmdCursorList]="bag()"
-                    pageSize="auto"
-                    #bagList="appPmdCursorList"
-                    [ariaLabel]="t('story.storage.bag')">
-                    @for (slot of bagList.window(); track slot.item.itemId) { @let row =
-                    slot.item;
-                    <li class="row inline" [appPmdCursorRow]="slot">
-                        <span class="name">
-                            {{ row.name }}
-                            <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
-                            @if (row.stickyQty > 0) {
-                            <span class="sticky-mark">🔒 {{ stickyMark() }} ×{{ row.stickyQty }}</span>
-                            }
-                        </span>
-                        <span class="detail">
-                            ×{{ row.qty }}
-                            @if (row.stacks > 1) { · {{ row.stacks }} slots }
-                        </span>
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [disabled]="row.qty - row.stickyQty <= 0"
-                            [attr.aria-label]="depositLabel(row)"
-                            [attr.aria-current]="slot.active ? 'true' : null"
-                            [attr.tabindex]="slot.active ? 0 : -1"
-                            (pointerenter)="hoverRow($event, bagList, slot.index, row.itemId)"
-                            (focus)="bagList.pointTo(slot.index); hovered.set(row.itemId)"
-                            (click)="deposit(row.itemId)">
-                            Deposit
-                        </button>
-                    </li>
-                    } @empty {
-                    <li class="row empty">{{ t('story.storage.bagEmpty') }}</li>
+            <!-- What the vault holds is two different kinds of thing, and
+                 the owner's report is that they crowd each other out:
+                 "the storage has way too many duplicate item pictures for
+                 items like furniture, bookshelf … we need a filter dropdown
+                 so we can separate out the furniture from the items you can
+                 use in a dungeon" (2026-09-20). Base furniture and garden
+                 stock follow different rules from dungeon consumables, so
+                 the filter is a KIND filter, not a category picker. A native
+                 <select>: DialogService declines the arrows to it by tag, so
+                 it keeps its own keyboard behaviour on every platform. -->
+            <label class="filter">
+                <span class="filter-label">{{ t('story.storage.filter.label') }}</span>
+                <select
+                    class="filter-input"
+                    [value]="kind()"
+                    (change)="selectKind($event)">
+                    @for (option of kinds; track option) {
+                    <option [value]="option">{{ kindLabel(option) }}</option>
                     }
-                </ul>
-                <app-pmd-cursor-rail [list]="bagList" />
-                } @else {
+                </select>
+            </label>
+            </div>
+
+            @for (tab of sides; track tab) {
+            <div
+                class="pane"
+                ngTabPanel
+                [value]="tab"
+                [preserveContent]="false"
+                (focus)="onPaneFocus($event)">
+                <ng-template ngTabContent>
+                @if (tab === 'vault') {
                 <h3 class="section">
                     {{ t('story.storage.vault') }} <span class="usage">{{ used() }}/{{ cap() }}</span>
                     @if (lockedCount() > 0) {
                     <span class="usage locked-note">· 🔒 {{ lockedCount() }} over cap</span>
                     }
                 </h3>
+                }
                 <ul
-                    class="rows vault"
-                    [appPmdCursorList]="vaultRows()"
-                    pageSize="auto"
-                    #vaultList="appPmdCursorList"
-                    [ariaLabel]="t('story.storage.vault')">
-                    @for (slot of vaultList.window(); track slot.item.itemId + slot.item.locked) { @let row =
-                    slot.item;
-                    <li class="row inline" [class.lockedrow]="row.locked" [appPmdCursorRow]="slot">
-                        <span class="name">
-                            {{ row.name }}
-                            <!-- The locked bin, in words as well as colour (1.4.1) -->
-                            @if (row.locked) {
-                            <span class="sticky-mark">🔒 Locked</span>
-                            }
+                    class="grid"
+                    [class.bag]="tab === 'bag'"
+                    [class.vault]="tab === 'vault'"
+                    ngGrid
+                    focusMode="roving"
+                    rowWrap="nowrap"
+                    colWrap="continuous"
+                    #grid="appPmdIconGrid"
+                    [appPmdIconGrid]="cells()"
+                    [ariaLabel]="t(tab === 'bag' ? 'story.storage.bag' : 'story.storage.vault')">
+                    @for (row of grid.rows(); track row.index) {
+                    <li class="grid-row" ngGridRow [rowIndex]="row.index">
+                        @for (slot of row.cells; track slot.item.itemId + slot.item.locked) {
+                        @let item = slot.item;
+                        <span class="cell" ngGridCell [colIndex]="slot.column">
+                            <button
+                                type="button"
+                                class="icon"
+                                [class.pmd-cursor-active]="slot.active"
+                                [class.lockedcell]="item.locked"
+                                ngGridCellWidget
+                                [attr.aria-label]="cellLabel(item)"
+                                (pointerenter)="hoverCell($event, grid, slot.index)"
+                                (focus)="point(slot.index)"
+                                (click)="openPanel(item, slot.index)">
+                                @if (hasIcon(item.itemId)) {
+                                <img
+                                    class="art"
+                                    [src]="iconUrl(item.itemId)"
+                                    alt=""
+                                    (error)="iconFailed(item.itemId)" />
+                                } @else {
+                                <span class="art placeholder" aria-hidden="true">?</span>
+                                }
+                                <span class="qty" aria-hidden="true">{{ item.qty }}</span>
+                                <!-- Marker AND the word, in the label; never
+                                     colour alone (WCAG 1.4.1). -->
+                                @if (item.locked || item.stickyQty > 0) {
+                                <span class="mark" aria-hidden="true">🔒</span>
+                                }
+                            </button>
                         </span>
-                        <span class="detail">
-                            ×{{ row.qty }}
-                            @if (row.stacks > 1) { · {{ row.stacks }} slots }
+                        }
+                    </li>
+                    } @empty {
+                    <li class="grid-row" ngGridRow>
+                        <span class="cell empty" ngGridCell>{{ emptyMessage() }}</span>
+                    </li>
+                    }
+                </ul>
+                <app-pmd-cursor-rail [list]="grid" />
+
+                @if (panelCell(); as cell) {
+                <!-- The action menu, OVER the grid rather than instead of it
+                     (owner, 2026-09-20: "it should open a panel instead of
+                     showing a new page we back from … the menu panel can be
+                     closed"). The grid stays mounted, so closing is a focus
+                     move rather than a re-measure, and the card is absolutely
+                     positioned so opening it does not shrink the box the
+                     window was measured against. It cannot live inside a CELL
+                     either: that would make the cell's height depend on its
+                     state, and one taller cell desynchronises the measured
+                     window (doc 29 §6.1). -->
+                <div
+                    class="panel"
+                    role="group"
+                    [attr.aria-label]="panelLabel(cell)"
+                    (keydown)="onPanelKeydown($event)">
+                    <button
+                        type="button"
+                        class="pmd-button panel-close"
+                        [attr.aria-label]="t('story.storage.back')"
+                        (click)="closePanel()">
+                        <span aria-hidden="true">×</span>
+                    </button>
+
+                    <div class="panel-head">
+                        <span class="thumb large" aria-hidden="true">
+                            @if (hasIcon(cell.itemId)) {
+                            <img
+                                class="art"
+                                [src]="iconUrl(cell.itemId)"
+                                alt=""
+                                (error)="iconFailed(cell.itemId)" />
+                            } @else { ? }
                         </span>
+                        <div class="panel-lines">
+                            <h3 class="panel-title">{{ cell.name }}</h3>
+                            <p class="panel-sub">{{ cellDetail(cell) }}</p>
+                        </div>
+                    </div>
+                    <p class="panel-desc">{{ describe(cell.itemId) }}</p>
+                    <div class="panel-actions">
+                        @for (move of actionsFor(cell); track move.qty) {
                         <button
                             type="button"
                             class="pmd-button action"
-                            [attr.aria-label]="withdrawLabel(row)"
-                            [attr.aria-current]="slot.active ? 'true' : null"
-                            [attr.tabindex]="slot.active ? 0 : -1"
-                            (pointerenter)="hoverRow($event, vaultList, slot.index, row.itemId)"
-                            (focus)="vaultList.pointTo(slot.index); hovered.set(row.itemId)"
-                            (click)="takeBack(row)">
-                            Withdraw
+                            [disabled]="move.blocked"
+                            [attr.aria-label]="move.aria"
+                            (click)="act(cell, move.qty)">
+                            {{ move.label }}
                         </button>
-                    </li>
-                    } @empty {
-                    <li class="row empty">{{ t('story.storage.vaultEmpty') }}</li>
-                    }
-                </ul>
-                <app-pmd-cursor-rail [list]="vaultList" />
+                        }
+                    </div>
+                </div>
                 }
                 </ng-template>
             </div>
             }
 
-            @if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
-            }
-
-            <div class="info" role="note" pmdDialogFooter>{{ infoText() }}</div>
-            <button type="button" class="pmd-button close" pmdDialogFooter (click)="dialogRef.close()">
-                Close
-            </button>
+            <div class="footer" pmdDialogFooter>
+                <!-- One ROW, not two stacked blocks. Every authored pixel of
+                     chrome is a pixel of grid, and at the desktop pane zoom
+                     of 3 the dialog only has ~331 of them to spend. -->
+                <div class="foot-row">
+                    <div class="info" role="note">{{ infoText() }}</div>
+                    <button type="button" class="pmd-button close" (click)="dialogRef.close()">
+                        Close
+                    </button>
+                </div>
+                @if (notice()) {
+                <p class="notice" role="status">{{ notice() }}</p>
+                }
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            /* A DEFINITE height, not a max-height, and it is load-bearing:
-               pageSize="auto" measures the box each list is handed, so that
-               box has to come from the PANEL and not from the rows in it. A
-               content-sized panel is circular (the rows say how tall the body
-               is, the body says how many rows there are) and settles on
-               whatever the first paint measured — in practice one row. Same
-               call dungeon-select and the register had to make. */
+            /* One cell size for the dialog, so the arithmetic here and the
+               directive's measurement cannot drift apart. */
             app-pmd-dialog-frame {
-                width: 440px;
-                height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                --pmd-icon-cell: calc(44px * var(--ui-font-scale, 1));
+                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
             }
 
+            /* size="full", unconditionally: a grid of icons is a WORKSPACE
+               in pmd-dialog-frame's sense — its content has a shape of its
+               own and wants every pixel the viewport can spare — and that is
+               not a nicety here, it is the difference between a grid and a
+               strip. Measured at 1920x1080, where the pane zoom is 3 and a
+               dialog therefore has only ~306 authored px of height to spend:
+               a 440px frame left the body 127 of them, EIGHT icons in one
+               row. Full gives it 96dvw x 92dvh and trims the frame padding,
+               and the same body holds three rows of twelve.
+
+               Unconditional, and NOT bound per state the way table-dialog
+               binds it, because the action menu is a card over the grid
+               rather than a second state of the dialog (see .panel below).
+               Nothing here sizes the frame itself, so there is no
+               :not(.size-full) rule to keep in step with the modifier. */
             .title {
                 margin: 0 0 8px;
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
-            .rows {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                /* No scroller and no flex of its own: PmdCursorListDirective
-                   host-binds overflow: hidden plus flex: 1 1 0, and renders
-                   exactly the rows that fit. */
+            .head-row {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-bottom: 6px;
             }
 
             .tabs {
                 display: flex;
+                flex: 1 1 auto;
+                min-width: 0;
                 gap: 6px;
-                margin-bottom: 6px;
             }
 
             .tab {
@@ -234,15 +377,167 @@ interface CursorPointer {
                 flex-direction: column;
                 flex: 1;
                 min-height: 0;
+                /* The positioning context for the action menu below, so
+                   opening it does not take height from the grid. */
+                position: relative;
+            }
+
+            .filter {
+                display: flex;
+                align-items: center;
+                flex: 0 1 auto;
+                min-width: 0;
+                gap: 6px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .filter-input {
+                flex: 0 1 auto;
+                min-width: 0;
+                background: rgba(255, 255, 255, 0.07);
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 4px;
+                color: inherit;
+                font: inherit;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1;
             }
 
             .pane[inert] {
                 display: none;
             }
 
-            .empty {
+            /* No flex or overflow here: PmdIconGridDirective host-binds
+               flex: 1 1 0, min-height: 0 and overflow: hidden, so the
+               measured box is what the pane had left rather than what the
+               cells add up to. */
+            .grid {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                row-gap: var(--pmd-icon-gap);
+            }
+
+            /* Never wraps: a wrapped row is a row of a different height, and
+               one of those desynchronises the measured window from what it
+               measured (doc 29 §6.1). */
+            .grid-row {
+                display: flex;
+                flex-wrap: nowrap;
+                column-gap: var(--pmd-icon-gap);
+                flex: 0 0 auto;
+            }
+
+            /* A FIXED box — floor(box / stride) is only honest while the
+               cell's width does not depend on how many cells are in the row. */
+            .cell {
                 display: block;
+                flex: 0 0 auto;
+                box-sizing: border-box;
+                width: var(--pmd-icon-cell);
+                height: var(--pmd-icon-cell);
+                /* Stated, and it has to be: a gridcell carries tabindex="-1",
+                   which styles.scss's zero-specificity ring-clearance floor
+                   matches — 6px of padding inside a fixed 44px box, twice
+                   over (cell and button), would leave 14px of art. The cell
+                   never takes the ring itself while it holds a widget (it
+                   delegates its tab stop), so the clearance belongs to the
+                   button inside it, which takes the floor untouched. */
+                padding: 0;
+            }
+
+            /* …except the EMPTY cell, which holds no widget and therefore IS
+               the focus target. It keeps the floor. */
+            .cell.empty {
+                width: auto;
+                height: auto;
+                flex: 1 1 auto;
+                padding: var(--pmd-ring-clearance);
+                color: rgba(255, 255, 255, 0.75);
+                font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
+            }
+
+            /* 40 authored px against WCAG 2.2 AA's 24 CSS-px minimum (2.5.8);
+               a CDK pane's zoom only enlarges it from there. */
+            .icon {
+                position: relative;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                width: 100%;
+                height: 100%;
+                /* No padding of its own: styles.scss's --pmd-ring-clearance
+                   floor is the one that applies, so the inset focus ring has
+                   the band it needs and the audit has nothing to argue with. */
+                background: rgba(255, 255, 255, 0.07);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 4px;
+                color: inherit;
+                font: inherit;
+                cursor: pointer;
+                image-rendering: pixelated;
+            }
+
+            .icon:hover {
+                background: rgba(255, 255, 255, 0.18);
+            }
+
+            .icon.lockedcell {
+                border-color: rgba(255, 215, 0, 0.45);
+                background: rgba(255, 215, 0, 0.08);
+            }
+
+            /* The cursor cell, so the window's position is visible at a
+               glance — alongside the focus ring, never instead of it. */
+            .icon.pmd-cursor-active {
+                background: rgba(128, 216, 255, 0.22);
+                border-color: rgba(128, 216, 255, 0.65);
+            }
+
+            .art {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+
+            .art.placeholder {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                opacity: 0.45;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            /* The count rides the icon rather than taking a line: it is the
+               one number a player reads off a bag at a glance, and the name,
+               the slot cost and the description are one focus away. */
+            .qty {
+                position: absolute;
+                right: 1px;
+                bottom: 0;
+                padding: 0 1px;
+                background: rgba(0, 0, 0, 0.65);
+                border-radius: 2px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+                color: #ffe082;
+            }
+
+            /* line-height 1 against its own size, not UI_FONT_LINE_HEIGHT:
+               🔒 is a glyph Pokemon-MD does not have and the game font's
+               0.625 box would collapse the fallback face that renders it. */
+            .mark {
+                position: absolute;
+                left: 0;
+                top: 0;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1;
             }
 
             .usage {
@@ -262,6 +557,91 @@ interface CursorPointer {
                 opacity: 0.8;
             }
 
+            /* A card over the grid's lower edge, not a page that replaces
+               it. Absolute, because a flow sibling would shrink the box the
+               window was measured against and re-page the grid underneath
+               every time the menu opened. */
+            .panel {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 2;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                box-sizing: border-box;
+                padding: 8px 10px;
+                background: rgba(12, 18, 38, 0.98);
+                border: 1px solid var(--pmd-gold, #d4af37);
+                border-radius: 6px;
+            }
+
+            /* Top-right, out of the content's way, and a real named button:
+               the glyph is aria-hidden and the name is the i18n one. */
+            .panel-close {
+                position: absolute;
+                top: 4px;
+                right: 4px;
+                min-width: calc(24px * var(--ui-font-scale, 1));
+                min-height: calc(24px * var(--ui-font-scale, 1));
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .panel-head {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .thumb.large {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                flex: 0 0 auto;
+                width: calc(56px * var(--ui-font-scale, 1));
+                height: calc(56px * var(--ui-font-scale, 1));
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 4px;
+                background: rgba(0, 0, 0, 0.25);
+                image-rendering: pixelated;
+            }
+
+            .panel-lines {
+                min-width: 0;
+            }
+
+            .panel-title {
+                margin: 0;
+                font-size: calc(15px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+            }
+
+            .panel-sub {
+                margin: 2px 0 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+                opacity: 0.85;
+            }
+
+            .panel-desc {
+                margin: 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                opacity: 0.85;
+            }
+
+            .panel-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+
             .notice {
                 margin: 8px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
@@ -270,132 +650,46 @@ interface CursorPointer {
             }
 
             .action {
-                grid-area: slot;
-                align-self: center;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 /* Stated, because this is screen space: 'normal' is
                    re-resolved AND re-rounded to whole device pixels at every
-                   used font size (ui-scale.config.ts), and a button whose box
-                   varies with the pane zoom desynchronises the measured window
-                   from the rows it measured. */
+                   used font size (ui-scale.config.ts). */
                 line-height: 1;
                 padding: 6px 10px;
             }
 
-            /* Uniform by arithmetic, never by a clip (doc 29 §6.1):
+            .footer {
+                display: flex;
+                flex-direction: column;
+            }
 
-                 button  11 x 1 + 12 padding + 2 border = 25
-                 row     25 + 8 padding + 2 border      = 35
-                 stride  35 + 4 margin                  = 39
-
-               min-height rather than height, and nothing sets overflow:
-               hidden — if a future line breaks that arithmetic the rows grow,
-               they do not silently lose content. Every line inside states its
-               own box and ellipses rather than wrapping, because one taller
-               row is a window that no longer matches what it measured. */
-            .row {
-                display: grid;
-                grid-template-columns: 1fr auto;
-                grid-template-areas: 'name slot';
-                gap: 0 8px;
-                box-sizing: border-box;
-                min-height: calc(35px * var(--ui-font-scale, 1));
+            .foot-row {
+                display: flex;
                 align-items: center;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: 4px;
-                padding: 4px 8px;
-                margin-bottom: 4px;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-            }
-
-            /* Item rows fit on one line: name · ×qty · action button. */
-            .row.inline {
-                grid-template-columns: 1fr auto auto;
-                grid-template-areas: 'name detail slot';
-            }
-
-            .row.lockedrow {
-                border-color: rgba(255, 215, 0, 0.35);
-                background: rgba(255, 215, 0, 0.06);
-            }
-
-            /* The cursor's row, so the window's position is visible without
-               waiting for the focus ring (which is on the button inside). */
-            .row.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.18);
-                border-color: rgba(128, 216, 255, 0.5);
-            }
-
-            .name {
-                grid-area: name;
-                /* A grid item's automatic minimum is min-content — wide
-                   enough to hold the whole unbroken name — so the ellipsis
-                   below never engages without this. */
-                min-width: 0;
-                line-height: 1;
-            }
-
-            .detail {
-                grid-area: detail;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1;
-                opacity: 0.6;
-            }
-
-            /* One line each, ellipsed: a wrapped line is a taller row, and one
-               taller row desynchronises the measured window. */
-            .name,
-            .detail {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-
-            /* Sticky pile (doc 30 §1.4) and the locked bin: the 🔒 and the
-               word carry it — the colour is the third signal, not the only
-               one. line-height 1 against its own size, not
-               UI_FONT_LINE_HEIGHT: 🔒 is a glyph Pokemon-MD does not have and
-               the game font's 0.625 box would collapse the fallback face that
-               renders it. */
-            .sticky-mark {
-                margin-left: 6px;
-                color: #ffcc80;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1;
-                white-space: nowrap;
-            }
-
-            /* Two lines reserved, not three, and the reservation YIELDS.
-               This pane is what the ticket calls out: it held a hard
-               three-line block from the moment the dialog opened, whether
-               or not anything was hovered, and on a landscape phone that
-               block plus the Leave button was a 91px footer over a 122px
-               body with a vault showing zero rows.
-
-               Why a reservation at all: the text swaps as the cursor moves,
-               and a pane that sized to each description would resize the
-               lists above it on every arrow press. Two lines covers the item
-               descriptions measured at this width; a longer one clips as
-               the third line always did. flex: 0 1 auto is the yield —
-               when the frame is short the pane shrinks to one line rather
-               than taking it out of the vault. */
-            .info {
-                flex: 0 1 auto;
-                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1) + 6px);
-                min-height: calc(1.35 * 11px * var(--ui-font-scale, 1));
-                overflow: hidden;
-                margin-top: 6px;
+                gap: 8px;
+                margin-top: 4px;
                 padding-top: 4px;
                 border-top: 1px solid rgba(255, 255, 255, 0.25);
+            }
+
+            /* Two lines reserved, because an item's preview is its whole
+               description — and reserved rather than content-sized, since the
+               text swaps as the cursor moves and a pane that sized to each
+               description would resize the grid above it on every arrow
+               press. A longer description clips; the same words are on the
+               focused cell's own label and in the action panel. */
+            .info {
+                flex: 1 1 auto;
+                min-width: 0;
+                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
+                overflow: hidden;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
                 opacity: 0.85;
             }
 
             .close {
-                margin-top: 4px;
-                align-self: flex-end;
+                flex: 0 0 auto;
                 padding: 6px 14px;
             }
         `,
@@ -408,17 +702,90 @@ export class StorageDialogComponent {
     private readonly grants = inject(ItemGrantService);
     private readonly trans = inject(TranslateService);
     private readonly dialog = inject(DialogService);
+    private readonly assets = inject(AssetService);
+    private readonly injector = inject(Injector);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
     protected readonly sides = ['bag', 'vault'] as const;
     protected readonly side = signal<'bag' | 'vault'>('bag');
 
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
+    /**
+     * What a stored thing IS, which is not the same question as what
+     * category it is in. Base furniture and garden stock follow different
+     * rules from dungeon consumables (doc 22 §5.1) and there are enough of
+     * them, wearing enough of the same placeholder art, to bury a bag — so
+     * the filter splits by KIND and not by the ten registry categories.
+     */
+    protected readonly kinds = ['all', 'dungeon', 'held', 'base'] as const;
+    protected readonly kind = signal<StorageKind>('all');
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return this.trans.instant(key, params) as string;
+    }
+
+    /**
+     * Written out rather than built from the value. `validate:story-keys`
+     * reads the SOURCE for the keys a component uses, and a key assembled by
+     * concatenation is one it cannot check — which is the whole point of the
+     * validator: a missing key renders as the key (doc 14 §3), so nothing
+     * fails at runtime and the UI quietly says "story.storage.filter.base".
+     */
+    protected kindLabel(kind: StorageKind): string {
+        switch (kind) {
+            case 'dungeon':
+                return this.t('story.storage.filter.dungeon');
+            case 'held':
+                return this.t('story.storage.filter.held');
+            case 'base':
+                return this.t('story.storage.filter.base');
+            default:
+                return this.t('story.storage.filter.all');
+        }
+    }
+
+    protected selectKind(event: Event): void {
+        const value = (event.target as HTMLSelectElement).value as StorageKind;
+        if (!this.kinds.includes(value)) return;
+        this.kind.set(value);
+        // The cursor indexes the FILTERED list, so a narrower list must not
+        // leave it pointing at something that is no longer there.
+        this.cursor.set(0);
+        this.panelCell.set(null);
     }
 
     protected selectSide(value: unknown): void {
         if (value !== 'bag' && value !== 'vault') return;
         this.side.set(value);
-        this.hovered.set(null);
+        this.panelCell.set(null);
+        this.cursor.set(0);
+    }
+
+    /**
+     * The tabpanel hands focus straight on. `@angular/aria` gives a visible
+     * panel `tabindex="0"`, and the app's single focus ring is INSET on
+     * `:focus`, so a panel that keeps focus paints a gold border around the
+     * whole grid — which reads as "the grid is selected" rather than "the
+     * cursor is here" (owner, 2026-09-20: "I see a yellow border highlight
+     * around the whole grid instead of it selecting the roving index").
+     * Only when the panel itself is the target: a focus event bubbling up
+     * from a cell must be left alone.
+     */
+    protected onPaneFocus(event: FocusEvent): void {
+        if (event.target !== event.currentTarget) return;
+        if (this.panelCell()) this.focusPanel();
+        else this.grid()?.focusCursor();
+    }
+
+    /**
+     * Escape closes the MENU, not the dialog. Stopped rather than only
+     * prevented: the CDK overlay listens for Escape on the document, and a
+     * player closing a menu does not expect the counter to close too.
+     */
+    protected onPanelKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.closePanel();
     }
 
     /** Aria owns Left/Right; Up/Down lets a controller leave the tab strip. */
@@ -430,10 +797,11 @@ export class StorageDialogComponent {
     }
 
     /**
-     * A row is an item id; `stacks` is how many BAG SLOTS it costs under the
-     * stacking rules (doc 30 §1.4) — 120 Oran Berries are two, three Power
-     * Bands are three. Shown because the bag's cap is counted in slots, so a
-     * row's "×120" alone no longer tells a player what it is costing them.
+     * A cell is an item id; `stacks` is how many BAG SLOTS it costs under
+     * the stacking rules (doc 30 §1.4) — 120 Oran Berries are two, three
+     * Power Bands are three. Kept because the bag's cap is counted in slots,
+     * so a "×120" alone no longer says what it is costing; it lives in the
+     * cell's label and in the action panel rather than on the icon.
      */
     protected readonly bag = signal<
         { itemId: string; name: string; qty: number; stacks: number; stickyQty: number }[]
@@ -445,103 +813,271 @@ export class StorageDialogComponent {
     protected readonly used = signal(0);
     protected readonly cap = signal(0);
     protected readonly notice = signal('');
-    protected readonly hovered = signal<string | null>(null);
+
+    /** The cell whose actions are open; null while the grid is showing. */
+    protected readonly panelCell = signal<StorageCell | null>(null);
+    /** Where the cursor was when the panel opened, so closing returns to it. */
+    private panelIndex = 0;
+    /** The cursor, mirrored out of the grid so it survives the sub-panel. */
+    private readonly cursor = signal(0);
+
+    private readonly grid = viewChild<PmdIconGridDirective<StorageCell>>('grid');
 
     /**
      * One list, stored items then the locked bin. The bin used to be its own
      * `<ul>` under its own heading; windowed, that would have cost a third
      * 44px rail for a list that is empty on most saves. It is a flag on the
-     * row instead, and the row says "🔒 Locked" in words.
+     * cell instead, and the cell says "Locked" in its label.
      */
-    protected readonly vaultRows = computed<VaultRow[]>(() => [
-        ...this.storage().map(row => ({ ...row, locked: false })),
+    protected readonly vaultCells = computed<StorageCell[]>(() => [
+        ...this.storage().map(row => ({ ...row, stickyQty: 0, locked: false })),
         ...this.locked().map(row => ({
             itemId: row.itemId,
             name: row.name,
             qty: row.lockedQty,
             stacks: 1,
+            stickyQty: 0,
             locked: true,
         })),
     ]);
+
+    /** What the active tab's grid renders, after the kind filter. */
+    protected readonly cells = computed<StorageCell[]>(() => {
+        const all =
+            this.side() === 'bag'
+                ? this.bag().map(row => ({ ...row, locked: false }))
+                : this.vaultCells();
+        const kind = this.kind();
+        return kind === 'all' ? all : all.filter(cell => kindOf(cell.itemId) === kind);
+    });
 
     protected readonly lockedCount = computed(() =>
         this.locked().reduce((sum, row) => sum + row.lockedQty, 0),
     );
 
+    /**
+     * The cursor's name and description. Written by `(focus)` as well as by
+     * a mouse hover, so a keyboard and a controller see what a pointer sees.
+     */
     protected readonly infoText = computed(() => {
-        const key = this.hovered();
-        if (!key) return 'Move the cursor over an item for details.';
-        return describeItem(key);
+        const cell = this.cells()[this.cursor()];
+        if (!cell) return 'Move the cursor over an item for details.';
+        return `${cell.name} — ${describeItem(cell.itemId)}`;
     });
 
     constructor() {
         void this.refresh();
     }
 
-    /**
-     * Mouse hover moves the cursor and previews the item; a TAP does neither
-     * (doc 29 §3.4). `pointerenter` fires for touch too, and a phantom
-     * hover-preview before the tap's own activation is exactly the
-     * double-fire that gate exists to stop.
-     */
-    protected hoverRow(
-        event: PointerEvent,
-        list: CursorPointer,
-        index: number,
-        itemId: string,
-    ): void {
-        if (event.pointerType !== 'mouse') return;
-        this.hovered.set(itemId);
-        list.pointTo(index);
+    protected emptyMessage(): string {
+        return this.t(
+            this.side() === 'bag' ? 'story.storage.bagEmpty' : 'story.storage.vaultEmpty',
+        );
     }
 
-    protected async deposit(itemId: string): Promise<void> {
-        const row = this.bag().find(r => r.itemId === itemId);
-        // Stuck copies can't be handed over (doc 30 §1.4). Said in Kangaskhan's
-        // own voice rather than with the vault-full line, which would be a lie.
-        if (row && row.qty - row.stickyQty <= 0) {
-            this.notice.set(this.trans.instant('story.bag.sticky.cantDeposit'));
+    /** `item/<texture>.png` on the CDN — the path the board and floor use. */
+    protected iconUrl(itemId: string): string {
+        const texture = ITEM_CONFIGS[itemId]?.texture ?? '';
+        return this.assets.getAssetUrl(`item/${texture}.png`);
+    }
+
+    /**
+     * Item ids that have no art, so the cell draws a "?" instead of the
+     * browser's broken-image glyph. Two ways in, because there are two ways
+     * to have no art: an id the registry does not know (a save from a build
+     * that had it, a debug grant) has no texture to ask for at all, and a
+     * texture the CDN 404s fails later, in the `<img>`. A grid is where this
+     * shows: a row said the NAME and an icon says nothing.
+     */
+    private readonly brokenIcons = signal(new Set<string>());
+
+    protected hasIcon(itemId: string): boolean {
+        return !!ITEM_CONFIGS[itemId]?.texture && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(ids => new Set(ids).add(itemId));
+    }
+
+    protected describe(itemId: string): string {
+        return describeItem(itemId);
+    }
+
+    /** Everything the icon cannot show, for the label and the panel. */
+    protected cellDetail(cell: StorageCell): string {
+        const parts = [`×${cell.qty}`];
+        if (cell.stacks > 1) parts.push(this.t('story.storage.slots', { count: cell.stacks }));
+        if (cell.locked) parts.push(this.t('story.storage.locked'));
+        if (cell.stickyQty > 0) {
+            parts.push(
+                `${this.t('story.bag.sticky.marker')} ×${cell.stickyQty}`,
+            );
+        }
+        return parts.join(' · ');
+    }
+
+    /** The whole cell in words — what a screen reader hears on focus. */
+    protected cellLabel(cell: StorageCell): string {
+        return `${cell.name}, ${this.cellDetail(cell)}`;
+    }
+
+    protected panelLabel(cell: StorageCell): string {
+        return this.t('story.storage.actions-label', { item: cell.name });
+    }
+
+    /** Every way of reaching a cell ends here, so one cursor serves all three. */
+    protected point(index: number): void {
+        this.cursor.set(index);
+        this.grid()?.pointTo(index);
+    }
+
+    /**
+     * Mouse hover points the cursor; a TAP does not (doc 29 §3.4).
+     * `pointerenter` fires for touch too, and a phantom preview before the
+     * tap's own activation is the double-fire that gate exists to stop.
+     */
+    protected hoverCell(
+        event: PointerEvent,
+        grid: { hover(event: PointerEvent, index: number): void },
+        index: number,
+    ): void {
+        if (event.pointerType !== 'mouse') return;
+        grid.hover(event, index);
+        this.cursor.set(index);
+    }
+
+    protected openPanel(cell: StorageCell, index: number): void {
+        this.panelIndex = index;
+        this.cursor.set(index);
+        this.panelCell.set(cell);
+        this.focusPanel();
+    }
+
+    /**
+     * The menu takes focus when it opens, on its first ENABLED action —
+     * because a control that is not there cannot hold it. Before this,
+     * pressing a cell with the keyboard left focus nowhere and the next Tab
+     * restarted at the top of the dialog.
+     *
+     * The `.panel-close` fallback is not belt-and-braces, it is the case the
+     * first selector misses: a menu whose only action is refused (a pile that
+     * is entirely sticky, and in the shop a sold-out or fully-stuck row) has
+     * NO enabled action, so `:not([disabled])` matches nothing and focus
+     * falls to `<body>` — the exact defect this method exists to prevent,
+     * surviving in the one state where the player most needs a way out.
+     * Caught by the shop's adopter, 2026-09-20, and ported back here.
+     */
+    private focusPanel(): void {
+        afterNextRender(
+            () => {
+                const panel = this.host.nativeElement;
+                const target =
+                    panel.querySelector<HTMLElement>('.panel-actions button:not([disabled])') ??
+                    panel.querySelector<HTMLElement>('.panel-close');
+                target?.focus();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /**
+     * Back to the grid, with focus on the cell the panel was opened from —
+     * not the first cell of the page (doc 29 §6b).
+     */
+    protected closePanel(): void {
+        const index = this.panelIndex;
+        this.panelCell.set(null);
+        afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
+    }
+
+    /**
+     * The menu a cell opens: one and all-of-it, which is the whole of what
+     * this counter can do to an item. "All" is not a new power — it is the
+     * one button that was missing while a row could only ever move a single
+     * copy, and `depositToStorage`/`withdrawFromStorage` are already
+     * all-or-nothing on a quantity, so a refusal refuses the whole move and
+     * says why rather than half-succeeding.
+     */
+    protected actionsFor(
+        cell: StorageCell,
+    ): readonly { qty: number; label: string; aria: string; blocked: boolean }[] {
+        const movable = this.side() === 'bag' ? cell.qty - cell.stickyQty : cell.qty;
+        // Literal keys, not `story.storage.${verb}`: see `kindLabel`.
+        const keys =
+            this.side() === 'bag'
+                ? {
+                      one: 'story.storage.deposit',
+                      oneAria: 'story.storage.deposit-one',
+                      all: 'story.storage.deposit-all',
+                      allAria: 'story.storage.deposit-all-aria',
+                  }
+                : {
+                      one: 'story.storage.withdraw',
+                      oneAria: 'story.storage.withdraw-one',
+                      all: 'story.storage.withdraw-all',
+                      allAria: 'story.storage.withdraw-all-aria',
+                  };
+        const one = {
+            qty: 1,
+            label: this.t(keys.one),
+            aria: this.t(keys.oneAria, { item: cell.name }),
+            // Stuck copies can't be handed over (doc 30 §1.4). Disabled here
+            // rather than aria-disabled: the panel states the reason on the
+            // line above, so the control is not the only place to learn it.
+            blocked: movable <= 0,
+        };
+        if (movable <= 1) return [one];
+        return [
+            one,
+            {
+                qty: movable,
+                label: this.t(keys.all, { count: movable }),
+                aria: this.t(keys.allAria, { count: movable, item: cell.name }),
+                blocked: false,
+            },
+        ];
+    }
+
+    protected async act(cell: StorageCell, qty: number): Promise<void> {
+        if (this.side() === 'bag') await this.deposit(cell, qty);
+        else if (cell.locked) await this.withdrawLocked(cell.itemId, qty);
+        else await this.withdraw(cell.itemId, qty);
+    }
+
+    protected async deposit(cell: StorageCell, qty = 1): Promise<void> {
+        // Stuck copies can't be handed over (doc 30 §1.4). Said in
+        // Kangaskhan's own voice rather than with the vault-full line, which
+        // would be a lie.
+        if (cell.qty - cell.stickyQty <= 0) {
+            this.notice.set(this.trans.instant('story.bag.sticky.cantDeposit') as string);
             return;
         }
-        const moved = await this.save.depositToStorage(itemId, 1);
+        const moved = await this.save.depositToStorage(cell.itemId, qty);
         this.notice.set(
             moved
-                ? `Stored 1 ${this.itemName(itemId)}.`
+                ? `Stored ${qty} ${this.itemName(cell.itemId)}.`
                 : 'Kangaskhan: “The vault is full, dear! Rank up for more room.”',
         );
         if (moved) this.sync.markDirty();
+        this.closePanel();
         await this.refresh();
     }
 
-    /** One word for the sticky state, beside the 🔒 marker. */
-    protected stickyMark(): string {
-        return this.trans.instant('story.bag.sticky.marker');
-    }
-
-    protected depositLabel(row: { name: string; qty: number; stickyQty: number }): string {
-        return row.qty - row.stickyQty <= 0
-            ? `${row.name} — ${this.stickyMark()}, cannot be deposited`
-            : `Deposit one ${row.name}`;
-    }
-
-    protected withdrawLabel(row: VaultRow): string {
-        return row.locked ? `Withdraw one locked ${row.name}` : `Withdraw one ${row.name}`;
-    }
-
-    /** One vault row's Withdraw — the locked bin takes the other route. */
-    protected async takeBack(row: VaultRow): Promise<void> {
-        await (row.locked ? this.withdrawLocked(row.itemId) : this.withdraw(row.itemId));
-    }
-
-    protected async withdraw(itemId: string): Promise<void> {
-        await this.withdrawing(itemId, () => this.save.withdrawFromStorage(itemId, 1), `Took back 1 ${this.itemName(itemId)}.`);
-    }
-
-    protected async withdrawLocked(itemId: string): Promise<void> {
+    protected async withdraw(itemId: string, qty = 1): Promise<void> {
         await this.withdrawing(
             itemId,
-            () => this.save.withdrawLockedFromStorage(itemId, 1),
-            `Claimed 1 ${this.itemName(itemId)} from the locked deliveries.`,
+            qty,
+            () => this.save.withdrawFromStorage(itemId, qty),
+            `Took back ${qty} ${this.itemName(itemId)}.`,
+        );
+    }
+
+    protected async withdrawLocked(itemId: string, qty = 1): Promise<void> {
+        await this.withdrawing(
+            itemId,
+            qty,
+            () => this.save.withdrawLockedFromStorage(itemId, qty),
+            `Claimed ${qty} ${this.itemName(itemId)} from the locked deliveries.`,
         );
     }
 
@@ -555,15 +1091,17 @@ export class StorageDialogComponent {
      */
     private async withdrawing(
         itemId: string,
+        qty: number,
         take: () => Promise<boolean>,
         success: string,
     ): Promise<void> {
         let moved = await take();
-        if (!moved && (await this.grants.offerRoomFor(itemId, 1, 'storage'))) {
+        if (!moved && (await this.grants.offerRoomFor(itemId, qty, 'storage'))) {
             moved = await take();
         }
         this.notice.set(moved ? success : 'Kangaskhan: “Your bag has no free slot for that, dear!”');
         if (moved) this.sync.markDirty();
+        this.closePanel();
         await this.refresh();
     }
 

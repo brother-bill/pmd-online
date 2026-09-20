@@ -40,6 +40,7 @@ import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dial
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
+import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeService } from '../home/home.service';
 import { HomeVisitStore } from '../home/home-visit.store';
 import { GardenService } from '../home/garden.service';
@@ -53,13 +54,13 @@ import type { InputAction } from '../../../shared/config/input-bindings.config';
 import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
 import { FishingService } from '../fishing/fishing.service';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { CasinoDialogComponent } from '../../../shared/components/dialog/casino-dialog/casino-dialog.component';
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
 import { EmoteService } from '../emote/emote.service';
 import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
-import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { AssetGalleryService } from '../gallery/asset-gallery.service';
@@ -103,7 +104,7 @@ function sceneObjectKeys(object: unknown): string[] {
  * the station is walkable, which is what the per-map reach specs are for.
  */
 const HUB_STATION_DIALOGS: Record<
-    | 'bank' | 'board' | 'coin' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
+    | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
     | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'wareshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
@@ -129,8 +130,12 @@ const HUB_STATION_DIALOGS: Record<
     pond: { component: PondDialogComponent },
     /** The Team Log (doc 19): Charter page e2e opens it DOM-only. */
     log: { component: TeamLogDialogComponent },
-    /** Meowth's once-a-day coin toss (doc 21 §4). */
-    coin: { component: CoinFlipDialogComponent },
+    /**
+     * Meowth's casino (doc 34): blackjack, the paid coin toss and the free
+     * Daily Dig, one tab each. Opened on the blackjack tab — a probe
+     * switches tabs by clicking the strip, the way a player does.
+     */
+    casino: { component: CasinoDialogComponent },
 };
 
 /**
@@ -764,6 +769,25 @@ export class TestApiService {
                 return true;
             },
             /**
+             * Chansey's Form 9-C, without the plot (doc 22 §7). Its sibling
+             * above exists for the same reason: the residents dialog is
+             * opened by walking into a house, and its own content — two
+             * measured icon grids (doc 29 §6c) — is the half a probe needs
+             * to look at, not the walk that reaches it.
+             */
+            openResidentsDialog: () => {
+                this.dialogs.open(HomeResidentsDialogComponent);
+                return true;
+            },
+            /**
+             * Put Pokémon in the roster's storage slots without playing for
+             * them, so a layout probe can see a list long enough to page.
+             * `toStorage` by default: the party is three seats and what these
+             * lists actually window is everybody else.
+             */
+            addToRoster: (species: string, level = 10, toStorage = true) =>
+                this.save.addToRoster(species, level, { toStorage }),
+            /**
              * The directory as the dialog sees it — `source` included, so a
              * Playwright probe can assert the offline face (model homes +
              * `source: 'local'`) without guessing from pixels.
@@ -790,24 +814,25 @@ export class TestApiService {
                 return true;
             },
             /**
-             * The day as the hub sees it (doc 21 §4): day key, visitor, coin
-             * prize and `source`. A probe asserts the offline face — that
+             * The day as the hub sees it (doc 21 §4): day key, visitor, the
+             * day's prize pot and `source`. A probe asserts the offline face — that
              * with the API unreachable the SAME visitor still appears, from
              * the local computation — instead of guessing from the sprite.
              */
             dailyCycle: async () => this.dailyCycle.resolve(),
             /**
-             * Whether today's coin flip is already spent, per the record that
-             * survives a reload. Paired with `dailyCycle()` this is the whole
-             * observable state of the one-shot.
+             * Whether today's Daily Dig has already been played, per the
+             * record that survives a reload, plus what it scored and paid.
+             * Paired with `dailyCycle()` this is the whole observable state
+             * of the one-shot.
              */
-            coinFlipState: async () => {
+            dailyDigState: async () => {
                 const day = await this.dailyCycle.resolve();
                 return {
                     dayKey: day.dayKey,
                     source: day.source,
-                    spent: await this.townRecords.coinFlipSpentToday(day.dayKey),
-                    outcome: await this.townRecords.coinFlipOutcome(day.dayKey),
+                    played: await this.townRecords.dailyDigPlayed(day.dayKey),
+                    result: await this.townRecords.dailyDigResult(day.dayKey),
                 };
             },
             /**
@@ -1082,6 +1107,22 @@ export class TestApiService {
                 return (await scene?.debugAdvanceGardenDay?.()) ?? null;
             },
 
+            /**
+             * Plant the debug starter garden in the yard, with no shop, no
+             * editor and no deed ladder (owner request 2026-09-20).
+             *
+             * The same call the F3 menu's "Plant a starter garden" makes.
+             * Resolves `{ planted, reason? }`; `reason` names the refusal
+             * ('no-yard' before the deeds, 'visiting', 'no-room') rather
+             * than reporting a silent zero.
+             */
+            plantStarterGarden: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugPlantGarden?: () => Promise<unknown>;
+                };
+                return (await scene?.debugPlantGarden?.()) ?? null;
+            },
+
             /** The Garden Ledger as stored (first blooms, unlocked Wilds). */
             gardenLedger: () => this.garden.record(),
             /**
@@ -1139,6 +1180,24 @@ export class TestApiService {
                     } | null>;
                 };
                 return (await scene?.forceKecleonShop?.(radius)) ?? null;
+            },
+
+            /**
+             * Spring a Monster House around the leader (doc 30 §1.7), the
+             * counterpart of `forceKecleonShop`. The generator rolls one on
+             * ~20% of floors and never on a floor with a shop, so the ambush
+             * was unreachable from a probe — 35 floors were walked with a
+             * Trigger trap underfoot without meeting one. Marks the room and
+             * raises the REAL trigger event, so what follows is the shipped
+             * handler: flash, ambush BGM, HUD banner, wave, drop-in.
+             */
+            forceMonsterHouse: (radius = 2) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    forceMonsterHouse?: (
+                        radius: number,
+                    ) => { tiles: { x: number; y: number }[] } | null;
+                };
+                return scene?.forceMonsterHouse?.(radius) ?? null;
             },
 
             /** Shop ledger: what is held, what it costs, who is angry. */

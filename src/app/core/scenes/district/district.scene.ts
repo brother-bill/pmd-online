@@ -60,12 +60,18 @@ import {
 import { worldToTile } from '../../../shared/config/dungeon.config';
 import {
     DISTRICT_DEPTHS,
+    SHADOW_DEPTH_GAP,
     addWorldText,
     fadeCameraToBlack,
     followWithFixedZoom,
     keepLabelOnMap,
+    monDepth,
+    sortMonByFeet,
 } from './district-plumbing';
 import { installDistrictPhysics } from './district-physics';
+import { resolveKeeperSwap } from './keeper-swap';
+import type { KeeperSwap } from './keeper-swap';
+import { deltaToDir } from '../../../shared/lib/dungeon/grid-util';
 import type { CameraFadeEvents } from './district-plumbing';
 
 /**
@@ -87,13 +93,24 @@ export interface DistrictPromptTarget extends MapPoint {
 export interface DistrictStationNpc {
     sprite: Phaser.GameObjects.Sprite;
     shadow: Phaser.GameObjects.Sprite;
+    /**
+     * The keeper's own animation driver, for the few things that have to make
+     * them MOVE rather than stand there — today just the place-swap, which
+     * turns them to face the walker they are stepping around.
+     */
+    driver?: PMDAnimationDriver;
 }
 
 /** A peer standing on this map, drawn as a translucent ghost. */
 interface DistrictGhost {
     species: string;
     sprite: Phaser.GameObjects.Sprite;
-    shadow: Phaser.GameObjects.GameObject & { x: number; y: number };
+    shadow: Phaser.GameObjects.GameObject & {
+        x: number;
+        y: number;
+        depth: number;
+        setDepth(depth: number): unknown;
+    };
     label: Phaser.GameObjects.Text;
     driver: PMDAnimationDriver;
     direction: Direction8;
@@ -205,6 +222,14 @@ export abstract class DistrictScene extends BaseScene {
     protected readonly stationPoints = new Map<string, MapPoint>();
     /** Station keepers by key — cutscene reactions and chatter hang off these. */
     protected readonly stationNpcs = new Map<string, DistrictStationNpc>();
+    /**
+     * The keepers a walk-in trades places with (`keeper-swap.ts`) — the ones
+     * standing on ground the player walks over, which is every keeper the
+     * painting does NOT put behind a counter.
+     */
+    private readonly swappableKeepers = new Set<string>();
+    /** True for the ~180ms two bodies take to step past each other. */
+    private keeperSwapping = false;
 
     /** True while a scripted scene owns input (gates stations and exits). */
     protected cutsceneActive = false;
@@ -341,6 +366,8 @@ export abstract class DistrictScene extends BaseScene {
         this.chatterLayer = undefined;
         this.stationPoints.clear();
         this.stationNpcs.clear();
+        this.swappableKeepers.clear();
+        this.keeperSwapping = false;
         this.resetVisitState();
 
         // Hold the scene invisible until staged (the hub's anti-pop-in).
@@ -429,7 +456,23 @@ export abstract class DistrictScene extends BaseScene {
         // Presence: peers see us HERE, never as a ghost on another map.
         const syncPresence = () => this.syncPresence();
         this.events.on('update', syncPresence);
-        this.events.once('shutdown', () => this.events.off('update', syncPresence));
+        // …and the leader's own row, every frame: the one thing on the map
+        // that moves under its own power (W8). A ghost is re-sorted where it
+        // is re-positioned, and a keeper stands still except for the ~180ms
+        // of a place-swap, which re-sorts it from its own tween — so this
+        // handler is the whole of the continuously-moving half.
+        const sortWalker = () => this.updateWalkerDepth();
+        this.events.on('update', sortWalker);
+        // …and whether this frame's walk is a walk INTO somebody (owner
+        // 2026-09-20). Same cadence, same reason: it is a question about the
+        // walker, and only the walker moves under its own power.
+        const swapKeeper = () => this.updateKeeperSwap();
+        this.events.on('update', swapKeeper);
+        this.events.once('shutdown', () => {
+            this.events.off('update', syncPresence);
+            this.events.off('update', sortWalker);
+            this.events.off('update', swapKeeper);
+        });
 
         await this.onDistrictReady();
         if (!this.scene.isActive()) return;
@@ -531,6 +574,129 @@ export abstract class DistrictScene extends BaseScene {
         this.attachPlayerCollider();
         this.attachExitOverlaps();
         if (this.player?.sprite) this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+    }
+
+    /**
+     * Y-sort the leader against the map, every frame (W1 for the square's
+     * flowers, W8 for everything with feet).
+     *
+     * Unconditional, and that is the change W8 made here: the square used to
+     * hold this until its first flower bed had loaded, on the reasoning that
+     * with no scenery up there was nothing to sort against. There is now —
+     * every Pokémon on the map is in this band — so a leader left on
+     * `PMDAnimationDriver`'s own depth of 10 is behind the keeper they are
+     * standing in front of for as long as an atlas takes to arrive.
+     *
+     * The plot overrides this: its yard sorts relative to the YARD's origin,
+     * not the map's, and it has its own handler for that.
+     */
+    protected updateWalkerDepth(): void {
+        const sprite = this.player?.sprite;
+        if (!sprite) return;
+        const depth = monDepth(sprite);
+        if (sprite.depth !== depth) sprite.setDepth(depth);
+        const shadow = this.player.shadow;
+        if (shadow && shadow.depth !== depth - SHADOW_DEPTH_GAP) {
+            shadow.setDepth(depth - SHADOW_DEPTH_GAP);
+        }
+    }
+
+    // ─── trading places with a keeper (owner 2026-09-20) ───
+
+    /**
+     * Walk into a station keeper and the two step past each other.
+     *
+     * Runs on `update`, next to the walker's own y-sort, because it is the
+     * same shape of question: something about the walker, every frame, on
+     * every outdoor map. The gate is deliberately the same one the `[E]`
+     * prompt uses (`isUiCaptured`) plus the two this scene owns — a swap
+     * during a cutscene would fight the director for the walker's position,
+     * and a swap while a dialog is open would move the counter you are
+     * talking to out from under you.
+     *
+     * Works on keyboard, gamepad and touch without knowing which is which:
+     * the decision reads the walker's Arcade VELOCITY, which is where all
+     * three devices have already met (`HubWorldPlayer.update`).
+     */
+    protected updateKeeperSwap(): void {
+        if (this.keeperSwapping || this.swappableKeepers.size === 0) return;
+        if (this.dialogBusy || this.cutsceneActive || this.departing) return;
+        if (this.isUiCaptured()) return;
+        const sprite = this.player?.sprite;
+        const body = sprite?.body as Phaser.Physics.Arcade.Body | undefined;
+        if (!sprite || !body) return;
+        const candidates: { key: string; point: MapPoint }[] = [];
+        for (const key of this.swappableKeepers) {
+            const point = this.stationPoints.get(key);
+            if (point) candidates.push({ key, point });
+        }
+        const swap = resolveKeeperSwap(
+            { x: sprite.x, y: sprite.y },
+            { x: body.velocity.x, y: body.velocity.y },
+            candidates,
+            BALANCE.keeperSwapMinDot,
+        );
+        if (swap) this.runKeeperSwap(swap);
+    }
+
+    /**
+     * Carry out an exchange `resolveKeeperSwap` has already decided.
+     *
+     * The two positions are exchanged in ONE step, before either sprite
+     * moves: the walker's destination and the keeper's are both read off the
+     * decision, and `stationPoints` — which is what the walk-up prompt, the
+     * chatter layer and `__pmdTestApi.districtStations()` all treat as where
+     * this station IS — is re-anchored to the keeper's new spot immediately.
+     * There is no frame in which both occupy one point, and none in which the
+     * town disagrees with itself about where the keeper is standing.
+     *
+     * The tweens are only the art catching up with that decision.
+     */
+    private runKeeperSwap(swap: KeeperSwap): void {
+        const npc = this.stationNpcs.get(swap.key);
+        const player = this.player;
+        const sprite = player?.sprite;
+        if (!npc || !player || !sprite) return;
+
+        this.keeperSwapping = true;
+        this.stationPoints.set(swap.key, { ...swap.keeperTo });
+        // The walker is physics-driven, so its velocity has to go before the
+        // tween owns its position — otherwise Arcade keeps integrating and
+        // the two fight for the same transform.
+        (sprite.body as Phaser.Physics.Arcade.Body | undefined)?.setVelocity(0, 0);
+        player.inputLocked = true;
+
+        const stepping = deltaToDir(swap.walkerTo.x - sprite.x, swap.walkerTo.y - sprite.y);
+        player.face(stepping);
+        // The keeper steps the other way, and faces that way while doing it:
+        // two bodies going round each other, not one sliding through.
+        const aside = deltaToDir(swap.keeperTo.x - npc.sprite.x, swap.keeperTo.y - npc.sprite.y);
+        npc.driver?.setIdle(aside);
+
+        const duration = BALANCE.keeperSwapMs;
+        this.tweens.add({
+            targets: sprite,
+            x: swap.walkerTo.x,
+            y: swap.walkerTo.y,
+            duration,
+            onComplete: () => {
+                this.keeperSwapping = false;
+                // A cutscene that started mid-step owns the walker now; only
+                // the lock this swap took is the one it may give back.
+                if (!this.cutsceneActive) player.inputLocked = false;
+            },
+        });
+        this.tweens.add({
+            targets: [npc.sprite, npc.shadow],
+            x: swap.keeperTo.x,
+            y: swap.keeperTo.y,
+            duration,
+            // The keeper is the one thing on an outdoor map that normally
+            // never moves, so its row is set once at creation. While it IS
+            // moving it has to be re-sorted like anything else with feet.
+            onUpdate: () => sortMonByFeet(npc.sprite, npc.shadow),
+            onComplete: () => sortMonByFeet(npc.sprite, npc.shadow),
+        });
     }
 
     protected async waitForPlayerInitialization(): Promise<void> {
@@ -667,9 +833,16 @@ export abstract class DistrictScene extends BaseScene {
             const sprites = driver.initSprites(point.x, point.y);
             driver.ensureAnimations();
             driver.setIdle('down');
-            sprites.sprite.setDepth(DISTRICT_DEPTHS.stationNpc);
+            // A keeper stands on the map like anything else with feet (W8):
+            // south of them you are in front, north of them you are behind.
+            // Pinned flat at 40 it was "behind" from every side, including
+            // from the square of grass the walk-up prompt asks you to stand on.
+            sortMonByFeet(sprites.sprite, sprites.shadow);
             if (forgotten) sprites.sprite.setTint(FORGOTTEN_TINT).setAlpha(0.85);
-            this.stationNpcs.set(station.key, sprites);
+            this.stationNpcs.set(station.key, { ...sprites, driver });
+            // A keeper standing on ground the player walks over trades places
+            // with them rather than being walked through (`keeper-swap.ts`).
+            if (station.swappable) this.swappableKeepers.add(station.key);
             if (station.npcVariant) await manager.switchVariant('0000');
         } catch {
             /* the keeper's sprite is flavor — the station still works */
@@ -997,6 +1170,9 @@ export abstract class DistrictScene extends BaseScene {
             ghost.shadow.x = x;
             ghost.shadow.y = y;
             ghost.label.setPosition(x, y - 26);
+            // A teammate who walks past you has to pass BEHIND you and then
+            // in front, the same as you do past them (W8).
+            sortMonByFeet(ghost.sprite, ghost.shadow);
 
             const dir = (peer.dir as Direction8) || ghost.direction;
             const moving = peer.mv === 1;
@@ -1029,7 +1205,8 @@ export abstract class DistrictScene extends BaseScene {
             const sprites = driver.initSprites(x, y);
             driver.ensureAnimations();
             driver.setIdle('down');
-            sprites.sprite.setAlpha(0.85).setDepth(DISTRICT_DEPTHS.ghost);
+            sprites.sprite.setAlpha(0.85);
+            sortMonByFeet(sprites.sprite, sprites.shadow);
             sprites.shadow.setAlpha(0.4);
             const label = this.addDistrictText(x, y - 26, name, 8, { color: '#80d8ff' })
                 .setOrigin(0.5, 1)
@@ -1260,6 +1437,8 @@ export abstract class DistrictScene extends BaseScene {
         this.chatterLayer?.destroy();
         this.chatterLayer = undefined;
         this.stationNpcs.clear();
+        this.swappableKeepers.clear();
+        this.keeperSwapping = false;
         this.destroyGhosts();
         this.ghostsLoading.clear();
         this.player?.destroy();

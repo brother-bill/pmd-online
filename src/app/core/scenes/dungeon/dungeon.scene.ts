@@ -91,7 +91,7 @@ import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/pro
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
-import { getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
 import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -322,6 +322,12 @@ export class DungeonScene extends BaseScene {
     private readonly chat = inject(ChatService);
     /** A Monster House is live and owns the BGM (doc 30 §1.7). */
     private monsterHouseAmbush = false;
+    /** How many of this ambush's wave have been dropped in — their stagger. */
+    private monsterHouseDropIndex = 0;
+    /** The wave is still loading its sprites: the room is empty, not clear. */
+    private monsterHousePouring = false;
+    /** `time.now` when the ambush began — the puppet's grace window. */
+    private monsterHouseAmbushAt = 0;
     /** The floor `buildDungeon` last laid out — what the entry card names. */
     private builtFloorNumber = 1;
     private readonly floorEntry = inject(DungeonFloorEntryService);
@@ -488,6 +494,9 @@ export class DungeonScene extends BaseScene {
     private turnEngine?: TurnEngine;
     private playerAdapter?: PlayerEntityAdapter;
     private enemies: EnemyEntity[] = [];
+
+    /** `this.time.now` of the last refused-zoom line, for its cooldown. */
+    private zoomRefusedAt = -Infinity;
 
     constructor() {
         super(Scenes.Dungeon);
@@ -700,33 +709,58 @@ export class DungeonScene extends BaseScene {
 
         // Camera
         this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
-        this.cameras.main.setZoom(5);
+        this.cameras.main.setZoom(BALANCE.dungeonZoom.base);
         this.cameras.main.roundPixels = true;
 
-        // Mouse wheel zoom (unchanged)
+        // Mouse wheel zoom — gated (doc 06 §3.8). Both routes below ask
+        // `zoomUnlocked()`, which is the ONE predicate; neither reads the
+        // switch or the held item itself.
         this.input.on('wheel', (_p: any, _go: any, _dx: any, dy: number) => {
+            if (!this.zoomUnlocked()) {
+                this.refuseDungeonZoom();
+                return;
+            }
             const cam = this.cameras.main;
-            let z = cam.zoom;
-            z = dy < 0 ? Math.min(z + 1, 10) : Math.max(z - 1, 1);
-            cam.setZoom(z);
+            const { min, max, step } = BALANCE.dungeonZoom;
+            cam.setZoom(Phaser.Math.Clamp(dy < 0 ? cam.zoom + step : cam.zoom - step, min, max));
         });
 
-        // Pinch zoom — the touch counterpart of the wheel (same 1–10 clamp,
-        // but continuous). Reads the two touch pointers each frame; the DOM
+        // Pinch zoom — the touch counterpart of the wheel (same bounds, but
+        // continuous). Reads the two touch pointers each frame; the DOM
         // touch controls sit above the canvas and swallow their own touches,
         // so only fingers on open canvas ever reach these pointers.
+        //
+        // The locked branch does two things the wheel's early return cannot.
+        // It answers a pinch out loud (a two-finger gesture that silently
+        // does nothing is the dead control doc 29 §3.2 argues against), and
+        // it pins the camera back to `base` — because the Specs can LEAVE the
+        // leader's hand mid-floor (given to an ally, swapped in the ground
+        // menu, carried off by a leader switch) and a view that stayed pulled
+        // out after the item went is the gate leaking.
         let pinchPrevDist = 0;
         this.events.on('update', () => {
+            const cam = this.cameras.main;
             const p1 = this.input.pointer1;
             const p2 = this.input.pointer2;
-            if (!p1?.isDown || !p2?.isDown) {
+            const pinching = !!p1?.isDown && !!p2?.isDown;
+
+            if (!this.zoomUnlocked()) {
+                pinchPrevDist = 0;
+                if (pinching) this.refuseDungeonZoom();
+                if (cam.zoom !== BALANCE.dungeonZoom.base) {
+                    cam.setZoom(BALANCE.dungeonZoom.base);
+                }
+                return;
+            }
+
+            if (!pinching) {
                 pinchPrevDist = 0;
                 return;
             }
-            const dist = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
+            const dist = Phaser.Math.Distance.Between(p1!.x, p1!.y, p2!.x, p2!.y);
             if (pinchPrevDist > 0 && dist > 0) {
-                const cam = this.cameras.main;
-                cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dist / pinchPrevDist), 1, 10));
+                const { min, max } = BALANCE.dungeonZoom;
+                cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dist / pinchPrevDist), min, max));
             }
             pinchPrevDist = dist;
         });
@@ -2981,6 +3015,43 @@ export class DungeonScene extends BaseScene {
         this.entityGrid = undefined;
     }
 
+    /**
+     * Whether the dungeon camera will zoom right now (doc 06 §3.8).
+     *
+     * Every zoom route in this scene asks this and nothing else — the wheel,
+     * the pinch, and the per-frame pin-back. The decision itself lives in
+     * `canZoomDungeon()` next to the switch it reads, so there is exactly one
+     * place to look and exactly one boolean to flip.
+     *
+     * The held item is looked up LIVE rather than cached at floor build: the
+     * leader's hand changes mid-floor (a give, a ground-menu swap, a leader
+     * switch), and `playerAdapter` does not exist at all until
+     * `initTurnSystem` runs — which is after the camera is wired, so a cached
+     * answer would also be wrong for the first frames of every floor.
+     */
+    private zoomUnlocked(): boolean {
+        return canZoomDungeon(this.playerAdapter?.heldItem);
+    }
+
+    /**
+     * Say why the zoom did nothing.
+     *
+     * An input that is silently dropped is indistinguishable from a bug, and
+     * this one removes an ability players had until 2026-09-20 — so the
+     * refusal names the item that restores it. It goes through the HUD's
+     * floor banner, which is `role="status"` and i18n-keyed, so it is spoken
+     * politely rather than flashed only in colour.
+     *
+     * Throttled by `dungeonZoomRefusalCooldownMs`: a wheel arrives in bursts
+     * and a pinch fires every frame, and each call bumps the banner's `seq`.
+     */
+    private refuseDungeonZoom(): void {
+        const now = this.time?.now ?? 0;
+        if (now - this.zoomRefusedAt < BALANCE.dungeonZoomRefusalCooldownMs) return;
+        this.zoomRefusedAt = now;
+        this.dungeonTurnStore.showFloorBanner('story.dungeon.specs.zoom-locked');
+    }
+
     private setupEventHandlers() {
         // Debug hotkeys gate: dev builds must play like prod unless
         // debugging is explicitly requested via the ?debug URL param.
@@ -4250,6 +4321,43 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * Force a Monster House around the leader (`?debug` / e2e), the exact
+     * counterpart of `forceKecleonShop` above.
+     *
+     * The generator rolls a house on ~20% of floors and refuses one on any
+     * floor that already has a Kecleon shop, so until this existed the
+     * ambush was simply not reachable from a probe: 35 floors were walked
+     * with a Trigger trap under the leader without meeting one. Nothing
+     * here fakes the ambush — the tiles are marked and then the ORDINARY
+     * trigger event is raised, so every client runs its real handler (flash,
+     * BGM, banner, wave, drop-in).
+     */
+    forceMonsterHouse(radius = 2): { tiles: { x: number; y: number }[] } | null {
+        const at = this.player?.currentGridPosition;
+        const listTiles = this.last(this.dungeonGenerationResult?.generationSteps)?.dungeon_data
+            .list_tiles;
+        if (!at || !listTiles) return null;
+
+        const room: { x: number; y: number }[] = [];
+        for (let dx = -radius; dx <= radius; dx++) {
+            for (let dy = -radius; dy <= radius; dy++) {
+                const x = at.x + dx;
+                const y = at.y + dy;
+                if (listTiles[x]?.[y]?.terrain_flags.terrain_type !== 1) continue;
+                if (this.dungeonState.getTileStateAt(x, y)?.hasStairs) continue;
+                room.push({ x, y });
+            }
+        }
+        if (!room.length) return null;
+
+        this.dungeonState.debugMarkMonsterHouse(room);
+        this.dungeonState.springMonsterHouse();
+        this.dungeonTurnStore.addMessage('It’s a monster house!');
+        EventBus.emit(AppEvents.MONSTER_HOUSE_TRIGGERED, { x: at.x, y: at.y });
+        return { tiles: room };
+    }
+
+    /**
      * Theft (doc 30 §1.3): every Kecleon on the floor turns, 3–6 more arrive
      * with the same high-level stats and double speed as the keeper, the BGM
      * switches to the boss track, and the log has already said "Thief!".
@@ -4997,8 +5105,15 @@ export class DungeonScene extends BaseScene {
     private beginMonsterHouseAmbush(): void {
         if (this.monsterHouseAmbush) return;
         this.monsterHouseAmbush = true;
+        this.monsterHouseDropIndex = 0;
+        this.monsterHouseAmbushAt = this.time?.now ?? 0;
         this.flashCamera('monsterHouse');
         this.musicService.play(MONSTER_HOUSE_BGM, { crossfadeMs: 300 });
+        // The flash is suppressed under reduced motion and the track is
+        // suppressed by a muted tab, so neither can be the only signal
+        // (WCAG 1.2.1 / 1.4.1). The banner is the one that always fires: an
+        // i18n key, held across the top, in a polite live region.
+        this.dungeonTurnStore.showFloorBanner('story.dungeon.monsterHouse.banner');
     }
 
     /**
@@ -5021,6 +5136,23 @@ export class DungeonScene extends BaseScene {
     /** Per-frame while an ambush is live — cheap, and only then. */
     private pollMonsterHouseCleared(): void {
         if (!this.monsterHouseAmbush) return;
+        // An ambush whose wave has not landed yet is not a cleared one.
+        //
+        // `springMonsterHouseWave` awaits a sprite load per member — 1.8s on
+        // a warm CDN, longer on a cold one — and this poll runs every frame
+        // in between. Without these two guards it found an empty room on the
+        // very first frame and ended the ambush before a single Pokémon
+        // existed: the Monster House theme played for one frame, and
+        // `dropInAmbusher` (which refuses once the ambush is over) then
+        // dropped nobody. Measured 2026-09-20 with `forceMonsterHouse` on a
+        // floor the probe had emptied first, which is exactly the shape of a
+        // player meeting a house alone in a corner of the floor.
+        if (this.monsterHousePouring) return;
+        // A puppet pours nothing — its wave arrives over the wire — so it
+        // gets a flat grace window instead.
+        if ((this.time?.now ?? 0) - this.monsterHouseAmbushAt < BALANCE.monsterHouseMinAmbushMs) {
+            return;
+        }
         const leader = this.player?.currentGridPosition;
         const live = (this.turnEngine?.getAllEnemies() ?? []).filter(e => e.stats.hp > 0);
         const stillOnUs = live.some(
@@ -5038,12 +5170,44 @@ export class DungeonScene extends BaseScene {
         applyScreenFlash(this.cameras?.main, preset, this.uiSettings.reduceMotion());
     }
 
+    /**
+     * Drop one arriving ambusher into the room (doc 30 §1.7).
+     *
+     * Gated on the house tile rather than the enemy id: the replication path
+     * this also runs from (`spawnReplicatedReinforcement`) carries ordinary
+     * 55-turn reinforcements too, and an id prefix is exactly the kind of
+     * check that silently stops matching when a spawner is renamed.
+     *
+     * The index is a per-ambush counter, so host and puppets stagger the
+     * same wave in the same order — and it consumes no RNG, so this cannot
+     * desync anything (doc 10 §2).
+     */
+    private dropInAmbusher(enemy: EnemyEntity): void {
+        if (!this.monsterHouseAmbush) return;
+        if (!this.dungeonState.isMonsterHouseAt(enemy.position.x, enemy.position.y)) return;
+        enemy.playSpawnDropIn({
+            index: this.monsterHouseDropIndex++,
+            reducedMotion: this.uiSettings.reduceMotion(),
+        });
+    }
+
     private async springMonsterHouse(): Promise<void> {
         if (!this.turnEngine) return;
-        await this.turnEngine.springMonsterHouseWave(this.dungeonState.getMonsterHouseTiles());
-        // Resync the scene's list (the engine owns the live array); MP
-        // registration already happened per-spawn via the reinforcement hook
-        this.enemies = this.turnEngine.getAllEnemies() as EnemyEntity[];
+        // Held for the whole await: `pollMonsterHouseCleared` must not read
+        // the still-empty room as a cleared one (see its comment).
+        this.monsterHousePouring = true;
+        try {
+            const before = new Set(this.turnEngine.getAllEnemies().map(e => e.id));
+            await this.turnEngine.springMonsterHouseWave(this.dungeonState.getMonsterHouseTiles());
+            for (const enemy of this.turnEngine.getAllEnemies() as EnemyEntity[]) {
+                if (!before.has(enemy.id)) this.dropInAmbusher(enemy);
+            }
+            // Resync the scene's list (the engine owns the live array); MP
+            // registration already happened per-spawn via the reinforcement hook
+            this.enemies = this.turnEngine.getAllEnemies() as EnemyEntity[];
+        } finally {
+            this.monsterHousePouring = false;
+        }
     }
 
     /** Host: broadcast authoritative HP for every enemy that changed this round. */
@@ -5097,6 +5261,9 @@ export class DungeonScene extends BaseScene {
             enemy.isShiny = spawn.shiny === true;
             engine.addEnemy(enemy);
             this.enemies = engine.getAllEnemies() as EnemyEntity[];
+            // A puppet's Monster House wave arrives down THIS path, so the
+            // ambush has to read the same here as it does on the host.
+            this.dropInAmbusher(enemy);
             this.dungeonTurnStore.addMessage('Something is stirring...');
         } catch {
             /* sprite hiccup — the periodic hash sweep resyncs the roster */
@@ -5968,6 +6135,7 @@ export class DungeonScene extends BaseScene {
      */
     private announceFloorEntry(): void {
         this.monsterHouseAmbush = false;
+        this.monsterHousePouring = false;
         // The party materialises in a column of white light (doc 30 §3.3).
         // Here rather than in advanceFloor because this is the ONE beat both
         // ways onto a floor share — the first entry (create) and every

@@ -1,5 +1,6 @@
 import type { StatusType } from '../lib/dungeon/turn-system/entity-types';
 import type { TypeName } from '@pkmn/data';
+import { BALANCE } from './balance.config';
 import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
 
@@ -65,6 +66,16 @@ export type ItemCategoryId =
      */
     | 'furniture';
 
+/**
+ * A family of minimap markers a held item can show on UNEXPLORED ground
+ * (doc 06 §3.7). Deliberately NOT a marker list of everything the minimap
+ * draws: `stairs` is absent on purpose, and the reasoning is in the X-Ray
+ * Specs row below.
+ */
+export type MinimapReveal = 'items' | 'foes';
+
+const NO_REVEALS: readonly MinimapReveal[] = [];
+
 export interface HeldBonuses {
     atk?: number;
     def?: number;
@@ -76,6 +87,19 @@ export interface HeldBonuses {
     recruitBonus?: number;
     /** Joy Ribbon: XP gained per point of damage taken (doc 06 §2). */
     xpFromDamage?: number;
+    /**
+     * X-Ray Specs: minimap marker families the LEADER holding this sees
+     * through unexplored ground (doc 06 §3.7). Read through
+     * `minimapRevealsFor()` — never by reaching into `held` at a draw site.
+     */
+    revealsOnMap?: readonly MinimapReveal[];
+    /**
+     * Farsight Specs: the leader holding this can zoom the dungeon camera
+     * (doc 06 §3.8). Read through `canZoomDungeon()`, which is also where
+     * `BALANCE.dungeonZoomRequiresSpecs` is consulted — a caller that tests
+     * this flag itself has bypassed the switch.
+     */
+    dungeonZoom?: boolean;
 }
 
 export interface ItemDef {
@@ -385,6 +409,16 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'iron', name: 'Iron', category: 'drink', texture: 'Medicine_Yellow.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'def', amount: 1 }, shopWeight: 1 }),
         def({ id: 'calcium', name: 'Calcium', category: 'drink', texture: 'Medicine_Orange.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spAtk', amount: 1 }, shopWeight: 1 }),
         def({ id: 'zinc', name: 'Zinc', category: 'drink', texture: 'Bottle_Gray.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spDef', amount: 1 }, shopWeight: 1 }),
+        // Dream Juice — the Stadium bar's only line (doc 26 §10.4b). NEW on
+        // 2026-09-20: the owner asked for a bar "you can drink dream juice"
+        // at, and nothing in the game had ever been called that. The closest
+        // thing that already existed is the `juice` anchor on the north map,
+        // whose painted owner is a Shuckle — the series' juice-maker — so the
+        // bar's keeper is a Shuckle and this is what he pours. Deliberately
+        // modest: a cheap belly refill, `shopWeight: 0` so Kecleon never
+        // stocks it and no floor drops it. It is bought at the bar or not at
+        // all, which is the whole reason to walk over to the bar.
+        def({ id: 'dream_juice', name: 'Dream Juice', category: 'drink', texture: 'Bottle_Purple.None', buyPrice: 80, sellPrice: 20, effect: { kind: 'heal-belly', amount: 50 }, shopWeight: 0, stackable: true }),
 
         // ─── orbs (room scope) ───
         def({ id: 'wonder_orb', name: 'Wonder Orb', category: 'orb', texture: 'Orb_Blue.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 3, floorLoot: true, particle: 'Wish' }),
@@ -407,6 +441,32 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'zinc_band', name: 'Zinc Band', category: 'held', texture: 'Band_Gray.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { spDef: 10 }, shopWeight: 2 }),
         def({ id: 'pecha_scarf', name: 'Pecha Scarf', category: 'held', texture: 'Scarf_Pink.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['poison', 'badPoison'] }, shopWeight: 1 }),
         def({ id: 'sleepless', name: 'Insomniscope', category: 'held', texture: 'Specs_DarkBlue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['sleep', 'yawn'] }, shopWeight: 1 }),
+        // ─── the Specs (doc 06 §3.7–§3.8) ───
+        // Both are shop-only on purpose: `floorLoot` would widen
+        // FLOOR_LOOT_POOL, and every seeded floor in the game draws its items
+        // from that array by index. Adding a row shifts every subsequent draw
+        // on every existing seed — a determinism change smuggled in with a
+        // content addition. Putting them in the catalogue lane's hands is the
+        // right place for that decision, not this one.
+        //
+        // X-Ray Specs: PMD's own item, and PMD's own reading of it — the
+        // Explorers/Rescue Team text is "see the location of items and
+        // Pokémon on the map", so `items` and `foes` and nothing else.
+        // Traps are deliberately absent: those are Goggle Specs' job in the
+        // source game, a separate item this lane is not writing. Stairs are
+        // absent too, and that one is OURS rather than PMD's — the hidden
+        // staircase (doc 30 §1.3) only enters `minimapStairs` once it has
+        // actually been seen, and a held item that launders a secret the
+        // floor has not shown you yet would make that rule unobservable.
+        def({ id: 'xray_specs', name: 'X-Ray Specs', category: 'held', texture: 'Specs_Red.None', buyPrice: 2400, sellPrice: 700, effect: { kind: 'held' }, held: { revealsOnMap: ['items', 'foes'] }, shopWeight: 1 }),
+        // Farsight Specs: NOT a PMD item — original to this game (owner,
+        // 2026-09-20). It is the other half of making the dungeon camera an
+        // earned thing rather than a free one: see
+        // `BALANCE.dungeonZoomRequiresSpecs` for what the gate costs a player
+        // who has not bought these, and doc 06 §3.8 for why it is an item at
+        // all. Cheaper than the X-Ray pair because it reveals nothing — it
+        // only changes how much of what you already earned fits on screen.
+        def({ id: 'farsight_specs', name: 'Farsight Specs', category: 'held', texture: 'Specs_Yellow.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { dungeonZoom: true }, shopWeight: 1 }),
         def({ id: 'friend_bow', name: 'Friend Bow', category: 'held', texture: 'Bow_Pink.None', buyPrice: 3000, sellPrice: 900, effect: { kind: 'held' }, held: { recruitBonus: 0.1 }, shopWeight: 0 }),
         def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1 }),
         // Evolution catch-all (design doc 12): stands in for stones/trade/
@@ -519,6 +579,48 @@ export const FLOOR_LOOT_POOL: readonly string[] = Object.values(ITEM_REGISTRY)
 
 export function getItemDef(id: string): ItemDef | undefined {
     return ITEM_REGISTRY[id];
+}
+
+// ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
+
+/**
+ * Minimap marker families the holder of `heldItemId` sees through unexplored
+ * ground. Empty for everyone who is not wearing X-Ray Specs.
+ *
+ * This is a RULE, not a redraw: the minimap asks it once per render and
+ * threads the answer through a single visibility predicate, so "what do the
+ * Specs show" is answerable by reading this line rather than by auditing
+ * every marker loop for an `if`.
+ *
+ * Same `getItemDef(id)?.held` idiom as the status-immunity hook in
+ * `status-engine.ts` — a held item is a lookup, never a stored flag, so a
+ * mid-run give/take or a leader switch is live the moment it happens.
+ */
+export function minimapRevealsFor(
+    heldItemId: string | null | undefined,
+): readonly MinimapReveal[] {
+    if (!heldItemId) return NO_REVEALS;
+    return getItemDef(heldItemId)?.held?.revealsOnMap ?? NO_REVEALS;
+}
+
+/**
+ * Whether the dungeon camera will zoom for the party this leader is running.
+ *
+ * THE one predicate. Every zoom route in the dungeon — the wheel, the
+ * two-finger pinch, and the per-frame guard that pins the camera back when
+ * the Specs leave the leader's hand mid-floor — goes through here, and
+ * `BALANCE.dungeonZoomRequiresSpecs` is consulted here and nowhere else. A
+ * caller that reads that flag itself has bypassed the switch; a route that
+ * does not call this is an ungated route.
+ *
+ * With the flag off this is unconditionally true, which is exactly the
+ * pre-2026-09-20 behaviour: everybody zooms, and Farsight Specs grant
+ * something that was already free rather than something broken.
+ */
+export function canZoomDungeon(heldItemId: string | null | undefined): boolean {
+    if (!BALANCE.dungeonZoomRequiresSpecs) return true;
+    if (!heldItemId) return false;
+    return getItemDef(heldItemId)?.held?.dungeonZoom === true;
 }
 
 // ─── Info text (docs 06/08: item Info panels) ───
@@ -662,6 +764,16 @@ export function describeItem(itemId: string): string {
         if (h.immuneStatuses?.length) bits.push(`blocks ${h.immuneStatuses.join('/')}`);
         if (h.recruitBonus) bits.push('improves recruit chances');
         if (h.xpFromDamage) bits.push('earns XP from damage taken');
+        if (h.revealsOnMap?.length) {
+            bits.push(
+                `shows ${h.revealsOnMap
+                    .map(r => (r === 'items' ? 'items' : 'Pokémon'))
+                    .join(' and ')} on the map, even where you have not been`,
+            );
+        }
+        // Worth saying even when the gate is off: the player is reading this
+        // to decide whether to spend 1,500 Poké on it.
+        if (h.dungeonZoom) bits.push('lets the leader zoom the dungeon view in and out');
         if (bits.length > 0) parts.push(`Held: ${bits.join('; ')}.`);
     }
 

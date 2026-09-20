@@ -8,7 +8,7 @@ import { CasinoService } from '../../../../core/services/casino/casino.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../config/balance.config';
 import { coinRound } from '../../../lib/minigames/casino';
-import { CasinoTableComponent } from '../casino-dialog/casino-table.component';
+import { CasinoTableComponent } from './casino-table.component';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 
 @Component({

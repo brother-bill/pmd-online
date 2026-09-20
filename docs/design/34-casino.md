@@ -6,9 +6,114 @@ anchor. The collision-fixture reach tests check all eight approaches from the
 south road and separation from the other stations. He no longer stands in the
 square.
 
-The casino opens house blackjack and Meowth's existing coin dialog. That dialog
-now contains paid heads-or-tails and a separately labeled free daily toss. The
-free toss retains its server-authoritative claim, reward ledger and daily limit.
+## Tabs (2026-09-20)
+
+The counter is ONE dialog with three tabs: **Blackjack**, **Coin toss** and
+**Daily Dig**. Each game owns the whole body and is reached without closing
+anything.
+
+It was not always. Before this pass the casino dialog held blackjack plus a
+button that *closed itself* to open a second dialog; that second dialog held
+the paid coin toss and, under the same heading and the same art, a separate
+FREE daily coin toss. The owner's complaint was that the result is "cluttered
+and hard to reason about" — two different coins in one panel, and the game you
+wanted reachable only by losing the one you were looking at.
+
+So: the 50/50 wager is now the **only** coin toss in the game, and the daily is
+the Daily Dig below. `CoinFlipDialogComponent` is gone; `CasinoTableComponent`
+renders no heading of its own, because the tab is the heading.
+
+The strip is `@angular/aria`'s `ngTabs`/`ngTabList`/`ngTab`/`ngTabPanel` — the
+same widget the residents dialog and the register use — so the roles, the
+roving tabindex, `aria-selected` and Left/Right are the library's and not a
+`role="tablist"` attribute over a hand-rolled strip. Up/Down is handed back to
+`DialogService.walkFocus` (`data-pmd-arrow-owner`) so a controller can leave
+the strip. Panels do NOT set `preserveContent`: the Dig runs a clock, and a
+hidden-but-alive panel would keep a ten-second round running in a tab nobody is
+looking at.
+
+## The Daily Dig — the ten-second whack-a-mole (2026-09-20)
+
+The daily used to be a coin flip. The owner replaced it: "the daily coin toss
+should be swapped for something else like daily whack a mole game that lasts 10
+seconds." The Dig is that game, dressed as Diglett and Dugtrio popping out of
+nine holes, and it is free — one round per UTC day.
+
+**Rules.** Ten seconds, a 3x3 board. Diglett is 1 point, Dugtrio 3, and every
+fifth hit in an unbroken streak adds a point up to +2. A whack at an empty hole
+costs the streak and nothing else — a speed game that subtracts for a
+mis-aimed keyboard press is punishing the input method. A mole that goes down
+un-whacked also breaks the streak. Every number is in
+`src/app/shared/config/daily-dig.config.ts`.
+
+**Payout.** The bands are SHARES of the board rather than fixed scores, because
+the board is drawn: a day is 12-20 moles worth 12-33 points (measured over
+3,000 seeds), so any fixed threshold is free on a busy day and unreachable on a
+thin one. Gold (0.75 of the board's flat value) takes the whole pot, silver
+(0.45) the Poké without the item, bronze (0.1) half the Poké. `tierTargets()`
+turns each share into the whole number of points the tab advertises *before*
+the round — a promise that can be kept on every board, since the targets are
+measured against the streak-free score and the streak bonus sits on top.
+
+**Which pot.** The day's prize is still `coinPrizeForDayKey` in
+`@singularity/pmd-contracts`, served by `GET /pmd/daily` as `coinPrize` and
+computed identically on this side when the server is unreachable. The wire
+field keeps the coin name: renaming it is an api-time deploy, not a client
+edit.
+
+**Rules in a machine, presentation in a component.**
+`shared/lib/minigames/whack-a-mole.ts` is a pure time-stepped state machine —
+a sibling of `rhythm-machine.ts` and `fishing-machine.ts`, fed absolute round
+positions and containing no wall clock. `digSchedule(seed)` draws the whole
+board up front (seeded from the day key, so everyone plays the same moles and
+reopening the tab cannot reroll a thin round into a generous one), and
+`DailyDigComponent` owns only the `requestAnimationFrame` clock, the board and
+the save writes. That split is why a ten-second game has unit tests that run in
+microseconds.
+
+**The daily is now client-authoritative, and that is a real change.** The coin
+flip was resolved by `POST /pmd/daily/claim`: a one-shot reward whose outcome a
+client decides is a reward a client always wins, so the server rolled it and
+the save mirrored the row. A skill round cannot be traded that way — the server
+cannot see which moles were hit — so scoring, pricing, the play-once bound and
+the pay-once bound are all in the save now
+(`shared/lib/economy/daily-records.ts`, `TownRecordsService.recordDailyDig`).
+`DailyCycleService.claimCoinFlip` is gone; the route and its contract are
+untouched and still deployed, and nothing on this side calls them. What the
+server still decides is *which day it is*, which is what makes the day roll
+over at 00:00 UTC for everyone regardless of a device's clock.
+
+One thing the daily gained in the trade: it works offline. The coin toss could
+not, and said so in an authored line.
+
+**Accessibility.** A hard ten-second limit engages WCAG 2.2 SC 2.2.1 (Timing
+Adjustable) and the game relies on its **Essential exception** — reacting
+inside a mole's window is the activity, so a round with the clock extended or
+the moles slowed is not the same game scored more kindly. (The Real-time
+exception does not apply: nothing here is synchronised with another player.)
+What the exception does not excuse is handled outright: the clock never starts
+by itself (an explicit Start, then an announced 3-2-1), the round is free, and
+losing costs nothing but the day.
+
+The board is an `@angular/aria` `role="grid"` with a roving cursor, so arrows
+move and Enter/Space whacks, and the D-pad drives the same path through
+`DialogService`'s arrow forwarding with nothing registered by the dialog. Keys
+**1-9** whack a hole outright, so a keyboard round is about the moles and not
+about travel; mole lifetimes (900-1300ms) are sized for that path rather than
+for a mouse. Holes are 64 authored px inside a pane whose `zoom` never drops
+below `MIN_UI_MAGNIFICATION` (1.3), so 2.5.8's 24px floor holds at every
+magnification. A mole is a portrait plus a text label, never a colour; the
+hit/miss tint sits on top of a label that already says what happened. Nothing
+flashes — one 180ms fade on one hole, and a hole cannot change more than about
+three times a second by construction. `prefers-reduced-motion` drops the rise
+animation.
+
+**What a reset costs.** The stored daily record changed shape outright rather
+than gaining a migration (there are no users, and the owner asked for the
+schemas to be right rather than compatible): `pmdTownRecords.daily` now holds
+`digDay/digScore/digTier/digItemId/digMoney/digAt/digPaid` where it held
+`coinFlip*`. Nothing reads the old fields, so an existing save simply looks
+like it has not played today. The cost of the change is one day's daily.
 
 All betting rules live in `BALANCE.casino`: 10–1000 carried Poké in steps of 10;
 a fair coin returns twice the stake on a correct call. Blackjack uses the following
