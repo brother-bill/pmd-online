@@ -1,15 +1,22 @@
+import type { ElementRef } from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
     HostListener,
+    afterRenderEffect,
     computed,
     inject,
     signal,
+    untracked,
+    viewChildren,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import type { PortraitVariant } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 
@@ -54,6 +61,13 @@ export interface StoryLine {
 export interface StoryTextData {
     /** Dialogue boxes shown one at a time; advance with click/Space/Enter. */
     lines: (string | StoryLine)[];
+    /**
+     * Someone else owns this box's lifetime — `StorySayService`. The box
+     * stops self-closing when it runs out of lines and waits for the next
+     * batch instead, which is what keeps a cutscene's consecutive `say()`
+     * calls inside ONE panel (see that service for why).
+     */
+    managed?: boolean;
 }
 
 /** Close result: every choice made, keyed by choice id (empty when none). */
@@ -72,6 +86,51 @@ const EMOTION_ALIASES: Record<string, string[]> = {
  * PMD-style scripted dialogue box (doc 03 §1 boss interactions, reusable
  * for story quests). Blocks until the last line is advanced. Speaker
  * portraits render top-right of the box, PMD-style.
+ *
+ * ## Nothing here may blink
+ *
+ * A scripted scene is a sequence of small changes to ONE panel — the line
+ * swaps, the emotion swaps, the speaker swaps — and every one of them used
+ * to tear something down and build it back:
+ *
+ * - the portrait lived inside `@if (portraitUrl())`, so the framed 80px box
+ *   vanished for as long as the next image took to resolve. Even a cache hit
+ *   costs a microtask, i.e. a rendered frame, so *every* emotion swap
+ *   flashed an empty corner where a face had been. The box is now painted
+ *   whenever someone is speaking and only its CONTENT swaps, the swap takes
+ *   the synchronous path when the bitmap is already decoded (it usually is —
+ *   the previous line prefetched it), and an emotion change on the SAME
+ *   speaker keeps the current face up until the new one is ready rather than
+ *   blanking. A change of speaker does blank, because the alternative is
+ *   putting the wrong face beside the line.
+ * - a cutscene runs several `say()` batches with effects in between, and
+ *   each batch was its own CDK dialog: close, one or more frames of nothing,
+ *   reopen. `StorySayService` keeps a single box open across batches that
+ *   follow each other immediately (`managed`), so consecutive lines never
+ *   close and reopen the panel.
+ *
+ * ## Exactly as many tab stops as there are choices
+ *
+ * The frame used to carry `tabindex="0"`, which made the panel BORDER a tab
+ * stop of its own — the reported "third tabbable element" next to a
+ * two-option prompt, and a stop with no role and no name. The advance
+ * affordance is a real `<button>` (the ▼) instead, so:
+ *
+ * - no choice on screen → one stop, the ▼, named and announced. It is also
+ *   what the gamepad's A finds (`DialogService` clicks the single control in
+ *   the pane) and what a screen reader can operate.
+ * - a choice on screen → the ▼ is gone and the stops are the options,
+ *   one each.
+ *
+ * The options are plain buttons in a named group, not the `role="listbox"` /
+ * `role="option"` pair they used to claim. That claim was never true: a
+ * listbox owns its arrow keys and parks `tabindex="-1"` on everything but
+ * the active option, and this widget did neither — it relied (and still
+ * relies) on `DialogService`'s roving walk, which is also what makes W/A/S/D
+ * and the d-pad work here. Picking an option ADVANCES the story rather than
+ * selecting a value, which is what a button is for anyway. The visible ▶
+ * cursor follows real DOM focus, so the walk and the cursor cannot drift
+ * apart the way they did while the cursor was a separate index.
  */
 @Component({
     selector: 'app-story-text-dialog',
@@ -87,13 +146,21 @@ const EMOTION_ALIASES: Record<string, string[]> = {
         -->
         <app-pmd-dialog-frame
             class="story-box"
+            [label]="t('story.box.label')"
             aria-live="polite"
-            tabindex="0"
             (click)="advance()">
-            @if (portraitUrl(); as url) {
+            @if (speaker(); as who) {
+                <!-- Painted for as long as someone is speaking, image or no
+                     image: this box holding its place IS the fix for the
+                     jarring swap. aria-hidden because the speaker is named
+                     in the line's own text. -->
                 <div class="portrait-frame" aria-hidden="true">
-                    <img class="portrait" [src]="url" [alt]="''" />
-                    @if (speakerName(); as name) {
+                    <div class="portrait">
+                        @if (portraitUrl(); as url) {
+                            <img class="portrait-image" [src]="url" [alt]="''" />
+                        }
+                    </div>
+                    @if (who.name; as name) {
                         <span class="speaker-name">{{ name }}</span>
                     }
                 </div>
@@ -108,14 +175,14 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 }
             </p>
             @if (choiceVisible()) {
-                <div class="choice-list" role="listbox" aria-label="Choose a reply">
+                <div class="choice-list" role="group" [attr.aria-label]="t('story.box.choices')">
                     @for (opt of currentChoice()!.options; track opt.key; let i = $index) {
                         <button
+                            #optionEl
                             type="button"
                             class="choice-option"
-                            role="option"
-                            [attr.aria-selected]="focusedOption() === i"
                             [class.focused]="focusedOption() === i"
+                            (focus)="focusedOption.set(i)"
                             (click)="pickAt(i); $event.stopPropagation()">
                             <span class="choice-cursor" aria-hidden="true">{{
                                 focusedOption() === i ? '▶' : ''
@@ -124,8 +191,15 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                         </button>
                     }
                 </div>
-            } @else if (typingDone()) {
-                <span class="advance-hint" aria-hidden="true">▼</span>
+            } @else if (!idle()) {
+                <button
+                    type="button"
+                    class="advance-hint"
+                    [class.ready]="typingDone()"
+                    [attr.aria-label]="t('story.box.advance')"
+                    (click)="advance(); $event.stopPropagation()">
+                    <span aria-hidden="true">▼</span>
+                </button>
             }
         </app-pmd-dialog-frame>
     `,
@@ -162,13 +236,26 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 gap: 2px;
             }
 
+            /* The RESERVED box. Its size, border and fill belong to the frame
+               and never to the image, so a portrait that is still decoding
+               (or a species with no portrait at all) leaves a painted panel
+               rather than a hole — and nothing below it moves when the image
+               finally lands. */
             .portrait {
                 width: 80px;
                 height: 80px;
-                image-rendering: pixelated;
+                box-sizing: border-box;
                 border: 3px solid #f8f8f8;
                 border-radius: 6px;
                 background: rgba(16, 24, 48, 0.95);
+                overflow: hidden;
+            }
+
+            .portrait-image {
+                display: block;
+                width: 100%;
+                height: 100%;
+                image-rendering: pixelated;
             }
 
             .speaker-name {
@@ -191,10 +278,38 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 text-shadow: 0 0 6px rgba(255, 200, 60, 0.55);
             }
 
+            /* A real control, not decoration: it is the one tab stop while no
+               choice is showing, so pad A, a screen reader and Tab all reach
+               the same "read on" affordance. Padding is deliberately NOT
+               declared — the pane's --pmd-ring-clearance floor applies, which
+               is what keeps the focus ring off the glyph. */
             .advance-hint {
                 position: absolute;
-                right: 12px;
-                bottom: 6px;
+                /* 6px in from where the bare glyph used to sit: the pane's
+                   --pmd-ring-clearance floor gives this control 6px of
+                   padding (that is what the focus ring is drawn in), so the
+                   offsets come off to land the ▼ where it always was. */
+                right: 6px;
+                bottom: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: none;
+                border: none;
+                color: inherit;
+                font-family: inherit;
+                font-size: inherit;
+                line-height: 1;
+                cursor: pointer;
+                /* Dimmed while the line is still typing: the glyph then means
+                   "skip the crawl" rather than "more to come". Not dimmer
+                   than this — it is a real control now, and 1.4.11 measures
+                   what a control is identified by. */
+                opacity: 0.7;
+            }
+
+            .advance-hint.ready {
+                opacity: 1;
                 animation: bob 0.8s ease-in-out infinite;
             }
 
@@ -253,25 +368,49 @@ export class StoryTextDialogComponent {
     private readonly data = inject<StoryTextData>(DIALOG_DATA);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly soundFx = inject(LibSoundFxService);
+    private readonly trans = inject(TranslationService);
+    private readonly documentRef = inject(DOCUMENT);
 
+    /** The batch on screen. Replaced wholesale by `play()` (see `managed`). */
+    private readonly lines = signal<(string | StoryLine)[]>(this.data.lines);
     private readonly index = signal(0);
     protected readonly portraitUrl = signal<string | null>(null);
+    /** dexNo whose face is currently painted — "did the speaker change?". */
+    private shownDexNo: number | null = null;
 
     /** Choices made so far — becomes the dialog's close result. */
-    private readonly picks: StoryTextResult = {};
+    private picks: StoryTextResult = {};
     protected readonly focusedOption = signal(0);
+
+    /**
+     * Managed box that has read out its batch and is waiting for the next
+     * one (or for `StorySayService` to close it). The panel stays exactly as
+     * it is — the alternative, closing it, is the blink this exists to
+     * remove — it just stops offering "read on".
+     *
+     * Public because it is also the owner's "may I hand you the next batch?"
+     * test: a box still being read must not have its lines replaced under
+     * the player (see `StorySayService.say`).
+     */
+    readonly idle = signal(false);
+
+    /** Resolver for the batch currently being read. */
+    private settleBatch: ((picks: StoryTextResult) => void) | null = null;
+    private batchPromise = this.newBatch();
 
     /** Characters revealed so far by the typewriter (per line). */
     private readonly typed = signal(0);
     private typeTimer?: ReturnType<typeof setInterval>;
     private static readonly CHAR_MS = 25;
 
+    private readonly optionEls = viewChildren<ElementRef<HTMLButtonElement>>('optionEl');
+
     private readonly currentLine = computed<StoryLine>(() => {
-        const raw = this.data.lines[this.index()] ?? '';
+        const raw = this.lines()[this.index()] ?? '';
         return typeof raw === 'string' ? { text: raw } : raw;
     });
 
-    protected readonly speakerName = computed(() => this.currentLine().speaker?.name ?? null);
+    protected readonly speaker = computed(() => this.currentLine().speaker ?? null);
 
     protected readonly currentChoice = computed(() => this.currentLine().choice ?? null);
 
@@ -312,9 +451,48 @@ export class StoryTextDialogComponent {
     });
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => this.stopTyping());
-        void this.loadPortrait();
-        this.startTyping();
+        inject(DestroyRef).onDestroy(() => {
+            this.stopTyping();
+            // Never strand a caller awaiting a batch: a scene handoff closes
+            // every dialog (DialogService.closeAll) and this box goes with it.
+            this.settleBatch?.(this.picks);
+            this.settleBatch = null;
+        });
+        // A choice that appears must also be FOCUSED, or the first pad press
+        // is spent walking into a list the player is already looking at — and
+        // a screen reader is told nothing at all. Re-runs on cursor moves,
+        // where focusing the already-focused option is a no-op.
+        afterRenderEffect(() => {
+            if (!this.choiceVisible()) return;
+            const index = this.focusedOption();
+            untracked(() => {
+                const el = this.optionEls()[index]?.nativeElement;
+                if (el && this.documentRef.activeElement !== el) el.focus();
+            });
+        });
+        this.showLine();
+    }
+
+    /**
+     * Read out another batch of lines in this same open box. Resolves with
+     * the choices made during THAT batch (a fresh record — batches are
+     * separate answers to separate prompts).
+     */
+    play(lines: (string | StoryLine)[]): Promise<StoryTextResult> {
+        this.settleBatch?.(this.picks);
+        this.picks = {};
+        this.batchPromise = this.newBatch();
+        this.idle.set(false);
+        this.lines.set(lines);
+        this.index.set(0);
+        this.focusedOption.set(0);
+        this.showLine();
+        return this.batchPromise;
+    }
+
+    /** The batch currently being read (the one `DIALOG_DATA` started). */
+    batch(): Promise<StoryTextResult> {
+        return this.batchPromise;
     }
 
     @HostListener('document:keydown.enter', ['$event'])
@@ -329,18 +507,8 @@ export class StoryTextDialogComponent {
         this.advance();
     }
 
-    @HostListener('document:keydown.arrowup', ['$event'])
-    @HostListener('document:keydown.arrowdown', ['$event'])
-    onArrow(event: Event): void {
-        if (!this.choiceVisible()) return;
-        event.preventDefault();
-        const count = this.currentChoice()!.options.length;
-        const delta = (event as KeyboardEvent).key === 'ArrowUp' ? -1 : 1;
-        this.focusedOption.set((this.focusedOption() + delta + count) % count);
-        this.soundFx.play('textSpeak', { volume: UI_SFX_VOLUME.textSpeak });
-    }
-
     protected advance(): void {
+        if (this.idle()) return;
         // First interaction skips the typewriter; the next one advances
         if (this.typed() < this.totalChars()) {
             this.stopTyping();
@@ -365,14 +533,30 @@ export class StoryTextDialogComponent {
 
     private advanceLine(): void {
         const next = this.index() + 1;
-        if (next >= this.data.lines.length) {
-            this.dialogRef.close(this.picks);
+        if (next >= this.lines().length) {
+            const picks = { ...this.picks };
+            this.settleBatch?.(picks);
+            this.settleBatch = null;
+            // An unmanaged box IS its own batch: closing is how it answers.
+            if (this.data.managed) this.idle.set(true);
+            else this.dialogRef.close(picks);
             return;
         }
         this.index.set(next);
         this.focusedOption.set(0);
-        void this.loadPortrait();
+        this.showLine();
+    }
+
+    /** Start the next line: portrait first (synchronously where it can be). */
+    private showLine(): void {
+        this.applyPortrait();
         this.startTyping();
+    }
+
+    private newBatch(): Promise<StoryTextResult> {
+        return new Promise<StoryTextResult>(resolve => {
+            this.settleBatch = resolve;
+        });
     }
 
     /**
@@ -415,8 +599,59 @@ export class StoryTextDialogComponent {
         }
     }
 
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /**
+     * Put the current line's face in the reserved box.
+     *
+     * Order matters and is the whole point: the synchronous path runs first
+     * so a portrait that is already resolved and decoded is on screen in the
+     * SAME tick the line changed. Only a genuine miss goes async, and only a
+     * change of SPEAKER blanks the box while it does — an emotion swap on the
+     * same speaker keeps the face it has, because a face held a beat too long
+     * is invisible and a hole is not.
+     */
+    private applyPortrait(): void {
+        const speaker = this.speaker();
+        if (!speaker) {
+            this.portraitUrl.set(null);
+            this.shownDexNo = null;
+            return;
+        }
+        if (!this.applyPortraitSync(speaker)) {
+            if (speaker.dexNo !== this.shownDexNo) this.portraitUrl.set(null);
+            void this.loadPortrait();
+        }
+        this.shownDexNo = speaker.dexNo;
+        // Prefetch the NEXT line's portrait while this one is on screen, so
+        // the swap after it can take the synchronous path above. Fired from
+        // here rather than from the async load, or a line that resolved
+        // instantly would prefetch nothing and break the chain it depends on.
+        void this.prefetchPortraitAt(this.index() + 1);
+    }
+
+    /** True when the face could be shown without waiting on anything. */
+    private applyPortraitSync(speaker: StorySpeaker): boolean {
+        const id = String(speaker.dexNo).padStart(4, '0');
+        try {
+            const memo = this.portraits.peekTraitsForVariant(id);
+            if (!memo?.variant) return false;
+            const trait = this.resolveTrait(speaker.emotion, memo.variant.traits);
+            if (!this.portraits.isImageCached(id, memo.variant, trait)) return false;
+            this.portraitUrl.set(this.portraits.buildImageUrl(id, memo.variant, trait));
+            return true;
+        } catch {
+            // A loader that cannot answer synchronously is not an error here;
+            // the async path below is the answer.
+            return false;
+        }
+    }
+
     private async loadPortrait(): Promise<void> {
-        const speaker = this.currentLine().speaker;
+        const speaker = this.speaker();
         if (!speaker) {
             this.portraitUrl.set(null);
             return;
@@ -438,14 +673,10 @@ export class StoryTextDialogComponent {
         } catch {
             if (this.index() === shownIndex) this.portraitUrl.set(null);
         }
-
-        // Prefetch the next line's portrait while this one is on screen so
-        // speaker swaps never wait on the network mid-dialogue
-        void this.prefetchPortraitAt(shownIndex + 1);
     }
 
     private async prefetchPortraitAt(index: number): Promise<void> {
-        const raw = this.data.lines[index];
+        const raw = this.lines()[index];
         const speaker = typeof raw === 'string' ? undefined : raw?.speaker;
         if (!speaker) return;
         const id = String(speaker.dexNo).padStart(4, '0');
@@ -459,7 +690,7 @@ export class StoryTextDialogComponent {
         }
     }
 
-    private resolveTrait(requested: string | undefined, traits: string[]): string {
+    private resolveTrait(requested: string | undefined, traits: PortraitVariant['traits']): string {
         if (traits.length === 0) return 'Normal';
         const find = (name: string) => traits.find(t => t.toLowerCase() === name.toLowerCase());
         if (requested) {
