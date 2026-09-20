@@ -898,6 +898,42 @@
         }
     },
     "story": {
+        "campaign": {
+            "act1": {
+                "name": "Wake Up",
+                "blurb": "Somebody wished, and you answered. Nobody has explained it since."
+            },
+            "square": {
+                "name": "The Square Remembers",
+                "blurb": "The town used to be bigger. Kangaskhan has the paperwork."
+            },
+            "nudge": {
+                "guild-induction": "Ampharos has asked after your team twice this morning. He is being very casual about it.",
+                "wrongness": "Somebody pinned a job to the board, and then the road it named stopped being anywhere.",
+                "chat-intro": "The guild keeps badges for teams that talk to each other. Yours is in a drawer.",
+                "pond": "Whiscash has surfaced every hour today and looked up the hill.",
+                "yard": "Munchlax has chalked a game board on the Guild Grounds. Twice. The rain got the first one.",
+                "post-intro": "There is mail for your team. It is down at the Landing, which is the opposite of mail."
+            },
+            "summons": {
+                "guild-induction": "Ampharos catches up with {{player}} by the well, out of breath, carrying a ledger he did not need to bring.",
+                "wrongness": "Someone reads the cancelled notice out in the square. Nobody can find the road it names.",
+                "chat-intro": "Ampharos presses a chat badge into {{player}}’s paw. “I had a speech. You are being spared it.”",
+                "pond": "Word comes up from the Landing: Whiscash would like a word, and will not be climbing the hill for it.",
+                "yard": "Munchlax arrives in the square already mid-sentence about whose turn it was.",
+                "post-intro": "Pelipper finally delivers, having concluded that delivering is, on reflection, the job."
+            },
+            "dismiss": {
+                "now": "Now",
+                "later": "Not now"
+            },
+            "deferred": {
+                "1": "…Another time, then."
+            },
+            "settled": {
+                "1": "It will keep. You know where to find it."
+            }
+        },
         "wardrobe": {
             "title": "Wardrobe",
             "hint": "Choose one hat and one necklace for this Pokémon. Save to wear them.",
@@ -921,11 +957,14 @@
             "in-air": "{{bet}} Poké on {{side}} — in the air…",
             "flipping": "The coin is in the air…",
             "table-rules": "Table rules",
-            "daily": "Free daily toss",
+            "tabs": "Choose a game",
+            "tab": {
+                "blackjack": "Blackjack",
+                "coin": "Coin toss",
+                "dig": "Daily Dig"
+            },
             "station": "Meowth's Casino",
             "title": "Play Yard Casino",
-            "intro": "Welcome to Meowth’s corner! Bet carried Poké; your bank savings stay safe.",
-            "meowth": "Meowth: coin wagers & free daily toss",
             "leave": "Leave",
             "coin": "Heads or tails",
             "blackjack": "Blackjack against the house",
@@ -1320,24 +1359,37 @@
             }
         },
         "daily": {
-            "coin": {
-                "station": "Meowth's Coin Toss",
-                "station-spent": "Coin Toss (done today)",
-                "greet": "One toss a day, and the coin decides — not me, and not you. That's the only reason it's worth anything.",
-                "greet-spent": "You've had your toss today. The coin's asleep. Come back when the sun's been round again.",
-                "title": "Meowth's Coin Toss",
-                "loading": "Meowth turns the coin over, checking both faces are still where he left them.",
-                "intro": "One toss a day. Heads takes the pot; tails takes nothing but the walk home.",
-                "prize": "Today's pot: {{item}} and {{money}} Poké.",
-                "flip": "Flip the coin",
-                "flipping": "The coin is in the air…",
-                "won": "Heads! The pot is yours: {{item}} and {{money}} Poké.",
-                "lost": "Tails. Nothing today — and nothing lost but the asking.",
-                "spent-won": "Today's toss already came up heads: {{item}} and {{money}} Poké.",
-                "spent-lost": "Today's toss already came up tails. The next one belongs to tomorrow.",
-                "offline": "Meowth pockets the coin. “Can't toss what I can't write down. Come back when the post is running — your toss keeps till then.”",
-                "signed-out": "Meowth taps the ledger. “No name in the book, no toss. Sign in and the coin's yours — it'll keep till you do.”",
-                "close": "Step back"
+            "dig": {
+                "how": "How to dig",
+                "loading": "Diglett checks the tunnels are still where he left them.",
+                "intro": "One free dig a day. Ten seconds, nine holes — hit every Diglett that pops up, and mind the Dugtrio: it’s worth three.",
+                "pot": "Today’s pot: {{item}} and {{money}} Poké.",
+                "band": {
+                    "gold": "{{n}} pts — the whole pot.",
+                    "silver": "{{n}} pts — the Poké, without the item.",
+                    "bronze": "{{n}} pts — half the Poké."
+                },
+                "clock": "Time left",
+                "time": "{{s}}s",
+                "countdown": "{{n}}…",
+                "go": "Dig!",
+                "score": "Score: {{score}}",
+                "board": "Nine holes",
+                "hole": {
+                    "empty": "Hole {{n}}, empty",
+                    "diglett": "Hole {{n}}, Diglett is up",
+                    "dugtrio": "Hole {{n}}, Dugtrio is up"
+                },
+                "keys": "Arrow keys move, Enter hits. Keys 1–9 hit a hole outright.",
+                "start": "Start digging",
+                "done": "Time! Score {{score}} — {{hits}} of {{pops}}. {{result}}",
+                "spent": "You’ve had your dig today. Score {{score}}. {{result}}",
+                "tier": {
+                    "gold": "The whole pot is yours: {{item}} and {{money}} Poké.",
+                    "silver": "{{money}} Poké — the item stays in the tin.",
+                    "bronze": "{{money}} Poké for the effort.",
+                    "none": "Nothing this time — and nothing lost but the asking."
+                }
             }
         },
         "visitor": {
@@ -2453,6 +2505,8 @@
                 "nothing-held": "Nothing in hand.",
                 "nothing-here": "Nothing here to pick up.",
                 "none-left": "You have no {{item}} left to place.",
+                "no-storage-room": "There is nowhere to put {{item}} — your storeroom and your bag are both full. Make room, then pick it up again.",
+                "stuck-in-storage": "{{item}} is waiting in the locked over-cap delivery bin, and your bag is full, so it cannot come out. Make room in your bag or your storeroom, then try again.",
                 "nothing-to-undo": "Nothing left to undo.",
                 "undone": "Undone.",
                 "wallpaper-set": "Walls redone in {{item}}.",
@@ -2519,6 +2573,12 @@
                 }
             },
             "residents": {
+                "tabs": "Resident lists",
+                "cell-label": "{{item}}, level {{level}}",
+                "summary": "{{item}} · Lv {{level}} · {{types}}",
+                "hint": "Choose a Pokémon to see what you can do with them.",
+                "actions-label": "What to do with {{item}}",
+                "back": "Back",
                 "title": "Residents",
                 "count": "{{used}} of {{total}} living here",
                 "living-here": "Living here",
@@ -2613,7 +2673,9 @@
                     "read": "Read",
                     "sleep": "Sleep",
                     "chest": "Storage",
-                    "water": "Water"
+                    "water": "Water",
+                    "water-done": "Watered",
+                    "water-wilted": "Water (wilting)"
                 },
                 "stand": "Stand up",
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
@@ -2670,7 +2732,8 @@
                     "wilted": "A bloom has gone grey at the edges. Three days without water will do that — one more and it is gone.",
                     "died": "Where a flower stood there is a patch of weeds. It went too long dry.",
                     "hybrid": "A rare bloom, and the first of its kind here. Word travels: there are tickets waiting for you at the Play Yard.",
-                    "set-complete": "That is every colour of one flower, all of them grown here. Kecleon's cousin will have the wild strain on the shelf now."
+                    "set-complete": "That is every colour of one flower, all of them grown here. Kecleon's cousin will have the wild strain on the shelf now.",
+                    "quiet": "The garden is exactly as you left it. Nothing drank last night, so nothing has moved."
                 }
             },
             "terrain": {
@@ -2798,11 +2861,11 @@
                 },
                 "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
                 "how": {
-                    "title": "How to fish",
                     "1": "Cast, then watch the bobber. Something down there is making up its mind.",
                     "2": "The moment it dips, strike using the Strike button.",
                     "3": "Then hold the same button to reel — and let go the instant the line pulls, or it snaps.",
-                    "4": "What you land is recorded in the Log, and pays a pond ticket."
+                    "4": "What you land is recorded in the Log, and pays a pond ticket.",
+                    "title": "How to fish"
                 },
                 "ticketsHelp": "Tickets: {{perCatch}} for every Pokémon you land, up to {{cap}} a day, and {{bonus}} more the first time you land today's contest catch. Spend them under Rods & Prizes.",
                 "currentRod": "Rod",
@@ -2833,6 +2896,21 @@
                 "hint": "{{strike}}: strike & reel · hold to reel, release on pulls · {{leave}}: leave",
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
+                "sizeCm": "{{n}} cm",
+                "shinyBadge": "Shiny",
+                "catch": {
+                    "pearl": "Pearl",
+                    "bigPearl": "Big pearl",
+                    "furniture": "Sunken flotsam",
+                    "lines": "A lost line"
+                },
+                "tier": {
+                    "common": "Common",
+                    "uncommon": "Uncommon",
+                    "rare": "Rare",
+                    "veryRare": "Very rare",
+                    "legendary": "Legendary"
+                },
                 "phase": {
                     "starting": "Preparing your line…",
                     "wait": "The bobber drifts…",
@@ -3276,7 +3354,7 @@
                 "rank": "Your rank-up prize is a",
                 "mission": "The mission reward is a",
                 "bonus": "The rescued team left you a",
-                "coin": "Meowth's coin pot is a",
+                "dig": "Today’s dig turned up a",
                 "boss": "The boss dropped a",
                 "clear": "Your first clear earned a",
                 "dojo": "The dojo prize is a",
@@ -3293,6 +3371,25 @@
             }
         },
         "storage": {
+            "back": "Back",
+            "slots": "{{count}} slots",
+            "locked": "Locked",
+            "actions-label": "What to do with {{item}}",
+            "deposit": "Deposit",
+            "deposit-one": "Deposit one {{item}}",
+            "deposit-all": "Deposit all ×{{count}}",
+            "deposit-all-aria": "Deposit all {{count}} {{item}}",
+            "filter": {
+                "label": "Show",
+                "all": "Everything",
+                "dungeon": "Dungeon items",
+                "held": "Held items",
+                "base": "Base & garden"
+            },
+            "withdraw": "Withdraw",
+            "withdraw-one": "Withdraw one {{item}}",
+            "withdraw-all": "Withdraw all ×{{count}}",
+            "withdraw-all-aria": "Withdraw all {{count}} {{item}}",
             "lists": "Storage lists",
             "bag": "Your bag",
             "vault": "In storage",
@@ -3316,6 +3413,17 @@
                 "put-back": "Put them back",
                 "steal": "Run for it!"
             },
+            "grid": {
+                "hint": "Move the cursor over a ware for details.",
+                "price": "{{price}} Poké",
+                "stock": "{{count}} in stock",
+                "owned": "you have {{count}}",
+                "soldOut": "Sold out",
+                "cantAfford": "Not enough Poké",
+                "allStuck": "Every one is stuck to your bag",
+                "actions-label": "What to do with {{item}}",
+                "back": "Back"
+            },
             "noArt": {
                 "marker": "no art yet"
             },
@@ -3332,7 +3440,11 @@
             },
             "item": {
                 "orb-no-effect": "The orb was used up, but it had no effect!",
-                "orb-thrown": "{{name}} is unaffected! The orb was used up. Use orbs to activate their effects."
+                "orb-thrown": "{{name}} is unaffected! The orb was used up. Use orbs to activate their effects.",
+                "no-effect": "Nothing happened.",
+                "speed-boost": "{{name}} ate the {{item}}! It sped up!",
+                "speed-already": "{{name}} is already moving fast!",
+                "team-protect": "A shield settled over the whole team!"
             },
             "defeat": {
                 "title": "You were defeated…",
@@ -3359,6 +3471,13 @@
                 "windy": "It's getting windy…",
                 "blew-out": "The wind blew you out of the dungeon!",
                 "banner-label": "Floor warning"
+            },
+            "specs": {
+                "zoom-locked": "Your eyes won't pull that far! Farsight Specs let you zoom the view in and out.",
+                "xray-active": "X-Ray Specs: items and foes shown"
+            },
+            "monsterHouse": {
+                "banner": "It's a monster house!"
             }
         },
         "district": {
@@ -3465,6 +3584,82 @@
                 "anim": "Your Pokémon acts it out.",
                 "portrait": "Your portrait pops up as a reaction.",
                 "emoji": "A little symbol pops over your head."
+            }
+        },
+        "rhythm": {
+            "ui": {
+                "title": "The Stadium",
+                "loading": "Cueing the track…",
+                "chartFailed": "The track will not load. The floor keeps dancing without you.",
+                "leave": "Leave",
+                "again": "Again",
+                "results": "How you danced",
+                "getReady": "Get ready…",
+                "go": "Go!",
+                "score": "Score {{score}}",
+                "combo": "{{combo}} combo",
+                "accuracy": "Accuracy {{pct}}%",
+                "maxCombo": "Best combo",
+                "finalScore": "Score",
+                "fullCombo": "Full combo! You did not drop one.",
+                "payout": "Earned {{money}} Poké",
+                "summary": "Rank {{grade}}, {{pct}}% accuracy, {{money}} Poké.",
+                "hint": "{{keys}} to hit the arrows · {{leave}} to step off the floor",
+                "keys": "Arrows or WASD",
+                "pad": "D-pad, stick or face buttons",
+                "touch": "Tap the lanes",
+                "comboWord": "combo",
+                "multiplier": "\u00d7{{mult}}",
+                "timeLeft": "{{sec}}s left",
+                "songProgress": "Song progress",
+                "early": "Early",
+                "late": "Late",
+                "rank": "Rank",
+                "notesHit": "Notes hit",
+                "payoutLabel": "Payout",
+                "counting": "In {{sec}}",
+                "judge": {
+                    "perfect": "Perfect",
+                    "great": "Great",
+                    "good": "Good",
+                    "miss": "Miss"
+                }
+            },
+            "lane": {
+                "left": "Left arrow",
+                "down": "Down arrow",
+                "up": "Up arrow",
+                "right": "Right arrow"
+            },
+            "grade": {
+                "s": "S",
+                "a": "A",
+                "b": "B",
+                "c": "C",
+                "d": "D"
+            },
+            "chart": {
+                "stadiumRave": "Stadium Rave"
+            },
+            "club": {
+                "prompt": "Dance with the star",
+                "station": "Bellossom — The Stadium",
+                "marquee": "THE STADIUM",
+                "star": "Star Dancer",
+                "dj": "DJ",
+                "bar": "The Dream Bar",
+                "barPrompt": "Order a {{item}} ({{price}} Poké)",
+                "leavePrompt": "Leave the Stadium",
+                "zoomHint": "Hold to zoom in on yourself \u2014 try it on the beat",
+                "floorHint": "Arrows, WASD or the stick to walk",
+                "drinkTitle": "{{item}}",
+                "drinkBody": "Shuckle slides a bottle of {{item}} along the counter. {{price}} Pok\u00e9?",
+                "drinkYes": "Order one",
+                "drinkNo": "Not tonight",
+                "drinkPoured": "Cheers! The {{item}} goes in your bag.",
+                "drinkBroke": "Not enough Pok\u00e9 for that one.",
+                "drinkNoRoom": "Your bag is too full to take it.",
+                "leaveHint": "Walk to the doorway to leave \u00b7 [Esc]"
             }
         }
     },

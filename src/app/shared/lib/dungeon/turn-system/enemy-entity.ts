@@ -1,6 +1,7 @@
 import type { Scene } from 'phaser';
 import { tileToWorld } from '../../../config/dungeon.config';
 import { deltaToDir } from '../grid-util';
+import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
 import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import { EnemyAI } from './enemy-ai';
 import { getPMDMove } from '../../pokemon-data';
@@ -14,9 +15,11 @@ import type {
 } from './entity-types';
 import { hasStatus } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
+import {
+    playMonsterHouseDropIn,
+    type MonsterHouseDropOptions,
+} from '../monster-house-drop';
 
-const MOVE_DURATION_MS = 200;
-const MOVE_DURATION_FAST_MS = 50;
 const ATTACK_TIMEOUT_MS = 400;
 /** Slack over a walk tween's own duration before the safety net fires. */
 const MOVE_TWEEN_GRACE_MS = 120;
@@ -56,6 +59,8 @@ export class EnemyEntity implements DungeonEntity {
     private badges?: StatusBadgeRig;
     /** True while the confusion marker for THIS bout of confusion is spent. */
     private markedConfused = false;
+    /** Mid Monster-House fall — see `playSpawnDropIn` / `finishDropIn`. */
+    private droppingIn = false;
 
     constructor(
         public readonly id: string,
@@ -80,6 +85,8 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     async waitForAction(engine: TurnEngineContext, movementOnly = false): Promise<EntityAction> {
+        // An ambusher that gets a turn is on the ground by definition.
+        this.finishDropIn();
         const hadTarget = !!this.lastKnownPlayerPos;
         const action = EnemyAI.decide(this, engine, movementOnly);
         this.showAggroMarker(hadTarget);
@@ -162,9 +169,23 @@ export class EnemyEntity implements DungeonEntity {
         }
 
         const fast = engine.isRunning?.() ?? false;
-        const duration = fast ? MOVE_DURATION_FAST_MS : MOVE_DURATION_MS;
+        // Walk for exactly as long as the round does, so this sprite lands on
+        // its tile in the same frame the leader lands on his. A fixed tween
+        // length cannot do that: the leader is integrated per frame at a
+        // constant pace, so his step is 250ms across a tile and 354ms across
+        // a diagonal, and a follower given a flat 200ms crossed early and
+        // then stood still for the rest of the round — the tile-to-tile
+        // stutter that made the party look choppier than the player
+        // (grid-walk.ts has the measurements).
+        const duration = clampStepDurationMs(
+            engine.stepDurationMs?.() ?? defaultStepDurationMs(fast),
+            fast,
+        );
 
-        this.animationDriver.playWalk(this.direction);
+        // `fast` also drives the leg cadence (timeScale 2.5), exactly as the
+        // leader's own startWalkAnimation does — a running follower used to
+        // slide across the tile at a walking animation rate.
+        this.animationDriver.playWalk(this.direction, fast);
 
         await new Promise<void>(resolve => {
             let settled = false;
@@ -350,6 +371,42 @@ export class EnemyEntity implements DungeonEntity {
             this.sprite.on('animationcomplete', handler);
             this.scene.time.delayedCall(500, finish);
         });
+    }
+
+    /**
+     * Monster House arrival (doc 30 §1.7): fall onto the tile the sprites
+     * were just placed on. Cosmetic and non-blocking — the engine already
+     * holds this entity, so nothing waits on the tween.
+     *
+     * Off-camera members skip it: their sprites are not drawn, and a tween
+     * that starts above a tile nobody can see is pure cost.
+     */
+    playSpawnDropIn(options: MonsterHouseDropOptions): void {
+        if (!this.sprite?.scene) return;
+        if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) return;
+        this.droppingIn = true;
+        playMonsterHouseDropIn(this.scene.tweens, this.sprite, this.shadow, options);
+    }
+
+    /**
+     * Land NOW, wherever the fall had got to. Called when this entity is
+     * given a turn: a mob that acts while still in the air would drag its
+     * drop tween against its own walk tween for the rest of the fall.
+     */
+    private finishDropIn(): void {
+        if (!this.droppingIn) return;
+        this.droppingIn = false;
+        if (!this.sprite?.scene) return;
+        this.scene.tweens.killTweensOf(this.sprite);
+        this.scene.tweens.killTweensOf(this.shadow);
+        const worldX = tileToWorld(this.position.x);
+        const worldY = tileToWorld(this.position.y);
+        this.sprite.setPosition(worldX, worldY);
+        this.sprite.setScale(1, 1);
+        this.sprite.setAlpha(1);
+        this.shadow.setPosition(worldX, worldY);
+        this.shadow.setScale(1, 1);
+        this.shadow.setAlpha(1);
     }
 
     async playFaint(): Promise<void> {

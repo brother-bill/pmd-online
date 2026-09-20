@@ -7,6 +7,14 @@ beat-by-beat director/stage calls, music in/out, i18n namespace, and the exact
 state reads/writes. Docs 13/14 stay the "what/why"; this doc is the "exactly
 how."_
 
+_**Since 2026-09-20 the scenes below are also declared as data.** Every beat id
+in this document appears in `ACT1_CAMPAIGN` (`shared/lib/story/campaigns/`), and
+the director in [doc 35](35-story-campaigns-and-push.md) decides **when** each
+one is handed to a scene. Nothing here changed: the triggers, gates, staging,
+music and state writes are as specified below, and the six beats that used to
+wait at a station or a board now also come to the player if they do not go
+looking. Doc 35 §4 is the table of exactly which, and by how much._
+
 ## §0 Conventions used below
 
 - **Cast** always means `StoryStateService.cast()` — `{ hero, partner }`

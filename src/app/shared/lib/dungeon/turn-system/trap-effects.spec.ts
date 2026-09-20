@@ -287,6 +287,104 @@ describe('trap effects (doc 30 §1.2)', () => {
         expect(victim.stats.travelSpeed).toBe(1);
     });
 
+    /**
+     * The owner's rule (doc 07 §5): a Wonder Tile resets status conditions
+     * too, except the ones EoS only lets an ITEM clear. Until 2026-09-20 it
+     * was stat-only — you stepped on one asleep and walked off it asleep.
+     */
+    it('Wonder Tile shakes off the timed statuses and leaves the item-only ones', () => {
+        const { handler, context, messages } = harness();
+        const victim = entity();
+        victim.statuses = [
+            { type: 'badPoison', turnsLeft: -1 },
+            { type: 'sleep', turnsLeft: 5 },
+            { type: 'confusion', turnsLeft: 3 },
+            { type: 'leechSeed', turnsLeft: -1, data: { sourceId: 'e2' } },
+            { type: 'reflect', turnsLeft: 6 },
+        ];
+        handler.applyTrapEffect(TrapType.WonderTile, victim, context);
+
+        expect(victim.statuses.map(s => s.type)).toEqual([
+            'badPoison',
+            'leechSeed',
+            'reflect',
+        ]);
+        expect(messages.some(m => /woke up/i.test(m))).toBe(true);
+        expect(messages.some(m => /confusion/i.test(m))).toBe(true);
+        expect(messages.some(m => /poison/i.test(m))).toBe(false);
+    });
+
+    it('Wonder Tile fires for an enemy the same way it fires for the leader', () => {
+        const { handler, context } = harness();
+        const foe = entity({ isPlayer: false });
+        foe.statuses = [{ type: 'paralysis', turnsLeft: 4 }];
+        foe.stats.statStages.atk = 4;
+        handler.applyTrapEffect(TrapType.WonderTile, foe, context);
+        expect(foe.statuses).toEqual([]);
+        expect(foe.stats.statStages.atk).toBe(DEFAULT_PMD_STAT_STAGES.atk);
+    });
+
+    /**
+     * Whose bag a Trip Trap empties. Before 2026-09-20 it was always the
+     * LEADER's, whoever tripped — an enemy across the room took a slot out
+     * of your Treasure Bag and scattered it at its own feet.
+     */
+    describe('Trip Trap ownership', () => {
+        it('takes a bag item off the leader and hands it to the caller to scatter', () => {
+            const { handler, context, messages, store } = harness({
+                inventory: [{ itemKey: 'oran_berry', count: 3 }],
+            });
+            const leader = entity({ isPlayer: true, speciesName: 'Charmander' });
+            const result = handler.applyTrapEffect(TrapType.Trip, leader, context);
+            expect(result.droppedItemKey).toBe('oran_berry');
+            expect(store.inventory()).toHaveLength(0);
+            expect(messages.join(' ')).toMatch(/tripped and dropped/i);
+        });
+
+        it('never touches the leader bag when something ELSE trips', () => {
+            const { handler, context, messages, store } = harness({
+                inventory: [{ itemKey: 'reviver_seed', count: 1 }],
+            });
+            const foe = entity({ id: 'enemy-1', speciesName: 'Rattata' });
+            const result = handler.applyTrapEffect(TrapType.Trip, foe, context);
+            expect(result.droppedItemKey).toBeUndefined();
+            expect(store.inventory()).toEqual([{ itemKey: 'reviver_seed', count: 1 }]);
+            expect(messages).toEqual(['Rattata tripped!']);
+        });
+
+        it('shakes a held item loose from the mob that tripped (EoS)', () => {
+            const { handler, context, messages, store } = harness({
+                inventory: [{ itemKey: 'reviver_seed', count: 1 }],
+            });
+            const foe = entity({ id: 'enemy-1', speciesName: 'Rattata' });
+            foe.heldItem = 'oran_berry';
+            const result = handler.applyTrapEffect(TrapType.Trip, foe, context);
+            expect(result.droppedItemKey).toBe('oran_berry');
+            expect(foe.heldItem).toBeNull();
+            expect(store.inventory()).toEqual([{ itemKey: 'reviver_seed', count: 1 }]);
+            expect(messages.join(' ')).toMatch(/Rattata tripped and dropped/i);
+        });
+
+        it('treats an ally like a mob — only the leader carries the bag', () => {
+            const { handler, context, store } = harness({
+                inventory: [{ itemKey: 'apple', count: 2 }],
+            });
+            const ally = entity({ id: 'ally-1', isAlly: true, speciesName: 'Bulbasaur' });
+            handler.applyTrapEffect(TrapType.Trip, ally, context);
+            expect(store.inventory()).toEqual([{ itemKey: 'apple', count: 2 }]);
+        });
+    });
+
+    it('Wonder Tile says nothing about statuses when there are none to shake', () => {
+        const { handler, context, messages } = harness();
+        const victim = entity();
+        victim.statuses = [{ type: 'poison', turnsLeft: -1 }];
+        handler.applyTrapEffect(TrapType.WonderTile, victim, context);
+        expect(victim.statuses.map(s => s.type)).toEqual(['poison']);
+        // Only the two stat lines — no phantom "recovered" line
+        expect(messages).toHaveLength(2);
+    });
+
     it('Random fires some OTHER trap, deterministically per seed', () => {
         const draws = [0.05, 0.05, 0.05];
         let i = 0;

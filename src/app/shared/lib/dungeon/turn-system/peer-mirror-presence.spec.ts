@@ -98,9 +98,15 @@ describe('peer mirror ← presence (doc 10 §2.1)', () => {
 });
 
 /**
- * A Trip trap knocks an item out of the bag. Before 2026-07-27 nothing
- * consumed the dropped key: the log announced "tripped and dropped a X" and
- * the item was destroyed outright — in single player too.
+ * A Trip trap knocks an item out of the LEADER's bag. Before 2026-07-27
+ * nothing consumed the dropped key: the log announced "tripped and dropped
+ * a X" and the item was destroyed outright — in single player too.
+ *
+ * The subject here has always been the leader — it is the leader's Treasure
+ * Bag the store stands for — but it never said `isPlayer` out loud, and the
+ * handler did not ask. That is how "any tripper empties YOUR bag" hid until
+ * 2026-09-20; the flag is now load-bearing and `trap-effects.spec.ts` owns
+ * the other half (a mob drops what it holds, not what you hold).
  */
 describe('Trip trap keeps the item (doc 06)', () => {
     function makeHandler(inventory: { itemKey: string; count: number }[]) {
@@ -120,7 +126,7 @@ describe('Trip trap keeps the item (doc 06)', () => {
         const context = {
             addMessage: (m: string) => void messages.push(m),
         } as unknown as TurnEngineContext;
-        const entity = { speciesName: 'Pikachu' } as unknown as DungeonEntity;
+        const entity = { speciesName: 'Pikachu', isPlayer: true } as unknown as DungeonEntity;
         return { handler, context, entity, messages };
     }
 
