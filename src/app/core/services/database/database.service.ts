@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagMigrations, pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedRegistration,
@@ -172,6 +172,52 @@ export interface PmdPendingGrant {
     outcome?: PmdGrantOutcome;
     /** What the destination stack should read once the write has landed. */
     expectQty?: number;
+    createdAt: string;
+    settledAt?: string;
+}
+
+/** Which way a furniture transfer was moving (pmdFurnitureTransfers). */
+export type PmdFurnitureTransferDirection = 'to-home' | 'to-inventory';
+
+/**
+ * How an unfinished transfer was closed out on the next load:
+ * - `completed`  — both halves had landed; only the settle was missing.
+ * - `rolled-back`— neither half had landed; nothing to repair.
+ * - `debited`    — the piece was placed but never taken out of the player's
+ *                  things; the missing debit was applied.
+ * - `credited`   — the piece had left the home but was never handed back;
+ *                  the missing credit was applied.
+ * - `unplaced`   — the piece was handed back AND still placed; the stale
+ *                  placement was removed.
+ * - `abandoned`  — the repair itself could not be applied (the copy to debit
+ *                  is stuck/locked, or the home write failed). Recorded, not
+ *                  retried forever.
+ */
+export type PmdFurnitureTransferOutcome =
+    | 'completed'
+    | 'rolled-back'
+    | 'debited'
+    | 'credited'
+    | 'unplaced'
+    | 'abandoned';
+
+/**
+ * One in-flight furniture transfer. Written before the first of the
+ * transfer's two writes and settled after the second, so a row left `open`
+ * names a transfer that was interrupted between them; see
+ * pmdFurnitureTransferSchema for why neither half can be assumed.
+ */
+export interface PmdFurnitureTransfer {
+    /** `furniture:<direction>:<instanceId>` — one row per placement moved. */
+    id: string;
+    itemId: string;
+    direction: PmdFurnitureTransferDirection;
+    /** The placement being created ('to-home') or removed ('to-inventory'). */
+    instanceId: string;
+    /** Owned count across bag + storage once the inventory half has landed. */
+    expectOwned: number;
+    status: 'open' | 'settled';
+    outcome?: PmdFurnitureTransferOutcome;
     createdAt: string;
     settledAt?: string;
 }
@@ -376,6 +422,7 @@ interface DatabaseCollections {
     pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
     pmdPendingGrants: RxCollection<PmdPendingGrant>;
+    pmdFurnitureTransfers: RxCollection<PmdFurnitureTransfer>;
     pmdRunState: RxCollection<PmdRunState>;
     pmdHome: RxCollection<PmdHome>;
     pmdTownRecords: RxCollection<PmdTownRecords>;
@@ -517,6 +564,11 @@ export class DatabaseService {
                 // which is exactly what it had.
                 pmdPendingGrants: {
                     schema: pmdPendingGrantSchema,
+                },
+                // Also new at version 0: a save that predates it arrives with
+                // no in-flight transfers, which is what it had.
+                pmdFurnitureTransfers: {
+                    schema: pmdFurnitureTransferSchema,
                 },
                 pmdHome: {
                     schema: pmdHomeSchema,
