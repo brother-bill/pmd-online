@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HomeEditorStore } from './home-editor.store';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
+import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, roomDoor } from '../../../shared/lib/home/placement';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
@@ -95,6 +96,10 @@ function setup(configure: (save: FakeSave) => void = () => undefined) {
             HomeEditorStore,
             { provide: SaveService, useValue: save },
             { provide: SyncService, useValue: { markDirty } },
+            // Recovery is a load-time read of the REAL database; the editor
+            // under test is not what it repairs, and letting it reach Dexie
+            // from jsdom would open a database no spec asked for.
+            { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
         ],
     });
     return { save, markDirty, store: TestBed.inject(HomeEditorStore) };

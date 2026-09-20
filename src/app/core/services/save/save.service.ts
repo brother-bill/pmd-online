@@ -17,7 +17,7 @@ import type {
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { FurnitureTransferJournal } from '../home/furniture-transfer.journal';
-import { movedInstance, ownedCopies } from '../../../shared/lib/home/transfer-recovery';
+import { isPlaced, movedInstance, ownedCopies } from '../../../shared/lib/home/transfer-recovery';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
@@ -440,6 +440,34 @@ export class SaveService {
             // twice until the next load reads the row and un-places it.
             await this.writeHome(patch);
             if (journalId) await this.transfers.settle(journalId, 'completed');
+        });
+    }
+
+    /**
+     * Drop ONE placement from the stored layout by instance id, under the
+     * home lock. For transfer repair only: a piece that reached the player's
+     * things but never left the room is stale furniture, and this is what
+     * removes it without needing the editor's in-memory rooms (the repair
+     * runs before the editor has loaded anything).
+     *
+     * False = the instance was not there, which the repair reads as "already
+     * gone" rather than as a failure.
+     */
+    removeHomePlacement(instanceId: string): Promise<boolean> {
+        return this.queueHomeWrite(async () => {
+            const home = await this.readHome();
+            if (!isPlaced(home.rooms, instanceId)) return false;
+            const rooms = (home.rooms ?? []).map(room => {
+                const placed = room['placed'];
+                if (!Array.isArray(placed)) return room;
+                return {
+                    ...room,
+                    placed: placed.filter(item =>
+                        (item as Record<string, unknown> | null)?.['instanceId'] !== instanceId),
+                };
+            });
+            await this.writeHome({ rooms });
+            return true;
         });
     }
 
@@ -1677,6 +1705,13 @@ export class SaveService {
         // in which case the blob keys are carried but not applied.
         await this.importSyncExtra('home', blob.home);
         await this.importSyncExtra('townRecords', blob.townRecords);
+
+        // An open transfer row counted `expectOwned` against the save that
+        // was just replaced, and the home it named is gone too. Repairing
+        // the restored save against those numbers would move a piece on the
+        // strength of a fact about a different save, so the ledger goes with
+        // the save it described.
+        await this.transfers.clear();
 
         // Done AFTER the restore, or the blob would put the queue straight
         // back. A restore replaces the roster wholesale, so queued MINTS now

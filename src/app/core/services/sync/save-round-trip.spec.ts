@@ -71,6 +71,9 @@ class FakeDatabaseService {
         pmdStorage: new FakeCollection('itemId'),
         pmdMissions: new FakeCollection('id'),
         pmdProgress: new FakeCollection('id'),
+        // A restore drops the in-flight transfer ledger: its rows describe
+        // the save being replaced (doc 22 §5.4).
+        pmdFurnitureTransfers: new FakeCollection('id'),
     };
 
     /** Collections a later ticket registers (doc 22 home, doc 19 §8 records). */
