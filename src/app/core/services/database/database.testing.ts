@@ -161,6 +161,8 @@ export function fakeDatabaseService(seed: {
     missions?: Row[];
     townRecords?: Row[];
     pendingGrants?: Row[];
+    home?: Row[];
+    furnitureTransfers?: Row[];
 } = {}) {
     const collections = {
         pmdRoster: new FakeCollection('id', seed.roster ?? []),
@@ -170,6 +172,8 @@ export function fakeDatabaseService(seed: {
         pmdMissions: new FakeCollection('id', seed.missions ?? []),
         pmdTownRecords: new FakeCollection('id', seed.townRecords ?? []),
         pmdPendingGrants: new FakeCollection('id', seed.pendingGrants ?? []),
+        pmdHome: new FakeCollection('id', seed.home ?? []),
+        pmdFurnitureTransfers: new FakeCollection('id', seed.furnitureTransfers ?? []),
     };
     return {
         collections,

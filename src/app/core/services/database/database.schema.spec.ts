@@ -1,4 +1,4 @@
-import { pmdHomeSchema, pmdRunStateSchema } from './database.schema';
+import { pmdFurnitureTransferSchema, pmdHomeSchema, pmdRunStateSchema } from './database.schema';
 
 describe('pmdRunStateSchema', () => {
     it('stores theft value without requiring it on legacy saves', () => {
@@ -46,5 +46,37 @@ describe('pmdHomeSchema (doc 22 §4)', () => {
 
     it('stores residents as roster ids, not records (doc 22 §7)', () => {
         expect(pmdHomeSchema.properties.residents.items).toEqual({ type: 'string' });
+    });
+});
+
+describe('pmdFurnitureTransferSchema (doc 22 §5.4)', () => {
+    it('is a fresh collection at version 0 — nothing to migrate', () => {
+        expect(pmdFurnitureTransferSchema.version).toBe(0);
+        expect(pmdFurnitureTransferSchema.primaryKey).toBe('id');
+    });
+
+    it('requires both halves of the read a resumed transfer depends on', () => {
+        // `instanceId` answers "did the home write land", `expectOwned`
+        // answers "did the inventory write land". A row missing either is a
+        // transfer that can only be guessed at, which is the failure this
+        // collection exists to remove — so both are required, not optional.
+        expect(pmdFurnitureTransferSchema.required).toEqual([
+            'id',
+            'itemId',
+            'direction',
+            'instanceId',
+            'expectOwned',
+            'status',
+            'createdAt',
+        ]);
+    });
+
+    it('stores direction, status and outcome as free strings', () => {
+        // Same reason `pmdHome.visibility` is a string: a row written by a
+        // later build may name an outcome this one has never heard of, and
+        // the clamp belongs in code, not in a stored schema.
+        for (const field of ['direction', 'status', 'outcome'] as const) {
+            expect(pmdFurnitureTransferSchema.properties[field]).toEqual({ type: 'string' });
+        }
     });
 });
