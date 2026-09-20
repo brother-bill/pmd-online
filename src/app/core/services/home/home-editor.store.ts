@@ -5,6 +5,7 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { HomeService } from './home.service';
 import { HomeVisitStore } from './home-visit.store';
+import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
 import {
     FURNITURE_REGISTRY,
     getFurnitureDef,
@@ -109,6 +110,7 @@ export class HomeEditorStore {
     private readonly sync = inject(SyncService);
     private readonly homes = inject(HomeService);
     private readonly visits = inject(HomeVisitStore);
+    private readonly recovery = inject(FurnitureTransferRecovery);
 
     // ─── state ───
 
@@ -255,6 +257,11 @@ export class HomeEditorStore {
     }
 
     private async load(): Promise<boolean> {
+        // Before the layout and the palette are read, not after: both are
+        // built from the same two collections an interrupted transfer left
+        // disagreeing, and this is the single loader the plot scene and the
+        // editor both come through (doc 22 §5.4).
+        await this.recovery.recover();
         const home = await this.save.getHome();
         const tier = home.tier ?? 0;
         const shapes = roomsForTier(tier);
