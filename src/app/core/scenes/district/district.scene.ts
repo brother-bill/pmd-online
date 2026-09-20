@@ -3,11 +3,11 @@ import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../services/input/input-device.service';
 import { inject, isDevMode } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { BaseScene } from '../base/base.scene';
 import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
 import { AssetService } from '../../services/asset.service';
 import { DialogService } from '../../services/dialog/dialog.service';
+import { StorySayService } from '../../services/dialog/story-say.service';
 import { SaveService } from '../../services/save/save.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import { MusicService } from '../../services/music/music.service';
@@ -29,10 +29,8 @@ import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { StoryScript } from '../../../shared/lib/story/story-script';
-import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type {
     StoryLine,
-    StoryTextData,
     StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
@@ -136,6 +134,7 @@ export abstract class DistrictScene extends BaseScene {
 
     protected readonly assetService = inject(AssetService);
     protected readonly dialogService = inject(DialogService);
+    protected readonly storySay = inject(StorySayService);
     protected readonly save = inject(SaveService);
     protected readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
@@ -1119,18 +1118,12 @@ export abstract class DistrictScene extends BaseScene {
 
     /** PMD story dialogue (portraits + emotions); resolves the choices made. */
     protected async sayStory(lines: (string | StoryLine)[]): Promise<StoryTextResult> {
-        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
-            StoryTextDialogComponent,
-            {
-                data: { lines },
-                disableClose: true,
-                backdropClass: 'cdk-overlay-transparent-backdrop',
-            },
-        );
-        const picks = (await firstValueFrom(ref.closed)) as unknown as
-            | StoryTextResult
-            | undefined;
-        return picks ?? {};
+        // StorySayService, not a dialog per call: back-to-back beats reuse
+        // the open box instead of closing and reopening it between sentences.
+        return this.storySay.say(lines, {
+            disableClose: true,
+            backdropClass: 'cdk-overlay-transparent-backdrop',
+        });
     }
 
     /** The keyed say-pipeline bound to the recorded cast; null pre-cast. */

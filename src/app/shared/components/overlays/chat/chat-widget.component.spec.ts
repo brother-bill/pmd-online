@@ -10,6 +10,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
+import { BALANCE } from '../../../config/balance.config';
 import { Scenes } from '../../../enums/scenes';
 import { ChatWidgetComponent } from './chat-widget.component';
 
@@ -727,5 +728,143 @@ describe('ChatWidgetComponent — on-screen text entry', () => {
         await ui.fixture.whenStable();
         expect(ui.chat.panelOpen()).toBe(false);
         expect(ui.pad.registered.has('chatKeyPick')).toBe(false);
+    });
+});
+
+/**
+ * The 2026-09-20 playtest round, in the owner's words: "the chat when closed
+ * is taking up too much space… should fade away if there was no new output in
+ * the last 5 seconds… doesn't autoscroll to the bottom… I can only see 2 lines
+ * at a time… I thought it was T but it says Y… shouldn't be visible during
+ * cutscenes like that. Unless in the hub world".
+ *
+ * Each of those is one test here, written against the state a player is in
+ * rather than against the implementation that answers it.
+ */
+describe('ChatWidgetComponent — the corner it lives in', () => {
+    it('teaches the key that actually works', async () => {
+        const ui = await setup();
+        // Both the binding and the hint now come from one constant, so this
+        // is the assertion that keeps them from drifting apart again.
+        expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T');
+        ui.pill()!.click();
+        ui.detect();
+        expect(ui.panel()?.textContent).toContain('story.chat.hintToggle');
+    });
+
+    it('closes on the same key that opened it, while a typed T stays text', async () => {
+        const ui = await setup(Scenes.Dungeon);
+        ui.store.startDungeon();
+        ui.detect();
+
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+
+        // Focus is in the composer: the letter is a letter.
+        ui.input()!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 't', bubbles: true, cancelable: true }),
+        );
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+
+        // From the game surface, the same key is the way back out.
+        (document.activeElement as HTMLElement | null)?.blur();
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('fades the closed log away once it has been quiet, and brings it back with the next line', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const ui = await setup(Scenes.Dungeon);
+            ui.store.startDungeon();
+            ui.store.addMessage('Pikachu used Thunder Shock!');
+            ui.detect();
+            expect(ui.panel()?.classList.contains('collapsed')).toBe(true);
+            expect(ui.panel()?.classList.contains('idle')).toBe(false);
+
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
+            ui.detect();
+            expect(ui.panel()?.classList.contains('idle')).toBe(true);
+            // The way back in never fades with it.
+            expect(ui.root.querySelector('.dungeon-chat-open')).not.toBeNull();
+
+            ui.store.addMessage('The foe fainted.');
+            ui.detect();
+            expect(ui.panel()?.classList.contains('idle')).toBe(false);
+
+            // Opening it suspends the clock entirely.
+            ui.chat.panelOpen.set(true);
+            ui.detect();
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
+            ui.detect();
+            expect(ui.panel()?.classList.contains('idle')).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('stays pinned to the newest line, including from a fractional scroll position', async () => {
+        const ui = await setup(Scenes.Dungeon);
+        ui.store.startDungeon();
+        ui.store.addMessage('one');
+        ui.detect();
+
+        const log = ui.root.querySelector<HTMLElement>('[role="log"]')!;
+        let scrollTop = 0;
+        Object.defineProperty(log, 'scrollTop', {
+            configurable: true,
+            get: () => scrollTop,
+            set: (value: number) => {
+                scrollTop = value;
+            },
+        });
+        Object.defineProperty(log, 'clientHeight', { configurable: true, value: 100 });
+        Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 200 });
+
+        // Scrolled all the way down, reported 1.5px short — which is what a
+        // fractional device pixel ratio does, and what used to latch the log
+        // off the bottom forever.
+        log.scrollTop = 98.5;
+        log.dispatchEvent(new Event('scroll'));
+        ui.store.addMessage('two');
+        ui.detect();
+        await ui.fixture.whenStable();
+        expect(log.scrollTop).toBe(200);
+
+        // A deliberate scroll back through history is still respected.
+        log.scrollTop = 10;
+        log.dispatchEvent(new Event('scroll'));
+        ui.store.addMessage('three');
+        ui.detect();
+        await ui.fixture.whenStable();
+        expect(log.scrollTop).toBe(10);
+    });
+
+    it('leaves a dungeon cutscene alone, and keeps talking in the hub', async () => {
+        const dungeon = await setup(Scenes.Dungeon);
+        dungeon.store.startDungeon();
+        dungeon.store.addMessage('A line');
+        dungeon.detect();
+        expect(dungeon.panel()).not.toBeNull();
+
+        dungeon.store.setCutsceneActive(true);
+        dungeon.detect();
+        expect(dungeon.panel()).toBeNull();
+        expect(dungeon.chat.panelOpen()).toBe(false);
+
+        dungeon.store.setCutsceneActive(false);
+        dungeon.detect();
+        expect(dungeon.panel()).not.toBeNull();
+        TestBed.resetTestingModule();
+
+        // The hub keeps chat up through its own cutscenes on purpose: the
+        // party is watching together and talking over it is the point.
+        const hub = await setup(Scenes.HubWorld);
+        hub.store.setCutsceneActive(true);
+        hub.detect();
+        expect(hub.pill()).not.toBeNull();
     });
 });

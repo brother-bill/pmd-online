@@ -1283,6 +1283,16 @@ export const BALANCE = {
     /** Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs. */
     chatBubbleMinMs: 2500,
     chatBubblePerCharMs: 40,
+    /**
+     * How long the CLOSED corner log stays up after the newest line before
+     * it fades out of the way (owner, 2026-09-20: "the chat when closed is
+     * taking up too much space. It should fade away if there was no new
+     * output in the last 5 seconds"). Any new line — combat or chat —
+     * restarts it, and opening the panel suspends it entirely. The compact
+     * Chat affordance never fades: it is the only way back in on touch, and
+     * the 2026-09-12 playtest is what a hidden entry point costs.
+     */
+    chatIdleFadeMs: 5000,
 
     // ─── Emotes (doc 23 §11, W7b) ───
     /**
