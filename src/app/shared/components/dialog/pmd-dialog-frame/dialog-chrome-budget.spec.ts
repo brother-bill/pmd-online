@@ -145,6 +145,68 @@ describe('dialog chrome budget', () => {
         expect(FRAME_SOURCE).toMatch(/:host\s*\{[^}]*max-height:\s*calc\(92dvh/);
     });
 
+    describe('size="full"', () => {
+        // A dialog whose content is a workspace (the Play Yard board) asks
+        // for the caps instead of sizing to its content. Same shape as the
+        // scroll modifiers: an input, a host class, a :host() rule.
+        @Component({
+            standalone: true,
+            imports: [PmdDialogFrameComponent],
+            template: `
+                <app-pmd-dialog-frame [size]="size">
+                    <p class="content">board</p>
+                </app-pmd-dialog-frame>
+            `,
+        })
+        class SizedHostComponent {
+            size: 'auto' | 'full' = 'auto';
+        }
+
+        function renderSized(size: 'auto' | 'full') {
+            const fixture = TestBed.createComponent(SizedHostComponent);
+            fixture.componentInstance.size = size;
+            fixture.detectChanges();
+            return fixture.nativeElement.querySelector(
+                'app-pmd-dialog-frame',
+            ) as HTMLElement;
+        }
+
+        beforeEach(async () => {
+            await TestBed.configureTestingModule({
+                imports: [SizedHostComponent],
+            }).compileComponents();
+        });
+
+        it('is off by default and marks the frame when asked for', () => {
+            expect(renderSized('auto').classList.contains('size-full')).toBe(false);
+            expect(renderSized('full').classList.contains('size-full')).toBe(true);
+        });
+
+        it('claims the frame’s OWN caps, zoom correction and all', () => {
+            // Source-level for the same reason as the cap test above. What
+            // matters is that the full size is written as the SAME two
+            // expressions the caps are: a hard-coded 96dvw here (or one
+            // missing the --ui-dialog-zoom-inv factor, which is wrong at
+            // every magnification but 1) could disagree with the cap it is
+            // supposed to be reaching.
+            const rule = /:host\(\.size-full\)\s*\{([^}]*)\}/.exec(FRAME_SOURCE);
+            expect(rule, 'size="full" must be a :host() rule like the scroll modes').not.toBeNull();
+            const declarations = rule![1];
+            expect(declarations).toMatch(
+                /width:\s*calc\(96dvw\s*\*\s*var\(--ui-dialog-zoom-inv/,
+            );
+            expect(declarations).toMatch(
+                /height:\s*calc\(92dvh\s*\*\s*var\(--ui-dialog-zoom-inv/,
+            );
+            // …and it cuts the panel padding: that padding is the other
+            // half of "not much space to work with".
+            const padding = /padding:\s*(\d+)px\s+(\d+)px/.exec(declarations);
+            expect(padding, 'size="full" must state its own padding').not.toBeNull();
+            expect(Number(padding![1])).toBeLessThan(14);
+            expect(Number(padding![2])).toBeLessThan(18);
+        });
+    });
+
     it('keeps the list of dialogs that raise the cap EMPTY', () => {
         // The escape hatch was for a header that is a control panel rather
         // than a caption — clipping a filter puts it out of reach, which is

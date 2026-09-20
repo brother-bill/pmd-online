@@ -1,21 +1,26 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    ElementRef,
+    Injector,
+    afterNextRender,
     computed,
     inject,
     signal,
     viewChild,
 } from '@angular/core';
+import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
+import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
+import { AssetService } from '../../../../core/services/asset.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
-import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import {
     SHOP_PRICING,
     TERRAIN_WARE_ID,
@@ -60,13 +65,15 @@ interface BagRow {
 }
 
 /**
- * One counter row, whichever tab it came from.
+ * One counter CELL, whichever tab it came from.
  *
  * All three tabs used to render their own `<ul>` with their own copy of the
  * `(mouseenter)`/`(focus)` hover pair on two controls each. One shape for all
- * of them is what lets the dialog hold ONE cursor list (doc 29 §7b) — and
+ * of them is what lets the dialog hold ONE windowed list (doc 29 §7b) — and
  * with the list owning the cursor, those six handlers become one
- * `pointerenter` that a tap does not fire.
+ * `pointerenter` that a tap does not fire. That consolidation is unchanged by
+ * the move to an icon grid (§6c): one shape, one cursor, one rail. Only the
+ * shape of a cell changed.
  */
 interface ShopRow {
     /** Item id — the key `describeItem` and every handler looks up. */
@@ -111,24 +118,64 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * The counter is split like the original game: green Kecleon trades in
  * items, his purple brother in TMs (each side buys back only its wares).
  *
- * ## One cursor list, three tabs (doc 29 §7a / §7b)
+ * ## One windowed list, whichever tab is showing (doc 29 §7b)
  *
- * A row is a name, a price and ONE button, so this is an `appPmdCursorList`
- * and not an Aria grid. It renders the window that fits (`pageSize="auto"`)
- * with an `app-pmd-cursor-rail` under it, and the frame declares
- * `scroll="none"` — there is nothing off-window to scroll to.
+ * The tabs share ONE list SHAPE and one cursor rather than each owning its
+ * own hover state, which is the change doc 29 §7 asked for: the `hovered`
+ * signal and the `(mouseenter)`/`(focus)` pair repeated on six controls
+ * across three tabs are gone, and the info line reads the LIST's cursor
+ * instead. That matters beyond tidiness — a pane driven by hover is a pane a
+ * keyboard player never sees change, and the cursor is the one position both
+ * input worlds move.
  *
- * The tabs share that one list rather than each owning theirs, which is the
- * change doc 29 §7 asked for: the `hovered` signal and the
- * `(mouseenter)`/`(focus)` pair repeated on six controls across three tabs
- * are gone, and the info pane reads the LIST's cursor instead. That matters
- * beyond tidiness — a pane driven by hover is a pane a keyboard player never
- * sees change, and the cursor is the one position both input worlds move.
+ * The strip is `@angular/aria` tabs with `[preserveContent]="false"`, so
+ * exactly one shelf's grid is instantiated at a time and a tab change builds
+ * a fresh one. That is what sends the cursor home for free: a cursor left in
+ * a shorter shelf would point at something that is no longer on it, the page
+ * is derived from the cursor, and `ngGrid`'s own roving tabindex cannot be
+ * moved from the outside — there is no API for it, and the only other way is
+ * to steal focus from the tab the player just pressed (§3.2 forbids that).
  *
- * Switching tabs sends the cursor home (`toEdge(-1)`) rather than leaving it
- * where it was: the offset would otherwise survive into a shorter list and
- * show page two's rows under a counter reading "Page 1" — §3.1's bug,
- * arrived at from the other end.
+ * ## An icon grid, not a column of rows (doc 29 §6c), 2026-09-20
+ *
+ * The owner's words:
+ *
+ * > "The kecleon shop needs the grid layout system too like the storage."
+ *
+ * A row here was a name, a price and one Buy button — one ware per line of
+ * dialog, and at the desktop pane zoom of 3 a 420px counter showed five of
+ * them. The same box holds an icon grid: a 44px cell per ware, a dozen a row
+ * and three rows of them, which is the shape a shop counter actually had in
+ * the games this imitates. Pagination is unchanged in kind — the grid still
+ * renders a measured WINDOW with `app-pmd-cursor-rail` below it and nothing
+ * scrolls (`scroll="none"`), it is simply two-dimensional now.
+ *
+ * `@angular/aria`'s `ngGrid` owns the arrows, the roving tabindex and the
+ * single tab stop; `PmdIconGridDirective` owns the three questions the grid
+ * has no opinion about — how many cells fit, which page of the list they are,
+ * and what to do with an arrow the grid clamped. That is the same ONE roving
+ * model the register uses, not a third one (§7a).
+ *
+ * **A cell is the icon; the price is its badge**, where storage puts the
+ * quantity. Everything a row used to spell out — the name, the price, what
+ * is in stock, whether you can afford it, whether the art is a placeholder —
+ * follows the CURSOR and not the pointer, from three places:
+ *
+ * - every cell's `aria-label`, announced on focus;
+ * - the info line in the footer, written by `(focus)` as well as by a mouse
+ *   `pointerenter`, so a keyboard and a controller see what a pointer sees;
+ * - the action menu the cell opens.
+ *
+ * Hover is the only one of the three a keyboard cannot reach, which is
+ * exactly why it is the only one that is not load-bearing.
+ *
+ * **"You can't afford this" is a reason, never a silently dead button.**
+ * Sold out and "every copy is stuck" disable the action — and the menu says
+ * which, on the line above it. Being short of Poké does NOT: the Buy button
+ * stays live, the shortfall is on the cell's label, in the info line and in
+ * the menu, and pressing it gets Kecleon's own refusal in the notice. A
+ * control that is dead for a reason nobody stated is the defect §6c's info
+ * line exists to prevent.
  *
  * ## The Wares counter browses by shelf (doc 31 §4 D1)
  *
@@ -144,12 +191,12 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * beneath it. `showQty` moved onto the ENTRY for the same reason — asking
  * "which tab am I on" would have got that row wrong.
  *
- * Rows whose art has not been drawn say so (doc 31 §7, W4): a `✎ no art yet`
- * badge, marker + word like the sticky one beside it, so a piece that will
- * place as a labelled rectangle is not a surprise you pay Poké for. The flag
- * is the registry's own `placeholder`, read through
- * `isPlaceholderFurniture()` — the same fact `pnpm run audit:placeholders`
- * counts and the F3 gallery's Placeholders tab lists.
+ * Wares whose art has not been drawn say so (doc 31 §7, W4): the ✎ marker on
+ * the cell plus the words in its label and in the info line, marker + word
+ * like the sticky one beside it, so a piece that will place as a labelled
+ * rectangle is not a surprise you pay Poké for. The flag is the registry's
+ * own `placeholder`, read through `isPlaceholderFurniture()` — the same fact
+ * `pnpm run audit:placeholders` counts and the F3 gallery lists.
  */
 @Component({
     selector: 'app-kecleon-shop-dialog',
@@ -157,110 +204,214 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
-        PmdCursorListDirective,
-        PmdCursorRowDirective,
+        Tabs,
+        TabList,
+        Tab,
+        TabPanel,
+        TabContent,
+        Grid,
+        GridRow,
+        GridCell,
+        GridCellWidget,
+        PmdIconGridDirective,
         PmdCursorRailComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="title" [class.wares]="kind === 'wares'" scroll="none">
+        <app-pmd-dialog-frame ngTabs [label]="title" size="full" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <p class="money" role="status" pmdDialogHeader>💰 {{ money() }} Poké</p>
-            <div class="tabs" [class.shelves]="kind === 'wares'" role="tablist" pmdDialogHeader>
-                @for (t of tabs; track t.key) {
+            <div
+                class="tabs"
+                [class.shelves]="kind === 'wares'"
+                ngTabList
+                pmdDialogHeader
+                data-pmd-arrow-owner
+                [selectedTab]="tab()"
+                (selectedTabChange)="switchTab($event)"
+                [attr.aria-label]="title"
+                (keydown)="onTabKeydown($event)">
+                <!-- tabDef, not t: a one-letter loop variable shadows the
+                     component's own t() translate helper for every expression
+                     inside the block, and the compiler's complaint ("this
+                     expression is not callable") names the wrong thing. -->
+                @for (tabDef of tabs; track tabDef.key) {
+                <!-- Gamepad confirm dispatches click without a pointerdown. -->
                 <button
                     type="button"
-                    role="tab"
-                    [attr.aria-selected]="tab() === t.key"
+                    ngTab
+                    [value]="tabDef.key"
+                    #tabControl="ngTab"
                     class="tab"
-                    [class.active]="tab() === t.key"
-                    (click)="switchTab(t.key)">
-                    {{ t.label }}
+                    (click)="tabControl.open()">
+                    {{ tabDef.label }}
                 </button>
                 }
             </div>
 
-            <ul
-                class="rows"
-                [appPmdCursorList]="rows()"
-                pageSize="auto"
-                #list="appPmdCursorList"
-                [ariaLabel]="listLabel()">
-                @for (slot of list.window(); track slot.item.key) { @let row = slot.item;
-                <li class="row" [appPmdCursorRow]="slot">
-                    <span class="name">
-                        {{ row.name }}
-                        @if (row.showQty) { <small>×{{ row.qty }}</small> }
-                        <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
-                        @if (row.stickyQty > 0) {
-                        <small class="sticky-mark">🔒 {{ stickyMark() }} ×{{ row.stickyQty }}</small>
+            <!-- One pane per tab, but only the SELECTED one is instantiated
+                 (preserveContent false), so the counter holds exactly one
+                 grid at a time and a tab change builds a fresh one. That is
+                 what makes "the cursor comes home" true by construction:
+                 ngGrid owns its own active cell and exposes no way to move
+                 it, so a grid that survived the switch would keep its roving
+                 tabindex on the previous shelf's cell — the highlight would
+                 come home and the next Tab into the shelf would not. -->
+            @for (shelf of tabs; track shelf.key) {
+            <div
+                class="pane"
+                ngTabPanel
+                [value]="shelf.key"
+                [preserveContent]="false"
+                (focus)="onPaneFocus($event)">
+                <ng-template ngTabContent>
+                <ul
+                    class="grid"
+                    ngGrid
+                    focusMode="roving"
+                    rowWrap="nowrap"
+                    colWrap="continuous"
+                    #grid="appPmdIconGrid"
+                    [appPmdIconGrid]="rows()"
+                    [ariaLabel]="listLabel()">
+                    @for (gridRow of grid.rows(); track gridRow.index) {
+                    <li class="grid-row" ngGridRow [rowIndex]="gridRow.index">
+                        @for (slot of gridRow.cells; track slot.item.key) {
+                        @let item = slot.item;
+                        <span class="cell" ngGridCell [colIndex]="slot.column">
+                            <button
+                                type="button"
+                                class="icon"
+                                [class.pmd-cursor-active]="slot.active"
+                                [class.blocked]="item.disabled"
+                                ngGridCellWidget
+                                [attr.aria-label]="cellLabel(item)"
+                                (pointerenter)="hoverCell($event, grid, slot.index)"
+                                (focus)="point(slot.index)"
+                                (click)="openPanel(item, slot.index)">
+                                @if (hasIcon(item.key)) {
+                                <img
+                                    class="art"
+                                    [src]="iconUrl(item.key)"
+                                    alt=""
+                                    (error)="iconFailed(item.key)" />
+                                } @else {
+                                <span class="art glyph" aria-hidden="true">{{
+                                    glyphFor(item.key)
+                                }}</span>
+                                }
+                                <!-- The badge storage spends on a quantity: at
+                                     a counter the one number you read off a
+                                     shelf at a glance is the PRICE. -->
+                                <span class="tag" aria-hidden="true">{{ item.price }}</span>
+                                <!-- Marker AND the word — the word is in the
+                                     label and the info line; never colour
+                                     alone (WCAG 1.4.1). -->
+                                @if (markFor(item); as mark) {
+                                <span class="mark" aria-hidden="true">{{ mark }}</span>
+                                }
+                            </button>
+                        </span>
                         }
-                        <!-- Same rule for the art ledger's badge (doc 31 §7) -->
-                        @if (row.noArt) {
-                        <small class="no-art-mark">✎ {{ noArtMark() }}</small>
-                        }
-                    </span>
-                    <span class="price">{{ row.price }}P</span>
+                    </li>
+                    } @empty {
+                    <li class="grid-row" ngGridRow>
+                        <span class="cell empty" ngGridCell>{{ emptyMessage() }}</span>
+                    </li>
+                    }
+                </ul>
+                <app-pmd-cursor-rail [list]="grid" />
+
+                @if (panelRow(); as row) {
+                <!-- The action menu, OVER the grid rather than instead of it
+                     (doc 29 §6c): the grid stays mounted, so closing is a
+                     focus move rather than a re-measure, and the card is
+                     absolutely positioned so opening it does not shrink the
+                     box the window was measured against. It cannot live
+                     inside a CELL either — that would make the cell's height
+                     depend on its state, and one taller cell desynchronises
+                     the measured window (doc 29 §6.1). -->
+                <div
+                    class="panel"
+                    role="group"
+                    [attr.aria-label]="panelLabel(row)"
+                    (keydown)="onPanelKeydown($event)">
                     <button
                         type="button"
-                        class="pmd-button action"
-                        [disabled]="row.disabled"
-                        [attr.aria-label]="row.actionAria"
-                        [attr.aria-current]="slot.active ? 'true' : null"
-                        [attr.tabindex]="slot.active ? 0 : -1"
-                        (pointerenter)="hoverRow($event, slot.index)"
-                        (focus)="list.pointTo(slot.index)"
-                        (click)="act(row)">
-                        {{ row.action }}
+                        class="pmd-button panel-close"
+                        [attr.aria-label]="t('story.shop.grid.back')"
+                        (click)="closePanel()">
+                        <span aria-hidden="true">×</span>
                     </button>
-                </li>
-                } @empty {
-                <li class="row empty">{{ emptyMessage() }}</li>
+
+                    <div class="panel-head">
+                        <span class="thumb large" aria-hidden="true">
+                            @if (hasIcon(row.key)) {
+                            <img
+                                class="art"
+                                [src]="iconUrl(row.key)"
+                                alt=""
+                                (error)="iconFailed(row.key)" />
+                            } @else {
+                            {{ glyphFor(row.key) }}
+                            }
+                        </span>
+                        <div class="panel-lines">
+                            <h3 class="panel-title">{{ row.name }}</h3>
+                            <p class="panel-sub">{{ cellDetail(row) }}</p>
+                        </div>
+                    </div>
+                    <p class="panel-desc">{{ describe(row.key) }}</p>
+                    <div class="panel-actions">
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [disabled]="row.disabled"
+                            [attr.aria-label]="row.actionAria"
+                            (click)="act(row)">
+                            {{ row.action }}
+                        </button>
+                    </div>
+                </div>
                 }
-            </ul>
-            <app-pmd-cursor-rail [list]="list" />
+                </ng-template>
+            </div>
+            }
 
             <div class="footer" pmdDialogFooter>
-                <!-- Reserved info pane (ground-menu pattern): what the row
-                     under the CURSOR does, so nobody buys blind. Present
-                     only when there IS a description — an empty tab used to
-                     reserve three blank lines and its rule above the
-                     Leave button for nothing. -->
-                @if (infoText(); as info) {
-                <div class="info" role="note">{{ info }}</div>
-                }
+                <!-- One ROW, not three stacked blocks. Every authored pixel of
+                     chrome is a pixel of grid, and at the desktop pane zoom of
+                     3 the dialog only has ~331 of them to spend (doc 29 §6c).
+                     The info line is what the CURSOR is on, so nobody buys
+                     blind — written by focus as well as by hover. -->
+                <div class="foot-row">
+                    <div class="info" role="note">{{ infoText() }}</div>
+                    <button type="button" class="pmd-button close" (click)="dialogRef.close()">
+                        Leave
+                    </button>
+                </div>
                 @if (notice()) {
                 <p class="notice" role="status">{{ notice() }}</p>
                 }
-                <button type="button" class="pmd-button action close" (click)="dialogRef.close()">
-                    Leave
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            /* A DEFINITE height, not a max-height, and load-bearing rather
-               than cosmetic: pageSize="auto" measures the box the frame body
-               hands the list, so that box must come from the PANEL. A
-               content-sized panel is circular — the rows say how tall the
-               body is, the body says how many rows fit — and settles on
-               whatever the first paint measured, in practice one row. Same
-               call dungeon-select and the register had to make. */
+            /* One cell size for the dialog, so the arithmetic here and the
+               directive's measurement cannot drift apart. */
             app-pmd-dialog-frame {
-                width: 420px;
-                height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                --pmd-icon-cell: calc(44px * var(--ui-font-scale, 1));
+                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
             }
 
-            /* The Wares counter carries ten shelves plus Sell (doc 31 §4 D1)
-               where the other three counters carry two or three. Eleven tabs
-               do not fit 420px on one line, and flex: 1 would squeeze them
-               there anyway and clip the labels — so the strip WRAPS, and the
-               panel is wide enough that it wraps to two lines rather than
-               four. pageSize="auto" measures whatever is left, so the cost
-               of the second line is paid in rows, honestly, not in a clip. */
-            app-pmd-dialog-frame.wares {
-                width: 560px;
-            }
+            /* Grid mode is size="full" — a counter is a workspace, and the
+               frame's caps ARE the definite height the measurement needs
+               (96dvw x 92dvh, padding trimmed). The old fixed 420px/560px
+               widths are gone with the rows they sized: measured at 1920x1080
+               where the pane zoom is 3, a 420px frame left the list five rows
+               of ten, and eleven Wares shelves needed the 560px variant just
+               to wrap the tab strip to two lines. At the caps the strip fits
+               and the shelf below it is a grid. */
 
             .title {
                 margin: 0;
@@ -312,119 +463,259 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 line-height: 1.2;
             }
 
-            .tab.active {
+            /* Aria owns the selected state now, so the style keys off the
+               attribute it sets rather than a class the template duplicated.
+               Underlined as well as filled — never colour alone (1.4.1). */
+            .tab[aria-selected='true'] {
                 background: rgba(255, 255, 255, 0.25);
+                color: var(--pmd-gold-bright);
+                border-color: var(--pmd-gold-bright);
+                text-decoration: underline;
+                text-underline-offset: 3px;
             }
 
-            .rows {
+            .pane {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
+                min-height: 0;
+                /* The positioning context for the action menu below, so
+                   opening it does not take height from the grid. */
+                position: relative;
+            }
+
+            /* Aria marks the unselected panels inert but leaves them in flow;
+               without this every shelf's box stacks under the live one. */
+            .pane[inert] {
+                display: none;
+            }
+
+            /* No flex or overflow here: PmdIconGridDirective host-binds
+               flex: 1 1 0, min-height: 0 and overflow: hidden, so the
+               measured box is what the pane had left rather than what the
+               cells add up to. */
+            .grid {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                /* No scroller and no flex of its own: PmdCursorListDirective
-                   host-binds overflow: hidden plus flex: 1 1 0, and renders
-                   exactly the rows that fit. */
+                display: flex;
+                flex-direction: column;
+                row-gap: var(--pmd-icon-gap);
             }
 
-            /* Uniform by arithmetic, never by a clip (doc 29 §6.1):
+            /* Never wraps: a wrapped row is a row of a different height, and
+               one of those desynchronises the measured window from what it
+               measured (doc 29 §6.1). */
+            .grid-row {
+                display: flex;
+                flex-wrap: nowrap;
+                column-gap: var(--pmd-icon-gap);
+                flex: 0 0 auto;
+            }
 
-                 button  11 x 1 + 12 padding + 2 border = 25
-                 row     25 + 6 padding + 2 border      = 33
-                 stride  33 + 2 margin                  = 35
+            /* A FIXED box — floor(box / stride) is only honest while the
+               cell's width does not depend on how many cells are in the row. */
+            .cell {
+                display: block;
+                flex: 0 0 auto;
+                box-sizing: border-box;
+                width: var(--pmd-icon-cell);
+                height: var(--pmd-icon-cell);
+                /* Stated, and it has to be: a gridcell carries tabindex="-1",
+                   which styles.scss's zero-specificity ring-clearance floor
+                   matches — 6px of padding inside a fixed 44px box, twice
+                   over (cell and button), would leave 14px of art. The cell
+                   never takes the ring itself while it holds a widget (it
+                   delegates its tab stop), so the clearance belongs to the
+                   button inside it, which takes the floor untouched. */
+                padding: 0;
+            }
 
-               min-height rather than height, and no overflow: hidden — if a
-               future line breaks the arithmetic the rows grow instead of
-               silently losing content. */
-            .row {
+            /* …except the EMPTY cell, which holds no widget and therefore IS
+               the focus target. It keeps the floor. */
+            .cell.empty {
+                width: auto;
+                height: auto;
+                flex: 1 1 auto;
+                padding: var(--pmd-ring-clearance);
+                color: rgba(255, 255, 255, 0.75);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            /* 40 authored px against WCAG 2.2 AA's 24 CSS-px minimum (2.5.8);
+               a CDK pane's zoom only enlarges it from there. */
+            .icon {
+                position: relative;
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                justify-content: center;
                 box-sizing: border-box;
-                min-height: calc(33px * var(--ui-font-scale, 1));
+                width: 100%;
+                height: 100%;
+                /* No padding of its own: styles.scss's --pmd-ring-clearance
+                   floor is the one that applies, so the inset focus ring has
+                   the band it needs and the audit has nothing to argue with. */
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
-                padding: 3px 8px;
-                margin-bottom: 2px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                color: inherit;
+                font: inherit;
+                cursor: pointer;
+                image-rendering: pixelated;
             }
 
-            /* The cursor's row. Replaces the old .selected class, which was
-               driven by a hovered signal only a mouse could move. */
-            .row.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.18);
-                border-color: rgba(128, 216, 255, 0.5);
+            .icon:hover {
+                background: rgba(255, 255, 255, 0.18);
             }
 
-            .name {
-                flex: 1;
-                /* A flex item's automatic minimum is min-content — wide
-                   enough for the whole unbroken name — so the ellipsis never
-                   engages without this. */
-                min-width: 0;
+            /* Sold out, or a pile Kecleon will not take. The dimming is the
+               THIRD signal — the ✕ marker and the words in the label and the
+               info line are the first two (WCAG 1.4.1). */
+            .icon.blocked {
+                opacity: 0.55;
+                border-style: dashed;
+            }
+
+            /* The cursor cell, so the window's position is visible at a
+               glance — alongside the focus ring, never instead of it. */
+            .icon.pmd-cursor-active {
+                background: rgba(128, 216, 255, 0.22);
+                border-color: rgba(128, 216, 255, 0.65);
+            }
+
+            .art {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+
+            /* The stand-in for a ware with no sprite: an emote's own glyph,
+               the Ground row's, or a "?". Centred in the same box the art
+               would have filled. */
+            .art.glyph {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                /* Its own box, not UI_FONT_LINE_HEIGHT: these are glyphs
+                   Pokemon-MD does not have, so the fallback face renders them
+                   and the game font's 0.625 box would collapse it. */
                 line-height: 1;
             }
 
-            /* One line each: a wrapped line is a taller row, and one taller
-               row desynchronises the measured window from what it measured. */
-            .name,
-            .price {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
+            /* The price rides the icon rather than taking a line: it is the
+               one number a player reads off a shelf at a glance, and the
+               name, the stock and the description are one focus away. */
+            .tag {
+                position: absolute;
+                right: 1px;
+                bottom: 0;
+                padding: 0 1px;
+                background: rgba(0, 0, 0, 0.65);
+                border-radius: 2px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+                color: #ffe082;
             }
 
-            /* Sticky pile (doc 30 §1.4): the 🔒 and the word carry it — the
-               colour is the third signal, not the only one. line-height 1
-               against its own size, not UI_FONT_LINE_HEIGHT: 🔒 is a glyph
-               Pokemon-MD lacks, and the game font's 0.625 box would collapse
-               the fallback face that renders it. */
-            .sticky-mark {
-                margin-left: 6px;
-                color: #ffcc80;
-                line-height: 1;
-                white-space: nowrap;
-            }
-
-            /* "No art yet" (doc 31 §7): the ✎ and the word carry it, the
-               colour is the third signal. Same line-height reasoning as
-               .sticky-mark — ✎ is not in the 80-codepoint game font, so this
-               span is sized by the fallback face and the game font's 0.625
-               box would collapse it. */
-            .no-art-mark {
-                margin-left: 6px;
-                color: #a8c0e0;
-                line-height: 1;
-                white-space: nowrap;
-            }
-
-            .price {
-                color: var(--pmd-gold-bright);
+            /* line-height 1 against its own size, not UI_FONT_LINE_HEIGHT:
+               ✕ ⚠ 🔒 ✎ are glyphs Pokemon-MD does not have and the game
+               font's 0.625 box would collapse the fallback face that renders
+               them. */
+            .mark {
+                position: absolute;
+                left: 0;
+                top: 0;
+                font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
 
-            .footer {
+            /* A card over the grid's lower edge, not a page that replaces
+               it. Absolute, because a flow sibling would shrink the box the
+               window was measured against and re-page the grid underneath
+               every time the menu opened. */
+            .panel {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 2;
                 display: flex;
                 flex-direction: column;
-                min-height: 0;
+                gap: 8px;
+                box-sizing: border-box;
+                padding: 8px 10px;
+                background: rgba(12, 18, 38, 0.98);
+                border: 1px solid var(--pmd-gold, #d4af37);
+                border-radius: 6px;
             }
 
-            /* Reserved, because the text swaps as the cursor moves and a pane
-               that sized to each description would resize the shop under the
-               cursor — but TWO lines, and shrinkable to one. Three lines
-               held unconditionally is what made this footer 233px of a
-               918px panel on a 1080p desktop while the stock list showed
-               five of ten rows. */
-            .info {
-                flex: 0 1 auto;
-                margin-top: 6px;
-                padding: 4px 8px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+            /* Top-right, out of the content's way, and a real named button:
+               the glyph is aria-hidden and the name is the i18n one. */
+            .panel-close {
+                position: absolute;
+                top: 4px;
+                right: 4px;
+                min-width: calc(24px * var(--ui-font-scale, 1));
+                min-height: calc(24px * var(--ui-font-scale, 1));
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .panel-head {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .thumb.large {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                flex: 0 0 auto;
+                width: calc(56px * var(--ui-font-scale, 1));
+                height: calc(56px * var(--ui-font-scale, 1));
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 4px;
+                background: rgba(0, 0, 0, 0.25);
+                font-size: calc(20px * var(--ui-font-scale, 1));
+                line-height: 1;
+                image-rendering: pixelated;
+            }
+
+            .panel-lines {
+                min-width: 0;
+            }
+
+            .panel-title {
+                margin: 0;
+                font-size: calc(15px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+            }
+
+            .panel-sub {
+                margin: 2px 0 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+                opacity: 0.85;
+            }
+
+            .panel-desc {
+                margin: 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
-                color: #80d8ff;
-                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1) + 6px);
-                min-height: calc(1.35 * 11px * var(--ui-font-scale, 1));
-                overflow: hidden;
+                opacity: 0.85;
+            }
+
+            .panel-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
             }
 
             .action {
@@ -436,9 +727,39 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 padding: 6px 12px;
             }
 
+            .footer {
+                display: flex;
+                flex-direction: column;
+            }
+
+            .foot-row {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-top: 4px;
+                padding-top: 4px;
+                border-top: 1px solid rgba(255, 255, 255, 0.25);
+            }
+
+            /* Two lines reserved, because a ware's preview is its whole
+               description — and reserved rather than content-sized, since the
+               text swaps as the cursor moves and a pane that sized to each
+               description would resize the grid above it on every arrow
+               press. A longer description clips; the same words are on the
+               focused cell's own label and in the action menu. */
+            .info {
+                flex: 1 1 auto;
+                min-width: 0;
+                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
+                overflow: hidden;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                color: #80d8ff;
+            }
+
             .close {
-                margin-top: 6px;
-                align-self: flex-end;
+                flex: 0 0 auto;
+                padding: 6px 14px;
             }
 
             .notice {
@@ -462,6 +783,9 @@ export class KecleonShopDialogComponent {
     private readonly terrains = inject(HomeTerrainService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslateService);
+    private readonly assets = inject(AssetService);
+    private readonly injector = inject(Injector);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
     protected readonly title =
@@ -497,8 +821,19 @@ export class KecleonShopDialogComponent {
     protected readonly bag = signal<BagRow[]>([]);
     protected readonly notice = signal('');
 
-    /** The one cursor list: what it points at is what the info pane says. */
-    private readonly list = viewChild(PmdCursorListDirective);
+    /** The cell whose actions are open; null while the grid is showing. */
+    protected readonly panelRow = signal<ShopRow | null>(null);
+    /** Where the cursor was when the menu opened, so closing returns to it. */
+    private panelIndex = 0;
+    /** The cursor, mirrored out of the grid so the info line can read it. */
+    private readonly cursor = signal(0);
+
+    /** The one icon grid: what it points at is what the info line says. */
+    private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return this.trans.instant(key, params) as string;
+    }
 
     /**
      * The Wares counter's swatch shelf (doc 22 §5.3): never a daily roll,
@@ -535,12 +870,6 @@ export class KecleonShopDialogComponent {
     );
 
     /**
-     * Everything this counter will sell today, before the tab filter: the
-     * daily roll plus — at the Wares counter — the swatch shelf, which is not
-     * a roll at all. One list, so a tab is a FILTER rather than a third
-     * source, and `act()` has one place to look a row's id up.
-     */
-    /**
      * The garden shelf (doc 31 §2.1, D4): the Watering Can until you own one,
      * plus the Wild variants the Garden Ledger has earned. Refreshed with the
      * bag, because owning the can is what takes it off the shelf.
@@ -555,6 +884,12 @@ export class KecleonShopDialogComponent {
         this.kind === 'wares' ? groundShelf() : [],
     );
 
+    /**
+     * Everything this counter will sell today, before the tab filter: the
+     * daily roll plus — at the Wares counter — the swatch shelf, which is not
+     * a roll at all. One list, so a tab is a FILTER rather than a third
+     * source, and `act()` has one place to look a cell's id up.
+     */
     protected readonly buyable = computed<ShopStockEntry[]>(() => [
         ...this.pricedStock(),
         ...this.swatches(),
@@ -563,7 +898,7 @@ export class KecleonShopDialogComponent {
         ...this.ground(),
     ]);
 
-    /** The current tab's rows, in the one shape the cursor list renders. */
+    /** The current tab's cells, in the one shape the icon grid renders. */
     protected readonly rows = computed<ShopRow[]>(() => {
         if (this.tab() === 'sell') {
             return this.pricedBag().map(row => ({
@@ -585,12 +920,12 @@ export class KecleonShopDialogComponent {
         );
         return buyable.map(entry => ({
             key: entry.itemKey,
-            // An emote's row carries its id; its NAME is an i18n key, and
+            // An emote's cell carries its id; its NAME is an i18n key, and
             // the shelf is built by a pure config function that cannot
             // translate. This is the one place that can.
             name: this.rowName(entry.itemKey),
             qty: entry.qty,
-            // A swatch is one-of-a-kind; "×1" on every row is noise. The
+            // A swatch is one-of-a-kind; "×1" on every cell is noise. The
             // ENTRY says so, not the tab: the Floor shelf mixes floor
             // swatches with the day's floor-decor rows (doc 31 §4 D1).
             showQty: !entry.unique,
@@ -642,29 +977,19 @@ export class KecleonShopDialogComponent {
     });
 
     /**
-     * Effect text for the row under the CURSOR (falls back to the first row
-     * before anything has moved). Driven by the list rather than by a
-     * `hovered` signal a mouse was the only thing that could move — the
-     * pane a keyboard player never saw change was the defect doc 29 §7 filed.
+     * The cursor cell in words: name, what the icon's badge could not say,
+     * and what the ware actually does. Driven by the grid's CURSOR rather
+     * than by a `hovered` signal a mouse was the only thing that could move —
+     * the pane a keyboard player never saw change was the defect doc 29 §7
+     * filed, and an icon grid makes it worse, since an icon alone says less
+     * than a row ever did.
      */
     protected readonly infoText = computed(() => {
         const rows = this.rows();
-        if (rows.length === 0) return '';
-        const key = rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)]?.key ?? '';
-        if (!key) return '';
-        // An emote is not in ITEM_REGISTRY, so describeItem has nothing to
-        // say about it — the pane says what KIND it is instead, which is the
-        // thing a buyer is actually choosing between.
-        const emote = getEmoteDef(key);
-        if (emote) return this.trans.instant(`story.emote.kind.${emote.kind}`);
-        // Nor is the Ground row: what it sells is the camp you are standing
-        // on, and the pane names the one you are standing on now.
-        if (key === TERRAIN_WARE_ID) {
-            return this.trans.instant('story.home.terrain.ware.info', {
-                ground: this.trans.instant(this.terrains.def().nameKey),
-            });
-        }
-        return describeItem(key);
+        if (rows.length === 0) return this.t('story.shop.grid.hint');
+        const row = rows[Math.min(this.cursor(), rows.length - 1)];
+        if (!row) return this.t('story.shop.grid.hint');
+        return `${row.name} — ${this.cellDetail(row)} — ${this.describe(row.key)}`;
     });
 
     constructor() {
@@ -687,32 +1012,250 @@ export class KecleonShopDialogComponent {
         void this.refresh();
     }
 
+    // ─── the grid ───
+
     /**
-     * Tabs share one list, so the cursor has to come home with them: left
-     * where it was, a stale OFFSET survives into a shorter list and the
-     * window shows page two's rows under a counter reading "Page 1" (§3.1).
-     * `toEdge` is the move that pulls the window with it; `pointTo` would
-     * move only the cursor.
+     * Item ids with no art, so the cell draws a glyph instead of the
+     * browser's broken-image mark. Two ways in, because there are two ways to
+     * have no art: an id the item registry does not know (an emote, the
+     * Ground row) has no texture to ask for at all, and a texture the CDN
+     * 404s fails later, in the `<img>`. A grid is where this shows: a row
+     * said the NAME and an icon says nothing.
      */
-    protected switchTab(tab: ShopTab): void {
-        if (this.tab() === tab) return;
-        this.tab.set(tab);
-        this.list()?.toEdge(-1);
+    private readonly brokenIcons = signal(new Set<string>());
+
+    protected hasIcon(key: string): boolean {
+        return !!ITEM_CONFIGS[key]?.texture && !this.brokenIcons().has(key);
+    }
+
+    protected iconFailed(key: string): void {
+        this.brokenIcons.update(ids => new Set(ids).add(key));
+    }
+
+    /** `item/<texture>.png` on the CDN — the path the board and floor use. */
+    protected iconUrl(key: string): string {
+        const texture = ITEM_CONFIGS[key]?.texture ?? '';
+        return this.assets.getAssetUrl(`item/${texture}.png`);
     }
 
     /**
-     * Mouse hover moves the cursor (and with it the info pane); a TAP does
+     * The stand-in for a shelf row that is not a bag item. An emote already
+     * carries a glyph for exactly this reason (its own registry: "an emote is
+     * never mute"), and the Ground row sells a camp, so it gets the one that
+     * means "land". Everything else falls through to "?" — and says what it
+     * is in the label, the info line and the menu.
+     */
+    protected glyphFor(key: string): string {
+        if (key === TERRAIN_WARE_ID) return '⛰';
+        return getEmoteDef(key)?.glyph ?? '?';
+    }
+
+    /**
+     * The corner marker, at most one — a 44px cell has room for one and the
+     * WORDS are all in the label and the info line, so which one wins is a
+     * question of what a player most needs to see from across the grid.
+     * Blocked first (there is no point pricing a sold-out row), then the
+     * shortfall, then the two ledger marks.
+     */
+    protected markFor(row: ShopRow): string {
+        if (row.disabled) return '✕';
+        if (this.short(row)) return '⚠';
+        if (row.stickyQty > 0) return '🔒';
+        if (row.noArt) return '✎';
+        return '';
+    }
+
+    /** Buy side only: the price is more Poké than the profile is carrying. */
+    private short(row: ShopRow): boolean {
+        return this.tab() !== 'sell' && row.price > this.money();
+    }
+
+    /**
+     * Why the action is refused, or why it is about to be — in words, which
+     * is the whole point: a disabled control with no stated reason is the
+     * defect doc 29 §6c's info line exists to prevent, and "you can't afford
+     * it" is a reason that must NOT disable anything (Kecleon says it
+     * himself when you press Buy).
+     */
+    protected reasonFor(row: ShopRow): string {
+        if (this.tab() === 'sell') {
+            return row.disabled ? this.t('story.shop.grid.allStuck') : '';
+        }
+        if (row.disabled) return this.t('story.shop.grid.soldOut');
+        return this.short(row) ? this.t('story.shop.grid.cantAfford') : '';
+    }
+
+    /** Everything the icon cannot show, for the label, the info line, the menu. */
+    protected cellDetail(row: ShopRow): string {
+        const parts = [this.t('story.shop.grid.price', { price: row.price })];
+        if (row.showQty) {
+            parts.push(
+                this.t(this.tab() === 'sell' ? 'story.shop.grid.owned' : 'story.shop.grid.stock', {
+                    count: row.qty,
+                }),
+            );
+        }
+        // Marker + word, never colour alone (WCAG 1.4.1).
+        if (row.stickyQty > 0) parts.push(`${this.stickyMark()} ×${row.stickyQty}`);
+        if (row.noArt) parts.push(this.noArtMark());
+        const reason = this.reasonFor(row);
+        if (reason) parts.push(reason);
+        return parts.join(' · ');
+    }
+
+    /** The whole cell in words — what a screen reader hears on focus. */
+    protected cellLabel(row: ShopRow): string {
+        return `${row.name}, ${this.cellDetail(row)}`;
+    }
+
+    protected panelLabel(row: ShopRow): string {
+        return this.t('story.shop.grid.actions-label', { item: row.name });
+    }
+
+    /**
+     * What the ware does. An emote is not in ITEM_REGISTRY, so `describeItem`
+     * has nothing to say about it — the pane says what KIND it is instead,
+     * which is the thing a buyer is actually choosing between. Nor is the
+     * Ground row: what it sells is the camp you are standing on, and the pane
+     * names the one you are standing on now.
+     */
+    protected describe(key: string): string {
+        const emote = getEmoteDef(key);
+        if (emote) return this.t(`story.emote.kind.${emote.kind}`);
+        if (key === TERRAIN_WARE_ID) {
+            return this.t('story.home.terrain.ware.info', {
+                ground: this.t(this.terrains.def().nameKey),
+            });
+        }
+        return describeItem(key);
+    }
+
+    /** Every way of reaching a cell ends here, so one cursor serves all three. */
+    protected point(index: number): void {
+        this.cursor.set(index);
+        this.grid()?.pointTo(index);
+    }
+
+    /**
+     * Mouse hover points the cursor (and with it the info line); a TAP does
      * neither (doc 29 §3.4). `pointerenter` fires for touch too, and a
      * phantom preview before the tap's own activation is exactly the
      * double-fire that gate exists to stop.
      */
-    protected hoverRow(event: PointerEvent, index: number): void {
+    protected hoverCell(
+        event: PointerEvent,
+        grid: { hover(event: PointerEvent, index: number): void },
+        index: number,
+    ): void {
         if (event.pointerType !== 'mouse') return;
-        this.list()?.pointTo(index);
+        grid.hover(event, index);
+        this.cursor.set(index);
     }
 
-    /** One row's button: which counter it is decides what the press means. */
+    /**
+     * Tabs share one grid, so the cursor has to come home with them: left
+     * where it was it points into a shorter shelf, and the window is derived
+     * from the cursor, so it would open on a page that is not there (§3.1
+     * arrived at from the other end).
+     */
+    protected switchTab(value: unknown): void {
+        if (!this.tabs.some(t => t.key === value)) return;
+        const tab = value as ShopTab;
+        if (this.tab() === tab) return;
+        this.tab.set(tab);
+        this.panelRow.set(null);
+        // The grid itself is rebuilt by the tab panel, so this only has to
+        // bring the MIRROR home; the new grid starts at cell one and its
+        // roving tabindex with it.
+        this.cursor.set(0);
+    }
+
+    /** Aria owns Left/Right; Up/Down lets a controller leave the tab strip. */
+    protected onTabKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.dialogs.walkFocus(event.key === 'ArrowDown' ? 1 : -1);
+    }
+
+    // ─── the action menu ───
+
+    protected openPanel(row: ShopRow, index: number): void {
+        this.panelIndex = index;
+        this.cursor.set(index);
+        this.panelRow.set(row);
+        this.focusPanel();
+    }
+
+    /**
+     * The menu takes focus on its first LIVE action — a card that opens with
+     * nothing focused leaves the next Tab restarting at the top of the
+     * dialog. Its × is the fallback, because a sold-out ware's only action is
+     * disabled and a disabled control cannot hold focus: without it, opening
+     * the menu on a sold-out cell would drop focus to `<body>`.
+     */
+    private focusPanel(): void {
+        afterNextRender(
+            () => {
+                const root = this.host.nativeElement;
+                (
+                    root.querySelector<HTMLElement>('.panel-actions button:not([disabled])') ??
+                    root.querySelector<HTMLElement>('.panel-close')
+                )?.focus();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /**
+     * Back to the grid, with focus on the cell the menu was opened from —
+     * not the first cell of the page (doc 29 §6b).
+     */
+    protected closePanel(): void {
+        const index = this.panelIndex;
+        this.panelRow.set(null);
+        afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
+    }
+
+    /**
+     * The tabpanel-shaped guard storage states: `@angular/aria` gives a
+     * visible panel `tabindex="0"`, and the app's one focus ring is INSET on
+     * `:focus`, so a container that KEEPS focus paints a gold border around
+     * the whole grid and reads as "the grid is selected". This pane carries
+     * no tabindex of its own, so the case is defensive here — and it stays,
+     * because the one thing that must never happen is focus resting on the
+     * box instead of on the cursor. Only when the pane itself is the target:
+     * a focus event bubbling up from a cell must be left alone.
+     */
+    protected onPaneFocus(event: FocusEvent): void {
+        if (event.target !== event.currentTarget) return;
+        if (this.panelRow()) this.focusPanel();
+        else this.grid()?.focusCursor();
+    }
+
+    /**
+     * Escape closes the MENU, not the dialog. Stopped rather than only
+     * prevented: the CDK overlay listens for Escape on the document, and a
+     * player closing a menu does not expect the counter to close too.
+     */
+    protected onPanelKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.closePanel();
+    }
+
+    // ─── trading ───
+
+    /**
+     * One cell's action: which counter it is decides what the press means.
+     * The menu closes FIRST — every branch below either refreshes the shelf
+     * under it (so its numbers would be stale) or opens another dialog (so
+     * it would sit behind one), and the outcome is announced in the footer's
+     * notice either way.
+     */
     protected async act(row: ShopRow): Promise<void> {
+        this.closePanel();
         if (this.tab() === 'sell') {
             const bagRow = this.pricedBag().find(r => r.itemId === row.key);
             if (bagRow) await this.sell(bagRow);
@@ -808,21 +1351,21 @@ export class KecleonShopDialogComponent {
         const after = this.terrains.terrain();
         this.notice.set(
             after === before
-                ? this.trans.instant('story.home.terrain.ware.kept')
-                : this.trans.instant('story.home.terrain.ware.moved', {
-                      ground: this.trans.instant(this.terrains.def().nameKey),
+                ? this.t('story.home.terrain.ware.kept')
+                : this.t('story.home.terrain.ware.moved', {
+                      ground: this.t(this.terrains.def().nameKey),
                   }),
         );
         await this.refresh();
     }
 
-    /** Emote rows carry an id; everything else already carries a name. */
+    /** Emote cells carry an id; everything else already carries a name. */
     private rowName(itemKey: string): string {
         if (itemKey === TERRAIN_WARE_ID) {
-            return this.trans.instant('story.home.terrain.ware.name');
+            return this.t('story.home.terrain.ware.name');
         }
         const emote = getEmoteDef(itemKey);
-        return emote ? this.trans.instant(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
+        return emote ? this.t(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
     }
 
     protected readonly emptyBagMessage =
@@ -847,12 +1390,12 @@ export class KecleonShopDialogComponent {
 
     /** One word for the sticky state, beside the 🔒 marker. */
     protected stickyMark(): string {
-        return this.trans.instant('story.bag.sticky.marker');
+        return this.t('story.bag.sticky.marker');
     }
 
     /** One phrase for the placeholder state, beside the ✎ marker. */
     protected noArtMark(): string {
-        return this.trans.instant('story.shop.noArt.marker');
+        return this.t('story.shop.noArt.marker');
     }
 
     protected async sell(row: BagRow): Promise<void> {
@@ -860,7 +1403,7 @@ export class KecleonShopDialogComponent {
         // already refuses it — this is so the refusal is SAID, instead of
         // the Sell button appearing broken.
         if (row.qty - row.stickyQty <= 0) {
-            this.notice.set(this.trans.instant('story.bag.sticky.cantDeposit'));
+            this.notice.set(this.t('story.bag.sticky.cantDeposit'));
             return;
         }
         const removed = await this.save.removeFromBag(row.itemId, 1);

@@ -33,7 +33,7 @@ a { color: var(--pmd-gold); text-decoration: underline; text-underline-offset: 0
 a:hover { text-decoration-thickness: 0.15em; }
 :focus { outline: 3px solid var(--pmd-gold); outline-offset: 3px; }
 .layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; }
-nav { align-self: start; }
+nav { align-self: start; position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto; }
 nav h2 { font-size: 1.1rem; }
 nav ul { list-style: none; padding: 0; }
 nav a, .game-link, .back-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0.4rem; }
@@ -42,6 +42,9 @@ main { min-width: 0; }
 section { padding-block: 0.5rem 2.5rem; margin-bottom: 2rem; border-bottom: 1px solid #69778b; }
 .summary { color: #cbd5e3; }
 .note { border-left: 4px solid var(--pmd-gold); padding: 1rem; background: #223247; }
+.note.difference { border-left-color: #7fd4ff; }
+.states { max-width: 75ch; }
+header h2 { font-size: 1.2rem; margin-top: 2rem; }
 .table-scroll { overflow-x: auto; margin-block: 1rem; }
 table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
 caption { text-align: left; font-weight: 700; padding-bottom: 0.6rem; }
@@ -55,6 +58,7 @@ footer { border-top: 1px solid #69778b; padding-top: 1rem; }
 .skip-link:focus { transform: none; }
 @media (max-width: 50rem) {
     .layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    nav { position: static; max-height: none; overflow: visible; }
     nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
 }
 @media (forced-colors: active) {

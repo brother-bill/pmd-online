@@ -53,6 +53,27 @@ export interface DistrictStationDef<Key extends string = string> {
     npcVariant?: string;
     /** Shiny coat — the day's visitor rolls one roughly once a month. */
     shiny?: boolean;
+    /**
+     * This keeper stands on ground a player walks over, so walking into them
+     * trades the two places instead of passing through them (`keeper-swap.ts`,
+     * owner 2026-09-20).
+     *
+     * Declared rather than derived, and the declaration is CHECKED both ways
+     * by the map's reach spec against its real collider fixture:
+     *
+     * - a keeper whose post is standable ground MUST set this, because a
+     *   keeper you walk straight through is the bug this exists for;
+     * - a keeper whose post is inside the obstacle layer MUST NOT, because
+     *   the swap would put the player on a tile the map has no floor on.
+     *   That is every counter in town — the two Kecleon brothers, Kangaskhan,
+     *   Persian, Chansey, the mega-stone brother, Pelipper, Whiscash — all of
+     *   whom the painting stands BEHIND their counter, served across it.
+     *
+     * Nothing here makes a keeper solid. The reachable set a map's reach spec
+     * floods is still exactly the map's own geometry, which is what keeps
+     * `src/testing/station-reach.ts` honest.
+     */
+    swappable?: boolean;
     /** Draw a table prop here (the Play Yard's three games, doc 26 §2). */
     table?: boolean;
     /**

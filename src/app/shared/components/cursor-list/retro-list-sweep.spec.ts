@@ -109,7 +109,15 @@ describe('retro-list sweep (doc 29 §7b)', () => {
 
             it('windows its rows with one of the TWO patterns, never a third', () => {
                 const lists = count(text, /appPmdCursorList/g);
-                const grids = count(text, /appPmdGridWindow/g);
+                // Two grid helpers, ONE roving model. `appPmdGridWindow`
+                // reports a fit for a list whose data is paged elsewhere (the
+                // register's store); `appPmdIconGrid` owns the window for a
+                // grid of icons over a list already in hand (doc 29 §6c).
+                // Both put `@angular/aria`'s `ngGrid` in charge of the arrows
+                // and the roving tabindex, which is what "never a third"
+                // means — it is about who owns the cursor, not about how many
+                // directives measure a box.
+                const grids = count(text, /appPmdGridWindow|appPmdIconGrid/g);
                 expect(lists + grids, 'windows nothing at all').toBeGreaterThan(0);
             });
 
@@ -172,7 +180,7 @@ describe('retro-list sweep (doc 29 §7b)', () => {
     for (const surface of free) {
         it(`${surface.name}: keeps free scrolling (doc 29 §8)`, () => {
             const text = source(surface);
-            expect(/appPmdCursorList|appPmdGridWindow/.test(text)).toBe(false);
+            expect(/appPmdCursorList|appPmdGridWindow|appPmdIconGrid/.test(text)).toBe(false);
             expect(text).not.toContain('<app-pmd-cursor-rail');
         });
     }

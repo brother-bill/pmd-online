@@ -5,7 +5,7 @@ import type { DistrictStationNpc } from '../district/district.scene';
 import type { DistrictExit } from '../district/district-descriptor';
 import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
-import { DISTRICT_DEPTHS } from '../district/district-plumbing';
+import { DISTRICT_DEPTHS, sortMonByFeet } from '../district/district-plumbing';
 import type { MountedAnimLayer } from '../district/district-anim-layer';
 import { mountPaintedWater } from '../district/district-painted-water';
 import {
@@ -74,12 +74,7 @@ import {
     ensureAnimatedProp,
     playAnimatedProp,
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
-import {
-    HUB_AMBIENT_PROPS,
-    WALKER_FEET_DY,
-    ambientPropDepth,
-    ambientWalkerDepth,
-} from './hub-ambient-props';
+import { HUB_AMBIENT_PROPS, ambientPropDepth } from './hub-ambient-props';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { getEmoteDef } from '../../../shared/config/emote-registry';
@@ -248,12 +243,6 @@ export class HubWorldScene extends DistrictScene {
 
     /** Guards refreshLeaderSprite against overlapping dialog-close bursts. */
     private leaderRefreshInFlight = false;
-
-    /**
-     * Is any ambient prop on screen yet? Until one is, the leader keeps the
-     * plain `DISTRICT_DEPTHS.player` — see `updateWalkerDepth`.
-     */
-    private ambientPropsStaged = false;
 
     /** The river's moving surface (W6), so a visit takes its water with it. */
     private river?: MountedAnimLayer;
@@ -436,10 +425,9 @@ export class HubWorldScene extends DistrictScene {
         // …and the river, on the same terms (W6): the painting already shows
         // it standing still, so nothing waits on it.
         void this.createRiver();
-        // …and y-sort the leader against them once they are up (W1). One
-        // handler on this map, next to the base class's prompt and presence
-        // ticks — the plot's `updateYardWalkerDepth` is its twin.
-        this.events.on('update', () => this.updateWalkerDepth());
+        // (The leader's own y-sort against them used to be a handler here.
+        // It is `DistrictScene.updateWalkerDepth` since W8 — every outdoor
+        // map needs it, and every Pokémon now sorts in the same band.)
 
         // Home from an expedition (doc 30 §3.3, A5): the team materialises in
         // the square the same white column it left the floor in. Emitted AFTER
@@ -482,10 +470,13 @@ export class HubWorldScene extends DistrictScene {
             return;
         }
         if (!station.feature) return;
-        this.add
+        // On its own row, not over the player's head: at 30 this sign was
+        // in the above-player band, so the one prop marking a forgotten
+        // counter covered the leader walking up to read it (W8).
+        const sign = this.add
             .image(point.x, point.y, 'Sign.None')
-            .setAlpha(this.stationForgotten(station) ? 0.55 : 1)
-            .setDepth(30);
+            .setAlpha(this.stationForgotten(station) ? 0.55 : 1);
+        sign.setDepth(ambientPropDepth(sign.y + sign.displayHeight / 2));
     }
 
     /**
@@ -754,6 +745,11 @@ export class HubWorldScene extends DistrictScene {
             npcId: String(day.visitor.dexNo).padStart(4, '0'),
             npcName: name,
             shiny: day.visitor.shiny,
+            // They stand on the north rim of the crossroads medallion — open
+            // ground everybody walks over on the way to everywhere else, and
+            // therefore ground on which they were walked THROUGH. Pushing
+            // into them trades places instead (see `DistrictStationDef`).
+            swappable: true,
         };
         this.stations.push(station);
         await this.createStation(station);
@@ -804,7 +800,8 @@ export class HubWorldScene extends DistrictScene {
      * Under the reduced-motion opt-out every one of them holds frame 0.
      *
      * DEPTH is the row the prop's art stands on, not a flat band — see
-     * `ambientPropDepth`, and `updateWalkerDepth` for the other half.
+     * `ambientPropDepth`, and `DistrictScene.updateWalkerDepth` for the other
+     * half.
      */
     private async createAmbientProps(): Promise<void> {
         const visitId = this.hubVisitId;
@@ -825,7 +822,6 @@ export class HubWorldScene extends DistrictScene {
             // The feet, not the anchor: these mount at origin (0.5, 0.5), so
             // a 32px bed's art ends half its height below the table's `y`.
             sprite.setDepth(prop.depth ?? ambientPropDepth(sprite.y + sprite.displayHeight / 2));
-            this.ambientPropsStaged = true;
             playAnimatedProp(sprite, handle, { phase: index, reducedMotion });
         }
     }
@@ -870,26 +866,6 @@ export class HubWorldScene extends DistrictScene {
             return;
         }
         this.river = mounted;
-    }
-
-    /**
-     * Y-sort the leader against the square's scenery (owner playtest
-     * 2026-09-15: "I am appearing underneath flowers around the kecleon
-     * shop").
-     *
-     * The plot has done this since D2 (`PlotScene.updateYardWalkerDepth`) and
-     * the square is the same picture: the walker joins the props' own band and
-     * sorts by the row their feet are on, so a bed below them is in front and
-     * a bed above them is behind. Held to the props actually being staged —
-     * they load one atlas at a time, and until the first one lands the leader
-     * belongs at the plain `DISTRICT_DEPTHS.player`.
-     */
-    private updateWalkerDepth(): void {
-        const sprite = this.player?.sprite;
-        if (!sprite || !this.ambientPropsStaged) return;
-        const depth = ambientWalkerDepth(sprite.y + WALKER_FEET_DY);
-        sprite.setDepth(depth);
-        this.player.shadow?.setDepth(depth - 0.001);
     }
 
     // ─── the roads out (doc 22 §2 T2a, doc 32 §4) ───
@@ -1271,6 +1247,9 @@ export class HubWorldScene extends DistrictScene {
             ghost.sprite.setPosition(x, y);
             ghost.shadow.setPosition(x, y);
             ghost.label.setPosition(x, y - 26);
+            // Re-sorted wherever it is re-positioned (W8): a teammate walking
+            // past you passes behind you and then in front, as you do them.
+            sortMonByFeet(ghost.sprite, ghost.shadow);
 
             // Face what the segment we're rendering reported; fall back to
             // inferring from the segment delta for peers without dir
@@ -1415,7 +1394,8 @@ export class HubWorldScene extends DistrictScene {
             driver.ensureAnimations();
             driver.setIdle(dir);
             // Slightly translucent so teammates read as remote, not local
-            sprites.sprite.setAlpha(0.85).setDepth(DISTRICT_DEPTHS.ghost);
+            sprites.sprite.setAlpha(0.85);
+            sortMonByFeet(sprites.sprite, sprites.shadow);
             sprites.shadow.setAlpha(0.4);
             const label = this.addDistrictText(x, y - 26, name, 8, { color: '#80d8ff' })
                 .setOrigin(0.5, 1)

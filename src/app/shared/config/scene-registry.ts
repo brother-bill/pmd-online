@@ -77,6 +77,14 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         presence: 'south',
         locationKey: 'story.party.location.south',
     },
+    /**
+     * The club (doc 26 §10.4). `world: false` for now — it is a place you can
+     * stand in, but there is no presence tag for it yet and inventing one
+     * would put a location on the wire that no peer knows how to render.
+     * Multiplayer (doc 26 §10.6) adds `presence: 'club'` here, to the
+     * `PresenceLocation` union and to the sidebar's label, together.
+     */
+    { key: Scenes.Club, world: false },
 ];
 
 /** Scene keys you can be standing in with a party (the chat pill's list). */

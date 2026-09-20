@@ -213,3 +213,144 @@ for places that are one of many.
 
 Parked: the Luminous Spring as its own map; the canyon riverside and cliff
 picnic maps; a guild-hall interior from `InsideHut`.
+
+## 7. The Stadium's doorway — reading a club from the street
+
+The rhythm club (doc 26 §10) opens from the `stadium` station on the Guild
+Grounds. It shipped as a Bellossom standing on open grass, which is not a club
+— and the owner has now asked for the same thing twice. In the feature's
+original brief: *"have a simple light outside of the building so it is known
+that its a dance club from outside."* After playing it (2026-09-20): *"I want
+those rgb dancing lights outside the dance room too, by the bellossom. ideally
+we add some furniture or some addition to the map so that players can see its
+a club from the outside."*
+
+### First, it moved
+
+The station was placed at (224,616) by flooding the obstacle layer from the
+south arrival and taking the nearest legal spot clear of the map's 29 painted
+townsfolk. That objective — *nearest to where the player lands* — was the
+wrong one: it put the club's door, and then a whole lit facade, in the
+corridor every player walks up. The owner's correction, the same day: *"The
+stadium should be moved somewhere better in the north hub. maybe on the west
+edge of the room instead of being in the middle of the room pathing."*
+
+It is now at **(76,512)**, the west lawn — the pocket bounded by the painted
+tree cluster on the west (x≤69), the north-south path on the east (x≥150) and
+the town road on the south (y≥561). Nothing routes through it. Re-picked with
+the same harness (`src/testing/station-reach.ts`) rather than by eye, and
+better on every axis the specs read: eight of eight approach octants from
+**both** the south arrival and the west gate, 172px from the nearest other
+station (was 85), 106px from the nearest townsfolk (was 85). One thing the
+harness does not check and a human has to: the lane north from the road at
+x=76 is clear, so walking up to the club is a straight line rather than a
+detour around the mission board's invisible collider at x 88–128.
+
+Moving it is three edits that must land together — the marker's x/y on
+`north.json`'s Stations layer (id 277), `pnpm run emit:map-obstacles north` so
+the fixture the reach specs flood carries the new position, and the row's
+`x`/`y` fallback in `guild-grounds-stations.ts`. The station COUNT does not
+move: 23 markers, 22 named anchors, one of them relocated.
+
+### What is there now
+
+A lit marquee arch standing behind her, on the ground line 2px above her own,
+with its west shoulder tucked into the tree crowns so it reads as built rather
+than dropped:
+
+- **The board** carries the club's name (`story.rhythm.club.marquee`, keyed in
+  en/es/ja like all story text) with a hue-cycling rim along its lower lip.
+- **Two posts** frame a dark doorway taller than the 32px Pokémon standing in
+  it, each with one shaded inner edge so the pair reads as a frame rather than
+  as two bars.
+- **Three lamps** hang inside the top of the doorway — a housing, a constant
+  warm bulb, and a coloured beam sweeping on its own triangle wave.
+- **Two pools of light** on the ground: a warm one on the threshold and a
+  wider hue-cycling one spilling onto the grass around the keeper's feet.
+
+No new art. It is one `Graphics` of rectangles and circles, one `Graphics` of
+triangles and ellipses, and one crisp world-text label — the same materials
+the club's interior is built from, which is deliberate: the outside is meant
+to be recognisably the same place, at a scale an exterior can carry.
+
+Code: `core/scenes/district/club-marquee.ts` (geometry, tuning, the mount),
+`shared/lib/lights/rgb-rig.ts` (the reusable hue-ring / sweep / breath
+arithmetic, and the flash-safety measurements), asserted in
+`district-props.spec.ts`.
+
+### Nothing here is solid
+
+An arch is a hole, and the thing a player does at this entrance is walk into
+it and press E. Making the structure solid would have meant editing
+`north.json`'s obstacle layer and re-emitting the fixture — and, the part that
+would actually have bitten, arguing with `district-station-reach.spec.ts`,
+which requires `stadium` to be approachable from **all eight octants** and its
+keeper (who is `swappable`) to stand on ground the walker can reach. A wall
+behind her removes three of those octants. The map's colliders are byte-for-
+byte what they were, so `src/testing/station-reach.ts` stays honest about what
+is solid outdoors.
+
+The one cost of a walk-through arch is that the y-sort correctly draws 62px of
+structure over a player standing in its mouth, and they vanish. The fix is the
+fade, not a collider: the facade eases to half opacity while the walker's feet
+are above its ground line and inside the board's span, and eases back. Under
+`prefers-reduced-motion` the same fade happens instantly rather than over
+seven frames — it is feedback, not decoration.
+
+### Depth
+
+Everything joins the districts' one y-sort rule (`districtPropDepth`,
+`DISTRICT_DEPTHS.actor`, W8). The whole rig is one prop standing on its own
+ground line, so a player south of the arch draws in front of it and a player
+up on the road draws behind it, exactly as they do with a keeper or a stump
+table. The light layer sits 0.0005 over the facade — well under the actors'
+own 0.002 tie-break, so light settles against the structure it is thrown on
+and never against a body.
+
+### WCAG 2.2 AA, 2.3.1 — measured, not claimed
+
+An RGB rig on a town map is the textbook way to fail the three-flashes rule,
+so the numbers are computed from the shipped ring and shipped alphas in
+`district-props.spec.ts` rather than asserted in a comment:
+
+| quantity | value | bound |
+|---|---|---|
+| ring steps inside the 1/3s window (64 steps / 12s) | 1.78, worst case 2 | — |
+| ring's own luminance swing over that window | 0.181 | — |
+| one wash on screen (alpha 0.20 + 0.03 breath) | **0.042** | < 0.10 |
+| the deepest stack the geometry allows (two washes) | **0.083** | < 0.10 |
+| reddest colour on the ring, R/(R+G+B) | **0.693** | < 0.80 |
+| cone sweep per window | ~6°, ~3px of beam edge | continuous |
+| the breath | 0.385 swells/sec | < 3/sec |
+| the whole lit box, at zoom 3 on 1600×900 | ~2% of the viewport | < 25% |
+
+Three of those are design decisions made for the rule and then kept because
+they also look better outdoors: the 12-second rotation (the interior's is 8),
+the 0.78 saturation (the interior's is 0.85), and the 32px beam length, which
+stops a cone exactly at the light pool's top edge so a cone and the pool can
+never be painted over the same pixel. That is what keeps the deepest stack of
+hue-cycling washes at **two** — two adjacent beams crossing, or a beam over
+its own bulb halo — and two is what the alpha budget is divided by. The
+threshold puddle is drawn in the bulb's constant warm colour precisely so it
+can overlap everything without entering the budget at all.
+
+Under `prefers-reduced-motion` the rig **parks rather than going dark**, which
+is the interior's idiom: beams hold at their `fromDeg`, the ring freezes at
+step 0 (every surface keeps its own offset, so it stays multicoloured), the
+breath stops, and the alphas drop to their dimmer parked values. A club that
+switches its sign off does not read as a calmer club; it reads as a shut one.
+
+### What it costs per frame
+
+Two `Graphics` and one `Text`. The facade and the sign are drawn once at build
+time and never again. The light layer is a single `Graphics` — not nine
+Shapes, because Phaser's Shapes are not batched and nine of them would be
+eight needless draw calls a frame, which is the mistake the interior measured
+with sixty rectangles. Per frame it does one `clear()` and nine fills (three
+cones, three bulb halos, the board rim, two pools) with no allocation.
+
+Usually not even that: the redraw is skipped entirely when the rig is off
+camera — the Guild Grounds are 912×696 behind a ~533×300 viewport, so the
+marquee is out of shot for most of a walk round the map — and when the
+reduced-motion opt-out is on, where it is drawn once and parked. What still
+runs on a skipped frame is one comparison: is the walker behind the arch.

@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
 import type { DistrictPropSet } from './district-props';
 import { ambientNpcPlacements, facingFor, mountMapDecorations } from './district-props';
-import { DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
 import type { MountedAnimLayer } from './district-anim-layer';
 import { mountAnimLayer } from './district-anim-layer';
 import type { DistrictStationDef } from './district-stations';
@@ -443,7 +443,10 @@ export class LandingScene extends DistrictScene {
                 const sprites = driver.initSprites(npc.x, npc.y);
                 driver.ensureAnimations();
                 driver.setIdle(facingFor(npc.props['dir']));
-                sprites.sprite.setDepth(DISTRICT_DEPTHS.stationNpc - 1);
+                // The map's own townsfolk stand on it like anything else
+                // with feet (W8) — flat at 39 they were in front of the
+                // leader from every side, including from south of them.
+                sortMonByFeet(sprites.sprite, sprites.shadow);
                 this.ambientNpcs.push({
                     destroy: () => {
                         sprites.sprite.destroy();

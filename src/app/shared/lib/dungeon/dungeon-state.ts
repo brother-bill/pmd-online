@@ -319,6 +319,22 @@ export class DungeonStateManager {
         });
     }
 
+    /**
+     * Lay a Monster House on these tiles, re-arming it (`?debug` / e2e only).
+     *
+     * The generator rolls one on ~20% of floors and only when the floor has
+     * no Kecleon shop, so "step into a Monster House" was not reachable from
+     * a probe at all — 35 floors of hunting for one is how this got written.
+     * The counterpart of `DungeonScene.forceKecleonShop`, and the same
+     * shape: mark the tiles, let the ordinary trigger path do the rest.
+     */
+    debugMarkMonsterHouse(tiles: readonly { x: number; y: number }[]): number {
+        this.monsterHouseTiles.clear();
+        for (const tile of tiles) this.monsterHouseTiles.add(`${tile.x},${tile.y}`);
+        this.monsterHouseSprung = false;
+        return this.monsterHouseTiles.size;
+    }
+
     // ─── Kecleon shop (doc 30 §1.3) ───
 
     hasKecleonShop(): boolean {

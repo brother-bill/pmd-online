@@ -8,6 +8,7 @@ vi.mock('phaser', async () =>
 );
 
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import type { Scene } from 'phaser';
 import { TestBed } from '@angular/core/testing';
 import { ParticleLoaderService } from './particle-loader.service';
 import type { ParticleManifest, ParticleSheet } from './particle-loader.service';
@@ -49,6 +50,68 @@ function loaderWith(keys: string[]): ParticleLoaderService {
     // initFromCache() is the only way in, and it reads a Phaser scene cache
     (service as unknown as { manifest: ParticleManifest }).manifest = manifest;
     return service;
+}
+
+/**
+ * Pretend this key's atlas already landed, so a play call skips the loader
+ * entirely and hands back a REAL controller (a missing one returns the inert
+ * `noopInstance`, which is not what these tests are about).
+ */
+function primeLoaded(service: ParticleLoaderService, key: string): void {
+    (service as unknown as { loaded: Set<string> }).loaded.add(key);
+}
+
+interface FakeParticleSprite {
+    anims?: { play(config: unknown): void; stop(): void };
+    scene?: object;
+    destroyCount: number;
+    setOrigin(): FakeParticleSprite;
+    setDepth(): FakeParticleSprite;
+    setVisible(): FakeParticleSprite;
+    on(): FakeParticleSprite;
+    off(): FakeParticleSprite;
+    destroy(): void;
+}
+
+/**
+ * A Phaser scene double for the play calls, with ONE property that matters:
+ * `destroy()` behaves the way real Phaser's does. `Sprite.preDestroy()` runs
+ * `this.anims.destroy(); this.anims = undefined`, and `GameObject.destroy()`
+ * bails on an already-destroyed object (`if (!this.scene) return`).
+ *
+ * `phaser-scene.fake.ts` deliberately models neither — its sprites keep their
+ * `anims` forever — so these tests cannot borrow it: a fake that never takes
+ * `anims` away cannot fail for the bug they are about.
+ */
+function fakeParticleScene(): { scene: Scene; sprites: FakeParticleSprite[] } {
+    const sprites: FakeParticleSprite[] = [];
+    const makeSprite = (): FakeParticleSprite => {
+        const sprite: FakeParticleSprite = {
+            anims: { play: () => undefined, stop: () => undefined },
+            scene: {},
+            destroyCount: 0,
+            setOrigin: () => sprite,
+            setDepth: () => sprite,
+            setVisible: () => sprite,
+            on: () => sprite,
+            off: () => sprite,
+            destroy() {
+                if (!sprite.scene) return; // already destroyed — real Phaser bails
+                sprite.destroyCount++;
+                sprite.anims = undefined; // preDestroy()
+                sprite.scene = undefined;
+            },
+        };
+        sprites.push(sprite);
+        return sprite;
+    };
+    const scene = {
+        anims: { exists: () => true },
+        add: { sprite: () => makeSprite() },
+        time: { addEvent: () => ({ remove: () => undefined }) },
+        tweens: { add: () => ({ remove: () => undefined }) },
+    };
+    return { scene: scene as unknown as Scene, sprites };
 }
 
 describe('move VFX fallback (doc 30 §1.7) — no swing is invisible', () => {
@@ -121,6 +184,74 @@ describe('move VFX fallback (doc 30 §1.7) — no swing is invisible', () => {
         loader.resolveKeysWithFallback('Searing_Shot', 'Ember.None');
         loader.resolveKeysWithFallback('Searing_Shot', 'Ember.None');
         expect([...reported]).toEqual(['Searing_Shot']);
+    });
+});
+
+/**
+ * The exit-the-house crash, 2026-09-20: leaving a decorated room threw
+ * "Cannot read properties of undefined (reading 'stop')" out of
+ * `clearAmbience` → `ParticleInstance.stop()`.
+ *
+ * A controller is allowed to outlive its sprite. `BaseScene.handleShutdown`
+ * runs `cleanupScene()` — `children.removeAll(true)` — BEFORE the scene's own
+ * `onShutdown`, so every looping ambience emitter is already destroyed by the
+ * time the interior's teardown asks it to stop. The throw came out of the
+ * middle of that teardown, which then never finished: the room's Angular
+ * watcher survived the scene and crashed again on the next signal write.
+ * So this is not cosmetic — `stop()` has to be safe on a dead sprite for the
+ * teardown after it to run at all.
+ */
+describe('a particle controller outliving its sprite', () => {
+    beforeEach(() => TestBed.configureTestingModule({}));
+    afterEach(() => TestBed.resetTestingModule());
+
+    const KEY = 'Petal_Dance_Back.None';
+
+    function ready() {
+        const loader = loaderWith([KEY]);
+        primeLoaded(loader, KEY);
+        return { loader, ...fakeParticleScene() };
+    }
+
+    it('stops a looping emitter Phaser already destroyed, and still resolves', async () => {
+        const { loader, scene } = ready();
+        const instance = await loader.playLoopAt(scene, KEY, 0, 0);
+        const sprite = instance.sprite as unknown as FakeParticleSprite;
+
+        sprite.destroy(); // what children.removeAll(true) did on shutdown
+        expect(sprite.anims).toBeUndefined();
+
+        expect(() => instance.stop(true)).not.toThrow();
+        // The promise is the contract the callers await; a throw skipped it.
+        await expect(instance.whenComplete).resolves.toBeUndefined();
+        // …and the second destroy was a no-op, not a double free.
+        expect(sprite.destroyCount).toBe(1);
+    });
+
+    it('does the same for the once, duration and tween controllers', async () => {
+        const { loader, scene } = ready();
+        const instances = [
+            await loader.playOnceAt(scene, KEY, 0, 0),
+            await loader.playForAt(scene, KEY, 0, 0, 500),
+            await loader.playTo(scene, KEY, 0, 0, 10, 10),
+        ];
+        for (const instance of instances) {
+            (instance.sprite as unknown as FakeParticleSprite).destroy();
+            expect(() => instance.stop(true)).not.toThrow();
+            await expect(instance.whenComplete).resolves.toBeUndefined();
+        }
+    });
+
+    it('still stops a LIVE sprite — the guard must not swallow the real call', async () => {
+        const { loader, scene } = ready();
+        const instance = await loader.playLoopAt(scene, KEY, 0, 0);
+        const sprite = instance.sprite as unknown as FakeParticleSprite;
+        const stopped = vi.fn();
+        sprite.anims!.stop = stopped;
+
+        instance.stop(true);
+        expect(stopped).toHaveBeenCalledOnce();
+        expect(sprite.destroyCount).toBe(1);
     });
 });
 
