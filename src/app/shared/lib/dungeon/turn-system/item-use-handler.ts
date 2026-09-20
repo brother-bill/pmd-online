@@ -1,11 +1,11 @@
 import { getItemDef, isThrowOnlyItem } from '../../../config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
-import type { ItemDef, ItemEffect } from '../../../config/item-registry';
+import type { ItemDef, ItemEffect, RoomEffect } from '../../../config/item-registry';
 import { EventBus, AppEvents } from '../../../events';
 import { pmdGenerations } from '../../pokemon-data';
 import { applyLevelUps, xpForLevel } from '../progression';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, StatusType, TurnEngineContext } from './entity-types';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
 import { statusBeamKey } from './status-engine';
@@ -22,6 +22,7 @@ import { DIRECTION_OFFSETS } from '../grid-util';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
 import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
+import { CombatResolver } from './combat-resolver';
 
 
 /**
@@ -31,6 +32,28 @@ import { RangeResolver } from './range-resolver';
  * Pure logic, no Phaser.
  */
 /** Effect kinds a thrown item may deliver TO a teammate (no friendly fire). */
+/**
+ * The room orbs that work by putting a STATUS on every foe, and which one.
+ * A table rather than a chain of `if`s so a new orb of this shape is one
+ * row here plus one registry row — and so the three read as one family,
+ * which is what they are.
+ */
+const ROOM_STATUS: Record<'confuse-foes' | 'hold-foes' | 'sleep-foes', StatusType> = {
+    'confuse-foes': 'confusion',
+    'hold-foes': 'petrified',
+    'sleep-foes': 'sleep',
+};
+
+/**
+ * Does this Pokémon's held item make everything it throws pierce?
+ * (Pierce Band, doc 06 §2.) A lookup and never a stored flag, so the answer
+ * changes the instant the item does.
+ */
+export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
+    if (!entity.heldItem) return false;
+    return getItemDef(entity.heldItem)?.held?.thrownPierce === true;
+}
+
 export function isSupportiveEffect(kind: string): boolean {
     return (
         kind === 'heal-hp' ||
@@ -99,8 +122,15 @@ export class ItemUseHandler {
         if (!def) return false;
 
         const itemName = def.name;
-        // Pierce Hurler IQ forces a pierce even on non-piercing throwables.
-        const pierce = (def.throwable?.pierce ?? false) || iqPierceHurler(entity);
+        // Three ways to pierce, ORed: the ammunition's own shape, the Pierce
+        // Hurler IQ skill, and the Pierce Band in the thrower's hand (doc 06
+        // §2). The band is read live off `heldItem` — same idiom as the
+        // status-immunity hook — so giving it away mid-floor takes the
+        // pierce with it.
+        const pierce =
+            (def.throwable?.pierce ?? false) ||
+            iqPierceHurler(entity) ||
+            thrownPierceFromHeldItem(entity);
         // Gap Prober IQ lets a thrown item fly over allies to reach a foe.
         const gapProber = iqGapProber(entity);
         const { path, targets, landing } = itemThrowPath(
@@ -380,6 +410,52 @@ export class ItemUseHandler {
                 return true;
             }
 
+            case 'stat-stage': {
+                // Enemy stat stages are host-authoritative, exactly as enemy
+                // POSITIONS are (see 'warp' above): a puppet-side drop would
+                // be overwritten by the next reconcile while the host's AI
+                // kept hitting at full strength — a lying item. Refuse out
+                // loud instead; the seed is still spent, as PMD spends it.
+                const isEnemyTarget = !target.isPlayer && !target.isAlly;
+                if (isEnemyTarget && context.isMpPuppet?.()) {
+                    const key = 'story.dungeon.item.no-effect';
+                    context.addMessage(context.translate?.(key) ?? 'Nothing happened.');
+                    return true;
+                }
+                context.addMessage(
+                    target === user
+                        ? `${target.speciesName} ate the ${name}!`
+                        : `The ${name} hit ${target.speciesName}!`,
+                );
+                // The ONE stage writer: it clamps to 0–20, prints the
+                // rose/fell lines and pops the arrows, so an item and a move
+                // move a stage the same way and look the same doing it.
+                const messages: string[] = [];
+                CombatResolver.applyStatStageDeltas(
+                    target,
+                    Object.fromEntries(effect.stats.map(stat => [stat, effect.delta])),
+                    messages,
+                );
+                for (const message of messages) context.addMessage(message);
+                return true;
+            }
+
+            case 'travel-speed': {
+                const raised = this.raiseTravelSpeed(target);
+                const key = raised
+                    ? 'story.dungeon.item.speed-boost'
+                    : 'story.dungeon.item.speed-already';
+                const fallback = raised
+                    ? `${target.speciesName} ate the ${name}! It sped up!`
+                    : `${target.speciesName} is already moving fast!`;
+                context.addMessage(
+                    context.translate?.(key, { name: target.speciesName, item: name }) ?? fallback,
+                );
+                // Consumed either way: a player who could poll "am I fast
+                // already?" for free would never have to remember.
+                return true;
+            }
+
             case 'revive':
                 context.addMessage(
                     `Can't use the ${name} directly. It activates automatically when a team member faints.`,
@@ -442,8 +518,22 @@ export class ItemUseHandler {
         }
     }
 
+    /**
+     * Raise one Pokémon to the item travel-speed level, animation included.
+     * Returns false when it was already there — both the All-Mach Orb and
+     * the Quick Seed go through here, so the two can never grant different
+     * speeds or skip each other's speed-up flash.
+     */
+    private raiseTravelSpeed(member: DungeonEntity): boolean {
+        const level = BALANCE.itemTravelSpeedLevel;
+        if ((member.stats.travelSpeed ?? 1) >= level) return false;
+        member.stats.travelSpeed = level;
+        void member.playSpeedUpAnim?.();
+        return true;
+    }
+
     private executeRoomEffect(
-        effect: 'reveal-map' | 'confuse-foes' | 'warp-foes' | 'hold-foes' | 'team-speed',
+        effect: RoomEffect,
         def: ItemDef,
         user: DungeonEntity,
         context: TurnEngineContext,
@@ -467,8 +557,9 @@ export class ItemUseHandler {
                 return true;
             }
             case 'confuse-foes':
-            case 'hold-foes': {
-                const status = effect === 'confuse-foes' ? 'confusion' : 'petrified';
+            case 'hold-foes':
+            case 'sleep-foes': {
+                const status = ROOM_STATUS[effect];
                 let affected = false;
                 for (const enemy of this.getRoomEnemies(user, context)) {
                     if (this.statusEngine?.apply(enemy, status, m => context.addMessage(m))) {
@@ -499,13 +590,31 @@ export class ItemUseHandler {
                 // "All"-Mach: the WHOLE team — user + allies (it only sped
                 // up the leader before; the partner never got the boost)
                 const team = [user, ...(context.getAllAllies?.() ?? [])];
+                for (const member of team) this.raiseTravelSpeed(member);
+                context.addMessage('The team sped up!');
+                return true;
+            }
+            case 'team-protect': {
+                // The team's own orb. `protect` is the same state the move
+                // grants and expires the same way, so nothing new has to
+                // know about it — and allies are owner-authoritative, so
+                // this is honest on a puppet too.
+                const team = [user, ...(context.getAllAllies?.() ?? [])];
+                let affected = false;
                 for (const member of team) {
-                    if ((member.stats.travelSpeed ?? 1) < 2) {
-                        member.stats.travelSpeed = 2;
-                        void member.playSpeedUpAnim?.();
+                    if (this.statusEngine?.apply(member, 'protect', m => context.addMessage(m))) {
+                        affected = true;
                     }
                 }
-                context.addMessage('The team sped up!');
+                const key = affected
+                    ? 'story.dungeon.item.team-protect'
+                    : 'story.dungeon.item.orb-no-effect';
+                context.addMessage(
+                    context.translate?.(key) ??
+                        (affected
+                            ? 'A shield settled over the whole team!'
+                            : 'The orb was used up, but it had no effect!'),
+                );
                 return true;
             }
         }

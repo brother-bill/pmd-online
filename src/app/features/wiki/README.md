@@ -42,6 +42,12 @@ by `wiki.content.spec.ts`**, which fails the moment the registry moves:
 | `IQ_SKILLS_INERT` | each name must be a real `IQ_SKILLS` entry |
 | `UNMODELLED_STATUSES` | no name may appear as a `STATUS_META` label |
 
+The Specs are found by the `held` flags the engine itself gates on
+(`revealsOnMap`, `dungeonZoom`) rather than by id, so the catalogue lane may
+rename or reprice them freely; the spec fails if a flag disappears, if a
+reveal family other than items/foes appears, or if `canZoomDungeon(null)`
+stops agreeing with `BALANCE.dungeonZoomRequiresSpecs`.
+
 So a mechanic that ships turns a test red rather than leaving the page
 quietly lying. When that happens, move the row out — do not loosen the test.
 

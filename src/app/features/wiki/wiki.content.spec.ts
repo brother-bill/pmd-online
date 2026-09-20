@@ -3,11 +3,13 @@ import { join } from 'node:path';
 import {
     ABILITY_COUNTS, ABILITY_TABLE, ACCURACY_STAGES, BLOCKED_MOVES, FOOD_TABLE,
     HELD_TABLE, IQ_COUNTS, IQ_TABLE, MOVE_SUPPORT, RANK_TABLE, SEED_ORB_TABLE,
-    STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TRAP_TABLE_WIKI, TYPE_CHART,
-    WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
+    SPECS_TABLE, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TRAP_TABLE_WIKI,
+    TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE, XRAY_ITEMS,
+    ZOOM_ITEMS,
 } from './wiki.content';
 import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
-import { ITEM_REGISTRY } from '../../shared/config/item-registry';
+import { BALANCE } from '../../shared/config/balance.config';
+import { ITEM_REGISTRY, canZoomDungeon, minimapRevealsFor } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { TOWN_FEATURES } from '../../shared/config/town-features';
 import { TRAP_DEFS } from '../../shared/config/trap-table';
@@ -180,6 +182,32 @@ describe('player wiki derived tables', () => {
         for (const table of catalogue) {
             for (const row of table.rows) expect(row[1].length, row[0]).toBeGreaterThan(5);
         }
+    });
+
+    it('finds the Specs by the flags the engine gates on, not by id', () => {
+        // Both pairs are found by `held` flags, so a rename is fine and a
+        // REMOVED flag is what should go red: the prose around SPECS_TABLE
+        // describes a gate that would no longer exist.
+        expect(XRAY_ITEMS.length).toBeGreaterThan(0);
+        expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
+        expect(SPECS_TABLE.rows).toHaveLength(XRAY_ITEMS.length + ZOOM_ITEMS.length);
+        for (const item of XRAY_ITEMS) {
+            const reveals: readonly string[] = minimapRevealsFor(item.id);
+            expect(reveals.length, item.name).toBeGreaterThan(0);
+            // Stairs and traps are deliberately not revealable — the wiki
+            // explains why, and would be wrong the moment either appears.
+            for (const kind of reveals) {
+                expect(['items', 'foes'], item.name).toContain(kind);
+            }
+        }
+        for (const item of ZOOM_ITEMS) {
+            expect(canZoomDungeon(item.id), item.name).toBe(true);
+        }
+        // The gate itself: with the switch on, an empty hand cannot zoom.
+        expect(canZoomDungeon(null)).toBe(!BALANCE.dungeonZoomRequiresSpecs);
+        // And the bounds the prose quotes are the bounds the camera uses.
+        expect(BALANCE.dungeonZoom.min).toBeLessThan(BALANCE.dungeonZoom.base);
+        expect(BALANCE.dungeonZoom.max).toBeGreaterThan(BALANCE.dungeonZoom.base);
     });
 
     it('gives every town feature a player-facing name', () => {

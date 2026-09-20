@@ -53,6 +53,41 @@ describe('item registry (doc 06)', () => {
         expect(ITEM_REGISTRY['friend_bow'].held?.recruitBonus).toBe(0.1);
         expect(ITEM_REGISTRY['pecha_scarf'].held?.immuneStatuses).toContain('poison');
         expect(ITEM_REGISTRY['power_band'].held?.atk).toBeGreaterThan(0);
+        // Catalogue pass 2026-09-20: the status bands cover the two states
+        // the launch shelf left open, and the Pierce Band is the first held
+        // item that changes a verb rather than a number.
+        expect(ITEM_REGISTRY['persim_band'].held?.immuneStatuses).toEqual(['confusion']);
+        expect(ITEM_REGISTRY['twist_band'].held?.immuneStatuses).toEqual(['cringe']);
+        expect(ITEM_REGISTRY['pierce_band'].held?.thrownPierce).toBe(true);
+    });
+
+    /**
+     * FLOOR LOOT IS A SEEDED INDEX (owner's ruling, 2026-09-20).
+     *
+     * `FLOOR_LOOT_POOL` is indexed by `Math.floor(gameplayRng() * length)`,
+     * so adding ANY row changes both the array's length and its index
+     * mapping: every existing floor seed in the game draws different items.
+     * The owner accepted that cost for the catalogue pass, which is why the
+     * new consumables carry `floorLoot` and the Specs (doc 06 §3.7–§3.8)
+     * still do not.
+     *
+     * What this test guards is not the order — nothing can — but the shape
+     * the order depends on: weights stay positive integers, and nothing
+     * unfindable-by-design (TMs, shop-only held items, furniture) leaks in.
+     */
+    it('the floor-loot pool is weighted consumables only, never shop-only rows', () => {
+        const counts = new Map<string, number>();
+        for (const id of FLOOR_LOOT_POOL) counts.set(id, (counts.get(id) ?? 0) + 1);
+        for (const [id, count] of counts) {
+            const item = ITEM_REGISTRY[id];
+            expect(item.floorLoot, `${id} is in the pool without floorLoot`).toBe(true);
+            expect(count, `${id} weight`).toBe(Math.max(1, item.lootWeight ?? item.shopWeight));
+            expect(item.category, `${id}: a TM on the floor is a move 30 levels early`).not.toBe('tm');
+        }
+        // The catalogue pass is genuinely findable, not shop-gated.
+        for (const id of ['leppa_berry', 'totter_seed', 'quick_seed', 'golden_seed', 'slumber_orb']) {
+            expect(FLOOR_LOOT_POOL, id).toContain(id);
+        }
     });
 
     it('the Specs are on the shelf and OFF the floor-loot pool', () => {

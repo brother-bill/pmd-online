@@ -10,7 +10,7 @@
     "reward": {
       "money": 120,
       "rp": 12,
-      "item": "big_apple"
+      "item": "all_protect_orb"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z"
   },
@@ -25,7 +25,7 @@
     "reward": {
       "money": 370,
       "rp": 37,
-      "item": "fairy_gummi"
+      "item": "electric_gummi"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
     "target": "Murkrow"
@@ -131,7 +131,7 @@
     "reward": {
       "money": 1040,
       "rp": 104,
-      "item": "tm_surf"
+      "item": "tm_sludge_bomb"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z"
   },
@@ -146,7 +146,7 @@
     "reward": {
       "money": 1620,
       "rp": 162,
-      "item": "friend_bow"
+      "item": "joy_ribbon"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
     "target": "Togepi"
@@ -162,7 +162,7 @@
     "reward": {
       "money": 1710,
       "rp": 171,
-      "item": "special_band"
+      "item": "tm_dazzling_gleam"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
     "target": "sleep_seed"
@@ -178,7 +178,7 @@
     "reward": {
       "money": 1550,
       "rp": 155,
-      "item": "tm_earthquake"
+      "item": "tm_stone_edge"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
     "target": "Smoochum"
