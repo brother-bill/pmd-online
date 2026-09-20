@@ -391,7 +391,7 @@ export class EnemyEntity implements DungeonEntity {
     /** Built on first use: most enemies never take a status or a stage hit. */
     private rig(): StatusBadgeRig | null {
         if (!this.sprite?.scene) return null;
-        this.badges ??= new StatusBadgeRig(this.scene, this.sprite);
+        this.badges ??= new StatusBadgeRig(this.scene, this.sprite, { stats: () => this.stats });
         return this.badges;
     }
 
