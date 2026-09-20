@@ -31,7 +31,6 @@ import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindin
 // the TYPE is still this file's business — `openHomeDialog` takes whatever
 // `DialogService.open` takes, so the two can never drift apart.
 import type { DialogService } from '../../services/dialog/dialog.service';
-import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../../services/home/home-residents.service';
@@ -102,9 +101,6 @@ import { KecleonShopDialogComponent } from '../../../shared/components/dialog/ke
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import type {
-    StoryTextData,
-} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
  * Where the west road goes before anybody has said (doc 33 §3, W5a).
@@ -1796,15 +1792,10 @@ export class PlotScene extends DistrictScene {
     private async sayLines(keys: string[]): Promise<void> {
         this.dialogBusy = true;
         try {
-            const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
-                StoryTextDialogComponent,
-                {
-                    data: { lines: keys.map(key => this.storyText(key)) },
-                    disableClose: true,
-                    backdropClass: 'cdk-overlay-transparent-backdrop',
-                },
-            );
-            await firstValueFrom(ref.closed);
+            await this.storySay.say(keys.map(key => this.storyText(key)), {
+                disableClose: true,
+                backdropClass: 'cdk-overlay-transparent-backdrop',
+            });
         } finally {
             this.dialogBusy = false;
         }

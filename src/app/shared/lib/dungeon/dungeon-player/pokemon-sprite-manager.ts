@@ -97,6 +97,17 @@ export class PokemonSpriteManager {
     private static readonly refCounts = new WeakMap<object, Map<string, number>>();
     /** This manager's registry's holder counts — see `refCounts`. */
     private readonly counts: Map<string, number>;
+    /**
+     * Set by `destroy()`. Phaser's loader is shared by the whole scene and a
+     * file already in flight cannot be pulled back, so a load queued by this
+     * manager can still finish after `destroy()` has already run
+     * `releaseHeld()` and zeroed its keys out of `counts`. The `complete`
+     * callbacks below check this flag and, when set, hand the just-arrived
+     * atlases straight to `releaseKeysDirect` instead of registering them as
+     * new holds — otherwise `createAnimations()` would `hold()` them fresh
+     * with no `destroy()` left to ever call again, pinning them forever.
+     */
+    private destroyed = false;
 
     constructor(
         scene: Scene,
@@ -274,6 +285,8 @@ export class PokemonSpriteManager {
             return;
         }
 
+        const before = new Set(this.held);
+
         // AnimData.xml
         const animDataKey = this.getAnimDataKey(variantId);
         this.hold('xml', animDataKey);
@@ -289,9 +302,15 @@ export class PokemonSpriteManager {
             animName => !animationSet || animationSet.includes(animName),
         );
         this.queueAnimationFiles(variantId, names);
+        const batchIds = [...this.held].filter(id => !before.has(id));
 
         return new Promise(resolve => {
             this.scene.load.once('complete', () => {
+                if (this.destroyed) {
+                    this.releaseKeysDirect(batchIds);
+                    resolve(undefined);
+                    return;
+                }
                 this.loadedVariants.add(variantId);
                 this.currentVariant = variantId;
                 this.parseAnimationData(variantId);
@@ -342,10 +361,17 @@ export class PokemonSpriteManager {
             // Widen the manager's scope so a later variant switch carries
             // the upgrade with it.
             if (this.scopedAnimations) for (const n of missing) this.scopedAnimations.add(n);
+            const before = new Set(this.held);
             this.queueAnimationFiles(variantId, missing);
+            const batchIds = [...this.held].filter(id => !before.has(id));
             const load = new Promise<void>(resolve => {
                 this.scene.load.once('complete', () => {
                     for (const n of missing) this.pendingAnimations.delete(`${variantId}:${n}`);
+                    if (this.destroyed) {
+                        this.releaseKeysDirect(batchIds);
+                        resolve();
+                        return;
+                    }
                     this.createAnimations(variantId, missing);
                     resolve();
                 });
@@ -654,6 +680,7 @@ export class PokemonSpriteManager {
      * manager (manifest 404, scene killed mid-load) still releases the rest.
      */
     destroy(): void {
+        this.destroyed = true;
         this.onVariantChangeCallbacks = [];
         this.loadedVariants.clear();
         this.queuedAnimations.clear();
@@ -671,24 +698,43 @@ export class PokemonSpriteManager {
                 continue;
             }
             counts.delete(id);
-
-            const separator = id.indexOf(':');
-            const kind = id.slice(0, separator);
-            const key = id.slice(separator + 1);
-            try {
-                if (kind === 'tex') {
-                    if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
-                } else if (kind === 'anim') {
-                    if (this.scene.anims.exists(key)) this.scene.anims.remove(key);
-                } else if (kind === 'json') {
-                    this.scene.cache.json.remove(key);
-                } else {
-                    this.scene.cache.xml.remove(key);
-                }
-            } catch {
-                /* a dead scene reference must not turn eviction into a throw */
-            }
+            this.removeResource(id);
         }
         this.held.clear();
+    }
+
+    /**
+     * Remove atlases/json/xml that a pending load handed to Phaser's caches
+     * AFTER this manager was already destroyed and had relinquished them in
+     * `releaseHeld()`. `counts` is the source of truth for who, if anyone,
+     * claimed the key in the meantime: a key another live manager queued in
+     * the gap already has a fresh entry there and must be left alone; a key
+     * nobody re-queued has none, which is exactly the unowned-atlas case
+     * this exists to close.
+     */
+    private releaseKeysDirect(ids: readonly string[]): void {
+        for (const id of ids) {
+            if (this.counts.has(id)) continue;
+            this.removeResource(id);
+        }
+    }
+
+    private removeResource(id: string): void {
+        const separator = id.indexOf(':');
+        const kind = id.slice(0, separator);
+        const key = id.slice(separator + 1);
+        try {
+            if (kind === 'tex') {
+                if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+            } else if (kind === 'anim') {
+                if (this.scene.anims.exists(key)) this.scene.anims.remove(key);
+            } else if (kind === 'json') {
+                this.scene.cache.json.remove(key);
+            } else {
+                this.scene.cache.xml.remove(key);
+            }
+        } catch {
+            /* a dead scene reference must not turn cleanup into a throw */
+        }
     }
 }

@@ -912,6 +912,11 @@
             "ribbon-hat": "Blue ribbon hat",
             "gold-pendant": "Gold pendant"
         },
+        "box": {
+            "label": "Story dialogue",
+            "advance": "Continue",
+            "choices": "Choose a reply"
+        },
         "casino": {
             "in-air": "{{bet}} Poké on {{side}} — in the air…",
             "flipping": "The coin is in the air…",
@@ -2951,6 +2956,7 @@
             },
             "pill": "Chat",
             "hint": "Press {{key}} to open chat.",
+            "hintToggle": "Press {{key}} to open or close chat.",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
