@@ -282,9 +282,11 @@ export class RegistryService {
         // that never reached the server never unlocked anything.
         if (entry && context) {
             const profile = await this.save.getProfile();
-            const snapshot = await this.unlockLedger.snapshot(profile, {
-                origin: context.origin,
-            });
+            // No `prizeSource` here: a mint has no floor rule. The server
+            // checks these against `pmd_registered_pokemon` directly, which is
+            // a harder check than any snapshot field could be — it minted the
+            // row, so a uuid this account does not hold is not a judgement call.
+            const snapshot = await this.unlockLedger.snapshot(profile);
             await this.unlockLedger.record('register-mint', receipt.id, snapshot);
             // A raid claim is its own fact with its own server table: the week
             // outlives the Pokémon (`pmd_raid_claim` exists precisely so

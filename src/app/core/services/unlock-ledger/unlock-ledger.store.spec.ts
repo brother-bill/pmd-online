@@ -116,12 +116,12 @@ describe('UnlockLedgerStore.snapshot', () => {
 
         const snapshot = await store.snapshot(profile(), {
             run: { dungeonId: 'the-pit', floor: 50, seed: '7' },
-            origin: 'boss',
+            prizeSource: 'pit-trial',
             homeTier: 2,
         });
 
         expect(snapshot.run).toEqual({ dungeonId: 'the-pit', floor: 50, seed: '7' });
-        expect(snapshot.origin).toBe('boss');
+        expect(snapshot.prizeSource).toBe('pit-trial');
         expect(snapshot.homeTier).toBe(2);
     });
 
