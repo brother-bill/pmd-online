@@ -3705,11 +3705,18 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * How long a grid step should take this round (grid-walk.ts).
      *
-     * The leader is integrated per frame and the followers tween, so the only
-     * way the party lands together is for the tween to be handed the leader's
-     * own remaining step. When he is not stepping — he swung, used an item,
-     * or an MP world tick is driving the round — there is nothing to match,
-     * and a walk is one orthogonal tile at the shared pace.
+     * NOT the length of a follower's walk tween. That is the whole of
+     * grid-walk.ts's header: a follower covers its OWN distance at the shared
+     * pace, and sizing its tween from the leader's remaining step instead
+     * (2026-09-20, reverted the same day) gave a speed that changed every
+     * round — shake, blur, and rounds that stopped converting presses on a
+     * slow box. Anything that starts reading this for a WALK is reintroducing
+     * that; `grid-walk.spec.ts` feeds an absurd 337 here so it fails loudly.
+     *
+     * What is left is the round-length question for callers that have no
+     * distance of their own. When the leader is not stepping — he swung, used
+     * an item, or an MP world tick is driving the round — there is nothing to
+     * match, and a step is one orthogonal tile at the shared pace.
      */
     stepDurationMs(): number {
         const running = this.isRunning();
