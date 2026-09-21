@@ -7,7 +7,23 @@ identifiers, paths, constants and endpoints it names.
 **Dimension:** documentation accuracy only. **No file under `src/` or `e2e/`
 was changed** — `git diff --stat` for this branch touches `docs/`, `STATUS.md`
 and `CLAUDE.md` and nothing else.
-**Verified against:** this worktree's `main` merge base, `dc959f8`.
+**Verified against:** `dc959f8` (the merge base this pass was written on).
+
+> **Amended 2026-09-22 after merging `origin/main`.** PRs #241 (eight exotic
+> statuses, and `GENERATOR_VERSION` 3 → **4**), #242 (doc 39's owner answers)
+> and #243 (`BALANCE.raidMinLevel = 50`) landed under this branch while it
+> was in review. Three of this table's claims went stale as a result and are
+> corrected in place: **F-A** (raid entry IS gated now — the fight is not),
+> **F-H** (#241 added an orb, not a wand, so the flag stands), and the
+> `GENERATOR_VERSION` bullet in §3. Doc 30 §1.1's status count, doc 18's
+> banner, doc 10's M8 list and `STATUS.md`'s raid gap were amended to match.
+> Nothing from those PRs was reverted or overwritten by the merge — doc 39's
+> §7 rewrite in particular **replaced** this pass's narrower fix to the same
+> paragraph, because main's version is better.
+>
+> That this table needed amending within a day is the argument for it: a
+> passthrough is a snapshot, and the fix for the next one is the spec-pin
+> habit noted in §3, not a longer table.
 
 > **Why this pass exists.** The fleet builds from these documents, so a stale
 > sentence becomes shipped behaviour. [Doc 18](../design/18-raid-balance.md)
@@ -51,14 +67,14 @@ divergence and declines to pick.
 
 | # | Where | The question |
 |---|---|---|
-| **F-A** | [doc 18](../design/18-raid-balance.md) (whole document) | **Raid difficulty for mixed-level parties is still unsolved.** Raids remain `RAID_DUNGEON_LEVEL = 60`, mobs 60→68, boss 78, no party-level input, offered from the first clear of dungeon 1 — so the mode is advertised ~57 levels above a new player's head. §1's measurement still stands. Mechanism B was built (#207) and reverted (#239); A and C were never started. **Which of A / B / C / a fourth thing, or nothing, is the owner's call.** Banner added; analysis kept intact. |
+| **F-A** | [doc 18](../design/18-raid-balance.md) (whole document) | **Raid difficulty for mixed-level parties is still unsolved** — **narrowed 2026-09-22 by #243.** The fight is unchanged (`RAID_DUNGEON_LEVEL = 60`, mobs 60→68, boss 78, nothing scales to the party), but entry is now gated: `BALANCE.raidMinLevel = 50` disables the select row until every party member is at the floor, re-checked per client on the wire. So §1's "and then lets them walk into it" is answered; the mixed-level question is not — a level-20 and a level-80 team still cannot raid together, and #243's commit says "doc 18 §4 stays unbuilt". Mechanism B was built (#207) and reverted (#239); A and C were never started. **Which of A / B / C / a fourth thing, or nothing, remains the owner's call.** Banner added and amended; analysis kept intact. |
 | **F-B** | [doc 10 §5](../design/10-multiplayer.md) | **Co-op revive is undiscoverable.** The mechanic itself is correct and shipped (stand on a fallen teammate's tile with a Reviver Seed → they stand up at 50% HP). Nothing teaches it: with no seed in the bag the log says only `dungeon.log.party.peer-fallen` ("X has fallen"), there is no walk-up prompt and no HUD affordance, and the player wiki never says how a teammate revives you. Options — a log line, an `[E]`-style prompt over a fallen teammate, a wiki paragraph, or a redesign — are all owner calls. **Per the ticket, revive is NOT redesigned here.** The wiki is a separate ticket after the release. |
 | **F-C** | [doc 10 §4](../design/10-multiplayer.md) | **"Worst case the floor resets to last snapshot — acceptable at launch, note in UI."** Host migration shipped; **the UI note does not exist.** Nothing in the HUD, the party sidebar or the log tells a player a migration rolled their floor back. Either write it (needs a new `dungeon.log.*` key, doc 30 §1.7) or drop the claim. |
 | **F-D** | [doc 25 §5.4](../design/25-dojo-pvp.md) | **`dojoTicketsPerLoss` was never added to `BALANCE`.** As shipped only a win pays (`dojoTicketsPerWin: 2`, not the 3 the doc proposes), so a loss and a draw pay nothing and §5.4's "nobody walks away empty-handed" promise is not kept. Does losing earn? Balance call. |
 | **F-E** | [doc 25 §4.2](../design/25-dojo-pvp.md) | **`items: 'kit'` is a half-built promise.** `'kit'` is a real `DojoItems` value, it validates, and the spar lobby cycles to it — but `DOJO_KIT` does not exist, so nothing defines or hands out the kit. Choosing `kit` promises items that never arrive. What goes in it is a balance call. |
 | **F-F** | [doc 19](../design/19-town-features.md), [doc 24](../design/24-trading-and-market.md) | **The player card / friend-code feature is not built** — no `PlayerCardService` anywhere in the client. Both documents list it as an epic deliverable. Still wanted? |
 | **F-G** | [doc 21 M-F](../design/21-progression-web.md), STATUS.md | **`GET pmd/day` does not exist.** The client half shipped under different names (`GET pmd/daily`, `DailyCycleService`), and the day-key split landed (`utcDayKey` for shared content, `localDayKey` for pacing caps), but the `@Public()` decorators on `board`/`raid`/`day` are an api-time change and **api-time is not checked out in this worktree, so the server half could not be verified at all.** Doc 21 says this also repairs a live `/pmd/raid` 401. |
-| **F-H** | [doc 30 §1.4](../design/30-pmd-feature-gaps.md) | **Wands / the Wonder Orb family remain the one genuinely unbuilt item class** (no category for them). Everything else doc 30 parked has since shipped. Still parked deliberately, or is it wanted? |
+| **F-H** | [doc 30 §1.4](../design/30-pmd-feature-gaps.md) | **Wands remain the one genuinely unbuilt item class** (no category for them; `grep -i wand` over the item registry returns nothing). Still true after #241 added the Invisify **Orb** — orbs have always existed (8 at launch), so this row is about wands. Everything else doc 30 parked has since shipped. Still parked deliberately, or is it wanted? |
 | **F-I** | `styles.scss:114` (code comment, not changed) | The comment says "23 dialogs write `<h2 class="title" pmdDialogHeader>`"; it is **29 files** today. A hand-counted number in a comment rots. `CLAUDE.md` now tells readers to grep the directive instead. Fixing the comment itself is a `src/` change and out of scope for this ticket. |
 
 ---
@@ -186,9 +202,15 @@ Recording these so the next audit does not re-derive them.
 - **doc 34** ("`CoinFlipDialogComponent` is gone") and **doc 33**
   ("`plot.json` is gone"): both correctly describe deletions. The absent file
   is the point.
-- **GENERATOR_VERSION is 3** (`generator-version.ts:74`), pinned by
-  `floor-purity.spec.ts:42` and consumed by the rescue-code format. No
-  document states a different number.
+- ~~**GENERATOR_VERSION is 3**~~ — **it is 4 as of 2026-09-22.** It was 3
+  when this audit was written; #241's three new `floorLoot: true` items grew
+  `FLOOR_LOOT_POOL` and remapped every seeded loot draw, so the constant
+  bumped (`generator-version.ts`, pinned by `floor-purity.spec.ts`, consumed
+  by the rescue-code format). Doc 30 §1.4 now records why. **No document
+  states a stale number** — this bullet is the only place that did, and this
+  is it being corrected. Worth noting as a pattern: a version constant is
+  exactly the kind of fact a docs audit should cite by spec-pin rather than
+  by value, because the pin stays true.
 - **104 dungeons**: `dungeon-registry.spec.ts:16` pins the length; every doc
   that quotes 104 is right.
 - **Sprite coverage**: STATUS.md's "5 bosses render as Substitute (893, 896,

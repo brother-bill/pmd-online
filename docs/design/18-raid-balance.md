@@ -24,11 +24,31 @@
 > bug recorded in §3. The analysis is kept deliberately; it is the
 > recommendation that has no standing.
 >
-> **Raid behaviour today** is what `shared/config/raid-config.ts` says and
-> nothing more: `RAID_DUNGEON_LEVEL = 60`, `raidEnemyLevel()` ramping 60 → 68
-> over `RAID_FLOORS = 20`, `raidBossLevel()` = 78, no party-level input
-> anywhere. The problem in §1 is therefore **still open**, and choosing
-> between A/B/C (or a fourth thing) is an **owner decision**.
+> **Raid behaviour today** (re-checked 2026-09-22, after **#243**). The
+> FIGHT is unchanged and is what `shared/config/raid-config.ts` says:
+> `RAID_DUNGEON_LEVEL = 60`, `raidEnemyLevel()` ramping 60 → 68 over
+> `RAID_FLOORS = 20`, `raidBossLevel()` = 78. Nothing scales to the party.
+>
+> What changed is the **door, not the fight**. PR #243 (owner decision,
+> 2026-09-21) added `BALANCE.raidMinLevel = 50`: every member of the
+> entering party — leader and partners alike — must be at least level 50.
+> The dungeon-select raid row stays *visible* from the first clear of Tiny
+> Woods ("a mode nobody can see is a mode nobody levels for") and is
+> *disabled* until the whole party is at the floor, saying why on the line
+> its level range uses (`dungeon_select.raid_lock_level`, en/es/ja). The
+> gate is re-checked per client on the wire, so a `runStart` naming the raid
+> is obeyed only when the sending peer is at the floor in its presence —
+> presence is self-reported, so this is not proof (doc 19 MP-1), but it
+> stops an under-levelled team riding in on a stock client's invite.
+>
+> That resolves §1's **"and then lets them walk into it"** — it no longer
+> does. It deliberately does **not** resolve the rest of §1: the mode is
+> still a flat endgame wall with one difficulty, a level-20 team and a
+> level-80 team still cannot raid together, and #243's own commit says so
+> outright — *"the raid's entry gate is a flat level floor, not a scaling
+> mechanic… Doc 18 §4 stays unbuilt."* So the **mixed-level question this
+> document was written to answer is still open**, and choosing between A/B/C
+> (or a fourth thing, or nothing) remains an **owner decision**.
 
 ## Problem
 
@@ -42,6 +62,13 @@ dungeon-select row is gated on `raidUnlocked = progress.isCleared('tiny-woods')`
 (`dungeon-select-dialog.component.ts:386`) — dungeon **1**, DL 3 — "raids open
 alongside the pit, both are post-first-clear content." So the game advertises a
 mode roughly 57 levels above the player's head and then lets them walk into it.
+
+> **Half-answered 2026-09-21 by #243**, which is the only part of this
+> document that has been acted on: the row is still offered from dungeon 1,
+> but it is now **disabled until every party member is level 50**
+> (`BALANCE.raidMinLevel`). The advertisement stands on purpose; the
+> walking-in does not. The measurement in §1 below is otherwise unchanged,
+> because the fight itself was not touched.
 
 The constraint from the owner is explicit, and it rules out the obvious fix:
 
