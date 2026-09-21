@@ -188,9 +188,46 @@ orbs matter in MP).
 
 If a whole MP session party collapses, each logged-in member may post a
 rescue job (doc 05 §4). A live co-op revive is simpler though: a teammate
-standing on your fallen leader's tile with a Reviver Seed in bag revives at
-50% HP — in-session rescues stay P2P, cross-session rescues go through the
-server board.
+spends a Reviver Seed on your fallen leader and you come back at 50% HP —
+in-session rescues stay P2P, cross-session rescues go through the server
+board.
+
+**The notice comes first (owner, 2026-09-21).** A rescue nobody hears about
+cannot happen: the owner "died out of my friend's sight" and was never asked.
+One ordered `peerFainted` drives all of it, on every client on the floor —
+`dungeon.log.party.peer-down` in the log, a held HUD banner, a hollow-diamond
+minimap marker on the tile the body is on, and a 💀 chip on the party rail.
+The marker is published from the presence tick (`downedTeammates` in the turn
+store), so it tracks the shared `downed` list rather than one event, and it is
+the ONE marker not gated on explored ground: where your friend fell is party
+knowledge, not a floor discovery. Co-op only — an arena KO is doc 25 §6's
+narration.
+
+**Three ways to spend the seed, one way back up.** All of them end in the
+`reviveTeammate` intent, and the host is the only thing that decides:
+
+1. *Step onto the body* — the original path, unchanged.
+2. *Use from the bag* — with somebody down, a Reviver Seed opens a picker of
+   the bodies on this floor (name, tile, distance). **No range requirement**
+   (owner: "use and choose a teammate"); the distance is shown because it
+   tells you who you can reach afterwards, not because it gates anything.
+3. *Throw it at the body* — a downed teammate is on nobody's entity grid, so
+   the flight path is asked about the downed list separately and the seed
+   breaks on the first body it reaches. A miss lands as loot like any throw.
+
+**A refusal is an event, and the seed comes back.** Inventories are
+client-authoritative, so the reviver has already paid by the time the host
+rules. `revivePeer` therefore answers a bad target (nobody down under that id;
+a reviver who is down themselves) with `reviveRejected` — the twin of
+`itemClaimRejected` — and the reviver refunds from a per-body ledger with
+`dungeon.log.party.revive-refunded`. A lost intent is NOT refunded: that is
+doc 39's seq/ack/resend, and a refund on a local timer would duplicate the
+seed the moment a late `peerRevived` landed.
+
+**Your own seed cannot save you in a party.** A downed player's action intents
+are dropped by the host, and the engine refuses a direct `revive` use — so the
+copy says "a teammate's Reviver Seed, or the next floor" (it used to promise
+"a Reviver Seed", which reads as your own).
 
 ## Definition of done (M8)
 

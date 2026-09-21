@@ -63,10 +63,15 @@ function makeEntity(overrides: Partial<{ hp: number; maxHp: number }> = {}): Dun
     };
 }
 
-function makeStore(itemKeys: string[]): DungeonTurnStore {
+function makeStore(
+    itemKeys: string[],
+    /** Teammates lying down on this floor (doc 10 §5) — MP only, so empty. */
+    downedTeammates: { peerId: string; name: string; x: number; y: number }[] = [],
+): DungeonTurnStore {
     const inventory = itemKeys.map(itemKey => ({ itemKey, count: 1 }));
     return {
         inventory: () => inventory,
+        downedTeammates: () => downedTeammates,
         removeFromInventory: (key: string) => {
             const entry = inventory.find(i => i.itemKey === key);
             if (entry) entry.count -= 1;
@@ -637,5 +642,160 @@ describe('orb and item refusal feedback', () => {
         expect(hasStatus(target, 'sleep')).toBe(false);
         expect(keys()).toContain('story.dungeon.status.unaffected');
         expect(store.inventory()[0].count).toBe(0);
+    });
+});
+
+/**
+ * Co-op revive (doc 10 §5, owner 2026-09-21). Two of the three ways in live
+ * here — the bag's picker and a throw onto the body — and both end the same
+ * way: the seed leaves the bag and the SCENE is asked for the host-ordered
+ * revive over PEER_REVIVE_REQUEST. A downed teammate is on nobody's grid, so
+ * none of this can go through the entity paths.
+ */
+describe('ItemUseHandler — co-op revive (doc 10 §5)', () => {
+    const BODY = { peerId: 'peer-b', name: 'Vulpix', x: 8, y: 5 };
+
+    function captureRequests() {
+        const seen: { peerId: string; itemKey: string; thrown?: boolean }[] = [];
+        const listener = (data: { peerId: string; itemKey: string; thrown?: boolean }) =>
+            void seen.push(data);
+        EventBus.on(AppEvents.PEER_REVIVE_REQUEST, listener);
+        return {
+            seen,
+            stop: () => EventBus.off(AppEvents.PEER_REVIVE_REQUEST, listener),
+        };
+    }
+
+    it('spends the chosen seed on a fallen teammate and asks the scene for the revive', () => {
+        const store = makeStore(['reviver_seed'], [BODY]);
+        const handler = new ItemUseHandler(store);
+        const logged: LogLine[] = [];
+        const context = makeContext([], logged);
+        const requests = captureRequests();
+        try {
+            expect(handler.useReviveOnTeammate('reviver_seed', 'peer-b', context)).toBe(true);
+            expect(store.inventory()[0].count).toBe(0);
+            expect(logged.map(l => l.key)).toEqual(['dungeon.log.party.peer-revive-sent']);
+            expect(logged[0].params).toMatchObject({ name: 'Vulpix', item: 'Reviver Seed' });
+            expect(requests.seen).toEqual([
+                { peerId: 'peer-b', itemKey: 'reviver_seed' },
+            ]);
+        } finally {
+            requests.stop();
+        }
+    });
+
+    it('spends nothing on a teammate who is not down, or for a non-reviving item', () => {
+        const store = makeStore(['reviver_seed', 'oran_berry'], [BODY]);
+        const handler = new ItemUseHandler(store);
+        const logged: LogLine[] = [];
+        const context = makeContext([], logged);
+        const requests = captureRequests();
+        try {
+            // Nobody down under that id (they stood up while the menu was open)
+            expect(handler.useReviveOnTeammate('reviver_seed', 'peer-z', context)).toBe(false);
+            // An Oran Berry is not a revive, whoever it is aimed at
+            expect(handler.useReviveOnTeammate('oran_berry', 'peer-b', context)).toBe(false);
+            // …and neither is a seed that isn't in the bag (the handler's own
+            // "you don't have one" line, the same as any other use)
+            expect(
+                handler.useReviveOnTeammate('max_reviver_seed', 'peer-b', context),
+            ).toBe(false);
+            expect(store.inventory().map(i => i.count)).toEqual([1, 1]);
+            expect(logged.map(l => l.key)).toEqual(['dungeon.log.item.not-held']);
+            expect(requests.seen).toEqual([]);
+        } finally {
+            requests.stop();
+        }
+    });
+
+    it('a seed thrown onto the body revives instead of landing as loot', async () => {
+        const placed: { x: number; y: number; itemKey: string }[] = [];
+        const store = makeStore(['reviver_seed'], [BODY]);
+        const handler = new ItemUseHandler(store, undefined, undefined, {
+            getTileStateAt: () => undefined,
+            setItemAt: (x, y, itemKey) => void placed.push({ x, y, itemKey }),
+        });
+        const logged: LogLine[] = [];
+        const context = makeContext([], logged);
+        const entity = makeEntity();
+        entity.position = { x: 5, y: 5 };
+        entity.direction = 'right';
+        const requests = captureRequests();
+        const throwTo: { x: number; y: number }[] = [];
+        const animate = (data: { to: { x: number; y: number } }) => void throwTo.push(data.to);
+        EventBus.on(AppEvents.ITEM_THROWN, animate);
+        try {
+            expect(await handler.throwItem('reviver_seed', entity, context)).toBe(true);
+            // The seed breaks on the body: no floor item, and the flight
+            // stops on the tile it is lying on rather than the far wall
+            expect(placed).toEqual([]);
+            expect(throwTo).toEqual([{ x: 8, y: 5 }]);
+            expect(store.inventory()[0].count).toBe(0);
+            expect(logged.map(l => l.key)).toEqual([
+                'dungeon.log.item.threw',
+                'dungeon.log.party.peer-revive-sent',
+            ]);
+            expect(requests.seen).toEqual([
+                { peerId: 'peer-b', itemKey: 'reviver_seed', thrown: true },
+            ]);
+        } finally {
+            EventBus.off(AppEvents.ITEM_THROWN, animate);
+            requests.stop();
+        }
+    });
+
+    it('a miss is an ordinary throw: the seed lands on the floor', async () => {
+        const placed: { x: number; y: number; itemKey: string }[] = [];
+        // Same throw, nobody down — and a body one tile OFF the line is
+        // still a miss, which is what "behaves like any thrown seed" means
+        const store = makeStore(['reviver_seed'], [{ ...BODY, y: 6 }]);
+        const handler = new ItemUseHandler(store, undefined, undefined, {
+            getTileStateAt: () => undefined,
+            setItemAt: (x, y, itemKey) => void placed.push({ x, y, itemKey }),
+        });
+        const logged: LogLine[] = [];
+        const context = makeContext([], logged);
+        const entity = makeEntity();
+        entity.position = { x: 5, y: 5 };
+        entity.direction = 'right';
+        const requests = captureRequests();
+        try {
+            expect(await handler.throwItem('reviver_seed', entity, context)).toBe(true);
+            expect(placed.length).toBe(1);
+            expect(logged.map(l => l.key)).toEqual([
+                'dungeon.log.item.threw',
+                'dungeon.log.item.throw-landed',
+            ]);
+            expect(requests.seen).toEqual([]);
+        } finally {
+            requests.stop();
+        }
+    });
+
+    it('a standing body in the way catches the seed before the fallen one', async () => {
+        const store = makeStore(['reviver_seed'], [BODY]);
+        const handler = new ItemUseHandler(store);
+        const logged: LogLine[] = [];
+        const context = makeContext([], logged);
+        const entity = makeEntity();
+        entity.position = { x: 5, y: 5 };
+        entity.direction = 'right';
+        // An enemy standing between the thrower and the body at (8,5)
+        const blocker: DungeonEntity = {
+            ...makeEntity(),
+            id: 'enemy-1',
+            isPlayer: false,
+            position: { x: 6, y: 5 },
+        };
+        context.getEntityAt = pos => (pos.x === 6 && pos.y === 5 ? blocker : undefined);
+        const requests = captureRequests();
+        try {
+            await handler.throwItem('reviver_seed', entity, context);
+            expect(requests.seen).toEqual([]);
+            expect(logged.map(l => l.key)).not.toContain('dungeon.log.party.peer-revive-sent');
+        } finally {
+            requests.stop();
+        }
     });
 });

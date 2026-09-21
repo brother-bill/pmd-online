@@ -33,6 +33,11 @@ const PROTOCOL_KINDS = [
     // returning nothing tells only itself, so a non-host kept the item it
     // had already banked and one thrown object became two.
     'itemClaimRejected',
+    // Co-op revive from the bag / a throw (doc 10 §5, 2026-09-21): one event,
+    // the twin of itemClaimRejected for the same reason. The reviver spends
+    // the seed BEFORE the host rules, so a refusal that travels is the only
+    // thing that can hand it back.
+    'reviveRejected',
     // Sparring (T5b, doc 25 §6): a match is a floor with a verdict, so the
     // arena's surrender/knockout/rematch beats are intents and events like
     // any other. Pinned here deliberately — the guard is against ACCIDENTAL

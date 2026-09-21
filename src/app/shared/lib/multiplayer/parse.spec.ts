@@ -251,6 +251,7 @@ describe('parse gate — floor events', () => {
             { kind: 'roundAdvanced', round: 4 },
             { kind: 'itemClaimed', peerId: 'p', at: { x: 1, y: 2 }, itemKey: 'oran_berry', instanceId: 'i2:7' },
             { kind: 'peerRevived', peerId: 'p', byPeerId: 'q' },
+            { kind: 'reviveRejected', peerId: 'p', byPeerId: 'q' },
             { kind: 'peerItemApplied', targetPeerId: 'p', byPeerId: 'q', itemKey: 'reviver_seed' },
             {
                 kind: 'peerAttackApplied',
