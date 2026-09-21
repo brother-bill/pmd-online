@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -534,6 +535,42 @@ describe('team & guild register — the roster is a grid', () => {
         await settle();
         expect(save.setLeader).not.toHaveBeenCalled();
         expect(menu()).not.toBeNull();
+    });
+
+    it('opens, walks, chooses and closes from a controller alone', async () => {
+        // A real `setVirtualButton`, not a hand-rolled event: the pad path
+        // through DialogService is the thing under test, and a synthesised
+        // action event would skip exactly the layer that can be wrong.
+        const pad = TestBed.inject(LibGamepadService);
+        const pressPad = async (button: number) => {
+            pad.setVirtualButton(button, true);
+            pad.setVirtualButton(button, false);
+            await settle();
+        };
+
+        rowButton(rows()[0]).focus();
+        await pressPad(LibGamepadButton.A);
+        expect(menu()).not.toBeNull();
+        expect(document.activeElement).toBe(menuItems()[0]);
+
+        // D-pad down reaches the menu because it declares itself an arrow
+        // owner AND has claimed the pad — the claim is what scopes the walk
+        // to a panel that is no longer inside the dialog's pane.
+        await pressPad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(menuItems()[1]);
+
+        // B closes the MENU. Without the claim it would close the dialog.
+        await pressPad(LibGamepadButton.B);
+        expect(menu()).toBeNull();
+        expect(pane().querySelector('.roster-list')).not.toBeNull();
+        expect(document.activeElement).toBe(rowButton(rows()[0]));
+
+        // …and A on the row, then down + A, takes the action.
+        await pressPad(LibGamepadButton.A);
+        await pressPad(LibGamepadButton.DPAD_DOWN);
+        await pressPad(LibGamepadButton.A);
+        expect(menu()).toBeNull();
+        expect(save.setLeader).toHaveBeenCalledWith('mon-0012');
     });
 
     it('declares the menu an arrow owner, so the dialog walk hands the keys over', async () => {

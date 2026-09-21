@@ -874,8 +874,13 @@ const PAD = {
                line (the move list) and a 36px portrait. Both left with the
                five action buttons (owner, 2026-09-21): the moves are one of
                the things the menu's "Info" opens, and a row whose actions
-               are a menu does not need to be tall enough to hold them. Four
-               rows now fit a 1440x900 desktop where three did.
+               are a menu does not need to be tall enough to hold them.
+               Measured on the built app against the same list box, 58px
+               rows vs 48px:
+
+                   1920x1080   2 rows → 3
+                   1440x900    3 rows → 4
+                   390x844     6 rows → 8   (portrait phone, at the floor)
 
                The row states NO vertical padding, and that is the one place
                a row of list was bought back rather than lost. The clearance
