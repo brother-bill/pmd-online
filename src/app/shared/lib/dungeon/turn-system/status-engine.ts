@@ -7,7 +7,7 @@ import { isAdjacent } from '../grid-util';
 import { abilityBlocksStatus, abilityEndTurnCureChance } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
-import type { DungeonEntity, EntityStatus, GridPosition, StatusType, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, EntityStatus, GridPosition, StatusType } from './entity-types';
 import { logLine, type AddMessage, type LogLine } from './log-line';
 
 /**

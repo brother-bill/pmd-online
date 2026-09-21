@@ -12,7 +12,7 @@ import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
-import { logLine, type AddMessage, type LogLine, type LogParams } from './log-line';
+import { logLine, type AddMessage, type LogLine } from './log-line';
 import {
     hasAfflictingStatus,
     hasStatus,

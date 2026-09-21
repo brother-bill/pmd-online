@@ -588,15 +588,6 @@ export class TurnEngine implements TurnEngineContext {
     onReinforcementSpawned?: (enemy: DungeonEntity) => void;
 
     /**
-     * i18n resolver, installed by the scene (`shared/` stays Angular-free).
-     * Floor-clock and status/item refusal lines use it; the rest of the combat
-     * log is still inline English (CLAUDE.md known gap), and this is the hook
-     * that closes it when someone gets to it. Unset (specs) resolves a key to
-     * itself, which is also what makes the wind specs assert on keys.
-     */
-    translate?: TurnEngineContext['translate'];
-
-    /**
      * The wind blew the team out (doc 30 §1.3) and we are the authority for
      * this floor — tell the party before we settle it locally. MP only; solo
      * runs leave it unset.
@@ -2995,11 +2986,6 @@ export class TurnEngine implements TurnEngineContext {
         this.turnsOnFloor = Math.max(0, Math.floor(turns));
     }
 
-    /** Resolve an i18n key, or hand back the key when nothing is installed. */
-    private tr(key: string, params?: LogParams): string {
-        return this.translate?.(key, params) ?? key;
-    }
-
     /**
      * The floor's own clock (doc 30 §1.3). Three warnings on the way down and
      * then the wind, which ends the run as a COLLAPSE — the same ending a
@@ -3030,7 +3016,7 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Log line + the brief HUD banner, from one i18n key. */
     private announceFloorClock(key: string): void {
-        this.addMessage(this.tr(key));
+        this.addMessage(key);
         this.store.showFloorBanner(key);
     }
 
@@ -4178,7 +4164,6 @@ export class TurnEngine implements TurnEngineContext {
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
             addMessage: (key, params) => this.addMessage(key, params),
-            translate: (key, params) => this.tr(key, params),
             removeEntity: entity => this.removeEntity(entity),
             canEntityUseMove: (entityId, moveName) => this.canEntityUseMove(entityId, moveName),
             getWeather: () => this.getWeather(),

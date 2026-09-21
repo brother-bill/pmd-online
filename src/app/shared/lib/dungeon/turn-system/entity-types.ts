@@ -354,8 +354,6 @@ export interface TurnEngineContext {
      * `LogLine`. Never a finished sentence — see `log-line.ts`.
      */
     addMessage(key: string | LogLine, params?: LogParams): void;
-    /** Scene-installed resolver for keyed combat messages; specs may omit it. */
-    translate?(key: string, params?: LogParams): string;
     /** Observe a hit BEFORE changing HP; never changes combat or RNG. */
     recordFatalDamage?(target: DungeonEntity, hit: DamageSource): void;
     removeEntity(entity: DungeonEntity): void;
