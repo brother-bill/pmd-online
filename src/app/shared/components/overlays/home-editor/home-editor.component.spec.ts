@@ -972,7 +972,13 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         // wants ONE stride), and nothing in a row may push it wider than the
         // pane — a flex item's min-width is `auto`, i.e. its content.
         expect(rule('.row-button')).toMatch(/min-height:/);
-        expect(rule('.row-name')).toMatch(/text-overflow:\s*ellipsis/);
+        // One line per name — but no ellipsis: a clipped furniture name is a
+        // row you cannot identify, so the name pans instead
+        // (`appAutoScrollLine`, shared/directives). The uniform stride is
+        // what this assertion is actually about, and `nowrap` is what holds
+        // it; the ellipsis was never load-bearing for it.
+        expect(rule('.row-name')).toMatch(/white-space:\s*nowrap/);
+        expect(rule('.row-name')).not.toMatch(/text-overflow/);
         expect(rule('.row-text')).toMatch(/min-width:\s*0/);
         expect(rule('.row-meta')).toMatch(/min-width:\s*0/);
     });

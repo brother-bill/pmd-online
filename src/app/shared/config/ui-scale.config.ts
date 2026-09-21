@@ -81,6 +81,42 @@
  * HUD and the dialogs were magnified by genuinely different amounts.
  * Flooring the magnification and deriving the scale from it makes that
  * band impossible.
+ *
+ * ## The ceiling, and why the floor is not a constant
+ *
+ * Magnification is BOUNDED ON BOTH SIDES, and each bound answers a question
+ * the other cannot (playtest 2026-09-21, a phone in portrait and a 1440p
+ * desktop, same report):
+ *
+ * > "The scaling for UI especially in portrait, the text is too large and
+ * > ellipsing in dialogs. […] If anything I am seeing MORE rows in my lists
+ * > when screen width is reduced because things scale smaller. On my 1440p
+ * > max width screen, I can only see 2 list items."
+ *
+ * - **Above** — `MAX_UI_MAGNIFICATION`. The fit scale is uncapped, so a
+ *   2560x1440 container magnified by 4 and a 4K one by 6: the same UI, the
+ *   same number of rows in every list, just bigger. That is not what a
+ *   bigger monitor is for. Past the design canvas, extra pixels buy more
+ *   CONTENT, not bigger text — so the automatic magnification stops at the
+ *   size the app is authored for. Measured at 2560x1440: the Kecleon
+ *   counter's icon window went 12x3 -> 16x5 and its title 72 -> 54 device
+ *   px. A player who WANTS it bigger has the preference below, which
+ *   multiplies past the ceiling on purpose (SC 1.4.4).
+ * - **Below** — `uiMagnificationFloor()`, which is `MIN_UI_MAGNIFICATION`
+ *   capped by what the screen can actually carry. The floor says how big
+ *   text must be to read; the screen says how many authored px there are to
+ *   lay out in. On a phone those conflict, and magnifying past what the
+ *   layout needs does not make text more readable — it CLIPS it, and clipped
+ *   text is unreadable at any size. A 390px-wide phone at the flat 1.3 floor
+ *   gave a dialog pane 390 / 1.3 = 300 authored px to lay out in, under the
+ *   320 CSS px WCAG 2.2 SC 1.4.10 asks content to reflow at — and inside a
+ *   `zoom`ed pane the app's authored px ARE those CSS px. So the cap is
+ *   exactly that requirement stated as a magnification.
+ *
+ * Note what did NOT change: the fit scale is still the SMALLER of the two
+ * axes. It looks width-driven on a desktop only because the canvas container
+ * is locked to 16:9; a short, wide window (1920x400) still follows its
+ * height, which is why the HUD does not overflow one.
  */
 
 /** The canvas the HUD is authored against: 1920x1080 design pixels. */
@@ -112,6 +148,70 @@ export const UI_DESIGN_FONT_SCALE = 3;
  * `--ui-dialog-zoom-inv`) keep it inside the visible viewport regardless.
  */
 export const MIN_UI_MAGNIFICATION = 1.3;
+
+/**
+ * The ceiling on the AUTOMATIC magnification — the design font scale itself.
+ *
+ * Equal to `UI_DESIGN_FONT_SCALE` rather than a number of its own, and that
+ * identity is the argument: magnification 3 is what a 16:9 container at the
+ * design size computes, so the ceiling is "never magnify past what the app
+ * is authored at". Above it a bigger container keeps `--ui-scale` at 1 and
+ * grows the design box instead (`--ui-box-w/h`), which is the same trade the
+ * 0.75x preference offers on a large monitor: more of the world and more
+ * rows per list, at the authored text size.
+ *
+ * It bounds the automatic half ONLY. The player's preference multiplies
+ * afterwards and is meant to exceed it — SC 1.4.4's 200% has to stay
+ * reachable on the exact monitors this ceiling engages on.
+ */
+export const MAX_UI_MAGNIFICATION = UI_DESIGN_FONT_SCALE;
+
+/**
+ * WCAG 2.2 SC 1.4.10 (Reflow): content must be usable at 320 CSS px of
+ * width. Inside a `zoom`ed CDK pane the app's authored px are exactly those
+ * CSS px, so this is a width in AUTHORED px — the layout budget every dialog
+ * is entitled to whenever the screen is wide enough to grant it.
+ */
+export const UI_REFLOW_WIDTH = 320;
+
+/**
+ * The share of the viewport width a dialog may occupy — the `96dvw` in
+ * `PmdDialogFrameComponent`'s `max-width`, stated here because the floor is
+ * derived from it. Keep the two in step: the frame's cap is what decides how
+ * much of the screen the reflow budget above is measured against.
+ */
+export const UI_DIALOG_WIDTH_FRACTION = 0.96;
+
+/**
+ * The legibility floor, capped by what the container width can carry.
+ *
+ * Two requirements, and on a phone they disagree: `MIN_UI_MAGNIFICATION`
+ * wants text big enough to read, `UI_REFLOW_WIDTH` wants the layout enough
+ * authored px to be laid out AT ALL. Reflow wins, because a floor that
+ * magnifies a dialog past the edge of the screen has not made its text
+ * readable — it has made it unreachable. (The dialog frame's `96dvw` cap
+ * then clips the panel instead of letting it overflow, so what the player
+ * sees is truncated content, which is the reported "ellipsing in dialogs".)
+ *
+ * At the design size this is inert — 0.96 x 1920 / 320 is 5.76, nowhere near
+ * 1.3 — and it stays inert down to a 434px-wide container. Below that the two
+ * meet: a 390px phone floors at 1.17 (300 -> 320 authored px of dialog, the
+ * reflow target exactly), and at the narrowest supported 320px width the
+ * requirements balance at 0.96.
+ *
+ * It is still ONE floor, not two: one expression, evaluated once, applied to
+ * the one magnification both mount points read. The thing the old two-floor
+ * bug did — a different number per CHAIN — remains impossible.
+ */
+export function uiMagnificationFloor(containerWidth: number): number {
+    if (!Number.isFinite(containerWidth) || containerWidth <= 0) {
+        return MIN_UI_MAGNIFICATION;
+    }
+    return Math.min(
+        MIN_UI_MAGNIFICATION,
+        (UI_DIALOG_WIDTH_FRACTION * containerWidth) / UI_REFLOW_WIDTH,
+    );
+}
 
 /**
  * The player's own magnification preference (WCAG 2.2 SC 1.4.4, Resize
@@ -311,12 +411,19 @@ export function computeUiScaleVars(
         containerWidth / UI_DESIGN_WIDTH,
         containerHeight / UI_DESIGN_HEIGHT,
     );
-    // What the container alone asks for, floored for legibility.
-    const automatic = Math.max(fitScale * UI_DESIGN_FONT_SCALE, MIN_UI_MAGNIFICATION);
+    // The legibility floor, capped by the reflow budget the width can grant.
+    const floor = uiMagnificationFloor(containerWidth);
+    // What the container alone asks for, bounded on both sides: floored for
+    // legibility, ceilinged at the size the app is authored for so that a
+    // container bigger than the design canvas buys content rather than scale.
+    const automatic = Math.min(
+        Math.max(fitScale * UI_DESIGN_FONT_SCALE, floor),
+        MAX_UI_MAGNIFICATION,
+    );
     // THE source of truth: the automatic magnification times what the player
-    // asked for, and never below the legibility floor.
+    // asked for, and never below the floor.
     //
-    // The floor appears twice and is still ONE floor — the same constant,
+    // The floor appears twice and is still ONE floor — the same expression,
     // both times a statement that magnification may not go under it. The
     // inner application is what makes the preference meaningful on a small
     // screen: multiply the RAW fit instead and a phone (raw 0.5) would sit
@@ -324,10 +431,11 @@ export function computeUiScaleVars(
     // would do nothing at exactly the size where they most need it. The
     // outer one is what keeps a REDUCTION honest: 0.75x of a floored 1.3 is
     // 0.975, which is back under the floor the model exists to defend.
-    const magnification = Math.max(
-        automatic * clampUiScalePref(scalePref),
-        MIN_UI_MAGNIFICATION,
-    );
+    //
+    // The CEILING is deliberately not re-applied out here: `scalePref` is
+    // SC 1.4.4's resize control and must still reach 200% of the automatic
+    // size on exactly the large monitors the ceiling engages on.
+    const magnification = Math.max(automatic * clampUiScalePref(scalePref), floor);
     // Design space's geometric half, derived — never floored a second time.
     const scale = magnification / UI_DESIGN_FONT_SCALE;
 

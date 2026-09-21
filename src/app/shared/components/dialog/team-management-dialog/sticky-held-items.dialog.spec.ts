@@ -20,11 +20,18 @@ import { TeamManagementDialogComponent } from './team-management-dialog.componen
 /**
  * The base-side half of sticky HELD items (doc 30 §1.4).
  *
- * A stuck item is refused at the one place a player can take it off, and
- * the refusal is a NAMED i18n string rather than a dead button — "why can't
- * I take this?" has to be answerable from the screen, and the answer has to
+ * A stuck item is refused at the one place a player can take it off, and the
+ * refusal is a NAMED i18n string rather than a dead control — "why can't I
+ * take this?" has to be answerable from the screen, and the answer has to
  * translate. The dungeon-side refusals are fenced in
  * `shared/lib/dungeon/turn-system/sticky-held-items.spec.ts`.
+ *
+ * The row's five buttons became ONE row button opening an anchored menu on
+ * 2026-09-21 (#203, doc 29 §7b), so the refusal moved into that menu's own
+ * vocabulary: soft-disabled (`aria-disabled`, still focusable, still
+ * announced) with the hint carrying the reason, exactly as the leader's two
+ * impossible actions already are. `take()` keeps its guard underneath —
+ * a refused menu item never reaches it, but the give panel does.
  */
 
 /** The real en.json, so a missing `story.bag.sticky.*` key fails here. */
@@ -89,17 +96,30 @@ function row(species: string): HTMLElement {
     return found;
 }
 
-/** The Take button in a row (the held-item column renders one or the other). */
-function takeButton(row: HTMLElement): HTMLButtonElement | undefined {
-    return [...row.querySelectorAll<HTMLButtonElement>('button')].find(
-        b => b.textContent?.trim() === 'Take',
-    );
+/** The row's one control: press it and its action menu opens. */
+function rowButton(r: HTMLElement): HTMLElement {
+    return r.querySelector<HTMLElement>('.row-open')!;
+}
+
+/** The open action menu — portaled OUT of the dialog, so search the document. */
+function menu(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('.pmd-row-menu:not([hidden])');
+}
+
+function menuItems(): HTMLElement[] {
+    return [...(menu()?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+}
+
+/** The Take / Give entry — position 4 of the five, held or not. */
+function itemAction(): HTMLElement {
+    return menuItems()[3];
 }
 
 describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', () => {
     /** Roster writes the dialog attempted; a refusal must make none. */
     let patches: { id: string; patch: Record<string, unknown> }[];
     let bagAdds: string[];
+    let dialog: unknown;
 
     beforeEach(async () => {
         patches = [];
@@ -138,7 +158,10 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
                     },
                 },
                 { provide: PmdAuthService, useValue: { signedIn: () => false } },
-                { provide: PartySessionService, useValue: { isActive: () => false } },
+                {
+                    provide: PartySessionService,
+                    useValue: { isActive: () => false, updateLocalStatus: () => undefined },
+                },
                 {
                     provide: PortraitLoaderService,
                     useValue: { getTraitsForVariant: () => Promise.resolve({ variant: null }) },
@@ -146,49 +169,95 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
             ],
         });
 
-        TestBed.inject(DialogService).open(TeamManagementDialogComponent);
+        const ref = TestBed.inject(DialogService).open(TeamManagementDialogComponent);
         tick();
         await settle();
+        dialog = ref.componentInstance;
     });
 
     afterEach(() => {
         TestBed.inject(DialogService).closeAll();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        TestBed.resetTestingModule();
     });
+
+    /** Open a row's action menu and settle. */
+    async function openMenu(r: HTMLElement): Promise<void> {
+        rowButton(r).click();
+        await settle();
+    }
 
     it('marks the stuck item with the lock AND the word, never colour alone', () => {
         const held = row('Bulbasaur').querySelector<HTMLElement>('.held')!;
         expect(held.textContent).toContain('Power Band');
         expect(held.textContent).toContain('🔒');
         expect(held.textContent).toContain(lookup('story.bag.sticky.marker'));
+        expect(held.classList.contains('stuck')).toBe(true);
         // The clean holder carries no marker — the cue means something.
-        expect(row('Squirtle').querySelector<HTMLElement>('.held')!.textContent).not.toContain('🔒');
+        const clean = row('Squirtle').querySelector<HTMLElement>('.held')!;
+        expect(clean.textContent).not.toContain('🔒');
+        expect(clean.classList.contains('stuck')).toBe(false);
     });
 
-    it('keeps Take focusable but marks it aria-disabled', () => {
-        const stuck = takeButton(row('Bulbasaur'))!;
-        expect(stuck.getAttribute('aria-disabled')).toBe('true');
-        expect(stuck.hasAttribute('disabled')).toBe(false);
-        expect(stuck.getAttribute('aria-label')).toContain(lookup('story.bag.sticky.marker'));
-        expect(takeButton(row('Squirtle'))!.getAttribute('aria-disabled')).toBeNull();
+    it('says it in the row’s accessible name too, not only in the glyph', () => {
+        // The lines inside the row button are replaced for naming by its
+        // aria-label, so a marker that lives only in the DOM is sighted-only.
+        expect(rowButton(row('Bulbasaur')).getAttribute('aria-label')).toContain(
+            lookup('story.bag.sticky.marker'),
+        );
+        expect(rowButton(row('Squirtle')).getAttribute('aria-label')).not.toContain(
+            lookup('story.bag.sticky.marker'),
+        );
     });
 
-    it('refuses Take by name, and writes nothing', async () => {
-        takeButton(row('Bulbasaur'))!.click();
+    it('refuses Take in the menu the way the leader’s actions are refused', async () => {
+        await openMenu(row('Bulbasaur'));
+        const take = itemAction();
+        expect(take.querySelector('.item-label')!.textContent).toContain('Power Band');
+        // aria-disabled, never the disabled attribute: still focusable, still
+        // announced, and the hint under it is where the reason lives.
+        expect(take.getAttribute('aria-disabled')).toBe('true');
+        expect(take.hasAttribute('disabled')).toBe(false);
+        expect(take.querySelector('.item-hint')!.textContent).toContain(
+            lookup('story.register.menu.take_refused'),
+        );
+
+        // A refused item does nothing and leaves the menu open to choose again.
+        take.click();
+        await settle();
+        expect(patches).toEqual([]);
+        expect(bagAdds).toEqual([]);
+        expect(menu()).not.toBeNull();
+    });
+
+    it('leaves Take live for a CLEAN held item (the guard is narrow)', async () => {
+        await openMenu(row('Squirtle'));
+        const take = itemAction();
+        expect(take.getAttribute('aria-disabled')).toBeNull();
+        expect(take.querySelector('.item-hint')!.textContent).toContain(
+            lookup('story.register.menu.take_hint'),
+        );
+
+        take.click();
+        await settle();
+        expect(bagAdds).toEqual(['power_band']);
+        expect(patches).toEqual([{ id: 'clean-1', patch: { heldItem: null } }]);
+    });
+
+    it('refuses by name under the menu, for whatever else calls take()', async () => {
+        // The menu cannot reach `take()` on a stuck member, but the give
+        // panel's swap-back can — so the guard lives in the method too, and
+        // it answers with the i18n string rather than silence.
+        const internals = dialog as unknown as {
+            take(member: PmdRosterEntry): Promise<void>;
+        };
+        await internals.take(roster()[0]);
         await settle();
         const notice = pane().querySelector<HTMLElement>('.notice[role="status"]')!;
         expect(notice.textContent).toContain('Power Band');
         expect(notice.textContent).toContain('Bulbasaur');
         expect(notice.textContent).toContain('Cleanse Orb');
-        // Nothing moved: the item is still held and the bag is untouched.
         expect(patches).toEqual([]);
         expect(bagAdds).toEqual([]);
-    });
-
-    it('still takes a CLEAN held item back (the guard is narrow)', async () => {
-        takeButton(row('Squirtle'))!.click();
-        await settle();
-        expect(bagAdds).toEqual(['power_band']);
-        expect(patches).toEqual([{ id: 'clean-1', patch: { heldItem: null } }]);
     });
 });

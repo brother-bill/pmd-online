@@ -32,6 +32,8 @@ import {
     focusCellInRow,
 } from '../../cursor-list/pmd-grid-window.directive';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
+import { PmdRowMenuComponent } from '../../menu/pmd-row-menu/pmd-row-menu.component';
+import type { PmdRowMenuItem } from '../../menu/pmd-row-menu/pmd-row-menu.component';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import type { PendingPrize } from '../../../lib/registry/registry-types';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
@@ -58,6 +60,7 @@ import {
     pmdGenerations,
 } from '../../../lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 interface MemberMoveDetail {
     name: string;
@@ -90,15 +93,21 @@ type TeamTab = 'team' | 'register';
 type BoardPanel = 'list' | 'details' | 'give';
 
 /**
- * Columns every roster row has, in order — the grid's coordinate system.
+ * Columns every roster row has, in order — the grid's coordinate system:
+ * the Set-free checkbox, then the row itself.
  *
- * Uniform on purpose. `@angular/aria`'s grid walks a column by index, so a
- * row that is short of one silently skips to the next row that has it. The
- * leader has no party action at all (it cannot promote or rest itself), so
- * its placeholder cell states `colSpan="2"` and covers both — one inert
- * cell, seven columns, on every row.
+ * It used to be seven, five of them action buttons, and the uniformity was
+ * load-bearing in a way that took a `colSpan="2"` placeholder to keep:
+ * `@angular/aria`'s grid walks a column by INDEX, so a row short of one
+ * silently skips to the next row that has it, and the leader has no party
+ * action (it cannot promote or rest itself). With the actions in a menu
+ * there is nothing left to be short of — every row has exactly these two,
+ * leader included.
  */
-const COLUMN_COUNT = 7;
+const COLUMN_COUNT = 2;
+
+/** The five actions a roster row offers, in the order the menu lists them. */
+type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
 
 /** Pad actions, overlay-prefixed so they can't collide with gameplay. */
 const PAD = {
@@ -189,10 +198,12 @@ const PAD = {
         RegisteredSealComponent,
         PmdCursorRailComponent,
         PmdGridWindowDirective,
+        PmdRowMenuComponent,
         Grid,
         GridRow,
         GridCell,
         GridCellWidget,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <!-- List mode windows its rows and nothing scrolls (doc 29); the two
@@ -505,147 +516,65 @@ const PAD = {
                             (change)="toggleSelected(member.id)" />
                         }
                     </span>
-                    <!-- 2 · who this is. A data cell with no control: the
-                         whole row summary in one stop, which is what a
-                         screen reader wants before the actions. -->
+                    <!-- 2 · the row itself, and the ONE way into its
+                         actions. Everything the five buttons used to offer
+                         lives in the menu this opens (see rowMenuItems);
+                         the row carries only what a row is for — who this
+                         is, and what it is doing right now.
+
+                         "aria-label" names the whole row, so a screen
+                         reader gets the summary AND the affordance in one
+                         stop ("Bulbasaur, level 10, leader, registered.
+                         Open actions menu." + "menu popup, collapsed").
+                         The lines inside are the SAME facts for a sighted
+                         player; an aria-label on a button replaces its
+                         contents for naming, so they are not announced
+                         twice. -->
                     <span class="cell who" ngGridCell>
-                        <span class="portrait-cell" aria-hidden="true">
-                            @if (portraitUrls().get(member.species); as url) {
-                            <img class="portrait" [src]="url" alt="" />
-                            } @else {
-                            <span class="portrait placeholder">?</span>
-                            }
-                        </span>
-                        <span class="lines">
-                            <span class="name">
-                                <span class="slot" aria-hidden="true">{{
-                                    slotLabel(member.partySlot)
-                                }}</span>
-                                @if (member.shiny) {✨ } {{ member.species }}
-                                <small>Lv {{ member.level }}</small>
-                                @if (member.heldItem; as held) {
-                                <!-- Stuck items carry the 🔒 + the word, never
-                                     colour alone (WCAG 1.4.1) — the same
-                                     marker the dungeon bag uses. -->
-                                <small class="held" [class.stuck]="isHeldStuck(member)"
-                                    >holds {{ itemName(held) }}@if (isHeldStuck(member)) {
-                                    <span class="sticky-mark"
-                                        >🔒 {{ t('story.bag.sticky.marker') }}</span
-                                    >
-                                    }</small
-                                >
+                        <button
+                            type="button"
+                            class="row-open"
+                            ngGridCellWidget
+                            aria-haspopup="menu"
+                            [attr.aria-expanded]="menuMemberId() === member.id"
+                            [attr.aria-label]="rowAria(member)"
+                            (click)="openRowMenu(member, $event)">
+                            <span class="portrait-cell" aria-hidden="true">
+                                @if (portraitUrls().get(member.species); as url) {
+                                <img class="portrait" [src]="url" alt="" />
+                                } @else {
+                                <span class="portrait placeholder">?</span>
                                 }
-                                <app-registered-seal
-                                    class="seal"
-                                    [registered]="member.registered === true" />
                             </span>
-                            <span class="stats">{{
-                                tab() === 'register' ? registerLine(member) : statLine(member)
-                            }}</span>
-                            <span class="moves">{{ member.moves.join(' · ') || '—' }}</span>
-                        </span>
-                    </span>
-                    <!-- 3 · Info -->
-                    <span class="cell act" ngGridCell>
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            ngGridCellWidget
-                            [attr.aria-label]="'Show details for ' + member.species"
-                            (click)="openDetails(member)">
-                            Info
-                        </button>
-                    </span>
-                    @if (member.partySlot === 0) {
-                    <!-- 4+5 · the leader can neither promote nor rest itself.
-                         One cell spanning both party columns, so every row
-                         still has seven and a column walk cannot fall
-                         through the middle of the list. -->
-                    <span class="cell act none" ngGridCell disabled [colSpan]="2">
-                        <span aria-hidden="true">—</span>
-                        <span class="sr-only">{{ t('story.register.row.no_action') }}</span>
-                    </span>
-                    } @else {
-                    <!-- 4 · Lead -->
-                    <span class="cell act" ngGridCell>
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            ngGridCellWidget
-                            [attr.aria-label]="'Make ' + member.species + ' the leader'"
-                            (click)="makeLeader(member)">
-                            Lead
-                        </button>
-                    </span>
-                    <!-- 5 · Join / Rest -->
-                    <span class="cell act" ngGridCell>
-                        @if (member.partySlot === -1) {
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            ngGridCellWidget
-                            [attr.aria-label]="'Add ' + member.species + ' to the party'"
-                            (click)="toParty(member)">
-                            Join
-                        </button>
-                        } @else {
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            ngGridCellWidget
-                            [attr.aria-label]="'Send ' + member.species + ' to storage'"
-                            (click)="toStorage(member)">
-                            Rest
-                        </button>
-                        }
-                    </span>
-                    }
-                    <!-- 6 · Take / Give -->
-                    <span class="cell act" ngGridCell>
-                        @if (member.heldItem; as held) {
-                        <!-- A stuck item keeps its button focusable and says
-                             why on activation: aria-disabled, never the
-                             disabled attribute. A dead control explains
-                             nothing, and the refusal names the Cleanse Orb. -->
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            ngGridCellWidget
-                            [attr.aria-disabled]="isHeldStuck(member) ? 'true' : null"
-                            [attr.aria-label]="
-                                isHeldStuck(member)
-                                    ? itemName(held) +
-                                      ' is stuck to ' +
-                                      member.species +
-                                      ', ' +
-                                      t('story.bag.sticky.marker')
-                                    : 'Take ' + itemName(held) + ' from ' + member.species
-                            "
-                            (click)="take(member)">
-                            Take
-                        </button>
-                        } @else {
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            ngGridCellWidget
-                            [attr.aria-label]="'Give a held item to ' + member.species"
-                            (click)="openGive(member)">
-                            Give
-                        </button>
-                        }
-                    </span>
-                    <!-- 7 · Feed -->
-                    <span class="cell act" ngGridCell>
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            ngGridCellWidget
-                            [attr.aria-label]="
-                                'Feed a Gummi to ' + member.species + ' to raise IQ'
-                            "
-                            (click)="feed(member)">
-                            Feed
+                            <span class="lines">
+                                <span class="name" appAutoScrollLine>
+                                    <span class="slot">{{ slotLabel(member.partySlot) }}</span>
+                                    @if (member.shiny) {✨ } {{ member.species }}
+                                    <small>Lv {{ member.level }}</small>
+                                    @if (member.heldItem; as held) {
+                                    <!-- A stuck held item (doc 30 §1.4) carries
+                                         the 🔒 AND the word, never colour alone
+                                         (WCAG 1.4.1) — the same marker the
+                                         dungeon bag uses. The row's own
+                                         aria-label says it too, via rowAria. -->
+                                    <small class="held" [class.stuck]="isHeldStuck(member)"
+                                        >holds {{ itemName(held) }}@if (isHeldStuck(member)) {
+                                        <span class="sticky-mark"
+                                            >🔒 {{ t('story.bag.sticky.marker') }}</span
+                                        >
+                                        }</small
+                                    >
+                                    }
+                                    <app-registered-seal
+                                        class="seal"
+                                        [registered]="member.registered === true" />
+                                </span>
+                                <span class="stats" appAutoScrollLine>{{
+                                    tab() === 'register'
+                                        ? registerLine(member)
+                                        : statLine(member)
+                                }}</span>
+                            </span>
                         </button>
                     </span>
                 </li>
@@ -656,6 +585,19 @@ const PAD = {
                 }
             </ul>
             }}
+
+            <!-- The row's five actions, anchored to the row that opened
+                 them. Declared ONCE, outside the @switch, and not per row:
+                 it is one menu that is told which Pokémon it is about, so a
+                 fifty-row page carries one panel rather than fifty hidden
+                 ones — and it survives a sub-panel opening under it, which
+                 is what lets "Info" close the menu and switch the body in
+                 the same gesture. -->
+            <app-pmd-row-menu
+                [items]="rowMenuItems()"
+                [heading]="rowMenuHeading()"
+                (chosen)="onRowAction($event)"
+                (closed)="menuMemberId.set(null)" />
 
             <!-- One footer block, projected as a whole: content inside an
                  @if cannot reach a projection slot, so the notice toggles
@@ -919,7 +861,7 @@ const PAD = {
                it speak for all of them, so a row that grows with its own
                state would clip rows with nothing to scroll to. Info and Give
                therefore open as sub-panels (see the class docblock), and the
-               three text lines state their own line-height rather than
+               two text lines state their own line-height rather than
                inheriting "normal".
 
                Not UI_FONT_LINE_HEIGHT (0.625): these lines carry "✨ · ×",
@@ -932,35 +874,42 @@ const PAD = {
                day: a glyph outside the game font took a line over its budget
                and the bottom one was eaten. Uniformity here is arithmetic
                instead, and the arithmetic has to include the ring clearance,
-               because a gridcell IS a control (roving tabindex) and picks up
+               because the row's one control carries
                "--pmd-ring-clearance" from styles.scss:
 
-                   lines   1.3 × (13 + 10 + 10) = 42.9
-                   .who's own clearance         + 12
-                   .member border               +  2
-                                                = 56.9 → 58
+                   lines    1.3 × (13 + 10)  = 29.9
+                   portrait 32 + its border  = 34     ← the taller of the two
+                   .row-open's clearance     + 12
+                   .member border            +  2
+                                             = 48
+
+               The row was 58px, on the same arithmetic plus a third text
+               line (the move list) and a 36px portrait. Both left with the
+               five action buttons (owner, 2026-09-21): the moves are one of
+               the things the menu's "Info" opens, and a row whose actions
+               are a menu does not need to be tall enough to hold them.
+               Measured on the built app against the same list box, 58px
+               rows vs 48px:
+
+                   1920x1080   2 rows → 3
+                   1440x900    3 rows → 4
+                   390x844     6 rows → 8   (portrait phone, at the floor)
 
                The row states NO vertical padding, and that is the one place
-               a row of list was bought back rather than lost. Every cell is
-               a control (roving tabindex) and already carries
-               --pmd-ring-clearance on all four sides; a row padding on top
-               of that is the same 6px paid twice, for nothing the cursor
-               needs. Measured: 68px rows showed TWO on a 1440x900 desktop,
-               58px shows three. §6.1's table is the warning this answers —
-               every windowed list pays ~6px a row for the clearance, and
-               the register pays it once.
+               a row of list was bought back rather than lost. The clearance
+               is charged ONCE, on the button that actually takes focus —
+               ".cell.who" zeroes its own so the 6px is not paid twice for a
+               ring only one of the two elements ever draws.
 
                If a new line ever breaks that sum the rows GROW; they do not
-               silently lose content. ".act" is the shorter column
-               (11 × 1.3 + 6px padding ×2 + 1px border ×2 = 28.3), so the
-               ".who" column is what sets the row. */
+               silently lose content. */
             .member {
                 display: grid;
-                grid-template-columns: auto minmax(0, 1fr) repeat(5, auto);
+                grid-template-columns: auto minmax(0, 1fr);
                 gap: 0 6px;
                 align-items: center;
                 box-sizing: border-box;
-                min-height: calc(58px * var(--ui-font-scale, 1));
+                min-height: calc(48px * var(--ui-font-scale, 1));
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
@@ -990,22 +939,39 @@ const PAD = {
                 min-width: 0;
             }
 
+            /* The cell yields its ring clearance to the button inside it:
+               the cell holds a widget, so the grid's roving tabindex puts
+               focus on the BUTTON and the cell never draws a ring of its
+               own. Paying styles.scss's default 6px here too would cost the
+               row 12px for nothing (see the row-height arithmetic above). */
             .cell.who {
+                display: block;
+                padding: 0;
+            }
+
+            /* The row, as one control. Transparent and borderless — the
+               ".member" li already draws the row's box, and a second border
+               inside it reads as a button pasted onto a row rather than a
+               row you can press. */
+            .row-open {
                 display: grid;
                 grid-template-columns: auto minmax(0, 1fr);
                 gap: 0 8px;
+                align-items: center;
+                width: 100%;
+                box-sizing: border-box;
+                padding: var(--pmd-ring-clearance);
+                background: transparent;
+                border: 0;
+                border-radius: 3px;
+                color: inherit;
+                font: inherit;
+                text-align: left;
+                cursor: pointer;
             }
 
-            .cell.act {
-                justify-content: center;
-            }
-
-            /* The leader's party placeholder. Inert, focusable, and it says
-               why in words rather than by being greyed out (1.4.1). */
-            .cell.none {
-                justify-content: center;
-                min-width: 2.5em;
-                opacity: 0.4;
+            .row-open:hover {
+                background: rgba(255, 255, 255, 0.1);
             }
 
             .lines {
@@ -1014,21 +980,23 @@ const PAD = {
                 min-width: 0;
             }
 
-            /* One line each, ellipsised rather than wrapped — a wrapped line
-               is a taller row, and one taller row desynchronises the measured
-               window from the rows it measured (§6.1). Each states its own
-               box: the unitless 1.3 inherits as a FACTOR, so every line is
-               1.3 × its own font size and the sum above is font-metric-free.
-               Restated here rather than left to inheritance because that sum
-               is what the window rests on, and a reader checking it should
-               not have to find the factor two rules away. */
+            /* One line each rather than wrapped — a wrapped line is a taller
+               row, and one taller row desynchronises the measured window from
+               the rows it measured (§6.1). Each states its own box: the
+               unitless 1.3 inherits as a FACTOR, so every line is 1.3 × its
+               own font size and the sum above is font-metric-free. Restated
+               here rather than left to inheritance because that sum is what
+               the window rests on, and a reader checking it should not have
+               to find the factor two rules away.
+               NOT ellipsised: a member's line can run long (a shiny with a
+               held item and a long species name), and appAutoScrollLine
+               pans it instead of cutting it off — it owns the overflow of
+               both spans. */
             .name,
-            .stats,
-            .moves {
+            .stats {
+                display: block;
                 line-height: 1.3;
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
 
             .anchor-lock {
@@ -1051,8 +1019,8 @@ const PAD = {
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                width: calc(36px * var(--ui-font-scale, 1));
-                height: calc(36px * var(--ui-font-scale, 1));
+                width: calc(32px * var(--ui-font-scale, 1));
+                height: calc(32px * var(--ui-font-scale, 1));
                 border: 1px solid rgba(255, 255, 255, 0.25);
                 border-radius: 4px;
                 image-rendering: pixelated;
@@ -1071,11 +1039,6 @@ const PAD = {
             .stats {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 color: #9fe8a8;
-            }
-
-            .moves {
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                opacity: 0.6;
             }
 
             .held {
@@ -1320,6 +1283,119 @@ export class TeamManagementDialogComponent {
     protected readonly panelMember = computed(
         () => this.rows().find(m => m.id === this.panelMemberId()) ?? null,
     );
+
+    // ─── the row menu (owner, 2026-09-21) ───
+
+    private readonly rowMenu = viewChild.required(PmdRowMenuComponent);
+
+    /** Which row's menu is open — this is what that row's `aria-expanded` says. */
+    protected readonly menuMemberId = signal<string | null>(null);
+
+    /**
+     * The member the open menu is about.
+     *
+     * A plain field rather than a signal, and deliberately never cleared:
+     * `(chosen)` arrives immediately AFTER `(closed)` — the menu shuts first
+     * so that focus is already back on the row when the action runs — so a
+     * handler reading state that `(closed)` had just nulled would find
+     * nobody to act on. Only ever read in the one gesture that follows an
+     * open, which is why holding the last one costs nothing.
+     */
+    private menuFor: PmdRosterEntry | null = null;
+
+    private readonly menuMember = computed(
+        () => this.rows().find(m => m.id === this.menuMemberId()) ?? null,
+    );
+
+    /** Names the row the menu belongs to; empty while it is closed. */
+    protected readonly rowMenuHeading = computed(() => {
+        const member = this.menuMember();
+        return member
+            ? this.t('story.register.menu.title', {
+                  species: member.species,
+                  level: member.level,
+              })
+            : '';
+    });
+
+    /**
+     * The five actions, exactly the five buttons the row used to carry.
+     *
+     * The leader's two impossible ones (it can neither promote nor rest
+     * itself) are `disabled` rather than absent, the same call the ground
+     * menu's refused leader switch makes: a menu whose length depends on
+     * which row you opened teaches nothing, and the reason an action is out
+     * is worth reading. `disabled` here is soft — `aria-disabled` — so the
+     * item still takes focus and still announces its hint.
+     *
+     * A STUCK held item (doc 30 §1.4) is the third of those refusals, and it
+     * uses the same vocabulary: Take keeps its label, goes soft-disabled,
+     * and the hint names the Cleanse Orb. `take()` keeps its own guard too —
+     * a refused menu item never reaches it, but the give panel does.
+     */
+    protected readonly rowMenuItems = computed<PmdRowMenuItem[]>(() => {
+        const member = this.menuMember();
+        if (!member) return [];
+        const leader = member.partySlot === 0;
+        const resting = member.partySlot === -1;
+        const held = member.heldItem;
+        const stuck = this.isHeldStuck(member);
+        return [
+            {
+                id: 'info' satisfies RowAction,
+                label: this.t('story.register.menu.info'),
+                hint: this.t('story.register.menu.info_hint'),
+            },
+            {
+                id: 'lead' satisfies RowAction,
+                label: this.t('story.register.menu.lead'),
+                hint: this.t(
+                    leader
+                        ? 'story.register.menu.lead_refused'
+                        : 'story.register.menu.lead_hint',
+                ),
+                disabled: leader,
+            },
+            {
+                id: 'party' satisfies RowAction,
+                label: this.t(
+                    resting ? 'story.register.menu.join' : 'story.register.menu.rest',
+                ),
+                hint: this.t(
+                    leader
+                        ? 'story.register.menu.party_refused'
+                        : resting
+                          ? 'story.register.menu.join_hint'
+                          : 'story.register.menu.rest_hint',
+                ),
+                disabled: leader,
+            },
+            {
+                id: 'item' satisfies RowAction,
+                label: held
+                    ? this.t('story.register.menu.take', { item: this.itemName(held) })
+                    : this.t('story.register.menu.give'),
+                // Stuck (doc 30 §1.4): refused the same way the leader's own
+                // two impossible actions are — soft-disabled, still focusable,
+                // still announced, with the hint carrying the reason. That is
+                // this menu's whole idiom for "no, and here is why", so a
+                // stuck held item says it in the same voice as the rest.
+                hint: this.t(
+                    stuck
+                        ? 'story.register.menu.take_refused'
+                        : held
+                          ? 'story.register.menu.take_hint'
+                          : 'story.register.menu.give_hint',
+                ),
+                disabled: stuck,
+            },
+            {
+                id: 'feed' satisfies RowAction,
+                label: this.t('story.register.menu.feed'),
+                hint: this.t('story.register.menu.feed_hint'),
+            },
+        ];
+    });
 
     /** Written by the rail with the id of the description it renders. */
     protected readonly listDescribedBy: WritableSignal<string> = signal('');
@@ -1906,6 +1982,81 @@ export class TeamManagementDialogComponent {
         if (slot === 0) return 'LEAD';
         if (slot > 0) return `P${slot}`;
         return 'REST';
+    }
+
+    // ─── the row menu ───
+
+    /** The same fact the `LEAD` / `P1` / `REST` chip shows, in words. */
+    private slotAria(slot: number): string {
+        if (slot === 0) return this.t('story.register.row.slot_lead');
+        if (slot > 0) return this.t('story.register.row.slot_party', { slot });
+        return this.t('story.register.row.slot_rest');
+    }
+
+    /**
+     * The row button's accessible name. It carries the row's whole summary
+     * because the button IS the row: an `aria-label` replaces the element's
+     * contents for naming, so whatever is not in here is not announced.
+     */
+    protected rowAria(member: PmdRosterEntry): string {
+        return this.t('story.register.row.actions_aria', {
+            species: member.species,
+            level: member.level,
+            slot: this.slotAria(member.partySlot),
+            seal: this.t(
+                member.registered === true
+                    ? 'story.register.seal.registered'
+                    : 'story.register.seal.unregistered',
+            ),
+            // The 🔒 in the row is aria-hidden along with the rest of the
+            // visual lines (an aria-label replaces the contents), so the
+            // stuck state has to be IN this string or it is sighted-only.
+            held: member.heldItem
+                ? this.t('story.register.row.holding', {
+                      item: this.itemName(member.heldItem),
+                  }) +
+                  (this.isHeldStuck(member)
+                      ? ` ${this.t('story.bag.sticky.marker')}.`
+                      : '')
+                : '',
+        });
+    }
+
+    /** Open this row's actions, anchored to the row that was activated. */
+    protected openRowMenu(member: PmdRosterEntry, event: Event): void {
+        this.menuFor = member;
+        this.menuMemberId.set(member.id);
+        this.rowMenu().openAt(event.currentTarget as HTMLElement);
+    }
+
+    /**
+     * One of the five, on the row the menu was opened from. The menu has
+     * already closed and put focus back on that row, which is what lets
+     * `openDetails`/`openGive` record the column to come back to.
+     */
+    protected onRowAction(action: string): void {
+        const member = this.menuFor;
+        if (!member) return;
+        switch (action as RowAction) {
+            case 'info':
+                this.openDetails(member);
+                break;
+            case 'lead':
+                void this.makeLeader(member);
+                break;
+            case 'party':
+                void (member.partySlot === -1
+                    ? this.toParty(member)
+                    : this.toStorage(member));
+                break;
+            case 'item':
+                if (member.heldItem) void this.take(member);
+                else this.openGive(member);
+                break;
+            case 'feed':
+                void this.feed(member);
+                break;
+        }
     }
 
     protected async makeLeader(member: PmdRosterEntry): Promise<void> {

@@ -1,6 +1,7 @@
 // PokemonSpriteManager.ts (updated sections)
 import type { Scene } from 'phaser';
 import { spriteLoadMeter } from './sprite-load-meter';
+import { ANIMATION_FALLBACKS } from '../../../config/sprite-animation-sets';
 import type { OffsetData } from './accessory-pose';
 
 export interface PokemonVariant {
@@ -262,7 +263,9 @@ export class PokemonSpriteManager {
      * Load a variant's animation atlases. `opts.animations` (falling back
      * to the constructor's set) narrows the load to those manifest names;
      * animations outside the set simply never get textures, which
-     * `getAnimationNames()` and the drivers already treat as "absent".
+     * `getAnimationNames()` and the drivers already treat as "absent". A
+     * name the VARIANT does not have is substituted rather than dropped
+     * (`scopedNames`), so a one-animation set never resolves to nothing.
      * AnimData.xml always loads in full — `parseAnimationData` needs every
      * entry to resolve `CopyOf` timing references.
      *
@@ -298,10 +301,7 @@ export class PokemonSpriteManager {
         const animationSet =
             opts?.animations ??
             (this.scopedAnimations ? [...this.scopedAnimations] : undefined);
-        const names = Object.keys(variant.animations).filter(
-            animName => !animationSet || animationSet.includes(animName),
-        );
-        this.queueAnimationFiles(variantId, names);
+        this.queueAnimationFiles(variantId, this.scopedNames(variantId, animationSet));
         const batchIds = [...this.held].filter(id => !before.has(id));
 
         return new Promise(resolve => {
@@ -382,6 +382,46 @@ export class PokemonSpriteManager {
         }
 
         await Promise.all(waits);
+    }
+
+    /**
+     * The manifest names a scoped load queues for one variant.
+     *
+     * A set names what a ROLE plays; a manifest says what a SPECIES has,
+     * and the two disagree often enough to matter. Ask a variant with no
+     * `Idle` for `['Idle']` and the honest intersection is the empty set —
+     * a sprite with no texture at all. So a name the variant lacks is
+     * replaced by the first `ANIMATION_FALLBACKS` entry it does have: the
+     * same Idle→Walk substitution `PMDAnimationDriver.setIdle` makes at
+     * play time, decided here where it costs ONE atlas group instead of
+     * the two a set carrying both would always have fetched.
+     *
+     * A set that already lists its own fallback is unchanged — the
+     * substitute is a `Set` member either way — so this only ever narrows.
+     * Manifest order is preserved because `createAnimations` walks the
+     * parsed AnimData in that order and a spec reads the queue back.
+     */
+    private scopedNames(
+        variantId: string,
+        animationSet: readonly string[] | undefined,
+    ): string[] {
+        const variant = this.manifest?.variants[variantId];
+        if (!variant) return [];
+        const all = Object.keys(variant.animations);
+        if (!animationSet) return all;
+
+        const wanted = new Set<string>();
+        for (const animName of animationSet) {
+            if (variant.animations[animName]) {
+                wanted.add(animName);
+                continue;
+            }
+            const substitute = (ANIMATION_FALLBACKS[animName] ?? []).find(
+                alt => !!variant.animations[alt],
+            );
+            if (substitute) wanted.add(substitute);
+        }
+        return all.filter(animName => wanted.has(animName));
     }
 
     /** Asset root for a variant (`sprites/<id>/<variant path>/`). */

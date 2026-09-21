@@ -1396,8 +1396,73 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
+        await this.tickAllyStatuses();
+
         this.applyNaturalRegen();
         return true;
+    }
+
+    /**
+     * The rest of the party's statuses, on the SAME beat and through the same
+     * `StatusEngine.tick` the leader and the enemies use (doc 30 §1.1). Until
+     * 2026-09-21 nothing ticked them at all: an ally's poison never hurt it,
+     * an enemy's Leech Seed on your partner drained nothing, and a status
+     * with a timer on an ally simply never ran out. Sleep, paralysis and
+     * confusion looked like they worked because those gate the ACTION, which
+     * the ally phase already asks about — the world-phase half was missing.
+     *
+     * Personal clock, not the shared one (doc 10 §3): an ally belongs to the
+     * body it follows, so it ages when its owner acts. Ticking the party on
+     * the floor's round clock would age a free-roamer's partner off a
+     * teammate's fight on the other side of the map.
+     *
+     * Owner-authoritative in MP by construction: `getAllAllies()` drops
+     * `isRemotePeer` mirrors, so a peer's partner is ticked on exactly one
+     * client — the one that owns it — and what peers see is the HP that
+     * client's presence carries. Nobody rolls the same poison twice.
+     */
+    private async tickAllyStatuses(): Promise<void> {
+        const party = this.getAllAllies();
+        if (party.length === 0) return;
+        let moved = false;
+        for (const ally of party) {
+            // Re-checked inside the loop: an earlier ally's Aftermath, or the
+            // seeder half of a drain, can move HP while we are walking it.
+            if (ally.stats.hp <= 0) continue;
+            const { damage } = this.statusEngine.tick(ally, m => this.addMessage(m), this);
+            if (damage <= 0) continue;
+
+            moved = true;
+            ally.stats.hp -= damage;
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: ally.id,
+                damage,
+                remainingHp: Math.max(0, ally.stats.hp),
+            });
+
+            if (ally.stats.hp <= 0) {
+                ally.stats.hp = 0;
+                this.addMessage(`${ally.speciesName} fainted!`);
+                // The ONE ally-defeat pipeline — the Reviver Seed prompt, the
+                // faint animation, removal, the annihilation check. A second
+                // death path here is how a revived partner ends up removed
+                // from the board anyway.
+                await this.defeatEntity(ally);
+            }
+        }
+        // Only when a bar actually moved — the HUD reads this snapshot every
+        // turn already, and an untouched party has nothing new to say.
+        if (moved) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * Per-body multiplier on status-tick damage (`StatusTickEnv`). The leader
+     * and the enemies are parity always; the party the player does not steer
+     * is what `BALANCE.allyStatusTickScale` softens.
+     */
+    tickDamageScale(entity: DungeonEntity): number {
+        if (!entity.isAlly || entity.isPlayer) return 1;
+        return BALANCE.allyStatusTickScale;
     }
 
     /**

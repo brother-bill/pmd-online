@@ -49,11 +49,27 @@ Encore, Dusclops gets Curse.
 
 **What G4b deliberately did not do.**
 
-- **Allies still do not tick statuses.** `processSharedWorldPhase` ticks the
-  leader and the enemies, never the party — so an ally's poison has never
-  ticked either, and an enemy's Leech Seed on your partner is inert for the
-  same pre-existing reason. Fixing it is a one-line loop and a balance
-  change to every DoT in the game at once, which is not G4b's to make.
+- ~~**Allies still do not tick statuses.**~~ **Done 2026-09-21.** The gap
+  was real for the reason G4b named: `processSharedWorldPhase` ticked the
+  leader and the enemies and nothing ticked the party, so an ally's poison
+  never hurt it, an enemy's Leech Seed on your partner drained nothing, and
+  a timed status on an ally never ran out. Sleep/paralysis/confusion only
+  looked right because those gate the ACTION, which the ally phase already
+  asked about. `TurnEngine.tickAllyStatuses` now walks the party through the
+  same `StatusEngine.tick` and the same `StatusTickEnv` the leader and the
+  enemies use — in `processPersonalWorldPhase`, NOT the shared one: an ally
+  belongs to the body it follows, so it ages when its owner acts (doc 10
+  §3), and ticking it on the floor's round clock would age a free-roamer's
+  partner off a teammate's fight across the map. A faint goes through the
+  existing `defeatEntity` pipeline (Reviver Seed prompt, faint animation,
+  removal, annihilation check) rather than a second death path. Owner-
+  authoritative in MP by construction — `getAllAllies()` drops `isRemotePeer`
+  mirrors, so exactly one client rolls a given ally's poison and presence
+  carries the resulting HP to everyone else. The balance change G4b did not
+  want to make unilaterally is behind `BALANCE.allyStatusTickScale`, which
+  ships at `1` (PMD parity) and is applied INSIDE the tick, so the log line,
+  the HP that leaves the ally and the HP a Leech Seed hands its seeder are
+  one number. `ally-status-tick.spec.ts`.
 - **Rivalry is still `kind: 'none'`.** Entities carry a gender now, but the
   damage path has no gender term to thread it into (@smogon/calc defaults
   both sides genderless, and our explicit PMD modifiers don't ask).
@@ -144,7 +160,7 @@ its exit makes the ordinary N → N+1 step.
 | Boxes, keys | missing | doc 06 §2 defers keys |
 | **Stacking** | done (G5, 2026-09-14) | `shared/lib/items/item-stacking.ts` — 99/stack (`BALANCE.itemStackCap`), overflow opens a slot, non-stackables one per slot; the home bag's cap counts stacks |
 | **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships. The Sticky Trap (§1.2) is the producer and is wired: the trap sticks one SLOT off the seeded stream (`stickableSlots()` + `makeInventorySlotSticky()`). A stuck Kecleon ware can't be put back either — it stays owed (`kecleon-shop.ts`) |
-| Sticky HELD items | done (G5b, 2026-09-21) | `DungeonEntity.heldItemSticky` + `PmdRosterEntry.heldItemSticky` (`pmdRoster` v7, identity migration; `PmdRosterEntrySchema` declares it so sync cannot strip it). Producer: the Sticky Trap's roll (§1.2). Refused by: the in-dungeon give/swap (`turn-engine.giveHeldItem`), the give-target menu, the Trip Trap's `dropHeldItem`, and Take/Give in the team dialog (`story.bag.sticky.heldBlocked`). Cure: the Cleanse Orb, which now sweeps the team as well as the bag. Persisted the instant it changes (`HELD_ITEM_STICKY` → `dungeon.scene`), which is what makes it survive a reload, a collapse and a cloud round-trip without a run-quicksave field. **Not** fixed: `types/pokemon.ts` `createDefaultPokemonData` — that legacy `DungeonPokemon` shape has zero callers and is not the live model |
+| Sticky HELD items | done (G5b, 2026-09-21) | `DungeonEntity.heldItemSticky` + `PmdRosterEntry.heldItemSticky` (`pmdRoster` v7, identity migration; `PmdRosterEntrySchema` declares it so sync cannot strip it). Producer: the Sticky Trap's roll (§1.2). Refused by: the in-dungeon give/swap (`turn-engine.giveHeldItem`), the give-target menu, the Trip Trap's `dropHeldItem`, and the team dialog — where the refusal speaks that dialog's own new idiom since #203: the row menu's Take goes soft-disabled with `story.register.menu.take_refused` under it, exactly as the leader's two impossible actions do, and `take()`/`give()` keep their own guards (`story.bag.sticky.heldBlocked`) for the give panel's swap-back. Cure: the Cleanse Orb, which now sweeps the team as well as the bag. Persisted the instant it changes (`HELD_ITEM_STICKY` → `dungeon.scene`), which is what makes it survive a reload, a collapse and a cloud round-trip without a run-quicksave field. **Not** fixed: `types/pokemon.ts` `createDefaultPokemonData` — that legacy `DungeonPokemon` shape has zero callers and is not the live model |
 
 ### 1.5 Character systems
 

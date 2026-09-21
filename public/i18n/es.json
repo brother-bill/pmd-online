@@ -1057,7 +1057,31 @@
             "row": {
                 "sealed": "{{origin}} · sealed {{date}}",
                 "unsealed": "{{origin}} · joined {{date}}",
-                "no_action": "No party change for the leader"
+                "slot_lead": "líder",
+                "slot_party": "miembro {{slot}} del equipo",
+                "slot_rest": "descansando",
+                "holding": " Lleva {{item}}.",
+                "actions_aria": "{{species}}, nivel {{level}}, {{slot}}, {{seal}}.{{held}} Abrir menú de acciones."
+            },
+            "menu": {
+                "title": "{{species}} · Nv {{level}}",
+                "info": "Información",
+                "info_hint": "Tipos, habilidad, movimientos, CI",
+                "lead": "Hacer líder",
+                "lead_hint": "Guía al equipo por las mazmorras",
+                "lead_refused": "Ya lidera el equipo",
+                "join": "Unir al equipo",
+                "join_hint": "Líder + hasta 2 miembros",
+                "rest": "Enviar a descansar",
+                "rest_hint": "Fuera del equipo, de vuelta al almacén",
+                "party_refused": "El líder siempre está en el equipo",
+                "give": "Dar un objeto",
+                "give_hint": "Elige uno de la mochila",
+                "take": "Quitar el {{item}}",
+                "take_hint": "De vuelta a la mochila",
+                "take_refused": "Bien pegado: solo un Orbe Limpieza lo despega",
+                "feed": "Dar una Gumi",
+                "feed_hint": "Aumenta el CI"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -2150,11 +2174,16 @@
             "pill": "Chat",
             "hint": "Pulsa {{key}} para abrir el chat.",
             "hintToggle": "Pulsa {{key}} para abrir o cerrar el chat.",
+            "hintToggleEnter": "Pulsa {{key}} o Intro para chatear, {{key}} o Esc para cerrar.",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
             "openNoParty": "Open chat — you are talking to yourself",
-            "startParty": "Play Together…"
+            "startParty": "Play Together…",
+            "move": {
+                "label": "Mover el panel de chat",
+                "hint": "Arrastra para mover el panel de chat, o usa las teclas de flecha mientras este tirador tiene el foco. Mantén Mayús para moverlo más lejos; pulsa Inicio para devolverlo a su esquina habitual."
+            }
         },
         "party": {
             "sidebar": {
