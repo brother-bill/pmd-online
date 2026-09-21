@@ -190,7 +190,7 @@ dungeon scene's `preload`.
       lists, and fails on a `WEATHER_OVERLAYS` key the manifest lacks.
 - [x] e2e: `weather-overlay.spec.ts` forces each sky through
       `__pmdTestApi.setWeather` and reads the layer back off `sceneSprites`.
-- [ ] Status badges render for at least burn/sleep/confuse/freeze (the
+- [x] Status badges render for at least burn/sleep/confuse/freeze (the
       `icon/` half — not started).
 
 ### Knobs

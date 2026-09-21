@@ -798,14 +798,14 @@ thread; the dojo only inherits the belt.
 
 - [ ] `DOJO_ID` + `startDojoBout` + `isDojo` on `DungeonRunService`; the eleven `isPit` sites in `dungeon.scene.ts` honour it; no XP/recruit/belly/bag/run-state writes in dojo mode (spec)
 - [x] `dojo.config.ts`: rulesets, bouts for belts 0–4, prizes; `balance.config.ts` keys from §5.4 — **shipped, minus `DOJO_KIT` and `dojoTicketsPerLoss`**, and with the arena as chances rather than tables (see §5.4's box)
-- [ ] `buildDojoArena` with symmetry, pools, salted traps, spawn rings, reachability retries, goldens
+- [x] `buildDojoArena` with symmetry, pools, salted traps, spawn rings, reachability retries, goldens — shipped (`shared/lib/dungeon/dojo/dojo-arena-builder.ts`, `dojo-arena-builder.spec.ts`), though as per-tile chances rather than the `DOJO_*_MAX` tables §5.4 proposed
 - [x] Dojo dialog (Mazes / Spar / Belts & Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop — shipped (`dojo-dialog/`); **`DOJO_BGM` was not added**
 - [ ] `square.dojo` scene + visitor bout + notice + hint, i18n in en/es/ja, `validate-story-keys` green
 - [ ] `FloorSimState.teams`, `isAlly` derived from teams, arena-mode `engagedPeers`, `peerFainted`/`matchEnded`/`forfeit`, `vfx` on `peerAttackApplied`, speed-ordered same-round hits
 - [ ] Table lobby on the party layer with seats and spectators; `dojoStart` payload; rematch; series
 - [ ] Level cap + stat reset on capped copies; presence carries capped stats
 - [ ] Sidebar team grouping, round counter, results dialog variant
-- [ ] Tickets shared across solo and sparring under one day-key cap; records marked *claimed*
+- [x] Tickets shared across solo and sparring under one day-key cap; records marked *claimed* — shipped (`shared/lib/economy/dojo-tickets.ts` over `localDayKey`). ⚠ But only a WIN pays: `dojoTicketsPerLoss` was never added (see §5.4's flag)
 - [ ] §8 accessibility list verified on keyboard, pad and touch
 - [ ] Offline face: mazes fully playable, Spar tab degrades to one line
 

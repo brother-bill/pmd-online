@@ -423,8 +423,8 @@ and *who spars*, both of which are online by nature.
 
 - [ ] `PmdRegisteredPokemon` (+ `PmdRaidClaim`, `PmdRunReport`) entity, mint routes for starter/partner/raid/recruit (field report), `dungeon-spawn-sets.generated.ts` in contracts, mirror-on-sync, release, keyset-paged list
 - [ ] Ed25519 attestation route + client verification + 24 h cache; sparring lobby refuses unattested seats
-- [ ] `BALANCE.rosterCap = 1000` + contracts `max`, refusal lines at every acquisition point, Set free with cast-anchor protection
-- [ ] `RosterQueryStore` + paged, filterable, sortable roster lists in storage, team desk and selector; server `keysetPage` helper + `PageQuerySchema` used by every list route in the epic
+- [x] `BALANCE.rosterCap = 1000` + contracts `max`, refusal lines at every acquisition point, Set free with cast-anchor protection — shipped
+- [x] `RosterQueryStore` + paged, filterable, sortable roster lists in storage, team desk and selector; server `keysetPage` helper + `PageQuerySchema` — client half shipped (`RosterQueryStore`, `roster-query.spec.ts`); `libs/pmd-contracts/src/paging.ts` carries the shared half. #203 reworked the register rows into one row per Pokémon with an anchored five-action menu
 - [ ] Seal glyph + "Registered" label on rows, cards, sidebar, ghosts; `vf` presence field
 - [ ] Doc 24's `PmdVaultPokemon` folded into the register; doc 25's lobby reads attestations
 - [ ] Offline queues for registration and release; airplane-mode e2e (deploy-time)
