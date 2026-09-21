@@ -447,8 +447,12 @@ export class ClubScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
-        // A run must not outlive the room it was started in.
-        if (this.rhythm.active()) void this.rhythm.quit();
+        // A run must not outlive the room it was started in: `abandon` settles
+        // it (the notes played are still paid for) and then takes the overlay
+        // down, which a bare `quit` no longer does — it leaves the results
+        // panel standing, and over a scene change that panel would float on
+        // the next map.
+        if (this.rhythm.active()) void this.rhythm.abandon();
         this.noticeTimer?.remove();
         this.noticeTimer = null;
         this.cones = [];
