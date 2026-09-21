@@ -1057,7 +1057,30 @@
             "row": {
                 "sealed": "{{origin}} · sealed {{date}}",
                 "unsealed": "{{origin}} · joined {{date}}",
-                "no_action": "No party change for the leader"
+                "slot_lead": "リーダー",
+                "slot_party": "なかま {{slot}}",
+                "slot_rest": "おやすみちゅう",
+                "holding": " {{item}} をもっている。",
+                "actions_aria": "{{species}}、レベル {{level}}、{{slot}}、{{seal}}。{{held}} アクションメニューをひらく。"
+            },
+            "menu": {
+                "title": "{{species}} · Lv {{level}}",
+                "info": "じょうほう",
+                "info_hint": "タイプ・とくせい・わざ・IQ",
+                "lead": "リーダーにする",
+                "lead_hint": "ダンジョンでチームをひきいる",
+                "lead_refused": "すでにリーダー",
+                "join": "なかまにいれる",
+                "join_hint": "リーダー + さいだい2ひき",
+                "rest": "おやすみさせる",
+                "rest_hint": "チームからはずして あずける",
+                "party_refused": "リーダーはいつもチームにいる",
+                "give": "もちものをあげる",
+                "give_hint": "バッグからえらぶ",
+                "take": "{{item}} をあずかる",
+                "take_hint": "バッグにもどす",
+                "feed": "グミをあげる",
+                "feed_hint": "IQがあがる"
             },
             "origin": {
                 "quiz": "Quiz starter",
