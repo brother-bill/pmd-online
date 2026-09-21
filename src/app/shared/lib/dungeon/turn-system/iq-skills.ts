@@ -1,7 +1,7 @@
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from '../../../config/balance.config';
 import type { DungeonEntity, EntityStats, StatusType } from './entity-types';
-import type { AddMessage } from './log-line';
+import { logLine, type AddMessage, type LogLine } from './log-line';
 import type { PPTracker } from './pp-tracker';
 import { pick } from '../rng';
 import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
@@ -392,8 +392,8 @@ export function iqMultitalentBonus(entity: DungeonEntity): number {
 export function applyDeepBreatherOnEntry(
     tracker: PPTracker,
     entities: DungeonEntity[],
-): string[] {
-    const messages: string[] = [];
+): LogLine[] {
+    const messages: LogLine[] = [];
     for (const entity of entities) {
         if (!active(entity, 'Deep Breather')) continue;
         const slots = tracker
@@ -402,7 +402,12 @@ export function applyDeepBreatherOnEntry(
         if (!slots?.length) continue;
         const slot = pick(slots);
         tracker.restorePP(entity.id, slot.name, 1);
-        messages.push(`${entity.speciesName} took a deep breath — ${slot.name} regained 1 PP!`);
+        messages.push(
+            logLine('dungeon.log.iq.deep-breather', {
+                name: entity.speciesName,
+                move: slot.name,
+            }),
+        );
     }
     return messages;
 }

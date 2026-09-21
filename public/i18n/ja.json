@@ -2933,11 +2933,26 @@
             "shop": {
                 "thief": "Kecleon: “Thief! Thief!”",
                 "bag-full": "Kecleon: “Your bag is full, friend! Make some room first.”",
-                "held-for-purchase": "You picked up the {{item}}. Kecleon wants {{amount}} Poké for it."
+                "held-for-purchase": "You picked up the {{item}}. Kecleon wants {{amount}} Poké for it.",
+                "checkout": "Kecleon: “Leaving with the {{items}}? That'll be {{amount}} Poké!”",
+                "paid": "Paid {{amount}} Poké. Kecleon: “Thank you kindly!”",
+                "short": "Kecleon: “You're a little short on Poké, friend!”",
+                "put-back": "You put the wares back on the carpet.",
+                "no-buyer": "There is nobody here to buy the {{item}}.",
+                "no-deal": "Kecleon: “I don’t deal with thieves!”",
+                "kept": "You kept the {{item}}.",
+                "sold": "Sold the {{item}} for {{amount}} Poké."
             },
             "iq": {
                 "counter-basher": "{{name}} countered with full force!",
-                "counter-hitter": "{{name}} struck back!"
+                "counter-hitter": "{{name}} struck back!",
+                "extra-strike": "{{name}} struck again!",
+                "map-surveyor": "The layout of the whole floor became clear!",
+                "stair-sensor": "You sense the way to the stairs!",
+                "acute-sniffer-none": "Your nose twitches — no items on this floor.",
+                "acute-sniffer-one": "Your nose twitches — 1 item on this floor!",
+                "acute-sniffer-many": "Your nose twitches — {{count}} items on this floor!",
+                "deep-breather": "{{name}} took a deep breath — {{move}} regained 1 PP!"
             },
             "ability": {
                 "affected": "{{name}} was affected by {{source}}'s {{ability}}!",
@@ -2947,7 +2962,9 @@
                 "absorbed-heal": "{{name}}'s {{ability}} absorbed the attack and restored {{amount}} HP!",
                 "endured": "{{name}} endured the hit with {{ability}}!",
                 "prevents-stat-loss": "{{name}}'s {{ability}} prevents stat loss!",
-                "shed-status": "{{name}} shed its status with {{ability}}!"
+                "shed-status": "{{name}} shed its status with {{ability}}!",
+                "speed-boost": "{{name}}'s Speed Boost raised its movement speed!",
+                "aftermath": "{{name}}'s Aftermath exploded!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -2984,7 +3001,9 @@
                 "summon": "Enemies appeared out of nowhere!",
                 "pokemon": "The items on the floor turned into Pokémon!",
                 "pitfall": "{{name}} fell through a hole in the floor!",
-                "alarm": "The trap let out a piercing alarm!"
+                "alarm": "The trap let out a piercing alarm!",
+                "nothing-appeared": "…but nothing appeared.",
+                "scrambled-out": "{{name}} scrambled back out of the hole!"
             },
             "mission": {
                 "rescue-thanks": "{{name}}: \"Thanks, homie!\"",
@@ -3029,7 +3048,10 @@
                 "speed-halved": "{{name}} slowed down! It can only act every other turn!",
                 "speed-ceiling": "{{name}} can't get any faster!",
                 "speed-floor": "{{name}} can't get any slower!",
-                "took-damage-plain": "{{name}} took {{damage}} damage!"
+                "took-damage-plain": "{{name}} took {{damage}} damage!",
+                "unleashed": "{{name}} unleashed {{move}}!",
+                "destroyed": "{{name}} was destroyed!",
+                "speed-rose": "{{name}}'s movement speed rose!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -3088,7 +3110,11 @@
                 "tm-replaced": "{{name}} forgot {{forgot}} and learned {{move}} from the {{item}}!",
                 "tm-learned": "{{name}} learned {{move}} from the {{item}}!",
                 "stuck-in-bag": "The {{item}} is stuck to your bag! It won't come loose.",
-                "not-held": "You don't have that item!"
+                "not-held": "You don't have that item!",
+                "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
+                "traded-held": "{{name}} traded the {{returned}} for the {{item}}!",
+                "gave-held": "Gave the {{item}} to {{name}}.",
+                "revived": "The {{item}} activated! {{name}} was revived!"
             },
             "status": {
                 "poison": {
@@ -3147,7 +3173,8 @@
                 },
                 "confusion": {
                     "applied": "{{name}} became confused!",
-                    "expired": "{{name}} snapped out of confusion!"
+                    "expired": "{{name}} snapped out of confusion!",
+                    "flailed": "{{name}} is confused!"
                 },
                 "yawn": {
                     "applied": "{{name}} was made drowsy!",
@@ -3191,7 +3218,56 @@
                 }
             },
             "move": {
-                "kept": "{{name}} kept its current moves."
+                "kept": "{{name}} kept its current moves.",
+                "sealed": "{{move}} is sealed and can't be used!",
+                "taunted": "{{name}} is taunted! It can't use {{move}}!",
+                "struggle": "{{name}} has no PP left! It used Struggle!",
+                "struggle-hit": "{{name}} used Struggle! {{target}} took {{damage}} damage!",
+                "no-pp": "{{move}} has no PP left!",
+                "encored": "{{name}} must use {{move}} again!",
+                "learned": "{{name}} learned {{move}}!",
+                "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!"
+            },
+            "bag": {
+                "full-stepped-over": "Your bag is full! You stepped over the {{item}}.",
+                "swapped": "Swapped the {{dropped}} for the {{item}}!",
+                "sticky": "The {{item}} is stuck to your bag!"
+            },
+            "belly": {
+                "very-hungry": "You're getting very hungry...",
+                "getting-empty": "Your belly is getting empty...",
+                "starving": "You're starving! You lost 1 HP."
+            },
+            "weather": {
+                "buffets": "The {{weather}} buffets you! Lost 1 HP.",
+                "fainted": "{{name}} fainted from the {{weather}}!",
+                "changed": "The weather changed to {{weather}}!"
+            },
+            "floor": {
+                "reinforcement": "Something is stirring...",
+                "conquered": "Victory! The dungeon has been conquered!"
+            },
+            "stairs": {
+                "hidden-revealed": "A staircase you have never seen before is here…",
+                "hidden-sensed": "…and a staircase that should not be there.",
+                "hidden-declined": "You left the hidden staircase alone.",
+                "sealed-declined": "You left the sealed staircase alone.",
+                "key-gone": "The Key is gone. The lock does not move.",
+                "key-turned": "The Key turned, and the seal broke with a crack!"
+            },
+            "recruit": {
+                "offer": "Woah! {{name}} wants to join your team!",
+                "offer-shiny": "Woah! The SHINY ✨ {{name}} wants to join your team!",
+                "joined": "{{name}} joined the party!",
+                "stored": "{{name}} was sent to Kangaskhan Storage."
+            },
+            "party": {
+                "leader-down": "You fainted! A Reviver Seed — or the team reaching the next floor — will bring you back.",
+                "leader-defeated": "You fainted! Your team was sent back..."
+            },
+            "exp": {
+                "gained": "{{name}} got {{amount}} EXP!",
+                "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)"
             }
         }
     }
