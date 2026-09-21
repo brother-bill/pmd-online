@@ -51,6 +51,7 @@ import {
 } from '../../../config/item-registry';
 import { unlockedWildRows } from '../../../lib/home/garden';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { ShopRefreshService } from '../../../../core/services/shop/shop-refresh.service';
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../lib/dungeon/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../lib/pokemon-data';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -362,9 +363,21 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                      blind — written by focus as well as by hover. -->
                 <div class="foot-row">
                     <div class="info" role="note">{{ infoText() }}</div>
-                    <button type="button" class="pmd-button close" (click)="dialogRef.close()">
-                        Leave
-                    </button>
+                    <div class="actions">
+                        @if (kind !== 'megas' && shopRefresh.canRefresh(refreshCount())) {
+                        <button
+                            type="button"
+                            class="pmd-button refresh"
+                            (click)="performRefresh()"
+                            [title]="'Refresh shop for ' + nextRefreshCost() + ' Poke'"
+                            [disabled]="money() < nextRefreshCost()">
+                            Refresh ({{ nextRefreshCost() }})
+                        </button>
+                        }
+                        <button type="button" class="pmd-button close" (click)="dialogRef.close()">
+                            Leave
+                        </button>
+                    </div>
                 </div>
                 @if (notice()) {
                 <p class="notice" role="status">{{ notice() }}</p>
@@ -704,6 +717,18 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 color: #80d8ff;
             }
 
+            .actions {
+                display: flex;
+                gap: 4px;
+                flex: 0 0 auto;
+            }
+
+            .refresh {
+                flex: 0 0 auto;
+                padding: 6px 12px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+            }
+
             .close {
                 flex: 0 0 auto;
                 padding: 6px 14px;
@@ -733,6 +758,7 @@ export class KecleonShopDialogComponent {
     private readonly assets = inject(AssetService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    protected readonly shopRefresh = inject(ShopRefreshService);
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
     protected readonly title =
@@ -769,6 +795,8 @@ export class KecleonShopDialogComponent {
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
     protected readonly notice = signal('');
+    protected readonly refreshCount = signal(0);
+    protected readonly nextRefreshCost = signal(0);
 
     /** The cell whose actions are open; null while the grid is showing. */
     protected readonly panelRow = signal<ShopRow | null>(null);
@@ -945,9 +973,7 @@ export class KecleonShopDialogComponent {
         // Stock quality/size scales with team rank tier (doc 08 §3)
         void this.save.getProfile().then(profile => {
             const tier = rankForRp(profile.rankPoints).tier;
-            this.stock.set(
-                dailyShopStock(new Date().toISOString().slice(0, 10), tier, this.kind),
-            );
+            void this.reloadStock(tier);
         });
         // Haggler IQ (doc 16): the team leader's skill sets the counter's mood
         void this.save.getLeader().then(leader => {
@@ -959,6 +985,21 @@ export class KecleonShopDialogComponent {
             }
         });
         void this.refresh();
+    }
+
+    private async reloadStock(rankTier: number): Promise<void> {
+        const today = new Date().toISOString().slice(0, 10);
+        let refreshRec = undefined;
+        try {
+            const townRec = await this.save.getTownRecords();
+            refreshRec = townRec?.shopRefreshes;
+        } catch {
+            // getTownRecords might not be available in test context; use defaults
+        }
+        const count = this.shopRefresh.getRefreshCountToday(refreshRec, this.kind);
+        this.refreshCount.set(count);
+        this.nextRefreshCost.set(this.shopRefresh.getCostForNextRefresh(count));
+        this.stock.set(dailyShopStock(today, rankTier, this.kind, count));
     }
 
     // ─── the grid ───
@@ -1280,6 +1321,50 @@ export class KecleonShopDialogComponent {
                   }),
         );
         await this.refresh();
+    }
+
+    /**
+     * Refresh the shop's daily rotation, getting a new random roll for today.
+     * Costs Poké and is limited to a daily cap. Cost escalates exponentially.
+     */
+    protected async performRefresh(): Promise<void> {
+        const count = this.refreshCount();
+        const cost = this.nextRefreshCost();
+
+        // Check if refresh is allowed
+        if (!this.shopRefresh.canRefresh(count)) {
+            this.notice.set('Kecleon: "I\'ve shown you everything I have today, friend."');
+            return;
+        }
+
+        // Check if player has enough money
+        const hasMoney = this.money() >= cost;
+        if (!hasMoney) {
+            this.notice.set('Kecleon: "You\'re a little short on Poké, friend!"');
+            return;
+        }
+
+        // Spend the money
+        const paid = await this.save.spendMoney(cost);
+        if (!paid) {
+            this.notice.set('Kecleon: "That didn\'t work. Try again!"');
+            return;
+        }
+
+        // Record the refresh in town records
+        await this.save.mutateTownRecords(current => {
+            const refreshRec = this.shopRefresh.recordRefresh(
+                current.shopRefreshes,
+                this.kind,
+            );
+            return { patch: { shopRefreshes: refreshRec }, result: undefined };
+        });
+        this.sync.markDirty();
+
+        // Reload the stock and refresh UI
+        const tier = rankForRp((await this.save.getProfile()).rankPoints).tier;
+        await this.reloadStock(tier);
+        this.notice.set('Kecleon: "Fresh stock just arrived!"');
     }
 
     /** Emote cells carry an id; everything else already carries a name. */
