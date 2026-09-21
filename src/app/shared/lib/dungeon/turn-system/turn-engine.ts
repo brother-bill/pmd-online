@@ -1,5 +1,5 @@
 import type { DamageSource, FatalDamage } from './defeat-report';
-import { trapDisplayName } from '../../../config/trap-table';
+import { trapDef, trapDisplayName } from '../../../config/trap-table';
 import type { Scene } from 'phaser';
 import { emitMoveVfx, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit } from './combat-vfx';
@@ -37,19 +37,27 @@ import type {
 import {
     StatusEngine,
     STATUS_META,
+    disabledMove,
     encoredMove,
     hasStatus,
+    isRooted,
     statusBeamKey,
     tauntBlocksMove,
+    tormentBlocksMove,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../rng';
 import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../pokemon-data';
 import { abilitySpeedBoostInterval } from './ability-engine';
 import {
     applyLevelUps,
+    chainForMove,
     levelForXp,
+    linkAccuracyScale,
+    linksAfterAppend,
     movesLearnedAtLevel,
+    normalizeMoveLinks,
     shareXp,
+    toggleMoveLink,
     wildRecruitChance,
     xpForLevel,
     xpYield,
@@ -716,9 +724,13 @@ export class TurnEngine implements TurnEngineContext {
 
         // A Seal Trap holds for the floor it was sprung on (EoS) — the stairs
         // are the cure, and this is the one place every floor passes through.
+        // A Grudge is floor-scoped for the same reason and cleared with it;
+        // enemies need no line here because a new floor spawns new ones.
         this.playerAdapter.stats.sealedMoves = undefined;
+        this.playerAdapter.stats.grudge = undefined;
         for (const ally of this.entityGrid.getAllAllies()) {
             ally.stats.sealedMoves = undefined;
+            ally.stats.grudge = undefined;
         }
 
         // Init PP tracking for player + allies (Multitalent IQ raises max PP)
@@ -930,7 +942,7 @@ export class TurnEngine implements TurnEngineContext {
                 // Encore rewrites the swing before it is spent — the leader
                 // picked a move, the lock decides which one actually goes.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
-                await this.executeAttackStrike(playerAction, true);
+                await this.executeLinkedChain(playerAction);
 
                 // Extra/Quick Striker IQ: a bonus regular attack this turn. The
                 // roll is gated behind the skill (chance 0 → no RNG drawn), so a
@@ -1831,6 +1843,100 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Link flags for the LEADER's moveset (doc 30 §1.6) — `[i] === true`
+     * means move slot i chains into slot i+1. Set by the scene from the
+     * roster entry on floor entry, edited from the ground menu, and read
+     * back out through `getMoveLinks()` when the run persists.
+     *
+     * Public and plain, like `recruitMods` above it: the engine owns the
+     * live copy for the length of a floor and nothing else does. Allies and
+     * enemies have none — linking is something a player arranges in a menu,
+     * and neither of them has one.
+     */
+    playerMoveLinks: boolean[] = [];
+
+    /** The leader's live link flags, normalised against the current moveset. */
+    getMoveLinks(): boolean[] {
+        return normalizeMoveLinks(this.playerAdapter.moves, this.playerMoveLinks);
+    }
+
+    /**
+     * Flip the link between move slot `index` and the one after it, and push
+     * the new state to the HUD. Returns the flags actually stored — an
+     * illegal link (past the end, or over `BALANCE.maxLinkedMoves`) is
+     * refused by `toggleMoveLink` and comes back unchanged.
+     */
+    toggleMoveLink(index: number): boolean[] {
+        this.playerMoveLinks = toggleMoveLink(
+            this.playerAdapter.moves,
+            this.playerMoveLinks,
+            index,
+        );
+        this.store.syncEntities(this.snapshotEntities());
+        return this.playerMoveLinks;
+    }
+
+    /**
+     * The chain a player cast fires, as move names — the picked move alone
+     * unless linking is on AND the slot it came from chains forward.
+     *
+     * Derived HERE rather than carried on the action on purpose: every route
+     * into a cast (the ground menu, the move wheel, a menu action parked
+     * through an MP world tick) has to fire the same chain, and the only
+     * thing all of them agree on is the move's name.
+     */
+    private linkedChainFor(action: EntityAction): string[] {
+        // A charged release is the second half of a turn that was already
+        // spent, and the regular attack is not a move — neither chains.
+        if (!action.moveName || action.chargedRelease) {
+            return action.moveName ? [action.moveName] : [];
+        }
+        if (!BALANCE.linkedMovesEnabled) return [action.moveName];
+        return chainForMove(this.playerAdapter.moves, this.playerMoveLinks, action.moveName);
+    }
+
+    /**
+     * Spend the player's turn on a cast — one move, or the whole linked
+     * chain it heads (doc 30 §1.6).
+     *
+     * What a chain does NOT change is as much the point as what it does: it
+     * is still one turn, it still mirrors to the party as ONE intent (the
+     * caller's single `onPlayerActionCommitted`, so MP round accounting sees
+     * one action), and each move in it still goes through
+     * `executeAttackStrike` — so PP, seals, Taunt, Struggle, PP Saver and
+     * the friendly-fire report are the ordinary ones, per move, in order.
+     *
+     * The chain stops early when the leader goes down mid-way (a linked
+     * Explosion, recoil, a Counter) or the engine is torn down under it. It
+     * deliberately does NOT stop when a move misses or a target faints: EoS
+     * fires the whole link and so do we, which is what makes the accuracy
+     * tax a real cost rather than a formality.
+     */
+    private async executeLinkedChain(playerAction: EntityAction): Promise<void> {
+        const chain = this.linkedChainFor(playerAction);
+        if (chain.length <= 1) {
+            await this.executeAttackStrike(playerAction, true);
+            return;
+        }
+
+        const scale = linkAccuracyScale(chain.length);
+        this.addMessage(
+            `${this.playerAdapter.speciesName} unleashed a linked ${chain.join(' → ')}!`,
+        );
+        for (let step = 0; step < chain.length; step++) {
+            if (!this.running || this.playerAdapter.stats.hp <= 0) break;
+            // The first cast rides the animation the prompt already started;
+            // each later one re-arms its own, so a three-link plays three
+            // swings instead of one swing and two silent resolutions.
+            if (step > 0) this.playerAdapter.beginChainedAttack(chain[step]);
+            await this.executeAttackStrike(
+                { ...playerAction, moveName: chain[step], accuracyScale: scale },
+                true,
+            );
+        }
+    }
+
+    /**
      * Resolve one player attack strike (animation → hit-frame → damage/effects).
      * Factored out of the player-attack branch so Extra/Quick Striker can replay
      * it for a bonus hit. `deductPp` is false on the bonus strike (it's free);
@@ -2149,7 +2255,10 @@ export class TurnEngine implements TurnEngineContext {
                 attacker,
             );
             await this.playDamageFlashes(results);
-            await this.handleDefeatedEntities(results, attacker);
+            // `action.moveName` and not the REGULAR_ATTACK_MOVE fallback used
+            // for the particles above: spacebar is not a move and has no PP
+            // slot, so a Grudge must not name Tackle and drain it.
+            await this.handleDefeatedEntities(results, attacker, action.moveName);
             await this.awaitAnimation(
                 animation, attacker.isPlayer ? 'player-attack' : isEnemy(attacker) ? 'enemy-attack' : 'entity-attack',
             );
@@ -2345,6 +2454,12 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean {
+        // Ingrain (doc 30 §1.1, G4c): rooted where it stands. Asked here
+        // rather than at the step sites because this is what the AI's
+        // pathing, the wander, the follow and the confusion redirect all
+        // already ask — the leader's own step is gated by the matching hook
+        // in DungeonPlayer, which owns that input.
+        if (isRooted(entity)) return false;
         if (!this.isWalkableFor(entity, pos)) return false;
 
         // Mission clients are solid (2026-07-15): characters never share a
@@ -2423,6 +2538,33 @@ export class TurnEngine implements TurnEngineContext {
         };
     }
 
+    /**
+     * Unclaimed floor loot, as THIS client sees it. Every peer keeps its own
+     * copy of the floor's items (only the claim ledger is shared), so this
+     * is what a two-client duplication probe compares — see
+     * `__pmdTestApi.floorItems()`.
+     */
+    floorItems(): { x: number; y: number; itemKey: string; count: number }[] {
+        return this.dungeonState.getItemLocations();
+    }
+
+    /**
+     * Where the remote-teammate mirrors stand (doc 10 §2).
+     *
+     * `RemotePeerEntity` is a sprite-less grid marker: it occupies a tile,
+     * blocks a step and stops a thrown item, but `snapshotEntities` keeps it
+     * OUT of the store's entity list on purpose — so nothing outside the
+     * engine can see the one object most likely to be in a probe's way. A
+     * two-client probe needs it to aim a throw down a clear line and to path
+     * around whoever is standing in the corridor.
+     */
+    peerMirrors(): { id: string; x: number; y: number }[] {
+        return this.entityGrid
+            .getAllAllies()
+            .filter(ally => ally.isRemotePeer)
+            .map(ally => ({ id: ally.id, x: ally.position.x, y: ally.position.y }));
+    }
+
     /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
     hasTrapAt(pos: GridPosition): boolean {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
@@ -2468,11 +2610,70 @@ export class TurnEngine implements TurnEngineContext {
         }
         if (result.blast && (await this.applyTrapBlast(pos, result.blast, trapDisplayName(trapType)))) return true;
         if (result.alarm) await this.ringTrapAlarm(pos);
+        if (result.grudge) this.layGrudge(result.grudge, entity);
         if (result.summon) await this.summonFromTrap(pos, result.summon);
         if (result.pitfall && this.applyPitfall(entity)) return true;
 
         this.store.syncEntities(this.snapshotEntities());
         return false;
+    }
+
+    /**
+     * Grudge Trap (doc 30 §1.2): mark a whole side of the floor spiteful.
+     *
+     * The flag does nothing until one of them falls — `defeatEntity` reads it
+     * and drains the killing move. Reinforcements that spawn AFTER the trap
+     * went off are not cursed, deliberately: the trap is an event, not a
+     * property of the floor, and a floor-wide latch would mean a Monster
+     * House sprung twenty turns later cost you your whole moveset.
+     *
+     * MP: applied to the LOCAL board only. Enemies are host-authoritative
+     * mirrors (doc 10 §2) and nothing broadcasts a trap's outcome, so a
+     * grudge an enemy sprang on the host does not reach a puppet's copies.
+     * The case that matters — you springing it, you paying for your own kills
+     * out of your own PP — is entirely local and always right.
+     */
+    private layGrudge(scope: 'foes' | 'stepperFoes', stepper: DungeonEntity): void {
+        const stepperIsTeam = stepper.isPlayer || stepper.isAlly;
+        const curseTheTeam = scope === 'stepperFoes' && !stepperIsTeam;
+        const victims: DungeonEntity[] = curseTheTeam
+            ? [this.playerAdapter, ...this.getAllAllies()]
+            : this.getAllEnemies();
+        let cursed = 0;
+        for (const victim of victims) {
+            if (victim.isRemotePeer || victim.isDecoy || victim.stats.hp <= 0) continue;
+            victim.stats.grudge = true;
+            cursed++;
+        }
+        this.addMessage(
+            cursed === 0
+                ? 'Nobody was here to bear the grudge.'
+                : curseTheTeam
+                  ? 'Your team was consumed by a grudge!'
+                  : 'The enemies were consumed by a grudge!',
+        );
+    }
+
+    /**
+     * Grudge's price, paid at the moment a cursed Pokémon falls: the move
+     * that killed it loses all its PP (doc 30 §1.2).
+     *
+     * `killingMove` is absent for everything that is not a cast move — the
+     * regular attack, a thrown Gravelrock, trap damage, a status tick — and
+     * every one of those is correctly free: there is no PP slot to empty.
+     * That is EoS's rule too, and it is what makes the trap a tax on your
+     * moveset rather than on your turn.
+     */
+    private collectGrudge(defeated: DungeonEntity, killer?: DungeonEntity, killingMove?: string): void {
+        if (!defeated.stats.grudge || !killer || !killingMove) return;
+        const slot = this.ppTracker
+            .getMoveSlotsForEntity(killer.id)
+            ?.find(s => s.name === killingMove);
+        if (!slot) return;
+        this.ppTracker.drainPP(killer.id, killingMove);
+        this.addMessage(
+            `${defeated.speciesName}'s grudge drained ${killer.speciesName}'s ${killingMove} of all its PP!`,
+        );
     }
 
     /**
@@ -2763,7 +2964,26 @@ export class TurnEngine implements TurnEngineContext {
     canEntityUseMove(entityId: string, moveName: string): boolean {
         if (this.isMoveSealed(entityId, moveName)) return false;
         if (this.isMoveTaunted(entityId, moveName)) return false;
+        if (this.isMoveLockedOut(entityId, moveName)) return false;
         return this.ppTracker.canUseMove(entityId, moveName);
+    }
+
+    /**
+     * Shut by a Torment or a Disable (doc 30 §1.1, G4c) — the same ONE gate
+     * Taunt already folds into, for the same reason: the AI's move scoring,
+     * the ranged and setup pickers, the menu's greying and the player's own
+     * cast all ask it, so neither state needs a branch anywhere else.
+     *
+     * Deliberately NOT `stats.sealedMoves`: that array is the Seal Trap's,
+     * the move menu's one "sealed" marker means the trap, and the array has
+     * no per-move clock — a Disable expiring would have to guess whether the
+     * trap had also sealed the same move, and would eventually free one it
+     * never shut. Two states, two clocks, one gate.
+     */
+    private isMoveLockedOut(entityId: string, moveName: string): boolean {
+        const entity = this.getEntitiesById(entityId);
+        if (!entity) return false;
+        return tormentBlocksMove(entity, moveName) || disabledMove(entity) === moveName;
     }
 
     /** Shut by a Seal Trap (doc 30 §1.2) — binds the AI and the leader alike. */
@@ -3123,7 +3343,26 @@ export class TurnEngine implements TurnEngineContext {
             .filter(a => a.stats.hp > 0 && !a.isRemotePeer && !a.isPlayer);
     }
 
+    /**
+     * Everyone still standing, both sides — the `floor` RANGE, which Perish
+     * Song is the only move to use. Composed from the two side accessors
+     * plus the leader rather than read off the grid directly, so the decoy
+     * and remote-peer exclusions they already make hold here too.
+     */
+    getAllCombatants(): DungeonEntity[] {
+        const all = [this.playerAdapter as DungeonEntity, ...this.getAllAllies(), ...this.getAllEnemies()];
+        return all.filter(e => e.stats.hp > 0);
+    }
+
     warpEntity(entity: DungeonEntity): boolean {
+        // Ingrain anchors against every displacement this game has — Warp
+        // Trap, Gust Trap, Warp Orb, Warp Seed, the warp-foes orb — because
+        // all of them come through here. Returning false is already the
+        // "there was nowhere to put it" answer every caller handles.
+        if (isRooted(entity)) {
+            this.addMessage(`${entity.speciesName}'s roots held it in place!`);
+            return false;
+        }
         const pos = this.findRandomWalkableTile(entity);
         if (!pos) return false;
         const oldPos = { ...entity.position };
@@ -3340,7 +3579,7 @@ export class TurnEngine implements TurnEngineContext {
                   CombatResolver.resolve(enemy, action, this);
         this.emitParticleForCombat(results, resolvedMove, direction);
         await this.playDamageFlashes(results);
-        await this.handleDefeatedEntities(results, enemy);
+        await this.handleDefeatedEntities(results, enemy, moveName);
         // Enemy weather moves flip the floor weather on puppets too (the
         // host flipped its copy inside its own enemy phase)
         this.checkWeatherMove(resolvedMove);
@@ -3423,7 +3662,12 @@ export class TurnEngine implements TurnEngineContext {
      */
     private annotateFriendlyFire(slots?: MoveSlotSnapshot[]): MoveSlotSnapshot[] | undefined {
         const sealed = this.playerAdapter.stats.sealedMoves ?? [];
-        return slots?.map(slot => {
+        // Link flags ride the same annotation pass (doc 30 §1.6): the slots
+        // are the only thing the HUD is handed, so the chain has to be on
+        // them or no chooser can draw it.
+        const links = this.getMoveLinks();
+        return slots?.map((slot, index) => {
+            if (links[index]) slot = { ...slot, linkedToNext: true };
             if (sealed.includes(slot.name)) slot = { ...slot, sealed: true };
             if (!hitsAllySide(slot.name)) return slot;
             let move;
@@ -3670,6 +3914,7 @@ export class TurnEngine implements TurnEngineContext {
         stats.practiceSwinger = undefined;
         stats.waryRetreat = undefined;
         stats.sealedMoves = undefined;
+        stats.grudge = undefined;
         stats.protectGuard = undefined;
         stats.lastMoveUsed = undefined;
         this.fatalDamage = null;
@@ -3945,9 +4190,20 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Stairs + live floor items for the minimap (cheap; runs per step).
-     * A hidden staircase joins the map the moment it has been SEEN and
-     * stays there — the PMD promise that the minimap never forgets.
+     * Stairs + live floor items + seen traps for the minimap (cheap; runs
+     * per step). A hidden staircase joins the map the moment it has been
+     * SEEN and stays there — the PMD promise that the minimap never forgets.
+     *
+     * Traps join it the moment the floor gives one up, by any of the routes
+     * that set `revealed`: a foot on the plate, Trap Seer or Trap Avoider
+     * sensing it, or a floater drifting over one. Nothing SYNCS these — the
+     * reveal already replicates through the floor state (doc 10 §2.1), and
+     * the markers are derived from it here on every peer independently.
+     *
+     * `kind: 'tile'` rows are filtered out: a Wonder Tile is born revealed,
+     * so it would put a permanent marker on the map from floor build, and
+     * this marker means "a hazard was found here". A boon sharing the hazard
+     * symbol would be worse than no marker at all.
      */
     private syncMinimapPois(): void {
         this.store.setMinimapPois(
@@ -3956,6 +4212,10 @@ export class TurnEngine implements TurnEngineContext {
                 .filter(s => !s.hidden || s.seen)
                 .map(s => ({ x: s.x, y: s.y, hidden: s.hidden })),
             this.dungeonState.getItemLocations(),
+            this.dungeonState
+                .getTrapLocations()
+                .filter(t => t.revealed && trapDef(t.trapType)?.kind !== 'tile')
+                .map(t => ({ x: t.x, y: t.y, trapType: t.trapType })),
         );
     }
 
@@ -4216,6 +4476,7 @@ export class TurnEngine implements TurnEngineContext {
             spawnDecoy: owner => this.spawnDecoy(owner),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
             getAllEnemies: () => this.getAllEnemies(),
+            getAllCombatants: () => this.getAllCombatants(),
             warpEntity: entity => this.warpEntity(entity),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
@@ -4313,12 +4574,13 @@ export class TurnEngine implements TurnEngineContext {
     private async handleDefeatedEntities(
         results: CombatResult[],
         killer?: DungeonEntity,
+        killingMove?: string,
     ): Promise<void> {
         for (const result of results) {
             if (!result.targetDefeated || !result.targetId) continue;
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
-            await this.defeatEntity(defeated, killer);
+            await this.defeatEntity(defeated, killer, killingMove);
         }
     }
 
@@ -4329,8 +4591,17 @@ export class TurnEngine implements TurnEngineContext {
      * kills (item-use-handler) so a boss felled by a Gravelrock ends the run
      * exactly like one felled by a move — the earlier gap that left a 0-HP boss
      * lingering in `this.enemies`, so the victory never fired and the room hung.
+     *
+     * `killingMove` is the CAST move that landed the blow, when there was one
+     * — the Grudge Trap's only reader (see `collectGrudge`). Callers that
+     * kill with something that has no PP slot (a thrown item, the regular
+     * attack) leave it undefined rather than inventing a name.
      */
-    async defeatEntity(defeated: DungeonEntity, killer?: DungeonEntity): Promise<void> {
+    async defeatEntity(
+        defeated: DungeonEntity,
+        killer?: DungeonEntity,
+        killingMove?: string,
+    ): Promise<void> {
         // Remote-peer mirrors never die locally — the owning client is
         // authoritative for its own faint (doc 10 §5)
         if (defeated.isRemotePeer) return;
@@ -4370,6 +4641,11 @@ export class TurnEngine implements TurnEngineContext {
         // (e.g. a thrown-item kill landing after combat already felled it).
         const wasEnemy = isEnemy(defeated);
         if (wasEnemy && !this.enemies.includes(defeated)) return;
+
+        // The Grudge Trap collects here and nowhere else: after the revive
+        // branch (a Reviver Seed means nothing fell) and after the
+        // double-defeat guard, so one body can only take one move with it.
+        this.collectGrudge(defeated, killer, killingMove);
 
         if (killer && (killer.isPlayer || killer.isAlly)) {
             await this.awardExperience(killer, defeated);
@@ -4605,6 +4881,15 @@ export class TurnEngine implements TurnEngineContext {
                 if (entity.moves.length < 4) {
                     entity.moves.push(moveName);
                     this.ppTracker.addMove(entity.id, moveName);
+                    // A new slot arrives unlinked (doc 30 §1.6): joining the
+                    // chain that happened to end above it would link two
+                    // moves the player never chose to link.
+                    if (entity.isPlayer) {
+                        this.playerMoveLinks = linksAfterAppend(
+                            entity.moves,
+                            this.playerMoveLinks,
+                        );
+                    }
                     this.addMessage(`${entity.speciesName} learned ${moveName}!`);
                     continue;
                 }

@@ -2114,10 +2114,9 @@
                 "berry": "You fished up a {{item}}! It goes in the bag.",
                 "berryFull": "You fished up a {{item}}, but the bag is full — it drifts back into the pond.",
                 "furniture": {
-                    "driftwoodShelf": "You haul up a driftwood shelf. Whiscash sets it aside for your home… whenever you have one.",
-                    "lilyLamp": "You haul up a lily-pad lamp, still faintly glowing. Set aside for the home pond.",
-                    "pebbleTable": "You haul up a pebble table, river-smooth. Set aside for the home pond."
+                    "hauled": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and it goes in your bag."
                 },
+                "furnitureOwed": "You haul up a {{item}} — but your bag and storeroom are both full. Whiscash keeps hold of it for you.",
                 "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
                 "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)"
             },
@@ -2141,7 +2140,7 @@
             "prize": {
                 "skinReed": "Reed-wrapped rod skin",
                 "skinGilded": "Gilded rod skin",
-                "aquarium": "Aquarium (placeholder)"
+                "aquarium": "Aquarium"
             },
             "ui": {
                 "active": "つり中",
@@ -2166,6 +2165,8 @@
                 "prizes": "Prizes",
                 "owned": "Owned",
                 "bought": "Whiscash wraps it in wet leaves. Yours.",
+                "boughtFurniture": "Whiscash wraps it in wet leaves — it is in your bag, ready to place at home.",
+                "boughtOwed": "Yours — but your bag and storeroom are both full. Whiscash holds it until you have room.",
                 "cannotAfford": "Not enough tickets yet.",
                 "cast": "Cast your line",
                 "leave": "Leave",
@@ -2360,6 +2361,7 @@
                 "plot": "にしのみち",
                 "north": "ギルドのおか",
                 "south": "みなと",
+                "club": "スタジアム",
                 "floor": "ちか{{floor}}かい"
             },
             "in-scene": "🎬 イベントちゅう",
@@ -2897,6 +2899,12 @@
                 "emoji": "あたまのうえに マークが でる。"
             }
         },
+        "raid": {
+            "boon": {
+                "hud-tag": "\u6075\u307f \u00b7 Lv{{own}}\u304b\u3089",
+                "hud-title": "\u3044\u305f\u3060\u304d\u306e\u6075\u307f\uff1a\u672c\u5f53\u306e\u30ec\u30d9\u30eb\u306f{{own}}\u3002\u30ec\u30a4\u30c9\u306e\u4e2d\u3060\u3051 \u30c1\u30fc\u30e0\u5168\u54e1\u304cLv{{fight}}\u307e\u3067\u5f15\u304d\u4e0a\u3052\u3089\u308c \u305d\u306e\u30ec\u30d9\u30eb\u3067\u899a\u3048\u3066\u3044\u308b\u6280\u3067\u6226\u3046\u3002\u30c1\u30fc\u30e0\u306e\u30c7\u30fc\u30bf\u306b\u306f \u306a\u306b\u3082\u66f8\u304d\u8fbc\u307e\u308c\u306a\u3044\u3002"
+            }
+        },
         "rhythm": {
             "ui": {
                 "title": "The Stadium",
@@ -2971,6 +2979,60 @@
                 "drinkBroke": "ポケが足りないようだ。",
                 "drinkNoRoom": "バッグがいっぱいで受け取れない。",
                 "leaveHint": "でぐちまであるいてでる · [Esc]"
+            }
+        },
+        "relearner": {
+            "station": "Electivire \u2014 Move Tutor",
+            "title": "Electivire's Counter",
+            "purse": "Pok\u00e9: {{money}}",
+            "back": "Back",
+            "leave": "Leave",
+            "no-party": "Nobody is on your team yet.",
+            "hint": {
+                "member": "Whose moves are we talking about?",
+                "page": "What can I do for {{name}}?",
+                "relearn": "Moves it could already have learned. Pick one and it comes back.",
+                "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
+                "forget": "It already knows four. What should it forget to make room for {{move}}?"
+            },
+            "page": {
+                "relearn": "Relearn a move",
+                "egg": "Egg moves",
+                "relearn-row": "Relearn a move \u2014 {{cost}} Pok\u00e9",
+                "egg-row": "Egg move \u2014 {{cost}} Pok\u00e9",
+                "egg-locked": "Egg moves \u2014 Silver rank teams only"
+            },
+            "rank": {
+                "needed": "Silver"
+            },
+            "move": {
+                "row": "{{move}} \u2014 {{cost}} Pok\u00e9",
+                "known": "{{move}} \u2014 already knows it",
+                "none": "Nothing here for this one."
+            },
+            "done": {
+                "learn": "{{name}} remembered {{move}}!",
+                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+            },
+            "refused": {
+                "poor": "That is more Pok\u00e9 than you are carrying.",
+                "stale": "Its moves changed while we talked \u2014 nothing was charged."
+            }
+        },
+        "moves": {
+            "link": {
+                "open": "Link moves \u25b8",
+                "title": "Link Moves",
+                "hint": "Linked moves all fire on one turn, each paying its own PP \u2014 and every one of them is a little less accurate.",
+                "linked": "Linked",
+                "unlinked": "Not linked",
+                "too-long": "A chain can hold at most {{max}} moves.",
+                "aria": {
+                    "chain": "Chain {{first}} into {{second}}",
+                    "break": "Break the chain between {{first}} and {{second}}",
+                    "in-chain": "part of a linked chain",
+                    "sealed": "sealed"
+                }
             }
         }
     },

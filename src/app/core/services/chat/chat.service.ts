@@ -136,9 +136,9 @@ export class ChatService {
     private readonly mutedHashes = signal<ReadonlySet<string>>(new Set());
     readonly unlockedPhraseIds = signal<ReadonlySet<string>>(new Set());
 
-    /** Our own name/badge for local log lines (mirrors presence identity). */
+    /** Our own name/rank for local log lines (mirrors presence identity). */
     private selfName = 'Rescue Team';
-    private selfBadge = '⚪';
+    private selfRank = RANK_TIERS[0];
 
     private readonly _inputFocused = signal(false);
     private inputReleasedAt = 0;
@@ -245,7 +245,7 @@ export class ChatService {
         const entry = this.log.addLocal(
             'q',
             { phraseId },
-            { name: this.selfName, badge: this.selfBadge },
+            { name: this.selfName, badge: this.selfRank.badge.glyph, rankTier: this.selfRank.tier },
             now,
             seq,
         );
@@ -280,7 +280,7 @@ export class ChatService {
         const entry = this.log.addLocal(
             't',
             { text: trimmed },
-            { name: this.selfName, badge: this.selfBadge },
+            { name: this.selfName, badge: this.selfRank.badge.glyph, rankTier: this.selfRank.tier },
             now,
             seq,
         );
@@ -318,7 +318,7 @@ export class ChatService {
         const entry = this.log.addLocal(
             'e',
             { phraseId: emoteId },
-            { name: this.selfName, badge: this.selfBadge },
+            { name: this.selfName, badge: this.selfRank.badge.glyph, rankTier: this.selfRank.tier },
             now,
             seq,
         );
@@ -346,6 +346,7 @@ export class ChatService {
         const entry = this.log.addRemote(payload, fromPeerId, {
             name: peer.name,
             badge: peer.badge,
+            rankTier: peer.rankTier ?? 0,
         });
         if (entry) this.onEntryAdded(entry, fromPeerId);
     }
@@ -373,6 +374,7 @@ export class ChatService {
             const entry = this.log.addRemote(payload, fromPeerId, {
                 name: peer.name,
                 badge: peer.badge,
+                rankTier: peer.rankTier ?? 0,
             });
             if (entry) this.onEntryAdded(entry, fromPeerId);
         }
@@ -475,7 +477,7 @@ export class ChatService {
             this.mutedHashes.set(mutes);
             this.log.setMutes(mutes);
             this.selfName = profile.teamName;
-            this.selfBadge = rankForRp(profile.rankPoints).badge;
+            this.selfRank = rankForRp(profile.rankPoints);
         } catch {
             /* defaults hold — chat still works with Quick Chat basics */
         }

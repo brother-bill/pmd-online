@@ -56,6 +56,8 @@ import {
  * spoken for there (the hub's dungeon gate, the club's "use it").
  */
 import { sceneClaimsEnter, WORLD_SCENES } from '../../../config/scene-registry';
+import { rankBadgeView } from '../../../config/rank.config';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -152,7 +154,7 @@ const LOG_STICK_EPSILON_PX = 24;
     selector: 'app-chat-widget',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameMenuComponent, ChatKeyboardComponent],
+    imports: [LibGameMenuComponent, ChatKeyboardComponent, RankBadgeComponent],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
         '(window:resize)': 'onViewportResize()',
@@ -266,7 +268,15 @@ const LOG_STICK_EPSILON_PX = 24;
                     [disabled]="entry.peerId === 'self' || !chat.panelOpen()"
                     (click)="toggleMute(entry)"
                     [attr.aria-label]="muteLabel(entry)">
-                    <span class="badge" aria-hidden="true">{{ entry.badge }}</span>
+                    <!-- Decorative HERE and only here: the row is a button
+                         with its own aria-label (muteLabel), which replaces
+                         everything inside it for a screen reader — so the
+                         badge cannot name itself and muteLabel says the tier
+                         instead. Every other surface names the badge. -->
+                    <app-rank-badge
+                        class="badge"
+                        [rank]="rankBadge(entry)"
+                        [decorative]="true" />
                     <span class="name">{{ entry.name }}</span>
                     <span class="text">{{ entry.text || entry.glyph }}</span>
                     @if (isMutedEntry(entry)) {
@@ -796,7 +806,8 @@ const LOG_STICK_EPSILON_PX = 24;
                  *
                  * 1.15 rather than the chrome's 1.25, and NOT
                  * UI_FONT_LINE_HEIGHT (0.625): every row carries a rank
-                 * badge, and those are emoji (rank.config.ts: ⚪ 🥉 💎 🌟),
+                 * badge, and while no badge ART exists those are emoji
+                 * (rank.config.ts: ⚪ 🥉 💎 🌟),
                  * so the line is laid out by the fallback face, which
                  * is exactly the case ui-scale.config.ts says must keep a
                  * box of its own. 1.15 still contains the tallest emoji face
@@ -1223,6 +1234,16 @@ export class ChatWidgetComponent {
 
     /** In a party = peers can hear us (there is no global/lobby chat). */
     protected readonly inParty = computed(() => this.session.isActive());
+
+    /**
+     * The sender's rank badge. NAMED here (not decorative): a chat row shows
+     * the team name and nothing else about their rank, so the badge is the
+     * only place the tier appears. `entry.rankTier` is 0 for a sender on a
+     * build that sent the glyph alone — `rankBadgeView` finds them anyway.
+     */
+    protected rankBadge(entry: ChatEntry) {
+        return rankBadgeView(entry.rankTier, entry.badge);
+    }
 
     /**
      * "Enter, when no menu is open" — the owner's sentence, as one
@@ -1741,7 +1762,12 @@ export class ChatWidgetComponent {
     }
 
     protected muteLabel(entry: ChatEntry): string {
-        const line = `${entry.name}: ${entry.text || entry.glyph}`;
+        // The tier, first, in the order the row draws it. The badge beside
+        // the name is an image inside a labelled button, so this string is
+        // the ONLY place a screen reader can learn the sender's rank.
+        const rank = this.rankBadge(entry)?.label;
+        const said = entry.text || entry.glyph;
+        const line = rank ? `${rank} ${entry.name}: ${said}` : `${entry.name}: ${said}`;
         // A resting row is disabled (read-only history), so the name must
         // not offer an action the row cannot perform — 4.1.2, and the same
         // reason a self line never offers it either.

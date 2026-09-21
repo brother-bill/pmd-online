@@ -138,6 +138,8 @@ describe('trap table (doc 30 §1.2)', () => {
             TrapType.Random,
             TrapType.Sticky,
             TrapType.Trigger,
+            // The last one the audit row listed as missing (doc 30 §1.2).
+            TrapType.Grudge,
         ]) {
             expect(types).toContain(type);
         }
@@ -279,6 +281,19 @@ describe('trap effects (doc 30 §1.2)', () => {
         expect(handler.applyTrapEffect(TrapType.Gust, victim, context).warp).toBe(true);
         expect(handler.applyTrapEffect(TrapType.Pitfall, victim, context).pitfall).toBe(true);
         expect(handler.applyTrapEffect(TrapType.Trigger, victim, context).alarm).toBe(true);
+    });
+
+    it('Grudge touches the stepper not at all — it names a SIDE for the engine', () => {
+        // The handler has no board, so this is the whole of its job. What the
+        // named side then costs is `grudge-trap.spec.ts`.
+        const { handler, context, messages } = harness();
+        const victim = entity();
+        const before = JSON.stringify(victim.stats);
+        expect(handler.applyTrapEffect(TrapType.Grudge, victim, context).grudge).toBe(
+            BALANCE.grudgeTrapRelativeToStepper ? 'stepperFoes' : 'foes',
+        );
+        expect(JSON.stringify(victim.stats)).toBe(before);
+        expect(messages.join(' ')).toMatch(/grudge/i);
     });
 
     it('Wonder Tile wipes every stat change the stepper is carrying', () => {

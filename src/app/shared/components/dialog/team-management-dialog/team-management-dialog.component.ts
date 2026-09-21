@@ -40,6 +40,8 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import type { PendingPrize } from '../../../lib/registry/registry-types';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { rankProgress, xpForLevel } from '../../../lib/dungeon/progression';
+import { rankBadgeView } from '../../../config/rank.config';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/dungeon/progression';
 import { getItemDef, describeItem } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
@@ -201,6 +203,7 @@ const PAD = {
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         RegisteredSealComponent,
+        RankBadgeComponent,
         PmdCursorRailComponent,
         PmdGridWindowDirective,
         PmdRowMenuComponent,
@@ -237,7 +240,9 @@ const PAD = {
                 <div class="head-row">
                     @if (rank(); as r) {
                     <p class="rank-card" role="status">
-                        {{ r.tier.badge }} {{ r.tier.name }} Rank
+                        <!-- Decorative: the tier is in the text beside it -->
+                        <app-rank-badge [rank]="rankBadge(r.tier.tier)" [decorative]="true" />
+                        {{ r.tier.name }} Rank
                         @if (r.nextTier) {
                         <span class="rank-progress">
                             · {{ r.rpIntoTier }} RP — {{ r.rpForNextTier }} RP for
@@ -1271,6 +1276,11 @@ export class TeamManagementDialogComponent {
     });
     protected readonly announcement = signal('');
     protected readonly rank = signal<RankProgress | null>(null);
+
+    /** The rank card's badge — art or glyph, from the one ladder (doc 04). */
+    protected rankBadge(tier: number) {
+        return rankBadgeView(tier);
+    }
     protected readonly bagHeldItems = signal<{ itemId: string; name: string; qty: number }[]>([]);
     protected readonly selected = signal<ReadonlySet<string>>(new Set());
     protected readonly prizes = signal<PendingPrize[]>([]);

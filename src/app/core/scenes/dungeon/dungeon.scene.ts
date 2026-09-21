@@ -89,7 +89,7 @@ import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
 import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
-import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
+import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, normalizeMoveLinks, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
 import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
@@ -182,6 +182,7 @@ import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { SecretBazaarDialogComponent } from '../../../shared/components/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
 import { secondaryTerrainFor } from '../../../shared/config/secondary-terrain.config';
 import { applyLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
+import { entrantFromBoonRow, raidBoonRow } from '../../../shared/lib/dungeon/raid/raid-boon';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoResultsDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
 import type { DojoResultsData } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
@@ -463,6 +464,12 @@ export class DungeonScene extends BaseScene {
     private pitResumeParty: RunResume['pitParty'] | null = null;
     /** Roster entries backing the active allies, keyed by entity/roster id. */
     private allyRoster = new Map<string, PmdRosterEntry>();
+    /**
+     * Raid only (doc 18 §4): roster id → the member's REAL level, for every
+     * member the Summit's Boon raised. Empty outside a raid, and empty for a
+     * party already at or above the boon floor.
+     */
+    private raidBoonedFrom = new Map<string, number>();
     /** Quicksaved party vitals to re-apply after spawn (doc 09 §1 resume). */
     private pendingVitalsRestore: PmdRunPartyMember[] | null = null;
     /** Active wait-for-party stair vote (doc 10 §3), null outside a window. */
@@ -533,7 +540,13 @@ export class DungeonScene extends BaseScene {
         { destroy(): void; warpAway?(): void }
     >();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
-    private carryOver?: { stats: EntityStats; moves: string[]; pp?: number[] };
+    private carryOver?: {
+        stats: EntityStats;
+        moves: string[];
+        pp?: number[];
+        /** Move links (doc 30 §1.6) — a floor rebuild must not un-chain them. */
+        moveLinks?: boolean[];
+    };
     /**
      * Turns already spent on THIS floor, waiting for the engine being built
      * (doc 30 §1.3). Set by a mid-floor rebuild and by a quicksave resume —
@@ -567,6 +580,10 @@ export class DungeonScene extends BaseScene {
         // Pit resume: capture the copies' snapshot BEFORE anything consumes
         // the resume payload (initTurnSystem does, ahead of ally spawns)
         this.pitResumeParty = this.run.isPit() ? this.run.peekPitParty() : null;
+        // Phaser reuses the scene object across runs, so last run's boon
+        // ledger would otherwise still be here — and a stale entry blocks a
+        // perfectly ordinary expedition's roster write (doc 18 §4).
+        this.raidBoonedFrom.clear();
 
         // The saved leader decides which sprite/species the player runs as
         try {
@@ -581,6 +598,12 @@ export class DungeonScene extends BaseScene {
                 // Same shape in the dojo: a level-capped copy (dojo-config).
                 // `dojoLevelCap()` is null on the open mat — nothing to clamp.
                 this.leaderEntry = this.dojoCopyOf(this.leaderEntry, this.run.dojoLevelCap());
+            }
+            if (this.leaderEntry && this.run.isRaid()) {
+                // The Summit's Boon (doc 18 §4): a raid entrant is a copy
+                // RAISED to the boon floor — the same copy-at-the-door shape
+                // as the pit and the dojo, in the other direction.
+                this.leaderEntry = await this.raidBoonCopyOf(this.leaderEntry);
             }
             if (this.leaderEntry) {
                 this.currentPokemonId = String(this.leaderEntry.dexNo).padStart(4, '0');
@@ -1014,6 +1037,25 @@ export class DungeonScene extends BaseScene {
         this.entityGrid.moveEntity(this.playerAdapter, from, { ...at });
         this.lastReportedPos = { ...at };
         if (message) this.dungeonTurnStore.addMessage(message);
+    }
+
+    /**
+     * A floor item on this tile has been claimed — by a teammate, or by us
+     * and then refused. Either way it is spent for good, so take it off our
+     * own floor and re-render, exactly as a local pickup does.
+     *
+     * Every client keeps its own copy of the floor's items; the claim list
+     * is the only shared fact about them. Leaving our copy standing after
+     * the claim is what let one object be banked twice: the tile kept
+     * offering itself, and for an item the thrower had MATERIALISED on its
+     * own floor (a thrown gift, doc 06 §3.6) the second bank had no
+     * matching refusal to undo it until the host started rejecting out
+     * loud. Retiring the tile means the second pickup never starts.
+     */
+    private retireClaimedTile(x: number, y: number): void {
+        if (!this.dungeonState.pickUpItem(x, y)) return;
+        this.itemManager?.clear();
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
     }
 
     /**
@@ -2016,6 +2058,7 @@ export class DungeonScene extends BaseScene {
         this.playerAdapter.heldItemSticky = this.leaderEntry?.heldItemSticky === true;
         this.applyHeldBonuses(this.playerAdapter);
         let carriedPlayerPp: number[] | undefined;
+        let carriedMoveLinks: boolean[] | undefined;
         if (this.carryOver) {
             // Carry stats/XP/moves across the floor rebuild; stages reset per floor
             this.playerAdapter.stats = {
@@ -2030,6 +2073,7 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter.moves = [...this.carryOver.moves];
             this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
             carriedPlayerPp = this.carryOver.pp;
+            carriedMoveLinks = this.carryOver.moveLinks;
             this.carryOver = undefined;
         } else if (this.leaderEntry && this.leaderEntry.moves.length > 0) {
             this.playerAdapter.moves = [...this.leaderEntry.moves];
@@ -2057,6 +2101,9 @@ export class DungeonScene extends BaseScene {
             applyPermanentBoosts(this.playerAdapter.stats, this.leaderEntry?.statBoosts);
             applyIqStatSkills(this.playerAdapter.stats);
         }
+        // Raid boon marker (doc 18 §4) — the HUD says which level is lent.
+        // A carry-over already brought it up with the rest of the stats.
+        this.markRaidBoon(this.leaderEntry?.id, this.playerAdapter.stats);
 
         this.playerAdapter.wireEntityGrid(
             this.entityGrid,
@@ -2111,6 +2158,15 @@ export class DungeonScene extends BaseScene {
         if (carriedPlayerPp && this.playerAdapter) {
             this.turnEngine.setPpRestore(this.playerAdapter.id, carriedPlayerPp);
         }
+        // Move links (doc 30 §1.6) travel the same two roads PP does: across
+        // a floor rebuild from the carry-over, and into a fresh run from the
+        // roster entry. Normalised on the way in, so a save whose moveset has
+        // since shrunk (or a `maxLinkedMoves` the owner has turned down)
+        // arrives as a legal chain rather than an index into nothing.
+        this.turnEngine.playerMoveLinks = normalizeMoveLinks(
+            this.playerAdapter.moves,
+            carriedMoveLinks ?? this.leaderEntry?.moveLinks,
+        );
         for (const [allyId, carry] of this.allyCarry) {
             if (carry.pp) this.turnEngine.setPpRestore(allyId, carry.pp);
         }
@@ -2551,7 +2607,16 @@ export class DungeonScene extends BaseScene {
                     this.dungeonTurnStore.removeFromInventory(itemKey, count);
                     this.dungeonTurnStore.addMessage('A teammate snatched that item first!');
                 }
+                // Whoever won it, the tile is spent — clear it here too, or
+                // we walk back onto our own stale copy and try again
+                this.retireClaimedTile(at.x, at.y);
             };
+            // A teammate claimed a floor item: it is gone from THIS floor
+            // too. Without this the item stayed on our screen, pickable,
+            // and every step onto it re-banked and re-refunded it — and for
+            // a THROWN item, which the thrower materialised on its own
+            // floor, an un-refunded pickup was a duplicate (2026-09-21).
+            this.floorSync.onPeerClaimedItem = at => this.retireClaimedTile(at.x, at.y);
             // Optimistic-move rollback (doc 10 §4): our step lost the
             // same-tile race — snap back to the host's authoritative tile
             this.floorSync.onMoveRejected = at => {
@@ -3520,6 +3585,13 @@ export class DungeonScene extends BaseScene {
                     this.registerText(leaderSwitchRefusalKey(refusal)),
                 );
             }
+        });
+
+        // Move linking (doc 30 §1.6): the ground menu asks, the engine owns
+        // the flags and re-validates the ask. Arranging a chain costs no
+        // turn, so nothing is submitted to the action service here.
+        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index }) => {
+            this.turnEngine?.toggleMoveLink(index);
         });
 
         this.onBus(AppEvents.RETURN_TO_HUB, async () => {
@@ -4944,6 +5016,7 @@ export class DungeonScene extends BaseScene {
             // PPTracker, and without this snapshot every floor advance
             // silently refilled all PP (only statuses should reset)
             pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id),
+            moveLinks: this.turnEngine?.getMoveLinks(),
         };
         this.allyCarry.clear();
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
@@ -4986,6 +5059,13 @@ export class DungeonScene extends BaseScene {
             // (dojo-config), so the belt measures the team, not the grind.
             const levelCap = this.run.dojoLevelCap();
             party = party.map(m => this.dojoCopyOf(m, levelCap));
+        }
+        if (this.run.isRaid()) {
+            // Everyone on the team is raised to the boon floor, not just the
+            // leader (doc 18 §4): a level-20 party whose partners stayed at
+            // 8% of a raid member would still be carried, which is the thing
+            // the mechanism exists to stop.
+            party = await Promise.all(party.map(m => this.raidBoonCopyOf(m)));
         }
         for (const member of party) {
             // Mid-run rebuilds (floor advance, leader swap): only allies that
@@ -5044,6 +5124,8 @@ export class DungeonScene extends BaseScene {
             applyPermanentBoosts(stats, entry.statBoosts);
             applyIqStatSkills(stats);
         }
+        // Raid boon marker (doc 18 §4), same as the leader's copy of this line
+        this.markRaidBoon(entry.id, stats);
         const accessoryIds = await this.appearance.get(entry.id);
         // The tile was picked BEFORE the sprite load above — anything else
         // spawning in that window could have taken it. Re-check now, right
@@ -5149,7 +5231,17 @@ export class DungeonScene extends BaseScene {
                 // `partySlot > 0`, which is how the old leader comes back as
                 // an ally and the new one stops being spawned as one.
                 await this.saveService.setLeader(allyId);
-                this.leaderEntry = (await this.saveService.getLeader()) ?? this.leaderEntry;
+                const promoted = await this.saveService.getLeader();
+                // Re-read from the roster, so in a raid the new leader has
+                // to be re-boon'd (doc 18 §4) — the roster entry is the REAL
+                // one, and without this a mid-raid leader switch would drop
+                // the promoted ally back to their own level on the next
+                // fresh floor build.
+                this.leaderEntry = promoted
+                    ? this.run.isRaid()
+                        ? await this.raidBoonCopyOf(promoted)
+                        : promoted
+                    : this.leaderEntry;
             },
             rebuildLeader: async (pokemonId: string, at: GridPosition) => {
                 await this.rebuildLeaderSprite(pokemonId, { at, captureCarry: false });
@@ -6714,6 +6806,31 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A raid entrant: a COPY of a roster member raised to the Summit's Boon
+     * floor (doc 18 §4, `raid-boon.ts`), with the moveset it would know
+     * there. A member already at or above the floor is returned as
+     * themselves — the boon never lowers anyone, and a veteran's raid is
+     * bit-identical to the one that ships today.
+     *
+     * The raised members are REMEMBERED here (id → real level) because two
+     * things downstream need to tell a lent level from an earned one: the
+     * HUD marker, which must say "55 (from 20)" rather than quietly reading
+     * 55, and `persistLeader`, which must not write a borrowed level or a
+     * borrowed moveset over the player's save.
+     */
+    private async raidBoonCopyOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
+        const row = raidBoonRow(entry);
+        if (row.boonApplied) this.raidBoonedFrom.set(entry.id, row.ownLevel);
+        return entrantFromBoonRow(entry, row);
+    }
+
+    /** Stamp the boon marker on a freshly built entrant's stats (doc 18 §4). */
+    private markRaidBoon(rosterId: string | undefined, stats: EntityStats): void {
+        const realLevel = rosterId === undefined ? undefined : this.raidBoonedFrom.get(rosterId);
+        if (realLevel !== undefined) stats.raidBoonFrom = realLevel;
+    }
+
+    /**
      * The bout's authored team, on the mat's EAST spawn slots — the mirror
      * of the entrant's west ones, which is the whole fairness promise of
      * dojo-arena-builder made concrete. Opponents are ordinary enemies (not
@@ -6765,6 +6882,18 @@ export class DungeonScene extends BaseScene {
         return opponents;
     }
 
+    /**
+     * Does the Summit's Boon forbid writing this member's run back to the
+     * roster (doc 18 §4)? True only for a member the boon actually RAISED:
+     * their level is lent and — with `raidBoonLendsMoveset` — so are their
+     * four moves, and persisting either would launder the boon into the save
+     * and overwrite the moveset the player chose. A veteran the boon did not
+     * touch persists exactly as they do today, raid or not.
+     */
+    private raidBoonBlocksWrite(rosterId: string): boolean {
+        return !BALANCE.raidBoonWritesProgression && this.raidBoonedFrom.has(rosterId);
+    }
+
     private async persistLeader(): Promise<void> {
         // Pit runs never write progression back (level-5 copies, pit-config)
         if (this.run.isPit()) return;
@@ -6772,17 +6901,23 @@ export class DungeonScene extends BaseScene {
         // for a stronger reason: the entrant IS a discarded copy, so a write
         // here would push a level-capped stat block over the real member.
         if (this.run.isDojo()) return;
-        if (this.leaderEntry && this.playerAdapter) {
+        if (this.leaderEntry && this.playerAdapter && !this.raidBoonBlocksWrite(this.leaderEntry.id)) {
             const pp = this.turnEngine?.getPpSnapshot(this.playerAdapter.id);
+            // Links are edited from the ground menu mid-run (doc 30 §1.6), so
+            // they persist alongside the moves they belong to — a chain the
+            // player arranged on B2F is still arranged next time they enter.
+            const moveLinks = this.turnEngine?.getMoveLinks();
             await this.saveService.updateRosterEntry(this.leaderEntry.id, {
                 level: this.playerAdapter.stats.level,
                 xp: this.playerAdapter.stats.xp ?? 0,
                 moves: [...this.playerAdapter.moves],
                 ...(pp ? { pp } : {}),
+                ...(moveLinks ? { moveLinks } : {}),
             });
         }
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             if (!this.allyRoster.has(ally.id)) continue;
+            if (this.raidBoonBlocksWrite(ally.id)) continue;
             const pp = this.turnEngine?.getPpSnapshot(ally.id);
             await this.saveService.updateRosterEntry(ally.id, {
                 level: ally.stats.level,

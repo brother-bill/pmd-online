@@ -1107,7 +1107,16 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         for (const row of ui.rows()) expect(row.disabled).toBe(true);
         // ...and a disabled row must not keep offering an action it cannot
         // perform (4.1.2) — the resting name is the line, nothing more.
-        expect(ui.rows()[0].getAttribute('aria-label')).toBe('Team Ember: on my way');
+        //
+        // The tier leads it, because the row's badge is an image inside a
+        // LABELLED button and a label replaces everything under it: this
+        // string is the only place a screen reader can get the sender's
+        // rank (doc 04 §Badges). Note this peer sends the glyph and NO
+        // rankTier — an older build — and is still named Bronze, which is
+        // `rankBadgeView`'s back-compat path running through the widget.
+        expect(ui.rows()[0].getAttribute('aria-label')).toBe(
+            'Bronze Rank Team Ember: on my way',
+        );
     });
 
     it('turns every row back into a mute toggle once it is composing', async () => {

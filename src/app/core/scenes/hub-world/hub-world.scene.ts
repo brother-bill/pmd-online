@@ -1227,6 +1227,28 @@ export class HubWorldScene extends DistrictScene {
     private static readonly GHOST_TELEPORT_DIST = 160;
 
     /**
+     * The square answers `__pmdTestApi.worldGhosts()` from its OWN map.
+     *
+     * It does not use `DistrictScene`'s ghost layer — it overrides
+     * `syncPresence` outright, because the square renders its mirrors from an
+     * interpolation buffer rather than a direct lerp (`hubGhosts.snaps`). The
+     * inherited `debugGhosts` would therefore report an empty square, which
+     * reads as "nobody is here" to a harness rather than "wrong hook". One
+     * question, one answer, for every shared room.
+     */
+    override debugGhosts(): unknown[] {
+        return [...this.hubGhosts.entries()].map(([peerId, ghost]) => ({
+            peerId,
+            x: ghost.sprite.x,
+            y: ghost.sprite.y,
+            depth: ghost.sprite.depth,
+            direction: ghost.direction,
+            walking: ghost.walking,
+            species: ghost.species,
+        }));
+    }
+
+    /**
      * Hub presence (doc 10 §2): broadcast our pixel position and mirror party
      * members as walking ghosts.
      *
@@ -1637,6 +1659,18 @@ export class HubWorldScene extends DistrictScene {
             await this.homeDeeds.healGrantedPlot();
         } catch (error) {
             console.error('[Hub] plot-grant backfill failed', error);
+        }
+        // And before the bank counter can quote a balance: a deed whose loan
+        // left the vault but whose tier never reached the home — a tab closed
+        // mid-purchase — is refunded here (doc 22 §1.1). Silent unless it
+        // actually moved money; a save with nothing in flight does nothing.
+        try {
+            const repaired = await this.homeDeeds.recoverInterruptedPurchase();
+            if (repaired === 'refunded') {
+                console.warn('[Hub] refunded a home deed that was never delivered');
+            }
+        } catch (error) {
+            console.error('[Hub] deed purchase recovery failed', error);
         }
         try {
             await this.resolveFrozenRun();

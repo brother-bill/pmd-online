@@ -101,6 +101,7 @@ class FakeSession {
             name: `${this.selfId} team`,
             species: 'Pikachu',
             badge: '🥉',
+            rankTier: 2,
             floor: 0,
             hp: 10,
             maxHp: 10,
@@ -154,6 +155,7 @@ function ownerHome(): HomeSnapshot {
         teamName: 'Owner Team',
         leaderSpecies: 'Chikorita',
         badge: '🥈',
+        rankTier: 3,
         visibility: 'private',
         updatedAt: '',
     };

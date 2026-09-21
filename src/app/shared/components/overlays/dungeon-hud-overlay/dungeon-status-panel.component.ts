@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonTurnStore, STATUS_META } from '../../../lib/dungeon/turn-system';
 import type { StatusType } from '../../../lib/dungeon/turn-system';
@@ -14,6 +15,18 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 {{ player()?.speciesName }}
                 @if (player()?.megaForme) {<span class="mega-tag" title="Mega evolved">MEGA</span> }
                 <span class="level-tag">Lv {{ player()?.stats?.level }}</span>
+                @if (player()?.stats?.raidBoonFrom; as own) {
+                <span
+                    class="boon-tag"
+                    [title]="
+                        t('story.raid.boon.hud-title', {
+                            own: own,
+                            fight: player()?.stats?.level
+                        })
+                    "
+                    >{{ t('story.raid.boon.hud-tag', { own: own }) }}</span
+                >
+                }
             </div>
             <div class="hp-bar">
                 <div
@@ -35,6 +48,15 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                     @if (ally.isShiny) {<span title="Shiny">✨</span> }{{ ally.speciesName }}
                     @if (ally.megaForme) {<span class="mega-tag" title="Mega evolved">MEGA</span> }
                     <span class="level-tag">Lv {{ ally.stats.level }}</span>
+                    @if (ally.stats.raidBoonFrom; as own) {
+                    <span
+                        class="boon-tag"
+                        [title]="
+                            t('story.raid.boon.hud-title', { own: own, fight: ally.stats.level })
+                        "
+                        >{{ t('story.raid.boon.hud-tag', { own: own }) }}</span
+                    >
+                    }
                 </div>
                 <div
                     class="hp-bar ally-hp"
@@ -146,6 +168,23 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 margin-left: 4px;
             }
 
+            /*
+             * Raid boon (doc 18 §4). The chip is never the only carrier of
+             * the fact: its own text names the real level ("Boon · from
+             * Lv20"), so greyscale, a screen reader and a colour-blind
+             * player all get the same sentence the gold outline suggests.
+             */
+            .boon-tag {
+                margin-left: 4px;
+                padding: 0 4px;
+                border-radius: 3px;
+                border: 1px solid var(--pmd-gold);
+                color: var(--pmd-gold);
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                letter-spacing: 0.5px;
+                vertical-align: middle;
+            }
+
             .mega-tag {
                 margin-left: 4px;
                 padding: 0 4px;
@@ -168,6 +207,10 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
 
             .ally-block .level-tag {
                 font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            .ally-block .boon-tag {
+                font-size: calc(8px * var(--ui-font-scale, 1));
             }
 
             .ally-block .hp-bar {
@@ -241,8 +284,13 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
 export class DungeonStatusPanelComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly assets = inject(AssetService);
+    private readonly trans = inject(TranslationService);
 
     protected readonly player = this.store.playerEntity;
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
 
     protected readonly hpPercent = computed(() => {
         const p = this.player();

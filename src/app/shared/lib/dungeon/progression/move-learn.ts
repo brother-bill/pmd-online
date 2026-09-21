@@ -1,4 +1,4 @@
-import { pmdGenerations, pmdMovesLearnedAt } from '../../pokemon-data';
+import { pmdGenerations, pmdLevelUpMoves, pmdMovesLearnedAt } from '../../pokemon-data';
 import { filterImplementedMoves } from '../turn-system/move-support';
 
 /**
@@ -36,4 +36,128 @@ export async function movesLearnedAtLevel(
     } catch {
         return [];
     }
+}
+
+/** @pkmn's `toID`: the identity a move name is compared by. */
+function moveId(name: string): string {
+    return name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+/** First occurrence wins, compared by move id (order preserved). */
+function dedupe(names: string[]): string[] {
+    const seen = new Set<string>();
+    return names.filter(name => {
+        const id = moveId(name);
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+    });
+}
+
+/**
+ * Every level-up move this Pokémon could already have learned — the move
+ * relearner's stock (doc 30 §1.5).
+ *
+ * "Could already have learned" is the whole rule and it is the EoS one:
+ * Electivire gives back what the level-up table ALREADY offered at or below
+ * the Pokémon's current level. Nothing from a TM, nothing from an egg (that
+ * is `eggMovesFor`, a separate page at a separate price), and nothing it has
+ * not reached the level for — the relearner is a second chance, never a
+ * shortcut past the curve.
+ *
+ * Same source order as `movesLearnedAtLevel` above: the PMD-authentic EoS
+ * table wins where it has the species (gen 1–4), @pkmn fills in gen 5+.
+ * De-duplicated (the EoS table relists moves a species already knows —
+ * Cascoon learns Harden four times) and filtered to moves this engine
+ * implements, so the counter can never sell a move that would print
+ * "doesn't have an effect yet" the first time it is cast. Ordering is
+ * ascending learn level, which is the order the player learned them in.
+ */
+export async function relearnableMoves(
+    speciesName: string,
+    level: number,
+    genNum = 9,
+): Promise<string[]> {
+    const eos = pmdLevelUpMoves(speciesName);
+    if (eos) {
+        const names = eos.filter(([lv]) => lv <= level).map(([, name]) => name);
+        return filterImplementedMoves(dedupe(names), genNum);
+    }
+
+    const gen = pmdGenerations.get(genNum);
+    try {
+        const learnset = await gen.learnsets.get(speciesName);
+        if (!learnset?.learnset) return [];
+
+        const found: { level: number; name: string }[] = [];
+        for (const [id, sources] of Object.entries(learnset.learnset)) {
+            let earliest: number | null = null;
+            for (const source of sources) {
+                const match = source.match(/^\d+L(\d+)$/);
+                if (!match) continue;
+                const learnLevel = parseInt(match[1], 10);
+                if (learnLevel <= level && (earliest === null || learnLevel < earliest)) {
+                    earliest = learnLevel;
+                }
+            }
+            if (earliest === null) continue;
+            const name = gen.moves.get(id)?.name;
+            if (name) found.push({ level: earliest, name });
+        }
+        found.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+        return filterImplementedMoves(dedupe(found.map(entry => entry.name)), genNum);
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * The egg moves this Pokémon can be taught (doc 30 §1.5).
+ *
+ * Explorers of Sky has no egg moves at all, so there is no EoS table to
+ * prefer here and nothing to be authentic to — the source is the mainline
+ * dex, and the rule is the mainline one: egg moves belong to the BASE form
+ * of the line, so an evolved Pokémon is looked up through its `prevo` chain
+ * (a Charizard is asked about Charmander). `eggMoveBaseSpecies` is exported
+ * because the dialog says whose list it is showing.
+ *
+ * Filtered to implemented moves for the same reason as `relearnableMoves`,
+ * and sorted by name — an egg learnset has no order of its own.
+ */
+export async function eggMovesFor(speciesName: string, genNum = 9): Promise<string[]> {
+    const gen = pmdGenerations.get(genNum);
+    const base = eggMoveBaseSpecies(speciesName, genNum);
+    try {
+        const learnset = await gen.learnsets.get(base);
+        if (!learnset?.learnset) return [];
+
+        const names: string[] = [];
+        for (const [id, sources] of Object.entries(learnset.learnset)) {
+            if (!sources.some(source => /^\d+E$/.test(source))) continue;
+            const name = gen.moves.get(id)?.name;
+            if (name) names.push(name);
+        }
+        names.sort((a, b) => a.localeCompare(b));
+        return filterImplementedMoves(names, genNum);
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * Walk a line back to the form the dex files its egg moves under. Falls back
+ * to the species itself — an unknown name, or a line the dex has no `prevo`
+ * for, must read as "no egg moves", never throw.
+ */
+export function eggMoveBaseSpecies(speciesName: string, genNum = 9): string {
+    const gen = pmdGenerations.get(genNum);
+    let current = speciesName;
+    // Bounded rather than `while (true)`: the longest mainline chain is three,
+    // and a data cycle must not hang the dialog that asks.
+    for (let step = 0; step < 4; step++) {
+        const prevo = gen.species.get(current)?.prevo;
+        if (!prevo) break;
+        current = String(prevo);
+    }
+    return current;
 }

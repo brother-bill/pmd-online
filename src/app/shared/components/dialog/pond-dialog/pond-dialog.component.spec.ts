@@ -68,7 +68,8 @@ const fishingStub = {
         hasLinesBeat: false,
     }),
     start: async () => undefined,
-    buyPrize: async () => false,
+    buyPrize: async () => 'refused' as const,
+    reconcileFurniture: async () => undefined,
     setPatientFishing: async () => undefined,
     setSimpleReel: async () => undefined,
 };

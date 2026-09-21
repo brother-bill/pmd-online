@@ -330,6 +330,13 @@ export class TestApiService {
             /** This floor's staircases, incl. the hidden one and whether it's been seen. */
             stairs: () => this.store.minimapStairs(),
             /**
+             * The traps this floor has already given up — exactly the set the
+             * minimap draws a cross on (doc 30 §1.2). A probe can assert that
+             * an untripped trap is absent from it, which is the half of the
+             * rule a screenshot cannot show.
+             */
+            seenTraps: () => this.store.minimapTraps(),
+            /**
              * The floor's own clock (doc 30 §1.3): turns spent on this floor
              * and the limit in force (0 = none — a boss arena or a dojo mat).
              * `setTurnsOnFloor` winds it forward so a probe can reach the
@@ -1379,8 +1386,52 @@ export class TestApiService {
                 });
             },
 
+            /**
+             * Party ghosts in whatever SHARED ROOM is live — a district, the
+             * plot, or the Stadium (`PeerGhostLayer.snapshot`). `hubGhosts`
+             * above answers for the square and nothing else, which left every
+             * other shared room unaskable by the two-client harness; that is a
+             * good part of how the club came to ship with no ghosts in it at
+             * all (owner 2026-09-21).
+             *
+             *   __pmdTestApi.worldGhosts()
+             *   // [{ peerId, x, y, depth, direction, walking, species }]
+             */
+            worldGhosts: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugGhosts?: () => unknown[];
+                };
+                return scene?.debugGhosts?.() ?? [];
+            },
+
             /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
             isFloorHost: () => this.floorSync.isHosting(),
+
+            /**
+             * What THIS client believes is lying on the floor, and which
+             * tiles the party agrees are already spent (doc 10 §2).
+             *
+             * Floor items are per-client — every peer keeps its own copy and
+             * the claim ledger is the only shared fact about them — so an
+             * item-duplication bug is invisible from one browser. A two-
+             * client probe reads this on both and compares: an item one
+             * client still offers after the other banked it is the bug
+             * (`scripts/mp-two-clients.mjs --dupe-probe`).
+             */
+            floorItems: () => ({
+                items: (this.turnEngine?.floorItems() ?? [])
+                    .map(i => ({ x: i.x, y: i.y, itemKey: i.itemKey, count: i.count }))
+                    .sort((a, b) => a.x - b.x || a.y - b.y),
+                claimed: [...this.floorSync.claimedTiles()].sort(),
+            }),
+
+            /**
+             * Remote-teammate mirrors as TILES (doc 10 §2). `dungeonGhosts`
+             * is the sprite; this is the grid marker that actually blocks a
+             * step and stops a thrown item, and it is deliberately absent
+             * from `dungeonState().allies` — see `TurnEngine.peerMirrors`.
+             */
+            peerMirrors: () => this.turnEngine?.peerMirrors() ?? [],
 
             /**
              * Party session + reload→rejoin state (doc 10 §2). What
@@ -1509,6 +1560,22 @@ export class TestApiService {
              */
             useMove: (moveName: string) => {
                 this.actionService.submitAction({ type: 'attack', moveName });
+            },
+
+            /**
+             * Pass the turn through the same action path the ground menu's
+             * "Wait" submits.
+             *
+             * A two-client probe cannot walk without it: round lockstep holds
+             * the mover until every engaged peer has acted, and the AFK
+             * backstop that covers an idle one is a full minute
+             * (`ROUND_TIMER_MS`). The client that is not walking spends its
+             * action here instead, so a probe costs steps rather than
+             * minutes — and, unlike sleeping, it never encodes a wall-clock
+             * assumption about how fast the other client is.
+             */
+            waitTurn: () => {
+                this.actionService.submitAction({ type: 'wait' });
             },
 
             /**

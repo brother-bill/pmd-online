@@ -74,8 +74,10 @@ export interface ChatEntry {
     peerId: string;
     /** Sender team name at receive time. */
     name: string;
-    /** Sender rank badge glyph at receive time. */
+    /** Sender rank badge glyph at receive time — the text/fallback form. */
     badge: string;
+    /** Sender rank tier at receive time; 0 when the sender never sent one. */
+    rankTier: number;
     kind: ChatKind;
     /** Quick Chat phrase id, or the emote id for 'e' ('' for Team Talk). */
     phraseId: string;

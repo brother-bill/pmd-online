@@ -11,6 +11,8 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
 import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
+import { rankBadgeView } from '../../../config/rank.config';
 import { locationKeyFor } from '../../../config/scene-registry';
 
 /**
@@ -39,7 +41,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
     selector: 'app-party-sidebar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [RegisteredSealComponent],
+    imports: [RegisteredSealComponent, RankBadgeComponent],
     template: `
         @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
         <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
@@ -113,7 +115,8 @@ import { locationKeyFor } from '../../../config/scene-registry';
                     <span class="team-mark" aria-hidden="true">{{ mark.shape }}</span>
                     <span class="sr-only">{{ mark.label }}. </span>
                     }
-                    {{ peer.badge }} {{ peer.name }}
+                    <app-rank-badge [rank]="rankBadge(peer)" />
+                    {{ peer.name }}
                     @if (teamMarkFor(peer.peerId); as mark) {
                     <span class="team-text" aria-hidden="true">{{ mark.label }}</span>
                     }
@@ -372,6 +375,16 @@ export class PartySidebarComponent {
 
     protected selfEliminated(): boolean {
         return this.floorSync.isEliminated(this.session.selfId);
+    }
+
+    /**
+     * This peer's rank badge. Named, not decorative — the card says nothing
+     * else about their rank, so the badge is the whole of it. The glyph is
+     * passed as well as the tier because a teammate on an older build sends
+     * only the glyph (see `PeerPresence.badge`).
+     */
+    protected rankBadge(peer: PeerPresence) {
+        return rankBadgeView(peer.rankTier ?? 0, peer.badge);
     }
 
     /** Does this peer fight against us? (opponent card styling) */
