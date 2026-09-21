@@ -100,10 +100,8 @@ export class DungeonFloorCardComponent {
     private show(data: { dungeonName: string; floor: number }): void {
         // The one announcement, into the log's existing live region.
         this.store.addMessage(
-            this.trans.instant('story.dungeon.floorCard.announce', {
-                dungeon: data.dungeonName,
-                floor: data.floor,
-            }) as string,
+            'story.dungeon.floorCard.announce',
+            { dungeon: data.dungeonName, floor: data.floor },
         );
     }
 }

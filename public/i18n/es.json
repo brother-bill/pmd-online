@@ -2941,7 +2941,8 @@
                 "no-buyer": "There is nobody here to buy the {{item}}.",
                 "no-deal": "Kecleon: “I don’t deal with thieves!”",
                 "kept": "You kept the {{item}}.",
-                "sold": "Sold the {{item}} for {{amount}} Poké."
+                "sold": "Sold the {{item}} for {{amount}} Poké.",
+                "reclaimed": "Kecleon: “I’ll be taking those back, friend.”"
             },
             "iq": {
                 "counter-basher": "{{name}} countered with full force!",
@@ -2952,7 +2953,8 @@
                 "acute-sniffer-none": "Your nose twitches — no items on this floor.",
                 "acute-sniffer-one": "Your nose twitches — 1 item on this floor!",
                 "acute-sniffer-many": "Your nose twitches — {{count}} items on this floor!",
-                "deep-breather": "{{name}} took a deep breath — {{move}} regained 1 PP!"
+                "deep-breather": "{{name}} took a deep breath — {{move}} regained 1 PP!",
+                "rose": "{{name}}'s IQ rose by {{amount}}!"
             },
             "ability": {
                 "affected": "{{name}} was affected by {{source}}'s {{ability}}!",
@@ -3009,7 +3011,18 @@
                 "rescue-thanks": "{{name}}: \"Thanks, homie!\"",
                 "rescue-away": "{{name}} was whisked to safety!",
                 "deliver-thanks": "{{name}}: \"Thanks, homie! Just what I needed!\"",
-                "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\""
+                "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\"",
+                "escort-fallen": "The escort has fallen… the mission failed for this run.",
+                "outlaw-defeated": "The outlaw was defeated! Mission complete!",
+                "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",
+                "complete": "Mission complete! Claim your reward at the bulletin board.",
+                "peer-complete": "Teammate's mission objective secured!",
+                "rescue-complete": "The fallen team is safe! Rescue complete!",
+                "item-found": "That looks like the requested item! Bring it out of the dungeon.",
+                "escort-offline-only": "Escort clients wait at the guild during online expeditions.",
+                "escort-arrived": "{{name}}: \"This is my stop — thank you for guarding me!\"",
+                "escort-complete": "Escort complete! Claim your reward at the bulletin board.",
+                "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\""
             },
             "combat": {
                 "multihit": "Hit {{count}} times!",
@@ -3051,7 +3064,8 @@
                 "took-damage-plain": "{{name}} took {{damage}} damage!",
                 "unleashed": "{{name}} unleashed {{move}}!",
                 "destroyed": "{{name}} was destroyed!",
-                "speed-rose": "{{name}}'s movement speed rose!"
+                "speed-rose": "{{name}}'s movement speed rose!",
+                "mega-evolved": "{{name}} mega-evolved into {{forme}}!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -3241,11 +3255,27 @@
             "weather": {
                 "buffets": "The {{weather}} buffets you! Lost 1 HP.",
                 "fainted": "{{name}} fainted from the {{weather}}!",
-                "changed": "The weather changed to {{weather}}!"
+                "changed": "The weather changed to {{weather}}!",
+                "flavor": {
+                    "sunny": "The sunlight is strong!",
+                    "rain": "It started to rain!",
+                    "sandstorm": "A sandstorm is raging!",
+                    "hail": "It started to hail!",
+                    "snow": "Snow is falling!",
+                    "cloudy": "The sky clouded over!",
+                    "fog": "A thick fog swirls around the floor…"
+                }
             },
             "floor": {
                 "reinforcement": "Something is stirring...",
-                "conquered": "Victory! The dungeon has been conquered!"
+                "conquered": "Victory! The dungeon has been conquered!",
+                "resumed": "Resumed the expedition on B{{floor}}F.",
+                "joined": "Joined the expedition on B{{floor}}F.",
+                "bazaar-lede": "Lamps, stalls, and five keepers who have been here a while…",
+                "quiet-room": "A quiet room, and nobody else in it…",
+                "shiny-nearby": "✨ Something on this floor is sparkling…",
+                "shop-here": "There is a Kecleon shop on this floor!",
+                "pit-shift": "The pit shifts... it feels like {{dungeon}} here."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
@@ -3253,21 +3283,79 @@
                 "hidden-declined": "You left the hidden staircase alone.",
                 "sealed-declined": "You left the sealed staircase alone.",
                 "key-gone": "The Key is gone. The lock does not move.",
-                "key-turned": "The Key turned, and the seal broke with a crack!"
+                "key-turned": "The Key turned, and the seal broke with a crack!",
+                "sealed-somewhere": "A staircase on this floor is sealed shut…"
             },
             "recruit": {
                 "offer": "Woah! {{name}} wants to join your team!",
                 "offer-shiny": "Woah! The SHINY ✨ {{name}} wants to join your team!",
                 "joined": "{{name}} joined the party!",
-                "stored": "{{name}} was sent to Kangaskhan Storage."
+                "stored": "{{name}} was sent to Kangaskhan Storage.",
+                "declined": "You turned {{name}} away...",
+                "raid-all-claimed": "{{name}} bows to the team — but everyone here has already earned its trust this week.",
+                "raid-peer-won": "✨ {{name}} chose a teammate who had not yet earned it!",
+                "boss-declined": "{{name}} watched you go...",
+                "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!"
             },
             "party": {
                 "leader-down": "You fainted! A Reviver Seed — or the team reaching the next floor — will bring you back.",
-                "leader-defeated": "You fainted! Your team was sent back..."
+                "leader-defeated": "You fainted! Your team was sent back...",
+                "a-teammate": "A teammate",
+                "plain-attack": "attack",
+                "peer-fallen": "{{name}} has fallen here… a Reviver Seed could bring them back!",
+                "peer-revive-sent": "You used a {{item}} on {{name}}!",
+                "revived-by": "{{name}} revived you! Back on your feet!",
+                "lost-poke-race": "A teammate grabbed the Poké first!",
+                "lost-item-race": "A teammate snatched that item first!",
+                "lost-tile-race": "A teammate got there first!",
+                "swapped": "You swapped places with a teammate!",
+                "peer-item-hit": "{{name}} hit you with the {{item}}!",
+                "peer-item-landed": "The {{item}} took effect!",
+                "peer-friendly-fire": "{{name}}'s {{move}} caught you in the blast!",
+                "detour-vote": "A teammate found another way down! Gather up — leaving in 30s.",
+                "stairs-vote": "A teammate found the stairs! Gather up — leaving in 30s.",
+                "waiting-at-stairs": "You wait on the stairs for your party — safe from harm. (30s)",
+                "woke-on-new-floor": "You came to on the new floor — 1 HP, tread carefully!",
+                "caught-up": "You caught up with your team!",
+                "peer-defeated": "A teammate defeated {{name}}!",
+                "onward": "Onward! The party moves to the next floor."
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
                 "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)"
+            },
+            "bazaar": {
+                "broke": "You cannot afford that.",
+                "gone": "That is gone.",
+                "nobody-hurt": "Nobody here is hurt.",
+                "heal-lede": "Kirlia: “Let me see…” A warm light settles over the team.",
+                "healed": "Everyone was healed! ({{amount}} Poké)",
+                "belly-full": "You are full.",
+                "belly-lede": "Mime Jr.: “Eat up, eat up!”",
+                "belly-filled": "Your Belly was filled! ({{amount}} Poké)",
+                "escape-lede": "Shedinja: “…”  A hole opens in the air behind the stall.",
+                "escaped": "You step through, everything still in your bag. ({{amount}} Poké)",
+                "no-such-ware": "Ursaring has nothing like that.",
+                "bag-full": "Ursaring: “No room in that bag of yours.”",
+                "bought": "You bought the {{item}}. ({{amount}} Poké)",
+                "stuck": "It is stuck fast to your bag.",
+                "sold": "Swalot took the {{item}} for {{amount}} Poké.",
+                "no-swap": "Swalot turns his head away.",
+                "swap-no-room": "Swalot swallowed the {{item}}… and your bag has no room for what came back.",
+                "swap-in": "Swalot swallowed the {{item}}…",
+                "swap-out": "…and brought up a {{item}}!"
+            },
+            "mp": {
+                "recovering": "Multiplayer floor paused — recovering host event history…",
+                "recovered": "Multiplayer history recovered — resuming floor.",
+                "desync": "Multiplayer desync — floor paused: {{reason}}"
+            },
+            "rescue": {
+                "sos-failed": "The SOS couldn't be sent (offline?) — the collapse stands."
+            },
+            "boss": {
+                "teleported": "{{name}} teleported across the arena!",
+                "called-help": "{{name}} called for help!"
             }
         }
     }

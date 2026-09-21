@@ -24,8 +24,9 @@ import {
     DungeonTurnStore,
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
+    logLine,
 } from '../../../lib/dungeon/turn-system';
-import type { AllyTactic, InventoryItem } from '../../../lib/dungeon/turn-system';
+import type { AllyTactic, InventoryItem, LogLine } from '../../../lib/dungeon/turn-system';
 import { megaEligibility } from '../../../lib/pokemon-data';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -816,12 +817,12 @@ export class DungeonGroundMenuComponent {
         if (!tactic || !allyId) return;
         if (this.store.allyTacticFor(allyId) === tactic) return;
         this.store.setAllyTactic(allyId, tactic);
-        this.store.addMessage(
-            this.t('story.party.tactics.set', {
-                name: this.selectedMemberName(),
-                tactic: this.t(allyTacticLabelKey(tactic)),
-            }),
-        );
+        // The tactic LABEL is a nested log line, not a resolved string: the
+        // whole sentence has to re-translate together (doc 30 §1.7).
+        this.store.addMessage('story.party.tactics.set', {
+            name: this.selectedMemberName(),
+            tactic: logLine(allyTacticLabelKey(tactic)),
+        });
         this.playSound('menuConfirm');
     }
 
@@ -833,7 +834,7 @@ export class DungeonGroundMenuComponent {
     protected doSwitchLeader(): void {
         const refusal = this.switchRefusal();
         if (refusal) {
-            this.store.addMessage(this.t(leaderSwitchRefusalKey(refusal)));
+            this.store.addMessage(leaderSwitchRefusalKey(refusal));
             this.playSound('menuCancel');
             return;
         }
@@ -969,13 +970,13 @@ export class DungeonGroundMenuComponent {
         return this.t('story.bag.sticky.marker');
     }
 
-    private stickyRefusal(itemKey: string): string {
-        return this.t('story.bag.sticky.blocked', { item: this.getItemName(itemKey) });
+    private stickyRefusal(itemKey: string): LogLine {
+        return logLine('story.bag.sticky.blocked', { item: this.getItemName(itemKey) });
     }
 
     /** Why a HELD item won't come off — the other half of doc 30 §1.4. */
-    private stuckHeldRefusal(pokemon: string, itemKey: string): string {
-        return this.t('story.bag.sticky.heldBlocked', {
+    private stuckHeldRefusal(pokemon: string, itemKey: string): LogLine {
+        return logLine('story.bag.sticky.heldBlocked', {
             item: this.getItemName(itemKey),
             pokemon,
         });
