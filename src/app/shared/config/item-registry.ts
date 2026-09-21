@@ -730,7 +730,12 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
                 sellPrice: 200 * box.tier,
                 effect: { kind: 'deposit-box' },
                 shopWeight: 0,
-                floorLoot: true,
+                // Only the TIER-1 boxes are floor loot. The eight together
+                // would be 3.4% of every item tile — a box every second
+                // floor — and a Gorgeous Box you can find lying around is
+                // not what a Key is for: tiers 2 and 3 come out of sealed
+                // chambers and nowhere else (`chamberTreasure`).
+                floorLoot: box.tier === 1,
                 lootWeight: box.lootWeight,
                 // One box, one appraisal — a stacked "×3 Nifty Box" would
                 // have to be opened three times anyway, and the dialog lists

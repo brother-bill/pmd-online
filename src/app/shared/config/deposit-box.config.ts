@@ -41,10 +41,14 @@ export interface DepositBoxDef {
     texture: string;
     tier: DepositBoxTier;
     /**
-     * Weight inside `FLOOR_LOOT_POOL`. 1 for every box on purpose: the pool
-     * is a flat bag of ~700 entries, so a box is a genuinely rare tile and
-     * the tier that decides the PRIZE does not also decide the odds. A
-     * player who wants better boxes goes deeper, they do not farm.
+     * Weight inside `FLOOR_LOOT_POOL`, for the tier-1 boxes that are in it
+     * at all. 1 each: the pool is a flat bag of ~230 entries, so one weight
+     * is the rarest a floor drop can be.
+     *
+     * Tiers 2 and 3 are NOT floor loot (`item-registry.ts` gates that on the
+     * tier) — the eight together would put a box on 3.4% of item tiles, and
+     * a Gorgeous Box found lying in a corridor is a Key with nothing to buy.
+     * They come out of sealed chambers instead.
      */
     lootWeight: 1;
 }
