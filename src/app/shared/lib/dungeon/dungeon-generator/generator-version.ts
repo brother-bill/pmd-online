@@ -62,8 +62,16 @@
  *     above `FLOOR_LOOT_POOL` names this exact hazard ("adding a row shifts
  *     every subsequent draw on every existing seed"); this constant is what
  *     makes it survivable rather than silent.
+ *
+ * 3 — the Grudge Trap (#210, 2026-09-21) joined the trap table. Trap
+ *     placement draws a TYPE per trap tile from that table, so every trap on
+ *     every seed remapped; all three pinned floors moved, and
+ *     `fingerprintDigest` showed only the trap names changing — tiles,
+ *     items, stairs, spawn tiles and the rng stream were identical. A v2
+ *     code's floor promised different traps on the same squares, which is
+ *     the promise this constant exists to keep honest.
  */
-export const GENERATOR_VERSION = 2;
+export const GENERATOR_VERSION = 3;
 
 /** Widest version the 8-bit `generator` field of a code can carry. */
 export const MAX_GENERATOR_VERSION = 255;

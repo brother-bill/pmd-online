@@ -99,6 +99,7 @@ function makeSave(opts: { money?: number; rankPoints?: number; roster?: PmdRoste
 /** The protected surface this spec drives, named rather than cast per call. */
 interface Internals {
     step(): string;
+    stockLoad: Promise<void>;
     notice(): string;
     money(): number;
     options(): { label: string; value?: string; disabled?: boolean }[];
@@ -141,6 +142,10 @@ async function open(save: ReturnType<typeof makeSave>) {
             // change detection, not somebody else's promise chain. Drain the
             // microtask queue first, then render what it left behind.
             await flushMicrotasks();
+            // A page pick starts a stock read that can be real I/O on a cold
+            // dex (the first learnset load in the process); wait for it
+            // rather than for a timer.
+            await component.stockLoad;
             await fixture.whenStable();
             fixture.detectChanges();
         },
