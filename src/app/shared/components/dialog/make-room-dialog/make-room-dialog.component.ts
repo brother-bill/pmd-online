@@ -11,6 +11,7 @@ import {
     type GrantSpace,
 } from '../../../../core/services/grant/grant-space';
 import { describeItem, getItemDef } from '../../../config/item-registry';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /** One item waiting to be taken. `key` is how the caller identifies it back. */
 export interface MakeRoomIncoming {
@@ -106,7 +107,10 @@ const SOURCE_KEYS: Record<string, string> = {
     selector: 'app-make-room-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        AutoScrollOverflowDirective,
+    ],
     template: `
         <app-pmd-dialog-frame [label]="t('story.grant.title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.grant.title') }}</h2>
@@ -120,7 +124,7 @@ const SOURCE_KEYS: Record<string, string> = {
                     @for (row of incoming(); track row.key) {
                     <li class="row inline">
                         <span class="mark" aria-hidden="true">{{ row.fits ? '✔' : '✖' }}</span>
-                        <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
+                        <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
                         <span class="fitness">{{
                             row.fits ? t('story.grant.rowFits') : t('story.grant.rowHomeless')
@@ -145,7 +149,7 @@ const SOURCE_KEYS: Record<string, string> = {
                 <ul class="rows">
                     @for (row of bag(); track row.itemId) {
                     <li class="row inline">
-                        <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
+                        <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
                         @if (confirming() === 'bag:' + row.itemId) {
                         <button
@@ -186,7 +190,7 @@ const SOURCE_KEYS: Record<string, string> = {
                 <ul class="rows">
                     @for (row of storage(); track row.itemId) {
                     <li class="row inline">
-                        <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
+                        <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
                         @if (confirming() === 'vault:' + row.itemId) {
                         <button
@@ -299,11 +303,13 @@ const SOURCE_KEYS: Record<string, string> = {
                 flex: 0 0 auto;
             }
 
+            /* One line, panned rather than ellipsed: this dialog asks the
+               player to choose what to DROP, and a name they cannot finish
+               reading is not a choice. appAutoScrollLine owns the
+               overflow. */
             .name {
                 flex: 1 1 auto;
                 min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 white-space: nowrap;
             }
 

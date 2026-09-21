@@ -26,6 +26,7 @@ import {
 import { prefersReducedMotion } from '../../../lib/motion/reduced-motion';
 import { comboMultiplier } from '../../../lib/minigames/rhythm/rhythm-scoring';
 import { laneForKey } from '../../../lib/minigames/rhythm/rhythm-input';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /** One judgement, frozen for the pop animation. A new `id` restarts it. */
 interface JudgementFlash {
@@ -181,6 +182,7 @@ interface JudgementFlash {
     selector: 'app-rhythm-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [AutoScrollOverflowDirective],
     template: `
         @if (rhythm.active()) {
             <div
@@ -215,7 +217,7 @@ interface JudgementFlash {
                          readers cannot name but a keyboard can still reach.
                          The three decorative readouts carry their own. -->
                     <header class="topbar">
-                        <p class="song" aria-hidden="true">{{ songName() }}</p>
+                        <p class="song" appAutoScrollLine aria-hidden="true">{{ songName() }}</p>
                         <div
                             class="progress"
                             aria-hidden="true"
@@ -224,7 +226,7 @@ interface JudgementFlash {
                             <div class="progress-fill" [style.width.%]="progressPct()"></div>
                         </div>
                         <div class="topbar-end">
-                            <p class="clock" aria-hidden="true">
+                            <p class="clock" appAutoScrollLine aria-hidden="true">
                                 {{ t('story.rhythm.ui.timeLeft', { sec: secondsLeft() }) }}
                             </p>
                             <!-- The way out that needs no keyboard and no pad
@@ -530,10 +532,10 @@ interface JudgementFlash {
                 text-align: left;
                 /* One line, always: a two-line title pushes the progress bar
                    out of the middle of a three-column grid, and the bar being
-                   centred is what makes it readable at a glance. */
+                   centred is what makes it readable at a glance. Not
+                   ellipsed, though — a long song title pans instead
+                   (appAutoScrollLine, which owns the overflow). */
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
             /* The right-hand 1fr cell, holding the clock AND the Leave
                control. Inside the cell rather than a fourth grid column on
@@ -554,10 +556,10 @@ interface JudgementFlash {
                 font-variant-numeric: tabular-nums;
                 /* The clock yields, the button never does: on a portrait
                    phone's ~900px design box this cell is ~334px and the two
-                   together only just fit. */
+                   together only just fit. Yielding must not mean losing the
+                   digits, so it pans (appAutoScrollLine, which owns the
+                   overflow) instead of ellipsing. */
                 min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 white-space: nowrap;
             }
             /* The in-play way out. The shared "action" class below gives it
