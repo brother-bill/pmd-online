@@ -1,5 +1,7 @@
 # 28 — The Guild Register: verified Pokémon and items, the roster cap, pagination
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11, from the owner's decisions of the same day). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09, from the owner's decisions of the same day.
 Binds [doc 24](24-trading-and-market.md) (only registered goods trade),
 [doc 25](25-dojo-pvp.md) (only registered Pokémon spar) and the umbrella

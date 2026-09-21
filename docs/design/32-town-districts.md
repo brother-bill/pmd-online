@@ -1,5 +1,7 @@
 # 32 — Town districts: an uncluttered square, a guild quarter north, a landing south
 
+_Provenance: **written by the owner** (PR #94, 2026-09-14, from the owner's ask quoted below). Fleet jobs have since edited it in place as each part shipped._
+
 _2026-09-14. The owner's ask: "I do not like how cluttered the pmd-online main
 hub is. Move some stuff to a new map above the hub world (like the west house
 building map), and one in the south, and rearrange the Pokémon so it makes

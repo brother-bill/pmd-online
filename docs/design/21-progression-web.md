@@ -1,5 +1,7 @@
 # 21 — The Progression Web: Story Gates, Regions, Revisits
 
+_Provenance: **written by a fleet job as a proposal**, not by the owner — PR #9, 2026-09-08, opened by the fleet runner for fleet job #350 / ticket #151. Largely shipped (regions, gates, revisits — #213); the unshipped parts are still proposals_
+
 _Status: first pass, 2026-09-08. Supersedes [doc 02](02-dungeon-progression.md)'s
 linear unlock chain and its index-derived level/floor curves. Doc 02's boss↔
 tileset mapping (§4), spawn-table rules (§5), terrain traversal (§5.5), bonus

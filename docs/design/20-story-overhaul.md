@@ -1,5 +1,7 @@
 # 20 — Story Overhaul: Personality, Ambience, and the Woven World
 
+_Provenance: **written by a fleet job as a proposal**, not by the owner — PR #9, 2026-09-08, opened by the fleet runner for fleet job #350 / ticket #151. It quotes an owner brief, so the PROBLEM is the owner's; the solution shape is the job's. Parts have shipped (ambient NPC dialog, the register, campaigns) — check §-by-§ before building from it_
+
 _Status: first pass, 2026-09-08. Supersedes parts of
 [doc 13](13-story-and-narrative.md) — specifically §6's act↔rank-band beat maps
 and §10's hub-event list. Everything else in doc 13 stands and is quoted here

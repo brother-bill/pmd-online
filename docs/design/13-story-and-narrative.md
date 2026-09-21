@@ -1,5 +1,7 @@
 # 13 — Story & Narrative: *The Answered Wish*
 
+_Provenance: **written by the owner** (2026-07-11, `9433083`). Fleet jobs have since edited it in place as each part shipped._
+
 > **Superseded in part, 2026-09-08 — see [doc 20](20-story-overhaul.md).**
 > **§6's act↔rank-band beat maps** and **§10's hub-event list** are replaced.
 > Acts stop being `index` bands (that mapping is the structural cause of the

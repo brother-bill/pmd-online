@@ -1,5 +1,7 @@
 # 04 — Team Rank
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 Team rank is the mission-driven progression track (separate from Pokémon
 levels). It rises by completing **rescue missions** (bulletin board + player
 rescues, doc 05) and story quests; dungeon first-clears grant a small amount

@@ -1,5 +1,7 @@
 # 07 — Status Effects & Move Secondary Effects
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 Today only poison exists (`tickStatusEffects()` in the turn store; the store's
 `StatusEffect.type` is literally `'poison'`). Moves deal damage only — no
 secondary procs, no stat-stage moves, no pure status moves. This doc makes

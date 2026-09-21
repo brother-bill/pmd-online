@@ -1,5 +1,7 @@
 # 24 — Pelipper's Trade Post: trading, parcels, and the market
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09. Feature document under
 [doc 19](19-town-features.md) — §4 (identity), §5 (authority), §6 (text) and
 §8 (shared infrastructure) of that document bind this one. Binds also to

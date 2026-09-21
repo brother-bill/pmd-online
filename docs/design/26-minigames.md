@@ -1,5 +1,7 @@
 # 26 — Minigames: the Play Yard, shared tables, and the games on them
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09. One of the six feature documents under
 [doc 19](19-town-features.md), whose §1 (the three rules), §5/§5.1 (authority,
 cosmetic results) and §8 (the table protocol as shared infrastructure) bind

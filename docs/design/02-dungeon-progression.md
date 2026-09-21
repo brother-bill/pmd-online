@@ -1,5 +1,7 @@
 # 02 — Dungeon Progression: The 104-Dungeon Main Quest
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 > **Superseded in part, 2026-09-08 — see [doc 21](21-progression-web.md).**
 > The **linear unlock chain** ("Shape of the main quest", below) and the
 > **index-derived curves** in §3 (`dungeonLevel`, `floorsForDungeon`,

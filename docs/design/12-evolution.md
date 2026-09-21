@@ -1,5 +1,7 @@
 # 12 — Evolution (DRAFT — M4 design deliverable, README open question 2)
 
+_Provenance: **written by the owner** (2026-07-04, `3f13967`). Fleet jobs have since edited it in place as each part shipped._
+
 > Status: proposal for review. Nothing here is implemented; implementation
 > is scoped to land alongside the doc 06 item expansion (evolution items).
 

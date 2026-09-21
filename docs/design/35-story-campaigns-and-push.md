@@ -1,5 +1,7 @@
 # 35 — Campaigns, and the story that comes to you
 
+_Provenance: **written by the owner** (2026-09-20, `6d415c6`). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-20. Answers the owner's note: **"story line should
 be less opt in. then when done main story, can have other story campaigns going
 on. new dlc stories, etc"**._
