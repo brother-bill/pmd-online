@@ -303,7 +303,7 @@ export class MoveRelearnerDialogComponent {
             case 'page':
                 this.page.set(value as Page);
                 this.notice.set('');
-                void this.loadStock();
+                this.stockLoad = this.loadStock();
                 return;
             case 'move':
                 this.pending.set(value);
@@ -320,6 +320,15 @@ export class MoveRelearnerDialogComponent {
                 return;
         }
     }
+
+    /**
+     * The stock read in flight. The dex loads learnsets lazily, so the FIRST
+     * page open in a process is a real I/O wait, not a microtask — a spec
+     * that drains the microtask queue and then reads the stock finds it
+     * empty on a cold dex and full on a warm one. Awaiting this is what a
+     * caller does instead of guessing.
+     */
+    protected stockLoad: Promise<void> = Promise.resolve();
 
     private async loadStock(): Promise<void> {
         const entry = this.member();
