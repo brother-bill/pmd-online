@@ -1,4 +1,9 @@
-import { pmdFurnitureTransferSchema, pmdHomeSchema, pmdRunStateSchema } from './database.schema';
+import {
+    pmdFurnitureTransferSchema,
+    pmdHomeSchema,
+    pmdProfileSchema,
+    pmdRunStateSchema,
+} from './database.schema';
 
 describe('pmdRunStateSchema', () => {
     it('stores theft value without requiring it on legacy saves', () => {
@@ -7,9 +12,19 @@ describe('pmdRunStateSchema', () => {
     });
 
     it('versions shop hostility without requiring it on legacy saves', () => {
-        expect(pmdRunStateSchema.version).toBe(8);
         expect(pmdRunStateSchema.properties.shopHostile).toEqual({ type: 'boolean' });
         expect(pmdRunStateSchema.required).not.toContain('shopHostile');
+    });
+
+    it('carries an offline SOS code at v9, still optional (doc 16 tier 3)', () => {
+        // A new top-level property moves the schema hash, and RxDB refuses
+        // to open a stored collection whose hash moved without the version
+        // moving too — which is why the version is asserted here and not
+        // left to a comment. A save written before codes existed simply has
+        // no code, which is exactly what it means.
+        expect(pmdRunStateSchema.version).toBe(9);
+        expect(pmdRunStateSchema.properties.rescueCode).toEqual({ type: ['string', 'null'] });
+        expect(pmdRunStateSchema.required).not.toContain('rescueCode');
     });
 });
 
@@ -78,5 +93,24 @@ describe('pmdFurnitureTransferSchema (doc 22 §5.4)', () => {
         for (const field of ['direction', 'status', 'outcome'] as const) {
             expect(pmdFurnitureTransferSchema.properties[field]).toEqual({ type: 'string' });
         }
+    });
+});
+
+describe('pmdProfileSchema (doc 22 §1.1: the deed receipt)', () => {
+    it('is version 5 and does not require the receipt of older saves', () => {
+        // A new TOP-LEVEL property moves the schema hash, and RxDB refuses to
+        // open a stored collection whose hash moved without the version — the
+        // same reason pmdHome asserts its own. v5 added `deedPurchase`, so a
+        // save that predates the receipt migrates by the identity: it had no
+        // deed loan in flight, which is exactly what "absent" means.
+        expect(pmdProfileSchema.version).toBe(5);
+        expect(pmdProfileSchema.required).not.toContain('deedPurchase');
+    });
+
+    it('stores the receipt as a free-form object, like storyFlags', () => {
+        // Declared sub-properties would cost a profile version for each field
+        // the receipt ever grows, and the clamp belongs in code:
+        // `readDeedReceipt` validates every record before it credits money.
+        expect(pmdProfileSchema.properties.deedPurchase).toEqual({ type: 'object' });
     });
 });

@@ -1,0 +1,77 @@
+/**
+ * The version of the FLOOR GENERATOR as a whole (doc 16 tier 3).
+ *
+ * A rescue code (`shared/lib/rescue-code`) is a promise: "run dungeon D,
+ * floor F, seed S and you will stand on the floor I stood on." That promise
+ * is only keepable while both clients generate the same floor from the same
+ * triple, so every code carries the generator version that minted it and a
+ * client refuses — cleanly, by name — a code from a generation it can no
+ * longer reproduce. Without it the code would still decode and the rescuer
+ * would walk a floor that merely LOOKS like the right one, with the fallen
+ * team's marker somewhere that no longer exists.
+ *
+ * ## When to bump
+ *
+ * Bump this whenever a floor built from a fixed `(dungeon, floor, seed)`
+ * stops coming out byte-identical. That is a wider surface than "the
+ * generator": everything the floor fingerprint in
+ * `src/testing/floor-fingerprint.ts` covers is part of the promise —
+ *
+ * - `dungeon-mystery` (PIGO) itself, including its LCG,
+ * - `floorGenerationProps` and the BALANCE densities it reads
+ *   (item/secondary-terrain/river),
+ * - the reachability retry sequence in `generateReachableFloor`,
+ * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
+ * - what those draws are spent on: `FLOOR_LOOT_POOL`, `moneyPileChance`,
+ *   the trap pool and `trapIdentityAt`,
+ * - `EnemySpawner.selectSpawnTiles` and `maxEnemiesPerFloor`.
+ *
+ * You do not have to remember that list. `floor-purity.spec.ts` pins the
+ * fingerprint of three fixed floors to literals; change any of the above
+ * and it goes red pointing here. Re-pin the literals and bump this in the
+ * same commit — the spec asserts nothing about WHY the floor moved, only
+ * that a moved floor and a moved version travel together.
+ *
+ * Bumping invalidates every outstanding code, which is the point: a player
+ * who types a stale one is told it is from an older version of the game
+ * rather than being dropped onto the wrong floor.
+ *
+ * Dependency-free on purpose — the codec imports it, and the codec is meant
+ * to stay testable without pulling in the generator.
+ *
+ * ## History
+ *
+ * 1 — first versioned generation (2026-09-21), the one shipping with the
+ *     rescue-code format.
+ * 2 — the Secret Bazaar / sealed-chamber lane (#220, 2026-09-21) added the
+ *     Key and eight deposit boxes to the registry with `floorLoot: true`.
+ *     `FLOOR_LOOT_POOL` is `Object.values(ITEM_REGISTRY)` expanded by
+ *     `lootWeight`, so the pool grew and every floor item draw —
+ *     `FLOOR_LOOT_POOL[floor(rng * length)]` — remapped. Draws sitting near
+ *     a run boundary now land on a neighbouring item; two of the three
+ *     floors pinned in `floor-purity.spec.ts` moved, Tiny Woods' draws
+ *     happened to stay inside their runs. Nothing about the LAYOUT changed:
+ *     terrain, stairs, spawn tiles and the rng stream are untouched, and so
+ *     is every other generation input (`item-registry.ts` was the only one
+ *     that moved between the merge base and main).
+ *
+ *     That is still a version bump, and deliberately so. A code is a
+ *     promise about a FLOOR, and the fallen team's floor had different
+ *     items on it — a rescuer reading a v1 code would walk past loot the
+ *     screenshot showed and find loot it did not. The item-registry comment
+ *     above `FLOOR_LOOT_POOL` names this exact hazard ("adding a row shifts
+ *     every subsequent draw on every existing seed"); this constant is what
+ *     makes it survivable rather than silent.
+ *
+ * 3 — the Grudge Trap (#210, 2026-09-21) joined the trap table. Trap
+ *     placement draws a TYPE per trap tile from that table, so every trap on
+ *     every seed remapped; all three pinned floors moved, and
+ *     `fingerprintDigest` showed only the trap names changing — tiles,
+ *     items, stairs, spawn tiles and the rng stream were identical. A v2
+ *     code's floor promised different traps on the same squares, which is
+ *     the promise this constant exists to keep honest.
+ */
+export const GENERATOR_VERSION = 3;
+
+/** Widest version the 8-bit `generator` field of a code can carry. */
+export const MAX_GENERATOR_VERSION = 255;

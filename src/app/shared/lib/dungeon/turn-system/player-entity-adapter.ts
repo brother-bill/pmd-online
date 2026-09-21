@@ -13,6 +13,7 @@ import type {
 import type { EntityGrid } from './entity-grid';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
+import { isRooted } from './status-engine';
 import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 
 export class PlayerEntityAdapter implements DungeonEntity {
@@ -149,6 +150,9 @@ export class PlayerEntityAdapter implements DungeonEntity {
             // the turn engine performs the swap when it commits the move
             return !!entity && entity.id !== this.id && !entity.isAlly;
         };
+        // Ingrain (doc 30 §1.1, G4c): the engine's `canMoveTo` never sees the
+        // leader's step, so the root is asked at the Phaser commit instead.
+        this.player.movementRooted = () => isRooted(this);
     }
 
     /**
@@ -308,6 +312,28 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return true;
     }
 
+    /**
+     * Re-arm the attack animation for one MORE cast inside the same turn —
+     * the second and later moves of a linked chain (doc 30 §1.6).
+     *
+     * `waitForAction` sets the first cast's animation up when the input
+     * commits, and `executeAction` awaits whatever is armed. Without this a
+     * three-link played one swing and then resolved two moves against a
+     * standing idle sprite, because there was nothing left to await: the
+     * promise had already been consumed.
+     */
+    beginChainedAttack(moveName: string): void {
+        this.player.useMove(moveName);
+        this.animationCompletePromise = new Promise<void>(resolve => {
+            this.animationCompleteResolve = resolve;
+        });
+        this.player.onTurnActionComplete = () => {
+            this.player.onTurnActionComplete = undefined;
+            this.animationCompleteResolve?.();
+            this.animationCompleteResolve = undefined;
+        };
+    }
+
     getAttackHitDelayMs(): number {
         return this.player.getAttackHitDelayMs();
     }
@@ -379,5 +405,6 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.badges?.destroy();
         this.badges = undefined;
         this.player.tileOccupiedCheck = undefined;
+        this.player.movementRooted = undefined;
     }
 }

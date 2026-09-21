@@ -36,6 +36,16 @@ class FakeSave {
         this.profile.bankMoney -= amount;
         return true;
     }
+
+    /**
+     * What the real one returns when nothing was interrupted. The repair
+     * itself is SaveService's and is tested against real documents in
+     * `save/deed-purchase.recovery.spec.ts`; what belongs here is that the
+     * hub's call reaches it and that a refund reaches the sync flag.
+     */
+    recoverDeedPurchase = vi.fn<() => Promise<'completed' | 'refunded' | null>>(
+        async () => null,
+    );
 }
 
 function setup(
@@ -226,6 +236,32 @@ describe('HomeDeedsService (doc 22 §1.1)', () => {
             expect(save.homeWrites).toBe(0);
             expect(save.home['tier']).toBe(2);
             expect(save.home['visibility']).toBe('public');
+        });
+    });
+
+    describe('recoverInterruptedPurchase (doc 22 §1.1)', () => {
+        it('marks the save dirty when a lost loan comes back', async () => {
+            // A refund moves banked Poké, and banked Poké is synced state —
+            // a cloud save written before the flag would carry the loss.
+            const { save, deeds, markDirty } = setup();
+            save.recoverDeedPurchase.mockResolvedValue('refunded');
+            expect(await deeds.recoverInterruptedPurchase()).toBe('refunded');
+            expect(markDirty).toHaveBeenCalled();
+        });
+
+        it('stays silent on a save with nothing in flight', async () => {
+            const { save, deeds, markDirty } = setup();
+            expect(await deeds.recoverInterruptedPurchase()).toBeNull();
+            expect(save.recoverDeedPurchase).toHaveBeenCalled();
+            expect(markDirty).not.toHaveBeenCalled();
+        });
+
+        it('does not re-sync a purchase that merely lost its receipt', async () => {
+            // `completed` moved no money: the deed and the debit both landed.
+            const { save, deeds, markDirty } = setup();
+            save.recoverDeedPurchase.mockResolvedValue('completed');
+            expect(await deeds.recoverInterruptedPurchase()).toBe('completed');
+            expect(markDirty).not.toHaveBeenCalled();
         });
     });
 

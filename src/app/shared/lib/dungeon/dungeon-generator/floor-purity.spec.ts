@@ -1,0 +1,143 @@
+import {
+    fingerprintDigest,
+    fingerprintFloor,
+    fingerprintHash,
+} from '../../../../../testing/floor-fingerprint';
+import { GENERATOR_VERSION } from './generator-version';
+import { gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../rng';
+import { getDungeonById } from '../../../config/dungeon-registry';
+
+/**
+ * The generator is PURE, and it is VERSIONED (doc 16 tier 3, the
+ * prerequisite for shareable rescue codes).
+ *
+ * Pure: `(dungeon, floor, seed)` is the whole input. Nothing a client did
+ * before — another floor, another dungeon, a burnt rng stream, a previous
+ * generation in the same process — may reach the floor it builds, because
+ * the two clients a code has to agree across never did the same things
+ * beforehand. The rescuer walks in off the hub with a fresh stream; the
+ * fallen team got there through five floors of their own run.
+ *
+ * Versioned: when the floor a triple produces changes, GENERATOR_VERSION
+ * changes with it, so a code minted before the change is refused by name
+ * instead of dropping a rescuer onto a floor that no longer holds the team
+ * they came for. `PINNED` below is what gives that rule teeth — it is a
+ * tripwire, not a specification of the right floor: if it goes red, the
+ * floors moved, and the fix is to re-pin AND bump, in one commit.
+ */
+
+/** Fixed floors across the DL range — small, medium and full layouts. */
+const CASES = [
+    { dungeonId: 'tiny-woods', floor: 3, seed: 123456789 },
+    { dungeonId: 'surrounded-sea', floor: 1, seed: -42 },
+    { dungeonId: 'sky-tower', floor: 5, seed: 0x5eed1234 },
+] as const;
+
+/**
+ * `fingerprintHash` per case, and the generator version that produced them.
+ *
+ * Re-pin with the numbers the failure prints. Both halves move together or
+ * the assertions below stay red on purpose.
+ */
+const PINNED_GENERATOR_VERSION = 3;
+const PINNED: Record<string, number> = {
+    // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
+    // so floor item draws remapped. Tiny Woods' draws stayed inside their
+    // runs and its hash did not move — which is worth leaving here, because
+    // "one of three unchanged" is what a loot-pool shift looks like and a
+    // layout change would have moved all three.
+    // v3 (#210 merged): the Grudge Trap joined the trap table, so every
+    // trap-TYPE draw remapped — all three moved, and `fingerprintDigest`
+    // showed only the trap names changing: same tiles, items, stairs, spawns
+    // and rng stream.
+    'tiny-woods@3#123456789': 1068400257,
+    'surrounded-sea@1#-42': 2216186391,
+    'sky-tower@5#1592594996': 3703179789,
+};
+
+const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;
+
+describe('floor generation is a pure function of (dungeon, floor, seed)', () => {
+    afterEach(() => resetGameplayRng());
+
+    it('builds the same floor twice in a row', () => {
+        for (const c of CASES) {
+            const first = fingerprintFloor(c.dungeonId, c.floor, c.seed);
+            const second = fingerprintFloor(c.dungeonId, c.floor, c.seed);
+            expect(second).toEqual(first);
+            // Sanity: a real floor, not an empty grid two empty grids agree on
+            expect(first.walkable).toBeGreaterThan(50);
+            expect(first.stairs).not.toBe('-1,-1');
+        }
+    });
+
+    it('is unaffected by whatever the client did first', () => {
+        const target = CASES[0];
+        const clean = fingerprintFloor(target.dungeonId, target.floor, target.seed);
+
+        // A rescuer arrives mid-session: other floors generated, a burnt
+        // gameplay stream, a different dungeon's props in the last call.
+        seedGameplayRng(999);
+        for (let i = 0; i < 97; i++) randInt(100);
+        fingerprintFloor('sky-tower', 2, 777);
+        fingerprintFloor('tiny-woods', 1, target.seed);
+        resetGameplayRng();
+        for (let i = 0; i < 13; i++) gameplayRng();
+
+        expect(fingerprintFloor(target.dungeonId, target.floor, target.seed)).toEqual(clean);
+    });
+
+    it('gives different floors to different seeds, dungeons and floor numbers', () => {
+        const base = CASES[0];
+        const digests = new Set(
+            [
+                fingerprintFloor(base.dungeonId, base.floor, base.seed),
+                fingerprintFloor(base.dungeonId, base.floor, base.seed + 1),
+                fingerprintFloor(base.dungeonId, base.floor + 1, base.seed),
+                fingerprintFloor('frosty-forest', base.floor, base.seed),
+            ].map(fingerprintDigest),
+        );
+        expect(digests.size).toBe(4);
+    });
+
+    it('covers the things a shared floor is made of', () => {
+        // If a field here stops being populated the fingerprint quietly
+        // stops guarding it, which is the failure mode a tripwire cannot
+        // report on itself.
+        const print = fingerprintFloor('sky-tower', 5, 0x5eed1234);
+        expect(print.items.length).toBeGreaterThan(0);
+        expect(print.spawnTiles.length).toBeGreaterThan(0);
+        expect(print.stairTiles.length).toBeGreaterThan(0);
+        expect(print.stream.split(',')).toHaveLength(32);
+    });
+
+    it('names a dungeon that is not in the registry', () => {
+        expect(() => fingerprintFloor('no-such-place', 1, 1)).toThrow(/no dungeon/);
+    });
+});
+
+describe('GENERATOR_VERSION travels with the floors', () => {
+    it('is pinned to the floors below', () => {
+        expect(GENERATOR_VERSION).toBe(PINNED_GENERATOR_VERSION);
+    });
+
+    it('still builds the exact floors this version promises', () => {
+        const built: Record<string, number> = {};
+        for (const c of CASES) {
+            built[keyFor(c)] = fingerprintHash(fingerprintFloor(c.dungeonId, c.floor, c.seed));
+        }
+        // A red line here means floors moved. Re-pin these literals AND bump
+        // GENERATOR_VERSION (+ PINNED_GENERATOR_VERSION) together — see
+        // generator-version.ts. `fingerprintDigest` prints what actually
+        // changed when you need to know which part moved.
+        expect(built).toEqual(PINNED);
+    });
+
+    it('describes floors the registry actually has', () => {
+        for (const c of CASES) {
+            const def = getDungeonById(c.dungeonId);
+            expect(def).toBeDefined();
+            expect(c.floor).toBeLessThanOrEqual(def!.floors);
+        }
+    });
+});

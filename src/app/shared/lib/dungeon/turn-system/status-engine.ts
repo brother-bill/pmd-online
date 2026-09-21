@@ -160,7 +160,13 @@ interface StatusMeta {
     bossBlocked?: boolean;
     /** Hard turn cap on bosses, applied after the halved-duration rule. */
     bossMaxTurns?: number;
-    applyMsg: (name: string) => string;
+    /**
+     * The line printed as it lands. `data` is the state's own payload — the
+     * second argument exists for Disable, the one state whose message is
+     * meaningless without naming the move it just shut ("had a move sealed!"
+     * tells the player nothing they can act on). Every other row ignores it.
+     */
+    applyMsg: (name: string, data?: EntityStatus['data']) => string;
     expireMsg: (name: string) => string;
 }
 
@@ -419,6 +425,69 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: n => `${n} fell in love!`,
         expireMsg: n => `${n} got over its infatuation.`,
     },
+
+    // ─── The dex-described four (doc 30 §1.1, G4c) ───
+    // Their volatiles were already in the dex; what was missing was a state
+    // for `mapDexStatus` to name, which is the only reason `move-support.ts`
+    // had to hide their moves. Each duration below is EoS's own rule, quoted
+    // in the balance knob that carries it.
+    ingrain: {
+        label: 'Ingrain',
+        glyph: '🌿',
+        icon: 'Shield_Brown.None',
+        major: false,
+        // Self-cast, like the G4a guards: the AI's "already statused?" read
+        // must not count a foe that rooted itself as an afflicted one, and a
+        // Wonder Tile must not strip a regen the holder chose to pay for.
+        beneficial: true,
+        duration: [BALANCE.ingrainTurns, BALANCE.ingrainTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} planted its roots!`,
+        expireMsg: n => `${n} pulled its roots up.`,
+    },
+    perishSong: {
+        label: 'Perish Song',
+        glyph: '🎶',
+        icon: 'Skull_White.None',
+        // Not major: EoS's song lands on a sleeping, burned, seeded floor
+        // all the same — there is nothing for it to be exclusive WITH.
+        major: false,
+        duration: [BALANCE.perishSongTurns, BALANCE.perishSongTurns],
+        immuneTypes: [],
+        // No boss cap and no boss block, deliberately: a shorter countdown
+        // would make the song LAND SOONER on a boss, which is backwards.
+        // `apply` only ever shortens, so this row opts out by saying nothing.
+        applyMsg: n => `${n} heard the Perish Song!`,
+        // The expiry message is the faint itself (see `tick`), so there is
+        // nothing to say here — an "it wore off!" would be a lie.
+        expireMsg: () => '',
+    },
+    torment: {
+        label: 'Torment',
+        glyph: '🚫',
+        icon: 'X_Purple.None',
+        major: false,
+        // EoS: "the effect persists as long as the target remains on the
+        // floor" — untimed by rule. That also puts it on the Wonder Tile's
+        // "needs an item" side, with the poisons and the seed.
+        duration: null,
+        immuneTypes: [],
+        applyMsg: n => `${n} was tormented!`,
+        expireMsg: n => `${n}'s torment ended.`,
+    },
+    disable: {
+        label: 'Disable',
+        glyph: '🔒',
+        icon: 'X_Brown.None',
+        major: false,
+        duration: [BALANCE.disableTurns, BALANCE.disableTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: (n, data) =>
+            data?.moveName ? `${n}'s ${data.moveName} was disabled!` : `${n} had a move disabled!`,
+        expireMsg: n => `${n}'s disabled move is usable again.`,
+    },
 };
 
 /**
@@ -565,6 +634,41 @@ export function encoredMove(entity: DungeonEntity): string | null {
 }
 
 /**
+ * Torment (doc 30 §1.1, G4c): the holder may not use the move it last used.
+ *
+ * EoS words it as "prevents the target from using the last move it used", and
+ * that is read LIVE rather than frozen at cast time — which is the same rule
+ * as the mainline's "never twice in a row", arrived at from the other side.
+ * Cast something else and the tormented move frees up behind you.
+ *
+ * Deliberately not stored in `data`: a snapshot taken when Torment landed
+ * would shut ONE move for the whole floor, which is Disable's job, and the
+ * two would then be the same state wearing two badges.
+ */
+export function tormentBlocksMove(entity: DungeonEntity, moveName: string): boolean {
+    return hasStatus(entity, 'torment') && entity.stats.lastMoveUsed === moveName;
+}
+
+/** The single move a Disable has sealed on this entity, or null. */
+export function disabledMove(entity: DungeonEntity): string | null {
+    return statusData(entity, 'disable')?.moveName ?? null;
+}
+
+/**
+ * Ingrain (doc 30 §1.1, G4c): rooted to the tile it is standing on.
+ *
+ * EoS: "incapable of moving but regains HP every few turns" — the root is
+ * the price of the regen. Two gates read this and no more: the engine's
+ * `canMoveTo` (every AI-driven step, and the leader's confusion redirect)
+ * and `warpEntity` (the one displacement path — Warp Trap, Gust Trap, Warp
+ * Orb, Warp Seed, the warp-foes orb). Acting is untouched: a rooted Pokémon
+ * still swings, still casts, still throws.
+ */
+export function isRooted(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'ingrain');
+}
+
+/**
  * PMD status condition engine (design doc 07). Pure logic — no Phaser.
  * All randomness flows through the injected rng so tests (and later the
  * M2 seeded-RNG determinism work) can pin outcomes.
@@ -606,6 +710,10 @@ export class StatusEngine {
         }
         // A seed with no seeder cannot drain anywhere.
         if (type === 'leechSeed' && !source) return refuse();
+        // A Disable naming no move seals nothing — the caller is supposed to
+        // have read the target's `lastMoveUsed` (combat-resolver
+        // `applyVolatile`), and a nameless lock would sit there inert.
+        if (type === 'disable' && !data?.moveName) return refuse();
         if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return refuse();
         if (entity.isBoss && meta.bossBlocked) return refuse();
         if (this.isItemImmune(entity, type)) return refuse();
@@ -636,12 +744,9 @@ export class StatusEngine {
                 turnsLeft = Math.min(turnsLeft, meta.bossMaxTurns);
             }
         }
-        entity.statuses.push({
-            type,
-            turnsLeft,
-            data: { ...data, ...(source ? { sourceId: source.id } : {}) },
-        });
-        addMessage?.(meta.applyMsg(entity.speciesName));
+        const stored = { ...data, ...(source ? { sourceId: source.id } : {}) };
+        entity.statuses.push({ type, turnsLeft, data: stored });
+        addMessage?.(meta.applyMsg(entity.speciesName, stored));
         entity.updateStatusIndicator?.(entity.statuses);
 
         // Steadfast: a cringe that lands on the holder leaves it faster than
@@ -733,6 +838,14 @@ export class StatusEngine {
                 }
             }
 
+            // Ingrain's regen (G4c). Heals rather than reports, for the same
+            // reason Leech Seed heals its seeder inline: `tick` answers in
+            // DAMAGE, and a negative one would be silently dropped by every
+            // caller's `if (damage > 0)`.
+            if (status.type === 'ingrain') {
+                this.tickIngrain(entity, status, addMessage);
+            }
+
             // The G4b sourced bleeds. Each answers with the damage it dealt
             // this tick and whether the state should end (the seeder gone,
             // the binder walked off) — the table above can't express either,
@@ -752,10 +865,31 @@ export class StatusEngine {
                 status.turnsLeft = Math.max(0, status.turnsLeft - 1 - iqStatusDurationBonus(entity));
                 if (status.turnsLeft === 0) {
                     expired.push(status.type);
+                } else if (status.type === 'perishSong') {
+                    // The countdown IS the move: say it out loud every turn,
+                    // or the faint four turns later reads as a bug.
+                    addMessage?.(
+                        `${entity.speciesName}'s Perish Song count fell to ${status.turnsLeft}!`,
+                    );
                 }
             }
         }
 
+        // Perish Song's zero is a faint, not an expiry. It is expressed as
+        // damage rather than an HP write because the caller owns HP and the
+        // faint pipeline behind it — the same contract poison already has,
+        // so the leader's Reviver Seed and an enemy's death animation both
+        // fire without this file knowing either exists.
+        const perished = expired.includes('perishSong') && entity.stats.hp > 0;
+        if (perished) {
+            damage = Math.max(damage, entity.stats.hp);
+            lethalSource ??= STATUS_META.perishSong.label;
+        }
+
+        // BEFORE the removals below: the defeat report reads the entity's
+        // live `statuses` to say what it was suffering when it went down,
+        // and a record taken after the expiry sweep would report a clean
+        // sheet for the very state that killed it.
         if (lethalSource) env?.recordFatalDamage?.(entity, { source: lethalSource, damage });
 
         for (const type of expired) {
@@ -765,6 +899,9 @@ export class StatusEngine {
             if (type === 'yawn' && !hasStatus(entity, 'sleep')) {
                 this.apply(entity, 'sleep', addMessage);
             }
+            if (type === 'perishSong') {
+                addMessage?.(`${entity.speciesName}'s Perish Song count fell to 0!`);
+            }
         }
 
         if (expired.length > 0) {
@@ -772,6 +909,25 @@ export class StatusEngine {
         }
 
         return { damage };
+    }
+
+    /**
+     * Ingrain's regen beat (G4c): `BALANCE.ingrainHeal` back every
+     * `ingrainEveryTurns` ticks, clamped at full. The root that pays for it
+     * is not here — it is two read-only gates in the engine (`isRooted`).
+     */
+    private tickIngrain(
+        entity: DungeonEntity,
+        status: EntityStatus,
+        addMessage: AddMessage | undefined,
+    ): void {
+        status.data ??= {};
+        status.data.tickCounter = (status.data.tickCounter ?? 0) + 1;
+        if (status.data.tickCounter % Math.max(1, BALANCE.ingrainEveryTurns) !== 0) return;
+        const healed = Math.min(BALANCE.ingrainHeal, entity.stats.maxHp - entity.stats.hp);
+        if (healed <= 0) return;
+        entity.stats.hp += healed;
+        addMessage?.(`${entity.speciesName}'s roots drew up ${healed} HP!`);
     }
 
     /**
@@ -1066,6 +1222,20 @@ export function mapDexStatus(id: string): StatusType | null {
             return 'infatuation';
         case 'curse':
             return 'curse';
+        // The G4c four (doc 30 §1.1). Three of them had a dex volatile all
+        // along and nothing here to name — which is exactly why this switch
+        // is a WHITELIST: `isMoveImplemented` asks it, so an unmapped
+        // volatile is a blocked move rather than a move that shrugs. Perish
+        // Song is the one of the four that still can't ride this path: its
+        // dex entry carries no volatile at all (it is an `onHitField`), so
+        // it is whitelisted by name in move-support.ts with Curse and
+        // Substitute.
+        case 'ingrain':
+            return 'ingrain';
+        case 'torment':
+            return 'torment';
+        case 'disable':
+            return 'disable';
         default:
             return null;
     }

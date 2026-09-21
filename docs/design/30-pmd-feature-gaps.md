@@ -80,22 +80,24 @@ Encore, Dusclops gets Curse.
   it with a message; `MoveSlotSnapshot.sealed` means "Seal Trap", and
   overloading it would lie about which rule shut the move.
 
-### 1.2 Traps (20 of ~25, plus the Wonder Tile)
+### 1.2 Traps (21 of ~25, plus the Wonder Tile)
 
 _G1 landed 2026-09-14: the rows below are the state AFTER it; the audit it
-replaced read "5 of ~25, one invented"._
+replaced read "5 of ~25, one invented". Grudge closed 2026-09-21, which
+empties the "still missing" column._
 
 | Trap | Status | Evidence |
 |---|---|---|
 | Trip, Warp, Spin, Poison | done | `trap-effect-handler.ts` |
 | Hunger | **removed** (non-canon) | replaced by Grimy, per EoS |
 | Mud, Grimy, Summon, Pitfall, Gust, Slumber, Slow, Seal, Self-Destruct, Explosion, PP-Zero, Chestnut, Pokémon, Random, Trigger, Sticky | done | `trap-table.ts` (20 traps + the tile); effects in `trap-effect-handler.ts`, damage/count knobs in `balance.config.ts` |
-| Grudge | still missing | the one canon trap left out. G4b landed the `curse` state it was waiting on, so it is now a trap-table entry plus the on-death PP wipe, not a mechanics ticket |
+| Grudge | done (2026-09-21) | `trap-table.ts` row + `EntityStats.grudge`, laid by `turn-engine.ts` `layGrudge` and collected by `collectGrudge` inside `defeatEntity`. Marks a SIDE of the floor; the bill is the KO'ing move's whole PP slot, and only a cast move can be billed — the regular attack, a thrown rock and trap damage have no slot and are free. Floor-scoped like `sealedMoves`. Who it marks when an ENEMY springs it is `BALANCE.grudgeTrapRelativeToStepper` (default: the hostile side, whoever stepped) |
 | Wonder Tile | done | `kind: 'tile'` in the table — always visible, never consumed, wipes stat stages **and every status a tile may cure** (2026-09-20; the cure/no-cure list and the reason per status are doc 07 §5, derived from `STATUS_META` by `curableByWonderTile`). It was stat-only before that: you stepped on one asleep and walked off it asleep |
 | Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts` `trapIdentityAt`; the pool is now DL-weighted by repetition, so the hash stays the only roll |
 | Trap-Seer reveal draws the sprite | done | `TRAP_REVEALED` → `dungeon.scene.ts` `drawTrap` |
 | Enemies trigger traps | done | `tile-interaction-handler.ts` `checkTrapTile` runs for every stepper; airborne skip ground traps, Trap Avoider/Seer reveal instead |
 | Sticky items | done | ONE seeded `randInt` over "candidate slots": every clean bag slot, plus the stepper's own clean held item at `BALANCE.stickyTrapHeldItemWeight` (1 = just another slot; 0 = bag-only). Only the leader carries the bag, so an ally risks its held item and nothing else, and an enemy's held item is out of scope. G5 + G5b own what the flags MEAN — see §1.4 |
+| Seen traps on the minimap | done (2026-09-21) | `turn-engine.ts` `syncMinimapPois` emits `minimapTraps` for every REVEALED `kind: 'trap'` tile; the canvas draws an orange cross gated on `exploredTiles` alone. Derived per peer from replicated floor state, never synced. No item widens it — X-Ray Specs deliberately included, per the owner's ruling |
 
 All 30 `Trap_*.None.png` tiles are on the CDN under `objects/` (the Trigger
 trap borrows `Tile_Signal.None`, the one name the dump has no `Trap_` for),
@@ -121,7 +123,7 @@ and the scene now queues them from the table rather than a literal list.
 | Sealed chambers / keys | done | G9, 2026-09-21: a visible padlocked second staircase (`Locked_Stairs.None`) on `BALANCE.sealedChamberChance` of floors, opened by the Key item, chamber behind it from the secret-room builder at its own footprint. `sealed-chamber.spec.ts`. See §1.3.3 |
 | Mystery Part / Secret Slab | **missing** | still enum only, and deliberately: both are EoS story keys to a place this game's story does not have. A sealed chamber here holds a deposit box |
 | Treasure chests / deposit boxes | done | G9, 2026-09-21: eight boxes in three tiers as a new item CATEGORY (`deposit-box.config.ts`; the `chest` furniture prop is untouched), carried out and opened at Xatu's new counter in the square (`appraisal-dialog/`). `deposit-box.spec.ts`. See §1.3.4 |
-| Job/outlaw missions on floors, Escape Orb, rescue replay seed | done / done / partial | `tile-interaction-handler.ts:133-190`; no rescue code format yet |
+| Job/outlaw missions on floors, Escape Orb, rescue replay seed | done / done / done | `tile-interaction-handler.ts:133-190`; rescue codes land the replay seed end to end (`shared/lib/rescue-code/`, doc 16 tier 3) |
 
 #### 1.3.1 What the 2026-09-14 terrain pass did and did not do
 
@@ -306,7 +308,7 @@ a transaction, and the consumed box IS its record.
 | Egg moves, relearn NPC, link moves | missing | `isLinked` is a stub (`pmd-move-adapter.ts:19,194`) |
 | Ally tactics | done (7, per ally) | `ally-tactics.ts`; gates in `enemy-ai.ts`, orders in `dungeon-turn.store.ts` |
 | Leader switch mid-dungeon | done | `leader-switch.ts` + `dungeon.scene.ts` `leaderSwitchHost()` |
-| Wonder Mail / rescue codes | missing | doc 16 tier 3 |
+| Wonder Mail / rescue codes | done (our own format) | 2026-09-21: `shared/lib/rescue-code/` (20 glyphs, CRC-16, 11-bit dex) over `GENERATOR_VERSION` + `floor-purity.spec.ts`; offline SOS → all-clear loop in `rescue-code.service.ts`. Mission-type taxonomy for the board is still the unbuilt half of doc 16 §SOS |
 
 ### 1.6 Combat
 
@@ -506,8 +508,10 @@ stops naming a real sheet, which is the one way this table can rot.
 3. ~~In-dungeon Kecleon shops + thievery.~~ **Done (G3, 2026-09-14.)**
 4. ~~Protect, the screens, Safeguard, Mist.~~ **Done (G4a, 2026-09-14.)**
    ~~The utility half (Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy).~~
-   **Done (G4b, 2026-09-14.)** The `curse` state it adds is the bookkeeping
-   the Grudge trap in §1.2 was waiting on.
+   **Done (G4b, 2026-09-14.)** The `curse` state it adds was the bookkeeping
+   the Grudge trap in §1.2 was waiting on — that trap landed 2026-09-21, on
+   a plain `EntityStats` flag rather than a `StatusType`, because nothing
+   cures a grudge and nothing can act on it before the holder falls.
 5. ~~Floor turn limit + wind.~~ **Done (G6, 2026-09-14.)** The counter rides
    the shared floor clock, so a party reaches the wind on the same round with
    nothing replicated but the host's verdict. Quicksave carries it (run-state
@@ -738,7 +742,7 @@ Asset track (A1 is the seam every other asset ticket needs):
 
 Gap track (pure code, can run now):
 
-- ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; sticky-item ENFORCEMENT landed with G5 (bag) and G5b (held), so Grudge is what is left.
+- ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; sticky-item ENFORCEMENT landed with G5 (bag) and G5b (held). ~~Grudge~~ done 2026-09-21, with seen-trap minimap markers — the trap track is closed.
 - **G2** hidden stairs on + secondary terrain generation on (with the dojo's
   water-placement guard rails).
 - ~~**G3** in-dungeon Kecleon shop: consume `f_in_kecleon_shop`, shopkeeper

@@ -273,6 +273,63 @@ export const BALANCE = {
      */
     raidBossEnrageAtHpFraction: 0.3,
     raidBossEnrageDamage: 1.4,
+    /**
+     * "The Summit's Boon" (doc 18 §4) — inside a raid ONLY, every team
+     * member is BUILT at max(real level, this). Not a stat multiplier: the
+     * level itself is raised before createEntityStats/getDefaultMoveset, so
+     * a level-20 Charmander enters as a level-55 Charmander with a level-55
+     * kit. Species and evolution stage are untouched — it is still your
+     * team, not a loaner.
+     *
+     * 55 is derived, not chosen. A guest stops taxing the party they joined
+     * exactly when their contribution reaches
+     * raidBossHpPerExtraMember / raidBossHpMultiplier = 4.0 / 8.0 = 0.5
+     * (boss HP is set by body count, so `(8 + 4n) / (1 + nc) <= 8` iff
+     * `c >= 0.5`, for every party size n). Level 54 is break-even for the
+     * reference species and 55 is the first integer that clears it, at
+     * c = 0.52. Deliberately five levels UNDER the 60–68 mob band: a boon'd
+     * player is worth about half a calibration-point (level-78) member, so
+     * raids stay a preparation check rather than becoming soloable by
+     * newcomers. **Retuning raidBossHpPerExtraMember means retuning this** —
+     * raid-boon.spec.ts asserts the relationship and goes red if it drifts.
+     */
+    raidBoonFloorLevel: 55,
+    /**
+     * Boon'd members also borrow the moveset they would know at the boon
+     * level. Load-bearing, not cosmetic (doc 18 §4): off, a level-20 team
+     * has a level-55 statline and four 40-BP moves, lands back under the 0.5
+     * break-even, and the derivation above collapses. Ship both halves or
+     * neither. Only members the boon actually RAISED borrow anything — a
+     * veteran at or above the floor keeps the four moves they chose.
+     */
+    raidBoonLendsMoveset: true,
+    /**
+     * The boon never lowers anyone — a level-80 leader fights at 80. Set > 0
+     * to also cap a raid team from above. 0 (shipped) = no cap; dragging
+     * veterans down is a different mechanic (doc 18 §3) and should be a
+     * deliberate choice.
+     */
+    raidBoonCeilingLevel: 0,
+    /**
+     * Whether a BOON'D member's run writes progression back to the roster.
+     * False (shipped): a boon'd member is a copy, exactly like a pit or dojo
+     * entrant — its level is lent, its moveset is lent, and persisting either
+     * would launder the boon into the save (and overwrite the four moves the
+     * player actually chose). The boon evaporates at the hub.
+     *
+     * This gates ONLY members the boon raised. A veteran the boon did not
+     * touch is playing their own team and their raid persists exactly as it
+     * does today.
+     *
+     * Doc 18 §8 sketches the other road — keep the XP and tame it with
+     * `raidXpUsesBoonLevel` + `raidMaxLevelsPerRun`, because a boon'd
+     * level-20 player farming level-68 mobs is the best XP/hour in the game.
+     * Half of that already falls out for free (xpYield's receiverLevel is the
+     * entity's level, which IS the boon level), but the per-run level cap
+     * does not exist yet, so flipping this to true without building it lets
+     * one raid skip a third of the main quest.
+     */
+    raidBoonWritesProgression: false,
     // ─── Marowak Dojo (dojo-config) ───
     /**
      * Tickets paid for a won bout — the dojo's currency, EARNED in the
@@ -687,6 +744,33 @@ export const BALANCE = {
     bindDamage: 2,
     bindEveryTurns: 1,
 
+    // ─── The dex-described four (status-engine, doc 30 §1.1 G4c) ───
+    /**
+     * Ingrain, in EoS's own words: "incapable of moving but regains HP every
+     * few turns". Both halves are here — the root is the price of the regen,
+     * which is why it is TIMED rather than lasting the floor: a permanent
+     * root on a self-cast state would be a trap the player laid for itself.
+     * Only the user can ever be Ingrained (the move is `target: 'self'`), so
+     * nobody is ever rooted against their will.
+     */
+    ingrainTurns: 10,
+    ingrainHeal: 2,
+    ingrainEveryTurns: 2,
+    /**
+     * Perish Song: every hearer counts down from this and then faints, and
+     * the countdown is the whole move — no damage, no resistance, no type
+     * immunity. Short enough that the singer lives to see it land, long
+     * enough that walking out of the floor (or a Wonder Tile) is a real
+     * answer rather than a formality.
+     */
+    perishSongTurns: 4,
+    /**
+     * Disable: the target's last move is sealed for this many turns. Torment
+     * has no knob — EoS's Torment "persists as long as the target remains on
+     * the floor", so it is untimed by rule, not by tuning.
+     */
+    disableTurns: 6,
+
     // ─── Floor loot (dungeon-state, dungeon-generator) ───
     /**
      * Generator `item_density` by dungeon level. The generator spreads this
@@ -955,6 +1039,22 @@ export const BALANCE = {
     /** Mud Trap: stages knocked off the one stat it picks. */
     trapMudStages: 1,
     /**
+     * Grudge Trap: WHOSE side is cursed when it goes off.
+     *
+     * EoS states the trap as "every ENEMY on the floor is afflicted with
+     * Grudge", and EoS only ever has one stepper — you. Here traps fire for
+     * whoever stands on them (G1), so the sentence needs a frame of
+     * reference, and `false` (the default) keeps the literal one: the
+     * hostile side is cursed, whoever sprang it. A Rattata that trips a
+     * Grudge Trap curses its own kind, which is the reading that keeps the
+     * trap a HAZARD — the mirror reading would make an enemy stepping on one
+     * a small gift to you.
+     *
+     * `true` switches to the relative reading: the STEPPER's foes are cursed,
+     * so an enemy springing it grudges your party instead.
+     */
+    grudgeTrapRelativeToStepper: false,
+    /**
      * Sticky Trap: how many bag slots' worth of chance the stepper's HELD
      * item is worth in the one roll that decides what gets glued down
      * (doc 30 §1.4).
@@ -1170,6 +1270,28 @@ export const BALANCE = {
     /** A decoy is a free body between you and the foe — but only one. */
     aiDecoyScoreAdjacent: 0.5,
     aiDecoyScoreDistant: 0.1,
+    /**
+     * The G4c four. Ingrain roots the user, so it is only ever worth a turn
+     * when nothing is next to it and it has HP to win back: below
+     * `aiIngrainHpFraction` of max, with the nearest foe further than a step.
+     * Anything else and the AI has rooted itself in front of a Machop.
+     */
+    aiIngrainScore: 0.4,
+    aiIngrainHpFraction: 0.5,
+    /**
+     * Perish Song kills everything that hears it — including the singer's
+     * own side and, for an enemy, its whole pack. It scores high because the
+     * payoff is total, and it is scored like the other locks: 0 against a
+     * floor where every foe is already counting down.
+     */
+    aiPerishSongScore: 0.7,
+    /**
+     * Torment and Disable are Taunt and Encore's shape: worth a turn only
+     * against a foe that has actually cast something to take away, and never
+     * worth a second one against the same foe (`aiLockScoreUnmatched`).
+     */
+    aiTormentScoreMatched: 0.4,
+    aiDisableScoreMatched: 0.4,
 
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
@@ -1861,6 +1983,68 @@ export const BALANCE = {
      * so the two can never drift into granting different speeds.
      */
     itemTravelSpeedLevel: 2,
+
+    // ─── Movepool systems, 2026-09-21 (doc 30 §1.5/§1.6) ───
+    // The three systems the wiki listed as "do not exist": the move
+    // relearner, egg moves, and move linking. Each ships behind its own flag
+    // with Explorers of Sky defaults, because all three change what a party
+    // can bring into a floor and doc 30 §5 parks exactly this kind of choice
+    // with the owner. A flag OFF is invisible, never broken: the relearner's
+    // station stands down (no keeper, no prompt), the egg-move page is not
+    // offered, and a link that was already saved simply stops firing as a
+    // chain — every move in it is still an ordinary move in its own slot.
+    /**
+     * Electivire's counter on the Guild Grounds (PMDO's own `tutor` marker):
+     * swap in any level-up move the Pokémon could already have learned at or
+     * below its level. OFF removes the keeper and the walk-up prompt.
+     */
+    moveRelearnerEnabled: true,
+    /**
+     * Price per relearned move, in Poké. Explorers of Sky's relearner is
+     * free (it is a story reward there, and the cost is the walk); charging
+     * is this game's own call, because the walk is four seconds here and a
+     * free relearner makes every move choice reversible for nothing. Set it
+     * to 0 for EoS parity.
+     */
+    relearnCost: 500,
+    /**
+     * Egg moves at the same counter (doc 30 §1.5). EoS has none at all, so
+     * every number below is ours: the source is the mainline egg learnset of
+     * the Pokémon's BASE form, which is where the dex keeps them.
+     */
+    eggMovesEnabled: true,
+    /** Price per egg move — dearer than a relearn: it is a move the line
+     *  cannot otherwise reach at any level. */
+    eggMoveCost: 2000,
+    /**
+     * Rank tier that opens the egg-move page (doc 04's ladder: 3 = Silver).
+     * The relearn page has no rank gate — it only gives back what the
+     * Pokémon already had.
+     */
+    eggMoveRankTier: 3,
+    /**
+     * Move linking (doc 30 §1.6): a run of adjacent move slots fires in
+     * sequence on ONE turn, paying PP from each. OFF leaves saved links in
+     * place and simply stops chaining them.
+     */
+    linkedMovesEnabled: true,
+    /**
+     * Longest chain, in moves. EoS lets a full moveset link; two or three is
+     * what this game ships, and it is also where the accuracy tax below
+     * stops being a trade and starts being a coin flip.
+     */
+    maxLinkedMoves: 3,
+    /**
+     * EoS's linked-move accuracy penalty, as a multiplier applied to EVERY
+     * move in a chain of two or more (not just the later ones — Sky taxes
+     * the whole link). Sure-hit moves stay sure-hit: the multiplier lands on
+     * the move's accuracy, and an accuracy of 0 means "never misses" in PMD.
+     *
+     * 0.9 is the transcription of Sky's "linked moves are slightly less
+     * accurate"; the wiki never published the exact figure, so this is the
+     * knob to move if the owner has the real one.
+     */
+    linkedMoveAccuracyScale: 0.9,
 } as const;
 
 /**

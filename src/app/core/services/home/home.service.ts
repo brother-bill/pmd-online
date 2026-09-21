@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import {
     boundHomeSnapshot,
@@ -46,6 +47,9 @@ export interface HomeDirectoryEntry {
     leaderSpecies: string;
     /** Rank badge glyph — never the only carrier of meaning (WCAG 1.4.1). */
     badge: string;
+    /** Rank tier 1..10, or 0 on a row published before the field existed. */
+    rankTier: number;
+    /** HOME tier (doc 22 §4) — the plot's size band, not the team's rank. */
     tier: number;
     updatedAt: string;
     /** Model homes only: the authored flavour line. */
@@ -75,6 +79,7 @@ export function modelHomeEntries(): HomeDirectoryEntry[] {
         teamName: home.snapshot.teamName,
         leaderSpecies: home.snapshot.leaderSpecies,
         badge: home.snapshot.badge,
+        rankTier: home.snapshot.rankTier,
         tier: home.snapshot.tier,
         updatedAt: home.snapshot.updatedAt,
         blurbKey: home.blurbKey,
@@ -132,6 +137,7 @@ export class HomeService {
             roomFrom(saved.get(EXTERIOR_ID), EXTERIOR_ID, yard.w, yard.h),
         ];
 
+        const rank = rankForRp(profile.rankPoints);
         const draft: HomeSnapshot = {
             tier,
             // The ground and the structure ride the snapshot (doc 33 §3, W5a):
@@ -146,7 +152,8 @@ export class HomeService {
             })),
             teamName: profile.teamName,
             leaderSpecies: leader?.species ?? 'Unknown',
-            badge: rankForRp(profile.rankPoints).badge,
+            badge: rank.badge.glyph,
+            rankTier: rank.tier,
             visibility: normalizeVisibility(home.visibility),
             updatedAt: home.updatedAt ?? '',
         };
@@ -337,7 +344,8 @@ function toDirectoryEntry(row: unknown): HomeDirectoryEntry | null {
         teamName: typeof raw['teamName'] === 'string' ? raw['teamName'] : 'Rescue Team',
         leaderSpecies:
             typeof raw['leaderSpecies'] === 'string' ? raw['leaderSpecies'] : 'Unknown',
-        badge: typeof raw['badge'] === 'string' ? raw['badge'] : '⚪',
+        badge: typeof raw['badge'] === 'string' ? raw['badge'] : RANK_TIERS[0].badge.glyph,
+        rankTier: typeof raw['rankTier'] === 'number' ? raw['rankTier'] : 0,
         tier: typeof raw['tier'] === 'number' ? raw['tier'] : 0,
         updatedAt: typeof raw['updatedAt'] === 'string' ? raw['updatedAt'] : '',
     };

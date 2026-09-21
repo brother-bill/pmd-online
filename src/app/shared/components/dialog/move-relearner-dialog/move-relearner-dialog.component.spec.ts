@@ -1,0 +1,326 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { TestBed } from '@angular/core/testing';
+import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { vi } from 'vitest';
+
+import { MoveRelearnerDialogComponent } from './move-relearner-dialog.component';
+import { SaveService } from '../../../../core/services/save/save.service';
+import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { BALANCE } from '../../../config/balance.config';
+
+/**
+ * Electivire's counter (doc 30 §1.5), end to end at the component level:
+ * pick a member, pick a page, pay, and see the roster written.
+ *
+ * Rendered against the REAL en.json, the same call `pond-dialog.component
+ * .spec.ts` makes — a spec with a stub dictionary would pass with the copy
+ * deleted, and the copy is what tells a player why a row is greyed.
+ *
+ * The SaveService is a fake with a real purse: `spendMoney` actually
+ * debits and actually refuses, because the money rule ("checked and debited
+ * in one mutation, so two fast confirms cannot both go through") is the one
+ * thing here that a player can lose real progress to.
+ */
+
+const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
+    .map(path => join(process.cwd(), path))
+    .find(existsSync);
+const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+function lookup(key: string): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) {
+        node = (node as Record<string, unknown> | undefined)?.[part];
+    }
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node;
+}
+
+const transStub = {
+    instant: (key: string, params?: Record<string, unknown>) => {
+        let value: string;
+        try {
+            value = lookup(key);
+        } catch {
+            return key;
+        }
+        return value.replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+            String(params?.[name] ?? `{{${name}}}`),
+        );
+    },
+};
+
+function member(patch: Partial<PmdRosterEntry> = {}): PmdRosterEntry {
+    return {
+        id: 'roster-1',
+        species: 'Charmander',
+        dexNo: 4,
+        level: 20,
+        xp: 0,
+        moves: ['Scratch'],
+        partySlot: 0,
+        isBossRecruit: false,
+        recruitedAt: '2026-09-21T00:00:00.000Z',
+        ...patch,
+    };
+}
+
+function makeSave(opts: { money?: number; rankPoints?: number; roster?: PmdRosterEntry[] } = {}) {
+    const state = {
+        money: opts.money ?? 10_000,
+        rankPoints: opts.rankPoints ?? 0,
+        roster: opts.roster ?? [member()],
+    };
+    return {
+        state,
+        patches: [] as { id: string; patch: Partial<PmdRosterEntry> }[],
+        getProfile: () => Promise.resolve({ money: state.money, rankPoints: state.rankPoints }),
+        getRoster: () => Promise.resolve(state.roster.map(entry => ({ ...entry }))),
+        spendMoney(amount: number) {
+            if (state.money < amount) return Promise.resolve(false);
+            state.money -= amount;
+            return Promise.resolve(true);
+        },
+        earnMoney(amount: number) {
+            state.money += amount;
+            return Promise.resolve(state.money);
+        },
+        updateRosterEntry(id: string, patch: Partial<PmdRosterEntry>) {
+            this.patches.push({ id, patch });
+            const entry = state.roster.find(row => row.id === id);
+            if (entry) Object.assign(entry, patch);
+            return Promise.resolve();
+        },
+    };
+}
+
+/** The protected surface this spec drives, named rather than cast per call. */
+interface Internals {
+    step(): string;
+    stockLoad: Promise<void>;
+    notice(): string;
+    money(): number;
+    options(): { label: string; value?: string; disabled?: boolean }[];
+    onSelected(event: {
+        index: number;
+        option: { label: string; value?: string; disabled?: boolean };
+    }): void;
+    goBack(): void;
+}
+
+/** Let every already-queued promise continuation run before asserting. */
+function flushMicrotasks(): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+async function open(save: ReturnType<typeof makeSave>) {
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: SaveService, useValue: save },
+            { provide: TranslationService, useValue: transStub },
+            { provide: DialogRef, useValue: { close: vi.fn() } },
+        ],
+    });
+    const fixture = TestBed.createComponent(MoveRelearnerDialogComponent);
+    fixture.detectChanges();
+    // The constructor's profile/roster read is a microtask.
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance as unknown as Internals;
+    return {
+        fixture,
+        component,
+        /** Confirm the row carrying `value`, the way the menu's output does. */
+        async pick(value: string) {
+            const option = component.options().find(row => row.value === value);
+            if (!option) throw new Error(`no option '${value}' on step ${component.step()}`);
+            component.onSelected({ index: 0, option });
+            // A purchase is a chain of awaits (spend → write → re-read the
+            // purse → say so), and the app is zoneless: `whenStable` settles
+            // change detection, not somebody else's promise chain. Drain the
+            // microtask queue first, then render what it left behind.
+            await flushMicrotasks();
+            // A page pick starts a stock read that can be real I/O on a cold
+            // dex (the first learnset load in the process); wait for it
+            // rather than for a timer.
+            await component.stockLoad;
+            await fixture.whenStable();
+            fixture.detectChanges();
+        },
+    };
+}
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('the counter opens on the team', () => {
+    it('lists the active party, leader first, and nobody in storage', async () => {
+        const save = makeSave({
+            roster: [
+                member({ id: 'stored', species: 'Bidoof', partySlot: -1 }),
+                member({ id: 'partner', species: 'Piplup', partySlot: 1 }),
+                member({ id: 'leader', species: 'Charmander', partySlot: 0 }),
+            ],
+        });
+        const ui = await open(save);
+
+        expect(ui.component.options().map(option => option.value)).toEqual([
+            'leader',
+            'partner',
+        ]);
+    });
+});
+
+describe('the relearn page', () => {
+    it('offers a move the Pokémon has already reached the level for', async () => {
+        const ui = await open(makeSave());
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+
+        // Charmander's level-7 move in the EoS table.
+        expect(ui.component.options().map(option => option.value)).toContain('Ember');
+    });
+
+    it('takes the money and writes the move onto the roster', async () => {
+        const save = makeSave({ money: 10_000 });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.pick('Ember');
+
+        expect(save.state.money).toBe(10_000 - BALANCE.relearnCost);
+        expect(save.patches).toHaveLength(1);
+        expect(save.patches[0].patch.moves).toEqual(['Scratch', 'Ember']);
+        // A move that APPENDED lands unlinked (doc 30 §1.6): one gap now
+        // exists where there were none, and it is open.
+        expect(save.patches[0].patch.moveLinks).toEqual([false]);
+        expect(ui.component.notice()).toContain('Ember');
+    });
+
+    it('greys a move it already knows instead of hiding it', async () => {
+        const ui = await open(makeSave({ roster: [member({ moves: ['Scratch', 'Ember'] })] }));
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+
+        const ember = ui.component.options().find(option => option.value === 'Ember')!;
+        expect(ember.disabled).toBe(true);
+        expect(ember.label).toContain('already knows it');
+    });
+
+    it('greys every move when the purse is short, and charges nothing', async () => {
+        const save = makeSave({ money: BALANCE.relearnCost - 1 });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+
+        expect(ui.component.options().every(option => option.disabled)).toBe(true);
+        expect(save.state.money).toBe(BALANCE.relearnCost - 1);
+        expect(save.patches).toHaveLength(0);
+    });
+
+    it('asks what to forget when all four slots are full', async () => {
+        const save = makeSave({
+            roster: [member({ moves: ['Scratch', 'Growl', 'Smokescreen', 'Dragon Rage'] })],
+        });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.pick('Ember');
+
+        expect(ui.component.step()).toBe('forget');
+        // Nothing is charged until the swap is answered.
+        expect(save.state.money).toBe(10_000);
+        expect(save.patches).toHaveLength(0);
+    });
+
+    it('backing out of the keep-4 page costs nothing', async () => {
+        const save = makeSave({
+            roster: [member({ moves: ['Scratch', 'Growl', 'Smokescreen', 'Dragon Rage'] })],
+        });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.pick('Ember');
+        ui.component.goBack();
+
+        expect(ui.component.step()).toBe('move');
+        expect(save.state.money).toBe(10_000);
+        expect(save.patches).toHaveLength(0);
+    });
+
+    it('swaps IN PLACE, so the slot keeps the links around it', async () => {
+        const save = makeSave({
+            roster: [
+                member({
+                    moves: ['Scratch', 'Growl', 'Smokescreen', 'Dragon Rage'],
+                    moveLinks: [true, false, false],
+                }),
+            ],
+        });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.pick('Ember');
+        await ui.pick('Smokescreen');
+
+        expect(save.patches[0].patch.moves).toEqual([
+            'Scratch',
+            'Growl',
+            'Ember',
+            'Dragon Rage',
+        ]);
+        expect(save.patches[0].patch.moveLinks).toEqual([true, false, false]);
+        expect(save.state.money).toBe(10_000 - BALANCE.relearnCost);
+    });
+});
+
+describe('the egg page', () => {
+    it('is shown and disabled below the rank, with the rank in the label', async () => {
+        const ui = await open(makeSave({ rankPoints: 0 }));
+        await ui.pick('roster-1');
+
+        const egg = ui.component.options().find(option => option.value === 'egg')!;
+        expect(egg.disabled).toBe(true);
+        expect(egg.label).toContain('Silver');
+    });
+
+    it('opens at the gated rank and charges the higher price', async () => {
+        // 300 RP is Silver (rank.config), which is `eggMoveRankTier` 3.
+        const save = makeSave({ rankPoints: 300, money: 10_000 });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+
+        const egg = ui.component.options().find(option => option.value === 'egg')!;
+        expect(egg.disabled).toBeFalsy();
+        expect(egg.label).toContain(String(BALANCE.eggMoveCost));
+
+        await ui.pick('egg');
+        const stock = ui.component.options().map(option => option.value);
+        expect(stock.length).toBeGreaterThan(0);
+        await ui.pick(stock[0]!);
+
+        expect(save.state.money).toBe(10_000 - BALANCE.eggMoveCost);
+        expect(save.patches[0].patch.moves).toContain(stock[0]);
+    });
+
+    it('teaches an evolved Pokémon its base form’s egg moves', async () => {
+        const save = makeSave({
+            rankPoints: 300,
+            roster: [member({ species: 'Charizard', level: 40, moves: ['Scratch'] })],
+        });
+        const charmander = makeSave({ rankPoints: 300 });
+        const evolved = await open(save);
+        await evolved.pick('roster-1');
+        await evolved.pick('egg');
+        const evolvedStock = evolved.component.options().map(option => option.value);
+        TestBed.resetTestingModule();
+
+        const base = await open(charmander);
+        await base.pick('roster-1');
+        await base.pick('egg');
+
+        expect(evolvedStock).toEqual(base.component.options().map(option => option.value));
+        expect(evolvedStock.length).toBeGreaterThan(0);
+    });
+});

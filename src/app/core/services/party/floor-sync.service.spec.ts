@@ -4,7 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { DOJO_DEFAULT_RULESET } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import { initialFloorState, upsertPeer } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
-import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
+import {
+    CLAIM_REASSERT_INTERVAL_MS,
+    DEFEAT_REASSERT_INTERVAL_MS,
+    FLOOR_SWEEP_INTERVAL_MS,
+} from '../../../shared/lib/multiplayer/protocol';
 import type { FloorEvent, FloorHistoryRequest, FloorHistoryPage, GridPos } from '../../../shared/lib/multiplayer/protocol';
 import { FloorSyncService } from './floor-sync.service';
 import { PartySessionService } from './party-session.service';
@@ -58,7 +62,10 @@ class FakeSession {
     peersOnFloor = (floor: number) =>
         this.presence.filter(p => p.location === 'dungeon' && p.floor === floor);
     broadcastFloorEvents = (events: FloorEvent[]) => void this.sent.push(...events);
-    sendFloorIntent = () => undefined;
+    /** Intents this client put on the wire (non-host path). */
+    intentsSent: { intent: { kind: string } }[] = [];
+    sendFloorIntent = (envelope: { intent: { kind: string } }) =>
+        void this.intentsSent.push(envelope);
     requestSnapshot = () => void (this.snapshotRequests += 1);
     sendSnapshot = (state: FloorSimState, to: string) =>
         void this.snapshotsSent.push({ state, to });
@@ -278,6 +285,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
                 byPeerId: PEER,
                 at: { x: 5, y: 6 },
                 itemKey: 'reviver_seed',
+                instanceId: 'i1:1',
             },
         };
         // PEER is not the host and never will be (SELF sorts lower than PEER,
@@ -305,6 +313,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
                 peerId: PEER,
                 at: { x: 4, y: 4 },
                 itemKey: 'poke_money',
+                instanceId: 'i1:1',
             },
         };
         session.onFloorEvent!(forged, PEER);
@@ -676,6 +685,137 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.desync()).toBeNull();
     });
 
+    /**
+     * Thrown-gift duplication (owner report 2026-09-21). The host side of
+     * this lives in floor-sim.spec.ts; these are the two CLIENT halves,
+     * because the bug was never in the arbitration — `isItemClaimed` was
+     * always right. It was in how the answer travelled: a refusal was an
+     * empty event list, which reached nobody, so the losing claimant kept
+     * the item it had already banked into its client-authoritative bag.
+     */
+    describe('a losing claim is rolled back on both sides of the host line', () => {
+        const TILE: GridPos = { x: 9, y: 4 };
+
+        it('non-host: the host’s refusal arrives as an event and un-banks the pickup', () => {
+            followFloor('aaa-host');
+            const rolledBack: { at: GridPos; itemKey: string; count: number }[] = [];
+            const retired: GridPos[] = [];
+            sync.onClaimRejected = (at, itemKey, count) =>
+                void rolledBack.push({ at, itemKey, count });
+            sync.onPeerClaimedItem = at => void retired.push(at);
+
+            // We step onto a thrown item and optimistically take the STACK
+            sync.claimItem(TILE, 'gravelerock', 3);
+            // …the host says PEER got there first. Before the fix this was
+            // silence and we kept all three.
+            session.onFloorEvent!(
+                { seq: 1, floor: 1, body: {
+                    kind: 'itemClaimRejected', peerId: SELF, at: TILE, itemKey: 'gravelerock',
+                } },
+                'aaa-host',
+            );
+            expect(rolledBack).toEqual([{ at: TILE, itemKey: 'gravelerock', count: 3 }]);
+            // …and the tile is retired here too, so we cannot try again
+            expect(retired).toEqual([TILE]);
+            // A second copy of the refusal must not refund us twice
+            session.onFloorEvent!(
+                { seq: 2, floor: 1, body: {
+                    kind: 'itemClaimRejected', peerId: SELF, at: TILE, itemKey: 'gravelerock',
+                } },
+                'aaa-host',
+            );
+            expect(rolledBack).toHaveLength(1);
+        });
+
+        it('non-host: a teammate’s winning claim takes the item off our floor', () => {
+            followFloor('aaa-host');
+            const retired: GridPos[] = [];
+            const rolledBack: GridPos[] = [];
+            sync.onPeerClaimedItem = at => void retired.push(at);
+            sync.onClaimRejected = at => void rolledBack.push(at);
+            session.onFloorEvent!(
+                { seq: 1, floor: 1, body: {
+                    kind: 'itemClaimed', peerId: PEER, at: TILE, itemKey: 'apple_red',
+                    instanceId: 'i1:1',
+                } },
+                'aaa-host',
+            );
+            expect(retired).toEqual([TILE]);
+            // We never optimistically took it, so nothing to give back
+            expect(rolledBack).toEqual([]);
+            // And a later pickup attempt never even reaches the wire: we
+            // hold the authoritative answer already
+            session.sent = [];
+            const sendIntent = vi.fn();
+            session.sendFloorIntent = sendIntent;
+            sync.claimItem(TILE, 'apple_red', 1);
+            expect(sendIntent).not.toHaveBeenCalled();
+            expect(rolledBack).toEqual([TILE]);
+        });
+
+        it('host: a losing peer’s claim is refused ON THE WIRE, not by silence', () => {
+            hostFloor();
+            session.onFloorIntent!(
+                { from: VICTIM, intent: { kind: 'claimItem', at: TILE, itemKey: 'apple_red' }, sentAt: 0 },
+                VICTIM,
+            );
+            expect(session.sent.map(e => e.body.kind)).toEqual(['itemClaimed']);
+
+            // This is the whole bug: PEER's claim used to produce NOTHING,
+            // so PEER never learned it had lost and kept the item.
+            session.sent = [];
+            session.onFloorIntent!(
+                { from: PEER, intent: { kind: 'claimItem', at: TILE, itemKey: 'apple_red' }, sentAt: 0 },
+                PEER,
+            );
+            expect(session.sent.map(e => e.body.kind)).toEqual(['itemClaimRejected']);
+            expect(session.sent[0].body).toEqual({
+                kind: 'itemClaimRejected',
+                peerId: PEER,
+                at: TILE,
+                itemKey: 'apple_red',
+            });
+        });
+
+        it('host: its own duplicate claim is refused without a round trip', () => {
+            hostFloor();
+            const rolledBack: { itemKey: string; count: number }[] = [];
+            sync.onClaimRejected = (_at, itemKey, count) =>
+                void rolledBack.push({ itemKey, count });
+
+            session.onFloorIntent!(
+                { from: PEER, intent: { kind: 'claimItem', at: TILE, itemKey: 'apple_red' }, sentAt: 0 },
+                PEER,
+            );
+            // Now WE walk onto our own stale copy of the tile. As host we
+            // already hold the authoritative answer, so the claim is refused
+            // here — no intent, no event, no seq spent on a foregone answer.
+            session.sent = [];
+            sync.claimItem(TILE, 'apple_red', 1);
+            expect(session.sent).toEqual([]);
+            expect(rolledBack).toEqual([{ itemKey: 'apple_red', count: 1 }]);
+        });
+
+        it('a fresh drop on a spent tile is claimable again', () => {
+            hostFloor();
+            const rolledBack: GridPos[] = [];
+            sync.onClaimRejected = at => void rolledBack.push(at);
+            session.onFloorIntent!(
+                { from: PEER, intent: { kind: 'claimItem', at: TILE, itemKey: 'apple_red' }, sentAt: 0 },
+                PEER,
+            );
+            // PEER throws something new onto it — a new object, new claim
+            session.onFloorIntent!(
+                { from: PEER, intent: { kind: 'dropItem', at: TILE, itemKey: 'oran_berry' }, sentAt: 0 },
+                PEER,
+            );
+            session.sent = [];
+            sync.claimItem(TILE, 'oran_berry', 1);
+            expect(session.sent.map(e => e.body.kind)).toEqual(['itemClaimed']);
+            expect(rolledBack).toEqual([]);
+        });
+    });
+
     // ─── a defeated player leaves the round (owner report 2026-09-21) ───
 
     /** Put an enemy on the floor so the danger-scoped lockstep is live. */
@@ -762,6 +902,172 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.isDownedShared(PEER)).toBe(true);
     });
 
+    // ─── SNATCH: the same ruling in both directions (owner 2026-09-21) ───
+
+    /**
+     * "It needs to work one way or the other. I think snatching should be
+     * the way it works."
+     *
+     * The three tests below are the owner's three symptoms, at the seam
+     * where they were produced: the host's own pickup never left its
+     * client, a peer's pickup never reached the OTHER peers, and a claim
+     * that lost was answered with silence. All of it was one hole — the
+     * verdict only ever reached the winner.
+     */
+    it('the host’s own pickup is broadcast like anyone else’s', () => {
+        hostFloor();
+        const at = { x: 3, y: 3 };
+        sync.claimItem(at, 'oran_berry');
+
+        // Before the fix this produced NOTHING on the wire: the host
+        // validated its own claim into local state and stopped there, so
+        // peers kept the item and could take it after the host had.
+        const claims = session.sent.filter(e => e.body.kind === 'itemClaimed');
+        expect(claims).toHaveLength(1);
+        expect(claims[0].body).toMatchObject({ peerId: SELF, at });
+
+        // …and a peer arriving second is refused OUT LOUD, not ignored. The
+        // refusal names the loser, so only that client rolls its pickup
+        // back while everyone still learns the tile is spent.
+        session.sent = [];
+        session.onFloorIntent!(
+            { from: PEER, intent: { kind: 'claimItem', at, itemKey: 'oran_berry' }, sentAt: 0 },
+            PEER,
+        );
+        expect(session.sent.map(e => e.body.kind)).toEqual(['itemClaimRejected']);
+        expect(session.sent[0].body).toMatchObject({ peerId: PEER, at });
+    });
+
+    it('a peer’s pickup is fanned out to everyone, and takes the item off OUR floor', () => {
+        hostFloor();
+        const at = { x: 3, y: 3 };
+        const snatched: { at: GridPos; by: string }[] = [];
+        sync.onItemSnatched = (tile, by) => void snatched.push({ at: tile, by });
+
+        session.onFloorIntent!(
+            { from: PEER, intent: { kind: 'claimItem', at, itemKey: 'oran_berry' }, sentAt: 0 },
+            PEER,
+        );
+        // The host used to record this and tell nobody — including itself.
+        // Walking over the tile later was the only way it ever found out,
+        // and by then the message read as if IT had lost a race.
+        expect(session.sent.map(e => e.body.kind)).toEqual(['itemClaimed']);
+        expect(snatched).toEqual([{ at, by: PEER }]);
+    });
+
+    it('losing a race rolls the bag back once, and only for the client that raced', () => {
+        followFloor('aaa-host');
+        const at = { x: 4, y: 4 };
+        const rollbacks: { itemKey: string; count: number }[] = [];
+        const snatched: string[] = [];
+        sync.onClaimRejected = (_at, itemKey, count) => void rollbacks.push({ itemKey, count });
+        sync.onItemSnatched = (_at, by) => void snatched.push(by);
+
+        sync.claimItem(at, 'oran_berry', 3);
+        session.onFloorEvent!(
+            {
+                seq: 1,
+                floor: 1,
+                body: {
+                    kind: 'itemClaimed',
+                    peerId: PEER,
+                    at,
+                    itemKey: 'oran_berry',
+                    instanceId: 'i1:1',
+                },
+            },
+            'aaa-host',
+        );
+        expect(rollbacks).toEqual([{ itemKey: 'oran_berry', count: 3 }]);
+        expect(snatched).toEqual([PEER]);
+
+        // The host re-asserting the same verdict (our own replayed claim
+        // coming back, or another loser's) must not refund us twice.
+        session.onFloorEvent!(
+            {
+                seq: 2,
+                floor: 1,
+                body: {
+                    kind: 'itemClaimed',
+                    peerId: PEER,
+                    at,
+                    itemKey: 'oran_berry',
+                    instanceId: 'i1:1',
+                },
+            },
+            'aaa-host',
+        );
+        expect(rollbacks).toHaveLength(1);
+    });
+
+    it('winning the race leaves the bag alone and stops the re-assert', async () => {
+        followFloor('aaa-host');
+        const at = { x: 4, y: 4 };
+        const rollbacks: GridPos[] = [];
+        sync.onClaimRejected = tile => void rollbacks.push(tile);
+
+        sync.claimItem(at, 'oran_berry');
+        session.onFloorEvent!(
+            {
+                seq: 1,
+                floor: 1,
+                body: {
+                    kind: 'itemClaimed',
+                    peerId: SELF,
+                    at,
+                    itemKey: 'oran_berry',
+                    instanceId: 'i1:1',
+                },
+            },
+            'aaa-host',
+        );
+        expect(rollbacks).toEqual([]);
+
+        // Confirmed → the lost-intent back-stop goes quiet.
+        session.intentsSent = [];
+        await vi.advanceTimersByTimeAsync(CLAIM_REASSERT_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
+        expect(session.intentsSent).toEqual([]);
+    });
+
+    it('an unanswered claim is re-sent until the host rules on it', async () => {
+        // Peer→host intents have no ack: a lost `claimItem` leaves us
+        // holding an item the host still believes is on the floor, and no
+        // floor hash can see it. So the claim is re-sendable by design.
+        followFloor('aaa-host');
+        session.intentsSent = [];
+
+        sync.claimItem({ x: 4, y: 4 }, 'oran_berry');
+        expect(session.intentsSent.map(e => e.intent.kind)).toEqual(['claimItem']);
+
+        await vi.advanceTimersByTimeAsync(CLAIM_REASSERT_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
+        expect(session.intentsSent.length).toBeGreaterThan(1);
+        expect(session.intentsSent.every(e => e.intent.kind === 'claimItem')).toBe(true);
+    });
+
+    it('a joiner’s snapshot hands the scene exactly the tiles to fix', () => {
+        followFloor('aaa-host');
+        const synced: { at: GridPos; item: { itemKey: string; by?: string } }[][] = [];
+        sync.onFloorItemsSynced = ledger => void synced.push(ledger);
+
+        // The host's view of the floor: one item taken, one dropped.
+        const snapshot: FloorSimState = {
+            ...initialFloorState(1, 'aaa-host'),
+            seq: 0,
+            items: {
+                '3,3': { id: 'i1:1', itemKey: 'oran_berry', count: 1, by: PEER },
+                '8,2': { id: 'i1:2', itemKey: 'apple_red', count: 4 },
+            },
+        };
+        session.onSnapshot!(snapshot, 'aaa-host');
+        vi.advanceTimersByTime(0);
+
+        expect(synced).toHaveLength(1);
+        const byTile = new Map(synced[0].map(e => [`${e.at.x},${e.at.y}`, e.item]));
+        expect(byTile.get('3,3')?.by).toBe(PEER);
+        expect(byTile.get('8,2')?.by).toBeUndefined();
+        expect(byTile.get('8,2')?.itemKey).toBe('apple_red');
+    });
+
     it('a revive puts them back on the board and back in the round roster', () => {
         hostFloor();
         seedCombat();
@@ -777,5 +1083,4 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.isDownedShared(VICTIM)).toBe(false);
         expect(sync.roundPeers().find(p => p.peerId === VICTIM)?.engaged).toBe(true);
     });
-
 });

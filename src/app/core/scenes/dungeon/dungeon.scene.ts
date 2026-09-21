@@ -89,7 +89,7 @@ import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
 import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
-import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
+import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, normalizeMoveLinks, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
 import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
@@ -111,7 +111,7 @@ import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { emitMoveVfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
-import { assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
+import { assignArenaSlots, assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import { participantsFor } from '../../../shared/lib/multiplayer/floor-state';
 import { recallParty } from '../../services/party/remembered-party';
@@ -145,6 +145,7 @@ import { StoryStateService } from '../../services/story/story-state.service';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../services/progress/progress.service';
+import { ProgressionService } from '../../services/progression/progression.service';
 import { SaveService } from '../../services/save/save.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { SyncService } from '../../services/sync/sync.service';
@@ -181,6 +182,7 @@ import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { SecretBazaarDialogComponent } from '../../../shared/components/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
 import { secondaryTerrainFor } from '../../../shared/config/secondary-terrain.config';
 import { applyLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
+import { entrantFromBoonRow, raidBoonRow } from '../../../shared/lib/dungeon/raid/raid-boon';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoResultsDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
 import type { DojoResultsData } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
@@ -197,7 +199,7 @@ import { getEmoteDef } from '../../../shared/config/emote-registry';
 import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
 import { ChatService } from '../../services/chat/chat.service';
-import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
+import { arenaSlotsAround, buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
@@ -258,7 +260,10 @@ import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-d
 import { DatabaseService } from '../../services/database/database.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RegistryService } from '../../services/registry/registry.service';
-import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
+import { RescueCodeService } from '../../services/rescue/rescue-code.service';
+import { RescueCodeDialogComponent } from '../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
+import type { RescueCodeDialogData } from '../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import { TestApiService } from '../../services/test-api/test-api.service';
 import { firstValueFrom } from 'rxjs';
 import type { DialogRef } from '@angular/cdk/dialog';
@@ -330,6 +335,7 @@ export class DungeonScene extends BaseScene {
     private readonly dungeonActionService = inject(DungeonActionService);
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
+    private readonly progression = inject(ProgressionService);
     private readonly saveService = inject(SaveService);
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
@@ -340,6 +346,7 @@ export class DungeonScene extends BaseScene {
     private readonly db = inject(DatabaseService);
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
+    private readonly rescueCodes = inject(RescueCodeService);
     private readonly testApi = inject(TestApiService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
@@ -457,6 +464,12 @@ export class DungeonScene extends BaseScene {
     private pitResumeParty: RunResume['pitParty'] | null = null;
     /** Roster entries backing the active allies, keyed by entity/roster id. */
     private allyRoster = new Map<string, PmdRosterEntry>();
+    /**
+     * Raid only (doc 18 §4): roster id → the member's REAL level, for every
+     * member the Summit's Boon raised. Empty outside a raid, and empty for a
+     * party already at or above the boon floor.
+     */
+    private raidBoonedFrom = new Map<string, number>();
     /** Quicksaved party vitals to re-apply after spawn (doc 09 §1 resume). */
     private pendingVitalsRestore: PmdRunPartyMember[] | null = null;
     /** Active wait-for-party stair vote (doc 10 §3), null outside a window. */
@@ -527,7 +540,13 @@ export class DungeonScene extends BaseScene {
         { destroy(): void; warpAway?(): void }
     >();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
-    private carryOver?: { stats: EntityStats; moves: string[]; pp?: number[] };
+    private carryOver?: {
+        stats: EntityStats;
+        moves: string[];
+        pp?: number[];
+        /** Move links (doc 30 §1.6) — a floor rebuild must not un-chain them. */
+        moveLinks?: boolean[];
+    };
     /**
      * Turns already spent on THIS floor, waiting for the engine being built
      * (doc 30 §1.3). Set by a mid-floor rebuild and by a quicksave resume —
@@ -561,6 +580,10 @@ export class DungeonScene extends BaseScene {
         // Pit resume: capture the copies' snapshot BEFORE anything consumes
         // the resume payload (initTurnSystem does, ahead of ally spawns)
         this.pitResumeParty = this.run.isPit() ? this.run.peekPitParty() : null;
+        // Phaser reuses the scene object across runs, so last run's boon
+        // ledger would otherwise still be here — and a stale entry blocks a
+        // perfectly ordinary expedition's roster write (doc 18 §4).
+        this.raidBoonedFrom.clear();
 
         // The saved leader decides which sprite/species the player runs as
         try {
@@ -575,6 +598,12 @@ export class DungeonScene extends BaseScene {
                 // Same shape in the dojo: a level-capped copy (dojo-config).
                 // `dojoLevelCap()` is null on the open mat — nothing to clamp.
                 this.leaderEntry = this.dojoCopyOf(this.leaderEntry, this.run.dojoLevelCap());
+            }
+            if (this.leaderEntry && this.run.isRaid()) {
+                // The Summit's Boon (doc 18 §4): a raid entrant is a copy
+                // RAISED to the boon floor — the same copy-at-the-door shape
+                // as the pit and the dojo, in the other direction.
+                this.leaderEntry = await this.raidBoonCopyOf(this.leaderEntry);
             }
             if (this.leaderEntry) {
                 this.currentPokemonId = String(this.leaderEntry.dexNo).padStart(4, '0');
@@ -1011,6 +1040,25 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A floor item on this tile has been claimed — by a teammate, or by us
+     * and then refused. Either way it is spent for good, so take it off our
+     * own floor and re-render, exactly as a local pickup does.
+     *
+     * Every client keeps its own copy of the floor's items; the claim list
+     * is the only shared fact about them. Leaving our copy standing after
+     * the claim is what let one object be banked twice: the tile kept
+     * offering itself, and for an item the thrower had MATERIALISED on its
+     * own floor (a thrown gift, doc 06 §3.6) the second bank had no
+     * matching refusal to undo it until the host started rejecting out
+     * loud. Retiring the tile means the second pickup never starts.
+     */
+    private retireClaimedTile(x: number, y: number): void {
+        if (!this.dungeonState.pickUpItem(x, y)) return;
+        this.itemManager?.clear();
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+    }
+
+    /**
      * Self-position drift back-stop (doc 10 §4): the enemy/ghost reconcilers
      * cover everyone EXCEPT our own player — a lost move intent (or a missed
      * rejection) leaves our sprite somewhere the shared state never agreed
@@ -1196,9 +1244,11 @@ export class DungeonScene extends BaseScene {
                 // Facing-only drift: snap the pose in place
                 enemy.warpTo({ ...enemy.position }, live.dir as Direction8);
             } else {
-                const occupant = this.entityGrid.getAt(live.pos);
-                if (occupant && occupant.id !== id) continue; // retry next tick
-                this.entityGrid.moveEntity(enemy, { ...enemy.position }, { ...live.pos });
+                // A teammate mirror yields the tile (EntityGrid.claimStep);
+                // a real body keeps it and we retry next tick.
+                if (!this.entityGrid.claimStep(enemy, { ...enemy.position }, { ...live.pos })) {
+                    continue;
+                }
                 enemy.warpTo({ ...live.pos }, live.dir as Direction8);
             }
             if (live.hp >= 0) enemy.stats.hp = Math.min(enemy.stats.maxHp, live.hp);
@@ -1430,6 +1480,16 @@ export class DungeonScene extends BaseScene {
             if (outOfPlay(peer)) continue;
             const to = { x: peer.x, y: peer.y };
             let mirror = this.peerMirrors.get(peer.peerId);
+            // A mirror that is no longer indexed on its own tile yielded it
+            // to a stronger claim (EntityGrid.claim/claimStep) and has to be
+            // re-derived from this sample rather than left as a ghost —
+            // invisible to `getAt`, so everything walks through it, and still
+            // holding a slot in `peerMirrors` so nothing rebuilds it.
+            if (mirror && !this.entityGrid.isIndexed(mirror)) {
+                this.entityGrid.remove(mirror); // also out of the entity list
+                this.peerMirrors.delete(peer.peerId);
+                mirror = undefined;
+            }
             if (
                 mirror &&
                 mirror.speciesName !== peer.species &&
@@ -1998,6 +2058,7 @@ export class DungeonScene extends BaseScene {
         this.playerAdapter.heldItemSticky = this.leaderEntry?.heldItemSticky === true;
         this.applyHeldBonuses(this.playerAdapter);
         let carriedPlayerPp: number[] | undefined;
+        let carriedMoveLinks: boolean[] | undefined;
         if (this.carryOver) {
             // Carry stats/XP/moves across the floor rebuild; stages reset per floor
             this.playerAdapter.stats = {
@@ -2012,6 +2073,7 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter.moves = [...this.carryOver.moves];
             this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
             carriedPlayerPp = this.carryOver.pp;
+            carriedMoveLinks = this.carryOver.moveLinks;
             this.carryOver = undefined;
         } else if (this.leaderEntry && this.leaderEntry.moves.length > 0) {
             this.playerAdapter.moves = [...this.leaderEntry.moves];
@@ -2039,6 +2101,9 @@ export class DungeonScene extends BaseScene {
             applyPermanentBoosts(this.playerAdapter.stats, this.leaderEntry?.statBoosts);
             applyIqStatSkills(this.playerAdapter.stats);
         }
+        // Raid boon marker (doc 18 §4) — the HUD says which level is lent.
+        // A carry-over already brought it up with the rest of the stats.
+        this.markRaidBoon(this.leaderEntry?.id, this.playerAdapter.stats);
 
         this.playerAdapter.wireEntityGrid(
             this.entityGrid,
@@ -2093,6 +2158,15 @@ export class DungeonScene extends BaseScene {
         if (carriedPlayerPp && this.playerAdapter) {
             this.turnEngine.setPpRestore(this.playerAdapter.id, carriedPlayerPp);
         }
+        // Move links (doc 30 §1.6) travel the same two roads PP does: across
+        // a floor rebuild from the carry-over, and into a fresh run from the
+        // roster entry. Normalised on the way in, so a save whose moveset has
+        // since shrunk (or a `maxLinkedMoves` the owner has turned down)
+        // arrives as a legal chain rather than an index into nothing.
+        this.turnEngine.playerMoveLinks = normalizeMoveLinks(
+            this.playerAdapter.moves,
+            carriedMoveLinks ?? this.leaderEntry?.moveLinks,
+        );
         for (const [allyId, carry] of this.allyCarry) {
             if (carry.pp) this.turnEngine.setPpRestore(allyId, carry.pp);
         }
@@ -2533,7 +2607,16 @@ export class DungeonScene extends BaseScene {
                     this.dungeonTurnStore.removeFromInventory(itemKey, count);
                     this.dungeonTurnStore.addMessage('A teammate snatched that item first!');
                 }
+                // Whoever won it, the tile is spent — clear it here too, or
+                // we walk back onto our own stale copy and try again
+                this.retireClaimedTile(at.x, at.y);
             };
+            // A teammate claimed a floor item: it is gone from THIS floor
+            // too. Without this the item stayed on our screen, pickable,
+            // and every step onto it re-banked and re-refunded it — and for
+            // a THROWN item, which the thrower materialised on its own
+            // floor, an un-refunded pickup was a duplicate (2026-09-21).
+            this.floorSync.onPeerClaimedItem = at => this.retireClaimedTile(at.x, at.y);
             // Optimistic-move rollback (doc 10 §4): our step lost the
             // same-tile race — snap back to the host's authoritative tile
             this.floorSync.onMoveRejected = at => {
@@ -2614,18 +2697,37 @@ export class DungeonScene extends BaseScene {
             // gap-free, so a Monster House can't be walked over unnoticed
             this.floorSync.onPeerStepped = (_peerId, to) =>
                 this.checkPeerMonsterHouse(to.x, to.y);
-            // A teammate's item hit the floor — materialize it here too
-            this.floorSync.onPeerItemDropped = (at, itemKey) => {
-                const existing = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
-                if (existing && !existing.pickedUp) return;
-                this.dungeonState.setItemAt(at.x, at.y, itemKey, 1);
+            // A teammate's item hit the floor — materialize it here too.
+            //
+            // The host ORDERED this drop, so it is the truth about that tile
+            // and overwrites whatever we still had there. The old version
+            // bailed out if our copy of the tile still held an item, which
+            // silently swallowed the commonest drop there is: a full-bag
+            // SWAP puts the new stack down on the very tile it just took one
+            // from, and until the claim reached us that tile still looked
+            // occupied. That is the "dropping items not synced… player host
+            // doesn't see it" half of the 2026-09-21 owner report, and it
+            // was a symptom of the claim never arriving, not of the drop.
+            this.floorSync.onPeerItemDropped = (at, itemKey, count) => {
+                this.dungeonState.setItemAt(at.x, at.y, itemKey, count);
                 EventBus.emit(AppEvents.ITEM_DROPPED, {
                     x: at.x,
                     y: at.y,
                     itemKey,
+                    count,
                     replicated: true,
                 });
             };
+            // Somebody else got there first (SNATCH, owner ruling
+            // 2026-09-21). Take the item off our floor whether or not we
+            // were racing for it — `onClaimRejected` above handles the bag
+            // and the message when we WERE, and says nothing when we were
+            // just a bystander watching a teammate pick something up.
+            this.floorSync.onItemSnatched = at => this.removeFloorItemAt(at.x, at.y);
+            // A wholesale ledger sync: our first snapshot as a mid-floor
+            // joiner, or a heal after a desync. Make our floor say what the
+            // shared one says — no more, no less.
+            this.floorSync.onFloorItemsSynced = ledger => this.reconcileFloorItems(ledger);
             this.floorSync.onEnemyReinforced = spawn =>
                 this.spawnReplicatedReinforcement(spawn);
             // Host-authoritative enemy replication (doc 10 §2 upgrade): only
@@ -3378,7 +3480,11 @@ export class DungeonScene extends BaseScene {
             this.itemManager?.clear();
             this.itemManager?.renderItems(this.dungeonState.getItemLocations());
             if (this.session.isActive() && !data.replicated) {
-                this.floorSync.reportItemDropped({ x: data.x, y: data.y }, data.itemKey);
+                this.floorSync.reportItemDropped(
+                    { x: data.x, y: data.y },
+                    data.itemKey,
+                    data.count ?? 1,
+                );
             }
         });
 
@@ -3504,6 +3610,13 @@ export class DungeonScene extends BaseScene {
             }
         });
 
+        // Move linking (doc 30 §1.6): the ground menu asks, the engine owns
+        // the flags and re-validates the ask. Arranging a chain costs no
+        // turn, so nothing is submitted to the action service here.
+        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index }) => {
+            this.turnEngine?.toggleMoveLink(index);
+        });
+
         this.onBus(AppEvents.RETURN_TO_HUB, async () => {
             if (this.run.sparring()) {
                 this.leaveSparArena();
@@ -3559,7 +3672,10 @@ export class DungeonScene extends BaseScene {
                 // reward, and it is the legendary.
                 const isRaid = this.run.isRaid();
                 if (!isRaid) {
-                    void this.progress.markCleared(def.index, def.id);
+                    // Clear AND re-evaluate the web (doc 21 §2): a clear is
+                    // the commonest reason a gate flips, and the results
+                    // dialog is one keypress from the gate that shows it.
+                    void this.progression.recordClear(def);
                 }
                 // Victory rewards (doc 03 §1): money scales with dungeon level
                 results.moneyEarned = 50 + this.run.dl() * 25;
@@ -3606,13 +3722,18 @@ export class DungeonScene extends BaseScene {
                     await this.maybeRecruitBoss(def);
                 }
             } else if (endReason === 'defeat') {
-                // Signed-in players may post an SOS and freeze the run instead.
+                // The player may post an SOS and freeze the run instead — to
+                // the board signed in, as a shareable CODE otherwise (doc 16
+                // tier 3).
                 // No pit rescues: rescuers can't reconstruct level-5 copies.
                 // No raid rescues either: the job would name the dungeon the
                 // raid borrowed its skin from, sending rescuers to a normal
                 // expedition that has no downed team in it.
+                // No dojo rescues: a bout is not a place anyone can be sent
+                // to, and its def is not in the registry — nothing on the
+                // other side could name the mat, let alone rebuild it.
                 runFrozen =
-                    def && !this.run.isPit() && !this.run.isRaid()
+                    def && !this.run.isPit() && !this.run.isRaid() && !this.run.isDojo()
                         ? await this.maybePostRescue(def)
                         : false;
                 results.outcome = runFrozen ? 'sos' : 'collapse';
@@ -3670,7 +3791,7 @@ export class DungeonScene extends BaseScene {
             const missionDocs = await this.saveService.getMissions();
             for (const doc of missionDocs) {
                 if (!carriedIds.has(doc.id) || doc.status !== 'completed') continue;
-                if (rescueJobIdFrom(doc.id) !== null) {
+                if (rescueJobIdFrom(doc.id) !== null || rescueCodeFrom(doc.id)) {
                     results.rescuesCompleted++;
                 } else {
                     results.missionsCompleted.push(
@@ -3848,14 +3969,16 @@ export class DungeonScene extends BaseScene {
             this.markMissionObjectiveDone(data.missionId);
             // Player-rescue (doc 05 §4): tell the server the fallen team is saved
             const rescueJobId = rescueJobIdFrom(data.missionId);
-            if (rescueJobId !== null && this.ownsMission(data.missionId)) {
+            const rescueCode = rescueCodeFrom(data.missionId);
+            if ((rescueJobId !== null || rescueCode) && this.ownsMission(data.missionId)) {
                 this.dungeonTurnStore.addMessage('The fallen team is safe! Rescue complete!');
                 // The rescue column (doc 30 §3.3): yellow, on the rescuer's
                 // own tile, because that is where the fallen team is picked
                 // up from — the client sprite has already warped away above.
                 const at = this.player?.currentGridPosition;
                 if (at) emitColumn('rescue-arrival', { at });
-                void this.rescue.complete(rescueJobId);
+                if (rescueJobId !== null) void this.rescue.complete(rescueJobId);
+                if (rescueCode) this.mintAokCode(rescueCode);
             }
         });
 
@@ -4916,6 +5039,7 @@ export class DungeonScene extends BaseScene {
             // PPTracker, and without this snapshot every floor advance
             // silently refilled all PP (only statuses should reset)
             pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id),
+            moveLinks: this.turnEngine?.getMoveLinks(),
         };
         this.allyCarry.clear();
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
@@ -4958,6 +5082,13 @@ export class DungeonScene extends BaseScene {
             // (dojo-config), so the belt measures the team, not the grind.
             const levelCap = this.run.dojoLevelCap();
             party = party.map(m => this.dojoCopyOf(m, levelCap));
+        }
+        if (this.run.isRaid()) {
+            // Everyone on the team is raised to the boon floor, not just the
+            // leader (doc 18 §4): a level-20 party whose partners stayed at
+            // 8% of a raid member would still be carried, which is the thing
+            // the mechanism exists to stop.
+            party = await Promise.all(party.map(m => this.raidBoonCopyOf(m)));
         }
         for (const member of party) {
             // Mid-run rebuilds (floor advance, leader swap): only allies that
@@ -5016,6 +5147,8 @@ export class DungeonScene extends BaseScene {
             applyPermanentBoosts(stats, entry.statBoosts);
             applyIqStatSkills(stats);
         }
+        // Raid boon marker (doc 18 §4), same as the leader's copy of this line
+        this.markRaidBoon(entry.id, stats);
         const accessoryIds = await this.appearance.get(entry.id);
         // The tile was picked BEFORE the sprite load above — anything else
         // spawning in that window could have taken it. Re-check now, right
@@ -5121,7 +5254,17 @@ export class DungeonScene extends BaseScene {
                 // `partySlot > 0`, which is how the old leader comes back as
                 // an ally and the new one stops being spawned as one.
                 await this.saveService.setLeader(allyId);
-                this.leaderEntry = (await this.saveService.getLeader()) ?? this.leaderEntry;
+                const promoted = await this.saveService.getLeader();
+                // Re-read from the roster, so in a raid the new leader has
+                // to be re-boon'd (doc 18 §4) — the roster entry is the REAL
+                // one, and without this a mid-raid leader switch would drop
+                // the promoted ally back to their own level on the next
+                // fresh floor build.
+                this.leaderEntry = promoted
+                    ? this.run.isRaid()
+                        ? await this.raidBoonCopyOf(promoted)
+                        : promoted
+                    : this.leaderEntry;
             },
             rebuildLeader: async (pokemonId: string, at: GridPosition) => {
                 await this.rebuildLeaderSprite(pokemonId, { at, captureCarry: false });
@@ -5367,9 +5510,6 @@ export class DungeonScene extends BaseScene {
      * sees. The reducer half is already applied — this settles the half that
      * lives in the SCENE, in the order a late arrival needs it:
      *
-     * - items the party already took stop existing (the seed would otherwise
-     *   respawn every one of them under our feet — the same respawn a
-     *   quicksave resume suppresses with `markLooted`),
      * - enemies the party already killed are removed rather than left for us
      *   to fight alone,
      * - reinforcements poured in before we arrived (a robbed shop's wave)
@@ -5381,14 +5521,12 @@ export class DungeonScene extends BaseScene {
      *
      * Enemy POSITIONS and HP are deliberately not touched here: every one of
      * them is already in the adopted state, and `reconcileReplicatedEnemies`
-     * is the one place that snaps a local copy to it.
+     * is the one place that snaps a local copy to it. Neither are ITEMS:
+     * `FloorSyncService.adoptSnapshot` hands the same snapshot's claim
+     * ledger to `reconcileFloorItems` first, which is the one path that
+     * settles both halves of it — what the party took, and what it dropped.
      */
     private adoptSharedFloor(state: FloorSimState): void {
-        if (state.claimedItems.length > 0) {
-            this.dungeonState.markLooted([...state.claimedItems]);
-            this.itemManager?.clear();
-            this.itemManager?.renderItems(this.dungeonState.getItemLocations());
-        }
         for (const enemyId of state.defeatedEnemies) {
             const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
             if (!enemy) continue;
@@ -5652,8 +5790,16 @@ export class DungeonScene extends BaseScene {
         return { x: tileToWorld(peer.x), y: tileToWorld(peer.y) };
     }
 
-    /** Puppet client: replay one host-ordered enemy action (doc 10 §2). */
-    private async applyReplicatedEnemyAction(act: {
+    /**
+     * Puppet client: replay one host-ordered enemy action (doc 10 §2).
+     *
+     * A MOVE returns nothing on purpose, so FloorSyncService's ordered queue
+     * keeps draining: the step has already been committed to the grid, and
+     * only its walk tween is still outstanding. An ATTACK returns its promise
+     * — that one really does change the world (damage, status, faints) and
+     * the next event must not be applied over the top of it.
+     */
+    private applyReplicatedEnemyAction(act: {
         enemyId: string;
         action: 'move' | 'attack';
         direction: string;
@@ -5661,14 +5807,16 @@ export class DungeonScene extends BaseScene {
         moveName?: string;
         at?: { x: number; y: number };
         hits?: ReplicatedHit[];
-    }): Promise<void> {
+    }): Promise<void> | void {
         const engine = this.turnEngine;
         if (!engine || this.floorSync.isHosting()) return;
         const dir = (act.direction || 'down') as Direction8;
         if (act.action === 'move' && act.to) {
-            await engine.applyReplicatedEnemyMove(act.enemyId, { ...act.to }, dir);
-        } else if (act.action === 'attack') {
-            await engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName, act.hits);
+            engine.applyReplicatedEnemyMove(act.enemyId, { ...act.to }, dir);
+            return;
+        }
+        if (act.action === 'attack') {
+            return engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName, act.hits);
         }
     }
 
@@ -5705,6 +5853,47 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.addMessage('It’s a monster house!');
         this.beginMonsterHouseAmbush();
         if (this.floorSync.isHosting()) void this.springMonsterHouse();
+    }
+
+    /**
+     * Take a floor item off this client's board and redraw. Silent and
+     * idempotent on purpose: it is called for every claim we did not win,
+     * including plenty of tiles we never looked at, and the narration (if
+     * any) belongs to whoever lost a race for it.
+     */
+    private removeFloorItemAt(tileX: number, tileY: number): void {
+        if (!this.dungeonState.pickUpItem(tileX, tileY)) return;
+        this.itemManager?.clear();
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+    }
+
+    /**
+     * Make our floor agree with the shared item ledger (doc 10 §2, SNATCH
+     * ruling 2026-09-21).
+     *
+     * Every client generates the same items from the shared run seed, so
+     * the ledger only has to carry the DIFFERENCES: the tiles somebody has
+     * claimed, and the tiles somebody has dropped onto. Walking it is what
+     * lets a mid-floor joiner see exactly the items still unclaimed, and
+     * what heals a client whose own claim intent was lost — the one
+     * divergence the ordered event stream can never repair by itself.
+     */
+    private reconcileFloorItems(
+        ledger: { at: GridPosition; item: { itemKey: string; count: number; by?: string } }[],
+    ): void {
+        if (ledger.length === 0) return;
+        for (const { at, item } of ledger) {
+            if (item.by !== undefined) {
+                this.dungeonState.pickUpItem(at.x, at.y);
+                continue;
+            }
+            // Still free: a drop we may never have heard about. Re-lay it.
+            const existing = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+            if (existing && !existing.pickedUp && existing.itemKey === item.itemKey) continue;
+            this.dungeonState.setItemAt(at.x, at.y, item.itemKey, item.count);
+        }
+        this.itemManager?.clear();
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
     }
 
     /**
@@ -5957,44 +6146,53 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Collapse choice (doc 05 §4): a signed-in player can post an SOS instead
-     * of eating the penalty. Returns true when the run froze awaiting rescue.
+     * Collapse choice (doc 05 §4): an SOS instead of eating the penalty.
+     * Returns true when the run froze awaiting rescue.
+     *
+     * Two ways out, and the offer is made either way (doc 16 tier 3). Signed
+     * in, the SOS goes to the BOARD and any player can claim it. Signed out
+     * — or online and the post failed — it goes out as a shareable CODE the
+     * player reads to a friend, who regenerates the identical dungeon from
+     * the identical seed. The code path is why this no longer refuses a
+     * signed-out player outright: an account is a way to be rescued, not the
+     * only one.
      */
     private async maybePostRescue(def: DungeonDef): Promise<boolean> {
-        if (!this.auth.isSignedIn()) return false;
-
+        const online = this.auth.isSignedIn();
         const floor = this.dungeonTurnStore.floorNumber();
         const wantsRescue = await this.dialogService.confirm({
             title: 'Send an SOS?',
             body:
                 `Your team collapsed on B${floor}F of ${def.displayName}. ` +
-                'Post a rescue job so another player can save you? ' +
+                (online
+                    ? 'Post a rescue job so another player can save you? '
+                    : 'Send out a rescue code so a friend can come and get you? ') +
                 'Abandoning applies the normal collapse penalty.',
-            confirmLabel: 'Post SOS',
+            confirmLabel: online ? 'Post SOS' : 'Get a rescue code',
             cancelLabel: 'Abandon run',
         });
         if (!wantsRescue) return false;
 
         // Optional thank-you (2026-07-21): offer ONE item from the frozen
         // run's satchel or from storage as an extra rescuer reward. Nothing
-        // is deducted until the post succeeds.
-        const offer = await this.pickRescueReward();
+        // is deducted until the post succeeds. Only on the board path — a
+        // code carries no item, and setting one aside for a rescuer the
+        // server has never heard of would just strand it.
+        const offer = online ? await this.pickRescueReward() : null;
 
-        const profile = await this.saveService.getProfile();
-        const job = await this.rescue.post({
-            dungeonId: def.id,
-            dungeonIndex: def.index,
-            floor: Math.min(floor, 6),
-            seed: String(this.run.runSeed() >>> 0),
-            teamName: profile.teamName,
-            leaderSpecies: this.leaderEntry?.species ?? 'Unknown',
-            rewardItemId: offer?.itemKey,
-        });
+        const job = online
+            ? await this.rescue.post({
+                  dungeonId: def.id,
+                  dungeonIndex: def.index,
+                  floor: Math.min(floor, 6),
+                  seed: String(this.run.runSeed() >>> 0),
+                  teamName: (await this.saveService.getProfile()).teamName,
+                  leaderSpecies: this.leaderEntry?.species ?? 'Unknown',
+                  rewardItemId: offer?.itemKey,
+              })
+            : null;
         if (!job) {
-            this.dungeonTurnStore.addMessage(
-                "The SOS couldn't be sent (offline?) — the collapse stands.",
-            );
-            return false;
+            return this.freezeWithRescueCode(def, floor, online);
         }
 
         // Deduct the offered item now that the job exists: a satchel offer
@@ -6027,6 +6225,97 @@ export class DungeonScene extends BaseScene {
             rescueJobId: job.id,
             rescueRewardItem: offer?.itemKey ?? null,
         });
+        return true;
+    }
+
+    /**
+     * A code rescue reached its marker: there is no server to tell, so the
+     * rescuer is handed an ALL-CLEAR code to send back (doc 16 tier 3).
+     *
+     * It goes to the outbox rather than into a dialog here — this fires
+     * mid-floor, which is the worst moment to ask anyone to copy twenty
+     * letters, and the run still has to be walked out of. The log line says
+     * where to find it.
+     */
+    private mintAokCode(sosCode: string): void {
+        const reading = this.rescueCodes.read(sosCode);
+        if (!reading.ok) return;
+        const aok = this.rescueCodes.aokCodeFor(reading.code, this.leaderEntry?.species);
+        if (!aok) return;
+        this.rescueCodes.rememberAok({
+            code: aok,
+            dungeonId: reading.dungeon.id,
+            floor: reading.code.floor,
+            rescued: reading.speciesName,
+        });
+        this.dungeonTurnStore.addMessage(
+            'Send them the all-clear code — it is waiting on the bulletin board.',
+        );
+    }
+
+    /**
+     * The board-free SOS (doc 16 tier 3): freeze the run and hand the player
+     * a code instead of a job row.
+     *
+     * The code says everything a rescuer needs — dungeon, floor, seed, who
+     * fell — so nothing about this run has to exist on a server for someone
+     * else to walk the identical floors. `rescueJobId` stays null and
+     * `rescueCode` holds the code, which is how the hub tells "waiting on a
+     * friend" from "the board lost my job" when it next looks (see
+     * `resolveRescueStatus`).
+     */
+    private async freezeWithRescueCode(
+        def: DungeonDef,
+        floor: number,
+        triedBoard: boolean,
+    ): Promise<boolean> {
+        const code = this.rescueCodes.sosCodeFor(
+            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed() },
+            this.leaderEntry?.species,
+        );
+        if (!code) {
+            // Not a dungeon a code can name (a bout, a borrowed skin) — the
+            // collapse stands, exactly as it did before codes existed.
+            this.dungeonTurnStore.addMessage(
+                "The SOS couldn't be sent — the collapse stands.",
+            );
+            return false;
+        }
+
+        await this.db.saveRunState({
+            dungeonId: def.id,
+            runSeed: this.run.runSeed(),
+            floorNumber: floor,
+            belly: this.dungeonTurnStore.belly(),
+            inventory: this.dungeonTurnStore
+                .inventory()
+                .map(i => ({ itemKey: i.itemKey, count: i.count })),
+            party: this.snapshotPartyVitals(),
+            turnCount: this.dungeonTurnStore.turnNumber(),
+            turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
+            shopHostile: this.dungeonTurnStore.shopHostile(),
+            shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
+            status: 'awaiting-rescue',
+            rescueJobId: null,
+            rescueRewardItem: null,
+            rescueCode: code,
+        });
+
+        const ref = this.dialogService.open<RescueCodeDialogComponent, RescueCodeDialogData>(
+            RescueCodeDialogComponent,
+            {
+                data: {
+                    show: {
+                        code,
+                        title: 'Your team’s SOS code',
+                        body: triedBoard
+                            ? "The board couldn't be reached, so your SOS went out as a code. Give it to anyone with the game — they can reach you offline, and send back an all-clear code when they do."
+                            : 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do. It is on the bulletin board any time you need it again.',
+                    },
+                },
+            },
+        );
+        await firstValueFrom(ref.closed);
         return true;
     }
 
@@ -6467,6 +6756,10 @@ export class DungeonScene extends BaseScene {
      * sorted peer id; rank 0 takes the seeded tile, rank k takes the k-th
      * tile of a fixed-order BFS ring around it. Identical on all clients,
      * so it also seeds the round roster with expected peer positions.
+     *
+     * Authored rooms override the ring with their own formation: the dojo
+     * mat by seat, the boss arena by `partySpawns` (rank 0 keeps
+     * `playerSpawn`, so a solo entry lands exactly where it always did).
      */
     private mpSpawnAssignments(x: number, y: number): Map<string, { x: number; y: number }> {
         const ids = this.session
@@ -6476,6 +6769,13 @@ export class DungeonScene extends BaseScene {
         const data = this.dungeonRenderer.getDataManager();
         const spar = this.run.sparring();
         const arena = this.dojoArena;
+        const bossArena = this.bossArena;
+        if (!spar && bossArena && this.run.onBossFloor()) {
+            return assignArenaSlots(ids, bossArena.partySpawns, (tx, ty) => {
+                const tile = data.getTileAt(tx, ty);
+                return !!tile && tile.type !== 0;
+            });
+        }
         if (spar && arena) {
             const assignments = new Map<string, { x: number; y: number }>();
             const sideSize = spar.ruleset.mode === '2v2' ? 2 : 1;
@@ -6576,6 +6876,31 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A raid entrant: a COPY of a roster member raised to the Summit's Boon
+     * floor (doc 18 §4, `raid-boon.ts`), with the moveset it would know
+     * there. A member already at or above the floor is returned as
+     * themselves — the boon never lowers anyone, and a veteran's raid is
+     * bit-identical to the one that ships today.
+     *
+     * The raised members are REMEMBERED here (id → real level) because two
+     * things downstream need to tell a lent level from an earned one: the
+     * HUD marker, which must say "55 (from 20)" rather than quietly reading
+     * 55, and `persistLeader`, which must not write a borrowed level or a
+     * borrowed moveset over the player's save.
+     */
+    private async raidBoonCopyOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
+        const row = raidBoonRow(entry);
+        if (row.boonApplied) this.raidBoonedFrom.set(entry.id, row.ownLevel);
+        return entrantFromBoonRow(entry, row);
+    }
+
+    /** Stamp the boon marker on a freshly built entrant's stats (doc 18 §4). */
+    private markRaidBoon(rosterId: string | undefined, stats: EntityStats): void {
+        const realLevel = rosterId === undefined ? undefined : this.raidBoonedFrom.get(rosterId);
+        if (realLevel !== undefined) stats.raidBoonFrom = realLevel;
+    }
+
+    /**
      * The bout's authored team, on the mat's EAST spawn slots — the mirror
      * of the entrant's west ones, which is the whole fairness promise of
      * dojo-arena-builder made concrete. Opponents are ordinary enemies (not
@@ -6627,6 +6952,18 @@ export class DungeonScene extends BaseScene {
         return opponents;
     }
 
+    /**
+     * Does the Summit's Boon forbid writing this member's run back to the
+     * roster (doc 18 §4)? True only for a member the boon actually RAISED:
+     * their level is lent and — with `raidBoonLendsMoveset` — so are their
+     * four moves, and persisting either would launder the boon into the save
+     * and overwrite the moveset the player chose. A veteran the boon did not
+     * touch persists exactly as they do today, raid or not.
+     */
+    private raidBoonBlocksWrite(rosterId: string): boolean {
+        return !BALANCE.raidBoonWritesProgression && this.raidBoonedFrom.has(rosterId);
+    }
+
     private async persistLeader(): Promise<void> {
         // Pit runs never write progression back (level-5 copies, pit-config)
         if (this.run.isPit()) return;
@@ -6634,17 +6971,23 @@ export class DungeonScene extends BaseScene {
         // for a stronger reason: the entrant IS a discarded copy, so a write
         // here would push a level-capped stat block over the real member.
         if (this.run.isDojo()) return;
-        if (this.leaderEntry && this.playerAdapter) {
+        if (this.leaderEntry && this.playerAdapter && !this.raidBoonBlocksWrite(this.leaderEntry.id)) {
             const pp = this.turnEngine?.getPpSnapshot(this.playerAdapter.id);
+            // Links are edited from the ground menu mid-run (doc 30 §1.6), so
+            // they persist alongside the moves they belong to — a chain the
+            // player arranged on B2F is still arranged next time they enter.
+            const moveLinks = this.turnEngine?.getMoveLinks();
             await this.saveService.updateRosterEntry(this.leaderEntry.id, {
                 level: this.playerAdapter.stats.level,
                 xp: this.playerAdapter.stats.xp ?? 0,
                 moves: [...this.playerAdapter.moves],
                 ...(pp ? { pp } : {}),
+                ...(moveLinks ? { moveLinks } : {}),
             });
         }
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             if (!this.allyRoster.has(ally.id)) continue;
+            if (this.raidBoonBlocksWrite(ally.id)) continue;
             const pp = this.turnEngine?.getPpSnapshot(ally.id);
             await this.saveService.updateRosterEntry(ally.id, {
                 level: ally.stats.level,
@@ -7142,10 +7485,12 @@ export class DungeonScene extends BaseScene {
             onExclaim: () => void this.battleSfx.play('EVT_Emote_Exclaim_Surprised'),
         });
         const bossTile = { x: arena.playerSpawn.x, y: arena.bossSpawns[0].y };
-        const walkInTarget = {
-            x: arena.playerSpawn.x,
-            y: Math.floor((arena.playerSpawn.y + arena.bossSpawns[0].y) / 2),
-        };
+        // Our OWN slot in the formation, not the bare center: every client
+        // walks its local player in during this cutscene, so a shared target
+        // would end the scene with the whole party stacked on one tile.
+        // Solo (and rank 0) is the center, exactly as before.
+        const walkInTarget =
+            this.bossFormation().get(this.session.selfId) ?? this.bossCutsceneCenter(arena);
         return {
             director,
             music: this.musicService,
@@ -7401,10 +7746,58 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The arena tile the boss cutscene walks the party up to — midway
+     * between the spawn row and the boss row. Slot 0 of the formation.
+     */
+    private bossCutsceneCenter(arena: BossArena): GridPosition {
+        return {
+            x: arena.playerSpawn.x,
+            y: Math.floor((arena.playerSpawn.y + arena.bossSpawns[0].y) / 2),
+        };
+    }
+
+    /**
+     * Where every party member stands when the boss cutscene hands over to
+     * the fight: the arena's `partySpawns` formation re-anchored on the
+     * walk-in center, handed out by party order (sorted peer id — the one
+     * ordering every client already agrees on, and unlike join order it is
+     * the same list everywhere).
+     *
+     * Derived, never negotiated: each client places its OWN player from this
+     * map and mirrors the rest, so nobody sends a "spawn me here" intent and
+     * nobody has to be displaced off a tile a teammate already holds.
+     */
+    private bossFormation(): Map<string, GridPosition> {
+        const arena = this.bossArena;
+        if (!arena || arena.bossSpawns.length === 0) return new Map();
+        // The WHOLE party, deliberately not peersOnFloor: arrivals are
+        // staggered, so a floor-filtered list would give two clients two
+        // different formations for the same fight.
+        const ids = this.session.isActive()
+            ? this.session
+                  .peers()
+                  .map(p => p.peerId)
+                  .concat(this.session.selfId)
+            : [this.session.selfId];
+        const data = this.dungeonRenderer?.getDataManager();
+        return assignArenaSlots(
+            ids,
+            arenaSlotsAround(arena, this.bossCutsceneCenter(arena)),
+            (tx, ty) => {
+                const tile = data?.getTileAt(tx, ty);
+                return !!tile && tile.type !== 0;
+            },
+        );
+    }
+
+    /**
      * Cutscene: the WHOLE party falls in behind the walk-in target — the
      * local player's allies as live entities, and each party peer as a
      * display-only stand-in (their leader species) that walks in from the
-     * spawn tile. Slots fan out in rows of four, sized for 8-player parties.
+     * spawn tile. Peers walk to their own formation slot — the tile their
+     * real player is standing on when the scene ends — so the hand-off to
+     * the fight has nobody popping across the room. Allies (solo only, party
+     * runs are leader-only) keep the fan of four-per-row behind the leader.
      */
     private async walkAlliesToFlank(center: GridPosition): Promise<void> {
         const allies = (this.entityGrid?.getAllAllies() ?? []) as EnemyEntity[];
@@ -7412,6 +7805,7 @@ export class DungeonScene extends BaseScene {
             ? this.session.peersOnFloor(this.dungeonTurnStore.floorNumber())
             : [];
         const flanks = this.flankPositions(center, allies.length + peers.length);
+        const formation = this.bossFormation();
 
         const allyWalks = allies.slice(0, flanks.length).map(async (ally, i) => {
             if (typeof ally.cinematicWalkTo !== 'function') return;
@@ -7420,11 +7814,18 @@ export class DungeonScene extends BaseScene {
             this.entityGrid?.moveEntity(ally, from, { ...ally.position });
         });
 
-        const spawn = this.bossArena?.playerSpawn;
+        const entrance = this.bossArena?.playerSpawn;
+        // Each stand-in walks in from the tile its peer actually arrived on,
+        // so the cutscene mirrors what that client is really doing.
+        const arrivals =
+            entrance && peers.length > 0
+                ? this.mpSpawnAssignments(entrance.x, entrance.y)
+                : new Map<string, GridPosition>();
         const standInWalks = peers.map(async (peer, index) => {
-            const slot = flanks[allies.length + index];
-            if (!slot || !spawn) return;
-            const actor = await this.spawnCutsceneActor(peer.species, spawn);
+            const slot = formation.get(peer.peerId) ?? flanks[allies.length + index];
+            const from = arrivals.get(peer.peerId) ?? entrance;
+            if (!slot || !from) return;
+            const actor = await this.spawnCutsceneActor(peer.species, from);
             if (!actor) return;
             this.bossStandIns.push(actor);
             const targetX = tileToWorld(slot.x);
@@ -7509,6 +7910,11 @@ export class DungeonScene extends BaseScene {
             for (const standIn of this.bossStandIns) standIn.destroy();
             this.bossStandIns = [];
             this.resyncPlayerGrid(gridFrom);
+            // The stand-ins are gone and the live bodies take over — every
+            // client on its own slot, every mirror on the slot its owner is
+            // about to report. Under the white screen, so nothing is seen to
+            // move; a cutscene that was cut short settles here too.
+            this.settleBossFormation();
         }
 
         // Screen is white here: swap the lone guardian for the real swarm
@@ -7704,6 +8110,66 @@ export class DungeonScene extends BaseScene {
             this.entityGrid.moveEntity(this.playerAdapter, from, {
                 ...this.playerAdapter.position,
             });
+        }
+    }
+
+    /**
+     * Put the whole party on its boss-arena slots (doc 03 §1, doc 10 §2).
+     *
+     * The intro cutscene walks the LOCAL player up to the boss on every
+     * client at once, so without this the fight opened with everybody
+     * claiming one tile: the grid refused the stack and started displacing
+     * players across the room ("A teammate got there first!"). Each client
+     * derives the same formation from the arena and the party order, then
+     * places only its own player — the rest are mirrors, warped here so the
+     * fade-in already shows them where their next presence tick will say
+     * they are.
+     */
+    private settleBossFormation(): void {
+        const formation = this.bossFormation();
+        if (formation.size === 0 || !this.entityGrid) return;
+        const mine = formation.get(this.session.selfId);
+        if (mine && this.playerAdapter) {
+            const from = { ...this.playerAdapter.position };
+            if (from.x !== mine.x || from.y !== mine.y) {
+                // warpTo before the grid commit — the rollbackPlayerTo
+                // pattern (grid + sprite + camera together). claimStep, not
+                // moveEntity: a mirror still a tile stale on our slot yields.
+                this.playerAdapter.warpTo({ ...mine });
+                this.entityGrid.claimStep(this.playerAdapter, from, { ...mine });
+                this.lastReportedPos = { ...mine };
+            }
+        }
+        if (!this.session.isActive()) return;
+        for (const [peerId, slot] of formation) {
+            if (peerId === this.session.selfId) continue;
+            this.warpPeerTo(peerId, slot);
+        }
+    }
+
+    /** Snap a teammate's ghost AND grid mirror onto a tile, no glide. */
+    private warpPeerTo(peerId: string, at: GridPosition): void {
+        const ghost = this.ghostSprites.get(peerId);
+        if (ghost) {
+            this.tweens.killTweensOf(ghost.sprite);
+            this.tweens.killTweensOf(ghost.shadow);
+            const worldX = tileToWorld(at.x);
+            const worldY = tileToWorld(at.y);
+            ghost.sprite.setPosition(worldX, worldY);
+            ghost.shadow.setPosition(worldX, worldY);
+            ghost.walking = false;
+            // Facing the boss, like the stand-in that just left the tile
+            ghost.direction = 'up';
+            ghost.driver.setIdle('up');
+        }
+        const mirror = this.peerMirrors.get(peerId);
+        if (!mirror || !this.entityGrid) return;
+        if (mirror.position.x === at.x && mirror.position.y === at.y) return;
+        // Never displace a real body — the presence tick re-derives the
+        // mirror from the owner's own report a moment later anyway.
+        const occupant = this.entityGrid.getAt(at);
+        if (!occupant || occupant === mirror) {
+            this.entityGrid.moveEntity(mirror, { ...mirror.position }, { ...at });
         }
     }
 

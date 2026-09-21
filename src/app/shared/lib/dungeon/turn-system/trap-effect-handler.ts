@@ -39,6 +39,13 @@ export interface TrapEffectResult {
     pitfall?: boolean;
     /** Ring the floor: spring the Monster House, or summon if there is none. */
     alarm?: boolean;
+    /**
+     * Grudge Trap: lay Grudge on a whole side of the floor. The handler has
+     * no board, so it only names WHOSE side — the engine walks the entities.
+     * `'foes'` is the hostile side of the board; `'stepperFoes'` is the side
+     * opposing whoever sprang it (`BALANCE.grudgeTrapRelativeToStepper`).
+     */
+    grudge?: 'foes' | 'stepperFoes';
 }
 
 /**
@@ -430,6 +437,19 @@ const TRAP_EFFECTS: Record<TrapType, TrapEffect> = {
     [TrapType.Trigger]: (_h, _entity, context) => {
         context.addMessage('The trap let out a piercing alarm!');
         return { alarm: true };
+    },
+    /**
+     * Grudge Trap (doc 30 §1.2): a whole side of the floor turns spiteful.
+     * Nothing happens to the stepper and nothing happens now — the price is
+     * paid later, one move at a time, every time a cursed Pokémon is felled.
+     *
+     * Who it catches when an ENEMY springs it is the one ruling this trap
+     * needed, and it is a BALANCE knob rather than a branch here: see
+     * `grudgeTrapRelativeToStepper`.
+     */
+    [TrapType.Grudge]: (_h, _entity, context) => {
+        context.addMessage('A grudge settled over the floor!');
+        return { grudge: BALANCE.grudgeTrapRelativeToStepper ? 'stepperFoes' : 'foes' };
     },
 };
 

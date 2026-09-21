@@ -48,6 +48,11 @@ function configure(state: FakeSave): {
                 useValue: {
                     whenLoaded: async () => {},
                     isCleared: (id: string) => state.clearedIds.includes(id),
+                    // Signals, as the real service exposes them: the shared
+                    // snapshot builder (doc 21 §2.1) reads the SETS now, not
+                    // a per-dungeon predicate over the whole registry.
+                    clearedIds: () => new Set(state.clearedIds),
+                    arrivedRegionIds: () => new Set<string>(),
                 },
             },
         ],

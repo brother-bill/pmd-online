@@ -5,8 +5,10 @@ import type { ChatPayload } from './chat-protocol';
 
 const PEER_A = 'aaa-peer';
 const PEER_B = 'bbb-peer';
-const SENDER_A = { name: 'Team Aurora', badge: '🥉' };
-const SENDER_B = { name: 'Team Bramble', badge: '⚪' };
+const SENDER_A = { name: 'Team Aurora', badge: '🥉', rankTier: 2 };
+// No tier: a teammate on a build that predates the field, whose rank the
+// log still carries as the glyph alone (see `ChatSenderInfo`).
+const SENDER_B = { name: 'Team Bramble', badge: '⚪', rankTier: 0 };
 
 const makeLog = () => new ChatLog(id => `[${id}]`, 10);
 

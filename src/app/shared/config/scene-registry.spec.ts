@@ -68,15 +68,22 @@ describe('scene registry — ENTER ownership is declared once', () => {
         expect(claimed.sort()).toEqual(ENTER_BINDINGS.map(e => e.scene).sort());
     });
 
-    it('leaves Enter to chat everywhere a player can talk from, bar the hub', () => {
+    it('leaves Enter to chat everywhere a player can talk from, bar the two', () => {
         // The dungeon is the surface the owner's 2026-09-21 report is about,
         // and the districts are the ones a new map lands on — none of them
         // may quietly claim the key.
+        //
+        // The exceptions are named, not derived from the registry (that would
+        // assert the table against itself): the hub's gate, and the Stadium,
+        // which became a world scene the same day it joined the party's
+        // presence room and kept the "use what is in front of you" binding it
+        // has always had.
+        const claimants: readonly Scenes[] = [Scenes.HubWorld, Scenes.Club];
         for (const key of WORLD_SCENES) {
-            if (key === Scenes.HubWorld) continue;
+            if (claimants.includes(key as Scenes)) continue;
             expect(sceneClaimsEnter(key), key).toBe(false);
         }
-        expect(sceneClaimsEnter(Scenes.HubWorld)).toBe(true);
+        for (const key of claimants) expect(sceneClaimsEnter(key), key).toBe(true);
     });
 
     it('treats an unregistered scene key as not claiming Enter', () => {

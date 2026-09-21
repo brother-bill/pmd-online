@@ -28,13 +28,27 @@
  *   node scripts/mp-two-clients.mjs                 # headed, pair, then leave both open
  *   node scripts/mp-two-clients.mjs --watch         # + desync watcher
  *   node scripts/mp-two-clients.mjs --dungeon       # + both enter a dungeon together
+ *   node scripts/mp-two-clients.mjs --dungeon --items   # + the floor-item scenario
+ *   node scripts/mp-two-clients.mjs --boss          # + the boss-arena spawn scenario
  *   node scripts/mp-two-clients.mjs --headless --watch --seconds 90
+ *   node scripts/mp-two-clients.mjs --dungeon --dupe-probe   # thrown-gift dupe
  *
  * Flags:
  *   --url <u>       default http://localhost:4201
  *   --headless      no windows (CI / quick capture)
  *   --watch         poll both clients and report only DISAGREEMENTS
  *   --dungeon       after pairing, take both into Tiny Woods
+ *   --items         run the floor-item scenario (implies --dungeon)
+ *   --boss          run the boss-arena spawn scenario (implies --dungeon):
+ *                   both jump to the arena, sit through the cutscene, and
+ *                   the tiles they end up on are compared across clients
+ *   --walk          keep both players stepping, so rounds turn over at
+ *                   gameplay rate instead of once per 60s AFK backstop
+ *                   (use with --dungeon — an idle floor barely moves)
+ *   --advance <n>   every n seconds, take BOTH clients down a floor
+ *                   (`__pmdTestApi.advanceFloor`) — the floor-rebuild path
+ *                   the owner's "usually when entering a new floor" names
+ *   --dupe-probe    (with --dungeon) run the thrown-gift duplication check
  *   --reload        reload B and report whether it rejoins on its own
  *   --kill-host     close whichever client holds the floor, and report who
  *                   takes over (use with --dungeon)
@@ -42,7 +56,17 @@
  *   --quiet         suppress the [MPSync] stream, keep desync reports
  *
  * This is a DEBUG harness, not a spec: it asserts nothing and fails nothing.
- * It exists so a human (or an agent) can watch two clients disagree.
+ * It exists so a human (or an agent) can watch two clients disagree — with
+ * THREE exceptions, each of which drives a scenario end to end and exits
+ * non-zero on a real result:
+ *
+ *  - `--dupe-probe` reproduces the thrown-gift duplication (see `dupeProbe`
+ *    at the bottom) and fails when it does,
+ *  - `--items` drives the floor-item sequence and prints ✓/✗ per step,
+ *    because "does the host see the item" is a yes/no question with a right
+ *    answer and no human worth making watch for it.
+ *  - `--boss` takes both into a boss arena and compares where the cutscene
+ *    left them, which is the one bug a screenshot of ONE client cannot show.
  */
 
 import { createRequire } from 'node:module';
@@ -101,7 +125,12 @@ const opt = (n, d) => {
 const URL = opt('url', 'http://localhost:4201');
 const HEADLESS = flag('headless');
 const WATCH = flag('watch');
-const DUNGEON = flag('dungeon');
+const ITEMS = flag('items');
+const BOSS = flag('boss');
+const DUNGEON = flag('dungeon') || ITEMS || BOSS;
+const WALK = flag('walk');
+const ADVANCE = Number(opt('advance', '0'));
+const DUPE_PROBE = flag('dupe-probe');
 const RELOAD = flag('reload');
 const KILL_HOST = flag('kill-host');
 const QUIET = flag('quiet');
@@ -130,7 +159,12 @@ async function openClient(browser, tag, starter) {
         const text = m.text();
         if (text.includes('[MPSync')) {
             if (!QUIET) say(tag, text);
-        } else if (/error|failed|uncaught/i.test(text) && m.type() === 'error') {
+        } else if (m.type() === 'error') {
+            // EVERY console.error, not just ones whose text says "error":
+            // `EntityGrid`'s refusal to stack two entities on one tile reads
+            // "enemy-0 cannot step onto peer-… at 9,18", and that line is the
+            // whole story when a replicated enemy step goes missing. It was
+            // filtered out by a keyword match and cost a repro run to notice.
             say(tag, `!! ${text.slice(0, 200)}`);
         }
     });
@@ -161,6 +195,260 @@ async function openPartyDialog(page) {
     const partyTab = page.getByRole('tab', { name: /party/i });
     if (await partyTab.count()) await partyTab.first().click().catch(() => {});
 }
+
+/**
+ * The floor-item scenario (owner report 2026-09-21, ticket #462).
+ *
+ * "Multiplayer - items not sharing, dropping items not synced… Player who
+ * is not host is able to pick up items host snatches even though host
+ * can't… I think snatching should be the way it works."
+ *
+ * The ruling is SNATCH: the first player to claim a floor item gets it and
+ * everyone else sees it vanish, no matter who is host. The old bug was that
+ * the rule ran in exactly ONE direction, so every step below is run from
+ * both sides — that symmetry IS the test:
+ *
+ *   1. host picks first  → the guest loses the item and cannot take it
+ *   2. guest picks first → the HOST loses the item and cannot take it
+ *   3. host drops        → the guest sees it on that tile
+ *   4. guest drops       → the host sees it on that tile
+ *   5. drop, then snatch → the dropped item is claimable like any other,
+ *                          and vanishes for the client that lost the race
+ *
+ * Items are laid down with `placeFloorItem`, which replicates NOTHING: it
+ * stands in for the seeded spawn both clients already agree on, so what is
+ * under test is the claim, not the placement. Pickups go through
+ * `takeFloorItem`, which is the real tile handler — same `ITEM_PICKED_UP`,
+ * same claim intent as walking onto the tile.
+ */
+async function runItemScenario(host, guest) {
+    const failures = [];
+    const check = (label, ok, detail = '') => {
+        console.log(`  ${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+        if (!ok) failures.push(label);
+    };
+
+    // The leader's TILE — `playerPos()` is world pixels, which is not what
+    // a tile-keyed item ledger is addressed by.
+    const pos = c =>
+        c.page.evaluate(() => window.__pmdTestApi.dungeonState().player?.position ?? null);
+    // `floorItems()` answers `{ items, claimed }` — the claim set is what
+    // the dupe probe compares; this scenario only asks what is still on the
+    // board, so it unwraps to the list.
+    const floorItems = c => c.page.evaluate(() => window.__pmdTestApi.floorItems().items);
+    /** Lay `itemKey` on an ABSOLUTE tile (the api takes leader-relative). */
+    const placeAt = async (c, itemKey, at) => {
+        const me = await pos(c);
+        return c.page.evaluate(
+            ([k, dx, dy]) => window.__pmdTestApi.placeFloorItem(k, dx, dy),
+            [itemKey, at.x - me.x, at.y - me.y],
+        );
+    };
+    /** Take from an ABSOLUTE tile, through the real pickup + claim. */
+    const takeAt = async (c, at) => {
+        const me = await pos(c);
+        return c.page.evaluate(
+            ([dx, dy]) => window.__pmdTestApi.takeFloorItem(dx, dy),
+            [at.x - me.x, at.y - me.y],
+        );
+    };
+    const hasItemAt = async (c, at) =>
+        (await floorItems(c)).some(i => i.x === at.x && i.y === at.y);
+    const messages = c =>
+        c.page.evaluate(() => (window.__pmdTestApi.dungeonState().messages ?? []).join(' | '));
+
+    /**
+     * Claims and drops cross the wire as intents and come back as ordered
+     * events, so nothing here is synchronous. Poll rather than sleep: a
+     * fixed wait is either a flake or a tax, and this harness runs on a box
+     * whose spare CPU is not a constant.
+     */
+    const settles = async (fn, timeout = 8_000) => {
+        const deadline = Date.now() + timeout;
+        for (;;) {
+            if (await fn()) return true;
+            if (Date.now() > deadline) return false;
+            await new Promise(r => setTimeout(r, 200));
+        }
+    };
+
+    console.log('\n  ── floor items: snatch arbitration ──\n');
+
+    // ── 1 & 2: one item, one tile, the race run from each side ──────────
+    for (const [first, second] of [[host, guest], [guest, host]]) {
+        const label = first === host ? 'host picks first' : 'peer picks first';
+        // A tile both clients agree about: the FIRST client's own feet.
+        const at = await pos(first);
+        await placeAt(first, 'oran_berry', at);
+        await placeAt(second, 'oran_berry', at);
+        check(
+            `${label}: both clients start with an item on ${at.x},${at.y}`,
+            (await hasItemAt(first, at)) && (await hasItemAt(second, at)),
+        );
+
+        const taken = await takeAt(first, at);
+        check(`${label}: the first client gets it`, taken === 'oran_berry', String(taken));
+
+        // THE regression. Before the ledger a claim's verdict reached only
+        // the winner, so the other client kept the item — and could take it.
+        check(
+            `${label}: it vanishes for the other client`,
+            await settles(async () => !(await hasItemAt(second, at))),
+        );
+        const second_take = await takeAt(second, at);
+        check(`${label}: the other client cannot take it`, second_take === null,
+            String(second_take));
+    }
+
+    // ── 3, 4 & 5: a drop, from each side, then a race for the drop ──────
+    for (const dropper of [host, guest]) {
+        const other = dropper === host ? guest : host;
+        const label = dropper === host ? 'host drops' : 'peer drops';
+        await dropper.page.evaluate(() => window.__pmdTestApi.addToRunInventory('apple_red', 1));
+        const before = new Set((await floorItems(other)).map(i => `${i.x},${i.y}`));
+        check(
+            `${label}: the drop goes through locally`,
+            (await dropper.page.evaluate(() => window.__pmdTestApi.dropFloorItem('apple_red'))) === true,
+        );
+
+        // "it's not appearing for other players to see. Player host doesn't
+        // see it." Both halves of that, one loop.
+        let at = null;
+        const appeared = await settles(async () => {
+            const fresh = (await floorItems(other)).filter(
+                i => i.itemKey === 'apple_red' && !before.has(`${i.x},${i.y}`),
+            );
+            at = fresh[0] ?? null;
+            return at !== null;
+        });
+        check(`${label}: the other client materializes it`, appeared,
+            at ? `${at.x},${at.y}` : 'never appeared');
+        if (!appeared) continue;
+
+        // A dropped item is a REAL item: snatchable like any other, by
+        // whoever claims it first — here, the client that did not drop it.
+        const grabbed = await takeAt(other, at);
+        check(`${label}: the other client can snatch the drop`, grabbed === 'apple_red',
+            String(grabbed));
+        check(
+            `${label}: the snatched drop vanishes for the dropper`,
+            await settles(async () => !(await hasItemAt(dropper, at))),
+        );
+        check(`${label}: the dropper cannot take it back`, (await takeAt(dropper, at)) === null);
+    }
+
+    note(`host log: ${await messages(host)}`);
+    note(`guest log: ${await messages(guest)}`);
+    return failures;
+}
+
+/**
+ * The boss-arena spawn scenario (owner report 2026-09-21).
+ *
+ * "When we load into a boss cutscene, after the scene ends and the fight
+ * begins, it spawns all players on the same tile, so they start teleporting
+ * people elsewhere in the room."
+ *
+ * The arena hands out one `playerSpawn`, and the intro cutscene walks the
+ * LOCAL player to the middle of the room — which is every client, for its
+ * own player. So the fight opened with the whole party claiming one tile,
+ * `EntityGrid` refusing the stack, and the losers being shoved somewhere
+ * else ("A teammate got there first!").
+ *
+ * Both clients jump to the arena with the `G` debug hotkey (`?debug`, the
+ * same key a human uses to skip the grind), click the cutscene through, and
+ * then answer the three questions the report is made of: are they on
+ * different tiles, do the two clients AGREE about which tiles, and did
+ * anyone get displaced getting there.
+ */
+async function runBossScenario(a, b) {
+    const failures = [];
+    const check = (label, ok, detail = '') => {
+        console.log(`  ${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+        if (!ok) failures.push(label);
+    };
+    const tile = c =>
+        c.page.evaluate(() => window.__pmdTestApi.dungeonState().player?.position ?? null);
+    const key = p => (p ? `${p.x},${p.y}` : 'nowhere');
+    const state = c =>
+        c.page.evaluate(() => ({
+            onBossFloor: window.__pmdTestApi.runState().onBossFloor,
+            enemies: window.__pmdTestApi.dungeonState().enemyCount,
+            mirrors: window.__pmdTestApi.peerMirrors(),
+            selfId: window.__pmdTestApi.partyState().selfId,
+            messages: window.__pmdTestApi.dungeonState().messages ?? [],
+        }));
+
+    console.log('\n  ── boss arena: one tile each ──\n');
+
+    for (const c of [a, b]) {
+        // Phaser's keyboard is on window; a focused chat box would eat the G.
+        await c.page.evaluate(() => document.activeElement?.blur?.());
+        await c.page.keyboard.press('g');
+    }
+    for (const c of [a, b]) {
+        await until(c.page, () => window.__pmdTestApi.runState().onBossFloor === true, {
+            label: `${c.tag} boss floor`,
+            timeout: 60_000,
+        }).catch(e => note(`${c.tag}: ${e.message}`));
+    }
+
+    // Click the cutscene through on both clients until the guardian is
+    // actually spawned — the intro ends by swapping the lone stand-in for
+    // the real fight, so `enemyCount` is the handover, not a timer.
+    const deadline = Date.now() + 180_000;
+    for (;;) {
+        const [sa, sb] = [await state(a), await state(b)];
+        if (sa.enemies > 0 && sb.enemies > 0) break;
+        if (Date.now() > deadline) {
+            note('the cutscene never handed over — is a choice box waiting?');
+            break;
+        }
+        for (const c of [a, b]) {
+            // Only ever click the box itself: the story dialog advances on
+            // click, and a stray Enter in the dungeon opens the chat.
+            const box = c.page.locator('[role=dialog]').first();
+            if (await box.isVisible().catch(() => false)) {
+                await box.click({ timeout: 1_000 }).catch(() => {});
+            }
+        }
+        await new Promise(r => setTimeout(r, 350));
+    }
+
+    const [sa, sb] = [await state(a), await state(b)];
+    const [ta, tb] = [await tile(a), await tile(b)];
+    check('both clients are in the arena', sa.onBossFloor && sb.onBossFloor);
+    check('the boss is up on both', sa.enemies > 0 && sb.enemies > 0,
+        `A:${sa.enemies} B:${sb.enemies}`);
+
+    // THE regression: one spawn tile for the whole party.
+    check('the two players are on different tiles', !!ta && !!tb && key(ta) !== key(tb),
+        `A:${key(ta)} B:${key(tb)}`);
+
+    // Distinct on each screen is not enough — both screens have to agree,
+    // or the host is resolving the fight against a teammate who isn't there.
+    const mirrorOf = (s, peerSelfId) =>
+        s.mirrors.find(m => m.id === `peer-${peerSelfId}`) ?? null;
+    const aSeesB = mirrorOf(sa, sb.selfId);
+    const bSeesA = mirrorOf(sb, sa.selfId);
+    check('A sees B where B says it is', !!aSeesB && key(aSeesB) === key(tb),
+        `A sees ${key(aSeesB)}, B is on ${key(tb)}`);
+    check('B sees A where A says it is', !!bSeesA && key(bSeesA) === key(ta),
+        `B sees ${key(bSeesA)}, A is on ${key(ta)}`);
+
+    // The symptom the owner actually watched happen.
+    for (const [c, s] of [[a, sa], [b, sb]]) {
+        const shoved = s.messages.filter(m => /got there first|swapped places/i.test(m));
+        check(`${c.tag} was never displaced`, shoved.length === 0, shoved.join(' | '));
+    }
+
+    note(`A log: ${sa.messages.join(' | ')}`);
+    note(`B log: ${sb.messages.join(' | ')}`);
+    return failures;
+}
+
+/** Set by --watch; prints how much of the run was actually comparable. */
+let reportWatch = () => {};
 
 async function main() {
     const browser = await chromium.launch({
@@ -260,6 +548,47 @@ async function main() {
         const hostA = await a.page.evaluate(() => window.__pmdTestApi.isFloorHost());
         const hostB = await b.page.evaluate(() => window.__pmdTestApi.isFloorHost());
         note(`floor host — A:${hostA} B:${hostB}`);
+
+        if (ITEMS) {
+            const host = hostA ? a : b;
+            const guest = hostA ? b : a;
+            const failures = await runItemScenario(host, guest);
+            if (failures.length) {
+                console.log(`\n  ${failures.length} item step(s) FAILED\n`);
+                await browser.close();
+                process.exit(1);
+            }
+            console.log('\n  all item steps passed\n');
+            // The scenario is the whole run only when nothing else was
+            // asked for. Every other flag drives the SAME pair afterwards,
+            // so returning here would silently skip it.
+            if (
+                !WATCH && SECONDS === 0 && !BOSS &&
+                !RELOAD && !KILL_HOST && !DUPE_PROBE && !WALK && ADVANCE <= 0
+            ) {
+                await browser.close();
+                return;
+            }
+        }
+
+        if (BOSS) {
+            // Runs last of the two scenarios on purpose: it ends the party
+            // on a boss floor there is no walking off.
+            const failures = await runBossScenario(a, b);
+            if (failures.length) {
+                console.log(`\n  ${failures.length} boss-spawn step(s) FAILED\n`);
+                await browser.close();
+                process.exit(1);
+            }
+            console.log('\n  all boss-spawn steps passed\n');
+            if (
+                !WATCH && SECONDS === 0 &&
+                !RELOAD && !KILL_HOST && !DUPE_PROBE && !WALK && ADVANCE <= 0
+            ) {
+                await browser.close();
+                return;
+            }
+        }
     }
 
     // ── reload → rejoin ────────────────────────────────────────────────────
@@ -351,6 +680,42 @@ async function main() {
         }
     }
 
+    // ── keep the floor busy ────────────────────────────────────────────────
+    //
+    // An idle party is a terrible test bed: nobody spends their allowance, so
+    // the round only turns over on the host's 60s AFK backstop and the enemy
+    // phase runs about five times in five minutes. Stepping both players puts
+    // the round back on gameplay cadence (~1/s), which is the rate the enemy
+    // replication actually has to keep up with.
+    if (WALK) {
+        note('walking both players (rounds turn over on actions, not the AFK timer)…');
+        const KEYS = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'];
+        let step = 0;
+        const walk = async () => {
+            // Opposite phases, so the two are not forever stepping in lockstep
+            // into each other and trading `occupied` rejections.
+            const ka = KEYS[step % KEYS.length];
+            const kb = KEYS[(step + 2) % KEYS.length];
+            step++;
+            await Promise.all([
+                a.page.keyboard.press(ka).catch(() => {}),
+                b.page.keyboard.press(kb).catch(() => {}),
+            ]);
+        };
+        setInterval(walk, 700).unref();
+    }
+
+    if (ADVANCE > 0) {
+        note(`taking both clients down a floor every ${ADVANCE}s`);
+        setInterval(() => {
+            void Promise.all(
+                [a, b].map(c =>
+                    c.page.evaluate(() => window.__pmdTestApi.advanceFloor()).catch(() => {}),
+                ),
+            ).then(() => note(`floor advance requested on both clients ${stamp()}`));
+        }, ADVANCE * 1000).unref();
+    }
+
     // ── the desync watcher ─────────────────────────────────────────────────
     if (WATCH) {
         note('watching for disagreements (only differences are printed)…');
@@ -359,12 +724,17 @@ async function main() {
                 .evaluate(() => {
                     const api = window.__pmdTestApi;
                     const d = api.dungeonState?.() ?? {};
+                    const r = api.roundState?.() ?? {};
                     return {
                         scene: api.currentScene?.() ?? null,
                         floor: d.floorNumber ?? null,
                         active: !!d.dungeonActive,
                         host: api.isFloorHost?.() ?? null,
-                        round: api.roundState?.()?.round ?? null,
+                        round: r.round ?? null,
+                        // How far into the host's ordered stream this client
+                        // has applied, and whether a replay is still running.
+                        seq: r.seq ?? null,
+                        replaying: r.replaying === true,
                         // Sorted so a pure ordering difference never reads as a desync.
                         enemies: (d.enemies ?? [])
                             .map(e => `${e.id}@${e.x},${e.y}:${e.hp}`)
@@ -374,39 +744,495 @@ async function main() {
                 })
                 .catch(() => null);
 
+        // Every replicated thing on a floor is a function of the events up to
+        // the applied seq, so two clients AT THE SAME SEQ must agree and two
+        // clients at different seqs have no reason to: the host applies its
+        // own enemy batch the instant it broadcasts, and the peer applies it
+        // one delivery later. Diffing across that window reports the network
+        // as a bug — loudly and constantly enough to bury a real one. So the
+        // comparison waits for the streams to line up, and `skipped` is what
+        // keeps that from being an excuse: a client that is PERSISTENTLY
+        // behind never lines up, and the summary says so.
         let last = '';
+        let compared = 0;
+        let skipped = 0;
+        let maxLag = 0;
         const tick = async () => {
             const [sa, sb] = await Promise.all([snap(a.page), snap(b.page)]);
             if (!sa || !sb) return;
             const diffs = [];
-            if (sa.floor !== sb.floor) diffs.push(`floor A=${sa.floor} B=${sb.floor}`);
             if (sa.scene !== sb.scene) diffs.push(`scene A=${sa.scene} B=${sb.scene}`);
-            if (sa.round !== sb.round) diffs.push(`round A=${sa.round} B=${sb.round}`);
             if (sa.host && sb.host) diffs.push(`BOTH claim floor host`);
-            const onlyA = sa.enemies.filter(e => !sb.enemies.includes(e));
-            const onlyB = sb.enemies.filter(e => !sa.enemies.includes(e));
-            if (onlyA.length) diffs.push(`enemies only A sees: ${onlyA.join(' ')}`);
-            if (onlyB.length) diffs.push(`enemies only B sees: ${onlyB.join(' ')}`);
+            // seq -1 = not on a synced floor at all (mid rebuild): the two
+            // enemy lists belong to different floors and diffing them is
+            // meaningless, not a finding.
+            if (sa.seq < 0 || sb.seq < 0 || sa.seq !== sb.seq || sa.replaying || sb.replaying) {
+                // Not comparable yet — one of them is mid-stream.
+                skipped++;
+                maxLag = Math.max(maxLag, Math.abs((sa.seq ?? 0) - (sb.seq ?? 0)));
+            } else {
+                compared++;
+                if (sa.floor !== sb.floor) diffs.push(`floor A=${sa.floor} B=${sb.floor}`);
+                if (sa.round !== sb.round) diffs.push(`round A=${sa.round} B=${sb.round}`);
+                const onlyA = sa.enemies.filter(e => !sb.enemies.includes(e));
+                const onlyB = sb.enemies.filter(e => !sa.enemies.includes(e));
+                if (onlyA.length) diffs.push(`enemies only A sees: ${onlyA.join(' ')}`);
+                if (onlyB.length) diffs.push(`enemies only B sees: ${onlyB.join(' ')}`);
+            }
             if (!diffs.length) return;
             const line = diffs.join(' | ');
             if (line === last) return; // don't spam a standing disagreement
             last = line;
-            console.log(`\n  ✗ DESYNC ${stamp()}  ${line}\n`);
+            console.log(`\n  ✗ DESYNC ${stamp()}  seq ${sa.seq}  ${line}\n`);
         };
         // `unref` so the watcher never outlives the run: a bare setInterval
         // keeps node's event loop alive, so `--watch --seconds n` hung forever
         // after the browser had already closed.
         setInterval(tick, 1000).unref();
+        reportWatch = () =>
+            note(
+                `watcher: ${compared} comparable tick(s), ${skipped} skipped ` +
+                    `(streams apart; worst seq gap ${maxLag})`,
+            );
+    }
+
+    if (DUPE_PROBE) {
+        if (!DUNGEON) {
+            note('--dupe-probe needs --dungeon (it throws an item on a shared floor)');
+        } else {
+            const failures = await dupeProbe(a, b);
+            await browser.close();
+            if (failures.length) {
+                console.log(`\n  ✗ ITEM DUPLICATION (${failures.length})`);
+                for (const f of failures) console.log(`      ${f}`);
+                process.exit(1);
+            }
+            console.log('\n  ✓ no duplication: every thrown item was claimed exactly once\n');
+            return;
+        }
     }
 
     if (SECONDS > 0) {
         note(`exiting in ${SECONDS}s`);
         await new Promise(r => setTimeout(r, SECONDS * 1000));
+        reportWatch();
         await browser.close();
         return;
     }
     note('both clients are open — play them against each other. Ctrl-C to stop.');
     await new Promise(() => {});
+}
+
+// ── the thrown-gift duplication probe ──────────────────────────────────────
+/**
+ * "I threw an item at the wall for a friend to pick up. They picked up the
+ * item, but then I was also able to pick up the item for myself." — owner,
+ * 2026-09-21.
+ *
+ * The invariant this checks is an ARITHMETIC one, not a visual one: the two
+ * bags together hold the same number of that item before and after the whole
+ * throw-and-catch, whichever client threw and whichever picked up. That is
+ * the only statement a duplication bug cannot satisfy, and it needs two live
+ * clients because bags are client-authoritative and floor items are
+ * per-client — only the claim ledger is shared, so one browser can never see
+ * the second copy.
+ *
+ * Deliberately NOT asserted: any wall-clock timing. Every wait here is on
+ * state (a tile reached, a floor item appearing, a claim landing).
+ */
+// An Oran Berry, not a Gravelerock: ammunition is "throw-only" and AIMS —
+// `itemThrowPath` re-points it at the nearest foe inside a cone, so the
+// direction the probe picked is not the direction it flies, and the first
+// run of this probe watched a carefully aimed rock curve into Piplup. A
+// berry follows facing, which is also what "I threw an item at the wall for
+// a friend to pick up" actually describes.
+const PROBE_ITEM = 'oran_berry';
+
+/** One client's view: its bag count of PROBE_ITEM, its floor, its claims. */
+function viewOf(page) {
+    return page.evaluate(key => {
+        const api = window.__pmdTestApi;
+        const state = api.dungeonState();
+        const floor = api.floorItems();
+        return {
+            bag: (api.runBagStacks() ?? [])
+                .filter(s => s.itemKey === key)
+                .reduce((n, s) => n + s.count, 0),
+            at: state.player ? { x: state.player.position.x, y: state.player.position.y } : null,
+            items: floor.items.filter(i => i.itemKey === key),
+            claimed: floor.claimed,
+            log: state.messages,
+        };
+    }, PROBE_ITEM);
+}
+
+/** Wait until `fn(view)` holds on this client, then return that view. */
+async function untilView(page, fn, label, timeout = 30_000) {
+    const deadline = Date.now() + timeout;
+    for (;;) {
+        const view = await viewOf(page);
+        if (fn(view)) return view;
+        if (Date.now() > deadline) {
+            throw new Error(`timed out waiting for ${label} — saw ${JSON.stringify(view)}`);
+        }
+        await new Promise(r => setTimeout(r, 250));
+    }
+}
+
+/**
+ * Shortest 4-neighbour route from the leader to `target`, computed IN the
+ * page (one round trip instead of one per tile) over the engine's own
+ * walkability. Returns the arrow presses, or null when nothing connects.
+ */
+function routeTo(page, target, blocked = []) {
+    return page.evaluate(({ t, blocked }) => {
+        const api = window.__pmdTestApi;
+        const closed = new Set(blocked.map(p => `${p.x},${p.y}`));
+        const start = api.dungeonState().player?.position;
+        if (!start) return null;
+        const STEPS = [
+            { key: 'ArrowUp', dx: 0, dy: -1 },
+            { key: 'ArrowRight', dx: 1, dy: 0 },
+            { key: 'ArrowDown', dx: 0, dy: 1 },
+            { key: 'ArrowLeft', dx: -1, dy: 0 },
+        ];
+        const k = p => `${p.x},${p.y}`;
+        // A teammate's tile is walkable and still refuses the step, so the
+        // route goes around them from the start — except at the destination,
+        // where stepping into them is the PMD swap and is allowed.
+        for (const mirror of api.peerMirrors?.() ?? []) closed.add(k(mirror));
+        const cameFrom = new Map([[k(start), null]]);
+        const queue = [start];
+        // Bounded: a floor is at most a few thousand tiles, and an unbounded
+        // flood over a walkability call is the one way this could hang.
+        for (let visited = 0; queue.length && visited < 4000; visited++) {
+            const cur = queue.shift();
+            if (cur.x === t.x && cur.y === t.y) {
+                const path = [];
+                for (let node = k(cur); cameFrom.get(node); node = cameFrom.get(node).from) {
+                    path.unshift(cameFrom.get(node));
+                }
+                return path.map(s => ({ key: s.key, x: s.x, y: s.y }));
+            }
+            for (const step of STEPS) {
+                const next = { x: cur.x + step.dx, y: cur.y + step.dy };
+                if (cameFrom.has(k(next))) continue;
+                // Walkability comes from the engine; OCCUPANCY does not —
+                // a teammate's tile is walkable and still refuses the step
+                // (the host rejects a same-tile race). `blocked` is where
+                // the walk has already been turned back, fed in by the
+                // caller so the next route goes around rather than
+                // hammering the same tile.
+                if (closed.has(k(next)) && !(next.x === t.x && next.y === t.y)) continue;
+                if (!api.tileAt(next.x, next.y)?.walkableForLeader) continue;
+                cameFrom.set(k(next), { from: k(cur), key: step.key, x: next.x, y: next.y });
+                queue.push(next);
+            }
+        }
+        return null;
+    }, { t: target, blocked });
+}
+
+/**
+ * Get a client off the tile it is standing on, onto any open neighbour that
+ * is not in `keepOff`. Returns whether it actually moved.
+ *
+ * Two players in a one-tile-wide corridor is not a routing problem — there
+ * is no route — so the probe does what the second player would: it takes a
+ * step back.
+ */
+async function stepAside(client, keepOff, idle) {
+    const options = await client.page.evaluate(keep => {
+        const api = window.__pmdTestApi;
+        const from = api.dungeonState().player?.position;
+        if (!from) return [];
+        const closed = new Set(keep.map(p => `${p.x},${p.y}`));
+        return [
+            { key: 'ArrowUp', dx: 0, dy: -1 },
+            { key: 'ArrowRight', dx: 1, dy: 0 },
+            { key: 'ArrowDown', dx: 0, dy: 1 },
+            { key: 'ArrowLeft', dx: -1, dy: 0 },
+        ]
+            .map(d => ({ key: d.key, x: from.x + d.dx, y: from.y + d.dy }))
+            .filter(t => !closed.has(`${t.x},${t.y}`))
+            .filter(t => api.tileAt(t.x, t.y)?.walkableForLeader);
+    }, keepOff);
+
+    for (const option of options) {
+        for (let attempt = 0; attempt < 4; attempt++) {
+            if (idle) {
+                await idle.page.evaluate(() => window.__pmdTestApi.waitTurn()).catch(() => {});
+            }
+            await client.page.keyboard.press(option.key);
+            const moved = await client.page
+                .waitForFunction(
+                    t => {
+                        const p = window.__pmdTestApi.dungeonState().player?.position;
+                        return !!p && p.x === t.x && p.y === t.y;
+                    },
+                    { x: option.x, y: option.y },
+                    { timeout: 2_500 },
+                )
+                .then(() => true)
+                .catch(() => false);
+            if (moved) return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Walk one client onto `target`, one committed tile at a time.
+ *
+ * Two things make a dungeon walk different from the hub's pixel walk:
+ *
+ * - a press that lands mid-round is DROPPED by design (see
+ *   `turn-pacing-probe.spec.ts`), so each tile is pressed until the leader
+ *   is standing on it rather than once-and-hope;
+ * - the other player is a solid object the pathfinder cannot see. A step
+ *   into an occupied tile is refused by the host, so a tile the walk gets
+ *   turned back from is added to `blocked` and the route is recomputed
+ *   AROUND it. The destination is exempt: stepping into a teammate there is
+ *   the PMD swap, which is allowed.
+ */
+async function walkOnto(client, target, idle) {
+    // The keyboard has to belong to the walker: a dialog left open by the
+    // pairing flow (or focus parked in the chat composer) swallows every
+    // arrow, and that is indistinguishable from a wall.
+    await client.page.evaluate(() => document.activeElement?.blur?.());
+    for (let i = 0; i < 6; i++) {
+        if ((await client.page.locator('[role=dialog]').count()) === 0) break;
+        await client.page.keyboard.press('Escape').catch(() => {});
+        await new Promise(r => setTimeout(r, 300));
+    }
+
+    const blocked = [];
+    for (let reroute = 0; reroute < 6; reroute++) {
+        const route = await routeTo(client.page, target, blocked);
+        if (!route) throw new Error(`${client.tag}: no route to ${target.x},${target.y}`);
+        let stuckAt = null;
+        for (const step of route) {
+            let arrived = false;
+            for (let attempt = 0; attempt < 6 && !arrived; attempt++) {
+                // Round lockstep (doc 10 §3): while anyone is engaged the
+                // round waits for EVERY engaged peer, so the walker's next
+                // step is gated on the other client spending its action. The
+                // AFK backstop would do it in 60s; the idle client passes its
+                // turn instead, which is what a second player would do.
+                if (idle) {
+                    await idle.page
+                        .evaluate(() => window.__pmdTestApi.waitTurn())
+                        .catch(() => {});
+                }
+                await client.page.keyboard.press(step.key);
+                arrived = await client.page
+                    .waitForFunction(
+                        t => {
+                            const p = window.__pmdTestApi.dungeonState().player?.position;
+                            return !!p && p.x === t.x && p.y === t.y;
+                        },
+                        { x: step.x, y: step.y },
+                        { timeout: 2_500 },
+                    )
+                    .then(() => true)
+                    .catch(() => false);
+            }
+            if (!arrived) {
+                stuckAt = step;
+                break;
+            }
+        }
+        if (!stuckAt) return;
+        // The commonest blocker IS the other client, and in a corridor there
+        // is no way around them — so ask them to move rather than declaring
+        // the tile a wall. Only then is it treated as one.
+        const idleAt = idle ? (await viewOf(idle.page)).at : null;
+        if (idleAt && idleAt.x === stuckAt.x && idleAt.y === stuckAt.y) {
+            note(`${client.tag}: ${idle.tag} is on ${stuckAt.x},${stuckAt.y} — asking it to move`);
+            if (await stepAside(idle, [target], client)) continue;
+        }
+        note(`${client.tag}: ${stuckAt.x},${stuckAt.y} would not take a step — re-routing`);
+        blocked.push({ x: stuckAt.x, y: stuckAt.y });
+    }
+
+    // A stuck walk in a dungeon has three honest causes and they look
+    // identical from outside: a wall, someone standing there, and the
+    // keyboard belonging to something else. Name all three.
+    const why = await client.page.evaluate(t => {
+        const api = window.__pmdTestApi;
+        const state = api.dungeonState();
+        return {
+            at: state.player?.position ?? null,
+            phase: state.phase,
+            myTurn: api.roundState?.()?.myTurn ?? null,
+            round: api.roundState?.()?.round ?? null,
+            dialogs: api.hasOpenDialogs?.() ?? null,
+            focus: document.activeElement?.tagName ?? null,
+            targetWalkable: api.tileAt(t.x, t.y)?.walkableForLeader ?? null,
+        };
+    }, target);
+    throw new Error(
+        `${client.tag}: never reached ${target.x},${target.y} — ${JSON.stringify(why)}`,
+    );
+}
+
+/**
+ * One throw-and-catch. `thrower` puts the item on the floor, `first` picks it
+ * up, and then `second` walks over the same tile — which must come away with
+ * nothing. Returns the failures it found (empty = clean).
+ */
+async function throwAndCatch({ thrower, first, second, label }) {
+    const failures = [];
+    const before = {
+        [thrower.tag]: (await viewOf(thrower.page)).bag,
+        [first.tag]: (await viewOf(first.page)).bag,
+        [second.tag]: (await viewOf(second.page)).bag,
+    };
+    const total = (await viewOf(first.page)).bag + (await viewOf(second.page)).bag;
+    note(`${label}: bags before — ${JSON.stringify(before)} (total ${total})`);
+
+    // Throw at the WALL, not at the teammate: a thrown item that strikes a
+    // peer bounces off and is consumed (friendly-fire policy, doc 06 §3.6),
+    // so it never reaches the floor and there is nothing to claim twice.
+    // Aim down the clearest line that the other player is not standing in.
+    const other = thrower.tag === first.tag ? second : first;
+    const aim = await thrower.page.evaluate(range => {
+        const api = window.__pmdTestApi;
+        const state = api.dungeonState();
+        const from = state.player?.position;
+        if (!from) return null;
+        // Read the occupied tiles from the THROWER'S OWN simulation: the
+        // flight stops at the first entity it meets, and the teammate is a
+        // `RemotePeerEntity` that `dungeonState()` deliberately omits.
+        // Reading the other browser's position instead is not the same
+        // answer — the mirror follows presence, so it lags by a tick, and a
+        // rock thrown down a "clear" line still bounced off Piplup.
+        const occupied = new Set(
+            [
+                ...(state.allies ?? []),
+                ...(state.enemies ?? []),
+                ...(api.peerMirrors?.() ?? []),
+            ].map(e => `${e.x},${e.y}`),
+        );
+        const DIRS = [
+            { name: 'right', dx: 1, dy: 0 },
+            { name: 'left', dx: -1, dy: 0 },
+            { name: 'up', dx: 0, dy: -1 },
+            { name: 'down', dx: 0, dy: 1 },
+        ];
+        const open = DIRS.map(d => {
+            let reach = 0;
+            let clear = true;
+            for (let step = 1; step <= range; step++) {
+                const at = { x: from.x + d.dx * step, y: from.y + d.dy * step };
+                if (!api.tileAt(at.x, at.y)?.walkableForLeader) break;
+                if (occupied.has(`${at.x},${at.y}`)) {
+                    clear = false;
+                    break;
+                }
+                reach = step;
+            }
+            return { ...d, reach, clear };
+        }).filter(d => d.reach > 0 && d.clear);
+        // The longest clear line: the item lands furthest from the thrower,
+        // which is what "threw it at the wall for a friend" looks like.
+        open.sort((x, y) => y.reach - x.reach);
+        return { pick: open[0]?.name ?? null, from, occupied: [...occupied], open };
+    }, 10);
+    note(
+        `${label}: ${thrower.tag} at ${aim.from?.x},${aim.from?.y} sees occupied ` +
+            `[${aim.occupied.join(' ')}] → aiming ${aim.pick}`,
+    );
+    const direction = aim.pick;
+    if (!direction) throw new Error(`${thrower.tag}: no clear line to throw down`);
+
+    await thrower.page.evaluate(
+        ([key, dir]) => window.__pmdTestApi.throwItem(key, dir),
+        [PROBE_ITEM, direction],
+    );
+    const thrown = await untilView(
+        thrower.page,
+        v => v.items.length > 0,
+        `${thrower.tag}'s thrown ${PROBE_ITEM} to land`,
+    );
+    const tile = thrown.items[0];
+    note(`${label}: ${thrower.tag} threw ${direction} onto ${tile.x},${tile.y}`);
+
+    // …and it has to exist on the OTHER client too, or nobody could catch it
+    await untilView(
+        other.page,
+        v => v.items.some(i => i.x === tile.x && i.y === tile.y),
+        `${other.tag} to see the thrown item at ${tile.x},${tile.y}`,
+    );
+
+    // The catch.
+    await walkOnto(first, tile, second);
+    const won = await untilView(
+        first.page,
+        v => v.claimed.includes(`${tile.x},${tile.y}`),
+        `${first.tag}'s claim on ${tile.x},${tile.y}`,
+    );
+    note(`${label}: ${first.tag} picked it up — bag ${won.bag}`);
+
+    // The tile must now be spent on the LOSER's floor too. This is the half
+    // that was missing: the item sat there, pickable, on the thrower's own
+    // client, and its bag write was local and final.
+    const loserBefore = await viewOf(second.page);
+    if (loserBefore.items.some(i => i.x === tile.x && i.y === tile.y)) {
+        failures.push(
+            `${second.tag} still shows a ${PROBE_ITEM} at ${tile.x},${tile.y} after ` +
+                `${first.tag} claimed it`,
+        );
+    }
+
+    // Walk the loser over it anyway — a refused claim must leave its bag
+    // alone. Its baseline is read HERE, after the throw: the thrower is one
+    // of these two, and before the throw it was still holding the item.
+    const loserBaseline = loserBefore.bag;
+    await walkOnto(second, tile, first);
+    await new Promise(r => setTimeout(r, 1500)); // let any claim round-trip land
+    const after = {
+        [first.tag]: (await viewOf(first.page)).bag,
+        [second.tag]: (await viewOf(second.page)).bag,
+    };
+    const totalAfter = after[first.tag] + after[second.tag];
+    note(`${label}: bags after — ${JSON.stringify(after)} (total ${totalAfter})`);
+    if (totalAfter !== total) {
+        failures.push(
+            `${label}: net ${PROBE_ITEM} across both bags went ${total} → ${totalAfter} ` +
+                `(${JSON.stringify(after)})`,
+        );
+    }
+    if (after[second.tag] !== loserBaseline) {
+        failures.push(
+            `${label}: ${second.tag} went from ${loserBaseline} to ${after[second.tag]} ` +
+                `${PROBE_ITEM} by walking over a tile ${first.tag} had already claimed`,
+        );
+    }
+    return failures;
+}
+
+async function dupeProbe(a, b) {
+    note('dupe probe: clearing the floor so turn lockstep is not the variable');
+    for (const c of [a, b]) {
+        await c.page.evaluate(() => window.__pmdTestApi.clearEnemies());
+    }
+    // Exactly one of the item enters the world, into A's bag. Nothing below
+    // mints another, so "two bags hold one rock" is checkable arithmetic.
+    await a.page.evaluate(key => window.__pmdTestApi.addToRunInventory(key, 1), PROBE_ITEM);
+
+    const failures = [];
+    // A throws, B catches, A must not be able to take it as well — the
+    // owner's report, verbatim.
+    failures.push(...(await throwAndCatch({
+        thrower: a, first: b, second: a, label: 'A throws → B catches',
+    })));
+    // …and the reverse: the thrower picks its own gift back up, and the peer
+    // it was meant for comes away with nothing.
+    failures.push(...(await throwAndCatch({
+        thrower: b, first: b, second: a, label: 'B throws → B takes it back',
+    })));
+    return failures;
 }
 
 main().catch(e => {
