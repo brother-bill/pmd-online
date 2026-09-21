@@ -94,11 +94,19 @@ describe('Guild Grounds set dressing (doc 32 §2)', () => {
             minStationDistance: 24,
         });
         expect(MAP.npcs).toHaveLength(29);
-        // Exactly one placement collides with a station: PMDO's own Kecleon
-        // behind the market stall, which doc 32 §3 hands the mega stones to —
-        // the station draws that Kecleon itself, 8px away.
+        // Two placements collide with a station, and both are the same
+        // story: PMDO painted a townsfolk standing at a counter, and this
+        // game has since put its own keeper on that counter's marker.
+        //
+        //  - `Shop_Owner` is PMDO's Kecleon behind the market stall, which
+        //    doc 32 §3 hands the mega stones to — the station draws that
+        //    Kecleon itself, 8px away.
+        //  - `Tutor_Owner` is the one standing at PMDO's tutor stall, which
+        //    doc 30 §1.5 hands to Electivire. Dropping it is the point: two
+        //    bodies behind one counter is the duplicate-keeper bug the
+        //    owner reported on 2026-09-20, arriving by a different door.
         const dropped = MAP.npcs.filter(npc => !drawn.includes(npc));
-        expect(dropped.map(npc => npc.name)).toEqual(['Shop_Owner']);
+        expect(dropped.map(npc => npc.name)).toEqual(['Shop_Owner', 'Tutor_Owner']);
     });
 
     it('drops a species with no sprite rather than drawing a Substitute doll', () => {

@@ -50,9 +50,14 @@ import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMo
 import { abilitySpeedBoostInterval } from './ability-engine';
 import {
     applyLevelUps,
+    chainForMove,
     levelForXp,
+    linkAccuracyScale,
+    linksAfterAppend,
     movesLearnedAtLevel,
+    normalizeMoveLinks,
     shareXp,
+    toggleMoveLink,
     wildRecruitChance,
     xpForLevel,
     xpYield,
@@ -929,7 +934,7 @@ export class TurnEngine implements TurnEngineContext {
                 // Encore rewrites the swing before it is spent — the leader
                 // picked a move, the lock decides which one actually goes.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
-                await this.executeAttackStrike(playerAction, true);
+                await this.executeLinkedChain(playerAction);
 
                 // Extra/Quick Striker IQ: a bonus regular attack this turn. The
                 // roll is gated behind the skill (chance 0 → no RNG drawn), so a
@@ -1823,6 +1828,100 @@ export class TurnEngine implements TurnEngineContext {
             await this.drainTrapSteps();
 
             this.store.syncEntities(this.snapshotEntities());
+        }
+    }
+
+    /**
+     * Link flags for the LEADER's moveset (doc 30 §1.6) — `[i] === true`
+     * means move slot i chains into slot i+1. Set by the scene from the
+     * roster entry on floor entry, edited from the ground menu, and read
+     * back out through `getMoveLinks()` when the run persists.
+     *
+     * Public and plain, like `recruitMods` above it: the engine owns the
+     * live copy for the length of a floor and nothing else does. Allies and
+     * enemies have none — linking is something a player arranges in a menu,
+     * and neither of them has one.
+     */
+    playerMoveLinks: boolean[] = [];
+
+    /** The leader's live link flags, normalised against the current moveset. */
+    getMoveLinks(): boolean[] {
+        return normalizeMoveLinks(this.playerAdapter.moves, this.playerMoveLinks);
+    }
+
+    /**
+     * Flip the link between move slot `index` and the one after it, and push
+     * the new state to the HUD. Returns the flags actually stored — an
+     * illegal link (past the end, or over `BALANCE.maxLinkedMoves`) is
+     * refused by `toggleMoveLink` and comes back unchanged.
+     */
+    toggleMoveLink(index: number): boolean[] {
+        this.playerMoveLinks = toggleMoveLink(
+            this.playerAdapter.moves,
+            this.playerMoveLinks,
+            index,
+        );
+        this.store.syncEntities(this.snapshotEntities());
+        return this.playerMoveLinks;
+    }
+
+    /**
+     * The chain a player cast fires, as move names — the picked move alone
+     * unless linking is on AND the slot it came from chains forward.
+     *
+     * Derived HERE rather than carried on the action on purpose: every route
+     * into a cast (the ground menu, the move wheel, a menu action parked
+     * through an MP world tick) has to fire the same chain, and the only
+     * thing all of them agree on is the move's name.
+     */
+    private linkedChainFor(action: EntityAction): string[] {
+        // A charged release is the second half of a turn that was already
+        // spent, and the regular attack is not a move — neither chains.
+        if (!action.moveName || action.chargedRelease) {
+            return action.moveName ? [action.moveName] : [];
+        }
+        if (!BALANCE.linkedMovesEnabled) return [action.moveName];
+        return chainForMove(this.playerAdapter.moves, this.playerMoveLinks, action.moveName);
+    }
+
+    /**
+     * Spend the player's turn on a cast — one move, or the whole linked
+     * chain it heads (doc 30 §1.6).
+     *
+     * What a chain does NOT change is as much the point as what it does: it
+     * is still one turn, it still mirrors to the party as ONE intent (the
+     * caller's single `onPlayerActionCommitted`, so MP round accounting sees
+     * one action), and each move in it still goes through
+     * `executeAttackStrike` — so PP, seals, Taunt, Struggle, PP Saver and
+     * the friendly-fire report are the ordinary ones, per move, in order.
+     *
+     * The chain stops early when the leader goes down mid-way (a linked
+     * Explosion, recoil, a Counter) or the engine is torn down under it. It
+     * deliberately does NOT stop when a move misses or a target faints: EoS
+     * fires the whole link and so do we, which is what makes the accuracy
+     * tax a real cost rather than a formality.
+     */
+    private async executeLinkedChain(playerAction: EntityAction): Promise<void> {
+        const chain = this.linkedChainFor(playerAction);
+        if (chain.length <= 1) {
+            await this.executeAttackStrike(playerAction, true);
+            return;
+        }
+
+        const scale = linkAccuracyScale(chain.length);
+        this.addMessage(
+            `${this.playerAdapter.speciesName} unleashed a linked ${chain.join(' → ')}!`,
+        );
+        for (let step = 0; step < chain.length; step++) {
+            if (!this.running || this.playerAdapter.stats.hp <= 0) break;
+            // The first cast rides the animation the prompt already started;
+            // each later one re-arms its own, so a three-link plays three
+            // swings instead of one swing and two silent resolutions.
+            if (step > 0) this.playerAdapter.beginChainedAttack(chain[step]);
+            await this.executeAttackStrike(
+                { ...playerAction, moveName: chain[step], accuracyScale: scale },
+                true,
+            );
         }
     }
 
@@ -3415,7 +3514,12 @@ export class TurnEngine implements TurnEngineContext {
      */
     private annotateFriendlyFire(slots?: MoveSlotSnapshot[]): MoveSlotSnapshot[] | undefined {
         const sealed = this.playerAdapter.stats.sealedMoves ?? [];
-        return slots?.map(slot => {
+        // Link flags ride the same annotation pass (doc 30 §1.6): the slots
+        // are the only thing the HUD is handed, so the chain has to be on
+        // them or no chooser can draw it.
+        const links = this.getMoveLinks();
+        return slots?.map((slot, index) => {
+            if (links[index]) slot = { ...slot, linkedToNext: true };
             if (sealed.includes(slot.name)) slot = { ...slot, sealed: true };
             if (!hitsAllySide(slot.name)) return slot;
             let move;
@@ -4598,6 +4702,15 @@ export class TurnEngine implements TurnEngineContext {
                 if (entity.moves.length < 4) {
                     entity.moves.push(moveName);
                     this.ppTracker.addMove(entity.id, moveName);
+                    // A new slot arrives unlinked (doc 30 §1.6): joining the
+                    // chain that happened to end above it would link two
+                    // moves the player never chose to link.
+                    if (entity.isPlayer) {
+                        this.playerMoveLinks = linksAfterAppend(
+                            entity.moves,
+                            this.playerMoveLinks,
+                        );
+                    }
                     this.addMessage(`${entity.speciesName} learned ${moveName}!`);
                     continue;
                 }

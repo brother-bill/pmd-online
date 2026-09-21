@@ -83,6 +83,14 @@ export interface PmdRosterEntry {
     moves: string[];
     /** Remaining PP parallel to `moves`; absent = fully rested. */
     pp?: number[];
+    /**
+     * Move links (doc 30 §1.6): one flag per GAP in `moves` — `moveLinks[i]`
+     * true means slot i chains into slot i+1, so casting slot i spends both
+     * on one turn. Absent = nothing linked. Never trusted raw: every reader
+     * goes through `normalizeMoveLinks`, which trims it to the moveset it
+     * actually has and cuts any chain past `BALANCE.maxLinkedMoves`.
+     */
+    moveLinks?: boolean[];
     heldItem?: string | null;
     /**
      * The held item is STUCK (Sticky Trap, doc 30 §1.4; schema v7). It can't
@@ -543,10 +551,10 @@ export class DatabaseService {
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
-                    // v1 pp … v7 heldItemSticky — every step optional and
-                    // every strategy the identity; see `pmdRosterMigrations`
-                    // for which version added what and why none of them
-                    // reshape a stored Pokémon.
+                    // v1 pp … v8 moveLinks — every step optional and every
+                    // strategy the identity; see `pmdRosterMigrations` for
+                    // which version added what and why none of them reshape
+                    // a stored Pokémon.
                     migrationStrategies: pmdRosterMigrations,
                 },
                 pmdTownRecords: {
