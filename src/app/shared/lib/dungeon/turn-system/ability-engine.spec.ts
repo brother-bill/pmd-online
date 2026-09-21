@@ -6,6 +6,29 @@ import {
     abilitySurvivesOHKO,
     abilityAccuracyStageBonus,
     resolveFloorWeatherSetter,
+    abilityAnchorsItem,
+    abilityBlocksMoveFlag,
+    abilityBlocksSecondaries,
+    abilityCritBonus,
+    abilityCuresInWeather,
+    abilityDoubleStrikes,
+    abilityEvasionStageBonus,
+    abilityExtraPpCost,
+    abilityIgnoresRecoil,
+    abilityMaxesOffenseOnCrit,
+    abilityPairSpecialScalar,
+    abilityPausesAfterMove,
+    abilityPicksUpOnFloorEntry,
+    abilityRegenIntervalScalar,
+    abilityResistsWarp,
+    abilityReversesDrain,
+    abilitySecondaryChanceScalar,
+    abilitySleepAura,
+    abilityStatChangeScalar,
+    abilityStatusDuration,
+    abilitySuppressesExplosions,
+    abilityWondersGuard,
+    applyUnburdenOnItemLoss,
     type AbilityHitHooks,
 } from './ability-engine';
 import { StatusEngine, hasStatus } from './status-engine';
@@ -192,6 +215,209 @@ describe('ability-engine: damage-path predicates (Batch B)', () => {
     it('abilityAccuracyStageBonus is +2 for Compound Eyes, 0 otherwise', () => {
         expect(abilityAccuracyStageBonus(ent('a', 'Compound Eyes'))).toBe(2);
         expect(abilityAccuracyStageBonus(ent('a', 'Static'))).toBe(0);
+    });
+});
+
+describe('ability-engine: the batch that was described and inert (doc 16)', () => {
+    it('Super Luck adds a crit-rate bonus and nothing else does', () => {
+        expect(abilityCritBonus(ent('a', 'Super Luck'))).toBeGreaterThan(0);
+        expect(abilityCritBonus(ent('a', 'Compound Eyes'))).toBe(0);
+        expect(abilityMaxesOffenseOnCrit(ent('a', 'Anger Point'))).toBe(true);
+        expect(abilityMaxesOffenseOnCrit(ent('a', 'Super Luck'))).toBe(false);
+    });
+
+    it('Rock Head skips recoil, Liquid Ooze turns a drain around', () => {
+        expect(abilityIgnoresRecoil(ent('a', 'Rock Head'))).toBe(true);
+        expect(abilityIgnoresRecoil(ent('a', 'Sturdy'))).toBe(false);
+        expect(abilityReversesDrain(ent('a', 'Liquid Ooze'))).toBe(true);
+        expect(abilityReversesDrain(ent('a', 'Rock Head'))).toBe(false);
+    });
+
+    it('Serene Grace scales secondary chances; Shield Dust refuses them', () => {
+        expect(abilitySecondaryChanceScalar(ent('a', 'Serene Grace'))).toBe(2);
+        // 1 — not 0 — is what keeps a non-holder's arithmetic identical.
+        expect(abilitySecondaryChanceScalar(ent('a', 'Shield Dust'))).toBe(1);
+        expect(abilityBlocksSecondaries(ent('a', 'Shield Dust'))).toBe(true);
+        expect(abilityBlocksSecondaries(ent('a', 'Serene Grace'))).toBe(false);
+    });
+
+    it('Simple doubles stat changes and leaves everyone else at ×1', () => {
+        expect(abilityStatChangeScalar(ent('a', 'Simple'))).toBe(2);
+        expect(abilityStatChangeScalar(ent('a', 'Clear Body'))).toBe(1);
+    });
+
+    it('Wonder Guard lets only super-effective and typeless damage through', () => {
+        const shedinja = ent('a', 'Wonder Guard');
+        // PMD's scale: 1.4 is super-effective, 1.0 neutral, 0.7 resisted.
+        expect(abilityWondersGuard(shedinja, 1.4, false)).toBe(false);
+        expect(abilityWondersGuard(shedinja, 1.0, false)).toBe(true);
+        expect(abilityWondersGuard(shedinja, 0.7, false)).toBe(true);
+        // Its own PMD text: "Typeless moves (and thrown items) also deal damage."
+        expect(abilityWondersGuard(shedinja, 1.0, true)).toBe(false);
+        expect(abilityWondersGuard(ent('a', 'Sturdy'), 1.0, false)).toBe(false);
+    });
+
+    it('Soundproof reads the dex sound flag, not a move name', () => {
+        const voltorb = ent('a', 'Soundproof');
+        expect(abilityBlocksMoveFlag(voltorb, { sound: 1 })).toBe(true);
+        expect(abilityBlocksMoveFlag(voltorb, {})).toBe(false);
+        expect(abilityBlocksMoveFlag(voltorb, undefined)).toBe(false);
+        expect(abilityBlocksMoveFlag(ent('a', 'Sturdy'), { sound: 1 })).toBe(false);
+    });
+
+    it('Early Bird halves sleep only; Natural Cure caps everything at five', () => {
+        const noctowl = ent('a', 'Early Bird');
+        expect(abilityStatusDuration(noctowl, 'sleep', 6)).toBe(3);
+        expect(abilityStatusDuration(noctowl, 'yawn', 3)).toBe(2);
+        // A paralysis is not a sleeping status and is left alone.
+        expect(abilityStatusDuration(noctowl, 'paralysis', 7)).toBe(7);
+        // Never rounds a real sleep down to zero turns.
+        expect(abilityStatusDuration(noctowl, 'sleep', 1)).toBe(1);
+
+        const chansey = ent('a', 'Natural Cure');
+        expect(abilityStatusDuration(chansey, 'paralysis', 7)).toBe(5);
+        expect(abilityStatusDuration(chansey, 'paralysis', 3)).toBe(3);
+        // -1 is "until cured or the floor ends" — the cap is the whole point
+        // of "recover naturally, lasting at maximum five turns".
+        expect(abilityStatusDuration(chansey, 'poison', -1)).toBe(5);
+
+        expect(abilityStatusDuration(ent('a', 'Sturdy'), 'sleep', 6)).toBe(6);
+    });
+
+    it('the weather-gated abilities only fire under their own sky', () => {
+        expect(abilityCuresInWeather(ent('a', 'Hydration'), 'rain')).toBe(true);
+        expect(abilityCuresInWeather(ent('a', 'Hydration'), 'sunny')).toBe(false);
+        expect(abilityCuresInWeather(ent('a', 'Hydration'), null)).toBe(false);
+
+        expect(abilityRegenIntervalScalar(ent('a', 'Rain Dish'), 'rain')).toBe(0.5);
+        expect(abilityRegenIntervalScalar(ent('a', 'Rain Dish'), 'sunny')).toBe(1);
+        expect(abilityRegenIntervalScalar(ent('a', 'Sturdy'), 'rain')).toBe(1);
+
+        expect(abilityDoubleStrikes(ent('a', 'Chlorophyll'), 'sunny')).toBe(true);
+        expect(abilityDoubleStrikes(ent('a', 'Chlorophyll'), 'rain')).toBe(false);
+        expect(abilityDoubleStrikes(ent('a', 'Swift Swim'), 'rain')).toBe(true);
+        expect(abilityDoubleStrikes(ent('a', 'Swift Swim'), 'sunny')).toBe(false);
+
+        // The weather tokens here are the STORE's, which says 'sunny' where
+        // the weather-setter mechanic says 'sun'. A mismatch would make these
+        // silently never fire, which is what this line is guarding.
+        expect(abilityDoubleStrikes(ent('a', 'Chlorophyll'), 'sun')).toBe(false);
+    });
+
+    it('the conditional evasion abilities each answer to their own condition', () => {
+        const cacnea = ent('a', 'Sand Veil');
+        expect(abilityEvasionStageBonus(cacnea, 'sandstorm', false)).toBe(2);
+        expect(abilityEvasionStageBonus(cacnea, 'rain', false)).toBe(0);
+        // Sand Veil does not care about confusion, Tangled Feet not about sky.
+        expect(abilityEvasionStageBonus(cacnea, 'rain', true)).toBe(0);
+
+        const spinda = ent('a', 'Tangled Feet');
+        expect(abilityEvasionStageBonus(spinda, null, true)).toBe(2);
+        expect(abilityEvasionStageBonus(spinda, 'sandstorm', false)).toBe(0);
+
+        expect(abilityEvasionStageBonus(ent('a', 'Sturdy'), 'sandstorm', true)).toBe(0);
+    });
+
+    it('Pressure charges extra PP and the item/warp abilities answer plainly', () => {
+        expect(abilityExtraPpCost(ent('a', 'Pressure'))).toBe(1);
+        expect(abilityExtraPpCost(ent('a', 'Sturdy'))).toBe(0);
+        expect(abilityResistsWarp(ent('a', 'Suction Cups'))).toBe(true);
+        expect(abilityResistsWarp(ent('a', 'Sturdy'))).toBe(false);
+        expect(abilityAnchorsItem(ent('a', 'Sticky Hold'))).toBe(true);
+        expect(abilityAnchorsItem(ent('a', 'Sturdy'))).toBe(false);
+        expect(abilityPausesAfterMove(ent('a', 'Truant'))).toBe(true);
+        expect(abilityPausesAfterMove(ent('a', 'Sturdy'))).toBe(false);
+        expect(abilityPicksUpOnFloorEntry(ent('a', 'Pickup'))).toBe(true);
+        expect(abilityPicksUpOnFloorEntry(ent('a', 'Sturdy'))).toBe(false);
+    });
+
+    it('Suction Cups survives an entity that has no stats at all', () => {
+        // The universal trap entry asks this of whatever stepped on the tile,
+        // and the bag-only trap specs stand up a bare body with no stats.
+        const bare = { id: 'x', speciesName: 'Pikachu' } as unknown as DungeonEntity;
+        expect(() => abilityResistsWarp(bare)).not.toThrow();
+        expect(abilityResistsWarp(bare)).toBe(false);
+    });
+
+    it('Unburden raises movement speed once per loss and stops at the cap', () => {
+        const drifloon = ent('a', 'Unburden');
+        drifloon.stats.travelSpeed = 1;
+        expect(applyUnburdenOnItemLoss(drifloon)).toBe(true);
+        expect(drifloon.stats.travelSpeed).toBe(2);
+        drifloon.stats.travelSpeed = 4;
+        expect(applyUnburdenOnItemLoss(drifloon)).toBe(false);
+        expect(drifloon.stats.travelSpeed).toBe(4);
+
+        const other = ent('a', 'Sturdy');
+        other.stats.travelSpeed = 1;
+        expect(applyUnburdenOnItemLoss(other)).toBe(false);
+        expect(other.stats.travelSpeed).toBe(1);
+    });
+
+    it('Bad Dreams reports its bite and its reach; nothing else has one', () => {
+        expect(abilitySleepAura(ent('a', 'Bad Dreams'))).toEqual({
+            damage: expect.any(Number),
+            radius: expect.any(Number),
+        });
+        expect(abilitySleepAura(ent('a', 'Bad Dreams'))!.damage).toBeGreaterThan(0);
+        expect(abilitySleepAura(ent('a', 'Sturdy'))).toBeUndefined();
+    });
+
+    it('Plus and Minus boost each other and nobody else', () => {
+        const plusmon = ent('plus', 'Plus');
+        const minusmon = ent('minus', 'Minus');
+        const bystander = ent('other', 'Sturdy');
+
+        expect(abilityPairSpecialScalar(plusmon, [minusmon])).toBe(1.5);
+        expect(abilityPairSpecialScalar(minusmon, [plusmon])).toBe(1.5);
+        // Two Pluses are not a pair — EoS names the OTHER ability, both ways.
+        expect(abilityPairSpecialScalar(plusmon, [ent('p2', 'Plus')])).toBe(1);
+        expect(abilityPairSpecialScalar(plusmon, [bystander])).toBe(1);
+        expect(abilityPairSpecialScalar(plusmon, [])).toBe(1);
+        // A fainted partner is not on the floor with you.
+        expect(abilityPairSpecialScalar(plusmon, [ent('minus', 'Minus', 0)])).toBe(1);
+        // The holder cannot be its own partner even if the list includes it.
+        expect(abilityPairSpecialScalar(plusmon, [plusmon])).toBe(1);
+        expect(abilityPairSpecialScalar(bystander, [plusmon, minusmon])).toBe(1);
+    });
+
+    it('Damp names the holder that stops the explosion, whichever side it is on', () => {
+        const damp = ent('golduck', 'Damp');
+        expect(abilitySuppressesExplosions([ent('a', 'Sturdy'), damp])?.id).toBe('golduck');
+        expect(abilitySuppressesExplosions([ent('a', 'Sturdy')])).toBeUndefined();
+        expect(abilitySuppressesExplosions([undefined, ent('a', 'Sturdy')])).toBeUndefined();
+        // A fainted Damp holder is no longer "on the floor".
+        expect(abilitySuppressesExplosions([ent('golduck', 'Damp', 0)])).toBeUndefined();
+    });
+
+    it('Cute Charm is a physical-only contact status that names its source', () => {
+        // Special hit: the category gate comes BEFORE the roll, so no RNG is
+        // drawn at all — that is what keeps the seeded stream where the
+        // combat golden left it.
+        const special = harness([0.01]);
+        let drew = 0;
+        special.hooks.rng = () => (drew++, 0.01);
+        resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', 'Cute Charm'), specialMove(), 6, special.hooks);
+        expect(drew).toBe(0);
+        expect(special.statuses).toEqual([]);
+
+        // Physical hit, roll lands: infatuation, with the HOLDER as source.
+        const sources: (string | undefined)[] = [];
+        const physical = harness([0.01]);
+        physical.hooks.applyStatus = (e, s, from) => {
+            physical.statuses.push({ id: e.id, status: s });
+            sources.push(from?.id);
+            return true;
+        };
+        resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', 'Cute Charm'), physicalMove(), 6, physical.hooks);
+        expect(physical.statuses).toEqual([{ id: 'atk', status: 'infatuation' }]);
+        expect(sources).toEqual(['def']);
+    });
+
+    it('Static is still ANY damaging hit — physicalOnly did not leak onto it', () => {
+        const h = harness([0.05]);
+        resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', 'Static'), specialMove(), 6, h.hooks);
+        expect(h.statuses).toEqual([{ id: 'atk', status: 'paralysis' }]);
     });
 });
 

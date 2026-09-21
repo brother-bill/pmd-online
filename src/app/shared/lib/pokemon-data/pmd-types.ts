@@ -155,11 +155,18 @@ export interface PMDDamageContext {
      */
     typeless?: boolean;
     /**
-     * Rivalry's gender term. @smogon/calc builds both sides from a species
-     * name and a level, so its own Rivalry always reads "genderless" and
-     * multiplies by 1 — this is the single application, as an explicit PMD
-     * modifier. `null` is a real answer (Magnemite, the legendary birds) and
-     * switches the ability off, in both directions, exactly like Infatuation.
+     * Rivalry's gender term, threaded INTO @smogon/calc rather than applied
+     * on top of it. The calc does implement Rivalry, and a Pokemon built
+     * without a gender silently inherits its species' default one — so a
+     * holder was already collecting a multiplier off two invented genders,
+     * and adding our own would have doubled it. Supplying the real gender
+     * makes the calc's rule correct and keeps it the single application.
+     *
+     * `null` is a real answer (Magnemite, the legendary birds) and switches
+     * the ability off in both directions, exactly like Infatuation; omitting
+     * the field entirely leaves the calc's species default, which is only
+     * right for a caller that has no entity to ask.
+     *
      * Sourced from turn-system/gender.ts, which derives rather than rolls, so
      * asking costs no seeded draw.
      */

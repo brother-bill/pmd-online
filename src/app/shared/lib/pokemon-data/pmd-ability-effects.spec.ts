@@ -46,4 +46,73 @@ describe('pmd-ability-effects', () => {
     it('has broad coverage of the classic PMD ability roster', () => {
         expect(Object.keys(PMD_ABILITY_EFFECTS).length).toBeGreaterThanOrEqual(90);
     });
+
+    /**
+     * The distinction this table now carries, fenced so it cannot rot back
+     * into one undifferentiated pile of "described, does nothing".
+     */
+    it('reserves `none` for Levitate, which another system owns', () => {
+        const inert = Object.values(PMD_ABILITY_EFFECTS).filter(e => e.mechanic.kind === 'none');
+        // Levitate is a movement rule resolved by terrain-traversal and never
+        // reaches this engine. Anything else that is doing nothing has to say
+        // WHY, via `declined` — that is what stops a silent gap.
+        expect(inert.map(e => e.name)).toEqual(['Levitate']);
+    });
+
+    it('every declined ability states a reason worth reading', () => {
+        const declined = Object.values(PMD_ABILITY_EFFECTS).filter(
+            e => e.mechanic.kind === 'declined',
+        );
+        expect(declined.length).toBeGreaterThan(0);
+        for (const effect of declined) {
+            const { mechanic } = effect;
+            if (mechanic.kind !== 'declined') throw new Error('filtered above');
+            // The reason is printed verbatim in the wiki, so it has to be a
+            // sentence rather than a shrug.
+            expect(mechanic.reason.length, effect.name).toBeGreaterThan(30);
+            expect(mechanic.reason.trim().endsWith('.'), effect.name).toBe(true);
+        }
+    });
+
+    it('the retagged batch really carries the mechanic it claims', () => {
+        // Spot-checks across the shapes, so a mass retag that lost a field
+        // fails here rather than in a dungeon.
+        expect(getPMDAbilityMechanic('Super Luck')).toEqual({
+            kind: 'critBoost',
+            bonus: expect.any(Number),
+        });
+        expect(getPMDAbilityMechanic('Rock Head')).toEqual({ kind: 'noRecoil' });
+        expect(getPMDAbilityMechanic('Wonder Guard')).toEqual({ kind: 'superEffectiveOnly' });
+        expect(getPMDAbilityMechanic('Soundproof')).toEqual({
+            kind: 'moveFlagImmunity',
+            flag: 'sound',
+        });
+        expect(getPMDAbilityMechanic('Cute Charm')).toEqual({
+            kind: 'contactStatus',
+            status: 'infatuation',
+            chance: expect.any(Number),
+            physicalOnly: true,
+        });
+        // Rivalry, Scrappy and Plus/Minus are the damage path's, not ours.
+        for (const name of ['Rivalry', 'Scrappy', 'Plus', 'Minus']) {
+            expect(getPMDAbilityMechanic(name), name).toEqual({ kind: 'smogonDamage' });
+        }
+    });
+
+    it('Chlorophyll and Swift Swim name the store’s own weather tokens', () => {
+        // The weather-SETTER mechanic says 'sun' and the dungeon store says
+        // 'sunny'. A mechanic keyed off `getWeather()` has to use the store's
+        // word, or it compiles, ships, and silently never fires.
+        expect(getPMDAbilityMechanic('Chlorophyll')).toEqual({
+            kind: 'weatherDoubleStrike',
+            weather: 'sunny',
+        });
+        expect(getPMDAbilityMechanic('Swift Swim')).toEqual({
+            kind: 'weatherDoubleStrike',
+            weather: 'rain',
+        });
+        expect(getPMDAbilityMechanic('Sand Veil')).toMatchObject({ weather: 'sandstorm' });
+        expect(getPMDAbilityMechanic('Hydration')).toMatchObject({ weather: 'rain' });
+        expect(getPMDAbilityMechanic('Rain Dish')).toMatchObject({ weather: 'rain' });
+    });
 });

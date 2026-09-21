@@ -3,6 +3,20 @@ import { WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
 
 describe('WikiComponent', () => {
+    /**
+     * Every test here renders the WHOLE wiki — every section, every generated
+     * table — and the first also pays the TestBed compile. On an idle box
+     * that is under a second for the file; on a busy runner sharing a worker
+     * it has been seen at 5.7s, which is over vitest's 5s default, and the
+     * result is a red build that says nothing about the wiki.
+     *
+     * This is the unit-test cousin of the rule in CLAUDE.md about e2e specs
+     * and wall-clock: the timeout is not an assertion about how fast the
+     * page renders, so it is set well clear of the machine's mood rather
+     * than left on a default the page keeps growing towards.
+     */
+    const RENDER_TIMEOUT_MS = 30_000;
+
     it('renders readable content without a game, account, or asset service', async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent] }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
@@ -24,7 +38,7 @@ describe('WikiComponent', () => {
             expect(table.querySelectorAll('tbody th[scope="row"]').length).toBeGreaterThan(0);
         }
         fixture.destroy();
-    });
+    }, RENDER_TIMEOUT_MS);
 
     it('gives every section a heading, a nav entry and its sources disclosure', async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent] }).compileComponents();
@@ -56,7 +70,7 @@ describe('WikiComponent', () => {
             }
         }
         fixture.destroy();
-    });
+    }, RENDER_TIMEOUT_MS);
 
     it('labels the three states so a gap never reads as a bug', async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent] }).compileComponents();
@@ -72,7 +86,7 @@ describe('WikiComponent', () => {
         expect(text).toContain('One-hit knockout');
         expect(root.querySelectorAll('.note.difference').length).toBeGreaterThan(3);
         fixture.destroy();
-    });
+    }, RENDER_TIMEOUT_MS);
 
     it('keeps wide tables in a named, focusable scroll region', async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent] }).compileComponents();
@@ -88,5 +102,5 @@ describe('WikiComponent', () => {
             expect(region.getAttribute('aria-label')?.trim()).toBeTruthy();
         }
         fixture.destroy();
-    });
+    }, RENDER_TIMEOUT_MS);
 });

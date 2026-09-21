@@ -312,6 +312,19 @@ export const ABILITY_COUNTS = {
         .length,
 };
 
+/**
+ * How the abilities section opens about its gaps — a sentence rather than a
+ * number, because the number is now zero and "0 abilities are described but
+ * do nothing" is a worse way of saying "none are". It still READS the count,
+ * so the day one is added the page says so on its own.
+ */
+export function abilityGapSentence(): string {
+    const declined = `${ABILITY_COUNTS.declined} do nothing on purpose, and the table gives the reason for each`;
+    return ABILITY_COUNTS.inert === 0
+        ? `Every one of them now does something, or says why it does not: ${declined}.`
+        : `Of those, ${ABILITY_COUNTS.inert} are described and not yet built, and a further ${declined}.`;
+}
+
 /** The declined abilities and their reasons, for the prose below the table. */
 export const ABILITY_DECLINED: WikiTable = {
     caption: 'Abilities this game deliberately does not model, and why (read from the game data)',
@@ -821,7 +834,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Three ways an ability can reach the game', paragraphs: [
-                `${ABILITY_COUNTS.total} abilities carry a Mystery Dungeon description transcribed from Explorers of Sky, and that description — not the main-series one — is what the game shows you. Of those, ${ABILITY_COUNTS.inert} are described and not yet built; a further ${ABILITY_COUNTS.declined} do nothing on purpose, and the table says which and why.`,
+                `${ABILITY_COUNTS.total} abilities carry a Mystery Dungeon description transcribed from Explorers of Sky, and that description — not the main-series one — is what the game shows you. ${abilityGapSentence()}`,
                 'An ability that works does so by one of two routes. Some are handed straight to the damage calculator by name, which is how Thick Fat, Filter, Huge Power, Hustle, Download, Tinted Lens and the rest arrive. The others are implemented here, because the calculator never sees live HP, live status or the floor: the contact effects, the type absorbers, the immunities, the weather setters, Sturdy, Shed Skin, Speed Boost and the pinch quartet.',
                 'A few sit in between. Rivalry, Scrappy and the Plus/Minus pair are damage effects the calculator cannot work out for itself — it is handed a species and a level, so it has no gender, no live type chart of ours, and no idea whether a second Pokémon is standing on the floor — so their multipliers are applied here by hand instead.',
                 'An ability that is not in the table at all — mostly later-generation ones — still reaches the calculator by name, so it can affect damage even though no Mystery Dungeon description exists for it. What it will not do is anything outside damage.',
@@ -1179,7 +1192,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'In a dungeon', bullets: [
                 `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld rather than performed, including every one-hit knockout move. They are listed by reason in the moves section.`,
                 `${UNMODELLED_STATUSES.length} status conditions from the original games have no equivalent state here.`,
-                `${ABILITY_COUNTS.inert} abilities are described but do nothing. A further ${ABILITY_COUNTS.declined} do nothing on purpose; the abilities section names each one and the reason.`,
+                `${ABILITY_COUNTS.declined} abilities do nothing on purpose — two want a Terrified condition this game does not have, three want a Pokémon’s live typing or ability to change what a hit is worth, one wants to spawn a Pokémon mid-attack, and three are described as useless by the original game itself. The abilities section names each and why.${ABILITY_COUNTS.inert > 0 ? ` A further ${ABILITY_COUNTS.inert} are described and simply not built yet.` : ''}`,
                 `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
                 'The Grudge Trap is the one canon trap with no entry.',
                 'Nothing reveals traps on the minimap. That was a separate pair of glasses in the original games and this one does not have it — the X-Ray pair shows items and Pokémon only.',

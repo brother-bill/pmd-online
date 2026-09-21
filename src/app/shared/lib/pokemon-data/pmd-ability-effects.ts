@@ -27,12 +27,15 @@ const ABILITY_TUNING = BALANCE.abilities;
  *     statused), Intimidate (×0.8 incoming physical — PMD's flat effect,
  *     not mainline's on-entry drop). Engine-side HP gates (Defeatist,
  *     Multiscale) work because combat-resolver now passes both HP fractions.
- *   Four more joined the explicit list rather than the by-name one, each
- *     because the calc cannot see what they key off: Rivalry (the calc builds
- *     both sides genderless; ours come from turn-system/gender.ts), Scrappy
- *     (pmd-damage re-reads the type chart to build PMD's 1.4×/0.7× scale,
- *     which walks straight past whatever the calc decided about Ghosts), and
- *     Plus/Minus (needs a live ally on the floor).
+ *   Three more are explicit modifiers rather than by-name ones, because the
+ *     calc cannot see what they key off: Scrappy (pmd-damage re-reads the
+ *     type chart to build PMD's 1.4×/0.7× scale, which walks straight past
+ *     whatever the calc decided about Ghosts) and Plus/Minus (needs a live
+ *     ally on the floor). Rivalry is the opposite case and worth the warning:
+ *     the calc DOES implement it, and reads a gender it invents from the
+ *     species when none is given, so the fix was to feed it the real one —
+ *     an explicit modifier on top would have doubled a multiplier that was
+ *     already firing.
  *   Either way the tag means: damage path owns it, never re-apply here.
  *
  * ## `none` vs `declined`
@@ -520,11 +523,13 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Rivalry: {
         name: 'Rivalry',
         pmdDesc: 'Deals extra damage to Pokémon of the same gender and less to the opposite gender.',
-        // Wired as an EXPLICIT PMD modifier in pmd-damage.ts, not by handing
-        // the name to @smogon/calc: the calc builds both Pokémon genderless
-        // (it is given a species and a level, never an entity), so its own
-        // Rivalry would always read "no gender" and multiply by 1. The
-        // genders now ride in on the damage context from turn-system/gender.ts.
+        // @smogon/calc's own Rivalry, made correct rather than replaced. It
+        // was already firing — a Pokemon built without a gender inherits its
+        // SPECIES' default one, so a holder collected a multiplier off two
+        // invented genders — which is exactly why an explicit PMD modifier
+        // would have been the wrong fix: it would have squared it. The real
+        // genders (turn-system/gender.ts) now ride in on the damage context,
+        // and a genderless side switches the ability off, as it should.
         mechanic: { kind: 'smogonDamage' },
     },
     'Rock Head': {

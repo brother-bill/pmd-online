@@ -36,11 +36,24 @@ export function calculatePMDDamage(
     const attackerBoosts = pmdStagesToCalcBoosts(context.attackerStatStages);
     const defenderBoosts = pmdStagesToCalcBoosts(context.defenderStatStages);
 
+    // Gender is Rivalry's, and it is handed to the CALC rather than applied
+    // here on purpose. @smogon/calc's gen-9 mechanics really do implement
+    // Rivalry (`attacker.hasAbility('Rivalry') && !gender.includes('N')`) —
+    // the trap is that a Pokemon built without one inherits the SPECIES'
+    // default gender, so a Rivalry holder was already collecting a silent
+    // ×1.25 off two made-up genders. An explicit PMD modifier on top of that
+    // would have doubled it; supplying the real genders instead makes the
+    // calc's own rule correct and keeps this the single application.
+    // 'N' is a real answer (Magnemite, the birds) and switches it off, which
+    // is exactly what the mainline rule says.
+    const calcGender = (g: 'M' | 'F' | null | undefined) => (g === undefined ? undefined : (g ?? 'N'));
+
     const attacker = new Pokemon(gen, attackerName, {
         level: context.attackerLevel ?? 50,
         ability: context.attackerAbility,
         item: context.attackerItem,
         boosts: attackerBoosts,
+        gender: calcGender(context.attackerGender),
     });
 
     const defender = new Pokemon(gen, defenderName, {
@@ -48,6 +61,7 @@ export function calculatePMDDamage(
         ability: context.defenderAbility,
         item: context.defenderItem,
         boosts: defenderBoosts,
+        gender: calcGender(context.defenderGender),
     });
 
     // Real HP flows into the engine so ITS HP-dependent abilities behave
@@ -208,22 +222,10 @@ export function calculatePMDDamage(
         penalizedDamage *= INTIMIDATE_PHYS_MULTIPLIER;
     }
 
-    // 5b. Rivalry: more against its own gender, less against the other. The
-    // calc's own Rivalry can never fire — it is handed a species and a level,
-    // so both sides are always genderless to it — which makes this the single
-    // application and rules out double-counting. A genderless Pokémon on
-    // EITHER side switches the whole thing off at ×1.
-    if (normalizeAbility(context.attackerAbility) === 'rivalry') {
-        const { attackerGender: mine, defenderGender: theirs } = context;
-        if (mine && theirs) {
-            penalizedDamage *=
-                mine === theirs
-                    ? BALANCE.abilities.rivalrySameGenderScalar
-                    : BALANCE.abilities.rivalryOppositeGenderScalar;
-        }
-    }
+    // (Rivalry is NOT here. It is applied by @smogon/calc, off the real
+    // genders threaded into the two Pokemon above — see the note there.)
 
-    // 5c. Plus / Minus: "Sp. Atk. is boosted by 50%" while the pair is
+    // 5b. Plus / Minus: "Sp. Atk. is boosted by 50%" while the pair is
     // together on the floor. Special moves only — it is a Sp. Atk boost, not
     // a damage one — and the caller has already decided whether the partner
     // is really there (the calc cannot see a second Pokémon at all).

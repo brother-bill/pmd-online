@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ACCURACY_STAGES, BLOCKED_MOVES, FOOD_TABLE,
-    HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, MOVE_SUPPORT, RANK_TABLE, SEED_ORB_TABLE,
+    ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, ACCURACY_STAGES,
+    BLOCKED_MOVES, FOOD_TABLE, HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE,
+    MOVE_SUPPORT, RANK_TABLE, SEED_ORB_TABLE,
     SPECS_TABLE, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TRAP_TABLE_WIKI,
     TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE, XRAY_ITEMS,
     ZOOM_ITEMS,
@@ -181,6 +182,20 @@ describe('player wiki derived tables', () => {
         // onto either curated list without this going red first.
         expect(inert).not.toContain('No-Charger');
         expect(covered).not.toContain('No-Charger');
+    });
+
+    it('says "none are" rather than "0 are" when the gap closes', () => {
+        // The count is now zero and the sentence still has to read like
+        // English — but it is DERIVED, so the day an inert ability is added
+        // the page goes back to naming the number on its own.
+        const sentence = abilityGapSentence();
+        expect(sentence).not.toMatch(/\b0 abilities\b/);
+        expect(sentence).toContain(String(ABILITY_COUNTS.declined));
+        if (ABILITY_COUNTS.inert === 0) {
+            expect(sentence).toMatch(/Every one of them/);
+        } else {
+            expect(sentence).toContain(String(ABILITY_COUNTS.inert));
+        }
     });
 
     it('prints a reason for every ability that does nothing on purpose', () => {
