@@ -44,11 +44,11 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
 };
 
 /**
- * The two G4b utility moves whose dex data alone can't route them (doc 30
- * §1.1). Everything else in that half — Leech Seed, Taunt, Encore, Attract —
- * needs no table at all: `mapDexStatus` now maps their volatiles, so the
- * generic status path applies them, `isMoveImplemented` sees them, and the
- * AI scores them. These two can't ride that path:
+ * The moves whose dex data alone can't route them (doc 30 §1.1). Everything
+ * else in G4b and G4c — Leech Seed, Taunt, Encore, Attract, Ingrain, Torment,
+ * Disable — needs no table at all: `mapDexStatus` maps their volatiles, so
+ * the generic status path applies them, `isMoveImplemented` sees them, and
+ * the AI scores them. These can't ride that path:
  *
  *  - **Curse** is two different moves wearing one name. The dex carries the
  *    Ghost version statically (`volatileStatus: 'curse'`) and generates the
@@ -66,6 +66,33 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
  */
 export const CURSE_MOVE = 'Curse';
 export const DECOY_MOVE = 'Substitute';
+
+/**
+ * The third move the dex can't route (doc 30 §1.1, G4c). Ingrain, Torment and
+ * Disable all carry a `volatileStatus` that `mapDexStatus` now maps, so they
+ * needed no entry anywhere; Perish Song carries NONE — in the dex it is an
+ * `onHitField` hook we don't run, so there is no volatile to whitelist and no
+ * target list to resolve. It is branched by name in the resolver, where it
+ * reaches every hostile on the FLOOR (its canon EoS range, and the range the
+ * shipped EoS description already promises: "afflicts all enemies on the
+ * floor"). `RangeResolver` cannot answer that — a floor is not a tile list —
+ * which is the other half of why this is a name and not a table row.
+ */
+export const PERISH_SONG_MOVE = 'Perish Song';
+
+/**
+ * Ingrain, named for ONE caller: the enemy AI's setup picker (`trySetupState`),
+ * which is the branch that spends a turn on something the user casts on
+ * ITSELF rather than at a foe in range. Everything else about Ingrain rides
+ * the generic status path off its dex volatile, so this is not a whitelist
+ * entry and `isMoveImplemented` deliberately does not consult it.
+ *
+ * Named rather than derived from `target: 'self'` because that test would
+ * quietly drag Safeguard in with it — Safeguard's canon PMD range is the
+ * whole party in the room, and the setup picker would then be choosing on
+ * behalf of Pokémon it is not looking at.
+ */
+export const INGRAIN_MOVE = 'Ingrain';
 
 /**
  * Non-Ghost Curse's mainline spread, in the dex's own `boosts` shape so it
@@ -88,8 +115,8 @@ export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, 
  *    volatile that maps into the PMD status set, or self-heal — or they set
  *    a floor weather the engine models (WEATHER_SETTING_MOVES), or they
  *    grant one of the defensive states (DEFENSIVE_STATUS_MOVES), or they are
- *    one of the two G4b utility moves the dex can't describe (CURSE_MOVE,
- *    DECOY_MOVE). Hazards, cures, Perish Song, Ingrain and the like are
+ *    one of the three moves the dex can't describe (CURSE_MOVE, DECOY_MOVE,
+ *    PERISH_SONG_MOVE). Hazards, cures, side-wide buffs and the like are
  *    still not modelled → still blocked.
  *
  * Runtime keeps its own honesty net for legacy saved movesets: an
@@ -104,6 +131,7 @@ export function isMoveImplemented(moveName: string, genNum = 9): boolean {
     if (WEATHER_SETTING_MOVES[moveName]) return true;
     if (DEFENSIVE_STATUS_MOVES[moveName]) return true;
     if (moveName === CURSE_MOVE || moveName === DECOY_MOVE) return true;
+    if (moveName === PERISH_SONG_MOVE) return true;
     return !!(
         move.boosts ||
         (move.status && mapDexStatus(String(move.status))) ||
