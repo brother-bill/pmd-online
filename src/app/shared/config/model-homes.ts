@@ -2,6 +2,7 @@ import { EXTERIOR_ID } from '../lib/home/placement';
 import type { HomeSnapshot } from '../lib/home/home-snapshot';
 import type { PlacedItem, RoomLayout } from '../lib/home/placement';
 import { getFurnitureDef } from './furniture-registry';
+import { RANK_TIERS } from './rank.config';
 
 /**
  * The three model homes (design doc 22 §3.1, §6.3) — the neighbours on the
@@ -30,6 +31,17 @@ export interface ModelHome {
     /** Flavour line shown on the directory card (`story.home.visit.model.*`). */
     blurbKey: string;
     snapshot: HomeSnapshot;
+}
+
+/**
+ * A model neighbour's rank, as the two fields a published card carries. The
+ * glyph is READ from the ladder rather than typed out again: rank.config is
+ * the one place a tier's badge is defined, and an authored card is still a
+ * card (doc 04 §Badges).
+ */
+function rank(tier: number): { badge: string; rankTier: number } {
+    const row = RANK_TIERS.find(t => t.tier === tier) ?? RANK_TIERS[0];
+    return { badge: row.badge.glyph, rankTier: row.tier };
 }
 
 /** Terse row builder — the layouts below are data, and should read as data. */
@@ -90,7 +102,7 @@ const BIDOOF: ModelHome = {
         residents: [{ species: 'Bidoof', shiny: false }],
         teamName: 'Team Bidoof',
         leaderSpecies: 'Bidoof',
-        badge: '🥉',
+        ...rank(2),
         visibility: 'public',
         updatedAt: '',
     },
@@ -151,7 +163,7 @@ const CHANSEY: ModelHome = {
         ],
         teamName: 'Guild Records',
         leaderSpecies: 'Chansey',
-        badge: '🥇',
+        ...rank(4),
         visibility: 'public',
         updatedAt: '',
     },
@@ -181,7 +193,7 @@ const BOARDED: ModelHome = {
         residents: [],
         teamName: 'Nobody',
         leaderSpecies: 'Unknown',
-        badge: '⚪',
+        ...rank(1),
         visibility: 'public',
         updatedAt: '',
     },

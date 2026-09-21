@@ -15,6 +15,7 @@ import { getItemDef } from '../../../config/item-registry';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../core/services/database/database.service';
 import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
+import { rankBadgeView } from '../../../config/rank.config';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../story-text-dialog/story-text-dialog.component';
@@ -1022,7 +1023,16 @@ export class BulletinBoardDialogComponent {
                     data: {
                         lines: [
                             'Congratulations! Your team ranked up!',
-                            `${tier.badge} You are now a ${tier.name} Rank rescue team!`,
+                            // The badge is an ELEMENT on this line, not a
+                            // character in it: it is drawn from the one
+                            // definition (doc 04 §Badges), so the day art
+                            // lands the ceremony shows the art. The sentence
+                            // still names the tier, which is what a screen
+                            // reader gets.
+                            {
+                                text: `You are now a ${tier.name} Rank rescue team!`,
+                                badge: rankBadgeView(tier.tier),
+                            },
                             tier.rewardMoney > 0
                                 ? `Tier reward: ${tier.rewardMoney} Poké! Bag expanded to ${tier.bagSlots} slots.`
                                 : `Bag expanded to ${tier.bagSlots} slots.`,
