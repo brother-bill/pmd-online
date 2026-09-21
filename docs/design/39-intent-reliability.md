@@ -656,7 +656,13 @@ step 3 lands:
 
 ## §7 Non-goals
 
-- **Not** a server. There is no backend and this design does not want one.
+- **Not** a server. **There IS a backend** — api-time carries save
+  snapshots, `pmd/day`, the daily board, the Guild Register, the Post Vault
+  market and parcels, raid claims, rescues and home layouts (doc 09, doc 24,
+  doc 28). What is true is narrower and is the actual non-goal: **no server
+  in the live floor loop**, and this design does not want to put one there.
+  (Corrected 2026-09-21: the original line read "There is no backend", which
+  is the kind of sentence a later job builds on.)
 - **Not** anti-cheat. Bags, HP and inventories stay client-authoritative
   (doc 10 §2.1 bucket 2, doc 19 §5.1). A sequence number stops *loss*, not
   *lying*; the `from`-vs-transport-peer rule already shipped
