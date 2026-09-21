@@ -111,7 +111,7 @@ import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { emitMoveVfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
-import { assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
+import { assignArenaSlots, assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import { participantsFor } from '../../../shared/lib/multiplayer/floor-state';
 import { recallParty } from '../../services/party/remembered-party';
@@ -199,7 +199,7 @@ import { getEmoteDef } from '../../../shared/config/emote-registry';
 import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
 import { ChatService } from '../../services/chat/chat.service';
-import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
+import { arenaSlotsAround, buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
@@ -6756,6 +6756,10 @@ export class DungeonScene extends BaseScene {
      * sorted peer id; rank 0 takes the seeded tile, rank k takes the k-th
      * tile of a fixed-order BFS ring around it. Identical on all clients,
      * so it also seeds the round roster with expected peer positions.
+     *
+     * Authored rooms override the ring with their own formation: the dojo
+     * mat by seat, the boss arena by `partySpawns` (rank 0 keeps
+     * `playerSpawn`, so a solo entry lands exactly where it always did).
      */
     private mpSpawnAssignments(x: number, y: number): Map<string, { x: number; y: number }> {
         const ids = this.session
@@ -6765,6 +6769,13 @@ export class DungeonScene extends BaseScene {
         const data = this.dungeonRenderer.getDataManager();
         const spar = this.run.sparring();
         const arena = this.dojoArena;
+        const bossArena = this.bossArena;
+        if (!spar && bossArena && this.run.onBossFloor()) {
+            return assignArenaSlots(ids, bossArena.partySpawns, (tx, ty) => {
+                const tile = data.getTileAt(tx, ty);
+                return !!tile && tile.type !== 0;
+            });
+        }
         if (spar && arena) {
             const assignments = new Map<string, { x: number; y: number }>();
             const sideSize = spar.ruleset.mode === '2v2' ? 2 : 1;
@@ -7474,10 +7485,12 @@ export class DungeonScene extends BaseScene {
             onExclaim: () => void this.battleSfx.play('EVT_Emote_Exclaim_Surprised'),
         });
         const bossTile = { x: arena.playerSpawn.x, y: arena.bossSpawns[0].y };
-        const walkInTarget = {
-            x: arena.playerSpawn.x,
-            y: Math.floor((arena.playerSpawn.y + arena.bossSpawns[0].y) / 2),
-        };
+        // Our OWN slot in the formation, not the bare center: every client
+        // walks its local player in during this cutscene, so a shared target
+        // would end the scene with the whole party stacked on one tile.
+        // Solo (and rank 0) is the center, exactly as before.
+        const walkInTarget =
+            this.bossFormation().get(this.session.selfId) ?? this.bossCutsceneCenter(arena);
         return {
             director,
             music: this.musicService,
@@ -7733,10 +7746,58 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The arena tile the boss cutscene walks the party up to — midway
+     * between the spawn row and the boss row. Slot 0 of the formation.
+     */
+    private bossCutsceneCenter(arena: BossArena): GridPosition {
+        return {
+            x: arena.playerSpawn.x,
+            y: Math.floor((arena.playerSpawn.y + arena.bossSpawns[0].y) / 2),
+        };
+    }
+
+    /**
+     * Where every party member stands when the boss cutscene hands over to
+     * the fight: the arena's `partySpawns` formation re-anchored on the
+     * walk-in center, handed out by party order (sorted peer id — the one
+     * ordering every client already agrees on, and unlike join order it is
+     * the same list everywhere).
+     *
+     * Derived, never negotiated: each client places its OWN player from this
+     * map and mirrors the rest, so nobody sends a "spawn me here" intent and
+     * nobody has to be displaced off a tile a teammate already holds.
+     */
+    private bossFormation(): Map<string, GridPosition> {
+        const arena = this.bossArena;
+        if (!arena || arena.bossSpawns.length === 0) return new Map();
+        // The WHOLE party, deliberately not peersOnFloor: arrivals are
+        // staggered, so a floor-filtered list would give two clients two
+        // different formations for the same fight.
+        const ids = this.session.isActive()
+            ? this.session
+                  .peers()
+                  .map(p => p.peerId)
+                  .concat(this.session.selfId)
+            : [this.session.selfId];
+        const data = this.dungeonRenderer?.getDataManager();
+        return assignArenaSlots(
+            ids,
+            arenaSlotsAround(arena, this.bossCutsceneCenter(arena)),
+            (tx, ty) => {
+                const tile = data?.getTileAt(tx, ty);
+                return !!tile && tile.type !== 0;
+            },
+        );
+    }
+
+    /**
      * Cutscene: the WHOLE party falls in behind the walk-in target — the
      * local player's allies as live entities, and each party peer as a
      * display-only stand-in (their leader species) that walks in from the
-     * spawn tile. Slots fan out in rows of four, sized for 8-player parties.
+     * spawn tile. Peers walk to their own formation slot — the tile their
+     * real player is standing on when the scene ends — so the hand-off to
+     * the fight has nobody popping across the room. Allies (solo only, party
+     * runs are leader-only) keep the fan of four-per-row behind the leader.
      */
     private async walkAlliesToFlank(center: GridPosition): Promise<void> {
         const allies = (this.entityGrid?.getAllAllies() ?? []) as EnemyEntity[];
@@ -7744,6 +7805,7 @@ export class DungeonScene extends BaseScene {
             ? this.session.peersOnFloor(this.dungeonTurnStore.floorNumber())
             : [];
         const flanks = this.flankPositions(center, allies.length + peers.length);
+        const formation = this.bossFormation();
 
         const allyWalks = allies.slice(0, flanks.length).map(async (ally, i) => {
             if (typeof ally.cinematicWalkTo !== 'function') return;
@@ -7752,11 +7814,18 @@ export class DungeonScene extends BaseScene {
             this.entityGrid?.moveEntity(ally, from, { ...ally.position });
         });
 
-        const spawn = this.bossArena?.playerSpawn;
+        const entrance = this.bossArena?.playerSpawn;
+        // Each stand-in walks in from the tile its peer actually arrived on,
+        // so the cutscene mirrors what that client is really doing.
+        const arrivals =
+            entrance && peers.length > 0
+                ? this.mpSpawnAssignments(entrance.x, entrance.y)
+                : new Map<string, GridPosition>();
         const standInWalks = peers.map(async (peer, index) => {
-            const slot = flanks[allies.length + index];
-            if (!slot || !spawn) return;
-            const actor = await this.spawnCutsceneActor(peer.species, spawn);
+            const slot = formation.get(peer.peerId) ?? flanks[allies.length + index];
+            const from = arrivals.get(peer.peerId) ?? entrance;
+            if (!slot || !from) return;
+            const actor = await this.spawnCutsceneActor(peer.species, from);
             if (!actor) return;
             this.bossStandIns.push(actor);
             const targetX = tileToWorld(slot.x);
@@ -7841,6 +7910,11 @@ export class DungeonScene extends BaseScene {
             for (const standIn of this.bossStandIns) standIn.destroy();
             this.bossStandIns = [];
             this.resyncPlayerGrid(gridFrom);
+            // The stand-ins are gone and the live bodies take over — every
+            // client on its own slot, every mirror on the slot its owner is
+            // about to report. Under the white screen, so nothing is seen to
+            // move; a cutscene that was cut short settles here too.
+            this.settleBossFormation();
         }
 
         // Screen is white here: swap the lone guardian for the real swarm
@@ -8036,6 +8110,66 @@ export class DungeonScene extends BaseScene {
             this.entityGrid.moveEntity(this.playerAdapter, from, {
                 ...this.playerAdapter.position,
             });
+        }
+    }
+
+    /**
+     * Put the whole party on its boss-arena slots (doc 03 §1, doc 10 §2).
+     *
+     * The intro cutscene walks the LOCAL player up to the boss on every
+     * client at once, so without this the fight opened with everybody
+     * claiming one tile: the grid refused the stack and started displacing
+     * players across the room ("A teammate got there first!"). Each client
+     * derives the same formation from the arena and the party order, then
+     * places only its own player — the rest are mirrors, warped here so the
+     * fade-in already shows them where their next presence tick will say
+     * they are.
+     */
+    private settleBossFormation(): void {
+        const formation = this.bossFormation();
+        if (formation.size === 0 || !this.entityGrid) return;
+        const mine = formation.get(this.session.selfId);
+        if (mine && this.playerAdapter) {
+            const from = { ...this.playerAdapter.position };
+            if (from.x !== mine.x || from.y !== mine.y) {
+                // warpTo before the grid commit — the rollbackPlayerTo
+                // pattern (grid + sprite + camera together). claimStep, not
+                // moveEntity: a mirror still a tile stale on our slot yields.
+                this.playerAdapter.warpTo({ ...mine });
+                this.entityGrid.claimStep(this.playerAdapter, from, { ...mine });
+                this.lastReportedPos = { ...mine };
+            }
+        }
+        if (!this.session.isActive()) return;
+        for (const [peerId, slot] of formation) {
+            if (peerId === this.session.selfId) continue;
+            this.warpPeerTo(peerId, slot);
+        }
+    }
+
+    /** Snap a teammate's ghost AND grid mirror onto a tile, no glide. */
+    private warpPeerTo(peerId: string, at: GridPosition): void {
+        const ghost = this.ghostSprites.get(peerId);
+        if (ghost) {
+            this.tweens.killTweensOf(ghost.sprite);
+            this.tweens.killTweensOf(ghost.shadow);
+            const worldX = tileToWorld(at.x);
+            const worldY = tileToWorld(at.y);
+            ghost.sprite.setPosition(worldX, worldY);
+            ghost.shadow.setPosition(worldX, worldY);
+            ghost.walking = false;
+            // Facing the boss, like the stand-in that just left the tile
+            ghost.direction = 'up';
+            ghost.driver.setIdle('up');
+        }
+        const mirror = this.peerMirrors.get(peerId);
+        if (!mirror || !this.entityGrid) return;
+        if (mirror.position.x === at.x && mirror.position.y === at.y) return;
+        // Never displace a real body — the presence tick re-derives the
+        // mirror from the owner's own report a moment later anyway.
+        const occupant = this.entityGrid.getAt(at);
+        if (!occupant || occupant === mirror) {
+            this.entityGrid.moveEntity(mirror, { ...mirror.position }, { ...at });
         }
     }
 

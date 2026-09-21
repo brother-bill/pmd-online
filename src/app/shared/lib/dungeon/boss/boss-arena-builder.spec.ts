@@ -1,4 +1,4 @@
-import { buildBossArena } from './boss-arena-builder';
+import { arenaSlotsAround, buildBossArena } from './boss-arena-builder';
 import { TerrainType } from '../../dungeon-mystery';
 
 describe('buildBossArena', () => {
@@ -41,6 +41,60 @@ describe('buildBossArena', () => {
         expect(arena.bossSpawns).toHaveLength(1);
         expect(at(arena.bossSpawns[0])).toBe(TerrainType.TERRAIN_NORMAL);
         expect(arena.bossSpawns[0].y).toBeLessThan(arena.playerSpawn.y);
+    });
+
+    // A party walks into a boss fight together; one tile for all of them is
+    // what made the grid start displacing people around the room.
+    describe('partySpawns', () => {
+        it('starts at playerSpawn so a solo entry is unchanged', () => {
+            const arena = buildBossArena(1);
+            expect(arena.partySpawns[0]).toEqual(arena.playerSpawn);
+        });
+
+        it('covers a full party (self + 7) with distinct walkable tiles', () => {
+            const arena = buildBossArena(1);
+            expect(arena.partySpawns.length).toBeGreaterThanOrEqual(4);
+            expect(arena.partySpawns).toHaveLength(8);
+            const keys = new Set(arena.partySpawns.map(p => `${p.x},${p.y}`));
+            expect(keys.size).toBe(arena.partySpawns.length);
+            for (const pos of arena.partySpawns) {
+                expect(
+                    arena.tiles[pos.x][pos.y].terrain_flags.terrain_type,
+                    JSON.stringify(pos),
+                ).toBe(TerrainType.TERRAIN_NORMAL);
+            }
+        });
+
+        it('is the same list on every client (geometry only, no RNG)', () => {
+            expect(buildBossArena(1).partySpawns).toEqual(buildBossArena(1).partySpawns);
+            expect(buildBossArena(4).partySpawns).toEqual(buildBossArena(1).partySpawns);
+        });
+
+        it('keeps the party clear of the boss line', () => {
+            const arena = buildBossArena(4);
+            const bossY = Math.min(...arena.bossSpawns.map(p => p.y));
+            for (const pos of arena.partySpawns) expect(pos.y).toBeGreaterThan(bossY);
+        });
+    });
+
+    describe('arenaSlotsAround', () => {
+        it('re-anchors the formation, keeping every slot offset', () => {
+            const arena = buildBossArena(1);
+            const anchor = { x: arena.playerSpawn.x, y: arena.playerSpawn.y - 4 };
+            const moved = arenaSlotsAround(arena, anchor);
+            expect(moved[0]).toEqual(anchor);
+            expect(moved).toHaveLength(arena.partySpawns.length);
+            moved.forEach((pos, i) => {
+                expect(pos.x - anchor.x).toBe(arena.partySpawns[i].x - arena.playerSpawn.x);
+                expect(pos.y - anchor.y).toBe(arena.partySpawns[i].y - arena.playerSpawn.y);
+            });
+            // The cutscene anchor is mid-room, so the whole fan is on floor
+            for (const pos of moved) {
+                expect(arena.tiles[pos.x][pos.y].terrain_flags.terrain_type).toBe(
+                    TerrainType.TERRAIN_NORMAL,
+                );
+            }
+        });
     });
 
     it('spreads swarm bosses without overlaps (Bidoof ×4)', () => {

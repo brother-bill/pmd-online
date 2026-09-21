@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignSpawnTiles } from './mp-spawn';
+import { assignArenaSlots, assignSpawnTiles } from './mp-spawn';
 
 const openFloor = () => true;
 /** 3-wide corridor: only y === 1 walkable, x in [0, 9]. */
@@ -40,6 +40,53 @@ describe('assignSpawnTiles (MP spawn ring)', () => {
         const tiles = assignSpawnTiles(['a', 'b'], { x: 0, y: 0 }, single);
         expect(tiles.get('a')).toEqual({ x: 0, y: 0 });
         expect(tiles.get('b')).toEqual({ x: 0, y: 0 });
+    });
+});
+
+describe('assignArenaSlots (authored formation, e.g. the boss arena)', () => {
+    const slots = [
+        { x: 10, y: 12 },
+        { x: 9, y: 12 },
+        { x: 11, y: 12 },
+        { x: 8, y: 12 },
+    ];
+
+    it('hands out slots by party order, rank 0 first', () => {
+        const tiles = assignArenaSlots(['zed', 'alpha', 'mid'], slots, openFloor);
+        expect(tiles.get('alpha')).toEqual(slots[0]);
+        expect(tiles.get('mid')).toEqual(slots[1]);
+        expect(tiles.get('zed')).toEqual(slots[2]);
+    });
+
+    it('is join-order independent — every client computes the same map', () => {
+        const a = assignArenaSlots(['c', 'a', 'b'], slots, openFloor);
+        const b = assignArenaSlots(['b', 'c', 'a'], slots, openFloor);
+        expect([...a.entries()].sort()).toEqual([...b.entries()].sort());
+    });
+
+    it('gives a full party distinct tiles (nobody shares, nobody is displaced)', () => {
+        const ids = ['a', 'b', 'c', 'd'];
+        const tiles = assignArenaSlots(ids, slots, openFloor);
+        expect(new Set([...tiles.values()].map(p => `${p.x},${p.y}`)).size).toBe(ids.length);
+    });
+
+    it('overflows past the slot list into the ring, still distinct', () => {
+        const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+        const tiles = assignArenaSlots(ids, slots, openFloor);
+        expect(tiles.size).toBe(ids.length);
+        expect(new Set([...tiles.values()].map(p => `${p.x},${p.y}`)).size).toBe(ids.length);
+        // The first four keep their authored slots
+        expect(tiles.get('a')).toEqual(slots[0]);
+        expect(tiles.get('d')).toEqual(slots[3]);
+    });
+
+    it('skips a slot that is not walkable here', () => {
+        const blocked = (x: number, y: number) => !(x === 9 && y === 12);
+        const tiles = assignArenaSlots(['a', 'b', 'c'], slots, blocked);
+        for (const pos of tiles.values()) {
+            expect(blocked(pos.x, pos.y), JSON.stringify(pos)).toBe(true);
+        }
+        expect(new Set([...tiles.values()].map(p => `${p.x},${p.y}`)).size).toBe(3);
     });
 });
 
