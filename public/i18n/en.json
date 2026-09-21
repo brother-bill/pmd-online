@@ -10,6 +10,7 @@
         "raid_blurb_claimed": "Weekly raid · {{floors}}F · shiny legendary · already claimed this week",
         "raid_band": "Raid",
         "raid_band_claimed": "Help out",
+        "raid_lock_level": "Lv{{level}}+ for the whole team",
         "status_pit": "Pit open",
         "status_raid": "Raid live",
         "status_raid_claimed": "Raid claimed",
