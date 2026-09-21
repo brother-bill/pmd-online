@@ -961,6 +961,9 @@ export class SaveService {
                 | 'xp'
                 | 'moves'
                 | 'pp'
+                // Move links (doc 30 §1.6) travel with `moves`: the relearner
+                // writes both together, and so does the end of a run.
+                | 'moveLinks'
                 | 'heldItem'
                 | 'heldItemSticky'
                 | 'partySlot'

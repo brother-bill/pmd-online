@@ -111,8 +111,16 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         //
         // The stalls are the exception, and a deliberate one: `shop` is the
         // market counter PMDO painted, so it is approached across the counter
-        // from the south and nowhere else.
-        const acrossACounter = new Set(['megashop']);
+        // from the south and nowhere else. `tutor` — Electivire's relearner
+        // counter (doc 30 §1.5) — is the second of exactly the same kind:
+        // it is PMDO's own tutor stall, painted with its post inside the
+        // obstacle layer, so the player stands on the customer side (the
+        // four southern octants, nearest ground 9px away) and is served
+        // across it. Both are held to "reachable at all" here, and both are
+        // held to NOT being swappable by the declaration test below — which
+        // is the assertion that would fail if either stall were ever
+        // re-painted as open ground.
+        const acrossACounter = new Set(['megashop', 'relearner']);
         for (const station of NORTH_STATIONS) {
             const point = marker(station.anchor);
             const { octants } = SOUTH_REACH.approach(point);

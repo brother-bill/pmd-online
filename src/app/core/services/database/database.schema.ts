@@ -69,7 +69,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 7,
+    version: 8,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -99,6 +99,24 @@ export const pmdRosterSchema = {
             type: 'array',
             items: {
                 type: 'number',
+            },
+        },
+        /**
+         * v8: move links (doc 30 §1.6) — one flag per GAP in `moves`, so
+         * `moveLinks[i]` means slot i chains into slot i+1. Stored parallel
+         * to `moves` exactly the way `pp` is; absent = nothing linked, which
+         * is every Pokémon in every save written before this landed.
+         *
+         * This is v8 and not v7 because `heldItemSticky` took v7 first: both
+         * fields were authored as "the next version" on branches that had not
+         * met yet, and a merge cannot notice that two additions claimed one
+         * number. A save already migrated to v7 would then never run a
+         * strategy for this field at all.
+         */
+        moveLinks: {
+            type: 'array',
+            items: {
+                type: 'boolean',
             },
         },
         heldItem: {
@@ -198,9 +216,10 @@ export const pmdRosterSchema = {
  *
  * Every step so far is the IDENTITY: v1 pp, v2 shiny, v3 iq, v4 gender,
  * v5 statBoosts, v6 origin/vaultId/registered/registeredAt, v7
- * `heldItemSticky` (doc 30 §1.4). All optional, none reshaping what was
- * already stored — a saved Pokémon keeps everything it had and simply
- * arrives with nothing stuck to it, which is what it was.
+ * `heldItemSticky` (doc 30 §1.4), v8 `moveLinks` (doc 30 §1.6). All
+ * optional, none reshaping what was already stored — a saved Pokémon keeps
+ * everything it had and simply arrives with nothing stuck to it and nothing
+ * linked, which is what it was.
  */
 export const pmdRosterMigrations = {
     1: (doc: unknown) => doc,
@@ -210,6 +229,7 @@ export const pmdRosterMigrations = {
     5: (doc: unknown) => doc,
     6: (doc: unknown) => doc,
     7: (doc: unknown) => doc,
+    8: (doc: unknown) => doc,
 };
 
 /**
