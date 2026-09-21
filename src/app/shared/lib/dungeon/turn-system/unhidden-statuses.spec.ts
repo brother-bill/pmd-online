@@ -23,6 +23,7 @@ import type { StatusTickEnv } from './status-engine';
 import { createEntityStats } from './entity-stats-factory';
 import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
+import { pushLog } from '../../../../../testing/log-text';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-types';
@@ -74,10 +75,10 @@ function makeContext(entities: DungeonEntity[]) {
         getTurnNumber: () => 1,
         getPhase: () => 'player',
         getEntitiesById: id => entities.find(e => e.id === id),
-        addMessage: msg => void messages.push(msg),
+        addMessage: pushLog(messages),
         removeEntity: () => undefined,
         applyStatusToEntity: (target, status, source, data) =>
-            statusEngine.apply(target, status, msg => messages.push(msg), source, data),
+            statusEngine.apply(target, status, pushLog(messages), source, data),
         // The `floor` range Perish Song needs — everyone still standing.
         getAllCombatants: () => entities.filter(e => e.stats.hp > 0),
     };
@@ -101,7 +102,7 @@ function tickTimes(
 ): number {
     let total = 0;
     for (let i = 0; i < count; i++) {
-        const { damage } = statusEngine.tick(entity, m => messages?.push(m), env);
+        const { damage } = statusEngine.tick(entity, messages && pushLog(messages), env);
         entity.stats.hp -= damage;
         total += damage;
     }
@@ -389,7 +390,7 @@ describe('Disable', () => {
         expect(victim.stats.lastMoveUsed).toBeUndefined();
         cast(user, 'Disable', context);
         expect(hasStatus(victim, 'disable')).toBe(false);
-        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(messages.join(' ')).toMatch(/is unaffected!/);
     });
 
     it('is refused outright with no move named — a nameless lock seals nothing', () => {
@@ -418,7 +419,7 @@ describe('the engine-level locks and the root', () => {
         const messages: string[] = [];
         const store = {
             inventory: () => [],
-            addMessage: (msg: string) => void messages.push(msg),
+            addMessage: pushLog(messages),
             setEndReason: vi.fn(),
             endDungeon: vi.fn(),
             syncEntities: vi.fn(),
