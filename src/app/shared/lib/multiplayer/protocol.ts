@@ -330,6 +330,20 @@ export type FloorEventBody =
      * position forever and drifted from every other screen.
      */
     | { kind: 'moveRejected'; peerId: string; at: GridPos; reason: 'occupied' | 'allowance' }
+    /**
+     * A pickup intent lost host arbitration: that floor item was claimed by
+     * somebody else first. The twin of `moveRejected`, and for the same
+     * reason — a refusal has to be an EVENT, not silence. Shared state is
+     * untouched (the winning `itemClaimed` already retired the tile); the
+     * event exists so the losing CLAIMANT rolls its optimistic pickup back.
+     *
+     * Silence worked only for a host refusing its own claim, which it could
+     * see synchronously. A non-host's rejected claim produced nothing at all
+     * on the wire, so that client kept the item it had already put in its
+     * bag — which is how a thrown gift could be picked up twice, once by the
+     * friend it was for and once by the thrower (owner report 2026-09-21).
+     */
+    | { kind: 'itemClaimRejected'; peerId: string; at: GridPos; itemKey: string }
     /** Somebody robbed the floor's shop: every client turns its Kecleons
      *  hostile, and the host pours the wave in via enemyReinforced. */
     | { kind: 'shopTurnedHostile'; byPeerId: string }

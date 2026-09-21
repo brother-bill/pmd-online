@@ -736,6 +736,14 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             // optimistic sprite (floor-sync onMoveRejected).
             return next;
 
+        case 'itemClaimRejected':
+            // Same shape as moveRejected: the tile is ALREADY in
+            // claimedItems (the winning claim put it there), so there is
+            // nothing to record. The event consumes its seq so it is
+            // ordered and gap-checked, and the losing CLAIMANT's scene
+            // un-banks the item it optimistically picked up.
+            return next;
+
         case 'stateHash':
             return next; // consumed by the desync detector, not the state
 

@@ -23,11 +23,16 @@ const PROTOCOL_KINDS = [
     // FloorIntent (12)
     'move', 'attack', 'claimItem', 'reviveTeammate', 'itemHitPeer', 'attackHitPeer',
     'defeatEnemy', 'damageEnemy', 'enemyEffect', 'throwItem', 'dropItem', 'wait',
-    // FloorEventBody (19)
+    // FloorEventBody (20)
     'peerMoved', 'peerActed', 'peerWaited', 'roundAdvanced', 'itemClaimed', 'peerRevived',
     'peerItemApplied', 'peerAttackApplied', 'enemyDefeated', 'enemyReinforced', 'enemyActed',
     'enemyHpSet', 'enemyEffectSet', 'peerThrew', 'itemDropped', 'moveRejected',
     'peerLeftFloor', 'hostChanged', 'stateHash',
+    // Thrown-gift duplication fix (2026-09-21): one event, the twin of
+    // moveRejected. A losing CLAIM has to travel — a host that refuses by
+    // returning nothing tells only itself, so a non-host kept the item it
+    // had already banked and one thrown object became two.
+    'itemClaimRejected',
     // Sparring (T5b, doc 25 §6): a match is a floor with a verdict, so the
     // arena's surrender/knockout/rematch beats are intents and events like
     // any other. Pinned here deliberately — the guard is against ACCIDENTAL
