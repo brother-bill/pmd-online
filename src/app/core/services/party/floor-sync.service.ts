@@ -9,6 +9,7 @@ import {
     engagedPeers,
     floorStateHash,
     initialFloorState,
+    isDowned,
     isSparring,
     peersInDanger,
     roundComplete,
@@ -35,6 +36,7 @@ import type {
     PeerVfxHit,
 } from '../../../shared/lib/multiplayer/protocol';
 import {
+    DEFEAT_REASSERT_INTERVAL_MS,
     FLOOR_SWEEP_INTERVAL_MS,
     ROUND_TIMER_MS,
     SPAR_SWEEP_STRIKES_FORFEIT,
@@ -262,6 +264,8 @@ export class FloorSyncService {
     private pendingSpends: number[] = [];
     /** Optimistic pickups awaiting an itemClaimed confirmation, by "x,y". */
     private readonly pendingClaims = new Map<string, { itemKey: string; count: number }>();
+    /** Our own KO awaiting the host's ordered echo — see reassertSelfFaint. */
+    private faintReport: { by?: string; sentAt: number } | null = null;
 
     private readonly _round = signal(0);
     private readonly _myTurn = signal(true);
@@ -444,6 +448,21 @@ export class FloorSyncService {
         return match.fainted.includes(peerId) || match.forfeited.includes(peerId);
     }
 
+    /**
+     * Has the HOST ordered this player down (owner report 2026-09-21)? The
+     * shared answer, not presence: the scene drops a downed teammate's grid
+     * mirror off this, so every client frees the tile on the same event
+     * rather than whenever its own 100ms presence sample happens to land.
+     */
+    isDownedShared(peerId: string): boolean {
+        return this.state !== null && isDowned(this.state, peerId);
+    }
+
+    /** Are WE the one who is down? */
+    isSelfDowned(): boolean {
+        return this.isDownedShared(this.session.selfId);
+    }
+
     /** Reducer view of live enemy state — the puppet drift back-stop reads it. */
     enemyStates(): Record<string, { pos: GridPos; dir: string; hp: number }> {
         return this.state?.enemies ?? {};
@@ -617,6 +636,7 @@ export class FloorSyncService {
         this.state = null;
         this.host = null;
         this.pendingClaims.clear();
+        this.faintReport = null;
         this.lastActions.clear();
         this.sweepStrikes.clear();
         this.pendingSpends = [];
@@ -722,12 +742,47 @@ export class FloorSyncService {
     // ─── sparring reports (doc 25 §5) ───
 
     /**
-     * We went down. The host confirms it against its own presence view
-     * before ordering `peerFainted` — see FloorHost.faintPeer.
+     * We went down — on ANY floor (owner report 2026-09-21), not just in an
+     * arena. Our body leaves the shared board and our seat leaves the round
+     * roster, so teammates can walk over where we fell and the round stops
+     * waiting for an action we can never commit.
+     *
+     * The host confirms it against its own presence view before ordering
+     * `peerFainted` (see FloorHost.faintPeer) — and our HP reaches presence
+     * on a ~100ms sample that is NOT ordered against this intent, so the
+     * first report can legitimately arrive before the evidence for it.
+     * That's what `reassertSelfFaint` is for.
      */
     reportSelfFainted(byPeerId?: string): void {
-        if (!this.isSparringFloor()) return;
+        if (!this.state) return;
+        this.faintReport = { by: byPeerId, sentAt: Date.now() };
         this.submitIntent({ kind: 'faint', by: byPeerId });
+    }
+
+    /**
+     * Upstream back-stop for our own KO, the twin of the scene's
+     * `reassertPendingDefeats` (doc 10 §4) and for the same reason: the
+     * intent channel is fire-and-forget, so a `faint` is lost outright when
+     * the receiver isn't host yet (join race), during a host migration, or
+     * when the host's presence view of our HP hasn't caught up. A lost one
+     * is unrecoverable on its own — we would sit dead in the round roster
+     * and hold the floor open. `faintPeer` is idempotent host-side, so the
+     * replay costs nothing once the ordered event lands.
+     *
+     * Driven by the scene's presence tick, which is also what publishes the
+     * HP the host is waiting to see.
+     */
+    reassertSelfFaint(): void {
+        const report = this.faintReport;
+        if (!report || !this.state) return;
+        if (this.isSelfDowned()) {
+            this.faintReport = null;
+            return;
+        }
+        const now = Date.now();
+        if (now - report.sentAt < DEFEAT_REASSERT_INTERVAL_MS) return;
+        report.sentAt = now;
+        this.submitIntent({ kind: 'faint', by: report.by });
     }
 
     /** Give up the current game. Never refused. */
@@ -1085,8 +1140,10 @@ export class FloorSyncService {
             ));
         }
 
-        // ─── sparring (doc 25 §5) ───
+        // ─── a player went down (doc 10 §5, doc 25 §5) ───
         if (event.body.kind === 'peerFainted') {
+            // Our own KO is ordered — stop re-asserting it
+            if (event.body.peerId === this.session.selfId) this.faintReport = null;
             this.onPeerFainted?.(event.body.peerId, event.body.by);
         }
         if (event.body.kind === 'peerForfeited') {
