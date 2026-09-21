@@ -190,13 +190,13 @@ describe('the set', () => {
 
     it('reports a win, its score and its rounds to the caller', () => {
         const won = play(startMatch(7, 'rock', 1), ['paper', 'paper']);
-        const result = matchResult(won, 'munchlax');
+        const result = matchResult(won, 'loudred');
         expect(result).toEqual({
             won: true,
             playerScore: 2,
             opponentScore: 0,
             rounds: won.rounds,
-            opponentId: 'munchlax',
+            opponentId: 'loudred',
             tell: 'rock',
             seed: 7,
         });
@@ -204,13 +204,13 @@ describe('the set', () => {
 
     it('reports a loss the same way', () => {
         const lost = play(startMatch(7, 'rock', 1), ['scissors', 'scissors']);
-        expect(matchResult(lost, 'munchlax')?.won).toBe(false);
-        expect(matchResult(lost, 'munchlax')?.opponentScore).toBe(2);
+        expect(matchResult(lost, 'loudred')?.won).toBe(false);
+        expect(matchResult(lost, 'loudred')?.opponentScore).toBe(2);
     });
 
     it('has no result while the set is live', () => {
-        expect(matchResult(startMatch(7, 'rock'), 'munchlax')).toBeNull();
-        expect(matchResult(play(startMatch(7, 'rock', 1), ['paper']), 'munchlax')).toBeNull();
+        expect(matchResult(startMatch(7, 'rock'), 'loudred')).toBeNull();
+        expect(matchResult(play(startMatch(7, 'rock', 1), ['paper']), 'loudred')).toBeNull();
     });
 
     it('never mutates the match it was handed', () => {

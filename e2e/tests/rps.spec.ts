@@ -2,10 +2,14 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * Munchlax's hand game (doc 21 §4), DOM-only through the test-api hook —
- * the same component `GuildGroundsScene.openStation('rps')` opens (doc 32 §3
- * moved Munchlax's hand game onto the Guild Grounds), driven the
- * way hub.spec.ts drives the other stations (no canvas, no CDN).
+ * The hand game (doc 21 §4), DOM-only through the test-api hook — the same
+ * component `GuildGroundsScene.openStation('rps')` opens (doc 32 §3 moved it
+ * onto the Guild Grounds), driven the way hub.spec.ts drives the other
+ * stations (no canvas, no CDN).
+ *
+ * Nothing here names the opponent. The seat is Loudred since 2026-09-20 —
+ * it was Munchlax, who also fronted the Play Yard notice and the square's
+ * party post — and the station key is what this spec holds stable.
  *
  * What this guards that the unit spec cannot: the real dialog layer in a
  * real browser — the three throws reachable with the keyboard, the result
@@ -28,7 +32,7 @@ async function openHandGame(page: Page) {
     return dialog;
 }
 
-test.describe("Munchlax's hand game (doc 21 §4)", () => {
+test.describe('the hand game (doc 21 §4)', () => {
     test('opens on a tell and three labelled throws', async ({ page }) => {
         const dialog = await openHandGame(page);
 

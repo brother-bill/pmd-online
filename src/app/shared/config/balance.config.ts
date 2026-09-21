@@ -904,11 +904,16 @@ export const BALANCE = {
      * Draws don't score, so this is really "first to `ceil(N/2)` wins".
      *
      * THREE, for three reasons, in order of weight:
-     * 1. It is the number the opponent himself names. Doc 20 §4 gives
-     *    Munchlax exactly one register line and it is "Best of three? …
-     *    That's the same as best of one but longer. I like longer." A
-     *    tuning value that contradicts the character's own dialogue is a
-     *    bug in the writing, not a free parameter.
+     * 1. It is the number the opponent themselves names, in their greet
+     *    line — Loudred opens by shouting it (`story.rps.opponent.loudred
+     *    .greet`). A tuning value that contradicts the character's own
+     *    dialogue is a bug in the writing, not a free parameter, so an
+     *    opponent added to `rps-opponents.ts` names three too. (Until
+     *    2026-09-20 this seat was Munchlax and the line quoted here was
+     *    doc 20 §4's register line for him, "Best of three? …That's the
+     *    same as best of one but longer. I like longer." He kept it — it
+     *    is still his at the Play Yard, as `story.chatter.munchlax-rematch`
+     *    and his table persona's greet.)
      * 2. One round is a coin toss and reads as one: the tell (below) is only
      *    an edge across a set, so a best-of-1 throws away the single thing
      *    that makes this a game of reading a person rather than guessing.
@@ -922,19 +927,20 @@ export const BALANCE = {
      */
     rpsBestOf: 3,
     /**
-     * How often the opponent actually plays the throw he announced.
+     * How often the opponent actually plays the throw they announced.
      *
-     * The tell is the mechanic (doc 21 §4): Munchlax is a terrible liar
-     * (doc 20 §4), so he says which throw he is leaning on today and then
-     * leans on it. At 0.5 he plays the announced throw half the time and
-     * draws uniformly from all three otherwise — an effective 2/3 — so a
-     * player who listens wins a round 2/3 of the time and one who ignores
-     * him is on a coin toss. That gap IS the reward for paying attention to
-     * a character, which is the whole reason this minigame exists.
+     * The tell is the mechanic (doc 21 §4): the opponent cannot keep the
+     * throw to themselves — Loudred has no quiet setting — so they say which
+     * one they are leaning on today and then lean on it. At 0.5 they play
+     * the announced throw half the time and draw uniformly from all three
+     * otherwise — an effective 2/3 — so a player who listens wins a round
+     * 2/3 of the time and one who ignores them is on a coin toss. That gap
+     * IS the reward for paying attention to a character, which is the whole
+     * reason this minigame exists.
      *
      * Do not raise it to 1: a tell that is a certainty stops being a tell
      * and becomes a button. Do not drop it below ~0.4: under that, listening
-     * to him costs more attention than it pays and the cast goes back to
+     * to them costs more attention than it pays and the cast goes back to
      * being a random number generator with a portrait.
      */
     rpsTellBias: 0.5,

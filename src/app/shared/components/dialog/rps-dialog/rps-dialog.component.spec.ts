@@ -15,9 +15,10 @@ import {
     type RpsMatchResult,
     type RpsThrow,
 } from '../../../lib/minigames/rock-paper-scissors';
+import { DEFAULT_RPS_OPPONENT } from '../../../config/rps-opponents';
 
 /**
- * Munchlax's hand game, rendered against the REAL en.json and opened through
+ * The hand game, rendered against the REAL en.json and opened through
  * the REAL `DialogService` — so this spec covers the three things the ticket
  * is actually accountable for and a unit test of the component class alone
  * could not:
@@ -37,6 +38,19 @@ const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
     .map(path => join(process.cwd(), path))
     .find(existsSync);
 const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+/**
+ * A line of the opponent the dialog actually mints, by suffix.
+ *
+ * Read off `DEFAULT_RPS_OPPONENT` rather than spelled out, because who sits
+ * in this seat is casting and moves: it was Munchlax until 2026-09-20, when
+ * he turned out to be fronting the Play Yard and the square's party post as
+ * well and the hand game was re-cast onto Loudred. What this spec is
+ * accountable for is that the dialog says the row's OWN lines — not which row.
+ */
+function opponentLine(suffix: string): string {
+    return lookup(`${DEFAULT_RPS_OPPONENT.keyBase}.${suffix}`);
+}
 
 function lookup(key: string): string {
     let node: unknown = EN;
@@ -165,9 +179,9 @@ describe('rock-paper-scissors dialog', () => {
     });
 
     describe('the set', () => {
-        it('opens on the opponent’s greeting, his tell, and three throws', () => {
+        it('opens on the opponent’s greeting, their tell, and three throws', () => {
             open();
-            expect(text('.speaker')).toContain(lookup('story.rps.opponent.munchlax.greet'));
+            expect(text('.speaker')).toContain(opponentLine('greet'));
             expect(throwButtons()).toHaveLength(3);
             expect(text('.empty')).toBe(lookup('story.rps.ui.choose'));
         });
@@ -189,7 +203,7 @@ describe('rock-paper-scissors dialog', () => {
             const result = closed as RpsMatchResult;
             expect(result.won).toBe(true);
             expect(result.playerScore).toBeGreaterThan(result.opponentScore);
-            expect(result.opponentId).toBe('munchlax');
+            expect(result.opponentId).toBe(DEFAULT_RPS_OPPONENT.id);
             expect(result.seed).toBe(SEED);
             expect(result.rounds.length).toBeGreaterThanOrEqual(2);
         });
@@ -247,7 +261,7 @@ describe('rock-paper-scissors dialog', () => {
                 transStub.instant('story.rps.ui.score', {
                     you: 0,
                     them: 0,
-                    opponent: lookup('story.rps.opponent.munchlax.name'),
+                    opponent: opponentLine('name'),
                 }),
             );
         });
@@ -334,7 +348,7 @@ describe('rock-paper-scissors dialog', () => {
             play('rock');
             const announced = text('.announce');
             expect(announced).toContain(lookup('story.rps.ui.you'));
-            expect(announced).toContain(lookup('story.rps.opponent.munchlax.name'));
+            expect(announced).toContain(opponentLine('name'));
             // The outcome is a sentence, never a colour or an animation.
             const outcomes = ['result-win', 'result-loss', 'result-draw'].map(key =>
                 lookup(`story.rps.ui.${key}`).replace(/\{\{\w+\}\}/g, '').trim(),

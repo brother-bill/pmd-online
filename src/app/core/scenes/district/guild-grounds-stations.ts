@@ -106,6 +106,23 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
     },
     // The Play Yard, on the east fenced lawn — the yard is literally fenced
     // on this painting, which is why doc 32 §3 sends it here.
+    //
+    // THE Munchlax. He was one of three until the owner's 2026-09-20 report
+    // ("some duplicate pokemon share dialog that doesn't make sense"): the
+    // square's party post and the hand game two lawns west were both him as
+    // well, so one species fronted a multiplayer lobby and two unrelated
+    // games. The yard is the station that keeps him, because every other
+    // piece of him is already nailed here — the opening cutscene he hosts
+    // (doc 26 §6), the table persona and its `yardMunchlaxCaptureBias`, the
+    // `yard` town feature's `keeper`, and Marowak's grudge next door about
+    // him calling the dojo mat a game. The other two were re-cast (Chimecho
+    // at the square's party post, Loudred on the hand game below).
+    //
+    // `cast: 'yard'` is new and is the other half of the fix: his ambient
+    // lines used to hang off the `party` cast id — the only Munchlax that
+    // HAD one — so the multiplayer-lobby keeper stood in the square saying
+    // "which table were you going to sit at". The lines did not move maps,
+    // they moved mouths.
     {
         key: 'yard',
         anchor: 'yard',
@@ -114,6 +131,7 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         labelKey: 'story.yard.station.notice',
         npcId: '0446',
         npcName: 'Munchlax',
+        cast: 'yard',
     },
     {
         key: 'yard-chess',
@@ -152,14 +170,22 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
     },
     // The hand game, on the west lawn: far enough from the notice that the
     // two prompts never overlap, which is the bug doc 32 §1 measured.
+    //
+    // Loudred since 2026-09-20. This was a SECOND Munchlax, 272 px from the
+    // first one — at zoom 3 both are on screen at once, so the yard host and
+    // the hand-game opponent were visibly the same person standing in two
+    // places. Doc 21 §4's mechanic survives the re-cast intact because it was
+    // never about Munchlax specifically: the tell works when the opponent
+    // CANNOT keep the throw to himself, and Loudred physically cannot say
+    // anything quietly. `rpsTellBias` is unchanged.
     {
         key: 'rps',
         anchor: 'rps',
         x: 224,
         y: 280,
         labelKey: 'story.rps.station.label',
-        npcId: '0446',
-        npcName: 'Munchlax',
+        npcId: '0294',
+        npcName: 'Loudred',
     },
 ];
 
