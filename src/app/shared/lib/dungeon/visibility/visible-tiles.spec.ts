@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../config/balance.config';
-import { darknessForFloor, DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
+import { darkened, darknessForFloor, DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
 import type { DarknessLevel } from '../../../config/dungeon-registry';
 import { HALL_ROOM_INDEX, isVisible, visibleTiles, type VisibilityState } from './visible-tiles';
 
@@ -152,6 +152,18 @@ describe('darknessForFloor — the registry flag', () => {
         expect(darknessForFloor(banded, 11)).toBe('dim');
         expect(darknessForFloor(banded, 20)).toBe('dark');
         expect(darknessForFloor(banded, 21)).toBe('none');
+    });
+
+    it('darkened() is the one-line edit the handoff list proposes', () => {
+        const row = DUNGEON_REGISTRY[69]; // Murky Cave, #70
+        const dark = darkened(row, [{ floors: [48, 70], level: 'dark' }]);
+        // The row is COPIED, never mutated — the registry is a shared
+        // readonly array and a spec that darkened it in place would darken
+        // it for every other spec in the worker (CLAUDE.md).
+        expect(row.darkness).toBeUndefined();
+        expect(darknessForFloor(dark, 47)).toBe('none');
+        expect(darknessForFloor(dark, 48)).toBe('dark');
+        expect(dark.id).toBe(row.id);
     });
 
     it('an absent dungeon (the pit, a raid) is never dark', () => {

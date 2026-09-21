@@ -293,6 +293,23 @@ export function darknessForFloor(
     return 'none';
 }
 
+/**
+ * Wrap a registry row to darken it — the one-line edit the handoff list
+ * proposes, e.g.
+ *
+ * ```ts
+ * darkened(def(70, 'Murky Cave', …), [{ floors: [48, 70], level: 'dark' }]),
+ * ```
+ *
+ * Exists because `def()` is positional and already takes eight arguments: a
+ * ninth would be the kind of parameter people pass in the wrong slot, and a
+ * spread at the call site (`{ ...def(…), darkness }`) reads like a patch
+ * rather than like a property of the dungeon.
+ */
+export function darkened(dungeon: DungeonDef, darkness: DungeonDarkness): DungeonDef {
+    return { ...dungeon, darkness };
+}
+
 // ─── Lookup helpers ───
 
 export function getDungeonByIndex(index: number): DungeonDef | undefined {

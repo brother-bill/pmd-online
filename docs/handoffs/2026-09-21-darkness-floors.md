@@ -8,21 +8,21 @@ This file is the proposal for turning them on.
 
 ## What a row looks like
 
-`DungeonDef.darkness` takes either a level for the whole dungeon or per-floor
-bands (first matching band wins; a floor in no band is lit):
+Wrap the row in `darkened(…)`. It takes either a level for the whole dungeon
+or per-floor bands (first matching band wins; a floor in no band is lit):
 
 ```ts
 // Whole dungeon:
-def(70, 'Murky Cave', …), darkness: 'dark',
+darkened(def(70, 'Murky Cave', 'MurkyCave', 'Guzzlord', 799, ['cave', 'poison']), 'dark'),
 
 // Deep end only — the EoS shape, and the one this proposal uses:
-darkness: [{ floors: [9, 15], level: 'dark' }],
+darkened(def(70, …), [{ floors: [48, 70], level: 'dark' }]),
 
 // A gloomy run-up into a black bottom:
-darkness: [
-    { floors: [12, 20], level: 'dark' },
-    { floors: [6, 11], level: 'dim' },
-],
+darkened(def(70, …), [
+    { floors: [60, 70], level: 'dark' },
+    { floors: [48, 59], level: 'dim' },
+]),
 ```
 
 Levels: `dim` = 4-tile hall sight, `dark` = EoS's canon 2. A room you are
@@ -39,9 +39,10 @@ __pmdTestApi.setFloorDarkness('dark');   // or 'dim' / 'none'
 __pmdTestApi.visibility();               // { darkness, lit, masked, radius, room, visibleTiles }
 ```
 
-The mask sizes its render texture on floor build, so set the level and take
-the stairs (or set it, then re-enter) to see the field masked; targeting and
-the minimap's memory follow on the next step.
+The scene polls that signal, so the mask appears (or comes down) on the next
+frame, on the floor you are already standing on. Targeting follows at once;
+the minimap's memory follows from the next step, because what is already
+remembered stays remembered.
 
 ## The proposal — dex-order bands
 
