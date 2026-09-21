@@ -544,6 +544,14 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             if (!peerId || !byPeerId) return null;
             return { kind: 'peerRevived', peerId, byPeerId };
         }
+        case 'reviveRejected': {
+            // Same two ids as peerRevived, opposite verdict — the reviver
+            // (`byPeerId`) refunds the seed it already spent.
+            const peerId = id(raw['peerId']);
+            const byPeerId = id(raw['byPeerId']);
+            if (!peerId || !byPeerId) return null;
+            return { kind: 'reviveRejected', peerId, byPeerId };
+        }
         case 'peerItemApplied': {
             const targetPeerId = id(raw['targetPeerId']);
             const byPeerId = id(raw['byPeerId']);
