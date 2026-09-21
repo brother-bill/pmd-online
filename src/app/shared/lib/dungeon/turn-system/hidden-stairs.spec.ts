@@ -227,7 +227,11 @@ describe('TurnEngine — the hidden-stairs prompt path', () => {
         expect(await offer()).toBe(false);
         EventBus.off(AppEvents.HIDDEN_STAIRS_TAKEN, taken);
         expect(taken).not.toHaveBeenCalled();
-        expect(store.addMessage).toHaveBeenCalledWith('You left the hidden staircase alone.');
+        // First argument only: the engine forwards (key, params) and params
+        // is undefined here, which `toHaveBeenCalledWith` would count.
+        expect(store.addMessage.mock.calls.map(call => call[0])).toContain(
+            'dungeon.log.stairs.hidden-declined',
+        );
     });
 
     it('an unwired scene simply declines — never a detour into nothing', async () => {

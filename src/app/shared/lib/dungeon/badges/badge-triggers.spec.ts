@@ -24,6 +24,7 @@ import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-typ
 import type { IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import { SheetLoaderService } from '../sheets/sheet-loader.service';
 import { provideBadgeSheets } from './badge-sheets';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * What makes a badge appear (design doc 30 §3.1, A2).
@@ -295,7 +296,7 @@ describe('the persistent stat-stage badge follows the real numbers', () => {
         const handler = new TrapEffectHandler({} as never, new StatusEngine(() => 0.5));
         const messages: string[] = [];
         const context = {
-            addMessage: (message: string) => void messages.push(message),
+            addMessage: pushLog(messages),
         } as unknown as TurnEngineContext;
 
         CombatResolver.applyStatStageDeltas(enemy, { def: -2, speed: -1 }, []);

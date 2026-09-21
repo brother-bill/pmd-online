@@ -18,6 +18,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { RemotePeerEntity } from './remote-peer-entity';
 import { areHostile, isEnemy } from './entity-queries';
 import { BALANCE } from '../../../config/balance.config';
+import { pushLog } from '../../../../../testing/log-text';
 
 describe('hitsAllySide (move data)', () => {
     it('flags the room-wide `all` family and nothing else', () => {
@@ -125,7 +126,7 @@ function makeEngine() {
         currentWeather: () => null,
         inventory: () => [],
         allyTactic: () => 'normal',
-        addMessage: (m: string) => messages.push(m),
+        addMessage: pushLog(messages),
         syncEntities: vi.fn(),
     };
     const grid = new EntityGrid();
@@ -159,7 +160,7 @@ function makeEngine() {
         isWalkable: () => true,
         getTurnNumber: () => 1,
         getPhase: () => 'player',
-        addMessage: (m: string) => messages.push(m),
+        addMessage: pushLog(messages),
     } as unknown as TurnEngineContext;
     const basicAttack = async (action: { direction: string; confused?: boolean }) => {
         CombatResolver.resolve(

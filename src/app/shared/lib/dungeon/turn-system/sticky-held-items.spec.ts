@@ -18,6 +18,7 @@ import { StatusEngine } from './status-engine';
 import { TrapEffectHandler } from './trap-effect-handler';
 import { setGameplayRng } from '../rng';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * Sticky HELD items (doc 30 §1.4, the half G5 left behind).
@@ -63,7 +64,7 @@ function leader(overrides: Partial<DungeonEntity> = {}): DungeonEntity {
 
 function makeContext(messages: string[], allies: DungeonEntity[] = []): TurnEngineContext {
     return {
-        addMessage: (m: string) => void messages.push(m),
+        addMessage: pushLog(messages),
         getAllEnemies: () => [],
         getAllAllies: () => allies,
     } as unknown as TurnEngineContext;

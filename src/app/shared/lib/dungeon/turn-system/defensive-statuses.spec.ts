@@ -180,7 +180,7 @@ describe('Protect', () => {
         const { attacker, target, context, messages } = guardedPair();
         cast(attacker, 'Thunder Wave', context);
         expect(hasStatus(target, 'paralysis')).toBe(false);
-        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(messages.join(' ')).toMatch(/is unaffected!/);
     });
 
     it('holds against a sure-hit move — a guard is not a dodge', () => {
@@ -278,7 +278,7 @@ describe('Safeguard', () => {
 
         expect(statusEngine.apply(user, 'sleep', pushLog(messages))).toBe(false);
         expect(hasStatus(user, 'sleep')).toBe(false);
-        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(messages.join(' ')).toMatch(/is unaffected!/);
     });
 
     it('blocks a status MOVE aimed at the holder', () => {

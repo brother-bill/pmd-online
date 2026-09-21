@@ -187,7 +187,7 @@ describe('Leech Seed', () => {
         const { seeder, seeded, context, messages } = seededPair('Oddish');
         cast(seeder, 'Leech Seed', context);
         expect(hasStatus(seeded, 'leechSeed')).toBe(false);
-        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(messages.join(' ')).toMatch(/is unaffected!/);
     });
 
     it('holds — but does not drain — while the seeder is a room away', () => {
@@ -443,7 +443,7 @@ describe('Encore', () => {
         expect(victim.stats.lastMoveUsed).toBeUndefined();
         cast(user, 'Encore', context);
         expect(hasStatus(victim, 'encore')).toBe(false);
-        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(messages.join(' ')).toMatch(/is unaffected!/);
     });
 
     it('remembers a cast that MISSED — it repeats what you reached for', () => {
@@ -499,7 +499,7 @@ describe('Infatuation', () => {
         const { user, target, context, messages } = charmPair('Nidoran-M', 'Nidorino');
         cast(user, 'Attract', context);
         expect(hasStatus(target, 'infatuation')).toBe(false);
-        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(messages.join(' ')).toMatch(/is unaffected!/);
     });
 
     it('refuses a genderless target — and a genderless charmer', () => {
@@ -517,7 +517,7 @@ describe('Infatuation', () => {
         target.stats.ability = 'Oblivious';
         cast(user, 'Attract', context);
         expect(hasStatus(target, 'infatuation')).toBe(false);
-        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(messages.join(' ')).toMatch(/is unaffected!/);
     });
 
     it('skips infatuationSkipChance of the holder\'s turns', () => {
@@ -725,7 +725,7 @@ describe('the engine-level locks', () => {
         const messages: string[] = [];
         const store = {
             inventory: () => [],
-            addMessage: (msg: string) => void messages.push(msg),
+            addMessage: pushLog(messages),
             setEndReason: vi.fn(),
             endDungeon: vi.fn(),
             syncEntities: vi.fn(),

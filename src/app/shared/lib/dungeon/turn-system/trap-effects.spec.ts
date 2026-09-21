@@ -29,6 +29,7 @@ import { PPTracker } from './pp-tracker';
 import { StatusEngine, hasStatus } from './status-engine';
 import { TileInteractionHandler } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
+import { pushLog } from '../../../../../testing/log-text';
 
 /** A floor whose every tile carries a trap (one `f_trap` per tile). */
 function trappedFloor(width = 5, height = 5) {
@@ -109,7 +110,7 @@ function harness(
         options.ppTracker,
     );
     const context = {
-        addMessage: (m: string) => void messages.push(m),
+        addMessage: pushLog(messages),
     } as unknown as TurnEngineContext;
     return { handler, context, messages, store };
 }
@@ -419,7 +420,7 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
         const handler = new TileInteractionHandler(state, store as never);
         const messages: string[] = [];
         const context = {
-            addMessage: (m: string) => void messages.push(m),
+            addMessage: pushLog(messages),
         } as unknown as TurnEngineContext;
         return { state, handler, context, messages, store };
     }

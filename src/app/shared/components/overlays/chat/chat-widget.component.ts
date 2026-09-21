@@ -251,9 +251,9 @@ const LOG_STICK_EPSILON_PX = 24;
                 [attr.tabindex]="chat.panelOpen() ? 0 : -1"
                 [attr.aria-label]="panelTitle()">
                 @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
-                @let logText = logText(line.message);
-                <p class="message" [attr.aria-label]="logText">
-                    {{ logText }}
+                @let logLine = logText(line.message);
+                <p class="message" [attr.aria-label]="logLine">
+                    {{ logLine }}
                 </p>
                 } @else { @let entry = line.entry;
                 <!-- A row is a mute toggle while COMPOSING and a plain

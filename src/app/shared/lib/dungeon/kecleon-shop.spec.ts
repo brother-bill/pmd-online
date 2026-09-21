@@ -180,7 +180,7 @@ function harness(options: { stocked?: boolean; shop?: { x: number; y: number }[]
     const handler = new TileInteractionHandler(state, store as unknown as DungeonTurnStore);
     const messages: string[] = [];
     const context = {
-        addMessage: (m: string) => void messages.push(m),
+        addMessage: pushLog(messages),
     } as unknown as TurnEngineContext;
     const player = { isPlayer: true, stats: { hp: 20 } } as DungeonEntity;
     return { state, store, handler, context, player, messages };
@@ -443,7 +443,7 @@ describe('kecleon shop — thievery', () => {
         const handler = new TileInteractionHandler(state, store as unknown as DungeonTurnStore);
         const messages: string[] = [];
         const context = {
-            addMessage: (m: string) => void messages.push(m),
+            addMessage: pushLog(messages),
         } as unknown as TurnEngineContext;
         const player = { isPlayer: true, stats: { hp: 20 } } as DungeonEntity;
         handler.checkTile(player, { x: 2, y: 2 }, context);

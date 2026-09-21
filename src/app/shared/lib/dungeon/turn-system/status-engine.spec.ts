@@ -348,10 +348,12 @@ describe('StatusEngine', () => {
 
             expect(cured).toEqual(['sleep', 'confusion']);
             expect(entity.statuses.map(s => s.type)).toEqual(['poison', 'reflect']);
-            expect(messages).toEqual([
-                STATUS_META.sleep.expireMsg('Testmon'),
-                STATUS_META.confusion.expireMsg('Testmon'),
-            ]);
+            expect(messages).toEqual(
+                logTexts([
+                    STATUS_META.sleep.expireMsg('Testmon')!,
+                    STATUS_META.confusion.expireMsg('Testmon')!,
+                ]),
+            );
         });
 
         it('cures nothing, says nothing and redraws nothing on a clean stepper', () => {
@@ -416,7 +418,7 @@ describe('status refusal feedback', () => {
             const source = { ...makeEntity(), speciesName: 'Nidoran-M' };
             expect(new StatusEngine(rng).apply(entity, status, pushLog(messages), source))
                 .toBe(false);
-            expect(messages).toEqual([key]);
+            expect(messages).toEqual(['Nidoran-F is unaffected!']);
             expect(entity.statuses).toEqual([{ type: status, turnsLeft: 3 }]);
             expect(rng).not.toHaveBeenCalled();
         });

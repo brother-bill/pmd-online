@@ -23,6 +23,7 @@ import type { BazaarParty } from '../secret-bazaar';
 import { DungeonStateManager } from '../dungeon-state';
 import { getItemDef } from '../../../config/item-registry';
 import { resetGameplayRng } from '../rng';
+import { logTexts } from '../../../../../testing/log-text';
 
 /**
  * The Secret Bazaar (doc 30 §1.3.2) — the destination G2 left open.
@@ -390,7 +391,7 @@ describe('applyBazaarOffer — buying it', () => {
         expect(store.addToInventory).toHaveBeenCalledWith(expected, 1);
         expect(inventory[0].count).toBe(1);
         // Named in the log, so a player can see what the gamble paid
-        expect(result.messages.join(' ')).toContain(getItemDef(expected!)!.name);
+        expect(logTexts(result.messages).join(' ')).toContain(getItemDef(expected!)!.name);
     });
 
     it('will not take a stuck pile, however the id arrives', () => {

@@ -65,6 +65,16 @@ export function logTexts(lines: readonly LogLine[]): string[] {
 }
 
 /**
+ * An `AddMessage` sink that appends KEYS to `out` — for the specs whose
+ * point is WHICH line was raised, not what it says.
+ */
+export function pushLogKeys(out: string[]): (key: string | LogLine, params?: LogParams) => void {
+    return (key, params) => {
+        out.push(toLogLine(key, params).key);
+    };
+}
+
+/**
  * An `AddMessage` sink that appends English prose to `out`. The spec-side
  * replacement for the old `m => messages.push(m)`.
  */

@@ -84,7 +84,7 @@ describe('ability-engine: defender on-hit reactions', () => {
             engine.apply(entity, status, h.hooks.addMessage);
         resolveDefenderOnHit(attacker, ent('def', 'Static'), physicalMove(), 6, h.hooks);
         expect(hasStatus(attacker, 'paralysis')).toBe(false);
-        expect(h.messages).toEqual(['story.dungeon.status.unaffected']);
+        expect(h.messages).toEqual(['Pikachu is unaffected!']);
     });
 
     it('Static does nothing when the roll misses', () => {
