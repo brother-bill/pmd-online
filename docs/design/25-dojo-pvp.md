@@ -40,7 +40,7 @@ rather than hinting at one.
 PMD canon has a dojo in every generation — Makuhita's in *Rescue Team*,
 Marowak's in *Explorers*. The *Rescue Team* theme is already on the CDN
 (`blue_rescue_team/1-24-makuhita-dojo`; `music-registry.ts` gets a
-`DOJO_BGM` entry), so the dojo has its music before it has a door. The
+`DOJO_BGM` entry — **not present in `music-registry.ts` as of 2026-09-21**; the registry has `HUB_BGM`, `PLOT_BGM`, the eight camp-terrain themes and `THEME_BGM`/`DUNGEON_BGM_OVERRIDES`, but no dojo entry), so the dojo has its music before it has a door. The
 master is **Marowak**: in the Silence premise, the dojo is a place the town
 forgot it had — the mats are still there, the students' names are on the
 wall, and half of them render ▯▯▯.
@@ -114,10 +114,14 @@ export interface DojoMazeDef {
   unlock: Gate;                      // local; usually { kind: 'beat', beat: 'square.dojo-belt-N' }
   ruleset: string;                   // DojoRuleset id (§4.2)
   team: readonly DojoTeamMember[];
-  arenaSeed?: number;                // fixed layout for the scripted bouts; absent = daily seed
+  arenaSeed?: number;                // NOT BUILT (2026-09-21): the shipped
+                                     // DojoBout has no arenaSeed; the arena
+                                     // seed is passed to buildDojoArena() by
+                                     // the caller instead
   firstClearItem?: string;
   /** Freed-Keeper cameo bouts: only listed when the Keeper's dungeon is cleared. */
-  requiresCleared?: string;
+  requiresCleared?: string;          // NOT BUILT: the shipped DojoBout gates
+                                     // on `requiresBelt` only
 }
 ```
 
@@ -156,8 +160,13 @@ Everything a maze pays goes through one function so the cap is one number:
 
 Tickets and records live in `pmdTownRecords.dojo` (doc 19 §8):
 `{ tickets, ticketsEarnedDayKey, ticketsEarnedToday, mazesWon: Record<id, {count, best: turns}>, sparring: {wins, losses, draws} }`.
-The day key comes from `DayCycleService` when doc 21's M-F has landed and
-`todayUtcKey()` otherwise — either way local, either way identical offline.
+The day key comes from `DailyCycleService`
+(`core/services/daily/daily-cycle.service.ts`, shipped — doc 21 M-F, client
+half) and from `localDayKey()` otherwise. **Names corrected 2026-09-21:** the
+class is `DailyCycleService`, not `DayCycleService`, and the pure function is
+`localDayKey` / `utcDayKey` in `libs/pmd-contracts/src/day-key.ts`, not
+`todayUtcKey`. A ticket CAP is paced per player, so it stamps `localDayKey` —
+either way local, either way identical offline.
 
 ### 2.3 The dojo is a mode, and the mode never writes progression
 
@@ -171,7 +180,7 @@ Pit, because the Pit still awards XP and the dojo awards none:
 | XP, level-ups, move learning | **off** — `CombatResolver`'s XP-per-damage path (`combat-resolver.ts:871`) is gated on `!run.isDojo()` |
 | Wild / boss recruits | off (same hook as the Pit, `dungeon.scene.ts:1559`) |
 | Belly | frozen at max; no hunger tick |
-| Bag | not carried. `items: 'none'` rulesets give nothing; `items: 'kit'` rulesets give a fixed dojo kit (`DOJO_KIT` in `dojo.config.ts`: 2 Oran, 1 Reviver) that is discarded on exit and never enters `pmdBag` |
+| Bag | not carried. `items: 'none'` rulesets give nothing; `items: 'kit'` rulesets give a fixed dojo kit (proposed as `DOJO_KIT` in `dojo.config.ts`: 2 Oran, 1 Reviver). **Half-built, 2026-09-21:** `'kit'` is a real `DojoItems` value, it validates, and the spar lobby cycles to it (`spar-lobby.component.ts:428`) — but **`DOJO_KIT` itself does not exist**, so there is no list of what the kit contains and nothing hands it out. Choosing `kit` in the lobby currently promises items that never arrive. What goes in it is a balance call, so it is flagged, not decided that is discarded on exit and never enters `pmdBag` |
 | Held items | per ruleset (§4.2); the roster entry is read, never written |
 | HP / PP / statuses / stat stages | restored to entry values on exit — the bout runs on a *copy* of the party's `EntityStats` |
 | Money | nothing dropped, nothing lost |
@@ -609,12 +618,26 @@ counter from round 1 so a stall is visible.
 *Ties.* Equal HP% at the limit, or a double KO in one round, is `draw`
 (`winnerTeam: null`); a draw pays `dojoTicketsPerLoss` to both.
 
+> **⚠ FLAGGED, owner decision (2026-09-21).** `dojoTicketsPerLoss` was
+> never added to `BALANCE`. As shipped, only a WIN pays
+> (`dojoTicketsPerWin: 2` — also not the 3 proposed here), so a loss and a
+> draw pay nothing at all, and the "nobody walks away empty-handed" promise
+> in §5.4 is not kept. Adding the knob is a balance decision (does losing
+> earn?), so this pass records the divergence rather than closing it.
+> `dojoTicketCapPerDay: 12` is real, and `dojo-tickets.spec.ts` pins it to
+> exactly six wins.
+
 ### 5.4 Balance keys
 
 All in `balance.config.ts`, per house rule:
 
 ```ts
 dojoTicketsPerWin: 3, dojoTicketsPerLoss: 1, dojoTicketCapPerDay: 12,
+// ^ AS SHIPPED (2026-09-21 check): dojoTicketsPerWin is 2, not 3;
+//   dojoTicketCapPerDay is 12 and `dojo-tickets.spec.ts` pins it at
+//   6 x dojoTicketsPerWin; `dojoTicketsPerLoss` DOES NOT EXIST — a loss and
+//   a draw currently pay nothing. Paying for a loss is an OWNER DECISION
+//   (see the flag in §5.4 below), not a missing line.
 dojoFirstClearMultiplier: 2, dojoMinDamage: 1,
 dojoRoundTimerMs: 60_000,       // reuse ROUND_TIMER_MS unless tuned separately
 dojoSoloRoundTimerMs: 0,        // solo: no timer (§8)
@@ -622,6 +645,21 @@ dojoSoloRoundTimerMs: 0,        // solo: no timer (§8)
 
 Arena geometry (`DOJO_ARENA_SIZES`, `DOJO_PILLARS_MAX`, `DOJO_POOLS_MAX`,
 `DOJO_TRAPS_MAX`, `DOJO_BUILD_ATTEMPTS`, `DOJO_TRAP_POOL`) and rulesets are
+
+> **As shipped (corrected 2026-09-21).** Only `DOJO_TRAP_POOL` kept its name.
+> The arena builder is `shared/lib/dungeon/dojo/dojo-arena-builder.ts` and it
+> is **probabilistic per tile, not max-counts per size**: `dojoArenaSize()`
+> derives width/height from the head count (no `DOJO_ARENA_SIZES` table), and
+> the features roll off `BALANCE.dojoArenaPillarChance` (0.12),
+> `dojoArenaWaterChance` (0.1) and `dojoArenaTrapChance` (0.06) rather than
+> `randInt(0, DOJO_*_MAX)`. `DOJO_BUILD_ATTEMPTS: 8` shipped as
+> `BALANCE.dojoArenaMaxAttempts: 8`. The mat is **mirror-symmetric about its
+> vertical centre line** and every spawn must reach every other on foot, or
+> the build is retried and finally the centre lane is carved
+> (`carved: true`) — a guarantee this section does not mention and which is
+> the more important property. `dojo.config.ts` really does hold
+> `DOJO_RULESETS`, `DOJO_BOUTS`, `DOJO_BELTS`, `DOJO_TRAP_POOL`, `DOJO_ID`,
+> `DOJO_TILESET` and `DOJO_RANK_TIER`.
 `dojo.config.ts` data, because they shape a place rather than tune a number.
 
 ---
@@ -759,9 +797,9 @@ thread; the dojo only inherits the belt.
 ## Definition of done
 
 - [ ] `DOJO_ID` + `startDojoBout` + `isDojo` on `DungeonRunService`; the eleven `isPit` sites in `dungeon.scene.ts` honour it; no XP/recruit/belly/bag/run-state writes in dojo mode (spec)
-- [ ] `dojo.config.ts`: rulesets, mazes for belts 0–4, `DOJO_KIT`, prizes, arena tables; `balance.config.ts` keys from §5.4
+- [x] `dojo.config.ts`: rulesets, bouts for belts 0–4, prizes; `balance.config.ts` keys from §5.4 — **shipped, minus `DOJO_KIT` and `dojoTicketsPerLoss`**, and with the arena as chances rather than tables (see §5.4's box)
 - [ ] `buildDojoArena` with symmetry, pools, salted traps, spawn rings, reachability retries, goldens
-- [ ] Dojo dialog (Mazes / Spar / Belts & Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop, `DOJO_BGM`
+- [x] Dojo dialog (Mazes / Spar / Belts & Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop — shipped (`dojo-dialog/`); **`DOJO_BGM` was not added**
 - [ ] `square.dojo` scene + visitor bout + notice + hint, i18n in en/es/ja, `validate-story-keys` green
 - [ ] `FloorSimState.teams`, `isAlly` derived from teams, arena-mode `engagedPeers`, `peerFainted`/`matchEnded`/`forfeit`, `vfx` on `peerAttackApplied`, speed-ordered same-round hits
 - [ ] Table lobby on the party layer with seats and spectators; `dojoStart` payload; rematch; series
