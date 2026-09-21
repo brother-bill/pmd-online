@@ -237,4 +237,194 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
         isTypeless: true,
         particleKey: 'Hit_Neutral',
     },
+
+    // ═══ Working the type-burst queue down (doc 30 §1.7) ═══
+    //
+    // `pnpm run audit:move-vfx --list` prints every move whose inferred
+    // `Move_Name` key misses the 665-sheet manifest and therefore plays its
+    // TYPE burst — "something Normal happened" for 68 different moves. The
+    // rows below name a real sheet for the ones where the dump has art that
+    // IS this move (`Vice_Grip` for Vise Grip, `Wake_Up_Slap` for Wake-Up
+    // Slap — the inference only missed on punctuation), art from the same
+    // FAMILY (fangs for fang moves, spores for powders, `Absorb` for every
+    // drain), or art whose meaning is exactly the move's (`Leer` for Glare,
+    // `Lock_On` for Mind Reader, a `Stat_<Colour>_Ring` for a stat move,
+    // colour-coded the way the `icon/` arrows already are — doc 30 §3.1).
+    //
+    // What is NOT here is as deliberate: a guess that reads as the wrong
+    // move is worse than an honest type burst, so moves with no candidate
+    // (Bide, Camouflage, Conversion, Mimic's neighbours in the "does
+    // something abstract" pile) keep the burst, and the four Electric ones
+    // keep the `Lightning` BEAM the type table gives them (A5, §3.3) —
+    // authoring a particle for Thunder Punch or Zap Cannon would switch
+    // that bolt off, since `beamFallbackKey` only fires when the move's own
+    // key resolves to nothing.
+    //
+    // Keys with a `.Suffix` are FULL manifest keys, chosen where the bare
+    // name would prefix-match extra layers (`Curse` would drag in
+    // `Curse_Nail`); bare names are chosen where every layer they pull
+    // belongs to the same effect (`Soft_Boiled` + its egg).
+
+    // ─── Normal: 68 of the 176, the whole `Hit_Neutral` pile ───
+    attract: { particleKey: 'Captivate_Hearts' }, // the attraction hearts
+    bind: { particleKey: 'Wrap_White' }, // the wrap, both halves
+    constrict: { particleKey: 'Wrap_Green' }, // the same squeeze, vine-coloured
+    cometpunch: { particleKey: 'Bullet_Punch' }, // the punch flurry
+    doubleslap: { particleKey: 'Arm_Thrust' }, // the open-hand smack Pound uses
+    crushclaw: { particleKey: 'Fury_Swipes' }, // claw swipes
+    doubleedge: { particleKey: 'Hit_Super_Effective' }, // the recoil slam, as Take Down
+    megakick: { particleKey: 'Hit_Super_Effective' }, // one very heavy landing
+    hornattack: { particleKey: 'Fury_Attack' }, // the jab streak, per direction
+    horndrill: { particleKey: 'Guillotine' }, // the OHKO family's own art
+    hyperfang: { particleKey: 'Fangs_Red' }, // fangs, per direction
+    superfang: { particleKey: 'Fangs_RSE' }, // the GBA-style bite
+    hypervoice: { particleKey: 'Chatter_Waves' }, // sound, not a punch
+    screech: { particleKey: 'Metal_Sound_Wave' }, // the harsh wave
+    sing: { particleKey: 'Music_Notes.None' }, // the notes, not the Uproar variant too
+    supersonic: { particleKey: 'Circle_Uproar_Yellow_Out' }, // a ring of sound
+    howl: { particleKey: 'Circle_Uproar_Red_Out' }, // the same ring, on yourself
+    glare: { particleKey: 'Leer' }, // Leer IS the glare
+    lockon: { particleKey: 'Lock_On' }, // its own art, hyphen aside
+    mindreader: { particleKey: 'Lock_On' }, // the same sure-hit effect
+    disable: { particleKey: 'X_RSE' }, // an X over the sealed move
+    imprison: { particleKey: 'X_RSE' }, // ditto, both ways round
+    block: { particleKey: 'Mean_Look.None' }, // the no-escape stare (one of its two versions)
+    whirlwind: { particleKey: 'Gust_Wind' }, // blown away
+    smokescreen: { particleKey: 'Smoke_Black' },
+    odorsleuth: { particleKey: 'Foresight_Glass' }, // the Foresight lens
+    sweetscent: { particleKey: 'Puff_Pink' }, // a scent, not a hit
+    tailwhip: { particleKey: 'Stat_Blue_Ring' }, // Def down — blue, per doc 30 §3.1
+    tickle: { particleKey: 'Stat_Red_Ring' }, // Atk down — red
+    growth: { particleKey: 'Stat_Red_Ring' }, // Atk/SpA up
+    minimize: { particleKey: 'Stat_White_Ring' }, // evasion — white
+    doubleteam: { particleKey: 'Stat_White_Ring' }, // evasion again
+    morningsun: { particleKey: 'Moonlight_Sparkles.None' }, // the heal sparkle, one layer
+    slackoff: { particleKey: 'Synthesis_Sparkle' }, // as Recover
+    softboiled: { particleKey: 'Soft_Boiled' }, // its own art plus the egg
+    refresh: { particleKey: 'Heal_Bell' }, // the cure-status chime
+    painsplit: { particleKey: 'Heart_Swap' }, // an exchange between two
+    substitute: { particleKey: 'Materialize' }, // the decoy appearing
+    mimic: { particleKey: 'Copycat' }, // the copy effect
+    stockpile: { particleKey: 'Swallow_Blue.None' }, // the Swallow family's store
+    covet: { particleKey: 'Thief_Hit' }, // the theft, all three layers
+    skullbash: { particleKey: 'Head_Smash' }, // a head into a body
+    strength: { particleKey: 'Superpower' }, // raw force
+    thrash: { particleKey: 'Rage' }, // the rampage
+    fakeout: { particleKey: 'Feint_Hit' }, // the cheap-shot family
+    sleeptalk: { particleKey: 'Sleep_Z' },
+    yawn: { particleKey: 'Sleep_Z' }, // drowsy, on the victim
+    visegrip: { particleKey: 'Vice_Grip' }, // the dump's older spelling
+
+    // ─── Psychic: 22, all currently one pink wave ───
+    reflect: { particleKey: 'Screen_RSE_Blue' }, // the physical screen
+    lightscreen: { particleKey: 'Screen_RSE_Yellow' }, // the special one
+    barrier: { particleKey: 'Harden_RSE' }, // a wall going up
+    amnesia: { particleKey: 'Stat_Green_Ring' }, // SpD up — green
+    calmmind: { particleKey: 'Stat_Purple_Ring' }, // SpA/SpD up — purple
+    meditate: { particleKey: 'Stat_Red_Ring' }, // Atk up — red
+    cosmicpower: { particleKey: 'Stat_Blue_Ring' }, // Def/SpD up — blue
+    teleport: { particleKey: 'Circle_White_In' }, // collapsing in, then gone
+    trick: { particleKey: 'Switcheroo' }, // Switcheroo IS Trick
+    roleplay: { particleKey: 'Copycat' }, // copying the other side
+    magiccoat: { particleKey: 'Safeguard_Ring' }, // the ring that bounces it back
+    mirrorcoat: { particleKey: 'Metal_Burst.None' }, // the counter-damage burst
+    counter: { particleKey: 'Metal_Burst.None' }, // same move, physical half
+    hypnosis: { particleKey: 'Sleep_Z' }, // put to sleep
+    dreameater: { particleKey: 'Absorb' }, // a drain, psychic or not
+    futuresight: { particleKey: 'Miracle_Eye_Eye' }, // an eye that sees it coming
+    lusterpurge: { particleKey: 'Light_Ball_White' }, // the burst of light it is
+
+    // ─── Fighting: 15 ───
+    wakeupslap: { particleKey: 'Wake_Up_Slap' }, // its own art, hyphen aside
+    karatechop: { particleKey: 'Cross_Chop' }, // the chop
+    brickbreak: { particleKey: 'Rock_Smash' }, // something shatters
+    dynamicpunch: { particleKey: 'Dizzy_Punch_Hit' }, // the punch that confuses
+    focuspunch: { particleKey: 'Bullet_Punch' }, // a punch landing
+    doublekick: { particleKey: 'Close_Combat' }, // the limb flurry
+    triplekick: { particleKey: 'Close_Combat' },
+    rollingkick: { particleKey: 'Close_Combat' },
+    lowkick: { particleKey: 'Close_Combat' },
+    jumpkick: { particleKey: 'Sky_Uppercut' }, // a strike from above
+    highjumpkick: { particleKey: 'Sky_Uppercut' },
+    submission: { particleKey: 'Superpower' }, // the grapple
+
+    // ─── Flying: 9 ───
+    peck: { particleKey: 'Pluck' }, // Pluck is a peck
+    drillpeck: { particleKey: 'Fury_Attack' }, // repeated jabs
+    aerialace: { particleKey: 'Air_Slash_Slash' }, // the air blade
+    fly: { particleKey: 'Wing_Attack' }, // the wing on the way down
+    aeroblast: { particleKey: 'Razor_Wind' }, // a wind blade that travels
+    defog: { particleKey: 'Gust_Wind' }, // it blows the room clear
+    featherdance: { particleKey: 'Feather' },
+    mirrormove: { particleKey: 'Copycat' }, // copying the last move
+
+    // ─── Poison: 8 ───
+    poisonfang: { particleKey: 'Fangs_Purple' },
+    poisonsting: { particleKey: 'Pin_Missile' }, // the needle
+    poisontail: { particleKey: 'Cross_Poison' }, // the poison slash
+    poisongas: { particleKey: 'Smoke_Purple' },
+    smog: { particleKey: 'Smoke_Purple' },
+    poisonpowder: { particleKey: 'Spores_RSE_Purple' },
+    toxicspikes: { particleKey: 'Spikes_Purple_RSE' }, // purple spikes, on the floor
+    acidarmor: { particleKey: 'Acid_Purple' },
+
+    // ─── Ground: 7 ───
+    boneclub: { particleKey: 'Bonemarang_Hit' }, // the bone landing
+    bonerush: { particleKey: 'Bonemarang_Hit' },
+    bonemerang: { particleKey: 'Bonemarang.Flip' }, // the bone itself — it travels
+    mudslap: { particleKey: 'Mud_Shot_Ball_Small' }, // a small lob
+    sandattack: { particleKey: 'Sand_Tomb_Sand' }, // sand in the face
+    magnitude: { particleKey: 'Earthquake_Ranger' }, // a smaller Earthquake
+
+    // ─── Bug: 7 ───
+    xscissor: { particleKey: 'X_Scissor' }, // its own art, hyphen aside
+    uturn: { particleKey: 'U_Turn_Hit' }, // the hit half of its own family
+    twineedle: { particleKey: 'Twin_Needle' }, // the dump's spelling
+    spiderweb: { particleKey: 'String_Shot_Web' }, // the web
+    leechlife: { particleKey: 'Absorb' }, // a drain
+    tailglow: { particleKey: 'Light_Ball_Yellow' }, // the glow it is named for
+
+    // ─── Dragon: 6 ───
+    roaroftime: { particleKey: 'Roar_Of_Time' }, // its own art plus both clouds
+    dragonclaw: { particleKey: 'Wide_Slash.Dir8' }, // a claw, not a purple ball
+    outrage: { particleKey: 'Rage' }, // the rampage
+    twister: { particleKey: 'Gust_Purple' }, // a purple whirlwind
+
+    // ─── Water: 5 ───
+    crabhammer: { particleKey: 'Crab_Hammer_PMDO' }, // its own art
+    aquajet: { particleKey: 'Aqua_Tail_Splash' }, // the water impact
+    waterfall: { particleKey: 'Water_Column_Ranger' }, // water going up
+    whirlpool: { particleKey: 'Aqua_Tail_Wave' }, // the swirl
+    muddywater: { particleKey: 'Mud_Bomb_Hit' }, // muddy, not clean
+
+    // ─── Grass: 5 ───
+    gigadrain: { particleKey: 'Absorb' },
+    megadrain: { particleKey: 'Absorb' },
+    sleeppowder: { particleKey: 'Spore' },
+    stunspore: { particleKey: 'Spores_RSE_Yellow' },
+    aromatherapy: { particleKey: 'Heal_Bell' }, // the cure-status family
+
+    // ─── Ghost: 5 ───
+    shadowpunch: { particleKey: 'Shadow_Sneak_Hit' }, // a shadow landing
+    astonish: { particleKey: 'Scary_Face' }, // the startle
+    ominouswind: { particleKey: 'Gust_Purple' }, // a ghostly wind
+    nightmare: { particleKey: 'Curse.None' }, // the curse aura, without its nail
+
+    // ─── Dark: 5 ───
+    fling: { particleKey: 'Knock_Off' }, // something thrown at them
+    snatch: { particleKey: 'Switcheroo' }, // the grab
+    pursuit: { particleKey: 'Payback_Hit' }, // the dark counter-hit
+    memento: { particleKey: 'Grudge' }, // the self-sacrifice family
+    faketears: { particleKey: 'Stat_Green_Ring' }, // SpD down — green
+
+    // ─── Fire / Ice / Steel / Rock: the tail of the queue ───
+    firepunch: { particleKey: 'Fire_Fang_Hit' }, // a fire impact
+    blazekick: { particleKey: 'Flame_Wheel' }, // a burst of flame
+    overheat: { particleKey: 'Blast_Burn' }, // as Heat Wave and Lava Plume
+    icepunch: { particleKey: 'Ice_Fang_Hit' }, // an ice impact
+    powdersnow: { particleKey: 'Icy_Wind' }, // the cold wind
+    haze: { particleKey: 'Smoke_White' }, // the haze
+    irontail: { particleKey: 'Iron_Head' }, // the steel impact
+    rockthrow: { particleKey: 'Stone_Edge_Rock' }, // the rock, as Rock Blast
+    rollout: { particleKey: 'Rock_Smash' }, // the collision
 };
