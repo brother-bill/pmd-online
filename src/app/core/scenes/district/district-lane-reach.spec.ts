@@ -224,6 +224,11 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
         // PMDO painted the approach to it.
         guildhall: ['E', 'S'],
         megashop: ['N'],
+        // The relearner (doc 30 §1.5) is the other painted counter on this
+        // frontage — 112px east of the megashop and 16px further south — so it
+        // claims the same straight lane in from the north gate. It arrived on
+        // a branch this census predates; the row is the census noticing.
+        relearner: ['N'],
         quiz: ['S'],
         dojo: ['S'],
         yard: ['S'],
@@ -269,7 +274,11 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
         // stops a future edit "fixing" an empty row by walling a station off.
         const gate = door(NORTH, NORTH_DESCRIPTOR.spawns!['hub']);
         const reach = mapReach(NORTH, gate);
-        for (const station of NORTH_STATIONS.filter(s => NORTH_LANES[s.key].length === 0)) {
+        // `?? []` so a station the census has no row for yet is checked for
+        // reachability rather than crashing this test: the missing row is
+        // already one named failure above, and two failures where the second
+        // is a TypeError in an unrelated assertion only hides the first.
+        for (const station of NORTH_STATIONS.filter(s => (NORTH_LANES[s.key] ?? []).length === 0)) {
             const point = marker(NORTH, station.anchor);
             expect(reach.approach(point).octants.length, station.key).toBeGreaterThan(0);
         }
