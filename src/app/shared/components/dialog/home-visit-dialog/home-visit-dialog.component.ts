@@ -9,6 +9,7 @@ import {
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
@@ -88,6 +89,7 @@ interface VisitRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
+        PmdTabStripComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
@@ -100,21 +102,20 @@ interface VisitRow {
             scroll="none">
             <h2 class="title" pmdDialogHeader>{{ t('story.home.visit.title') }}</h2>
 
-            <div class="tabs" role="tablist" pmdDialogHeader>
-                @for (entry of tabs(); track entry.key) {
-                <button
-                    type="button"
-                    role="tab"
-                    class="pmd-button tab"
-                    [attr.aria-selected]="tab() === entry.key"
-                    [class.active]="tab() === entry.key"
-                    (click)="switchTab(entry.key)">
-                    {{ t(entry.labelKey) }}
-                </button>
-                }
-            </div>
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
+                class="tabs"
+                pmdDialogHeader
+                [tabs]="tabs()"
+                [selected]="tab()"
+                (selectedChange)="switchTab($event)"
+                [ariaLabel]="t('story.home.visit.title')" />
 
-            <div class="tab-panel" role="tabpanel">
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(tab())"
+                [attr.aria-labelledby]="strip.tabId(tab())">
                 @if (tab() === 'directory') {
                 <h3 class="section-title">{{ t('story.home.visit.directory.title') }}</h3>
                 @if (quiet()) {
@@ -214,24 +215,8 @@ interface VisitRow {
             }
 
             .tabs {
-                display: flex;
-                gap: 4px;
+                display: block;
                 margin-bottom: 6px;
-            }
-
-            /* Overrides only — the chrome (background, border, inherited
-               colour/font, hover, disabled) comes from the global
-               .pmd-button, exactly as .chip below does, and the gold
-               selection ring from the one :focus rule beside it. */
-            .tab {
-                flex: 1;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 6px;
-            }
-
-            .tab.active {
-                border-color: var(--pmd-gold);
-                color: var(--pmd-gold-bright);
             }
 
             .tab-panel {
@@ -417,13 +402,14 @@ export class HomeVisitDialogComponent {
 
     protected readonly visiting = computed(() => this.visits.visit() !== null);
 
+    /** Labels resolved here: the strip prints strings, not keys. */
     protected readonly tabs = computed(() =>
         [
-            { key: 'directory' as const, labelKey: 'story.home.visit.tab.directory' },
+            { key: 'directory' as const, label: this.t('story.home.visit.tab.directory') },
             ...(this.homes.friendsAvailable
-                ? [{ key: 'friends' as const, labelKey: 'story.home.visit.tab.friends' }]
+                ? [{ key: 'friends' as const, label: this.t('story.home.visit.tab.friends') }]
                 : []),
-            { key: 'model' as const, labelKey: 'story.home.visit.tab.model' },
+            { key: 'model' as const, label: this.t('story.home.visit.tab.model') },
         ],
     );
 

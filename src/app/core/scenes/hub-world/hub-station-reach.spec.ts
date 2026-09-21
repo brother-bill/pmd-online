@@ -75,14 +75,19 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // register belongs where parties are made and dispatched — so what is
         // here is the daily loop, the register, the charter guild, the two
         // daily hooks and the west road's signpost.
+        //
+        // `appraisal` is the eleventh and the newest (doc 30 §1.3.4): Xatu
+        // opens the deposit boxes an expedition carried home, so he belongs
+        // where the expedition ends, not on a district nobody walks back
+        // through.
         expect(SQUARE_STATIONS.map(station => station.key).sort()).toEqual(
             [
-                'bank', 'board', 'gate', 'guild', 'party',
+                'appraisal', 'bank', 'board', 'gate', 'guild', 'party',
                 'plot', 'shop', 'storage', 'team', 'tmshop',
             ].sort(),
         );
-        expect(SQUARE_STATIONS).toHaveLength(11 - 1); // the visitor is the 11th
-        expect(ALL_STATIONS).toHaveLength(11);
+        expect(SQUARE_STATIONS).toHaveLength(12 - 1); // the visitor is the 12th
+        expect(ALL_STATIONS).toHaveLength(12);
     });
 
     it.each(ALL_STATIONS.map(station => [station.key, station] as const))(

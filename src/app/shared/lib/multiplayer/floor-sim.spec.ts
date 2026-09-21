@@ -416,6 +416,10 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
             kind: 'enemyDefeated',
             enemyId: 'enemy-3',
             byPeerId: PEER,
+            // Nobody was ever tracked in range of enemy-3 (it isn't even in
+            // the live map) — the killer is the whole EXP roster. See
+            // xp-participants.spec.ts for the roster in a real fight.
+            participants: [PEER],
         });
         state = applyEvent(state, first[0]);
         expect(state.defeatedEnemies).toEqual(['enemy-3']);

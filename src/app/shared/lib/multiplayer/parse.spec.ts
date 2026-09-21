@@ -10,6 +10,7 @@ import {
     parseTableEvent,
     parseTableIntentEnvelope,
     parseTableSnapshot,
+    parseWhereabouts,
 } from './parse';
 import type { FloorEventBody, FloorIntent } from './protocol';
 import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table';
@@ -480,6 +481,34 @@ describe('parse gate — runStart', () => {
         expect(parseRunStart({ runSeed: 1 })).toBeNull();
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: Number.POSITIVE_INFINITY }))
             .toBeNull();
+    });
+});
+
+describe('parse gate — whereabouts (reload → rejoin)', () => {
+    it('passes the hub answer and the dungeon answer', () => {
+        expect(parseWhereabouts({ location: 'hub' })).toEqual({ location: 'hub' });
+        const underground = {
+            location: 'dungeon',
+            run: { dungeonId: 'tiny-woods', runSeed: 7, floor: 3 },
+        };
+        expect(parseWhereabouts(JSON.parse(JSON.stringify(underground)))).toEqual(underground);
+    });
+
+    it('holds the nested run to the same gate a broadcast runStart goes through', () => {
+        // It ends up in `followPartyRun`, which starts a real run off it —
+        // arriving as an answer rather than an announcement earns it nothing.
+        expect(parseWhereabouts({ location: 'dungeon', run: { dungeonId: 'tiny-woods' } }))
+            .toBeNull();
+        expect(parseWhereabouts({ location: 'dungeon', run: 'tiny-woods' })).toBeNull();
+    });
+
+    it('never throws, and refuses a place no peer could be standing in', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseWhereabouts(raw)).not.toThrow();
+            expect(parseWhereabouts(raw)).toBeNull();
+        }
+        expect(parseWhereabouts({ location: 'atlantis' })).toBeNull();
+        expect(parseWhereabouts({ location: 'club' })).toBeNull();
     });
 });
 

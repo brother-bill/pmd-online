@@ -52,6 +52,7 @@ export type SquareStationKey =
     | 'bank'
     | 'guild'
     | 'plot'
+    | 'appraisal'
     | 'visitor';
 
 /**
@@ -223,6 +224,28 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         cast: 'guild',
         // Standing out on the crossroads with no counter in front of him, so
         // he is walked THROUGH rather than walked past — see `swappable`.
+        swappable: true,
+    },
+    // Xatu's appraisal (doc 30 §1.3.4) — the counter that opens the deposit
+    // boxes a team carries out of a dungeon. EoS keeps him at the Treasure
+    // Town crossroads with the rest of the daily loop, so he stays on this
+    // map, out in the south-east plaza: 162 px from the nearest station
+    // (the bulletin board) and approachable from all eight octants, which
+    // `hub-station-reach.spec.ts` asserts against the shipped obstacle
+    // layer rather than against a screenshot.
+    //
+    // Standing in the open with no counter drawn in front of him, like
+    // Ampharos on the crossroads — so `swappable`, and the reach spec checks
+    // that BOTH ways (a keeper on standable ground must declare it; one
+    // inside the obstacle layer must not).
+    {
+        key: 'appraisal',
+        anchor: 'appraisal',
+        x: 628,
+        y: 512,
+        labelKey: 'story.square.station.appraisal',
+        npcId: '0178',
+        npcName: 'Xatu',
         swappable: true,
     },
     // The west road's signpost — a forgotten place until Persian hands the

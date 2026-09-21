@@ -27,6 +27,29 @@ export interface TileState {
          * sprite and the minimap marker.
          */
         seen: boolean;
+        /**
+         * The SEALED staircase (doc 30 §1.3.3): visible from the moment the
+         * floor is built and impassable without a Key.
+         *
+         * Orthogonal to `hidden` on purpose — they are opposite kinds of
+         * secret. A hidden staircase is free and invisible; a sealed one is
+         * in plain sight and costs a Key. A floor may carry both, and the
+         * pair `hidden: true, sealed: true` is simply never generated (it
+         * would be a door you cannot find AND cannot open).
+         */
+        sealed?: boolean;
+    };
+    /**
+     * A Secret Bazaar keeper standing on this tile (doc 30 §1.3.2).
+     *
+     * Solid, exactly like `hasMissionClient` and for the same reason: you
+     * are served ACROSS a counter, so the interaction is adjacency and never
+     * stepping on them. The turn engine's `canMoveTo` refuses both.
+     */
+    hasBazaarStall?: {
+        /** `BazaarServiceKind` — kept as a string so state stays config-free. */
+        kind: string;
+        species: string;
     };
     hasTrap?: {
         trapType: string;
@@ -48,6 +71,8 @@ export interface StairLocation {
     direction: 'up' | 'down';
     hidden: boolean;
     seen: boolean;
+    /** Locked without a Key (doc 30 §1.3.3). */
+    sealed: boolean;
 }
 
 interface ItemTypeTest {
@@ -259,10 +284,55 @@ export class DungeonStateManager {
      * starts unseen, exactly as the generated one does, so a probe can
      * exercise the reveal as well as the prompt.
      */
-    setStairsAt(x: number, y: number, direction: 'up' | 'down' = 'down', hidden = false): void {
+    setStairsAt(
+        x: number,
+        y: number,
+        direction: 'up' | 'down' = 'down',
+        hidden = false,
+        sealed = false,
+    ): void {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
-        state.hasStairs = { direction, hidden, seen: !hidden };
+        state.hasStairs = { direction, hidden, seen: !hidden, sealed };
+        this.tileStates.set(key, state);
+        this.changes.add(key);
+    }
+
+    /**
+     * Turn a staircase that is already on the floor into the SEALED one
+     * (doc 30 §1.3.3).
+     *
+     * The generator never marks a second exit, so a sealed staircase is
+     * placed by the scene onto a walkable tile it chooses — but a floor that
+     * has been RESUMED already has its staircases in tile state, and a
+     * sealed one must not be re-rolled onto a different tile. Both paths end
+     * here, and both are idempotent.
+     */
+    sealStairsAt(x: number, y: number): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        state.hasStairs = { direction: 'down', hidden: false, seen: true, sealed: true };
+        this.tileStates.set(key, state);
+        this.changes.add(key);
+    }
+
+    /**
+     * The Key turned: this staircase is an ordinary way down now. Returns
+     * true only on the transition, so the log says it once.
+     */
+    unsealStairsAt(x: number, y: number): boolean {
+        const state = this.tileStates.get(`${x},${y}`);
+        if (!state?.hasStairs?.sealed) return false;
+        state.hasStairs.sealed = false;
+        this.changes.add(`${x},${y}`);
+        return true;
+    }
+
+    /** Where this floor's Secret Bazaar keepers stand (doc 30 §1.3.2). */
+    setBazaarStall(x: number, y: number, stall: { kind: string; species: string }): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        state.hasBazaarStall = stall;
         this.tileStates.set(key, state);
         this.changes.add(key);
     }
@@ -433,7 +503,12 @@ export class DungeonStateManager {
         let h = (this.trapSalt ^ 0x9e3779b9) >>> 0;
         h = Math.imul(h ^ (x + 0x7f4a7c15), 2654435761) >>> 0;
         h = Math.imul(h ^ (y + 0x165667b1), 2246822519) >>> 0;
-        h ^= h >>> 13;
+        // `>>> 0` on the fold, not just the imuls: `h ^ (h >>> 13)` is a
+        // SIGNED int32, so half of all tiles came out with a negative index
+        // and `trapPool[-n]` is undefined — a trap tile with no identity,
+        // which is never always-visible, draws nothing and springs nothing
+        // (found by the floor fingerprint, 2026-09-21).
+        h = (h ^ (h >>> 13)) >>> 0;
         return this.trapPool[h % this.trapPool.length];
     }
 
@@ -523,6 +598,7 @@ export class DungeonStateManager {
                     direction: state.hasStairs.direction,
                     hidden: state.hasStairs.hidden,
                     seen: state.hasStairs.seen,
+                    sealed: state.hasStairs.sealed === true,
                 });
             }
         });

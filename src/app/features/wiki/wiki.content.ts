@@ -10,6 +10,7 @@ import { ITEM_REGISTRY, describeItem, getItemDef } from '../../shared/config/ite
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
 import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../../shared/config/raid-config';
 import { RANK_TIERS } from '../../shared/config/rank.config';
+import { REGIONS, THREADS } from '../../shared/config/regions.config';
 import { STORY_QUESTS } from '../../shared/config/story-quests';
 import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
 import { TOWN_FEATURES } from '../../shared/config/town-features';
@@ -299,7 +300,7 @@ export const ABILITY_COUNTS = {
  */
 const IQ_SKILLS_INERT: Record<string, string> = {
     Escapist: 'The original FAQ says it has no real effect. It has none here either.',
-    Collector: 'There are no deposit boxes to drop, so there is nothing for it to raise.',
+    Collector: 'Deposit boxes exist now, but nothing raises the rate they turn up at — the floor tables treat a box like any other rare drop.',
     'No-Charger': 'Charge-up moves exist, but this shortcut is not wired to them.',
     'Item Master': 'Allies never decide to use an item on their own, so there is nothing to improve.',
     'Item Catcher': 'Nothing in this game throws items at your team.',
@@ -386,6 +387,14 @@ export const STONE_TABLE = itemTable('Mega stones and evolution items',
     i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Ammunition and TMs',
     i => i.category === 'throwable' || i.category === 'tm');
+/**
+ * The Key and the boxes (doc 30 §1.3.3–§1.3.4). Their own table because they
+ * are the only items in the game that are spent somewhere other than the
+ * bag — one at a door, the rest at a counter — and the catalogue spec
+ * requires every non-furniture row to be listed exactly once.
+ */
+export const KEY_BOX_TABLE = itemTable('Keys and deposit boxes',
+    i => i.category === 'key' || i.category === 'box');
 
 /** The Specs, found by the flags the engine gates on — never by id. */
 export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
@@ -478,6 +487,44 @@ export const DUNGEON_SCALE_TABLE: WikiTable = {
     }),
 };
 
+// ─── Regions (doc 21 §2.2) ───
+
+/**
+ * English names for the region ids, the same way `TOWN_FEATURE_NAMES` does
+ * it: keyed, so adding a region to `regions.config.ts` without naming it
+ * here fails loudly in `wiki.content.spec.ts` rather than printing a slug.
+ *
+ * The config itself carries an i18n key rather than a string — this page is
+ * an English reference, separate from the translated in-game text, so it
+ * keeps its own copy rather than reaching into a locale bundle.
+ */
+const REGION_NAMES: Record<string, string> = {
+    'the-hometown-wilds': 'Hometown Wilds',
+    'the-sealed-coast': 'The Sealed Coast',
+    'the-spine-of-the-sky': 'The Spine of the Sky',
+    'the-riven-hours': 'The Riven Hours',
+    'the-northern-reach': 'The Northern Reach',
+    'the-lantern-marches': 'The Lantern Marches',
+    'the-riftfall-isles': 'The Riftfall Isles',
+    'the-sunless-span': 'The Sunless Span',
+    'the-hollow-crown': 'The Hollow Crown',
+    'the-worlds-edge': 'The World’s Edge',
+};
+
+/** The lateral routes, same rule: keyed, so an unnamed one fails loudly. */
+const THREAD_NAMES: Record<string, string> = {
+    'the-crater-dare': 'The Crater Dare',
+    'the-ruin-scholars': 'The Ruin Scholars',
+    'the-lake-guardians': 'The Lake Guardians',
+    'the-tidal-errand': 'The Tidal Errand',
+    'the-swords-of-justice': 'The Swords of Justice',
+    'the-island-trials': 'The Island Trials',
+    'the-ultra-verge': 'The Ultra Verge',
+    'the-tower-of-two-fists': 'The Tower of Two Fists',
+    'the-treasures-of-ruin': 'The Treasures of Ruin',
+    'the-loyal-three': 'The Loyal Three',
+};
+
 // ─── Town features ───
 
 /** Friendly names for the story beats the town gates read; anything else stays vague. */
@@ -486,11 +533,30 @@ const BEAT_NAMES: Record<string, string> = {
     'act1.guild-induction': 'joining the guild',
 };
 
-function gateText(gate: { kind: string; of?: readonly unknown[]; beat?: string; dungeonId?: string; tier?: number }): string {
+function gateText(gate: {
+    kind: string;
+    of?: readonly unknown[];
+    beat?: string;
+    dungeonId?: string;
+    tier?: number;
+    regionId?: string;
+    count?: number;
+    times?: number;
+}): string {
     switch (gate.kind) {
         case 'beat': return BEAT_NAMES[gate.beat ?? ''] ?? 'a story moment';
-        case 'cleared': return `clearing ${DUNGEON_REGISTRY.find(d => d.id === gate.dungeonId)?.displayName ?? gate.dungeonId}`;
+        case 'cleared': {
+            const name = DUNGEON_REGISTRY.find(d => d.id === gate.dungeonId)?.displayName ?? gate.dungeonId;
+            return (gate.times ?? 1) > 1 ? `clearing ${name} ${gate.times} times` : `clearing ${name}`;
+        }
         case 'rank': return `reaching ${RANK_TIERS.find(t => t.tier === gate.tier)?.name ?? `rank ${gate.tier}`} rank`;
+        // The two kinds the dungeon web added (doc 21 §2.2 / §2.4b). An
+        // unshipped one still reads as English rather than as its kind name:
+        // the table is generated from the real gates, and half of them name
+        // a mechanism that is written down and not built yet.
+        case 'region': return `travelling to ${REGION_NAMES[gate.regionId ?? ''] ?? gate.regionId}`;
+        case 'token': return `${gate.count} gang tokens`;
+        case 'key': return 'a key item';
         case 'all': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' and ');
         case 'any': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' or ');
         default: return gate.kind;
@@ -505,6 +571,21 @@ const TOWN_FEATURE_NAMES: Record<string, string> = {
     dojo: 'The dojo',
     plot: 'Your own plot',
     post: 'The Trade Post',
+};
+
+export const REGION_TABLE: WikiTable = {
+    caption: 'The regions of the map, what it takes to reach each, and the lateral routes inside it (read from the game data)',
+    headings: ['Region', 'Dungeons', 'How you get there', 'Ways sideways'],
+    rows: REGIONS.map(region => [
+        REGION_NAMES[region.id] ?? region.id,
+        String(region.dungeons[1] - region.dungeons[0] + 1),
+        region.travel.kind === 'all' && region.travel.of.length === 0
+            ? 'Where you start'
+            : gateText(region.travel),
+        THREADS.filter(t => t.regionId === region.id)
+            .map(t => `${THREAD_NAMES[t.id] ?? t.id} (${t.dungeonIds.length})`)
+            .join(', ') || '—',
+    ]),
 };
 
 export const TOWN_FEATURE_TABLE: WikiTable = {
@@ -530,6 +611,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Build a rescue team, take on expeditions, and return to a town with more to do as you progress.',
         sources: [
             'src/app/shared/config/dungeon-registry.ts',
+            'src/app/shared/config/regions.config.ts',
             'src/app/shared/config/town-features.ts',
             'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
             'src/app/core/services/dungeon-run/dungeon-run.service.ts',
@@ -546,8 +628,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `There are ${DUNGEON_REGISTRY.length} main-quest dungeons, each ending in a boss floor, and they run in National Dex order of their bosses rather than in order of difficulty of the place. Dungeon #1 is Tiny Woods and its boss is a pair of Bidoof; the last is level 100.`,
                 `Expeditions get longer as you go. A dungeon has ${MIN_DUNGEON_FLOORS} regular floors to begin with and gains five more every five dungeons, up to a ceiling of ${MAX_DUNGEON_FLOORS}. Enemy levels ramp across those floors from the dungeon’s own level to four above it, and the boss waits five above that.`,
                 'The band shown beside a dungeon on the map (Normal, Bronze, Silver and so on) is decoration that tracks the dungeon number. It is not your team rank, and clearing a Gold-band dungeon does not make you Gold.',
-            ], table: DUNGEON_SCALE_TABLE,
-            note: 'Unlocking is still a single chain: you open dungeon N by clearing dungeon N−1. The design that replaces it with regions and story gates — so that several doors are open at once, and a dungeon you cannot beat is never the end of the road — is written up but not built. Nothing in the game reads a region today.' },
+            ], table: DUNGEON_SCALE_TABLE },
+            { title: 'Where the doors are', paragraphs: [
+                `The ${DUNGEON_REGISTRY.length} dungeons are grouped into ${REGIONS.length} regions, and a region is a place you travel to. Arriving opens its dungeons as a cluster rather than a line, so you are usually choosing between several rather than continuing to the only one.`,
+                `Inside a region there are also lateral routes — ${THREADS.length} of them, named side arcs with their own way in. The main road never asks you to finish one, which is what makes them optional rather than homework.`,
+            ], table: REGION_TABLE,
+            note: `Unlocking is no longer a chain. The ${REGIONS.length} regions above are places you travel to, and arriving opens a region's dungeons as a cluster rather than a line, so several doors are open at once and the one you cannot beat is not the end of the road. A handful of dungeons open on what happened instead — Sky Tower waits for any two of Kyogre, Groudon and Deoxys, in either order. Every region also has a slow route through team rank, so being stuck is never a dead end. What is still tied to the dungeon number is the DIFFICULTY: levels and floor counts are computed from it, and the tier bands beside a region are a label until that is authored too.` },
             { title: 'Other ways to spend a run', bullets: [
                 `The Pit is an endless descent. Everyone enters as a level-${PIT_ENTRY_LEVEL} copy of their Pokémon and levels normally inside, but nothing about the party persists afterwards; the bag does. The scenery changes every ${PIT_SEGMENT_FLOORS} floors and a boss arena lands every ${PIT_BOSS_INTERVAL}.`,
                 `The weekly raid is a ${RAID_FLOORS}-floor, level-${RAID_DUNGEON_LEVEL}-and-above wall holding a shiny legendary, and one member of the winning team may take it home — whoever has not already claimed that week. A veteran can re-run it purely to carry somebody to their own copy.`,
@@ -588,9 +674,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Water, lava and chasms. Water is crossed by Water types, anything airborne and Ghosts; lava by Fire types, anything airborne and Ghosts, and it burns anyone crossing who is not Fire; a chasm is a hole, so only something that flies gets over it. Ghosts walk through walls. The All-Terrain Hiker and Absolute Mover IQ skills grant the first two and the last.',
                 `Monster Houses: a room that wakes up all at once. The music changes to the ambush theme, and the wave — ${BALANCE.monsterHouseWaveSize} more of them — falls into the room from above rather than appearing in it. The whole drop takes well under a second and nothing waits on it; the engine has already placed every one of them before the first sprite moves. The music returns to the floor's once the room is clear and nothing is still on your heels.`,
                 `Kecleon shops. His wares sit on a carpet; pick one up and you are holding it, not owning it. Pay at the counter on the way out or he and his relatives will take it up with you. Prices climb about ${percent(BALANCE.dungeonShopDepthMarkup)} per floor of depth, and he pays roughly ${percent(BALANCE.dungeonShopSellShare)} of a price when buying from you.`,
-                `Hidden stairs. About a ${percent(BALANCE.hiddenStairsChance)} chance per floor, invisible until you are next to them unless something senses them, and they lead to a ${BALANCE.secretRoomWidth}×${BALANCE.secretRoomHeight} secret room with about ${BALANCE.secretRoomItems} items in it and nothing to fight. Its exit puts you on the floor you would have reached anyway.`,
+                `Hidden stairs. About a ${percent(BALANCE.hiddenStairsChance)} chance per floor, invisible until you are next to them unless something senses them. They lead to one of two rooms, on a ${percent(BALANCE.secretBazaarChance)} coin flip: a ${BALANCE.secretRoomWidth}×${BALANCE.secretRoomHeight} secret room with about ${BALANCE.secretRoomItems} items in it and nothing to fight, or the Secret Bazaar. Either exit puts you on the floor you would have reached anyway.`,
+                `The Secret Bazaar. A lamplit hall with five keepers standing behind a counter: Kirlia heals the whole team, Mime Jr. fills your Belly, Shedinja opens a way out of the dungeon with everything you are carrying, Ursaring lays out ${BALANCE.secretBazaarWares} wares, and Swalot will either buy an item off you or swallow one and bring up something else. They charge Poké, at the same depth markup Kecleon uses. Step up to a counter to be served; you cannot walk through one.`,
+                `Sealed stairs. A second staircase, in plain sight and padlocked, on about a ${percent(BALANCE.sealedChamberChance)} chance per floor. A Key opens it — Keys are a rare floor find and are never for sale — and behind it is a ${BALANCE.sealedChamberWidth}×${BALANCE.sealedChamberHeight} chamber with about ${BALANCE.sealedChamberItems} items and a deposit box. The Key is spent when you turn it, and only if you say yes.`,
                 `Shiny Pokémon. About 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild spawns, and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} story bosses. A shiny you recruit keeps its colours.`,
-            ], note: 'The Secret Bazaar the original games put behind some hidden stairs is not built; every hidden staircase here leads to the treasure room. Sealed chambers and their keys, deposit boxes and the darkness that shrinks your sight radius on certain floors are all absent too — a floor here is always fully lit.' },
+                `Darkness. A floor can shrink how far you see: ${BALANCE.darknessSightTiles.dark} tiles around you in a corridor on a dark floor, ${BALANCE.darknessSightTiles.dim} on a dim one, and the room you are standing in lit whole the moment you step into it. What you cannot see you cannot target, and the map remembers only ground you have actually seen. A Luminous Orb burns the darkness off the floor for good.`,
+            ], note: 'Darkness IS built, but no dungeon is set dark yet — that call is still being made, so every floor you can currently walk into is fully lit, and boss arenas, dojo mats, the bazaar and the secret rooms will stay that way whatever is decided.' },
             { title: 'Weather', paragraphs: [
                 `Each floor rolls weather from its dungeon’s own pool with about a ${percent(BALANCE.floorWeatherChance)} chance. Damaging weather blows out after ${BALANCE.damagingWeatherTurns} turns; the rest lasts the floor. Some abilities set the weather the moment their owner walks in, and Air Lock and Cloud Nine clear it.`,
                 `Sandstorm and hail (and snow) chip 1 HP off everybody every ${BALANCE.damagingWeatherTickEvery} turns, except the types that shrug them off. Sun and rain do what you expect to Fire and Water. Fog halves Electric damage and halves how far enemies can see. Cloudy weakens every move that is not Normal, multiplying its damage by ${BALANCE.cloudyNonNormalScalar}.`,
@@ -841,7 +930,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${ITEM_COUNTS.stones} Mega stones are in the game. A stone is held, not used: equip it on the species it belongs to and that Pokémon walks into the dungeon already Mega Evolved, for the whole run, reversibly.`,
             ], table: STONE_TABLE,
             difference: 'Mega Evolution is a mode you enter the dungeon in, not a once-per-battle transformation. There is no Key Stone and no mid-fight button; you buy the stone in town, equip it, and it holds until you unequip it.',
-            note: 'Wands, Boxes and the keys that open sealed chambers are categories the game does not have at all.' },
+            note: 'Wands are a category the game does not have at all. Boxes and the keys that open sealed chambers do exist now — they have their own table below.' },
+            { title: 'Keys and deposit boxes', paragraphs: [
+                'A Key opens one sealed staircase and is then gone. Keys are found on dungeon floors, rarely, and no counter in town sells one: the sealed chamber is meant to be a thing you stumble into prepared, not a thing you buy your way into.',
+                'A deposit box cannot be opened where you find it. Carry it out of the dungeon and Xatu, in the south-east of the square, will open it for nothing and keep nothing. What is inside is one item drawn from the box’s tier: the nifty, heavy and dainty boxes hold something you can otherwise only buy or earn — a Max Reviver Seed, a vitamin, a ribbon, a band — and the rarer boxes hold an evolution item or a Mega stone.',
+                'Only the three plainest boxes turn up on dungeon floors. The rest are what a sealed chamber is for, which is also what a Key is for. A run that ends in a faint loses the box with everything else.',
+            ], table: KEY_BOX_TABLE,
+            difference: 'The original games’ boxes hold *exclusive items* — held items locked to one species, a category this game does not have. Rather than invent one, a box here holds one of the things you otherwise cannot find lying on a floor at all. Xatu also charges nothing: his counter in the original games is an appraisal, and so is this one.',
+            note: 'A box is one appraisal, so boxes never stack. Xatu refuses to open one when your bag has no room for what is inside, rather than opening it and dropping the prize.' },
         ],
     },
     {
@@ -907,7 +1003,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `There are ${IQ_COUNTS.total} skills. ${IQ_COUNTS.total - IQ_COUNTS.inert} of them do something; ${IQ_COUNTS.inert} unlock and then sit there. Which ones a given Pokémon can ever unlock depends on its IQ group, shown in the table — a skill your Pokémon’s group does not include will never appear no matter how many Gummis it eats.`,
                 'Skills marked for an ally act on the ally AI and do nothing for whoever is leading; skills marked for the leader are the other way round.',
             ], table: IQ_TABLE,
-            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behaviour the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on: there are no deposit boxes to collect, nothing throws items at your team, and seeds still affect only the Pokémon that eats them.` },
+            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behaviour the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on, or no hook into the one they describe: nothing raises the rate a deposit box turns up at, nothing throws items at your team, and seeds still affect only the Pokémon that eats them.` },
         ],
     },
     {
@@ -1110,14 +1206,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
                 'The Grudge Trap is the one canon trap with no entry.',
                 'Nothing reveals traps on the minimap. That was a separate pair of glasses in the original games and this one does not have it — the X-Ray pair shows items and Pokémon only.',
-                'The Secret Bazaar, sealed chambers and their keys, deposit boxes, and the darkness that shrinks your sight on some floors are all absent.',
-                'Held items never become sticky, although bag items do.',
+                'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',
+                'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 'Move linking, egg moves and a move relearner do not exist.',
                 'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',
                 'The combat log is English only. Story and dialogue are translated; the dungeon log is not.',
             ] },
             { title: 'Around the game', bullets: [
-                'Dungeon unlocking is still a single chain, one dungeon at a time. Regions, story gates on dungeons and lateral routes are designed and not built; the same declarative gate the design calls for is real and in use, but for town places, your home and story steps rather than for dungeons.',
+                `Dungeon unlocking is a web now — ${REGIONS.length} regions, ${THREADS.length} lateral routes, and gates on the same declarative predicate the town places use. What has not moved with it is difficulty: a dungeon's level and its floor count are still computed from its number in the list, so a region's tier band is a label rather than a promise, and the back half is still long.`,
+                'The story anchors above Act 1 are declared and inert. Where a door is meant to open because of an Act 2 or Act 3 beat, it currently opens on the clears or the rank that beat would have followed; the beat is already written into the table and takes over when the act is.',
+                'Revisits pay nothing yet. There are no gang tokens, so the one door the design opens with three of them takes its other route instead. (The Keys that open a sealed staircase are a different thing entirely: they are spent in the dungeon that drops them and no door in the web reads one.)',
                 'The weekly raid does not scale to the party. It is a flat endgame wall offered from your first clear.',
                 'Rescue codes and Wonder Mail passwords do not exist; rescues go through the online board.',
                 'Rank badges are emoji placeholders.',

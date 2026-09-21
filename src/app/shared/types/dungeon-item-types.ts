@@ -12,7 +12,10 @@ export enum ItemCategory {
     Seed = 'seed',
     Band = 'band',
     Scarf = 'scarf',
+    /** Deposit boxes (doc 30 §1.3.4) — Xatu opens these at the hub. */
     Box = 'box',
+    /** The Key that opens a sealed staircase (doc 30 §1.3.3). */
+    Key = 'key',
     Food = 'food',
     Drink = 'drink',
     Held = 'held',
@@ -40,6 +43,8 @@ const CATEGORY_MAP: Record<ItemCategoryId, ItemCategory> = {
     held: ItemCategory.Held,
     tm: ItemCategory.Tm,
     throwable: ItemCategory.Throwable,
+    key: ItemCategory.Key,
+    box: ItemCategory.Box,
     furniture: ItemCategory.Furniture,
 };
 

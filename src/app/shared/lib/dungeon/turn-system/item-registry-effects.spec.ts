@@ -483,6 +483,26 @@ describe('item registry — every effect kind behaves as documented', () => {
         }
     });
 
+    it('sealed-key: refuses direct use and says where it IS spent', async () => {
+        // The Key is taken by the staircase itself (`tile-interaction-
+        // handler`), so using it from the bag must cost neither the Key nor
+        // the turn — a `false` return is what keeps both.
+        const item = firstOfKind('sealed-key');
+        const entity = makeEntity();
+        const h = makeHarness([item.id], entity);
+        expect(await h.handler.useItem(item.id, entity, h.context)).toBe(false);
+        expect(h.messages.join(' ')).toMatch(/sealed staircase/i);
+    });
+
+    it('deposit-box: refuses direct use and names who opens it', async () => {
+        for (const item of ALL_ITEMS.filter(i => i.effect.kind === 'deposit-box')) {
+            const entity = makeEntity();
+            const h = makeHarness([item.id], entity);
+            expect(await h.handler.useItem(item.id, entity, h.context), item.id).toBe(false);
+            expect(h.messages.join(' '), item.id).toMatch(/Xatu/);
+        }
+    });
+
     it('revive: refuses direct use with an explanation (auto-trigger only)', async () => {
         const item = firstOfKind('revive');
         const entity = makeEntity();

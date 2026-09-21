@@ -118,6 +118,27 @@ export interface FloorSimState {
      *  older peers' snapshots reads as empty. */
     enemies?: Record<string, EnemyLiveState>;
     /**
+     * EXP participation, enemyId → peerIds (owner report 2026-09-21: "it
+     * should be shared among party members … unless the player wasn't
+     * involved in the combat at all").
+     *
+     * INVOLVED is the owner's own definition — "in range to trigger turn
+     * based combat, even if the player didn't do anything" — which is
+     * `DANGER_RANGE_TILES`, the same radius `peersInDanger` reads to decide
+     * free-roam vs round-locked. Every peer moving, and every enemy step,
+     * marks the pairs that are inside it; nothing ever leaves a set, so
+     * walking away after the fight started still pays.
+     *
+     * While the enemy LIVES this ledger is advisory and client-local: enemy
+     * spawns are seeded locally (`seedEnemies`), not through an event, so
+     * two clients can start accumulating a tick apart. It is deliberately
+     * NOT in `floorStateHash` for exactly that reason. At the kill the
+     * HOST's copy is frozen into the `enemyDefeated` event and overwrites
+     * every client's — that frozen roster is the authoritative one, and the
+     * only one anybody is paid from.
+     */
+    enemyParticipants?: Record<string, string[]>;
+    /**
      * Sparring seats, peerId → teamId (doc 25 §4). PRESENT means this floor
      * is an arena; ABSENT means co-op, and every rule below then behaves
      * byte-for-byte as it did before sparring existed (there is a regression
@@ -142,6 +163,7 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
         downed: [],
         reinforcements: [],
         enemies: {},
+        enemyParticipants: {},
     };
 }
 
@@ -266,6 +288,70 @@ export function peersInDanger(state: FloorSimState): Set<string> {
         if (near) inDanger.add(peer.peerId);
     }
     return inDanger;
+}
+
+/** Who has been in this enemy's fight (frozen once it is defeated). */
+export function participantsFor(state: FloorSimState, enemyId: string): string[] {
+    return state.enemyParticipants?.[enemyId] ?? [];
+}
+
+/**
+ * The roster a defeat pays, as the HOST sees it: everyone who was ever in
+ * combat range of this enemy, plus whoever landed the kill. The killer is
+ * unioned in unconditionally — a ranged finisher from outside the radius,
+ * or a kill on an enemy whose live ledger this host never accumulated (a
+ * mid-floor migration), still paid the one client that is certain to have
+ * been in the fight.
+ */
+export function defeatRoster(
+    state: FloorSimState,
+    enemyId: string,
+    killerId: string,
+): string[] {
+    const roster = participantsFor(state, enemyId);
+    return roster.includes(killerId) ? [...roster] : [...roster, killerId];
+}
+
+/**
+ * Accumulate the EXP participation ledger for every (peer, enemy) pair now
+ * inside `DANGER_RANGE_TILES`, narrowed to the one peer or the one enemy
+ * that just moved. Downed peers are skipped for the same reason
+ * `peersInDanger` skips them: a corpse is not in the fight. Someone who was
+ * engaged BEFORE they fell keeps their place — the entry is already there
+ * and nothing removes it (their own client still declines to pay a fainted
+ * body; see TurnEngine.grantPartyExperience).
+ *
+ * Returns the same state object when nothing was added, so the reducer's
+ * identity-equality no-op checks keep working.
+ */
+function trackParticipation(
+    state: FloorSimState,
+    scope: { peerId?: string; enemyId?: string },
+): FloorSimState {
+    const enemies = Object.entries(state.enemies ?? {}).filter(
+        ([enemyId, enemy]) =>
+            enemy.pos.x >= 0 &&
+            enemy.hp !== 0 &&
+            !state.defeatedEnemies.includes(enemyId) &&
+            (scope.enemyId === undefined || enemyId === scope.enemyId),
+    );
+    if (enemies.length === 0) return state;
+    const peers = livePeers(state).filter(
+        p => scope.peerId === undefined || p.peerId === scope.peerId,
+    );
+    if (peers.length === 0) return state;
+
+    let ledger = state.enemyParticipants;
+    for (const [enemyId, enemy] of enemies) {
+        for (const peer of peers) {
+            if (chebyshev(enemy.pos, peer.pos) > DANGER_RANGE_TILES) continue;
+            const prev = ledger?.[enemyId] ?? [];
+            if (prev.includes(peer.peerId)) continue;
+            ledger = { ...(ledger ?? {}), [enemyId]: [...prev, peer.peerId] };
+        }
+    }
+    if (ledger === state.enemyParticipants) return state;
+    return { ...state, enemyParticipants: ledger };
 }
 
 /** Clamp a reported actions-per-round allowance to something sane. */
@@ -478,7 +564,12 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             // seated fighter in an arena. Free steps are counted so the
             // no-combat world can still tick.
             const inCombat = stepSpendsAction(state, body.peerId);
-            const moved = upsertPeer(next, body.peerId, body.to, body.roomIndex);
+            // Every position report — in-place ones included — is a chance
+            // to join an enemy's fight (EXP participation, see the ledger).
+            const moved = trackParticipation(
+                upsertPeer(next, body.peerId, body.to, body.roomIndex),
+                { peerId: body.peerId },
+            );
             if (!changed) return moved;
             // A host-ordered reposition (teammate swap) is not the peer's
             // own action — never charge their allowance for it
@@ -556,10 +647,22 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             if (next.defeatedEnemies.includes(body.enemyId)) return next;
             const enemies = { ...(next.enemies ?? {}) };
             delete enemies[body.enemyId];
+            // The award roster FREEZES here, on the host's list — verbatim,
+            // including an EMPTY one, which is how the host says "a trap
+            // killed it, nobody earned this". Only an older host that sends
+            // no roster at all falls back to our own ledger plus the killer,
+            // which is the best guess a build before this could make.
+            const participants = body.participants
+                ? [...body.participants]
+                : defeatRoster(next, body.enemyId, body.byPeerId);
             return {
                 ...next,
                 defeatedEnemies: [...next.defeatedEnemies, body.enemyId],
                 enemies,
+                enemyParticipants: {
+                    ...(next.enemyParticipants ?? {}),
+                    [body.enemyId]: participants,
+                },
             };
         }
 
@@ -573,17 +676,22 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                     : body.at
                       ? { ...body.at }
                       : prev?.pos ?? { x: -1, y: -1 };
-            return {
-                ...next,
-                enemies: {
-                    ...(next.enemies ?? {}),
-                    [body.enemyId]: {
-                        pos,
-                        dir: body.direction,
-                        hp: prev?.hp ?? -1,
+            // A step of the enemy's own can close the range — the pairs it
+            // just came near join its fight (EXP participation).
+            return trackParticipation(
+                {
+                    ...next,
+                    enemies: {
+                        ...(next.enemies ?? {}),
+                        [body.enemyId]: {
+                            pos,
+                            dir: body.direction,
+                            hp: prev?.hp ?? -1,
+                        },
                     },
                 },
-            };
+                { enemyId: body.enemyId },
+            );
         }
 
         case 'enemyHpSet': {
@@ -603,7 +711,9 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
 
         case 'enemyReinforced':
             if (next.reinforcements.some(r => r.enemyId === body.enemyId)) return next;
-            return {
+            // Tracked the moment it lands: a wave that pours in on top of
+            // the party has everyone standing in it in its first tick.
+            return trackParticipation({
                 ...next,
                 reinforcements: [
                     ...next.reinforcements,
@@ -625,7 +735,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         hp: -1,
                     },
                 },
-            };
+            }, { enemyId: body.enemyId });
 
         case 'peerFainted': {
             // Death leaves the BOARD and the ROUND on every floor, arena or
@@ -648,7 +758,12 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             // roster (doc 10 §5). Their own client stands the body up and
             // reports the tile it landed on — see reviveDownedPlayer.
             if (!isDowned(next, body.peerId)) return next;
-            return { ...next, downed: withoutDowned(next, body.peerId) };
+            // Back on their feet inside a fight they are standing in: back
+            // in its EXP roster too, without waiting for their next step.
+            return trackParticipation(
+                { ...next, downed: withoutDowned(next, body.peerId) },
+                { peerId: body.peerId },
+            );
 
         case 'peerForfeited': {
             const match = next.match;
@@ -778,6 +893,12 @@ export function floorStateHash(state: FloorSimState): number {
         mix(r.at.x);
         mix(r.at.y);
     }
+    // `enemyParticipants` is deliberately absent: the live half of that
+    // ledger is accumulated against locally-seeded enemy positions, so two
+    // honest clients can hold it a tick apart and a mismatch here would
+    // order a snapshot resync over an EXP bookkeeping detail. The half that
+    // MATTERS — the roster frozen at the kill — rides the `enemyDefeated`
+    // event, so it is identical everywhere by construction.
     for (const id of Object.keys(state.enemies ?? {}).sort()) {
         const enemy = state.enemies![id];
         for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));

@@ -11,6 +11,7 @@ import {
     type ConfirmData,
 } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
+import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 
 /**
  * A panel opened from INSIDE the top dialog that owns the pad while it is
@@ -94,23 +95,6 @@ const ARROW_NATIVE_INPUT_TYPES = new Set([
     'time',
     'week',
     'radio',
-]);
-
-/**
- * `<input>` types that hold no typed text, so W/A/S/D on one is a direction
- * rather than a character. Everything NOT here (text, search, number, date,
- * and any unknown type — the DOM reports those as `'text'`) keeps the letter.
- */
-const NON_TEXT_INPUT_TYPES = new Set([
-    'checkbox',
-    'radio',
-    'range',
-    'color',
-    'file',
-    'button',
-    'submit',
-    'reset',
-    'image',
 ]);
 
 /** The walker's keys, mirrored onto the dialog cursor (see `navKeyFor`). */
@@ -345,6 +329,23 @@ export class DialogService {
     }
 
     /**
+     * Is this element inside the surface the pad and the dialog shortcuts are
+     * currently driving?
+     *
+     * A gamepad button carries no target (see `DialogInputClaim`), and a
+     * document-level shortcut key sees every dialog at once, so a widget that
+     * claims a button has to ask whether it is the one being driven. Three
+     * answers fall out of `topPane()` for free and all three are the ones we
+     * want: a strip in a dialog UNDER another dialog says no, a strip in the
+     * top dialog says yes, and a strip goes inert the moment a row menu
+     * claims the pad — that panel is a sibling overlay, so it contains
+     * nothing of the dialog it was opened from.
+     */
+    drivesInput(element: Element | null): boolean {
+        return !!element && (this.topPane()?.contains(element) ?? false);
+    }
+
+    /**
      * D-pad slider control: nudge a focused range input and fire the
      * 'input' event Angular bindings listen to. Returns false when focus
      * isn't on a slider so the caller can fall back to focus movement.
@@ -482,26 +483,6 @@ export class DialogService {
     }
 
     /**
-     * Does this control turn a typed letter into text? W/A/S/D is a direction
-     * everywhere EXCEPT here, where it is four letters of someone's team name.
-     *
-     * Deliberately the opposite shape to `usesArrowsNatively`: that one lists
-     * the input types that DO answer arrows, this one lists the few that do
-     * NOT take typed characters, so an unknown or unrecognised `type` (which
-     * the DOM normalises to `'text'`) lands on the side that keeps the letter.
-     * Eating a keystroke in a text field is not recoverable by the player;
-     * declining to walk the cursor is.
-     */
-    private acceptsTypedText(target: HTMLElement | null): boolean {
-        if (!target) return false;
-        if (target.isContentEditable) return true;
-        // A select's own typeahead jumps to the option starting with the letter
-        if (target.tagName === 'SELECT' || target.tagName === 'TEXTAREA') return true;
-        if (target.tagName !== 'INPUT') return false;
-        return !NON_TEXT_INPUT_TYPES.has((target as HTMLInputElement).type);
-    }
-
-    /**
      * The direction this keypress means, or null when it means nothing here.
      *
      * W/A/S/D answers exactly where the arrow keys answer — reported as "I can
@@ -519,7 +500,7 @@ export class DialogService {
         if (event.ctrlKey || event.metaKey || event.altKey) return null;
         const mapped = WASD_TO_ARROW[event.key.toLowerCase()];
         if (!mapped) return null;
-        return this.acceptsTypedText(target) ? null : mapped;
+        return acceptsTypedText(target) ? null : mapped;
     }
 
     private readonly onKeydown = (event: KeyboardEvent): void => {

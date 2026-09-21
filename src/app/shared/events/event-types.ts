@@ -42,6 +42,8 @@ export const AppEvents = {
     HIDDEN_STAIRS_REVEALED: 'hidden-stairs-revealed',
     /** The player accepted the hidden staircase: detour to the secret room. */
     HIDDEN_STAIRS_TAKEN: 'hidden-stairs-taken',
+    /** A Key turned a sealed staircase: detour to the chamber (doc 30 §1.3.3). */
+    SEALED_STAIRS_TAKEN: 'sealed-stairs-taken',
     RETURN_TO_HUB: 'return-to-hub',
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
@@ -226,6 +228,7 @@ export interface EventMap {
     [AppEvents.SCREEN_FLASH]: { preset: ScreenFlashPreset };
     [AppEvents.HIDDEN_STAIRS_REVEALED]: { x: number; y: number };
     [AppEvents.HIDDEN_STAIRS_TAKEN]: { floor: number };
+    [AppEvents.SEALED_STAIRS_TAKEN]: { floor: number };
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
     /** Rest: park the run (quicksave) and return home; resume from the board. */
