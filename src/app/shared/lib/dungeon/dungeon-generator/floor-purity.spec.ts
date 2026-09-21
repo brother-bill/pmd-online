@@ -39,16 +39,20 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 2;
+const PINNED_GENERATOR_VERSION = 3;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
     // runs and its hash did not move — which is worth leaving here, because
     // "one of three unchanged" is what a loot-pool shift looks like and a
     // layout change would have moved all three.
-    'tiny-woods@3#123456789': 3334155374,
-    'surrounded-sea@1#-42': 2292854541,
-    'sky-tower@5#1592594996': 864125129,
+    // v3 (#210 merged): the Grudge Trap joined the trap table, so every
+    // trap-TYPE draw remapped — all three moved, and `fingerprintDigest`
+    // showed only the trap names changing: same tiles, items, stairs, spawns
+    // and rng stream.
+    'tiny-woods@3#123456789': 1068400257,
+    'surrounded-sea@1#-42': 2216186391,
+    'sky-tower@5#1592594996': 3703179789,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;
