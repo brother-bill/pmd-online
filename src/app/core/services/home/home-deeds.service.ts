@@ -84,6 +84,28 @@ export class HomeDeedsService {
         return true;
     }
 
+    /**
+     * Give back the loan for a deed the player paid for and never received
+     * (doc 22 §1.1).
+     *
+     * A purchase is a bank debit and a home write in two RxDB documents, and
+     * a process killed between them used to leave the money gone and the
+     * house unchanged — `SaveService` only ever compensated a layout write
+     * that REFUSED. The debit now carries a receipt in the same document
+     * write, and this is the pass that reads it back: the deed either landed
+     * (the receipt is torn up) or it did not (the vault is made whole).
+     *
+     * Called on hub entry, next to `healGrantedPlot()`, so the refund is
+     * already in the vault before Persian's counter quotes a balance — and
+     * again inside every purchase, so no new receipt can bury an old one.
+     * Reports what it did, so the caller can log a repair nobody asked for.
+     */
+    async recoverInterruptedPurchase(): Promise<'completed' | 'refunded' | null> {
+        const outcome = await this.save.recoverDeedPurchase();
+        if (outcome === 'refunded') this.sync.markDirty();
+        return outcome;
+    }
+
     /** The single deed Persian is willing to sell next, if any. */
     async nextTier(): Promise<HomeTierDef | undefined> {
         const owned = await this.ownedTier();

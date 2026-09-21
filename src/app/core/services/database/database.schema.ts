@@ -1,6 +1,6 @@
 /** Player profile singleton (doc 09 §1): quiz result, currencies, story flags, settings. */
 export const pmdProfileSchema = {
-    version: 4,
+    version: 5,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -23,6 +23,27 @@ export const pmdProfileSchema = {
         /** Persian Bank balance — exempt from the collapse money penalty (doc 03 §4). */
         bankMoney: {
             type: 'number',
+        },
+        /**
+         * v5 (2026-09-21): the receipt for a home deed whose loan has left
+         * the vault but whose tier has not yet been written to `pmdHome`
+         * (doc 22 §1.1). It is here, on the profile, for one reason: RxDB
+         * has no cross-document transaction, so the ONLY way to know
+         * afterwards that the money actually moved is to stamp the fact in
+         * the same document write that moved it. A ledger collection — the
+         * shape `pmdFurnitureTransfers` uses, because its two halves share
+         * no document — would just add a third write to be interrupted
+         * between.
+         *
+         * Free-form rather than a typed sub-schema: a declared object costs
+         * a profile version for each field it ever grows, and the reader
+         * (`shared/lib/home/deed-recovery.ts`) validates the shape anyway
+         * before letting it credit anything. `{}` — what a settled purchase
+         * writes, since a merge patch cannot delete a key — and absent both
+         * mean "no purchase in flight", which is what every pre-v5 save has.
+         */
+        deedPurchase: {
+            type: 'object',
         },
         rankPoints: {
             type: 'number',
