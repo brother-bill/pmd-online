@@ -175,7 +175,7 @@ export class TurnEngine implements TurnEngineContext {
     private readonly tileHandler: TileInteractionHandler;
     private readonly trapHandler: TrapEffectHandler;
     private readonly itemHandler: ItemUseHandler;
-    readonly statusEngine = new StatusEngine(undefined, (key, params) => this.tr(key, params));
+    readonly statusEngine = new StatusEngine();
 
     private lastBellyWarning: number | null = null;
     private bellyTurnCounter = 0;

@@ -8,16 +8,18 @@ import { abilityBlocksStatus, abilityEndTurnCureChance } from './ability-engine'
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
 import type { DungeonEntity, EntityStatus, GridPosition, StatusType, TurnEngineContext } from './entity-types';
+import { logLine, type AddMessage, type LogLine } from './log-line';
 
-type AddMessage = (msg: string) => void;
+/**
+ * One `applyMsg`/`expireMsg` row: the status's own line, named by key.
+ * Every entry in STATUS_META goes through here rather than spelling a
+ * sentence, which is what keeps the table translatable (doc 30 §1.7).
+ */
+const msg = (key: string) => (name: string): LogLine => logLine(key, { name });
 
 /** Shared refusal for status gates, including move-only gates in the resolver. */
-export function statusUnaffectedMessage(
-    entity: DungeonEntity,
-    translate?: TurnEngineContext['translate'],
-): string {
-    const key = 'story.dungeon.status.unaffected';
-    return translate?.(key, { name: entity.speciesName }) ?? key;
+export function statusUnaffectedMessage(entity: DungeonEntity): LogLine {
+    return logLine('story.dungeon.status.unaffected', { name: entity.speciesName });
 }
 
 /**
@@ -148,8 +150,9 @@ interface StatusMeta {
     bossBlocked?: boolean;
     /** Hard turn cap on bosses, applied after the halved-duration rule. */
     bossMaxTurns?: number;
-    applyMsg: (name: string) => string;
-    expireMsg: (name: string) => string;
+    applyMsg: (name: string) => LogLine;
+    /** `null` for the states that vanish without a line (cringe, recharging). */
+    expireMsg: (name: string) => LogLine | null;
 }
 
 export const STATUS_META: Record<StatusType, StatusMeta> = {
@@ -161,8 +164,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [3, 6],
         immuneTypes: [],
         bossMaxTurns: 1,
-        applyMsg: n => `${n} fell asleep!`,
-        expireMsg: n => `${n} woke up!`,
+        applyMsg: msg('dungeon.log.status.sleep.applied'),
+        expireMsg: msg('dungeon.log.status.sleep.expired'),
     },
     poison: {
         label: 'Poison',
@@ -171,8 +174,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: null,
         immuneTypes: ['Poison', 'Steel'],
-        applyMsg: n => `${n} was poisoned!`,
-        expireMsg: n => `${n} recovered from the poison!`,
+        applyMsg: msg('dungeon.log.status.poison.applied'),
+        expireMsg: msg('dungeon.log.status.poison.expired'),
     },
     badPoison: {
         label: 'Bad Poison',
@@ -181,8 +184,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: null,
         immuneTypes: ['Poison', 'Steel'],
-        applyMsg: n => `${n} was badly poisoned!`,
-        expireMsg: n => `${n} recovered from the poison!`,
+        applyMsg: msg('dungeon.log.status.badPoison.applied'),
+        expireMsg: msg('dungeon.log.status.badPoison.expired'),
     },
     burn: {
         label: 'Burn',
@@ -191,8 +194,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: null,
         immuneTypes: ['Fire'],
-        applyMsg: n => `${n} was burned!`,
-        expireMsg: n => `${n}'s burn healed!`,
+        applyMsg: msg('dungeon.log.status.burn.applied'),
+        expireMsg: msg('dungeon.log.status.burn.expired'),
     },
     paralysis: {
         label: 'Paralysis',
@@ -202,8 +205,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: [4, 7],
         immuneTypes: ['Electric'],
-        applyMsg: n => `${n} is paralyzed! It may be unable to act!`,
-        expireMsg: n => `${n}'s paralysis wore off!`,
+        applyMsg: msg('dungeon.log.status.paralysis.applied'),
+        expireMsg: msg('dungeon.log.status.paralysis.expired'),
     },
     freeze: {
         label: 'Freeze',
@@ -213,8 +216,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [3, 5],
         immuneTypes: ['Ice'],
         bossMaxTurns: 1,
-        applyMsg: n => `${n} was frozen solid!`,
-        expireMsg: n => `${n} thawed out!`,
+        applyMsg: msg('dungeon.log.status.freeze.applied'),
+        expireMsg: msg('dungeon.log.status.freeze.expired'),
     },
     confusion: {
         label: 'Confusion',
@@ -223,8 +226,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: false,
         duration: [4, 7],
         immuneTypes: [],
-        applyMsg: n => `${n} became confused!`,
-        expireMsg: n => `${n} snapped out of confusion!`,
+        applyMsg: msg('dungeon.log.status.confusion.applied'),
+        expireMsg: msg('dungeon.log.status.confusion.expired'),
     },
     yawn: {
         label: 'Yawn',
@@ -234,8 +237,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [3, 3],
         immuneTypes: [],
         bossMaxTurns: 2,
-        applyMsg: n => `${n} was made drowsy!`,
-        expireMsg: n => `${n} is no longer drowsy.`,
+        applyMsg: msg('dungeon.log.status.yawn.applied'),
+        expireMsg: msg('dungeon.log.status.yawn.expired'),
     },
     cringe: {
         label: 'Cringe',
@@ -244,8 +247,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: false,
         duration: [1, 1],
         immuneTypes: [],
-        applyMsg: n => `${n} cringed!`,
-        expireMsg: () => '',
+        applyMsg: msg('dungeon.log.status.cringe.applied'),
+        expireMsg: () => null,
     },
     recharging: {
         label: 'Recharging',
@@ -254,8 +257,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: false,
         duration: [1, 1],
         immuneTypes: [],
-        applyMsg: n => `${n} must recharge!`,
-        expireMsg: () => '',
+        applyMsg: msg('dungeon.log.status.recharging.applied'),
+        expireMsg: () => null,
     },
     petrified: {
         label: 'Petrified',
@@ -265,8 +268,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [10, 10],
         immuneTypes: [],
         bossBlocked: true,
-        applyMsg: n => `${n} was petrified!`,
-        expireMsg: n => `${n} is no longer petrified.`,
+        applyMsg: msg('dungeon.log.status.petrified.applied'),
+        expireMsg: msg('dungeon.log.status.petrified.expired'),
     },
     immobilized: {
         label: 'Immobilized',
@@ -276,8 +279,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [2, 4],
         immuneTypes: [],
         bossBlocked: true,
-        applyMsg: n => `${n} was immobilized!`,
-        expireMsg: n => `${n} broke free!`,
+        applyMsg: msg('dungeon.log.status.immobilized.applied'),
+        expireMsg: msg('dungeon.log.status.immobilized.expired'),
     },
 
     // ─── The defensive half (doc 30 §1.1, G4a) ───
@@ -293,8 +296,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
         immuneTypes: [],
         bossMaxTurns: BALANCE.protectBossMaxTurns,
-        applyMsg: n => `${n} protected itself!`,
-        expireMsg: n => `${n}'s protection wore off!`,
+        applyMsg: msg('dungeon.log.status.protect.applied'),
+        expireMsg: msg('dungeon.log.status.protect.expired'),
     },
     reflect: {
         label: 'Reflect',
@@ -305,8 +308,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [BALANCE.screenTurns, BALANCE.screenTurns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
-        applyMsg: n => `${n} is shielded against physical moves!`,
-        expireMsg: n => `${n}'s Reflect faded.`,
+        applyMsg: msg('dungeon.log.status.reflect.applied'),
+        expireMsg: msg('dungeon.log.status.reflect.expired'),
     },
     lightScreen: {
         label: 'Light Screen',
@@ -317,8 +320,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [BALANCE.screenTurns, BALANCE.screenTurns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
-        applyMsg: n => `${n} is shielded against special moves!`,
-        expireMsg: n => `${n}'s Light Screen faded.`,
+        applyMsg: msg('dungeon.log.status.lightScreen.applied'),
+        expireMsg: msg('dungeon.log.status.lightScreen.expired'),
     },
     safeguard: {
         label: 'Safeguard',
@@ -329,8 +332,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [BALANCE.safeguardTurns, BALANCE.safeguardTurns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
-        applyMsg: n => `${n} is covered by a veil!`,
-        expireMsg: n => `${n}'s Safeguard wore off!`,
+        applyMsg: msg('dungeon.log.status.safeguard.applied'),
+        expireMsg: msg('dungeon.log.status.safeguard.expired'),
     },
     mist: {
         label: 'Mist',
@@ -341,8 +344,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [BALANCE.mistTurns, BALANCE.mistTurns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
-        applyMsg: n => `${n} became shrouded in mist!`,
-        expireMsg: n => `${n}'s Mist lifted.`,
+        applyMsg: msg('dungeon.log.status.mist.applied'),
+        expireMsg: msg('dungeon.log.status.mist.expired'),
     },
 
     // ─── The utility half (doc 30 §1.1, G4b) ───
@@ -360,8 +363,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: null,
         immuneTypes: ['Grass'],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
-        applyMsg: n => `${n} was seeded!`,
-        expireMsg: n => `${n} was freed from Leech Seed!`,
+        applyMsg: msg('dungeon.log.status.leechSeed.applied'),
+        expireMsg: msg('dungeon.log.status.leechSeed.expired'),
     },
     curse: {
         label: 'Curse',
@@ -371,8 +374,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [BALANCE.curseTurns, BALANCE.curseTurns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
-        applyMsg: n => `${n} was cursed!`,
-        expireMsg: n => `${n} is no longer cursed.`,
+        applyMsg: msg('dungeon.log.status.curse.applied'),
+        expireMsg: msg('dungeon.log.status.curse.expired'),
     },
     taunt: {
         label: 'Taunt',
@@ -382,8 +385,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [BALANCE.tauntTurns, BALANCE.tauntTurns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
-        applyMsg: n => `${n} fell for the taunt!`,
-        expireMsg: n => `${n} shook off the taunt.`,
+        applyMsg: msg('dungeon.log.status.taunt.applied'),
+        expireMsg: msg('dungeon.log.status.taunt.expired'),
     },
     encore: {
         label: 'Encore',
@@ -393,8 +396,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [BALANCE.encoreTurns, BALANCE.encoreTurns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
-        applyMsg: n => `${n} received an encore!`,
-        expireMsg: n => `${n}'s encore ended.`,
+        applyMsg: msg('dungeon.log.status.encore.applied'),
+        expireMsg: msg('dungeon.log.status.encore.expired'),
     },
     infatuation: {
         label: 'Infatuation',
@@ -404,8 +407,8 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         duration: [BALANCE.infatuationTurns, BALANCE.infatuationTurns],
         immuneTypes: [],
         bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
-        applyMsg: n => `${n} fell in love!`,
-        expireMsg: n => `${n} got over its infatuation.`,
+        applyMsg: msg('dungeon.log.status.infatuation.applied'),
+        expireMsg: msg('dungeon.log.status.infatuation.expired'),
     },
 };
 
@@ -558,10 +561,7 @@ export function encoredMove(entity: DungeonEntity): string | null {
  * M2 seeded-RNG determinism work) can pin outcomes.
  */
 export class StatusEngine {
-    constructor(
-        private readonly rng: () => number = gameplayRng,
-        private readonly translate?: TurnEngineContext['translate'],
-    ) {}
+    constructor(private readonly rng: () => number = gameplayRng) {}
 
     /**
      * Try to apply a status. Returns true when it stuck.
@@ -585,7 +585,7 @@ export class StatusEngine {
         const meta = STATUS_META[type];
         // All entry routes share this refusal, before any duration RNG draw.
         const refuse = (): false => {
-            addMessage?.(statusUnaffectedMessage(entity, this.translate));
+            addMessage?.(statusUnaffectedMessage(entity));
             return false;
         };
 
@@ -653,7 +653,10 @@ export class StatusEngine {
         if (cureChance > 0 && this.rng() < cureChance) {
             for (const s of [...statuses]) this.remove(entity, s.type);
             entity.updateStatusIndicator?.(entity.statuses ?? []);
-            addMessage?.(`${entity.speciesName} shed its status with ${entity.stats.ability}!`);
+            addMessage?.('dungeon.log.ability.shed-status', {
+                name: entity.speciesName,
+                ability: entity.stats.ability ?? '',
+            });
             return { damage: 0 };
         }
 
@@ -674,9 +677,11 @@ export class StatusEngine {
                     // A beat scaled to nothing stays silent — "the poison
                     // hurt X! (−0 HP)" would read as a bug, not as a knob.
                     if (dealt > 0) {
-                        const label = status.type === 'burn' ? 'burn' : 'poison';
                         addMessage?.(
-                            `The ${label} hurt ${entity.speciesName}! (−${dealt} HP)`,
+                            status.type === 'burn'
+                                ? 'dungeon.log.status.burn.hurt'
+                                : 'dungeon.log.status.poison.hurt',
+                            { name: entity.speciesName, amount: dealt },
                         );
                     }
                 }
@@ -751,7 +756,11 @@ export class StatusEngine {
                     status,
                     BALANCE.curseEveryTurns,
                     scaleTickDamage(BALANCE.curseDamage, scale),
-                    d => addMessage?.(`The curse is sapping ${entity.speciesName}! (−${d} HP)`),
+                    d =>
+                        addMessage?.('dungeon.log.status.curse.sapping', {
+                            name: entity.speciesName,
+                            amount: d,
+                        }),
                 ),
                 ended: false,
             };
@@ -801,7 +810,11 @@ export class StatusEngine {
                     status,
                     BALANCE.bindEveryTurns,
                     scaleTickDamage(BALANCE.bindDamage, scale),
-                    d => addMessage?.(`${entity.speciesName} is squeezed tight! (−${d} HP)`),
+                    d =>
+                        addMessage?.('dungeon.log.status.bind.squeezed', {
+                            name: entity.speciesName,
+                            amount: d,
+                        }),
                 ),
                 ended: false,
             };
@@ -840,7 +853,7 @@ export class StatusEngine {
         if (hasStatus(entity, 'cringe')) {
             this.remove(entity, 'cringe');
             entity.updateStatusIndicator?.(entity.statuses ?? []);
-            addMessage?.(`${entity.speciesName} flinched and couldn't act!`);
+            addMessage?.('dungeon.log.status.cringe.blocked', { name: entity.speciesName });
             return false;
         }
         // Hyper Beam / Giga Impact aftermath — consumed like cringe (one
@@ -848,23 +861,23 @@ export class StatusEngine {
         if (hasStatus(entity, 'recharging')) {
             this.remove(entity, 'recharging');
             entity.updateStatusIndicator?.(entity.statuses ?? []);
-            addMessage?.(`${entity.speciesName} must recharge!`);
+            addMessage?.('dungeon.log.status.recharging.blocked', { name: entity.speciesName });
             return false;
         }
         if (hasStatus(entity, 'sleep')) {
-            addMessage?.(`${entity.speciesName} is fast asleep.`);
+            addMessage?.('dungeon.log.status.sleep.blocked', { name: entity.speciesName });
             return false;
         }
         if (hasStatus(entity, 'freeze')) {
-            addMessage?.(`${entity.speciesName} is frozen solid!`);
+            addMessage?.('dungeon.log.status.freeze.blocked', { name: entity.speciesName });
             return false;
         }
         if (hasStatus(entity, 'immobilized')) {
-            addMessage?.(`${entity.speciesName} is immobilized and can't move!`);
+            addMessage?.('dungeon.log.status.immobilized.blocked', { name: entity.speciesName });
             return false;
         }
         if (hasStatus(entity, 'petrified')) {
-            addMessage?.(`${entity.speciesName} is petrified and can't act!`);
+            addMessage?.('dungeon.log.status.petrified.blocked', { name: entity.speciesName });
             return false;
         }
         if (hasStatus(entity, 'paralysis') && this.rng() < BALANCE.paralysisSkipChance) {
@@ -896,17 +909,17 @@ export class StatusEngine {
         let changed = false;
         if (hasStatus(entity, 'sleep') && this.rng() < BALANCE.wakeOnHitChance) {
             this.remove(entity, 'sleep');
-            addMessage?.(`${entity.speciesName} woke up!`);
+            addMessage?.('dungeon.log.status.sleep.expired', { name: entity.speciesName });
             changed = true;
         }
         if (hasStatus(entity, 'freeze') && moveType === 'Fire') {
             this.remove(entity, 'freeze');
-            addMessage?.(`${entity.speciesName} thawed out!`);
+            addMessage?.('dungeon.log.status.freeze.expired', { name: entity.speciesName });
             changed = true;
         }
         if (hasStatus(entity, 'petrified')) {
             this.remove(entity, 'petrified');
-            addMessage?.(`${entity.speciesName} is no longer petrified.`);
+            addMessage?.('dungeon.log.status.petrified.expired', { name: entity.speciesName });
             changed = true;
         }
         if (changed) {

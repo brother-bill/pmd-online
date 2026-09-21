@@ -3821,7 +3821,12 @@
             "ability": {
                 "affected": "{{name}} was affected by {{source}}'s {{ability}}!",
                 "hurt": "{{name}} was hurt by {{source}}'s {{ability}}!",
-                "immobilized": "{{name}} was immobilized by {{source}}'s {{ability}}!"
+                "immobilized": "{{name}} was immobilized by {{source}}'s {{ability}}!",
+                "absorbed": "{{name}}'s {{ability}} absorbed the attack!",
+                "absorbed-heal": "{{name}}'s {{ability}} absorbed the attack and restored {{amount}} HP!",
+                "endured": "{{name}} endured the hit with {{ability}}!",
+                "prevents-stat-loss": "{{name}}'s {{ability}} prevents stat loss!",
+                "shed-status": "{{name}} shed its status with {{ability}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -3841,6 +3846,162 @@
                 "rescue-away": "{{name}} was whisked to safety!",
                 "deliver-thanks": "{{name}}: \"Thanks, homie! Just what I needed!\"",
                 "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\""
+            },
+            "combat": {
+                "multihit": "Hit {{count}} times!",
+                "charging": "{{name}} began charging power!",
+                "used-move": "Lv{{level}} {{name}} used {{move}}!",
+                "used-move-on": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}}!",
+                "used-move-on-ranged": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}} from {{distance}} tiles away!",
+                "used-move-nothing": "Lv{{level}} {{name}} used {{move}}! But it hit nothing.",
+                "attacked": "Lv{{level}} {{name}} attacked Lv{{targetLevel}} {{target}}!",
+                "attacked-nothing": "Lv{{level}} {{name}} attacked! But nothing happened.",
+                "blew-up": "{{name}} blew itself up!",
+                "fainted": "{{name}} fainted!",
+                "missed": "{{name}}'s {{move}} missed {{target}}!",
+                "missed-attack": "{{name}}'s attack missed {{target}}!",
+                "super-effective": "It's super effective against {{target}}!",
+                "not-very-effective": "It's not very effective against {{target}}...",
+                "no-effect": "It doesn't affect {{target}}...",
+                "critical": "A critical hit!",
+                "took-damage": "{{name}} took {{damage}} damage! ({{hp}}/{{maxHp}} HP)",
+                "recovered": "{{name}} recovered {{amount}} HP!",
+                "hp-full": "{{name}}'s HP is already full!",
+                "failed": "...but it failed!",
+                "curse-cost": "{{name}} cut its own HP to lay the curse! (−{{amount}} HP)",
+                "decoy": "{{name}} put up a decoy!",
+                "shielded": "{{name}} shielded {{target}}!",
+                "protected": "{{name}} protected itself!",
+                "intercepted": "{{name}} intercepted the attack!",
+                "grit": "{{name}} held on with sheer grit!",
+                "drained": "{{name}} drained {{amount}} HP!",
+                "recoil": "{{name}} is damaged by recoil!",
+                "mist": "{{name}} is protected by Mist!",
+                "move-inert": "{{move}} doesn't have an effect yet.",
+                "screen-softened": "{{name}}'s {{screen}} softened the blow!",
+                "speed-up": "{{name}} sped up!",
+                "speed-down": "{{name}} slowed down!",
+                "speed-halved": "{{name}} slowed down! It can only act every other turn!",
+                "speed-ceiling": "{{name}} can't get any faster!",
+                "speed-floor": "{{name}} can't get any slower!"
+            },
+            "stat": {
+                "rose": "{{name}}'s {{stat}} rose!",
+                "fell": "{{name}}'s {{stat}} fell!",
+                "capped": "{{name}}'s {{stat}} won't go higher!",
+                "floored": "{{name}}'s {{stat}} won't go lower!",
+                "name": {
+                    "atk": "Attack",
+                    "def": "Defense",
+                    "spAtk": "Sp. Atk",
+                    "spDef": "Sp. Def",
+                    "speed": "Speed",
+                    "accuracy": "accuracy",
+                    "evasion": "evasion"
+                }
+            },
+            "item": {
+                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into experience!"
+            },
+            "status": {
+                "poison": {
+                    "hurt": "The poison hurt {{name}}! (−{{amount}} HP)",
+                    "applied": "{{name}} was poisoned!",
+                    "expired": "{{name}} recovered from the poison!"
+                },
+                "burn": {
+                    "hurt": "The burn hurt {{name}}! (−{{amount}} HP)",
+                    "applied": "{{name}} was burned!",
+                    "expired": "{{name}}'s burn healed!"
+                },
+                "curse": {
+                    "sapping": "The curse is sapping {{name}}! (−{{amount}} HP)",
+                    "applied": "{{name}} was cursed!",
+                    "expired": "{{name}} is no longer cursed."
+                },
+                "bind": {
+                    "squeezed": "{{name}} is squeezed tight! (−{{amount}} HP)"
+                },
+                "cringe": {
+                    "blocked": "{{name}} flinched and couldn't act!",
+                    "applied": "{{name}} cringed!"
+                },
+                "recharging": {
+                    "blocked": "{{name}} must recharge!",
+                    "applied": "{{name}} must recharge!"
+                },
+                "sleep": {
+                    "blocked": "{{name}} is fast asleep.",
+                    "applied": "{{name}} fell asleep!",
+                    "expired": "{{name}} woke up!"
+                },
+                "freeze": {
+                    "blocked": "{{name}} is frozen solid!",
+                    "applied": "{{name}} was frozen solid!",
+                    "expired": "{{name}} thawed out!"
+                },
+                "immobilized": {
+                    "blocked": "{{name}} is immobilized and can't move!",
+                    "applied": "{{name}} was immobilized!",
+                    "expired": "{{name}} broke free!"
+                },
+                "petrified": {
+                    "blocked": "{{name}} is petrified and can't act!",
+                    "applied": "{{name}} was petrified!",
+                    "expired": "{{name}} is no longer petrified."
+                },
+                "badPoison": {
+                    "applied": "{{name}} was badly poisoned!",
+                    "expired": "{{name}} recovered from the poison!"
+                },
+                "paralysis": {
+                    "applied": "{{name}} is paralyzed! It may be unable to act!",
+                    "expired": "{{name}}'s paralysis wore off!"
+                },
+                "confusion": {
+                    "applied": "{{name}} became confused!",
+                    "expired": "{{name}} snapped out of confusion!"
+                },
+                "yawn": {
+                    "applied": "{{name}} was made drowsy!",
+                    "expired": "{{name}} is no longer drowsy."
+                },
+                "protect": {
+                    "applied": "{{name}} protected itself!",
+                    "expired": "{{name}}'s protection wore off!"
+                },
+                "reflect": {
+                    "applied": "{{name}} is shielded against physical moves!",
+                    "expired": "{{name}}'s Reflect faded."
+                },
+                "lightScreen": {
+                    "applied": "{{name}} is shielded against special moves!",
+                    "expired": "{{name}}'s Light Screen faded."
+                },
+                "safeguard": {
+                    "applied": "{{name}} is covered by a veil!",
+                    "expired": "{{name}}'s Safeguard wore off!"
+                },
+                "mist": {
+                    "applied": "{{name}} became shrouded in mist!",
+                    "expired": "{{name}}'s Mist lifted."
+                },
+                "leechSeed": {
+                    "applied": "{{name}} was seeded!",
+                    "expired": "{{name}} was freed from Leech Seed!"
+                },
+                "taunt": {
+                    "applied": "{{name}} fell for the taunt!",
+                    "expired": "{{name}} shook off the taunt."
+                },
+                "encore": {
+                    "applied": "{{name}} received an encore!",
+                    "expired": "{{name}}'s encore ended."
+                },
+                "infatuation": {
+                    "applied": "{{name}} fell in love!",
+                    "expired": "{{name}} got over its infatuation."
+                }
             }
         }
     }
