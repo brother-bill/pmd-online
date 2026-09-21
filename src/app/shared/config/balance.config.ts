@@ -102,6 +102,28 @@ export const BALANCE = {
     /** A missing/older host must leave a visible pause, not an endless wait. */
     floorEventReplayTimeoutMs: 10000,
 
+    /**
+     * Reload → rejoin (doc 10 §2 session lifecycle).
+     *
+     * `partyRejoinTtlMs` is how long a remembered share code is worth trying.
+     * Trystero rooms are ad-hoc with no registry, so an old code does not
+     * FAIL to join — it opens an empty room of that name and sits there. The
+     * TTL keeps yesterday's code from being retried at all; the wait below is
+     * what catches a code that died an hour ago but inside the window.
+     *
+     * `partyRejoinPeerWaitMs` is how long "the room has somebody in it" gets
+     * to prove itself. A joiner's mesh is a relay round trip plus an ICE
+     * handshake — seconds, not milliseconds (the same window `CHAT_HOLD_MS`
+     * exists for) — so a short wait would report a live party as dead.
+     *
+     * `partyWhereaboutsWaitMs` bounds the follow-up question ("what are you
+     * doing?"): peers answer immediately, so anything past this is nobody
+     * being in a run, which is the hub.
+     */
+    partyRejoinTtlMs: 30 * 60 * 1000,
+    partyRejoinPeerWaitMs: 12_000,
+    partyWhereaboutsWaitMs: 6_000,
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
