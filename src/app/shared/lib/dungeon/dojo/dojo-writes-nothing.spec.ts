@@ -428,6 +428,19 @@ describe('the scene keeps the dojo out of every write path', () => {
         expect(source).toMatch(/onWildRecruit\s*=\s*this\.run\.isPit\(\)\s*\|\|\s*this\.run\.isDojo\(\)/);
     });
 
+    it('cannot glue a held item onto a roster Pokémon (doc 30 §1.4)', () => {
+        // The arena lays its own traps (`BALANCE.dojoArenaTrapChance`), and a
+        // Sticky Trap is the one trap whose effect OUTLIVES the floor. The
+        // listener that persists it must refuse in a bout, or a mode that
+        // costs nothing would hand out a permanent, Cleanse-Orb-only penalty
+        // with no player action involved.
+        const listener = source.slice(source.indexOf('AppEvents.HELD_ITEM_STICKY'));
+        const gate = listener.indexOf('isDojo()');
+        const write = listener.indexOf('updateRosterEntry');
+        expect(gate).toBeGreaterThan(-1);
+        expect(gate).toBeLessThan(write);
+    });
+
     it('cannot be parked by Rest — leaving the mat forfeits', () => {
         const rest = source.slice(source.indexOf('AppEvents.SUSPEND_RUN'));
         const dojoGate = rest.indexOf('isDojo()');

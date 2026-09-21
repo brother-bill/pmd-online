@@ -282,6 +282,21 @@ export interface DungeonEntity {
     /** Held item id (doc 06 §3.5) — stat/immunity/recruit hooks read this. */
     heldItem?: string | null;
     /**
+     * The held item is STUCK (Sticky Trap, doc 30 §1.4): it cannot be taken
+     * back, swapped, given away, shaken loose by a Trip Trap, or sold — the
+     * Cleanse Orb is the only way off. The item still WORKS while stuck;
+     * being glued to a Pokémon is not the same as being unusable in a bag,
+     * which is the EoS rule and the reason this is a separate flag rather
+     * than a second `sticky` on the bag slot it came from.
+     *
+     * Absent means clean, and it is never written as `false` on an entity
+     * that holds nothing — the same convention `InventoryItem.sticky` uses,
+     * so "does this need a cleanse?" is one truthiness test everywhere.
+     * Enemies never carry it (doc 30 §1.4: their held items are out of
+     * scope); the flag lives on the type because allies are `EnemyEntity`s.
+     */
+    heldItemSticky?: boolean;
+    /**
      * Stands where it is and takes no turn (doc 30 §1.3): the Kecleon
      * shopkeeper minding his carpet. Still solid (the grid holds it), still
      * targetable by the player, but ignored by AI until provoked. Hitting
@@ -484,6 +499,8 @@ export interface DungeonEntitySnapshot {
     megaForme?: string;
     statuses?: EntityStatus[];
     heldItem?: string | null;
+    /** The held item is stuck (doc 30 §1.4) — the menus mark it and refuse. */
+    heldItemSticky?: boolean;
 }
 
 export interface TurnMessage {

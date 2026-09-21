@@ -965,6 +965,7 @@ export class SaveService {
                 // writes both together, and so does the end of a run.
                 | 'moveLinks'
                 | 'heldItem'
+                | 'heldItemSticky'
                 | 'partySlot'
                 | 'iq'
                 | 'statBoosts'
