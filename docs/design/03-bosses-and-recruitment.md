@@ -83,6 +83,9 @@ recruitChance = speciesBase                     // from BST band: ≤300 BST: 12
 ## §5 XP, leveling, moves
 
 - XP on kill, shared: killer 100%, other party members 50% (PMD-style).
+  In multiplayer the *fight* is shared too: every human who was in combat
+  range of that enemy is paid on their own client, killer's share each
+  (doc 10 §2.2) — this rule then splits it inside their own party.
   XP yield approximates base exp as BST² ÷ 1500 (quadratic tracks the
   mainline base-exp table; flat BST ÷ 2 overshot early-route mons 2×) —
   the Showdown dex carries no base-exp data (see `xp-engine.ts`).

@@ -124,6 +124,32 @@ export const BALANCE = {
     partyRejoinPeerWaitMs: 12_000,
     partyWhereaboutsWaitMs: 6_000,
 
+    /**
+     * How a defeat's EXP is shared across the humans who fought it (owner
+     * report 2026-09-21 — before this, only the client that landed the
+     * final blow was paid at all).
+     *
+     * Who is paid is NOT a knob: every peer who was in combat range of that
+     * enemy while it lived (`FloorSimState.enemyParticipants`), and nobody
+     * who never came near it. This is only the AMOUNT each of them gets:
+     *
+     * - 'full'  — PMD canon, and the default: every participant's team is
+     *   paid the whole award, exactly as if they had landed the kill
+     *   themselves. Two people clearing a floor together level like two
+     *   people clearing it alone, which is what makes co-op worth doing.
+     * - 'split' — the award is divided by the number of participating
+     *   humans, so a fight is worth the same EXP no matter how many teams
+     *   were in it. Note it is applied on each client from ITS OWN view of
+     *   the roster at award time; the killer divides by what its local
+     *   ledger knew when it swung, which can be one name short of the
+     *   host's frozen list for a teammate who stepped into range that same
+     *   tick. Nobody is under-paid by more than that one share.
+     *
+     * Allies (the AI teammates on one client) keep the classic doc 03 §5
+     * rule either way: the leader's 100%, everyone else's 50%.
+     */
+    multiplayerXpShare: 'full' as 'full' | 'split',
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).

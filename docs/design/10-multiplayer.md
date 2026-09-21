@@ -100,6 +100,37 @@ Decision rules (apply in order):
    own player re-reports then rolls back (`moveRejected`, self-drift
    check), and the 5s state hash pulls a full snapshot on any mismatch.
 
+### §2.2 EXP is the party's (owner report 2026-09-21)
+
+A defeat used to pay one client: `awardExperience` walks the LOCAL party,
+and in MP every human is the leader of their own, so a teammate's kill was
+worth nothing to anybody else.
+
+- **Who is paid: everyone who was IN that enemy's fight.** Involved means
+  inside `DANGER_RANGE_TILES` of it at any point while it lived — the same
+  radius as danger-scoped rounds (4b), because that radius IS the owner's
+  definition ("in range to trigger turn based combat, even if the player
+  didn't do anything"). Acting is not required; never coming near it pays
+  nothing.
+- **Bucket 3, host-authoritative.** `state.enemyParticipants` accumulates
+  the roster per enemy from peer steps, enemy steps, reinforcements and
+  revives. At the kill the HOST's copy is frozen onto the ordered
+  `enemyDefeated` event and overwrites every client's — two clients cannot
+  disagree about who was in range, because only one of them is asked.
+- **The XP itself never crosses the wire.** Each client pays its own leader
+  (killer's share) and its own allies (the classic 50%, doc 03 §5) through
+  the normal award, so level-ups learn their moves and play their fanfare.
+- **Not for a kill the team didn't make.** `defeatEnemy` carries
+  `byPlayer`; a trap, a Destiny Bond or one enemy's Explosion freezes an
+  empty roster, exactly as a solo run pays nothing for them.
+- **Reconciler (rule 6).** The roster is in the host snapshot, so a client
+  that missed the ordered event still pays itself on the next one
+  (`adoptSharedFloor`); the scene's `creditedDefeats` keeps it to once.
+- A body that is DOWN banks nothing, including for a fight it was in before
+  it fell — the roster keeps the name, the award declines to spend it.
+- Amount knob: `BALANCE.multiplayerXpShare`, default `'full'` (PMD canon —
+  every participating team gets the whole award), `'split'` divides it.
+
 Known accepted gaps (revisit when touched): mid-run wild recruits exist
 only on the recruiting client (their damage reports still sync; enemies
 never target them); orb effects that mutate ENEMY state from a non-host

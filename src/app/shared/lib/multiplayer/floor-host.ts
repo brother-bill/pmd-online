@@ -5,6 +5,7 @@ import type { FloorSimState } from './floor-state';
 import {
     applyEvent,
     clampAllowance,
+    defeatRoster,
     isDowned,
     isEnemyDefeated,
     isItemClaimed,
@@ -294,9 +295,27 @@ export class FloorHost {
                 // round check because a kill can END combat (danger-scoped
                 // rounds): if the last engaged player had already acted, the
                 // round must flush now, not on the next action.
+                //
+                // The ordered event also carries the EXP roster (owner
+                // 2026-09-21: the fight pays everyone who was IN it). The
+                // host is the one client that has seen every human's
+                // position every round, so its ledger is the authoritative
+                // one — freezing it here is what stops two clients
+                // disagreeing about who was in range.
                 if (isEnemyDefeated(state, intent.enemyId)) return [];
                 return this.spendAndMaybeAdvance(state, [
-                    this.emit({ kind: 'enemyDefeated', enemyId: intent.enemyId, byPeerId: from }),
+                    this.emit({
+                        kind: 'enemyDefeated',
+                        enemyId: intent.enemyId,
+                        byPeerId: from,
+                        // …and pays nobody for a kill the TEAM didn't make:
+                        // a trap or an enemy's Explosion earns a solo player
+                        // no EXP, so it must not earn a party any either.
+                        participants:
+                            intent.byPlayer === false
+                                ? []
+                                : defeatRoster(state, intent.enemyId, from),
+                    }),
                 ]);
 
             case 'dropItem': {
