@@ -2,10 +2,10 @@
 
 Multiplayer Pokémon Mystery Dungeon game: Angular 21 zoneless + Phaser 3,
 Trystero P2P multiplayer (**no backend in the live session loop** — there IS
-a backend, api-time, for durable cross-player state: save snapshots,
-`pmd/day`, the daily board, the Guild Register, the Post Vault market and
-parcels, raid claims, rescues, home layouts. "No server" in this repo's docs
-always means "no server in THIS loop"), assets from the R2 CDN
+a backend, api-time, for durable cross-player state: `pmd/save` snapshots,
+the daily board, `pmd/registry` (the Guild Register), the Post Vault market
+and parcels, raid claims, rescues, home layouts. "No server" in this repo's
+docs always means "no server in THIS loop"), assets from the R2 CDN
 (assets.tahatime.com). Monorepo-wide rules (WCAG 2.2 AA, Definition of
 Done) live in `../../guidelines/PROJECT.md` — this file adds the app-specific
 parts.

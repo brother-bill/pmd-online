@@ -14,7 +14,7 @@ serverless WebRTC rooms (signaling over public BitTorrent/Nostr/MQTT
 infrastructure — **no backend in the live session loop**), RxDB (already
 installed) for local persistence. There IS a backend for durable
 cross-player state and it has grown well past rescue jobs — api-time now
-carries save snapshots, the daily board and `pmd/day`, the Guild Register,
+carries save snapshots, the daily board, the Guild Register,
 the Post Vault market and parcels, raid claims and home layouts (doc 09,
 doc 24, doc 28). "No server" in this document always means "no server in
 THIS loop", never "no server exists".

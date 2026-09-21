@@ -110,7 +110,7 @@ Runs after the M0–M9 line above; each is shippable and single-ticket sized.
 - **M-C — Difficulty decoupling** (M): `tier` + authored `floors`; refactor commit proves identical output before any retune. → doc 21 §3
 - **M-D — Regions & travel** (M) → doc 21 §2
 - **M-E — Revisit economy** (M): tokens, day-caps, revisit variants. → doc 21 §2.4
-- **M-F — Server day cycle** (S): `GET pmd/day` + `@Public()` fix; also repairs the live `/pmd/raid` 401. → doc 21 §4.2
+- **M-F — Server day cycle** (S): **client half shipped** as `GET pmd/daily` + `DailyCycleService`; outstanding is the `@Public()` fix in api-time, which also repairs the live `/pmd/raid` 401. → doc 21 §4.2
 - **M-G — Daily visitor** (M) → doc 20 §8, doc 21 §4
 - **M-H — Minigames** (M): RPS + coin flip. → doc 21 §4
 - **M-I — Ambient chatter** (M) → doc 20 §5

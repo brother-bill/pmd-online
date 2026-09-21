@@ -54,7 +54,9 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
   range plus 1–2 bonus-pool dungeons (doc 02 §6).
 - **Offline/guest fallback:** client generates the identical board locally
   from the same seed function (shared pure code in
-  `shared/lib/missions/board-gen.ts`) — server and client literally run the
+  **`libs/pmd-contracts/src/board-gen.ts`** — the superproject package, NOT
+  `shared/lib/missions/`, so both the client and api-time import the one
+  copy) — server and client literally run the
   same function; the server call exists for completion validation + RP award
   integrity, not for the data.
 - Completion: client marks done → syncs `POST /api/pmd/board/complete`
@@ -123,11 +125,18 @@ different times) — exactly the split chosen in the persistence decision.
 
 ## §5 Runtime pieces to build
 
-- `shared/lib/missions/` — `mission-runtime.ts` (accept/track/complete state
+- `shared/lib/missions/` — **shipped as one file, `run-missions.ts`**, not the
+  three proposed here. The accept/track/complete machine and the per-type
+  objective handlers are both in it (`board-rewards.spec.ts` and
+  `run-missions.spec.ts` are the guards); the seeded daily generator went to
+  `libs/pmd-contracts/src/board-gen.ts` so the server runs the same code.
+  `mission-runtime.ts` and `mission-objectives.ts` never existed — do not
+  grep for them.
+  _(Original proposal: `mission-runtime.ts` (accept/track/complete state
   machine, listens to EventBus: FLOOR_ADVANCED, entity-defeated, item-picked),
   `board-gen.ts` (seeded daily generator, shared client/server),
   `mission-objectives.ts` (per-type objective handlers feeding
-  `MissionDestinationInfo` into `DungeonGenerator`).
+  `MissionDestinationInfo` into `DungeonGenerator`).)_
 - Bulletin board UI in the hub (doc 08) + "active missions" panel in the
   dungeon HUD.
 - **Expedition results dialog** (2026-07-11, implemented): end-of-run

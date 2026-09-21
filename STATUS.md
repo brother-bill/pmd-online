@@ -117,11 +117,18 @@ object layer).
   it as key events; hints are text + shape, never colour; clocks are off by
   default, adjustable, and never decide a game.
 
-~~Known follow-ups: `pmdTownRecords` is local-only until `libs/pmd-contracts`
-(superproject repo) gains a `townRecords` blob field; the day key is the local
-clock until `GET pmd/day` (doc 21 §4.2) exists.~~ **Both closed** (corrected
-2026-09-21): `libs/pmd-contracts/src/save-schema.ts:233` carries
-`townRecords`, and `GET pmd/day` is a live endpoint the client calls.
+**Known follow-ups, re-checked 2026-09-21:**
+- ~~`pmdTownRecords` is local-only until `libs/pmd-contracts` (superproject
+  repo) gains a `townRecords` blob field~~ — **closed**,
+  `libs/pmd-contracts/src/save-schema.ts:233` carries `townRecords`.
+- **Still open: `GET pmd/day` does not exist.** The client has no caller for it
+  (`table-session.service.ts:427` is a comment saying so), and day keys come
+  from the device clock. What DID land is the split that makes the endpoint
+  safe to add: `libs/pmd-contracts/src/day-key.ts` separates `utcDayKey`
+  (shared content — board, visitor, coin flip, pond contest) from
+  `localDayKey` (per-player pacing caps), so one save no longer carries two
+  clocks and a player west of UTC no longer collects a second allowance early.
+  Doc 21 M-F is the remaining ticket.
 
 ## Completed (ambient NPC dialog, 2026-09-11)
 

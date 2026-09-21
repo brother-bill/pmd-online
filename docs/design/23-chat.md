@@ -173,7 +173,9 @@ and above `ghostSprites` / `waitMarkers` in the dungeon (`dungeon.scene.ts:229`,
 `:246`), where wait markers must stay visible beside a bubble, not under it.
 
 **Following.** In the hub, ghosts render 120 ms in the past from a snapshot
-buffer (`syncHubPresence`, `:673`); the bubble reads the ghost's rendered
+buffer (the presence push guarded by `lastHubPresenceSync` /
+`SQUARE_PRESENCE_SEND_MS` in `hub-world.scene.ts:243,1309-1311`; the
+proposal's `syncHubPresence` name was never used); the bubble reads the ghost's rendered
 position each postupdate, so it glides with it. In the dungeon, `updateGhost`
 (`:988`) tweens ghosts over 160 ms; same rule, same result.
 
@@ -344,7 +346,9 @@ scene: dungeon → `stairs`, `wait`, `follow`; hub → `hi`, `ready`, `visit`;
 pond/dojo/yard/plot scenes → their group's first three. Everything else is
 grouped below.
 
-**UI.** `quick-chat-menu.component.ts` wraps `LibGameMenuComponent` the way
+**UI.** Shipped as `shared/components/overlays/chat/chat-widget.component.ts`
+over `shared/config/quick-chat.config.ts` — there is no
+`quick-chat-menu.component.ts`. It wraps `LibGameMenuComponent` the way
 `menu-overlay.component.ts` does (retro cursor, `--lib-game-menu-*` tokens):
 d-pad/arrows + A/Enter, **number keys 1–9** select the top rows on desktop,
 touch taps. It opens *inside* the expanded widget (no CDK dialog, so it never
@@ -484,12 +488,16 @@ Chatter entries follow doc 20 §5's `ChatterDef` shape (`requires.beats:
 
 **Unit (vitest, `pnpm run test`):**
 
-- `chat-payload.spec.ts` — accepts valid `q`/`t`, drops oversize `t`, unknown
+- `chat-protocol.spec.ts` (the proposal called it `chat-payload.spec.ts`) —
+  accepts valid `q`/`t`, drops oversize `t`, unknown
   `p`, bad `k`; flood floor drops the second of two 100 ms-apart messages.
 - `chat.service.spec.ts` — send throttle (1000 ms), `(ts, peerId)` ordering,
   reorder window appends rather than inserts, log cap 200, mute drops `t`
   and glyph-only renders `q`.
-- `chat-sim.spec.ts` — two in-memory peers exchanging via a fake action,
+- ~~`chat-sim.spec.ts`~~ — never created under that name; the two-peer
+  exchange is covered by `core/services/party/party-chat-roundtrip.spec.ts`
+  plus `chat-log.spec.ts` / `chat-transcript.spec.ts`. Two in-memory peers
+  exchanging via a fake action,
   modelled on `floor-sim.spec.ts:28-40`'s seeded-state helpers: both logs
   converge to the same order under clock skew of ±3 s.
 - `speech-bubble.spec.ts` — stub scene with synchronous tweens/timers, as

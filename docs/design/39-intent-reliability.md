@@ -659,7 +659,7 @@ step 3 lands:
 ## §7 Non-goals
 
 - **Not** a server. **There IS a backend** — api-time carries save
-  snapshots, `pmd/day`, the daily board, the Guild Register, the Post Vault
+  snapshots, the daily board, the Guild Register, the Post Vault
   market and parcels, raid claims, rescues and home layouts (doc 09, doc 24,
   doc 28). What is true is narrower and is the actual non-goal: **no server
   in the live floor loop**, and this design does not want to put one there.
