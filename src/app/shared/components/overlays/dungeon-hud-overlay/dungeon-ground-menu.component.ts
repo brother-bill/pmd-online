@@ -286,6 +286,8 @@ const PAD_ACTIONS = {
             <button
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
+                [class.stuck]="member.stuck"
+                [attr.aria-disabled]="member.stuck ? 'true' : null"
                 (mouseenter)="selectIndex(i)"
                 (click)="giveToTarget(member.id)">
                 <span class="item-name">{{ member.name }}</span>
@@ -478,15 +480,36 @@ export class DungeonGroundMenuComponent {
     protected readonly giveTargets = computed(() => {
         const player = this.store.playerEntity();
         const members = [
-            ...(player ? [{ id: player.id, name: `${player.speciesName} (you)`, held: player.heldItem }] : []),
-            ...this.store
-                .allyEntities()
-                .map(a => ({ id: a.id, name: a.speciesName, held: a.heldItem })),
+            ...(player
+                ? [
+                      {
+                          id: player.id,
+                          name: `${player.speciesName} (you)`,
+                          held: player.heldItem,
+                          stuck: player.heldItemSticky === true,
+                      },
+                  ]
+                : []),
+            ...this.store.allyEntities().map(a => ({
+                id: a.id,
+                name: a.speciesName,
+                held: a.heldItem,
+                stuck: a.heldItemSticky === true,
+            })),
         ];
         return members.map(m => ({
             id: m.id,
             name: m.name,
-            holding: m.held ? `holds ${ITEM_CONFIGS[m.held]?.name ?? m.held}` : 'holds nothing',
+            // A stuck holder is marked in the LIST, not just refused after
+            // the pick (doc 30 §1.4) — the whole point of the give menu is
+            // to show what a hand-over would cost before it happens.
+            stuck: m.stuck && !!m.held,
+            heldKey: m.held ?? null,
+            holding: m.held
+                ? `holds ${ITEM_CONFIGS[m.held]?.name ?? m.held}${
+                      m.stuck ? ` 🔒 ${this.stickyMark()}` : ''
+                  }`
+                : 'holds nothing',
         }));
     });
 
@@ -882,6 +905,14 @@ export class DungeonGroundMenuComponent {
     }
 
     protected giveToTarget(targetId: string): void {
+        // A stuck holder has nothing to swap out (doc 30 §1.4). Refused here
+        // as well as in the engine so the menu says why in the same channel
+        // every other sticky refusal uses, instead of costing a turn.
+        const target = this.giveTargets().find(m => m.id === targetId);
+        if (target?.stuck) {
+            this.store.addMessage(this.stuckHeldRefusal(target.name, target.heldKey ?? ''));
+            return;
+        }
         this.actionService.submitAction({
             type: 'giveItem',
             itemKey: this.pendingItemKey(),
@@ -940,6 +971,14 @@ export class DungeonGroundMenuComponent {
 
     private stickyRefusal(itemKey: string): string {
         return this.t('story.bag.sticky.blocked', { item: this.getItemName(itemKey) });
+    }
+
+    /** Why a HELD item won't come off — the other half of doc 30 §1.4. */
+    private stuckHeldRefusal(pokemon: string, itemKey: string): string {
+        return this.t('story.bag.sticky.heldBlocked', {
+            item: this.getItemName(itemKey),
+            pokemon,
+        });
     }
 
     /** In-battle mega evolution (2026-07-16): costs the turn, transforms live. */
