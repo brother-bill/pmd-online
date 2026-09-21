@@ -67,16 +67,29 @@ export interface RpsOpponentDef {
 
 export const RPS_OPPONENTS: readonly RpsOpponentDef[] = [
     {
-        // Munchlax (doc 20 §4.1): delighted, competitive, a terrible liar.
-        // Wants a rematch with anyone who has ever beaten him; dislikes
-        // nobody, which is the joke — and it is exactly why his tell is
-        // honest (doc 21 §4). He cannot bluff, so he announces the throw he
-        // fancies today and then mostly plays it, and a player who listens
-        // to him beats him. That is the entire design.
-        id: 'munchlax',
-        species: 'Munchlax',
-        dexNo: 446,
-        keyBase: 'story.rps.opponent.munchlax',
+        // Loudred. Wants to be taken seriously — for his volume to stop
+        // being the whole joke about him; dislikes Wobbuffet, who keeps
+        // asking him to hold it down while the quiz tent is asking
+        // questions, two lawns east of this one.
+        //
+        // He took this seat on 2026-09-20. It was Munchlax, who also fronted
+        // the Play Yard notice 272 px away and the square's party post a map
+        // south — one species running a lobby and two unrelated games, which
+        // is the duplication the owner reported. Munchlax kept the yard (see
+        // `guild-grounds-stations.ts` for why that one), and the hand game
+        // needed someone whose tell is honest for a reason of their own.
+        //
+        // Loudred is that, and arguably more legibly than Munchlax was: doc
+        // 21 §4's design is that the announced throw is mostly the real one
+        // and a player who LISTENS beats him. Munchlax couldn't lie because
+        // he was bad at it. Loudred can't because he has no quiet setting —
+        // he is not confiding the throw, he is simply unable to think it
+        // without saying it at volume. Same mechanic, same `tellBias`, and
+        // the want ("listen to me") is now the same act the mechanic rewards.
+        id: 'loudred',
+        species: 'Loudred',
+        dexNo: 294,
+        keyBase: 'story.rps.opponent.loudred',
         tellBias: BALANCE.rpsTellBias,
     },
 ];

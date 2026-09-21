@@ -124,8 +124,8 @@ const HUB_STATION_DIALOGS: Record<
     // Play Yard (doc 26): no `data`, so it opens on the table picker — the
     // same surface the yard's notice board opens.
     yard: { component: TableDialogComponent },
-    // Munchlax's hand game (doc 21 §4). Opened with no `data`, so it mints
-    // its own seed and reads today's tell — the same set the station opens.
+    // The hand game (doc 21 §4). Opened with no `data`, so it mints its own
+    // seed and reads today's tell — the same set the station opens.
     rps: { component: RpsDialogComponent },
     pond: { component: PondDialogComponent },
     /** The Team Log (doc 19): Charter page e2e opens it DOM-only. */

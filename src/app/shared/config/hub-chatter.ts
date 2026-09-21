@@ -44,6 +44,7 @@ export type HubCastId =
     | 'bank'
     | 'quiz'
     | 'party'
+    | 'yard'
     | 'spring'
     | 'guild'
     | 'post'
@@ -77,7 +78,18 @@ export const HUB_CAST: readonly HubCastDef[] = [
     { id: 'team', species: 'Chansey', keyBase: 'story.cast.team' },
     { id: 'bank', species: 'Persian', keyBase: 'story.cast.bank' },
     { id: 'quiz', species: 'Wobbuffet', keyBase: 'story.cast.quiz' },
-    { id: 'party', species: 'Munchlax', keyBase: 'story.cast.party' },
+    // The square's party post. Munchlax until the owner's 2026-09-20 report —
+    // he fronted this, the Play Yard notice and the hand game at once, and
+    // this was the ONLY one of the three with a cast id, so every ambient
+    // line written for the Munchlax who plays games came out of the
+    // multiplayer lobby keeper's mouth (`munchlax-tell` below literally asks
+    // which table you were going to sit at, in a square with no tables).
+    { id: 'party', species: 'Chimecho', keyBase: 'story.cast.party' },
+    // …and the Munchlax who actually plays games, on the Guild Grounds. Added
+    // with the re-cast so his lines have a mouth to come out of on the map he
+    // is standing on; the station key `yard` already was his identity
+    // everywhere else, so nothing else had to move.
+    { id: 'yard', species: 'Munchlax', keyBase: 'story.cast.yard' },
     { id: 'spring', species: 'Manaphy', keyBase: 'story.cast.spring' },
     { id: 'guild', species: 'Ampharos', keyBase: 'story.cast.guild' },
     { id: 'post', species: 'Pelipper', keyBase: 'story.cast.post' },
@@ -352,10 +364,38 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
         keyBase: 'story.chatter.manaphy-whiscash-lifted',
         lines: 3,
     },
+    /**
+     * Doc 20 §4's one register line for Munchlax, said as three beats — he
+     * raises the objection himself and then overrules himself, which is the
+     * joke.
+     *
+     * SOLO on purpose, and `yard` rather than `party` since 2026-09-20. It
+     * was an exchange with Kecleon in the square, which is how the Play Yard
+     * host's signature line ended up in the multiplayer lobby's mouth. The
+     * Guild Grounds has no cast member close enough to take the straight line
+     * back: `hubChatterRadiusPx` is 96, so a two-hander needs its speakers
+     * under ~192 px apart with walkable ground in the lens between them, and
+     * the nearest candidates (quiz 148 px, dojo 154 px) only just clear that.
+     * A one-speaker entry always fires; a two-hander staged on that margin
+     * mostly would not, and content that never plays is content that was
+     * deleted quietly.
+     */
     {
         id: 'munchlax-rematch',
-        speakers: ['party', 'shop'],
+        speakers: ['yard'],
         keyBase: 'story.chatter.munchlax-rematch',
+        lines: 3,
+    },
+    /**
+     * Chimecho's want (doc 20 §4.4), written for the re-cast: the Assembly
+     * keeps the roll and she wants it handed back. Paired with the purple
+     * Kecleon because he is the cast member she is actually standing next to
+     * — 88 px, comfortably inside `hubChatterRadiusPx` from one spot.
+     */
+    {
+        id: 'chimecho-roll-call',
+        speakers: ['party', 'tmshop'],
+        keyBase: 'story.chatter.chimecho-roll-call',
         lines: 3,
     },
     {
@@ -440,10 +480,21 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
         keyBase: 'story.chatter.wobbuffet-unasked',
         lines: 2,
     },
+    // Also `yard` since 2026-09-20: line 2 asks which TABLE you were going to
+    // sit at, and there are no tables in the square. This is the line the
+    // owner heard coming out of the multiplayer lobby.
     {
         id: 'munchlax-tell',
-        speakers: ['party'],
+        speakers: ['yard'],
         keyBase: 'story.chatter.munchlax-tell',
+        lines: 2,
+    },
+    // Chimecho's grudge (doc 20 §4.4): Persian files everything twice and
+    // still cannot tell you where anybody is. She has one slip of paper.
+    {
+        id: 'chimecho-unlisted',
+        speakers: ['party'],
+        keyBase: 'story.chatter.chimecho-unlisted',
         lines: 2,
     },
     {

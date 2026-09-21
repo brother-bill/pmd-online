@@ -163,14 +163,22 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         cast: 'bank',
     },
     // Party forming happens at the gate end of the square (doc 32 §3).
+    //
+    // Chimecho since the owner's 2026-09-20 report. This post was Munchlax,
+    // and so were the Play Yard notice and the hand game two maps north —
+    // one species fronting a multiplayer lobby and two unrelated games, which
+    // is why his ambient lines read as bleeding between them. He keeps the
+    // yard (see `guild-grounds-stations.ts`); the lobby gets the keeper the
+    // job already implies — the Assembly is where a team is put together, and
+    // Chimecho is who puts it together.
     {
         key: 'party',
         anchor: 'party',
         x: 388,
         y: 264,
         labelKey: 'story.square.station.party',
-        npcId: '0446',
-        npcName: 'Munchlax',
+        npcId: '0358',
+        npcName: 'Chimecho',
         cast: 'party',
         // The one keeper in the square standing in a POCKET rather than in
         // the open: the alcove in front of the party post is 16px of

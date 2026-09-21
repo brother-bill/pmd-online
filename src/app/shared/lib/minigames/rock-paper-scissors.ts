@@ -5,8 +5,11 @@ import { chance, pick, withSeededRng } from '../dungeon/rng';
 
 /**
  * Rock-paper-scissors: the rules, the set, and the opponent's hand
- * (design doc 21 §4 — Munchlax's daily, the first of the unique hub
- * interactions).
+ * (design doc 21 §4 — the hand game, first of the unique hub interactions).
+ *
+ * Opponent-agnostic on purpose: who is holding their hands behind their back
+ * is a row in `rps-opponents.ts`, and it has already moved once (Munchlax to
+ * Loudred, 2026-09-20). Nothing below knows a species.
  *
  * Pure and total. No clock, no I/O, no Angular: the caller passes the day
  * key it resolved and the seed it minted, and everything here is a function
