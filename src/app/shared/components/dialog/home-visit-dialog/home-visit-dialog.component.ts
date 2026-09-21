@@ -21,6 +21,9 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { HOME_VISIBILITIES } from '../../../lib/home/home-snapshot';
 import type { HomeVisibility } from '../../../lib/home/home-snapshot';
 import { HOME_TIERS } from '../../../config/home.config';
+import { rankBadgeView } from '../../../config/rank.config';
+import type { RankBadgeView } from '../../../config/rank.config';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 
 /**
  * The road sign (design doc 22 §6, T2c): "Visit — <team name>".
@@ -69,7 +72,8 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
 /** One card, whichever tab it came from (doc 29 §7b). */
 interface VisitRow {
     key: string;
-    badge: string;
+    /** Resolved once per row — the card is the only rank marker it has. */
+    badge: RankBadgeView | null;
     teamName: string;
     detail: string;
     /**
@@ -90,6 +94,7 @@ interface VisitRow {
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        RankBadgeComponent,
     ],
     template: `
         <app-pmd-dialog-frame
@@ -142,7 +147,7 @@ interface VisitRow {
                                 (focus)="list.pointTo(slot.index)"
                                 (click)="pick(row.target)">
                                 <span class="card-name">
-                                    <span aria-hidden="true">{{ row.badge }}</span>
+                                    <app-rank-badge [rank]="row.badge" />
                                     {{ row.teamName }}
                                 </span>
                                 <span class="card-detail">{{ row.detail }}</span>
@@ -317,6 +322,9 @@ interface VisitRow {
             }
 
             .card-name {
+                display: flex;
+                align-items: center;
+                gap: 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
@@ -438,7 +446,7 @@ export class HomeVisitDialogComponent {
                 key: peer.peerId,
                 teamName: peer.name,
                 leaderSpecies: peer.species,
-                badge: peer.badge,
+                badge: rankBadgeView(peer.rankTier ?? 0, peer.badge),
                 target: {
                     kind: 'live' as const,
                     peerId: peer.peerId,
@@ -470,7 +478,7 @@ export class HomeVisitDialogComponent {
         if (this.tab() === 'model') {
             return this.modelEntries().map(entry => ({
                 key: entry.key,
-                badge: entry.badge,
+                badge: rankBadgeView(entry.rankTier, entry.badge),
                 teamName: entry.teamName,
                 detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
                 // Never undefined on this tab: a model entry with no blurb
@@ -491,7 +499,7 @@ export class HomeVisitDialogComponent {
             })),
             ...this.accountEntries().map(entry => ({
                 key: entry.key,
-                badge: entry.badge,
+                badge: rankBadgeView(entry.rankTier, entry.badge),
                 teamName: entry.teamName,
                 detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
                 blurb: null,

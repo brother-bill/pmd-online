@@ -43,6 +43,8 @@ import type { ChatEntry } from '../../../lib/chat/chat-protocol';
  * map you could stand on with a party but not talk from.
  */
 import { WORLD_SCENES } from '../../../config/scene-registry';
+import { rankBadgeView } from '../../../config/rank.config';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -100,7 +102,7 @@ const LOG_STICK_EPSILON_PX = 24;
     selector: 'app-chat-widget',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameMenuComponent, ChatKeyboardComponent],
+    imports: [LibGameMenuComponent, ChatKeyboardComponent, RankBadgeComponent],
     host: { '(document:keydown)': 'onDocumentKeydown($event)' },
     template: `
         @if (visible()) { @if (!chat.panelOpen() && !store.dungeonActive()) {
@@ -174,7 +176,7 @@ const LOG_STICK_EPSILON_PX = 24;
                     [disabled]="entry.peerId === 'self'"
                     (click)="toggleMute(entry)"
                     [attr.aria-label]="muteLabel(entry)">
-                    <span class="badge" aria-hidden="true">{{ entry.badge }}</span>
+                    <app-rank-badge class="badge" [rank]="rankBadge(entry)" />
                     <span class="name">{{ entry.name }}</span>
                     <span class="text">{{ entry.text || entry.glyph }}</span>
                     @if (isMutedEntry(entry)) {
@@ -585,7 +587,8 @@ const LOG_STICK_EPSILON_PX = 24;
                  *
                  * 1.15 rather than the chrome's 1.25, and NOT
                  * UI_FONT_LINE_HEIGHT (0.625): every row carries a rank
-                 * badge, and those are emoji (rank.config.ts: ⚪ 🥉 💎 🌟),
+                 * badge, and while no badge ART exists those are emoji
+                 * (rank.config.ts: ⚪ 🥉 💎 🌟),
                  * so the line is laid out by the fallback face, which
                  * is exactly the case ui-scale.config.ts says must keep a
                  * box of its own. 1.15 still contains the tallest emoji face
@@ -986,6 +989,16 @@ export class ChatWidgetComponent {
 
     /** In a party = peers can hear us (there is no global/lobby chat). */
     protected readonly inParty = computed(() => this.session.isActive());
+
+    /**
+     * The sender's rank badge. NAMED here (not decorative): a chat row shows
+     * the team name and nothing else about their rank, so the badge is the
+     * only place the tier appears. `entry.rankTier` is 0 for a sender on a
+     * build that sent the glyph alone — `rankBadgeView` finds them anyway.
+     */
+    protected rankBadge(entry: ChatEntry) {
+        return rankBadgeView(entry.rankTier, entry.badge);
+    }
 
     /** The badge is decorative, so the accessible name also carries the count. */
     protected readonly pillLabel = computed(() => {

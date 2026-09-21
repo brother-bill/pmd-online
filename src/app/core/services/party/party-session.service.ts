@@ -30,6 +30,7 @@ export const JOIN_ROOM = new InjectionToken<typeof joinRoom>('trystero joinRoom'
 });
 import { SaveService } from '../save/save.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { generateShareCode } from './share-code';
 import type {
     DojoStartPayload,
@@ -82,7 +83,14 @@ export interface PeerPresence {
     peerId: string;
     name: string;
     species: string;
+    /**
+     * Rank badge glyph. Kept beside `rankTier` because it is all a peer on a
+     * pre-2026-09-21 build sends — `rankBadgeView()` reads their tier back
+     * out of it, so an older teammate still gets a named badge.
+     */
     badge: string;
+    /** Rank tier 1..10; absent on older peers (see `badge`). */
+    rankTier?: number;
     location?: PresenceLocation;
     /**
      * Which plot this peer is standing on (doc 22 §6.1) — the OWNER's peer
@@ -169,7 +177,9 @@ interface PresencePayload {
     [key: string]: string | number;
     name: string;
     species: string;
+    /** Glyph form of `rankTier` — see `PeerPresence.badge` for why both ride. */
     badge: string;
+    rankTier: number;
     accessories: string;
     location: PresenceLocation;
     /** Whose plot this peer is on ('' = none) — see PeerPresence.homeOwner. */
@@ -305,7 +315,8 @@ export class PartySessionService {
         accessories: '',
         name: 'Rescue Team',
         species: 'Unknown',
-        badge: '⚪',
+        badge: RANK_TIERS[0].badge.glyph,
+        rankTier: RANK_TIERS[0].tier,
         location: 'hub',
         homeOwner: '',
         homeRoom: '',
@@ -913,11 +924,13 @@ export class PartySessionService {
                 this.save.getProfile(),
                 this.save.getLeader(),
             ]);
+            const rank = rankForRp(profile.rankPoints);
             this.localStatus = {
                 ...this.localStatus,
                 name: profile.teamName,
                 species: leader?.species ?? 'Unknown',
-                badge: rankForRp(profile.rankPoints).badge,
+                badge: rank.badge.glyph,
+                rankTier: rank.tier,
                 // Seal state travels with the identity (doc 28 §2); the team
                 // desk re-pushes it whenever the leader or its seal changes.
                 vf: leader?.registered === true ? 1 : 0,

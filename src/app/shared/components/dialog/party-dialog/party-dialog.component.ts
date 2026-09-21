@@ -2,11 +2,16 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import {
+    PartySessionService,
+    type PeerPresence,
+} from '../../../../core/services/party/party-session.service';
 import { DojoSessionService } from '../../../../core/services/party/dojo-session.service';
 import { normalizeShareCode } from '../../../../core/services/party/share-code';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
+import { rankBadgeView } from '../../../config/rank.config';
 
 /**
  * "Play together" (doc 10 §2 session lifecycle): create a party (share the
@@ -21,7 +26,7 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
     selector: 'app-party-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, SparLobbyComponent],
+    imports: [PmdDialogFrameComponent, SparLobbyComponent, RankBadgeComponent],
     template: `
         <app-pmd-dialog-frame label="Play together">
             <div class="content">
@@ -66,7 +71,10 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
             <ul class="peer-list">
                 <li class="peer self">You</li>
                 @for (peer of session.peers(); track peer.peerId) {
-                <li class="peer">{{ peer.badge }} {{ peer.name }} ({{ peer.species }})</li>
+                <li class="peer">
+                    <app-rank-badge [rank]="rankBadge(peer)" />
+                    {{ peer.name }} ({{ peer.species }})
+                </li>
                 } @empty {
                 <li class="peer waiting">Waiting for teammates…</li>
                 }
@@ -159,6 +167,9 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
             }
 
             .peer {
+                display: flex;
+                align-items: center;
+                gap: 4px;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
@@ -216,6 +227,15 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
 export class PartyDialogComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslationService);
+    /**
+     * The peer's rank badge — named, since the row says nothing else about
+     * their rank. Older peers send the glyph without a tier; see
+     * `PeerPresence.badge`.
+     */
+    protected rankBadge(peer: PeerPresence) {
+        return rankBadgeView(peer.rankTier ?? 0, peer.badge);
+    }
+
     protected chatHint(): string {
         return this.trans.instant(this.inputDevice.isTouch() ? 'story.chat.hintTouch' : 'story.chat.hint', {
             key: this.inputDevice.choose('Y', 'SELECT'),

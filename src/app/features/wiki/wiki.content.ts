@@ -920,7 +920,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'The ladder', paragraphs: [
                 'Rank points come from jobs, story quests, player rescues and, in small amounts, from clearing a dungeon for the first time. They only ever go up, and rank is recalculated in town rather than mid-expedition, so your bag cannot change size underground.',
-                'The badges are placeholders — an emoji each — until a real set of rank badge sprites is drawn.',
+                'Every badge is drawn from one place in the game data, and every screen that shows one — the hub menu, the guild register, your party, the visit directory, the chat log, the rank-up ceremony — reads it from there and announces the tier by name. The art is the missing piece: the asset CDN carries no rank badge sprites, so each tier still draws as an emoji until a set is made.',
             ], table: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
                 'A new board is generated every day at midnight UTC, from the date alone, which means every player in the world sees the same jobs. You can play the board offline; the same list is produced on your own device from the same rule.',

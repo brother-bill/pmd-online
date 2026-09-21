@@ -26,6 +26,9 @@ import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
+import { rankBadgeView } from '../../../config/rank.config';
+import type { RankBadgeView } from '../../../config/rank.config';
 
 /** One browsable entry — a bag item or a leader move (doc 29 §7b). */
 interface MenuEntry {
@@ -89,7 +92,12 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
     selector: 'app-hub-menu',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
+    imports: [
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+        RankBadgeComponent,
+    ],
     template: `
         @if (menuState() !== 'closed') {
         <div class="ground-menu-backdrop" (click)="closeMenu()"></div>
@@ -97,7 +105,11 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
             @switch (menuState()) { @case ('main') {
             <div class="menu-title">
                 {{ teamName() }}
-                <small class="rank-line">{{ rankLine() }}</small>
+                <small class="rank-line">
+                    <!-- The tier is written out right beside it -->
+                    <app-rank-badge [rank]="rank()" [decorative]="true" />
+                    {{ rankName() }}
+                </small>
             </div>
             <button
                 class="menu-item"
@@ -195,6 +207,9 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
             }
 
             .rank-line {
+                display: flex;
+                align-items: center;
+                gap: 4px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold-bright);
             }
@@ -267,7 +282,9 @@ export class HubMenuComponent {
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);
     protected readonly teamName = signal('Rescue Team');
-    protected readonly rankLine = signal('');
+    /** The badge the rank line draws, from the one ladder (doc 04 §Badges). */
+    protected readonly rank = signal<RankBadgeView | null>(null);
+    protected readonly rankName = signal('');
     protected readonly bag = signal<{ itemId: string; qty: number }[]>([]);
     protected readonly moves = signal<string[]>([]);
 
@@ -432,7 +449,8 @@ export class HubMenuComponent {
             ]);
             const rank = rankForRp(profile.rankPoints);
             this.teamName.set(profile.teamName);
-            this.rankLine.set(`${rank.badge} ${rank.name} Rank`);
+            this.rank.set(rankBadgeView(rank.tier));
+            this.rankName.set(`${rank.name} Rank`);
             this.bag.set(bag);
             this.moves.set(leader?.moves ?? []);
         } catch {

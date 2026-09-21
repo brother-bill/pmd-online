@@ -12,7 +12,10 @@ import type { ChatEntry, ChatKind } from './chat-protocol';
 
 export interface ChatSenderInfo {
     name: string;
+    /** Rank badge glyph — kept for peers whose build predates `rankTier`. */
     badge: string;
+    /** Rank tier 1..10, or 0 when the sender's presence carried no tier. */
+    rankTier: number;
 }
 
 /**
@@ -89,6 +92,7 @@ export class ChatLog {
                 peerId: CHAT_SELF,
                 name: sender.name,
                 badge: sender.badge,
+                rankTier: sender.rankTier,
                 kind,
                 phraseId,
                 text: this.phraseText(phraseId),
@@ -103,6 +107,7 @@ export class ChatLog {
             peerId: CHAT_SELF,
             name: sender.name,
             badge: sender.badge,
+            rankTier: sender.rankTier,
             kind,
             phraseId: '',
             text: filterChatText(text),
@@ -139,6 +144,7 @@ export class ChatLog {
                 peerId,
                 name: sender.name,
                 badge: sender.badge,
+                rankTier: sender.rankTier,
                 kind: 't',
                 phraseId: '',
                 text: filterChatText(payload.t.trim()),
@@ -155,6 +161,7 @@ export class ChatLog {
             peerId,
             name: sender.name,
             badge: sender.badge,
+            rankTier: sender.rankTier,
             kind: 'q',
             phraseId: payload.p,
             // Muted senders keep presence, lose words: glyph-only line
@@ -191,6 +198,7 @@ export class ChatLog {
             peerId,
             name: sender.name,
             badge: sender.badge,
+            rankTier: sender.rankTier,
             kind: 'e',
             phraseId: emoteId,
             text: this.emoteName(def.nameKey),
