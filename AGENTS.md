@@ -104,17 +104,6 @@ Video game application
 - Angular zoneless architecture
 - Game-specific patterns
 
-### apps/mediabot
-Local-first video production desk (Electron + Angular + Python GPU sidecar)
-- Transcript-driven editing: transcribe narration locally, cut by striking
-  words, render with ffmpeg
-- Beat-synced assembly for music videos (supersedes the former
-  `apps/beat-editor`, whose CLI now ships as `mediabot-ai`)
-- **Not a web app.** It runs on the user's machine and owns ffmpeg, the GPU
-  and the filesystem; the renderer is sandboxed and reaches all of it through
-  one typed IPC contract (`apps/mediabot/shared/bridge.ts`). Read
-  `apps/mediabot/CLAUDE.md` before changing anything under it.
-
 ## Git Submodules
 
 This repo uses git submodules (`apps/api-time`, `apps/pmd-online`). After cloning, run:
