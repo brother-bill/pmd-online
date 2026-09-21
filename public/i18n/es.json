@@ -2173,11 +2173,16 @@
             "pill": "Chat",
             "hint": "Pulsa {{key}} para abrir el chat.",
             "hintToggle": "Pulsa {{key}} para abrir o cerrar el chat.",
+            "hintToggleEnter": "Pulsa {{key}} o Intro para chatear, {{key}} o Esc para cerrar.",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
             "openNoParty": "Open chat — you are talking to yourself",
-            "startParty": "Play Together…"
+            "startParty": "Play Together…",
+            "move": {
+                "label": "Mover el panel de chat",
+                "hint": "Arrastra para mover el panel de chat, o usa las teclas de flecha mientras este tirador tiene el foco. Mantén Mayús para moverlo más lejos; pulsa Inicio para devolverlo a su esquina habitual."
+            }
         },
         "party": {
             "sidebar": {
