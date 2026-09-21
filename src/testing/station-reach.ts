@@ -54,6 +54,21 @@ import type { ColliderSpec, MapPoint } from '../app/core/scenes/district/distric
  * `swappable` must be standing on ground the walker could have reached on
  * foot anyway, and every keeper who is NOT (each one the painting puts behind
  * a counter) must not be declared.
+ *
+ * ## A green run here is not "the obvious path is clear"
+ *
+ * Known gap (found 2026-09-20, Guild Grounds west lawn, placing the Stadium):
+ * `approach` answers "is any octant near this point reachable from spawn at
+ * all", not "is the octant a player would naturally use — walking straight in
+ * from the nearest road — clear". An orphaned collider from a station that
+ * had moved away sat unpainted on the lawn; two candidate spots passed every
+ * octant here because the flood could route around the wall, but a straight
+ * walk up from the town road still hit it. Turning that into an assertion
+ * needs a notion of "the lane a player actually walks", which isn't data this
+ * fixture has (an exit's rect isn't a direction) — so this is deliberately
+ * not asserted yet. Treat a green run here as "reachable somehow", not "the
+ * obvious path is unobstructed"; eyeball new placements against the collider
+ * layer too.
  */
 
 /** Walk-up interaction radius — the scenes' own knob. */

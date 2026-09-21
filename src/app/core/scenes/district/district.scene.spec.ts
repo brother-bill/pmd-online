@@ -54,7 +54,7 @@ const FADE = {
  * `mountDistrictMap`, which reads the Tiled JSON, draws it, builds the
  * colliders, bounds the world and resolves the spawn and the exit rects. So
  * that call IS the subject here, driven against `public/maps/north.json` —
- * the Guild Grounds, 912×696px, 174 obstacle rects, 21 stations, 3 exits —
+ * the Guild Grounds, 912×696px, 173 obstacle rects, 21 stations, 3 exits —
  * and a scene double, through the district's OWN descriptor (H2 shipped it in
  * `guild-grounds-stations.ts`, free of Phaser for exactly this reason).
  *
@@ -229,10 +229,10 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect([mounted.data.tileWidth, mounted.data.tileHeight]).toEqual([8, 8]);
         expect(scene.bounds).toEqual({ x: 0, y: 0, w: 912, h: 696 });
 
-        // 174 obstacle rects, every one of them a static body in the group.
-        expect(mounted.data.colliders).toHaveLength(174);
-        expect(mounted.data.colliders.filter(c => c.kind === 'rect')).toHaveLength(174);
-        expect(scene.grouped).toHaveLength(174);
+        // 173 obstacle rects, every one of them a static body in the group.
+        expect(mounted.data.colliders).toHaveLength(173);
+        expect(mounted.data.colliders.filter(c => c.kind === 'rect')).toHaveLength(173);
+        expect(scene.grouped).toHaveLength(173);
         expect(scene.grouped.every(shape => shape.isStatic)).toBe(true);
         // Arcade rectangles are centre-anchored; Tiled rects are top-left.
         const first = mounted.data.colliders[0];
