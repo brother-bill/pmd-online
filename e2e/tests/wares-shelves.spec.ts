@@ -9,9 +9,9 @@ import type { Page } from '@playwright/test';
  * paper. What none of them can prove is the two things the ticket is
  * actually for:
  *
- *  1. the counter really does browse by shelf — eleven tabs, one cursor
- *     list, and a row on the Seating shelf is a seat (doc 29 §7b's rule kept
- *     while the tab count went from three to eleven);
+ *  1. the counter really does browse by shelf — eleven tabs, one icon
+ *     grid, and a cell on the Seating shelf is a seat (doc 29 §6c's rule
+ *     kept while the tab count went from three to eleven);
  *  2. a prop you buy and put down is DRAWN — a `furniture-<id>` image on the
  *     display list, from a PNG the CDN really serves, and not the labelled
  *     grey rectangle every placeholder row still renders.
@@ -111,42 +111,46 @@ test.describe('Kecleon Wares after doc 31 D1', () => {
         // The strip opens on the first shelf, not on a vanished "Buy".
         await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
 
-        // One cursor list serves all eleven (doc 29 §7b): exactly one, and
-        // the rail with it, no matter which tab is showing.
-        await expect(dialog.locator('ul.rows')).toHaveCount(1);
+        // One icon grid serves all eleven (doc 29 §6c): exactly one, and the
+        // rail with it, no matter which tab is showing.
+        await expect(dialog.locator('ul.grid')).toHaveCount(1);
         await expect(dialog.locator('app-pmd-cursor-rail')).toHaveCount(1);
 
-        // Walk every shelf. Each one either has rows or says so — and the
-        // list's accessible name follows the tab, which is what a screen
+        // Walk every shelf. Each one either has cells or says so — and the
+        // grid's accessible name follows the tab, which is what a screen
         // reader is told changed.
         // By INDEX, not by text: a tab's textContent carries the template's
         // own whitespace, so an anchored /^Seating$/ never matches it.
         const shelvesWithStock: number[] = [];
         for (const [i, shelf] of SHELVES.entries()) {
             await tabs.nth(i).click();
-            await expect(dialog.locator('ul.rows')).toHaveAttribute(
+            await expect(dialog.locator('ul.grid')).toHaveAttribute(
                 'aria-label',
                 `${shelf} shelf`,
             );
-            const buys = dialog.locator('.row .action');
-            if ((await buys.count()) > 0) {
+            const wares = dialog.locator('.grid [role="gridcell"] button.icon');
+            if ((await wares.count()) > 0) {
                 if (!NOT_SHOPPING.includes(shelf)) shelvesWithStock.push(i);
             } else {
-                await expect(dialog.locator('.row.empty')).toBeVisible();
+                await expect(dialog.locator('.cell.empty')).toBeVisible();
             }
         }
         // The roll is 4–10 rows and the swatch shelves are empty until a
         // dungeon is cleared, so SOME shelf has something every day.
         expect(shelvesWithStock.length, 'every shelf was empty today').toBeGreaterThan(0);
 
-        // Buy the first row of the first stocked shelf, for real.
+        // Buy the first cell of the first stocked shelf, for real. A cell is
+        // ONE control that opens the ware's action menu (doc 29 §6c), so the
+        // purchase is two presses now, and the NAME is on the cell's label
+        // rather than in a column of its own.
         await tabs.nth(shelvesWithStock[0]).click();
-        const firstRow = dialog.locator('.row').first();
-        const boughtName = (await firstRow.locator('.name').innerText()).split('\n')[0].trim();
+        const firstCell = dialog.locator('.grid [role="gridcell"] button.icon').first();
+        const boughtName = (await firstCell.getAttribute('aria-label'))!.split(',')[0].trim();
         const moneyBefore = await page.evaluate(
             async () => (await (window as any).__pmdTestApi.getProfile()).money,
         );
-        await firstRow.locator('.action').click();
+        await firstCell.click();
+        await dialog.locator('.panel-actions button').click();
         await expect(dialog.locator('.notice')).toContainText(/Bought/);
         const moneyAfter = await page.evaluate(
             async () => (await (window as any).__pmdTestApi.getProfile()).money,

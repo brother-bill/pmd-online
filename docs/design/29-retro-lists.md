@@ -97,17 +97,17 @@ scrolling, and paging it would be worse than the scrollbar.
 | Surface | Scroller | Kind | Answer |
 |---|---|---|---|
 | `dungeon-select-dialog` | `.dungeon-list` | chooser | **cursor list — shipped, §6** |
-| `kecleon-shop-dialog` | `.rows` | chooser | **cursor list — shipped, §7b.** Name + price + one button, so not a grid; all three tabs share ONE list and the info pane reads its cursor |
+| `kecleon-shop-dialog` | `.grid` | chooser | **icon grid — shipped, §6c** (a cursor list first, §7b). A cell is the ware's icon with its PRICE as the badge; all three tabs still share ONE list, and the name, the stock, the shortfall and the description follow its cursor into the label and the info line |
 | `hub-menu.component` | `.menu-scroll` | chooser | **cursor list — shipped, §7b.** Bag + Moves share one list; Bag measures its window, while the bounded four-move set renders together in a content-sized panel; the overlay keeps its own key/pad handling and the directive owns the cursor, so this is still ONE roving model |
 | `rescue-reward-dialog` | body region | chooser | **cursor list — shipped, §7b.** One control a row; a small pick, so the definite box is the `.pane`'s and the panel stays content-sized |
 | `dojo-dialog` | `.tab-panel` | chooser (one tab of three) | **cursor list — shipped, §7b.** Only Mazes is a chooser; Belts & Prizes has nothing pressable, so `[scroll]` is bound — `none` on the ladder, `body` on the reading tabs |
 | `team-log-dialog` | `.tab-panel` | **neither** — reference page + transcript | **§7a's third row, 2026-09-14.** Nothing on a Charter row can be pressed, eight fixed rows cannot overflow, and the Town page is a `role="log"` §8 fences. It hands the scroll back to the body instead of declaring one |
-| `home-residents-dialog` | `.lists` | chooser ×2 | **two cursor lists — shipped, §7b.** One control a row; the candidate side is §5.1's convergence case, and windowing the viewport is deliberately separable from paging the data |
+| `home-residents-dialog` | `.lists` | chooser ×2 | **icon grid + tabs — shipped, §6c** (was two cursor lists, §7b). The two stacked lists became two TABS, and each tab an `appPmdIconGrid`: measured 2 candidate rows on a 1080p desktop before, 36 icons after |
 | `home-visit-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One button a card; the Directory's two lists became one with the live peers pinned first |
 | `bulletin-board-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One control a row; the five tabs share one list, the action column moved beside the text to make the cards uniform, and the pinned notes stay prose OUTSIDE the list |
 | `trade-post-dialog` | `.tab-panel` | chooser ×3 of 5 tabs | **cursor lists — shipped, §7b.** Stall / Vault / Imports window; the Market is a sortable data table with its OWN keyset pager and Parcels has two-control rows (§7a's grid case) — both keep the body scroll |
 | `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **Aria grid + measured window — shipped, §6b** |
-| `storage-dialog` | `.rows.bag` + `.rows.vault` | chooser ×2 | **two cursor lists — shipped, §7b.** One control a row (Deposit / Withdraw), so neither is a grid; the locked bin is the vault list's tail rather than a third rail |
+| `storage-dialog` | `.rows.bag` + `.rows.vault` | chooser ×2 | **icon grid — shipped, §6c** (was two cursor lists, §7b). One `appPmdIconGrid` per tab; the locked bin is still the vault grid's tail rather than a third rail, now a flag on a cell |
 | `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | **cursor list + a kept scrollbar — shipped, §7b.** The chooser windows; the details pane beside it is prose and keeps scrolling (§8) |
 | `home-editor` palette | `.rows` | chooser ×2 | **cursor list — shipped, §7b.** Palette and swatches both; `arrowsOut="pass"` because there is no dialog walk to decline Left/Right to |
 | `debug-asset-map` | `.map-body` | prose | leave; `?debug` only |
@@ -749,6 +749,238 @@ has.
 
 ---
 
+## §6c The third adopter: icon grids (`storage-dialog`, `home-residents-dialog`, `kecleon-shop-dialog`, 2026-09-20)
+
+**Why this one, and why it is not a third roving model.** The owner's report:
+
+> "the residents dialog in base building menus in pmd online has the same
+> issue as other dialogs with two sections splitting it in half. the could
+> move in list doesn't have enough space to show more than 1 or 2 pokemon in
+> the list. Maybe we should make separate tabs for living here vs could move
+> in. Or perhaps only have pokemon names in a grid or pokemon icons. that
+> allows us to fit more space. same for pokemon and items in storage. instead
+> of just being single row lists, they should be grid lists while still
+> keeping pagination. grids with pokemon icons and hovering / selecting the
+> icon shows the name/details. interacting with the grid item opens a menu
+> like the lead/info/give/use buttons in the pokemon team register dialog
+> for example."
+
+Both halves of that are right and they are separate fixes.
+
+**Tabs**, because two sections split the body in half and each half then
+paid for its own heading and its own rail. `home-residents-dialog` stated
+`min-height: 104px` per pane to stop either half collapsing — which on a
+1080p desktop, where the pane zoom is 3 and the whole dialog therefore has
+only ~306 authored px, was a floor the body could not afford twice. Measured
+on the built app: the candidate list rendered **two rows** at 1920×1080.
+
+**An icon grid**, because a one-control row is a whole line of dialog for one
+Pokémon. A 44px cell holds the same entry in a twelfth of the width, and the
+name it drops is not lost — it moves to the cursor (below).
+
+Neither is a new roving model. §7a's rule is about the ROW, and a row of
+icons is N controls, so this IS the grid case: `ngGrid` owns the arrows, the
+roving tabindex and the single tab stop, exactly as in the register. What is
+new is `PmdIconGridDirective`, which answers the three questions `ngGrid` has
+no opinion about — how many cells fit, which page of the list they are, and
+what to do with an arrow the grid clamped. `PmdGridWindowDirective` answers
+the same three for a list whose DATA is paged elsewhere (the register's
+`RosterQueryStore`); this one answers them for a list already in hand, and so
+owns the cursor the way `PmdCursorListDirective` does.
+
+**The counter, three days later.** The owner again, on the same shape:
+
+> "The kecleon shop needs the grid layout system too like the storage."
+
+`kecleon-shop-dialog` was the cleanest cursor list in the app and still the
+wrong shape for what it holds: a name, a price and one Buy button is a whole
+line of dialog per ware, and at the desktop pane zoom of 3 its 420px frame
+showed five of them. Its three tabs already shared ONE list over ONE row
+shape (§7b), so the conversion is mostly only the cell: the icon is the
+cell, the PRICE is the badge where storage puts the quantity, and the tab
+filter, the Haggler pricing, the Wares shelves and every buy/sell path are
+untouched.
+
+The one structural change is the tab strip, and it is forced. The old strip
+was hand-rolled — `role="tablist"` over plain buttons, no tabpanel, no
+`aria-controls` — and one grid survived every tab change. `ngGrid` owns its
+own active cell and exposes no way to move it, so after a switch the
+directive's cursor came home and the roving tabindex did not: the highlight
+was on cell one and the next Tab landed on whatever cell the previous shelf
+had left active. The only escape without a public API is to FOCUS a cell,
+which steals focus from the tab the player just pressed (§3.2). So the strip
+became `@angular/aria` tabs with `[preserveContent]="false"`, the same shape
+storage and residents already had: one shelf's grid is instantiated at a
+time, a fresh one starts at cell one, and "the cursor comes home" stops being
+something the dialog has to arrange. The strip gained a real tabpanel per
+shelf on the way, which the hand-rolled one had been claiming and not
+implementing.
+
+The one thing a shop cell has that a bag cell does not is a reason it cannot
+be pressed, and the three are not alike:
+
+| state | the control | where the reason is said |
+|---|---|---|
+| sold out / every copy stuck | disabled | the cell's `aria-label`, the info line, the menu's subtitle |
+| not enough Poké | **live** | the same three, plus Kecleon's own refusal in the notice when you press it |
+
+A control that is dead for a reason nobody stated is what the info line
+exists to prevent, so "you can't afford this" never disables anything: the ⚠
+marker and the words say it before the press, and the press says it again.
+
+### What it measures, and the one new pixel trap
+
+Rows come from the shared `measureRowFit` (§3.6's traps, unchanged).
+**Columns are the same arithmetic sideways** — `floor((box + gap) / (cell +
+gap))` — and that is only honest under one condition the consumer owes it:
+
+- **Cells are a FIXED size in a row that does not wrap.** A cell sized
+  `1fr` makes the measurement circular (its width depends on how many cells
+  were rendered, which is what is being computed). A row that WRAPS is worse:
+  it is a row of a different height, and one of those desynchronises the
+  measured window from what it measured — §6.1's bug, in the other axis. The
+  three adopters all use a flex row of `flex: 0 0 auto` cells under the
+  grid's own `overflow: hidden`, so a cell too many clips instead of
+  reflowing.
+
+The window is **page-ALIGNED**, unlike the cursor list's edge-triggered one.
+A one-dimensional list can slide its window by a row and still be
+describable ("rows 2–9 of 104"); a grid cannot — an offset starting mid-row
+would put the same row number on two screen rows and make `aria-rowindex` a
+lie. So `pageIndex` is derived from the cursor, the offset is always a whole
+number of rows, and the counter and the rendered rows agree by construction.
+
+`colWrap="continuous"` is the other half of the shape: Right at the end of a
+row lands on the NEXT row's first cell, so the grid reads in text order and a
+player sweeping Right walks the whole page. `rowWrap="nowrap"` keeps Up/Down
+clamping, and the clamp is what becomes a page turn — positionally detected
+off the rendered cells, which also answers the partial-last-row case the
+register never had (Down out of a gap has nowhere to go either, and the grid
+consumes that key too).
+
+### The name is not hover
+
+"Hovering shows the name" is unusable by keyboard and by touch, so the name
+comes from three places that all follow the CURSOR rather than the pointer:
+
+| | reaches |
+|---|---|
+| every cell's `aria-label` (name, count/level, locked/sticky in words) | screen readers, announced on focus |
+| the info line under the grid, written by `(focus)` as well as by a mouse `pointerenter` | keyboard, gamepad, mouse |
+| the action panel a cell opens | everyone, including touch |
+
+Hover is the only one of the three a keyboard cannot reach, which is exactly
+why it is the only one that is not load-bearing. The info line is
+`role="note"`, NOT a live region: position is already carried by the focused
+cell's own label, and a region that spoke on every arrow press would be the
+torrent §4 rules out.
+
+### Pressing a cell opens the actions
+
+The owner's model is the register's Info/Lead/Give/Feed row, and the
+register's own lesson (§6b) is that those belong in a sub-panel over the list
+rather than inside the row: a measured window over cells that change height
+clips cells with nothing to scroll to. So a cell is ONE control that opens a
+panel; the panel is prose (`scroll="body"`) and the grid is untouched
+underneath. The panel takes focus on its first action when it opens — a
+destroyed control takes DOM focus to `<body>` with it, measured — and hands
+it back to the cell it was opened from when it closes, not to cell one.
+
+Storage's panel is where "Deposit all" appeared. It is not a new power:
+`depositToStorage`/`withdrawFromStorage` were always all-or-nothing on a
+quantity, and a row that could only ever move one copy was the only reason
+the button did not exist.
+
+### `size="full"`: the measurement's other half
+
+A grid of icons is a WORKSPACE in `pmd-dialog-frame`'s sense, and here that
+is not a nicety. Measured at 1920×1080, where the pane zoom is 3: a 440px
+frame at 85dvh left the body **127 authored px** — eight icons, in one row.
+`size="full"` gives it 96dvw × 92dvh and trims the frame padding, and the
+same body holds three rows of twelve. Unconditionally, and NOT bound per
+state the way `table-dialog` binds it: the action menu is a card OVER the
+grid rather than a second state of the dialog (see the follow-ups below), so
+the dialog only ever has one size and there is no `:not(.size-full)` rule to
+keep in step with the modifier.
+
+The footer went from three stacked blocks to one row (the preview line and
+Close side by side) for the same reason: at zoom 3 every authored pixel of
+chrome is a pixel of grid, and that row alone was worth another row of icons.
+
+### Three follow-ups from the same playtest
+
+All three were reported against the first cut of the grid, and each one is a
+rule rather than a tweak.
+
+**The tabpanel must not keep focus.** *"Everytime I click on a list like the
+grid list in kangaskhan storage, I see a yellow border highlight around the
+whole grid instead of it selecting the roving index of the grid item."*
+`@angular/aria` gives a VISIBLE tabpanel `tabindex="0"`
+(`_tabs-chunk.mjs`: `tabIndex = hidden() ? -1 : 0`), and this app's one focus
+ring is inset on `:focus` — so a panel holding focus paints a gold border
+around everything inside it, which reads as "the grid is selected". It is not
+a bad ring; it is the wrong element holding focus. A tabpanel whose content
+is focusable does not need to be a stop, so the panel forwards: `(focus)` on
+the panel, guarded on `event.target === event.currentTarget` so a focus
+bubbling up from a cell is left alone, hands straight on to the roving
+cursor. The ring is then always on exactly one cell. Removing the
+`tabindex` would be the other fix and is not available — it is a host binding
+of the Aria directive — and silencing the ring with `outline: none` is
+forbidden by `dialog-focus-indicator.spec.ts`, correctly.
+
+**The action menu is a card OVER the grid, not a page you come back from.**
+*"when clicking an item, it should open a panel instead of showing a new page
+we back from. The menu panel can be closed. This makes it quicker to navigate
+between item menus."* The first cut swapped the grid out for the panel, which
+is what the register does (§6b) — but the register's panel is a details page
+and this one is a three-button menu you open once per item while browsing.
+So the grid stays mounted and the card is `position: absolute` along the
+body's lower edge. Both halves matter: mounted means closing is a focus move
+rather than a re-measure and the cursor is still where it was, and absolute
+means opening the menu does not shrink the box the window was measured
+against and re-page the grid underneath. It still cannot live inside a CELL —
+that would make the cell's height depend on its state, which is §6.1's bug.
+It closes three ways: the `×` in its corner, Escape (stopped as well as
+prevented, or the CDK overlay closes the whole dialog), and choosing an
+action.
+
+**A kind filter, because base furniture is not a dungeon item.** *"the
+storage has way too many duplicate item pictures for items like furniture,
+bookshelf … we need a filter dropdown for storage so we can separate out the
+furniture from the items you can use in a dungeon"*, and then *"base
+furniture and plants/items like that are separate from dungeon items. so they
+should follow different storage rules."* An icon grid is what made this
+urgent rather than what caused it: furniture wears placeholder `item/` art
+(`furniture-registry.ts`'s `itemTexture`), so dozens of rows that used to be
+distinguishable BY NAME became dozens of identical icons. The filter splits
+by KIND — everything / dungeon / held / base — deliberately coarser than the
+ten registry categories, because the question being asked is "hide the
+furniture", not "show me only orbs". It is a native `<select>`
+(`DialogService` declines the arrows to it by tag name, so it keeps its own
+keyboard behaviour everywhere) and it shares the tab strip's header row:
+stacked on its own row it cost a whole row of icons at the desktop pane zoom
+of 3, measured 12×3 before and 12×2 after.
+
+### Measured, before and after
+
+Built and driven with Playwright against the same seeded save (80 roster
+members in storage slots, 40 distinct bag items), counting what the dialog
+actually rendered:
+
+| surface | viewport | before | after |
+|---|---|---|---|
+| residents · "could move in" | 1920×1080 | **2** rows (page 1/40) | **36** icons, 12×3 (page 1/3) |
+| residents · "could move in" | 390×844 | **5** rows (page 1/16) | **45** icons, 5×9 (page 1/2) |
+| storage · bag | 1920×1080 | **3** rows (page 1/14) | **36** icons, 12×3 (page 1/2) |
+| storage · bag | 390×844 | **10** rows (page 1/4) | **45**-icon window, all 40 shown (page 1/1) |
+
+No element inside the pane has `overflow: auto|scroll` with content past its
+box at either viewport, and the frame stays inside the viewport at both —
+which is the `scroll="none"` contract §2.2 makes structural, re-checked here
+because a grid is a new way to overflow one.
+
+---
+
 ## §7a Which pattern a dialog picks
 
 One rule, and it is about the ROW, not about the list:
@@ -757,10 +989,15 @@ One rule, and it is about the ROW, not about the list:
 |---|---|---|
 | exactly one control | `appPmdCursorList` + `appPmdCursorRow` | the directive (`data-pmd-arrow-owner`) |
 | two or more controls | `@angular/aria` `ngGrid` + `appPmdGridWindow` | the Aria grid (`role="grid"`) |
+| a row of ICON cells (the same grid case, N controls) | `@angular/aria` `ngGrid` + `appPmdIconGrid` (§6c) | the Aria grid (`role="grid"`) |
 | nothing interactive (a transcript, prose) | neither — it keeps its scrollbar (§8) | nobody |
 
 **There is no third roving model, and adding one is the failure mode this
-table exists to prevent.** Both patterns share the same two seams:
+table exists to prevent.** The table's last two rows are ONE model with two
+window helpers — `appPmdGridWindow` reports a fit to a consumer whose data is
+paged elsewhere, `appPmdIconGrid` owns the window itself — and that
+distinction is about who counts the rows, never about who owns the cursor.
+All the patterns share the same two seams:
 
 - `DialogService.arrowOwner` matches `[role="grid"], [data-pmd-arrow-owner]`
   and stops consuming the arrows for either. The Aria grid sets
@@ -867,7 +1104,7 @@ from §3.4 wherever the dialog previews a row on hover.
 | Dialog | Pattern | Why |
 |---|---|---|
 | `storage-dialog` | cursor list ×2 | One control a row. First consumer of §3.3's two mechanisms *together*: the L1/R1 registration is refcounted (the bag's teardown must not unregister the vault's) and each pad subscription is filtered by `contains(activeElement)` (or one L1 turns both pages). The locked bin is a flag on a vault row, not a third list |
-| `kecleon-shop-dialog` | cursor list ×1, three tabs | One control a row. The three tabs share ONE list over one row shape, which is what retires the `hovered` signal §7 named: the info pane reads the list's CURSOR, so it finally moves for a keyboard player. Switching tabs calls `toEdge(-1)` — `pointTo(0)` would move the cursor and leave a stale offset behind it |
+| `kecleon-shop-dialog` | icon grid ×1, three tabs (cursor list until 2026-09-20, §6c) | The three tabs share ONE list over one cell shape, which is what retires the `hovered` signal §7 named: the info line reads the list's CURSOR, so it finally moves for a keyboard player. Switching tabs sends the cursor home — a cursor left in a shorter shelf points at nothing, and the grid's page is derived from it |
 | `rescue-reward-dialog` | cursor list ×1 | One control a row. The dialog where a 92dvh panel would have been wrong: it is a three-item pick interrupting a run. `pageSize="auto"` needs a box that is not derived from its own rows, and *definite* is the whole requirement — so the `.pane` states the height and the panel stays content-sized around it. That idiom is the one for every small chooser in this sweep |
 | `team-log-dialog` | **neither** | The one dialog in this sweep that §7a sends to its THIRD row, and the table above was wrong about it. A Charter row is a `<button>` with no click handler and `cursor: default` — it exists so the roving walk has somewhere to land while you read — so a cursor there would select nothing (§8's first reason). It also cannot overflow (eight fixed entries), so windowing would ADD a rail and a "Page 1 / 1" to a list that fits, and a 210-character hint cannot be made uniform without clamping text that no page could then reach. It stops declaring a scroller of its own; the body keeps it |
 | `trade-post-dialog` | cursor list ×5 across three of five tabs | The dialog where §7a's table has to be read per TAB rather than per dialog. Stall, Vault and Imports are name + detail + one button, so they window. The Market counter is a sortable `<table>` with a keyset pager — it already answers this document's complaint, because its page is a place you are told you are on, and its aria-sorted headers are semantics a `role="list"` cannot carry. The Parcels desk has rows with Accept **and** Decline, which §7a sends to the Aria grid, not here. So `[scroll]` is bound, and the two that are not choosers keep the frame's body scroll. The wallet folded into the Vault list's first row: a second 44px rail for one line of Poké is the trade §2 makes once. **Parcels is the one outstanding row of this sweep — see §7b's note below.** |

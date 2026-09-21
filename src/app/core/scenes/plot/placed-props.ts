@@ -12,6 +12,7 @@ import {
     shadowBox,
     type RoomOrigin,
 } from '../../../shared/lib/home/furniture-draw';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { flowerLook } from '../../../shared/lib/home/garden';
 import type { PlacedItem } from '../../../shared/lib/home/placement';
 
@@ -163,7 +164,7 @@ export function drawPlacedItem(
             reducedMotion: options.reducedMotion || look?.still,
         });
         out.push(sprite);
-        if (look?.glint) out.push(...drawGlint(options, box, depth));
+        if (look?.damp) out.push(...drawWaterMark(options, box, depth, look.glint));
         return out;
     }
 
@@ -234,32 +235,47 @@ export function drawPlacedItem(
                 .setDepth(options.labelDepth),
         );
     }
+    // A flower whose animated strip has not loaded draws as a labelled box —
+    // and it is still a flower, so it still has to say whether it drank. The
+    // cue is the STATE's, not the art's.
+    if (look?.damp) out.push(...drawWaterMark(options, box, depth, look.glint));
     return out;
 }
 
 /**
- * The watered-bloom glint (doc 31 §2.1: "a watered flower carries `Aqua_Ring`
- * frame 0 as a glint until the day rolls").
+ * The "this one drank today" mark, in its two sizes.
  *
- * Frame 0 and held there — not the 21-frame animation, which is a combat
- * effect and would have a yard of watered flowers pulsing like a boss room.
- * A still frame at low alpha over the piece's feet reads as "damp" and costs
- * one sprite.
+ * On a BLOOM it is doc 31 §2.1's glint — "a watered flower carries
+ * `Aqua_Ring` frame 0 as a glint until the day rolls" — frame 0 and held
+ * there, not the 21-frame animation, which is a combat effect and would have
+ * a yard of watered flowers pulsing like a boss room. A still frame at low
+ * alpha over the piece's feet reads as "damp" and costs one sprite. Being
+ * still is also what makes it safe under `prefers-reduced-motion`: there is
+ * no motion to suppress.
  *
- * The art is the `particle/` sheet's, resolved by the scene; with none loaded
- * this draws a small translucent disc instead, so the STATE is always visible
- * even where the CDN is not. A player must be able to see which of twelve
- * flowers they have already watered without keeping a list.
+ * On a SEED, SPROUT, BUD or WILT it is the small disc, deliberately a
+ * different and quieter mark. The doc reserves the glint for a bloom because
+ * a bloom that glints will BREED tonight, and that is worth its own cue — but
+ * "have I watered this one already" is the question a player with a can and
+ * twelve beds actually has, and until 2026-09-20 two thirds of a growing
+ * garden answered it with nothing at all. Two marks, two facts; neither is
+ * carried by colour alone, because the distinction a player has to make is
+ * present-versus-absent, not blue-versus-green (WCAG 1.4.1).
+ *
+ * The bloom's art is the `particle/` sheet's, resolved by the scene; with
+ * none loaded it falls back to the same disc, so the STATE is always visible
+ * even where the CDN is not.
  */
-function drawGlint(
+function drawWaterMark(
     options: PlacedPropOptions,
     box: { x: number; y: number; w: number; h: number },
     depth: number,
+    bloom: boolean,
 ): Phaser.GameObjects.GameObject[] {
     const { scene } = options;
-    const size = Math.min(box.w, CELL_PX);
+    const size = Math.min(box.w, CELL_PX) * (bloom ? 1 : BALANCE.flowerDampMarkScale);
     const y = box.y - size * 0.35;
-    const art = options.glintArt;
+    const art = bloom ? options.glintArt : null;
     if (art && scene.textures.exists(art.texture)) {
         return [
             scene.add
@@ -268,15 +284,29 @@ function drawGlint(
                 .setDisplaySize(size, size)
                 .setAlpha(0.55)
                 .setBlendMode(Phaser.BlendModes.ADD)
+                .setName(WATER_MARK_NAME)
                 .setDepth(depth + 0.001),
         ];
     }
     return [
         scene.add
             .ellipse(box.x, y, size * 0.5, size * 0.3, 0x8fd8ff, 0.45)
+            .setName(WATER_MARK_NAME)
             .setDepth(depth + 0.001),
     ];
 }
+
+/**
+ * The mark's probe handle (`__pmdTestApi.sceneSprites('garden-damp')`).
+ *
+ * `sceneSprites` matches a display object by texture key OR by `name`, and
+ * the fallback disc is an `Ellipse` with no texture at all — so without a
+ * name there is no way for a spec, or for the person checking the feature by
+ * hand, to ask "is the cue on screen" about the two thirds of a garden that
+ * are not blooms. Named on BOTH branches, because which one drew is an
+ * accident of whether the CDN had the sheet.
+ */
+const WATER_MARK_NAME = 'garden-damp';
 
 /** Centre and size of a piece's footprint, in world px (the primitive box). */
 function footprintRect(

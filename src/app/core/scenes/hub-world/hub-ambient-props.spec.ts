@@ -204,11 +204,12 @@ describe('hub ambient props (doc 30 §3.2, A6)', () => {
 
         it('keeps the whole band clear of the layers either side of it', () => {
             // A map's worth of rows must not reach the next band up, or a
-            // flower at the bottom of the square outranks a station keeper.
+            // flower at the bottom of the square outranks the art that draws
+            // over the player (cliffs, hut tops).
             const lowest = ambientWalkerDepth(MAP_H);
             expect(ambientPropDepth(0)).toBeGreaterThan(DISTRICT_DEPTHS.prop);
             expect(lowest).toBeLessThan(AMBIENT_DEPTH + 1);
-            expect(lowest).toBeLessThan(DISTRICT_DEPTHS.stationNpc);
+            expect(lowest).toBeLessThan(DISTRICT_DEPTHS.above);
         });
 
         it('measures the walker from its feet, not its middle', () => {

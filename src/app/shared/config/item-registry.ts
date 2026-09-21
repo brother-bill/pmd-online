@@ -1,5 +1,6 @@
 import type { StatusType } from '../lib/dungeon/turn-system/entity-types';
 import type { TypeName } from '@pkmn/data';
+import { BALANCE } from './balance.config';
 import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
 
@@ -20,7 +21,20 @@ export type RoomEffect =
     | 'confuse-foes'
     | 'warp-foes'
     | 'hold-foes'
-    | 'team-speed';
+    /** Slumber Orb: every foe in the room falls asleep. */
+    | 'sleep-foes'
+    | 'team-speed'
+    /** All-Protect Orb: the whole team gets the Protect state for its duration. */
+    | 'team-protect';
+
+/**
+ * The combat stats an item may move on the PMD stage scale (0–20, neutral
+ * 10). Speed is deliberately absent: it is not a stage here but a travel
+ * LEVEL (`DEFAULT_PMD_STAT_STAGES.speed` is 1, not 10) which replicates as a
+ * step rather than a stage — see `CombatResolver.stepTravelSpeed`. An item
+ * that wants to change it uses the `travel-speed` effect below.
+ */
+export type StageStat = 'atk' | 'def' | 'spAtk' | 'spDef';
 
 export type ItemEffect =
     | { kind: 'heal-hp'; amount: number }
@@ -32,6 +46,19 @@ export type ItemEffect =
     | { kind: 'warp' }
     | { kind: 'permanent-stat'; stat: PermanentStat; amount: number }
     | { kind: 'level-change'; delta: number }
+    /**
+     * Violent / Vile Seed: move the target's PMD stat stages (0–20, neutral
+     * 10) for the rest of the floor. `delta` applies to every stat in
+     * `stats`, so one seed can raise (or drop) a matched pair the way the
+     * source game's do — and a single-stat item is just a one-entry list.
+     */
+    | { kind: 'stat-stage'; stats: readonly StageStat[]; delta: number }
+    /**
+     * Quick Seed: raise ONE Pokémon's travel speed, the single-target twin of
+     * the All-Mach Orb's `team-speed`. A separate kind rather than a stage
+     * because PMD speed is a level, not a stage (see `StageStat`).
+     */
+    | { kind: 'travel-speed' }
     | { kind: 'revive'; full?: boolean }
     | { kind: 'escape' }
     | { kind: 'room-effect'; effect: RoomEffect }
@@ -65,6 +92,16 @@ export type ItemCategoryId =
      */
     | 'furniture';
 
+/**
+ * A family of minimap markers a held item can show on UNEXPLORED ground
+ * (doc 06 §3.7). Deliberately NOT a marker list of everything the minimap
+ * draws: `stairs` is absent on purpose, and the reasoning is in the X-Ray
+ * Specs row below.
+ */
+export type MinimapReveal = 'items' | 'foes';
+
+const NO_REVEALS: readonly MinimapReveal[] = [];
+
 export interface HeldBonuses {
     atk?: number;
     def?: number;
@@ -76,6 +113,27 @@ export interface HeldBonuses {
     recruitBonus?: number;
     /** Joy Ribbon: XP gained per point of damage taken (doc 06 §2). */
     xpFromDamage?: number;
+    /**
+     * X-Ray Specs: minimap marker families the LEADER holding this sees
+     * through unexplored ground (doc 06 §3.7). Read through
+     * `minimapRevealsFor()` — never by reaching into `held` at a draw site.
+     */
+    revealsOnMap?: readonly MinimapReveal[];
+    /**
+     * Farsight Specs: the leader holding this can zoom the dungeon camera
+     * (doc 06 §3.8). Read through `canZoomDungeon()`, which is also where
+     * `BALANCE.dungeonZoomRequiresSpecs` is consulted — a caller that tests
+     * this flag itself has bypassed the switch.
+     */
+    dungeonZoom?: boolean;
+    /**
+     * Pierce Band: every item this Pokémon THROWS travels the whole line,
+     * hitting each target on it, even ammunition that does not pierce on its
+     * own. Read in `ItemUseHandler.throwItem` alongside the item's own
+     * `throwable.pierce` and the Pierce Hurler IQ skill — the three are ORed,
+     * so the band is a permanent version of a skill some members have.
+     */
+    thrownPierce?: boolean;
 }
 
 export interface ItemDef {
@@ -203,6 +261,96 @@ const GUMMI_DEFS: ItemDef[] = [
     // derivation below can never promote it.
     def({ id: 'poke_money', name: 'Poké', category: 'throwable', texture: 'Money_Yellow.None', buyPrice: 1, sellPrice: 0, effect: { kind: 'held' }, shopWeight: 0, vaultEligible: false }),
 ];
+
+// ─── TMs (doc 06 §2, catalogue pass 2026-09-20) ───
+/**
+ * One row per teachable move. Generated rather than hand-listed because a TM
+ * is entirely described by three facts — which move, what it costs, and what
+ * the disc looks like — and thirty-eight copies of the same object literal is
+ * thirty-eight chances to mistype one.
+ *
+ * **The disc colour carries the move's damage class**, which is the one thing
+ * about a TM a player wants to know before opening its Info pane: blue =
+ * physical, yellow = special, black = status. All three sprites are in the
+ * PMDO dump and CDN-verified; before this pass every TM was the same blue
+ * disc, so a bag holding ten of them was ten identical squares.
+ *
+ * `kind` is stated here rather than looked up from `@pkmn/dex` on purpose:
+ * this module is imported by the content-audit scripts under
+ * `node --experimental-strip-types`, which must not have to boot the dex to
+ * read a texture name. `item-registry-effects.spec.ts` holds the table to the
+ * dex's own answer, so a wrong `kind` — or a move the engine cannot perform —
+ * fails there rather than shipping.
+ */
+type TmKind = 'phys' | 'spec' | 'stat';
+const TM_DISC: Record<TmKind, string> = {
+    phys: 'Disc_Blue.None',
+    spec: 'Disc_Yellow.None',
+    stat: 'Disc_Black.None',
+};
+/** `[move, damage class, buy, sell]`. Ids are `tm_` + the slugged move name. */
+const TM_LIST: readonly [string, TmKind, number, number][] = [
+    // The launch ten — ids and prices unchanged, so every saved bag and every
+    // mirrored reference price still resolves.
+    ['Dig', 'phys', 1000, 300],
+    ['Thunderbolt', 'spec', 1500, 450],
+    ['Ice Beam', 'spec', 1500, 450],
+    ['Flamethrower', 'spec', 1500, 450],
+    ['Surf', 'spec', 1500, 450],
+    ['Shadow Ball', 'spec', 1500, 450],
+    ['Earthquake', 'phys', 2500, 750],
+    ['Psychic', 'spec', 1500, 450],
+    ['Rock Slide', 'phys', 1200, 350],
+    ['Swords Dance', 'stat', 1200, 350],
+    // The catalogue pass. Priced by what they do: a status disc 1,200, a
+    // workhorse attack 1,500, and the 100+ base-power finishers 2,500.
+    ['Aerial Ace', 'phys', 1500, 450],
+    ['Brick Break', 'phys', 1500, 450],
+    ['Poison Jab', 'phys', 1500, 450],
+    ['Shadow Claw', 'phys', 1500, 450],
+    ['X-Scissor', 'phys', 1500, 450],
+    ['Dragon Claw', 'phys', 1500, 450],
+    ['Drain Punch', 'phys', 1500, 450],
+    ['Iron Tail', 'phys', 2500, 750],
+    ['Stone Edge', 'phys', 2500, 750],
+    ['Energy Ball', 'spec', 1500, 450],
+    ['Sludge Bomb', 'spec', 1500, 450],
+    ['Dark Pulse', 'spec', 1500, 450],
+    ['Dazzling Gleam', 'spec', 1500, 450],
+    ['Flash Cannon', 'spec', 1500, 450],
+    ['Air Slash', 'spec', 1500, 450],
+    ['Bug Buzz', 'spec', 1500, 450],
+    ['Blizzard', 'spec', 2500, 750],
+    ['Fire Blast', 'spec', 2500, 750],
+    ['Solar Beam', 'spec', 2500, 750],
+    ['Calm Mind', 'stat', 1200, 350],
+    ['Bulk Up', 'stat', 1200, 350],
+    ['Agility', 'stat', 1200, 350],
+    ['Toxic', 'stat', 1200, 350],
+    ['Thunder Wave', 'stat', 1200, 350],
+    ['Will-O-Wisp', 'stat', 1200, 350],
+    ['Protect', 'stat', 1200, 350],
+    ['Light Screen', 'stat', 1200, 350],
+    ['Reflect', 'stat', 1200, 350],
+];
+/** `Will-O-Wisp` → `will_o_wisp`. Stable for every launch id (`Dig` → `dig`). */
+export function tmItemId(move: string): string {
+    return `tm_${move.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`;
+}
+const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, buyPrice, sellPrice]) =>
+    def({
+        id: tmItemId(move),
+        name: `TM ${move}`,
+        category: 'tm',
+        texture: TM_DISC[kind],
+        buyPrice,
+        sellPrice,
+        effect: { kind: 'teach-move', move },
+        // Shop-only, like every TM before them: a disc on the floor of a
+        // starter dungeon is a move thirty levels early.
+        shopWeight: 1,
+    }),
+);
 
 // ─── evolution items (doc 16) ───
 // The specific EoS evolution items (stones, Link Cable, Ribbons…) — used at the
@@ -366,6 +514,11 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'chesto_berry', name: 'Chesto Berry', category: 'berry', texture: 'Berry_Ganlon.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['sleep', 'yawn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
         def({ id: 'rawst_berry', name: 'Rawst Berry', category: 'berry', texture: 'Berry_Rindo.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['burn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
         def({ id: 'aspear_berry', name: 'Aspear Berry', category: 'berry', texture: 'Berry_Charti.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['freeze'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        // Leppa Berry: the Elixir's cheap, throwable cousin. PMD's own PP
+        // berry, and the only way to top a teammate's PP up from across a
+        // room — a thrown Elixir does nothing, because a drink is not
+        // throwable, while a berry is eaten by whoever it hits.
+        def({ id: 'leppa_berry', name: 'Leppa Berry', category: 'berry', texture: 'Berry_Leppa.None', buyPrice: 100, sellPrice: 30, effect: { kind: 'restore-pp', amount: 10 }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
 
         // ─── seeds (throwing a seed feeds it to the target — PMD-critical) ───
         def({ id: 'reviver_seed', name: 'Reviver Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 500, sellPrice: 150, effect: { kind: 'revive' }, shopWeight: 3, floorLoot: true, stackable: true }),
@@ -377,6 +530,35 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'heal_seed', name: 'Heal Seed', category: 'seed', texture: 'Seed_Blue.None', buyPrice: 100, sellPrice: 30, effect: { kind: 'cure-status', statuses: 'all' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
         def({ id: 'doom_seed', name: 'Doom Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 30, sellPrice: 5, effect: { kind: 'level-change', delta: -1 }, throwable: { applyEffectOnHit: true }, shopWeight: 0, floorLoot: true, stackable: true }),
         def({ id: 'joy_seed', name: 'Joy Seed', category: 'seed', texture: 'Seed_White.None', buyPrice: 2000, sellPrice: 500, effect: { kind: 'level-change', delta: 1 }, shopWeight: 1, floorLoot: true, stackable: true }),
+        // The catalogue pass (2026-09-20). The seed shelf is where PMD keeps
+        // its verbs, so this is where the new EFFECTS live rather than new
+        // numbers: two stage-movers, a speed-up and two permanent rewards.
+        // They wear the dump's unused `Herb_*` sprites, which are seed-sized
+        // and were sitting on the CDN unclaimed.
+        //
+        // Totter Seed: the Totter Orb's single target, and the cheap answer
+        // to one dangerous foe rather than to a room. Thrown, it confuses
+        // whoever it hits — eaten, it confuses YOU, which is PMD's own joke
+        // and the reason the Info pane says so plainly.
+        def({ id: 'totter_seed', name: 'Totter Seed', category: 'seed', texture: 'Herb_Red.None', buyPrice: 90, sellPrice: 25, effect: { kind: 'apply-status', status: 'confusion' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
+        // Violent Seed: the eater's own Attack and Sp. Attack go up together,
+        // so it helps a mixed attacker and a boss fight rather than a build.
+        def({ id: 'violent_seed', name: 'Violent Seed', category: 'seed', texture: 'Herb_Yellow.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['atk', 'spAtk'], delta: BALANCE.violentSeedStages }, shopWeight: 2, floorLoot: true, stackable: true }),
+        // Vile Seed: the mirror image, thrown. Both defences of whoever it
+        // hits drop for the floor — the answer to a wall you cannot dent.
+        def({ id: 'vile_seed', name: 'Vile Seed', category: 'seed', texture: 'Herb_White.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['def', 'spDef'], delta: -BALANCE.vileSeedStages }, throwable: { applyEffectOnHit: true }, shopWeight: 2, floorLoot: true, stackable: true }),
+        // Quick Seed: one member moves at double speed for the rest of the
+        // floor — the All-Mach Orb's effect for a tenth of the price, spent
+        // on one body instead of the team.
+        def({ id: 'quick_seed', name: 'Quick Seed', category: 'seed', texture: 'Herb_Green.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'travel-speed' }, shopWeight: 3, floorLoot: true, stackable: true }),
+        // Life Seed: the only permanent max-HP gain in the game. Deliberately
+        // NOT throwable — a permanent reward should be a choice about who
+        // eats it, made in the bag, not a thing that lands on whoever is
+        // standing in the way.
+        def({ id: 'life_seed', name: 'Life Seed', category: 'seed', texture: 'Herb_Blue.None', buyPrice: 2500, sellPrice: 700, effect: { kind: 'permanent-stat', stat: 'maxHp', amount: BALANCE.lifeSeedMaxHp }, shopWeight: 1, floorLoot: true, stackable: true }),
+        // Golden Seed: the Joy Seed's rare big brother — five levels at once,
+        // and the deepest-floor find in the pool.
+        def({ id: 'golden_seed', name: 'Golden Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 5000, sellPrice: 1200, effect: { kind: 'level-change', delta: BALANCE.goldenSeedLevels }, shopWeight: 1, floorLoot: true, stackable: true }),
 
         // ─── drinks ───
         def({ id: 'elixir', name: 'Elixir', category: 'drink', texture: 'Medicine_Green.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'restore-pp', amount: 10 }, shopWeight: 6, floorLoot: true, stackable: true }),
@@ -385,6 +567,16 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'iron', name: 'Iron', category: 'drink', texture: 'Medicine_Yellow.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'def', amount: 1 }, shopWeight: 1 }),
         def({ id: 'calcium', name: 'Calcium', category: 'drink', texture: 'Medicine_Orange.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spAtk', amount: 1 }, shopWeight: 1 }),
         def({ id: 'zinc', name: 'Zinc', category: 'drink', texture: 'Bottle_Gray.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spDef', amount: 1 }, shopWeight: 1 }),
+        // Dream Juice — the Stadium bar's only line (doc 26 §10.4b). NEW on
+        // 2026-09-20: the owner asked for a bar "you can drink dream juice"
+        // at, and nothing in the game had ever been called that. The closest
+        // thing that already existed is the `juice` anchor on the north map,
+        // whose painted owner is a Shuckle — the series' juice-maker — so the
+        // bar's keeper is a Shuckle and this is what he pours. Deliberately
+        // modest: a cheap belly refill, `shopWeight: 0` so Kecleon never
+        // stocks it and no floor drops it. It is bought at the bar or not at
+        // all, which is the whole reason to walk over to the bar.
+        def({ id: 'dream_juice', name: 'Dream Juice', category: 'drink', texture: 'Bottle_Purple.None', buyPrice: 80, sellPrice: 20, effect: { kind: 'heal-belly', amount: 50 }, shopWeight: 0, stackable: true }),
 
         // ─── orbs (room scope) ───
         def({ id: 'wonder_orb', name: 'Wonder Orb', category: 'orb', texture: 'Orb_Blue.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 3, floorLoot: true, particle: 'Wish' }),
@@ -399,6 +591,15 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // and dropped like the other orbs; the `Wish` sparkle is reused
         // rather than guessed — every particle key here is CDN-verified.
         def({ id: 'cleanse_orb', name: 'Cleanse Orb', category: 'orb', texture: 'Orb_Blue.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'cleanse-sticky' }, shopWeight: 3, floorLoot: true, particle: 'Wish' }),
+        // Slumber Orb: the room sleeps. Distinct from Petrify/Foe-Hold in the
+        // one way that matters in PMD — sleep BREAKS when the sleeper is hit,
+        // so this buys a free approach rather than a free kill, and the
+        // status engine's own wake roll is what makes that true.
+        def({ id: 'slumber_orb', name: 'Slumber Orb', category: 'orb', texture: 'Orb_DarkBlue.None', buyPrice: 260, sellPrice: 80, effect: { kind: 'room-effect', effect: 'sleep-foes' }, shopWeight: 3, floorLoot: true, particle: 'Wave_Circle_Pink' }),
+        // All-Protect Orb: the only orb in the game aimed at the TEAM's
+        // defence rather than at the foes. Everyone who is with you gets the
+        // Protect state — the same one the move grants, expiring the same way.
+        def({ id: 'all_protect_orb', name: 'All-Protect Orb', category: 'orb', texture: 'Orb_LightBlue.None', buyPrice: 400, sellPrice: 120, effect: { kind: 'room-effect', effect: 'team-protect' }, shopWeight: 2, floorLoot: true, particle: 'Protect_Blue' }),
 
         // ─── held items (passive; hooks in scene/status-engine/recruit rolls) ───
         def({ id: 'power_band', name: 'Power Band', category: 'held', texture: 'Band_Tan.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { atk: 10 }, shopWeight: 2 }),
@@ -407,6 +608,44 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'zinc_band', name: 'Zinc Band', category: 'held', texture: 'Band_Gray.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { spDef: 10 }, shopWeight: 2 }),
         def({ id: 'pecha_scarf', name: 'Pecha Scarf', category: 'held', texture: 'Scarf_Pink.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['poison', 'badPoison'] }, shopWeight: 1 }),
         def({ id: 'sleepless', name: 'Insomniscope', category: 'held', texture: 'Specs_DarkBlue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['sleep', 'yawn'] }, shopWeight: 1 }),
+        // The catalogue pass (2026-09-20). Two more of PMD's status bands —
+        // the statuses they block are the two the existing shelf left open,
+        // so the set now reads as a choice between threats rather than a
+        // choice between an item and nothing.
+        def({ id: 'persim_band', name: 'Persim Band', category: 'held', texture: 'Band_Brown.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['confusion'] }, shopWeight: 1 }),
+        def({ id: 'twist_band', name: 'Twist Band', category: 'held', texture: 'Band_Green.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['cringe'] }, shopWeight: 1 }),
+        // Pierce Band: the first held item that changes a VERB rather than a
+        // number — every Gravelerock, seed and berry this Pokémon throws runs
+        // the whole line instead of stopping at the first body. It is the
+        // Pierce Hurler IQ skill made permanent and buyable, so a member who
+        // will never roll that skill can still be the party's thrower.
+        def({ id: 'pierce_band', name: 'Pierce Band', category: 'held', texture: 'Belt_Brown.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { thrownPierce: true }, shopWeight: 1 }),
+        // ─── the Specs (doc 06 §3.7–§3.8) ───
+        // Both are shop-only on purpose: `floorLoot` would widen
+        // FLOOR_LOOT_POOL, and every seeded floor in the game draws its items
+        // from that array by index. Adding a row shifts every subsequent draw
+        // on every existing seed — a determinism change smuggled in with a
+        // content addition. Putting them in the catalogue lane's hands is the
+        // right place for that decision, not this one.
+        //
+        // X-Ray Specs: PMD's own item, and PMD's own reading of it — the
+        // Explorers/Rescue Team text is "see the location of items and
+        // Pokémon on the map", so `items` and `foes` and nothing else.
+        // Traps are deliberately absent: those are Goggle Specs' job in the
+        // source game, a separate item this lane is not writing. Stairs are
+        // absent too, and that one is OURS rather than PMD's — the hidden
+        // staircase (doc 30 §1.3) only enters `minimapStairs` once it has
+        // actually been seen, and a held item that launders a secret the
+        // floor has not shown you yet would make that rule unobservable.
+        def({ id: 'xray_specs', name: 'X-Ray Specs', category: 'held', texture: 'Specs_Red.None', buyPrice: 2400, sellPrice: 700, effect: { kind: 'held' }, held: { revealsOnMap: ['items', 'foes'] }, shopWeight: 1 }),
+        // Farsight Specs: NOT a PMD item — original to this game (owner,
+        // 2026-09-20). It is the other half of making the dungeon camera an
+        // earned thing rather than a free one: see
+        // `BALANCE.dungeonZoomRequiresSpecs` for what the gate costs a player
+        // who has not bought these, and doc 06 §3.8 for why it is an item at
+        // all. Cheaper than the X-Ray pair because it reveals nothing — it
+        // only changes how much of what you already earned fits on screen.
+        def({ id: 'farsight_specs', name: 'Farsight Specs', category: 'held', texture: 'Specs_Yellow.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { dungeonZoom: true }, shopWeight: 1 }),
         def({ id: 'friend_bow', name: 'Friend Bow', category: 'held', texture: 'Bow_Pink.None', buyPrice: 3000, sellPrice: 900, effect: { kind: 'held' }, held: { recruitBonus: 0.1 }, shopWeight: 0 }),
         def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1 }),
         // Evolution catch-all (design doc 12): stands in for stones/trade/
@@ -417,18 +656,22 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'gravelerock', name: 'Gravelerock', category: 'throwable', texture: 'Rock_Brown.None', buyPrice: 20, sellPrice: 4, effect: { kind: 'damage', amount: 10 }, throwable: { damage: 10, range: 5, arc: true }, shopWeight: 8, floorLoot: true, stackable: true }),
         def({ id: 'iron_thorn', name: 'Iron Thorn', category: 'throwable', texture: 'Stick_DarkBlue.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 15 }, throwable: { damage: 15, pierce: true, range: 8 }, shopWeight: 5, floorLoot: true, stackable: true }),
         def({ id: 'silver_spike', name: 'Silver Spike', category: 'throwable', texture: 'Stick_White.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'damage', amount: 20 }, throwable: { damage: 20, pierce: true, range: 10 }, shopWeight: 3, floorLoot: true, stackable: true }),
+        // The two ENDS of the ammunition ladder, added 2026-09-20. The middle
+        // of PMD's list (Cacnea Spike, Corsola Twig, Gold Fang, Stick) is
+        // deliberately left out: those are re-tiers of the three rows above,
+        // and a bag full of interchangeable rocks is not more content.
+        //
+        // Geo Pebble: what a rank-1 team can afford by the dozen — lobbed
+        // over walls like a Gravelerock, for less than half the damage.
+        def({ id: 'geo_pebble', name: 'Geo Pebble', category: 'throwable', texture: 'Rock_Gray.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'damage', amount: 6 }, throwable: { damage: 6, range: 5, arc: true }, shopWeight: 8, floorLoot: true, stackable: true }),
+        // Golden Thorn: the top of the ladder, and the reason to keep a
+        // throwing slot free late — a full-line pierce for 35.
+        def({ id: 'golden_thorn', name: 'Golden Thorn', category: 'throwable', texture: 'Thorn_Yellow.None', buyPrice: 200, sellPrice: 50, effect: { kind: 'damage', amount: 35 }, throwable: { damage: 35, pierce: true, range: 10 }, shopWeight: 2, floorLoot: true, stackable: true }),
 
         // ─── TMs (single-use, learnset-checked) ───
-        def({ id: 'tm_dig', name: 'TM Dig', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1000, sellPrice: 300, effect: { kind: 'teach-move', move: 'Dig' }, shopWeight: 1 }),
-        def({ id: 'tm_thunderbolt', name: 'TM Thunderbolt', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Thunderbolt' }, shopWeight: 1 }),
-        def({ id: 'tm_ice_beam', name: 'TM Ice Beam', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Ice Beam' }, shopWeight: 1 }),
-        def({ id: 'tm_flamethrower', name: 'TM Flamethrower', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Flamethrower' }, shopWeight: 1 }),
-        def({ id: 'tm_surf', name: 'TM Surf', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Surf' }, shopWeight: 1 }),
-        def({ id: 'tm_shadow_ball', name: 'TM Shadow Ball', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Shadow Ball' }, shopWeight: 1 }),
-        def({ id: 'tm_earthquake', name: 'TM Earthquake', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 2500, sellPrice: 750, effect: { kind: 'teach-move', move: 'Earthquake' }, shopWeight: 1 }),
-        def({ id: 'tm_psychic', name: 'TM Psychic', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Psychic' }, shopWeight: 1 }),
-        def({ id: 'tm_rock_slide', name: 'TM Rock Slide', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'teach-move', move: 'Rock Slide' }, shopWeight: 1 }),
-        def({ id: 'tm_swords_dance', name: 'TM Swords Dance', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'teach-move', move: 'Swords Dance' }, shopWeight: 1 }),
+        // Generated from TM_LIST above — the disc colour is the move's
+        // damage class. Add a TM by adding a row there, not here.
+        ...TM_DEFS,
         // ─── mega stones ───
         // GENERATED by scripts/generate-mega-stones.ts — do not hand-edit.
         // Inlined (not imported) so item-registry stays a self-contained
@@ -521,6 +764,48 @@ export function getItemDef(id: string): ItemDef | undefined {
     return ITEM_REGISTRY[id];
 }
 
+// ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
+
+/**
+ * Minimap marker families the holder of `heldItemId` sees through unexplored
+ * ground. Empty for everyone who is not wearing X-Ray Specs.
+ *
+ * This is a RULE, not a redraw: the minimap asks it once per render and
+ * threads the answer through a single visibility predicate, so "what do the
+ * Specs show" is answerable by reading this line rather than by auditing
+ * every marker loop for an `if`.
+ *
+ * Same `getItemDef(id)?.held` idiom as the status-immunity hook in
+ * `status-engine.ts` — a held item is a lookup, never a stored flag, so a
+ * mid-run give/take or a leader switch is live the moment it happens.
+ */
+export function minimapRevealsFor(
+    heldItemId: string | null | undefined,
+): readonly MinimapReveal[] {
+    if (!heldItemId) return NO_REVEALS;
+    return getItemDef(heldItemId)?.held?.revealsOnMap ?? NO_REVEALS;
+}
+
+/**
+ * Whether the dungeon camera will zoom for the party this leader is running.
+ *
+ * THE one predicate. Every zoom route in the dungeon — the wheel, the
+ * two-finger pinch, and the per-frame guard that pins the camera back when
+ * the Specs leave the leader's hand mid-floor — goes through here, and
+ * `BALANCE.dungeonZoomRequiresSpecs` is consulted here and nowhere else. A
+ * caller that reads that flag itself has bypassed the switch; a route that
+ * does not call this is an ungated route.
+ *
+ * With the flag off this is unconditionally true, which is exactly the
+ * pre-2026-09-20 behaviour: everybody zooms, and Farsight Specs grant
+ * something that was already free rather than something broken.
+ */
+export function canZoomDungeon(heldItemId: string | null | undefined): boolean {
+    if (!BALANCE.dungeonZoomRequiresSpecs) return true;
+    if (!heldItemId) return false;
+    return getItemDef(heldItemId)?.held?.dungeonZoom === true;
+}
+
 // ─── Info text (docs 06/08: item Info panels) ───
 
 const STAT_LABELS: Record<PermanentStat, string> = {
@@ -566,7 +851,16 @@ const ROOM_EFFECT_TEXT: Record<RoomEffect, string> = {
     'confuse-foes': 'Confuses every foe in the room.',
     'warp-foes': 'Warps every foe in the room away.',
     'hold-foes': 'Petrifies every foe in the room in place.',
+    'sleep-foes': 'Puts every foe in the room to sleep — until something wakes them.',
     'team-speed': "Boosts the whole team's travel speed.",
+    'team-protect': 'Shields the whole team from harm for a short while.',
+};
+
+const STAGE_LABELS: Record<StageStat, string> = {
+    atk: 'Attack',
+    def: 'Defense',
+    spAtk: 'Sp. Attack',
+    spDef: 'Sp. Defense',
 };
 
 function describeItemEffect(effect: ItemEffect): string {
@@ -597,6 +891,16 @@ function describeItemEffect(effect: ItemEffect): string {
             return effect.delta > 0
                 ? `Raises the eater's level by ${effect.delta}.`
                 : `Lowers the eater's level by ${-effect.delta}.`;
+        case 'stat-stage': {
+            const stats = effect.stats.map(stat => STAGE_LABELS[stat]).join(' and ');
+            const steps = Math.abs(effect.delta);
+            const plural = steps === 1 ? 'stage' : 'stages';
+            return effect.delta > 0
+                ? `Raises the eater's ${stats} by ${steps} ${plural} for the rest of the floor.`
+                : `Lowers ${stats} by ${steps} ${plural} for the rest of the floor.`;
+        }
+        case 'travel-speed':
+            return "Doubles the eater's travel speed for the rest of the floor.";
         case 'revive':
             return effect.full
                 ? 'Revives a fainted team member with full HP and all PP restored.'
@@ -662,6 +966,19 @@ export function describeItem(itemId: string): string {
         if (h.immuneStatuses?.length) bits.push(`blocks ${h.immuneStatuses.join('/')}`);
         if (h.recruitBonus) bits.push('improves recruit chances');
         if (h.xpFromDamage) bits.push('earns XP from damage taken');
+        if (h.revealsOnMap?.length) {
+            bits.push(
+                `shows ${h.revealsOnMap
+                    .map(r => (r === 'items' ? 'items' : 'Pokémon'))
+                    .join(' and ')} on the map, even where you have not been`,
+            );
+        }
+        // Worth saying even when the gate is off: the player is reading this
+        // to decide whether to spend 1,500 Poké on it.
+        if (h.dungeonZoom) bits.push('lets the leader zoom the dungeon view in and out');
+        if (h.thrownPierce) {
+            bits.push('every item it throws pierces the whole line');
+        }
         if (bits.length > 0) parts.push(`Held: ${bits.join('; ')}.`);
     }
 

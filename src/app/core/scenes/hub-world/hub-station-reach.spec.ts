@@ -221,6 +221,86 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         });
     });
 
+    describe('trading places with a keeper (owner 2026-09-20)', () => {
+        // "You should be able to switch spots with a kecleon shopkeeper (they
+        // are blocking paths and can't get past them normally)."
+        //
+        // The measurement that shaped the fix is the first test below: NO
+        // keeper in the square blocks anything, because no keeper has a body
+        // — and the two Kecleon brothers could not be swapped with even if
+        // one did, because the spot they stand on is not a spot. What a
+        // player actually runs into at that stall is the stall.
+        //
+        // So `swappable` is declared per station and checked BOTH ways here,
+        // against the shipped collider layer: a keeper on walkable ground is
+        // one the player was silently walking through, and a keeper behind a
+        // counter is one a swap would teleport the player into a wall.
+        const keepers = SQUARE_STATIONS.filter(station => station.npcId);
+
+        it('stands the counter keepers inside the obstacle layer, not on it', () => {
+            // The five `acrossACounter` rows above, from the other side: the
+            // painting puts each of them BEHIND their counter, so their
+            // standing point is not ground at all. This is why no swap can
+            // reach them, and the assertion that will fail if one is ever
+            // moved out onto the street without the flag being reconsidered.
+            for (const key of ['shop', 'tmshop', 'storage', 'bank', 'team']) {
+                const station = SQUARE_STATIONS.find(s => s.key === key)!;
+                expect(REACH.standable(station), `${key} stands behind a counter`).toBe(false);
+                expect(station.swappable ?? false, `${key} cannot be swapped with`).toBe(false);
+            }
+        });
+
+        it('declares every keeper standing on walkable ground swappable', () => {
+            for (const station of keepers) {
+                expect(
+                    station.swappable ?? false,
+                    `keeper '${station.key}' at (${station.x},${station.y}) stands on ` +
+                        `${REACH.standable(station) ? 'walkable ground' : 'a collider'} — ` +
+                        `swappable must say so`,
+                ).toBe(REACH.standable(station));
+            }
+            // …and the runtime-added visitor, who is declared in the scene.
+            expect(REACH.standable(VISITOR_POINT), 'the visitor stands on the medallion')
+                .toBe(true);
+        });
+
+        it('sends the walker somewhere they could have walked to anyway', () => {
+            // The swap's only load-bearing promise: it puts the walker on the
+            // keeper's post. A post that is standable-but-unreachable would
+            // strand them in a sealed pocket, which is the Whiscash Pond bug
+            // with an extra step, so `standable` (flooded from the spawn) is
+            // the right question rather than "is it free of colliders".
+            for (const station of keepers.filter(s => s.swappable)) {
+                expect(REACH.standable(station), `swap target '${station.key}'`).toBe(true);
+            }
+        });
+
+        it('leaves the party post the one pocket a keeper stands in', () => {
+            // Munchlax is the reason this is not just cosmetic. The alcove in
+            // front of the party counter is 16px of standable centres — one
+            // walker body — so he is not somebody you walk around, he is
+            // somebody you walk THROUGH. Measured rather than asserted as a
+            // coordinate: if the map is re-cut and the pocket widens, this
+            // says so instead of going quietly stale.
+            const party = SQUARE_STATIONS.find(station => station.key === 'party')!;
+            const clearance = (step: number): number => {
+                let span = 0;
+                while (REACH.standable({ x: party.x + span + step, y: party.y })) span += step;
+                return Math.abs(span);
+            };
+            const corridor = clearance(2) + clearance(-2) + 2;
+            expect(corridor, 'the party alcove is one body wide').toBeLessThanOrEqual(24);
+            // Everybody else on walkable ground has room to be walked around.
+            for (const station of keepers.filter(s => s.swappable && s.key !== 'party')) {
+                let west = 0;
+                let east = 0;
+                while (REACH.standable({ x: station.x - west - 2, y: station.y })) west += 2;
+                while (REACH.standable({ x: station.x + east + 2, y: station.y })) east += 2;
+                expect(west + east + 2, `${station.key} stands in the open`).toBeGreaterThan(24);
+            }
+        });
+    });
+
     it('puts the west road in the fence gap, not beside the bush', () => {
         // Owner playtest 2026-09-15: "the hitbox for it needs to be shifted
         // down between the fences instead of by the bush. It's misaligned

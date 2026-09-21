@@ -13,6 +13,42 @@
         "status_raid_claimed": "Incursión reclamada"
     },
     "story": {
+        "campaign": {
+            "act1": {
+                "name": "Wake Up",
+                "blurb": "Somebody wished, and you answered. Nobody has explained it since."
+            },
+            "square": {
+                "name": "The Square Remembers",
+                "blurb": "The town used to be bigger. Kangaskhan has the paperwork."
+            },
+            "nudge": {
+                "guild-induction": "Ampharos has asked after your team twice this morning. He is being very casual about it.",
+                "wrongness": "Somebody pinned a job to the board, and then the road it named stopped being anywhere.",
+                "chat-intro": "The guild keeps badges for teams that talk to each other. Yours is in a drawer.",
+                "pond": "Whiscash has surfaced every hour today and looked up the hill.",
+                "yard": "Munchlax has chalked a game board on the Guild Grounds. Twice. The rain got the first one.",
+                "post-intro": "There is mail for your team. It is down at the Landing, which is the opposite of mail."
+            },
+            "summons": {
+                "guild-induction": "Ampharos catches up with {{player}} by the well, out of breath, carrying a ledger he did not need to bring.",
+                "wrongness": "Someone reads the cancelled notice out in the square. Nobody can find the road it names.",
+                "chat-intro": "Ampharos presses a chat badge into {{player}}’s paw. “I had a speech. You are being spared it.”",
+                "pond": "Word comes up from the Landing: Whiscash would like a word, and will not be climbing the hill for it.",
+                "yard": "Munchlax arrives in the square already mid-sentence about whose turn it was.",
+                "post-intro": "Pelipper finally delivers, having concluded that delivering is, on reflection, the job."
+            },
+            "dismiss": {
+                "now": "Now",
+                "later": "Not now"
+            },
+            "deferred": {
+                "1": "…Another time, then."
+            },
+            "settled": {
+                "1": "It will keep. You know where to find it."
+            }
+        },
         "wardrobe": {
             "title": "Vestuario",
             "hint": "Elige un sombrero y un collar para este Pokémon. Guarda para llevarlos.",
@@ -36,11 +72,14 @@
             "in-air": "{{bet}} Poké a {{side}} — en el aire…",
             "flipping": "La moneda está en el aire…",
             "table-rules": "Reglas de la mesa",
-            "daily": "Lanzamiento diario gratis",
+            "tabs": "Elige un juego",
+            "tab": {
+                "blackjack": "Blackjack",
+                "coin": "Cara o cruz",
+                "dig": "Excavación diaria"
+            },
             "station": "Casino de Meowth",
             "title": "Casino del patio de juegos",
-            "intro": "¡Bienvenido al rincón de Meowth! Apuesta Poké que lleves contigo; tus ahorros del banco están a salvo.",
-            "meowth": "Meowth: apuestas y lanzamiento diario gratis",
             "leave": "Salir",
             "coin": "Cara o cruz",
             "blackjack": "Blackjack contra la banca",
@@ -435,24 +474,37 @@
             }
         },
         "daily": {
-            "coin": {
-                "station": "Meowth's Coin Toss",
-                "station-spent": "Coin Toss (done today)",
-                "greet": "One toss a day, and the coin decides — not me, and not you. That's the only reason it's worth anything.",
-                "greet-spent": "You've had your toss today. The coin's asleep. Come back when the sun's been round again.",
-                "title": "Meowth's Coin Toss",
-                "loading": "Meowth turns the coin over, checking both faces are still where he left them.",
-                "intro": "One toss a day. Heads takes the pot; tails takes nothing but the walk home.",
-                "prize": "Today's pot: {{item}} and {{money}} Poké.",
-                "flip": "Flip the coin",
-                "flipping": "The coin is in the air…",
-                "won": "Heads! The pot is yours: {{item}} and {{money}} Poké.",
-                "lost": "Tails. Nothing today — and nothing lost but the asking.",
-                "spent-won": "Today's toss already came up heads: {{item}} and {{money}} Poké.",
-                "spent-lost": "Today's toss already came up tails. The next one belongs to tomorrow.",
-                "offline": "Meowth pockets the coin. “Can't toss what I can't write down. Come back when the post is running — your toss keeps till then.”",
-                "signed-out": "Meowth taps the ledger. “No name in the book, no toss. Sign in and the coin's yours — it'll keep till you do.”",
-                "close": "Step back"
+            "dig": {
+                "how": "Cómo cavar",
+                "loading": "Diglett comprueba que los túneles siguen donde los dejó.",
+                "intro": "Una excavación gratis al día. Diez segundos, nueve agujeros: golpea a cada Diglett que asome y no pierdas de vista a Dugtrio, que vale tres.",
+                "pot": "Bote de hoy: {{item}} y {{money}} Poké.",
+                "band": {
+                    "gold": "{{n}} pts — el bote entero.",
+                    "silver": "{{n}} pts — los Poké, sin el objeto.",
+                    "bronze": "{{n}} pts — la mitad de los Poké."
+                },
+                "clock": "Tiempo restante",
+                "time": "{{s}} s",
+                "countdown": "{{n}}…",
+                "go": "¡A cavar!",
+                "score": "Puntos: {{score}}",
+                "board": "Nueve agujeros",
+                "hole": {
+                    "empty": "Agujero {{n}}, vacío",
+                    "diglett": "Agujero {{n}}, ha salido Diglett",
+                    "dugtrio": "Agujero {{n}}, ha salido Dugtrio"
+                },
+                "keys": "Las flechas mueven, Intro golpea. Las teclas 1–9 golpean un agujero directamente.",
+                "start": "Empezar a cavar",
+                "done": "¡Tiempo! Puntos {{score}} — {{hits}} de {{pops}}. {{result}}",
+                "spent": "Ya has cavado hoy. Puntos {{score}}. {{result}}",
+                "tier": {
+                    "gold": "El bote entero es tuyo: {{item}} y {{money}} Poké.",
+                    "silver": "{{money}} Poké — el objeto se queda en la lata.",
+                    "bronze": "{{money}} Poké por el esfuerzo.",
+                    "none": "Hoy nada, y no se ha perdido más que el intento."
+                }
             }
         },
         "visitor": {
@@ -1564,6 +1616,8 @@
                 "nothing-held": "Nothing in hand.",
                 "nothing-here": "Nothing here to pick up.",
                 "none-left": "You have no {{item}} left to place.",
+                "no-storage-room": "There is nowhere to put {{item}} — your storeroom and your bag are both full. Make room, then pick it up again.",
+                "stuck-in-storage": "{{item}} is waiting in the locked over-cap delivery bin, and your bag is full, so it cannot come out. Make room in your bag or your storeroom, then try again.",
                 "nothing-to-undo": "Nothing left to undo.",
                 "undone": "Undone.",
                 "wallpaper-set": "Walls redone in {{item}}.",
@@ -1634,6 +1688,12 @@
                 }
             },
             "residents": {
+                "tabs": "Resident lists",
+                "cell-label": "{{item}}, level {{level}}",
+                "summary": "{{item}} · Lv {{level}} · {{types}}",
+                "hint": "Choose a Pokémon to see what you can do with them.",
+                "actions-label": "What to do with {{item}}",
+                "back": "Back",
                 "title": "Residents",
                 "count": "{{used}} of {{total}} living here",
                 "living-here": "Living here",
@@ -1728,7 +1788,9 @@
                     "read": "Read",
                     "sleep": "Sleep",
                     "chest": "Storage",
-                    "water": "Water"
+                    "water": "Water",
+                    "water-done": "Watered",
+                    "water-wilted": "Water (wilting)"
                 },
                 "stand": "Stand up",
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
@@ -1785,7 +1847,8 @@
                     "wilted": "Una flor se ha puesto gris por los bordes. Tres días sin agua hacen eso; uno más y se pierde.",
                     "died": "Donde había una flor hay un manchón de malas hierbas. Pasó demasiado tiempo seca.",
                     "hybrid": "Una flor rara, y la primera de su clase aquí. La voz corre: te esperan entradas en el Patio de Juegos.",
-                    "set-complete": "Ese es cada color de una misma flor, todos cultivados aquí. La prima de Kecleon ya tendrá la variedad silvestre en el estante."
+                    "set-complete": "Ese es cada color de una misma flor, todos cultivados aquí. La prima de Kecleon ya tendrá la variedad silvestre en el estante.",
+                    "quiet": "El jardín está tal y como lo dejaste. Anoche no bebió nadie, así que nada ha cambiado."
                 }
             },
             "terrain": {
@@ -1936,6 +1999,21 @@
                 "hint": "{{strike}}: clavar y recoger · mantén para recoger, suelta al tirar · {{leave}}: salir",
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
+                "sizeCm": "{{n}} cm",
+                "shinyBadge": "Variocolor",
+                "catch": {
+                    "pearl": "Perla",
+                    "bigPearl": "Perla grande",
+                    "furniture": "Restos hundidos",
+                    "lines": "Un sedal perdido"
+                },
+                "tier": {
+                    "common": "Común",
+                    "uncommon": "Poco común",
+                    "rare": "Raro",
+                    "veryRare": "Muy raro",
+                    "legendary": "Legendario"
+                },
                 "phase": {
                     "starting": "Preparando la caña…",
                     "wait": "The bobber drifts…",
@@ -1946,11 +2024,11 @@
                     "escaped": "The line snapped…"
                 },
                 "how": {
-                    "title": "How to fish",
                     "1": "Cast, then watch the bobber. Something down there is making up its mind.",
                     "2": "En cuanto se hunda, clava con el botón de clavar.",
                     "3": "Then hold the same button to reel — and let go the instant the line pulls, or it snaps.",
-                    "4": "What you land is recorded in the Log, and pays a pond ticket."
+                    "4": "What you land is recorded in the Log, and pays a pond ticket.",
+                    "title": "How to fish"
                 },
                 "ticketsHelp": "Tickets: {{perCatch}} for every Pokémon you land, up to {{cap}} a day, and {{bonus}} more the first time you land today's contest catch. Spend them under Rods & Prizes.",
                 "currentRodHint": "You always fish with the best rod you have opened. Rods & Prizes lists the rest.",
@@ -2391,7 +2469,7 @@
                 "rank": "Your rank-up prize is a",
                 "mission": "The mission reward is a",
                 "bonus": "The rescued team left you a",
-                "coin": "Meowth's coin pot is a",
+                "dig": "La excavación de hoy ha sacado un",
                 "boss": "The boss dropped a",
                 "clear": "Your first clear earned a",
                 "dojo": "The dojo prize is a",
@@ -2408,6 +2486,25 @@
             }
         },
         "storage": {
+            "back": "Atrás",
+            "slots": "{{count}} huecos",
+            "locked": "Bloqueado",
+            "actions-label": "Qué hacer con {{item}}",
+            "deposit": "Guardar",
+            "deposit-one": "Guardar un {{item}}",
+            "deposit-all": "Guardar todo ×{{count}}",
+            "deposit-all-aria": "Guardar los {{count}} {{item}}",
+            "filter": {
+                "label": "Mostrar",
+                "all": "Todo",
+                "dungeon": "Objetos de mazmorra",
+                "held": "Objetos equipables",
+                "base": "Base y jardín"
+            },
+            "withdraw": "Retirar",
+            "withdraw-one": "Retirar un {{item}}",
+            "withdraw-all": "Retirar todo ×{{count}}",
+            "withdraw-all-aria": "Retirar los {{count}} {{item}}",
             "lists": "Listas del almacén",
             "bag": "Tu bolsa",
             "vault": "En el almacén",
@@ -2431,6 +2528,17 @@
                 "put-back": "Devolverlo",
                 "steal": "¡Salir corriendo!"
             },
+            "grid": {
+                "hint": "Mueve el cursor sobre un artículo para ver los detalles.",
+                "price": "{{price}} Poké",
+                "stock": "quedan {{count}}",
+                "owned": "tienes {{count}}",
+                "soldOut": "Agotado",
+                "cantAfford": "No tienes suficientes Poké",
+                "allStuck": "Todos están pegados a tu mochila",
+                "actions-label": "Qué hacer con {{item}}",
+                "back": "Atrás"
+            },
             "noArt": {
                 "marker": "sin dibujo aún"
             },
@@ -2447,7 +2555,11 @@
             },
             "item": {
                 "orb-no-effect": "¡El orbe se consumió, pero no tuvo ningún efecto!",
-                "orb-thrown": "¡No afecta a {{name}}! El orbe se consumió. Usa los orbes para activar sus efectos."
+                "orb-thrown": "¡No afecta a {{name}}! El orbe se consumió. Usa los orbes para activar sus efectos.",
+                "no-effect": "No pasó nada.",
+                "speed-boost": "¡{{name}} comió la {{item}}! ¡Se volvió más veloz!",
+                "speed-already": "¡{{name}} ya se mueve rápido!",
+                "team-protect": "¡Un escudo envolvió a todo el equipo!"
             },
             "defeat": {
                 "title": "Te han derrotado…",
@@ -2474,6 +2586,13 @@
                 "windy": "Empieza a soplar el viento…",
                 "blew-out": "¡El viento te echó fuera de la mazmorra!",
                 "banner-label": "Aviso del piso"
+            },
+            "specs": {
+                "zoom-locked": "¡Tus ojos no llegan tan lejos! Las Gafas Lejanas te permiten acercar y alejar la vista.",
+                "xray-active": "Gafas de Rayos X: objetos y rivales a la vista"
+            },
+            "monsterHouse": {
+                "banner": "¡Es una casa de monstruos!"
             }
         },
         "district": {
@@ -2580,6 +2699,82 @@
                 "anim": "Tu Pokémon lo representa.",
                 "portrait": "Tu retrato aparece como reacción.",
                 "emoji": "Un pequeño símbolo sobre tu cabeza."
+            }
+        },
+        "rhythm": {
+            "ui": {
+                "title": "The Stadium",
+                "loading": "Cueing the track…",
+                "chartFailed": "The track will not load. The floor keeps dancing without you.",
+                "leave": "Leave",
+                "again": "Again",
+                "results": "How you danced",
+                "getReady": "Get ready…",
+                "go": "Go!",
+                "score": "Score {{score}}",
+                "combo": "{{combo}} combo",
+                "accuracy": "Accuracy {{pct}}%",
+                "maxCombo": "Best combo",
+                "finalScore": "Score",
+                "fullCombo": "Full combo! You did not drop one.",
+                "payout": "Earned {{money}} Poké",
+                "summary": "Rank {{grade}}, {{pct}}% accuracy, {{money}} Poké.",
+                "hint": "{{keys}} to hit the arrows · {{leave}} to step off the floor",
+                "keys": "Arrows or WASD",
+                "pad": "D-pad, stick or face buttons",
+                "touch": "Toca los carriles",
+                "comboWord": "combo",
+                "multiplier": "\u00d7{{mult}}",
+                "timeLeft": "quedan {{sec}} s",
+                "songProgress": "Avance de la canci\u00f3n",
+                "early": "Pronto",
+                "late": "Tarde",
+                "rank": "Rango",
+                "notesHit": "Notas acertadas",
+                "payoutLabel": "Pago",
+                "counting": "En {{sec}}",
+                "judge": {
+                    "perfect": "Perfect",
+                    "great": "Great",
+                    "good": "Good",
+                    "miss": "Miss"
+                }
+            },
+            "lane": {
+                "left": "Left arrow",
+                "down": "Down arrow",
+                "up": "Up arrow",
+                "right": "Right arrow"
+            },
+            "grade": {
+                "s": "S",
+                "a": "A",
+                "b": "B",
+                "c": "C",
+                "d": "D"
+            },
+            "chart": {
+                "stadiumRave": "Stadium Rave"
+            },
+            "club": {
+                "prompt": "Baila con la estrella",
+                "station": "Bellossom — The Stadium",
+                "marquee": "EL ESTADIO",
+                "star": "Star Dancer",
+                "dj": "DJ",
+                "bar": "El Bar de los Sue\u00f1os",
+                "barPrompt": "Pide un {{item}} ({{price}} Pok\u00e9)",
+                "leavePrompt": "Salir del Estadio",
+                "zoomHint": "Mant\u00e9n pulsado para acercarte a ti \u2014 pru\u00e9balo al ritmo",
+                "floorHint": "Flechas, WASD o stick para andar",
+                "drinkTitle": "{{item}}",
+                "drinkBody": "Shuckle desliza una botella de {{item}} por la barra. \u00bf{{price}} Pok\u00e9?",
+                "drinkYes": "Pedir una",
+                "drinkNo": "Esta noche no",
+                "drinkPoured": "\u00a1Salud! El {{item}} va a tu mochila.",
+                "drinkBroke": "No te llega el Pok\u00e9 para eso.",
+                "drinkNoRoom": "Tu mochila est\u00e1 demasiado llena.",
+                "leaveHint": "Ve a la puerta para salir \u00b7 [Esc]"
             }
         }
     },

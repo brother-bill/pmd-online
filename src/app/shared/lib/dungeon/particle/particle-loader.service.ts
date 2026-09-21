@@ -30,6 +30,28 @@ export interface ParticleManifest {
     particles: ParticleSheet[];
 }
 
+/**
+ * Stop a particle sprite's animation, if the sprite is still there to stop.
+ *
+ * A `ParticleInstance` is a CONTROLLER handed to a caller, and the caller is
+ * allowed to outlive the sprite: Phaser tears the whole display list down on
+ * scene shutdown (`BaseScene.cleanupScene` → `children.removeAll(true)`)
+ * BEFORE the scene's own `onShutdown` teardown gets to call `stop()`.
+ * `Sprite.preDestroy()` does `this.anims.destroy(); this.anims = undefined`,
+ * so a bare `sprite.anims.stop()` in that window throws
+ * "Cannot read properties of undefined (reading 'stop')" — out of the middle
+ * of a teardown, which then never finishes and leaves everything after it
+ * (an interior's Angular watcher, say) alive on a dead scene.
+ *
+ * `GameObject.destroy()` is already idempotent (`if (!this.scene) return`),
+ * so the destroy half of `stop()` needed no such guard and gets none.
+ */
+function stopAnims(sprite: Phaser.GameObjects.Sprite): void {
+    // Typed non-optional by Phaser; undefined in fact, once destroyed.
+    const anims = sprite.anims as Phaser.Animations.AnimationState | undefined;
+    anims?.stop();
+}
+
 /** A running particle with controls */
 export interface ParticleInstance {
     sprite: Phaser.GameObjects.Sprite;
@@ -291,7 +313,7 @@ export class ParticleLoaderService {
         sprite.anims.play({ key: anim, repeat: -1, frameRate: 30 });
         // nothing fires automatically; you control stop()
         const stop = (destroy = true) => {
-            sprite.anims.stop();
+            stopAnims(sprite);
             if (destroy) sprite.destroy();
             resolve();
         };
@@ -336,7 +358,7 @@ export class ParticleLoaderService {
             if (done) return;
             done = true;
             sprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE, onComplete);
-            sprite.anims.stop();
+            stopAnims(sprite);
             if (destroy) sprite.destroy();
             resolve();
         };
@@ -367,7 +389,7 @@ export class ParticleLoaderService {
         sprite.anims.play({ key: anim, repeat: -1, frameRate: 30 });
 
         const finish = () => {
-            sprite.anims.stop();
+            stopAnims(sprite);
             sprite.destroy();
             resolve();
         };
@@ -384,7 +406,7 @@ export class ParticleLoaderService {
                 timer.remove(false);
                 timer = null;
             }
-            sprite.anims.stop();
+            stopAnims(sprite);
             if (destroy) sprite.destroy();
             resolve();
         };
@@ -446,7 +468,7 @@ export class ParticleLoaderService {
                 }
             },
             onComplete: () => {
-                sprite.anims.stop();
+                stopAnims(sprite);
                 sprite.destroy();
                 resolve();
             },
@@ -454,7 +476,7 @@ export class ParticleLoaderService {
 
         const stop = (destroy = true) => {
             tween.remove();
-            sprite.anims.stop();
+            stopAnims(sprite);
             if (destroy) sprite.destroy();
             resolve();
         };

@@ -8,7 +8,15 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../config/balance.config';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 
-/** jsdom uses the cursor list's configured row-count fallback (no layout). */
+/**
+ * jsdom has no layout, so `appPmdIconGrid` cannot measure a window and the
+ * `BALANCE.iconGrid*` fallbacks stand — which is exactly what makes these
+ * counts predictable here. What jsdom DOES prove is the half a screenshot
+ * cannot: the grid's semantics, its single tab stop, and that every action
+ * still routes to the right SaveService call.
+ */
+const WINDOW = BALANCE.iconGridColumns * BALANCE.iconGridRows;
+
 const BAG = [
     { itemId: 'oran-berry', qty: 12, stickyQty: 0 },
     { itemId: 'apple', qty: 3, stickyQty: 3 },
@@ -61,6 +69,13 @@ describe('StorageDialogComponent', () => {
         return fixture.nativeElement as HTMLElement;
     }
 
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 3; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
     /** A pointer event jsdom can build, carrying the type the gate reads. */
     function pointerEnter(target: Element, pointerType: string): void {
         const event = new Event('pointerenter', { bubbles: false });
@@ -74,15 +89,45 @@ describe('StorageDialogComponent', () => {
         await fixture.whenStable();
     }
 
-    it('shows only the selected list, with one pager and one cursor tab stop', async () => {
+    /** Every icon cell on the page, in reading order. */
+    function cells(el: HTMLElement): HTMLElement[] {
+        return [...el.querySelectorAll<HTMLElement>('.grid [role="gridcell"]')];
+    }
+
+    /** Open one cell's action menu — the only way to act on an item now. */
+    async function openCell(el: HTMLElement, at: number): Promise<void> {
+        cells(el)[at].querySelector<HTMLButtonElement>('button')!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+    }
+
+    /** The action menu's move buttons (its close is the × in the corner). */
+    function actions(el: HTMLElement): HTMLButtonElement[] {
+        return [...el.querySelectorAll<HTMLButtonElement>('.panel-actions button')];
+    }
+
+    /** Close the action menu the way the × does. */
+    async function closeMenu(el: HTMLElement): Promise<void> {
+        el.querySelector<HTMLButtonElement>('.panel-close')!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+    }
+
+    it('shows only the selected grid, with one pager and one tab stop', async () => {
         const el = await render();
         for (const side of ['bag', 'vault', 'bag'] as const) {
             await openSide(el, side);
             const total = side === 'bag' ? BAG.length : STORED.length + 1;
-            expect(el.querySelectorAll('.rows')).toHaveLength(1);
-            expect(el.querySelectorAll(`.rows.${side} li`)).toHaveLength(total);
-            expect(el.querySelector('.rows li')!.getAttribute('aria-setsize')).toBe(String(total));
-            expect(el.querySelectorAll('.rows [tabindex="0"]')).toHaveLength(1);
+            expect(el.querySelectorAll('.grid')).toHaveLength(1);
+            const grid = el.querySelector('.grid')!;
+            expect(grid.getAttribute('role')).toBe('grid');
+            expect(cells(el)).toHaveLength(total);
+            // One row, because the fallback window is wider than either list.
+            expect(grid.querySelectorAll('[role="row"]')).toHaveLength(1);
+            expect(grid.querySelector('[role="row"]')!.getAttribute('aria-rowindex')).toBe('1');
+            // ONE tab stop for the whole grid — the roving tabindex is the
+            // point of picking the Aria grid over a column of buttons.
+            expect(grid.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
             const rails = el.querySelectorAll('app-pmd-cursor-rail');
             expect(rails).toHaveLength(1);
             for (const chev of rails[0].querySelectorAll('.chev')) {
@@ -96,6 +141,18 @@ describe('StorageDialogComponent', () => {
         }
     });
 
+    it('names every cell in words, so the icon is never the only signal', async () => {
+        const el = await render();
+        // The fixture's ids are not in ITEM_REGISTRY, so the name falls back
+        // to the id — which is the point: whatever the name resolves to, the
+        // label carries it plus the count the icon's badge shows.
+        const label = cells(el)[0].querySelector('button')!.getAttribute('aria-label')!;
+        expect(label).toContain('oran-berry');
+        expect(label).toContain('×12');
+        // …and the footer preview carries the same thing for sighted play.
+        expect(el.querySelector('.info')!.textContent).toContain('oran-berry');
+    });
+
     it('switches with Left/Right and lets a controller leave the tabs with Down', async () => {
         const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
         const el = await render();
@@ -104,7 +161,7 @@ describe('StorageDialogComponent', () => {
         bagTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
         fixture.detectChanges();
         await fixture.whenStable();
-        expect(el.querySelector('.rows.vault')).not.toBeNull();
+        expect(el.querySelector('.grid.vault')).not.toBeNull();
         const vaultTab = el.querySelector<HTMLButtonElement>('[role="tab"]:last-child')!;
         expect(document.activeElement).toBe(vaultTab);
         vaultTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
@@ -112,26 +169,33 @@ describe('StorageDialogComponent', () => {
         vaultTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
         fixture.detectChanges();
         await fixture.whenStable();
-        expect(el.querySelector('.rows.bag')).not.toBeNull();
+        expect(el.querySelector('.grid.bag')).not.toBeNull();
     });
 
-    it('pages only the active list and starts the other side at its first row', async () => {
+    it('pages only the active grid and starts the other side at its first cell', async () => {
         vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue(
-            Array.from({ length: BALANCE.cursorListWindow + 3 }, (_, i) => ({
+            Array.from({ length: WINDOW + 3 }, (_, i) => ({
                 itemId: `item-${i}`, qty: 1, stickyQty: 0,
             })),
         );
         const el = await render();
-        el.querySelector<HTMLButtonElement>('.rows button')!.focus();
-        el.querySelector('.rows')!.dispatchEvent(
+        expect(cells(el)).toHaveLength(WINDOW);
+        cells(el)[0].querySelector<HTMLButtonElement>('button')!.focus();
+        el.querySelector('.grid')!.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }),
         );
         fixture.detectChanges();
         await fixture.whenStable();
-        expect(el.querySelector('.pmd-cursor-active')!.getAttribute('aria-posinset'))
-            .toBe(String(BALANCE.cursorListWindow + 1));
+        // Page two: three cells, and the row numbers keep counting from the
+        // WHOLE list rather than restarting at one.
+        expect(cells(el)).toHaveLength(3);
+        expect(el.querySelector('[role="row"]')!.getAttribute('aria-rowindex')).toBe(
+            String(BALANCE.iconGridRows + 1),
+        );
         await openSide(el, 'vault');
-        expect(el.querySelector('.pmd-cursor-active')!.getAttribute('aria-posinset')).toBe('1');
+        expect(el.querySelector('.icon.pmd-cursor-active')).toBe(
+            cells(el)[0].querySelector('button'),
+        );
         expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
     });
 
@@ -139,26 +203,65 @@ describe('StorageDialogComponent', () => {
         vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([]);
         vi.spyOn(TestBed.inject(SaveService), 'getStorage').mockResolvedValue([]);
         const el = await render();
-        expect(el.querySelector('.empty')!.textContent).toContain('story.storage.bagEmpty');
-        expect(el.querySelector('.rows')!.getAttribute('tabindex')).toBe('0');
+        expect(el.querySelector('.cell.empty')!.textContent).toContain('story.storage.bagEmpty');
+        // An empty grid still has a focus destination, so Left/Right and the
+        // dialog walk can leave it on a controller.
+        expect(el.querySelectorAll('.grid [tabindex="0"]')).toHaveLength(1);
         await openSide(el, 'vault');
-        expect(el.querySelector('.empty')!.textContent).toContain('story.storage.vaultEmpty');
+        expect(el.querySelector('.cell.empty')!.textContent).toContain('story.storage.vaultEmpty');
         expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
     });
 
-    it('keeps sticky deposits disabled and routes regular and locked withdrawals separately', async () => {
+    it('offers one-and-all in the action menu, and refuses a stuck pile', async () => {
+        const el = await render();
+        await openCell(el, 0);
+        // Oran Berry ×12: deposit one, deposit all, back.
+        expect(actions(el).map(b => b.textContent!.trim())).toEqual([
+            'story.storage.deposit',
+            'story.storage.deposit-all',
+        ]);
+        expect(el.querySelector('.panel-actions button')!.hasAttribute('disabled')).toBe(false);
+        // The menu sits OVER the grid rather than replacing it, so the grid
+        // is still there to go back to — and the × is what closes it.
+        expect(el.querySelectorAll('.grid')).toHaveLength(1);
+        await closeMenu(el);
+        expect(el.querySelector('.panel')).toBeNull();
+
+        // Apple ×3, all of it stuck: nothing is movable, so there is no
+        // "all" at all and the one-move control is refused outright.
+        await openCell(el, 1);
+        expect(actions(el)).toHaveLength(1);
+        expect(actions(el)[0].disabled).toBe(true);
+        expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.sticky.marker');
+        // …and focus still lands somewhere. A menu whose ONLY action is
+        // refused has no enabled control to take it, so without the
+        // `.panel-close` fallback focus drops to <body> and the next Tab
+        // restarts at the top of the dialog — in precisely the state where
+        // the player most needs a way out.
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(el.querySelector('.panel-close'));
+        });
+    });
+
+    it('routes regular and locked withdrawals separately, one or all', async () => {
         const save = TestBed.inject(SaveService);
         const regular = vi.spyOn(save, 'withdrawFromStorage');
         const locked = vi.spyOn(save, 'withdrawLockedFromStorage');
         const el = await render();
-        expect(el.querySelector<HTMLButtonElement>('.rows.bag li:last-child button')!.disabled).toBe(true);
         await openSide(el, 'vault');
-        el.querySelector<HTMLButtonElement>('.rows.vault li button')!.click();
+        await openCell(el, 0);
+        actions(el)[0].click();
+        await settle();
         expect(regular).toHaveBeenCalledWith('oran-berry', 1);
-        el.querySelector<HTMLButtonElement>('.lockedrow button')!.click();
-        expect(locked).toHaveBeenCalledWith('reviver-seed', 1);
+
+        // The locked bin is the tail of the same grid and takes the other
+        // route; "all" moves the whole delivery in one go.
+        await openCell(el, 3);
+        actions(el)[1].click();
+        await settle();
+        expect(locked).toHaveBeenCalledWith('reviver-seed', 4);
         expect(regular).toHaveBeenCalledTimes(1);
-        expect(el.querySelector('.lockedrow')!.textContent).not.toContain('Deposit');
     });
 
     it('shows the empty state after depositing the last item', async () => {
@@ -166,15 +269,16 @@ describe('StorageDialogComponent', () => {
         vi.spyOn(save, 'getBag').mockResolvedValueOnce([BAG[0]]).mockResolvedValue([]);
         const deposit = vi.spyOn(save, 'depositToStorage');
         const el = await render();
-        el.querySelector<HTMLButtonElement>('.rows.bag button')!.click();
+        await openCell(el, 0);
+        actions(el)[0].click();
         await vi.waitFor(() => {
             fixture.detectChanges();
-            expect(el.querySelector('.empty')!.textContent).toContain('story.storage.bagEmpty');
+            expect(el.querySelector('.cell.empty')!.textContent).toContain('story.storage.bagEmpty');
         });
         expect(deposit).toHaveBeenCalledWith('oran-berry', 1);
         expect(TestBed.inject(SyncService).markDirty).toHaveBeenCalled();
         await openSide(el, 'vault');
-        expect(el.querySelectorAll('.rows.vault li')).toHaveLength(STORED.length + 1);
+        expect(cells(el)).toHaveLength(STORED.length + 1);
     });
 
     it('still offers room and retries a locked withdrawal when the bag is full', async () => {
@@ -184,7 +288,8 @@ describe('StorageDialogComponent', () => {
             .mockResolvedValue(true);
         const el = await render();
         await openSide(el, 'vault');
-        el.querySelector<HTMLButtonElement>('.lockedrow button')!.click();
+        await openCell(el, 3);
+        actions(el)[0].click();
         await vi.waitFor(() => expect(take).toHaveBeenCalledTimes(2));
         expect(room).toHaveBeenCalledWith('reviver-seed', 1, 'storage');
         fixture.detectChanges();
@@ -192,49 +297,134 @@ describe('StorageDialogComponent', () => {
     });
 
     /**
-     * The locked bin is the tail of the vault list rather than a third
+     * The locked bin is the tail of the vault grid rather than a third
      * windowed list — a third 44px rail for a bin that is empty on most
-     * saves. It has to stay distinguishable without colour (1.4.1).
+     * saves. It has to stay distinguishable without colour (1.4.1), which
+     * for an icon means the label and the 🔒 marker, not the border tint.
      */
-    it('folds the locked bin into the vault list, in words and not colour alone', async () => {
+    it('folds the locked bin into the vault grid, in words and not colour alone', async () => {
         const el = await render();
         await openSide(el, 'vault');
-        const locked = el.querySelector('.rows.vault li.lockedrow');
-        expect(locked).not.toBeNull();
-        expect(locked!.textContent).toContain('Locked');
-        expect(locked!.querySelector('button')!.getAttribute('aria-label')).toContain('locked');
-        // …and it is the LAST row, so the stored items keep their positions.
-        const rows = el.querySelectorAll('.rows.vault li');
-        expect(rows[rows.length - 1]).toBe(locked);
+        const all = cells(el);
+        const locked = all[all.length - 1].querySelector<HTMLButtonElement>('button')!;
+        expect(locked.classList.contains('lockedcell')).toBe(true);
+        expect(locked.getAttribute('aria-label')).toContain('story.storage.locked');
+        expect(locked.querySelector('.mark')).not.toBeNull();
+        // …and it is the LAST cell, so the stored items keep their positions.
+        expect(all.filter(c => c.querySelector('.lockedcell'))).toHaveLength(1);
     });
 
-    it('declares the tabs and active list as arrow owners', async () => {
+    /**
+     * Escape belongs to the MENU while one is open. The CDK overlay listens
+     * for it on the document, so only stopping propagation keeps a player
+     * who is backing out of an item menu from closing the whole counter.
+     */
+    it('closes the menu on Escape without closing the dialog', async () => {
         const el = await render();
-        expect(el.querySelectorAll('[data-pmd-arrow-owner]')).toHaveLength(2);
-        for (const list of el.querySelectorAll('.rows')) {
-            expect(list.getAttribute('role')).toBe('list');
-            expect(list.getAttribute('aria-label')).toBeTruthy();
-        }
+        await openCell(el, 0);
+        expect(el.querySelector('.panel')).not.toBeNull();
+        // The overlay's own Escape listener is on the document, so "does it
+        // still reach the document" IS the assertion — `cancelBubble` is a
+        // reflection jsdom does not keep in step with `stopPropagation`.
+        const reachedDocument = vi.fn();
+        document.addEventListener('keydown', reachedDocument);
+        const event = new KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+            cancelable: true,
+        });
+        el.querySelector('.panel')!.dispatchEvent(event);
+        document.removeEventListener('keydown', reachedDocument);
+        fixture.detectChanges();
+        expect(event.defaultPrevented).toBe(true);
+        expect(reachedDocument).not.toHaveBeenCalled();
+        expect(el.querySelector('.panel')).toBeNull();
+        expect(TestBed.inject(DialogRef).close).not.toHaveBeenCalled();
+        // …and the grid it was over never went away.
+        expect(el.querySelectorAll('.grid')).toHaveLength(1);
+    });
+
+    it('splits base furniture out of the dungeon items with the kind filter', async () => {
+        const save = TestBed.inject(SaveService);
+        // `stump_chair` is furniture (doc 22 §5.1); the berry is not.
+        vi.spyOn(save, 'getBag').mockResolvedValue([
+            { itemId: 'oran_berry', qty: 2, stickyQty: 0 },
+            { itemId: 'stump_chair', qty: 1, stickyQty: 0 },
+        ]);
+        const el = await render();
+        expect(cells(el)).toHaveLength(2);
+        const filter = el.querySelector<HTMLSelectElement>('.filter-input')!;
+        expect([...filter.options].map(o => o.value)).toEqual(['all', 'dungeon', 'held', 'base']);
+
+        filter.value = 'base';
+        filter.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(cells(el)).toHaveLength(1);
+        expect(cells(el)[0].querySelector('button')!.getAttribute('aria-label')).toContain(
+            'Stump Stool',
+        );
+
+        filter.value = 'dungeon';
+        filter.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(cells(el)).toHaveLength(1);
+        expect(cells(el)[0].querySelector('button')!.getAttribute('aria-label')).toContain(
+            'Oran Berry',
+        );
+    });
+
+    /**
+     * The tabpanel is focusable (`@angular/aria` gives a visible one
+     * `tabindex="0"`), and the app's one focus ring is inset on `:focus` —
+     * so a panel that KEEPS focus paints a gold border around the whole grid
+     * and reads as "the grid is selected". It hands focus straight on to the
+     * roving cursor instead.
+     */
+    it('never keeps focus on the tabpanel — it hands it to the cursor cell', async () => {
+        const el = await render();
+        const pane = el.querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')!;
+        pane.focus();
+        pane.dispatchEvent(new FocusEvent('focus'));
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(cells(el)[0].contains(document.activeElement)).toBe(true);
+        });
+    });
+
+    it('declares the tab strip and the grid as arrow owners', async () => {
+        const el = await render();
+        // The strip says so itself; the grid says so by being a role="grid",
+        // which DialogService's ARROW_OWNER_SELECTOR already matches.
+        expect(el.querySelectorAll('[data-pmd-arrow-owner]')).toHaveLength(1);
+        const grid = el.querySelector('.grid')!;
+        expect(grid.getAttribute('role')).toBe('grid');
+        expect(grid.getAttribute('aria-label')).toBeTruthy();
+        expect(grid.getAttribute('aria-rowcount')).toBe('1');
+        expect(grid.getAttribute('aria-colcount')).toBe(String(BALANCE.iconGridColumns));
     });
 
     /** A tap must not fire a hover-preview before its own activation (§3.4). */
     it('previews an item for a mouse, never for a tap', async () => {
         const el = await render();
-        await openSide(el, 'vault');
-        const button = el.querySelector<HTMLButtonElement>('.rows.vault li button')!;
+        const second = cells(el)[1].querySelector<HTMLButtonElement>('button')!;
         const info = () => el.querySelector('.info')!.textContent!.trim();
         const before = info();
 
-        pointerEnter(button, 'touch');
+        pointerEnter(second, 'touch');
         fixture.detectChanges();
         expect(info()).toBe(before);
 
-        pointerEnter(button, 'mouse');
+        pointerEnter(second, 'mouse');
         fixture.detectChanges();
         expect(info()).not.toBe(before);
         const preview = info();
-        await openSide(el, 'bag');
-        el.querySelector<HTMLButtonElement>('.rows.bag button')!.focus();
+
+        // …and focus does the same thing hover does, which is what keeps the
+        // name reachable from a keyboard and a controller.
+        cells(el)[0].querySelector<HTMLButtonElement>('button')!.focus();
+        fixture.detectChanges();
+        expect(info()).toBe(before);
+        second.focus();
         fixture.detectChanges();
         expect(info()).toBe(preview);
     });

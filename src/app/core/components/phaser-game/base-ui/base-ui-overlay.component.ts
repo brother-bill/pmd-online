@@ -10,6 +10,7 @@ import { PersonalityQuizOverlayComponent } from '../../../../shared/components/o
 import { DungeonHudOverlayComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
 import { HubMenuComponent } from '../../../../shared/components/overlays/hub-menu/hub-menu.component';
 import { FishingOverlayComponent } from '../../../../shared/components/overlays/fishing/fishing-overlay.component';
+import { RhythmOverlayComponent } from '../../../../shared/components/overlays/rhythm/rhythm-overlay.component';
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
 import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
 import { UI_SCALE_VARS, computeUiScaleVars } from '../../../../shared/config/ui-scale.config';
@@ -27,6 +28,7 @@ import { UiSettingsService } from '../../../services/ui-settings/ui-settings.ser
         DungeonHudOverlayComponent,
         HubMenuComponent,
         FishingOverlayComponent,
+        RhythmOverlayComponent,
         DebugMenuComponent,
         HomeEditorComponent,
     ],

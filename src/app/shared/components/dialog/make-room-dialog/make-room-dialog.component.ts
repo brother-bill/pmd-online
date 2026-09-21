@@ -59,7 +59,7 @@ const SOURCE_KEYS: Record<string, string> = {
     rank: 'story.grant.from.rank',
     mission: 'story.grant.from.mission',
     bonus: 'story.grant.from.bonus',
-    coin: 'story.grant.from.coin',
+    dig: 'story.grant.from.dig',
     boss: 'story.grant.from.boss',
     clear: 'story.grant.from.clear',
     dojo: 'story.grant.from.dojo',
