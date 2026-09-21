@@ -125,6 +125,35 @@ describe('floor item ledger — claiming', () => {
         expect(floorStateHash(state)).toBe(hash);
     });
 
+    it('a claim for an item the tile no longer holds credits nobody', () => {
+        // The claimer took an Oran Berry; by the time the intent lands, a
+        // drop has put an Apple there. Crediting the claim would hand them
+        // a stack they never touched and delete it from every other floor.
+        const host = new FloorHost(2);
+        let state = seedState();
+        state = apply(
+            state,
+            host.validate(state, HOST, { kind: 'claimItem', at: AT, itemKey: 'oran_berry' }),
+        );
+        state = apply(
+            state,
+            host.validate(state, HOST, { kind: 'dropItem', at: AT, itemKey: 'apple_red' }),
+        );
+
+        expect(
+            host.validate(state, PEER, { kind: 'claimItem', at: AT, itemKey: 'oran_berry' }),
+        ).toEqual([]);
+        expect(isItemClaimed(state, AT)).toBe(false);
+        expect(floorItemAt(state, AT)?.itemKey).toBe('apple_red');
+
+        // …and a claim for what is actually there still wins normally.
+        state = apply(
+            state,
+            host.validate(state, PEER, { kind: 'claimItem', at: AT, itemKey: 'apple_red' }),
+        );
+        expect(floorItemAt(state, AT)?.by).toBe(PEER);
+    });
+
     it('a claim for an instance that is no longer there retires nothing', () => {
         // The race the instance id exists for: a claim in flight while the
         // tile was re-stocked by a drop. Keyed by tile alone it would retire

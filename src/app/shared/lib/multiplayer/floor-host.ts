@@ -299,6 +299,24 @@ export class FloorHost {
                         }),
                     ];
                 }
+                if (existing !== undefined && existing.itemKey !== intent.itemKey) {
+                    // The tile is free, but it is holding something ELSE —
+                    // a drop re-stocked it. So this claim is about an item
+                    // that no longer exists, and crediting it would hand the
+                    // claimer a stack they never touched and delete it from
+                    // every other floor.
+                    //
+                    // Silence is safe here, and only here. For a drop to
+                    // land on this tile at all, the tile was free on the
+                    // DROPPER's client (every bag→floor path skips an
+                    // occupied tile), which for a tile somebody is claiming
+                    // means the claim before this one was already settled
+                    // and broadcast. So the sender is merely behind on an
+                    // `itemClaimed` that clears its pending claim and stops
+                    // its re-assert the moment it lands — and a client that
+                    // somehow misses that heals off the snapshot ledger.
+                    return [];
+                }
                 return [
                     this.emit({
                         kind: 'itemClaimed',
