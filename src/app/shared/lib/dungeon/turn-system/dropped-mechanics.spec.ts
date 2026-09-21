@@ -14,6 +14,7 @@ import { gameplayRng, resetGameplayRng, seedGameplayRng, setGameplayRng } from '
 import { createEntityStats } from './entity-stats-factory';
 import { calculatePMDDamage } from '../../pokemon-data';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
 
 function makeEntity(
     overrides: Partial<DungeonEntity> & Pick<DungeonEntity, 'id' | 'speciesName'>,
@@ -43,7 +44,7 @@ function makeContext(entities: DungeonEntity[]) {
         isWalkable: () => true,
         getTurnNumber: () => 1,
         getPhase: () => 'enemy',
-        addMessage: msg => void messages.push(msg),
+        addMessage: pushLog(messages),
         removeEntity: () => undefined,
         addDamageTrace: (_trace: DamageTrace) => undefined,
         applyStatusToEntity: (target, status) => {

@@ -14,6 +14,8 @@ import { ITEM_REGISTRY, isThrowOnlyItem } from '../../../config/item-registry';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { EventBus, AppEvents } from '../../../events';
 import type { DungeonTurnStore } from './dungeon-turn.store';
+import { logText } from '../../../../../testing/log-text';
+import { toLogLine, type LogLine, type LogParams } from './log-line';
 
 /**
  * Item-effect verification (doc 06 §4): every registry item is exercised
@@ -79,14 +81,22 @@ function makeStore(itemKeys: string[]): DungeonTurnStore {
     } as unknown as DungeonTurnStore;
 }
 
-function makeContext(messages: string[]): TurnEngineContext {
+/**
+ * A context that collects the log as the store does — `{ key, params }`,
+ * never prose (doc 30 §1.7). Callers assert on `logged` when they care WHICH
+ * line it was, and on the rendered text when they care what it says.
+ */
+function makeContext(messages: string[], logged: LogLine[] = []): TurnEngineContext {
     return {
         getEntityAt: () => undefined,
         canMoveTo: () => true,
         isWalkable: () => true,
         getTurnNumber: () => 1,
         getPhase: () => 'player',
-        addMessage: (m: string) => void messages.push(m),
+        addMessage: (key: string | LogLine, params?: LogParams) => {
+            logged.push(toLogLine(key, params));
+            messages.push(logText(key, params));
+        },
         removeEntity: () => undefined,
         canEntityUseMove: () => true,
         getWeather: () => null,
@@ -104,8 +114,10 @@ function makeHandler(itemKeys: string[], entityStatuses: DungeonEntity) {
     const statusEngine = new StatusEngine(() => 0.5);
     const handler = new ItemUseHandler(store, undefined, statusEngine);
     const messages: string[] = [];
-    const context = makeContext(messages);
-    return { handler, statusEngine, context, messages, store, entity: entityStatuses };
+    const logged: LogLine[] = [];
+    const context = makeContext(messages, logged);
+    const keys = () => logged.map(line => line.key);
+    return { handler, statusEngine, context, messages, logged, keys, store, entity: entityStatuses };
 }
 
 describe('ItemUseHandler — registry effect verification', () => {
@@ -515,7 +527,7 @@ describe('room-targeted orbs', () => {
     it('spends a Totter Orb with no local foes and reports no effect', async () => {
         const user = makeEntity();
         const outside = enemy('outside', 6, 5);
-        const { handler, context, store, messages } = makeHandler(['totter_orb'], user);
+        const { handler, context, store, keys } = makeHandler(['totter_orb'], user);
         context.getRoomIndex = ({ x }) => x <= 5 ? 0 : 1;
         context.getAllEnemies = () => [outside];
         context.reportEnemyItemEffect = vi.fn();
@@ -523,7 +535,7 @@ describe('room-targeted orbs', () => {
         expect(await handler.useItem('totter_orb', user, context)).toBe(true);
         expect(hasStatus(outside, 'confusion')).toBe(false);
         expect(context.reportEnemyItemEffect).not.toHaveBeenCalled();
-        expect(messages).toContain('story.dungeon.item.orb-no-effect');
+        expect(keys()).toContain('story.dungeon.item.orb-no-effect');
         expect(store.inventory()[0].count).toBe(0);
     });
 
@@ -553,25 +565,28 @@ describe('orb and item refusal feedback', () => {
     it('using a Petrify Orb petrifies a passive, non-boss Kecleon', async () => {
         const user = makeEntity();
         const target = shopkeeper();
-        const { handler, context, store, messages } = makeHandler(['petrify_orb'], user);
+        const { handler, context, store, keys } = makeHandler(['petrify_orb'], user);
         context.getAllEnemies = () => [target];
         expect(await handler.useItem('petrify_orb', user, context)).toBe(true);
         expect(hasStatus(target, 'petrified')).toBe(true);
         expect(store.inventory()[0].count).toBe(0);
-        expect(messages).not.toContain('story.dungeon.item.orb-no-effect');
+        expect(keys()).not.toContain('story.dungeon.item.orb-no-effect');
     });
 
     it('throwing a Petrify Orb explains the spent orb without claiming immunity', async () => {
         const user = makeEntity();
         const target = shopkeeper();
-        const { handler, context, store, messages } = makeHandler(['petrify_orb'], user);
+        const { handler, context, store, logged } = makeHandler(['petrify_orb'], user);
         context.getEntityAt = pos => pos.x === 5 && pos.y === 6 ? target : undefined;
-        context.translate = vi.fn(() => 'localized throw explanation');
         expect(await handler.throwItem('petrify_orb', user, context)).toBe(true);
         expect(hasStatus(target, 'petrified')).toBe(false);
         expect(store.inventory()[0].count).toBe(0);
-        expect(context.translate).toHaveBeenCalledWith('story.dungeon.item.orb-thrown', { name: 'Kecleon' });
-        expect(messages).toContain('localized throw explanation');
+        // The spent-orb line is a key + the target's name, resolved by the
+        // HUD — not a sentence the handler built (doc 30 §1.7).
+        expect(logged).toContainEqual({
+            key: 'story.dungeon.item.orb-thrown',
+            params: { name: 'Kecleon' },
+        });
     });
 
     it.each(['petrify_orb', 'totter_orb'])('%s reports a wholly immune group and is consumed', async item => {
@@ -579,11 +594,11 @@ describe('orb and item refusal feedback', () => {
         const target = shopkeeper();
         target.isBoss = true;
         target.stats.ability = 'Own Tempo';
-        const { handler, context, store, messages } = makeHandler([item], user);
+        const { handler, context, store, keys } = makeHandler([item], user);
         context.getAllEnemies = () => [target];
         expect(await handler.useItem(item, user, context)).toBe(true);
         expect(target.statuses ?? []).toEqual([]);
-        expect(messages.slice(-2)).toEqual([
+        expect(keys().slice(-2)).toEqual([
             'story.dungeon.status.unaffected',
             'story.dungeon.item.orb-no-effect',
         ]);
@@ -592,9 +607,9 @@ describe('orb and item refusal feedback', () => {
 
     it('reports no effect for an empty target list', async () => {
         const user = makeEntity();
-        const { handler, context, store, messages } = makeHandler(['petrify_orb'], user);
+        const { handler, context, store, keys } = makeHandler(['petrify_orb'], user);
         await handler.useItem('petrify_orb', user, context);
-        expect(messages).toContain('story.dungeon.item.orb-no-effect');
+        expect(keys()).toContain('story.dungeon.item.orb-no-effect');
         expect(store.inventory()[0].count).toBe(0);
     });
 
@@ -603,24 +618,24 @@ describe('orb and item refusal feedback', () => {
         const boss = shopkeeper();
         boss.isBoss = true;
         const ordinary = shopkeeper();
-        const { handler, context, messages } = makeHandler(['petrify_orb'], user);
+        const { handler, context, keys } = makeHandler(['petrify_orb'], user);
         context.getAllEnemies = () => [boss, ordinary];
         await handler.useItem('petrify_orb', user, context);
         expect(hasStatus(boss, 'petrified')).toBe(false);
         expect(hasStatus(ordinary, 'petrified')).toBe(true);
-        expect(messages).toContain('story.dungeon.status.unaffected');
-        expect(messages).not.toContain('story.dungeon.item.orb-no-effect');
+        expect(keys()).toContain('story.dungeon.status.unaffected');
+        expect(keys()).not.toContain('story.dungeon.item.orb-no-effect');
     });
 
     it('a thrown Sleep Seed announces a held-item refusal and is consumed', async () => {
         const user = makeEntity();
         const target = shopkeeper();
         target.heldItem = 'sleepless';
-        const { handler, context, store, messages } = makeHandler(['sleep_seed'], user);
+        const { handler, context, store, keys } = makeHandler(['sleep_seed'], user);
         context.getEntityAt = pos => pos.x === 5 && pos.y === 6 ? target : undefined;
         await handler.throwItem('sleep_seed', user, context);
         expect(hasStatus(target, 'sleep')).toBe(false);
-        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(keys()).toContain('story.dungeon.status.unaffected');
         expect(store.inventory()[0].count).toBe(0);
     });
 });

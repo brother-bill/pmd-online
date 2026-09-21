@@ -10,6 +10,7 @@ vi.mock('phaser', async () =>
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AppEvents, EventBus } from '../../events';
+import { pushLog } from '../../../../testing/log-text';
 import { BALANCE } from '../../config/balance.config';
 import {
     dungeonBuyPrice,
@@ -404,8 +405,9 @@ describe('kecleon shop — thievery', () => {
         const emit = vi.spyOn(EventBus, 'emit');
         const messages: string[] = [];
 
-        const committed = commitShopTheft(store as unknown as DungeonTurnStore, m =>
-            void messages.push(m),
+        const committed = commitShopTheft(
+            store as unknown as DungeonTurnStore,
+            pushLog(messages),
         );
 
         expect(committed).toBe(true);
@@ -423,7 +425,7 @@ describe('kecleon shop — thievery', () => {
         const store = fakeStore();
         const messages: string[] = [];
         const commit = () =>
-            commitShopTheft(store as unknown as DungeonTurnStore, m => void messages.push(m));
+            commitShopTheft(store as unknown as DungeonTurnStore, pushLog(messages));
 
         expect(commit()).toBe(false);
 

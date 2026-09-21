@@ -26,6 +26,7 @@ import { TurnEngine } from './turn-engine';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 import type { DungeonEntity, EntityStatus, StatusType, TurnEngineContext } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * G4b — the utility half of the PMD status set (design doc 30 §1.1): Leech
@@ -84,10 +85,10 @@ function makeContext(
         getPhase: () => 'player',
         getRoomIndex: pos => opts.rooms?.[`${pos.x},${pos.y}`] ?? 0xff,
         getEntitiesById: id => entities.find(e => e.id === id),
-        addMessage: msg => void messages.push(msg),
+        addMessage: pushLog(messages),
         removeEntity: () => undefined,
         applyStatusToEntity: (target, status, source, data) =>
-            statusEngine.apply(target, status, msg => messages.push(msg), source, data),
+            statusEngine.apply(target, status, pushLog(messages), source, data),
         spawnDecoy: owner => {
             // The engine's own spawnDecoy needs a grid and a sprite loader;
             // this is the same contract with a tape measure — a body on the
@@ -124,7 +125,7 @@ function tickTimes(
 ): number {
     let total = 0;
     for (let i = 0; i < count; i++) {
-        const { damage } = statusEngine.tick(entity, m => messages?.push(m), env);
+        const { damage } = statusEngine.tick(entity, messages && pushLog(messages), env);
         entity.stats.hp -= damage;
         total += damage;
     }

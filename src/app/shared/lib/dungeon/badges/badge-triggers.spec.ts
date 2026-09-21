@@ -14,6 +14,7 @@ import {
 } from '../../../../../testing/phaser-scene.fake';
 import { TrapType } from '../../../config/trap-table';
 import { CombatResolver } from '../turn-system/combat-resolver';
+import type { LogLine } from '../turn-system/log-line';
 import { EnemyEntity } from '../turn-system/enemy-entity';
 import { StatusEngine } from '../turn-system/status-engine';
 import { TrapEffectHandler } from '../turn-system/trap-effect-handler';
@@ -85,7 +86,7 @@ describe('stat-stage arrows come from the resolver (doc 30 §3.1)', () => {
         const showStatStageChange = vi.fn();
         const raikou = makeEntity({ id: 'e', speciesName: 'Raikou', showStatStageChange });
         raikou.stats.statStages.atk = 0;
-        const messages: string[] = [];
+        const messages: LogLine[] = [];
 
         CombatResolver.applyStatStageDeltas(raikou, { atk: -2 }, messages);
 

@@ -8,6 +8,7 @@ import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity } from './entity-types';
 import { setGameplayRng, resetGameplayRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
+import { logText, logTexts } from '../../../../../testing/log-text';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -50,13 +51,15 @@ describe('defeat evidence', () => {
         const { store, player, engine, internals, enemy } = harness();
         player.stats.hp = 3;
         player.statuses = [{ type: 'paralysis', turnsLeft: 4 }];
-        for (let i = 0; i < BALANCE.defeatLogLines + 5; i++) store.addMessage(`Earlier ${i}`);
+        for (let i = 0; i < BALANCE.defeatLogLines + 5; i++) {
+            store.addMessage('dungeon.log.combat.critical');
+        }
         store.advanceTurn();
-        store.addMessage('Pikachu used the Petrify Orb!');
+        store.addMessage('dungeon.log.item.used', { name: 'Pikachu', item: 'Petrify Orb' });
         const result = CombatResolver.resolve(enemy, { type: 'attack', moveName: 'Sucker Punch' }, engine)[0];
         expect(result.targetDefeated).toBe(true);
         expect(store.dungeonActive()).toBe(true);
-        expect(store.messages().at(-1)?.text).toBe('Pikachu fainted!');
+        expect(logText(store.messages().at(-1)!)).toBe('Pikachu fainted!');
         await internals.handlePlayerDown();
         expect(store.dungeonActive()).toBe(false);
         expect(store.fatalDamage()).toMatchObject({
@@ -64,11 +67,14 @@ describe('defeat evidence', () => {
             statuses: ['Paralysis'],
         });
         expect(store.defeatMessages()).toHaveLength(BALANCE.defeatLogLines);
-        expect(store.defeatMessages().some(line => line.text === 'Pikachu used the Petrify Orb!')).toBe(true);
-        expect(store.defeatMessages().slice(-5).map(line => line.text).join('\n')).toContain(`${result.damage} damage`);
-        expect(store.defeatMessages().at(-1)).toEqual({ text: 'You fainted! Your team was sent back...', turn: 1 });
+        expect(logTexts(store.defeatMessages())).toContain('Pikachu used the Petrify Orb!');
+        expect(logTexts(store.defeatMessages().slice(-5)).join('\n')).toContain(`${result.damage} damage`);
+        expect(store.defeatMessages().at(-1)).toEqual({
+            key: 'dungeon.log.party.leader-defeated',
+            turn: 1,
+        });
         const retained = [...store.defeatMessages()];
-        store.addMessage('Later event');
+        store.addMessage('dungeon.log.combat.critical');
         player.statuses.length = 0;
         expect(store.defeatMessages()).toEqual(retained);
         expect(store.fatalDamage()?.statuses).toEqual(['Paralysis']);
@@ -81,7 +87,7 @@ describe('defeat evidence', () => {
         CombatResolver.applyReplicatedHit(enemy, player, 'Sucker Punch', { damage: 84 }, true, engine);
         await internals.handlePlayerDown();
         expect(store.fatalDamage()).toMatchObject({ source: 'Kecleon', move: 'Sucker Punch', damage: 84, statuses: ['Petrified'] });
-        expect(store.defeatMessages().some(line => line.text.includes('84 damage'))).toBe(true);
+        expect(logTexts(store.defeatMessages()).some(text => text.includes('84 damage'))).toBe(true);
     });
 
     it('records a lethal status tick before its status expires', async () => {
@@ -91,7 +97,9 @@ describe('defeat evidence', () => {
         player.statuses = [{ type: 'poison', turnsLeft: 1, data: { tickCounter: 1 } }];
         await internals.processPersonalWorldPhase();
         expect(store.fatalDamage()).toMatchObject({ source: 'Poison', damage: 1, statuses: ['Poison'] });
-        expect(store.defeatMessages().some(line => line.text.includes('poison hurt'))).toBe(true);
+        expect(logTexts(store.defeatMessages()).some(text => text.includes('poison hurt'))).toBe(
+            true,
+        );
     });
 
     it('replaces a revived attack with the subsequent starvation death', async () => {
@@ -112,7 +120,7 @@ describe('defeat evidence', () => {
         player.stats.hp = 5;
         await internals.applyTrapDamage(player, 20, 'Spike Trap');
         expect(store.fatalDamage()).toMatchObject({ source: 'Spike Trap', damage: 20 });
-        expect(store.defeatMessages().at(-1)?.text).toContain('sent back');
+        expect(logText(store.defeatMessages().at(-1)!)).toContain('sent back');
         store.resumeDungeon();
         expect(store.fatalDamage()).toBeNull();
         expect(store.defeatMessages()).toEqual([]);

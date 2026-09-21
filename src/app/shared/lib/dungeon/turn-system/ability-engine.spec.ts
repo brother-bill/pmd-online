@@ -11,6 +11,7 @@ import {
 import { StatusEngine, hasStatus } from './status-engine';
 import type { DungeonEntity, StatusType } from './entity-types';
 import type { PMDMove } from '../../pokemon-data';
+import { pushLog } from '../../../../../testing/log-text';
 
 function ent(id: string, ability: string, hp = 30): DungeonEntity {
     return {
@@ -40,7 +41,7 @@ function harness(rolls: number[]) {
             return true; // simulate a successful (non-immune) application
         },
         dealRecoil: (e, amount) => recoils.push({ id: e.id, amount }),
-        addMessage: m => messages.push(m),
+        addMessage: pushLog(messages),
     };
     return { hooks, statuses, recoils, messages };
 }
