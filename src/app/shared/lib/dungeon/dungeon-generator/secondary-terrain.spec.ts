@@ -7,10 +7,6 @@ import { floorSeedFrom } from '../rng';
 import { BALANCE, getSecondaryTerrainDensity } from '../../../config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../config/dungeon-registry';
 import { secondaryTerrainFor } from '../../../config/secondary-terrain.config';
-import {
-    SECONDARY_TERRAIN_RUN_DL,
-    SECONDARY_TERRAIN_RUN_SEED,
-} from '../../../../../testing/secondary-terrain-seed';
 
 /**
  * Secondary terrain generation (doc 30 §1.3), the half of the feature that
@@ -198,64 +194,6 @@ describe('secondary terrain generation', () => {
             expect(replay.dungeon_generation_info).toEqual(first.dungeon_generation_info);
             expect(other.dungeon_data.list_tiles).not.toEqual(first.dungeon_data.list_tiles);
         }
-    }, 120_000);
-});
-
-describe('the floor e2e/tests/secondary-terrain.spec.ts is pinned to', () => {
-    /**
-     * The e2e enters Tiny Woods on a fixed run seed because "walk a few
-     * floors and hope for water" is a coin flip — about a third of DL-3
-     * floors carry any (see `src/testing/secondary-terrain-seed.ts`).
-     *
-     * That makes the seed a fixture, and a fixture nothing asserts is a
-     * fixture that rots: retune `secondary_structures_budget`, the room
-     * tables or `floorGenerationProps` and the e2e goes red five minutes
-     * into a browser run, looking exactly like the flake it replaced. This
-     * is the two-second version of that failure, and it says what to do.
-     *
-     * The arguments below are the SCENE's (`dungeon.scene.ts` →
-     * `buildDungeon`), not a convenient subset: same floor seed derivation,
-     * same hidden-stairs roll, same per-DL floor properties.
-     */
-    it('still holds water a Water type can walk to', () => {
-        const floorSeed = floorSeedFrom(SECONDARY_TERRAIN_RUN_SEED, 1);
-        const { result } = DungeonGenerator.generateReachableFloor({
-            storeAllSteps: false,
-            seed: floorSeed,
-            hiddenStairs: floorHasHiddenStairs(floorSeed),
-            floorProperties: floorGenerationProps(SECONDARY_TERRAIN_RUN_DL),
-        });
-        const step = result.generationSteps[result.generationSteps.length - 1];
-        const tiles = step.dungeon_data.list_tiles;
-        const info = step.dungeon_generation_info;
-        const spawn = { x: info.player_spawn_x, y: info.player_spawn_y };
-
-        // Water the leader can reach: a secondary tile with a ground tile
-        // beside it that the spawn connects to. That last cardinal step from
-        // the shore onto the tile is the move the e2e makes.
-        const wadeable: { x: number; y: number }[] = [];
-        for (let x = 0; x < tiles.length; x++) {
-            for (let y = 0; y < tiles[x].length; y++) {
-                if (tiles[x][y].terrain_flags.terrain_type !== TerrainType.TERRAIN_SECONDARY) {
-                    continue;
-                }
-                const shore = [
-                    { x: x + 1, y },
-                    { x: x - 1, y },
-                    { x, y: y + 1 },
-                    { x, y: y - 1 },
-                ].filter(p => isReachableOnFoot(tiles, spawn, p));
-                if (shore.length > 0) wadeable.push({ x, y });
-            }
-        }
-        expect(
-            wadeable.length,
-            `run seed ${SECONDARY_TERRAIN_RUN_SEED} no longer floods floor 1 of a DL-` +
-                `${SECONDARY_TERRAIN_RUN_DL} dungeon. Re-pick one (scan run seeds for a ` +
-                'floor with reachable TERRAIN_SECONDARY) and update ' +
-                'src/testing/secondary-terrain-seed.ts — do NOT hand the e2e more floors ' +
-                'to hunt through.',
-        ).toBeGreaterThan(0);
     }, 120_000);
 });
 

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
-import { SECONDARY_TERRAIN_RUN_SEED } from '../../src/testing/secondary-terrain-seed';
+import { SECONDARY_TERRAIN_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 
 /**
  * Secondary terrain, end to end (doc 30 §1.3).
@@ -30,7 +30,7 @@ import { SECONDARY_TERRAIN_RUN_SEED } from '../../src/testing/secondary-terrain-
  *
  *  - the floor was whatever `Math.random()` handed `startRun`, so the spec
  *    walked up to four floors hoping one of them was wet. About a third of
- *    DL-3 floors are (see `src/testing/secondary-terrain-seed.ts` for the
+ *    DL-3 floors are (see `src/testing/e2e-floor-seeds.ts` for the
  *    measurement and for why a starter floor is ever wet given
  *    `secondaryTerrainDensityByDL` switches rivers off below DL 5), which
  *    leaves roughly one run in eight meeting none;
@@ -216,7 +216,7 @@ test.describe('secondary terrain: a Water-type leader in a water dungeon', () =>
 
         // Pin the seed the party panel's "Enter!" is about to start the run
         // with, so floor 1 is the floor measured in
-        // `src/testing/secondary-terrain-seed.ts` — 20 secondary tiles, all
+        // `src/testing/e2e-floor-seeds.ts` — 20 secondary tiles, all
         // of them reachable on foot — rather than a fresh `Math.random()`
         // one that may hold no water at all.
         //
@@ -266,8 +266,8 @@ test.describe('secondary terrain: a Water-type leader in a water dungeon', () =>
         expect(
             water.length,
             `no secondary terrain on the pinned floor (seed ${SECONDARY_TERRAIN_RUN_SEED}) — ` +
-                'if the generator or BALANCE changed, the unit spec next to the generator ' +
-                'says so too, and the seed needs re-picking rather than the budget widening',
+                'if the generator or BALANCE changed, e2e-floor-seeds.spec.ts says so too, ' +
+                'and the seed needs re-picking rather than the budget widening',
         ).toBeGreaterThan(0);
 
         // The dungeon's terrain kind comes from its theme tags — Tiny Woods
