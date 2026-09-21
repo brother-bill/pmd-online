@@ -243,11 +243,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     disable: {
         pmdDescription:
             'Seals the last move the target used. That one move cannot be chosen again until the seal wears off; everything else, and the regular attack, still work.',
-        // The X over the sealed move — same art Imprison uses. Declared here
-        // rather than in the type-burst list below because one key may only
-        // be spelled once: a second `disable:` entry there would silently
-        // drop this description rather than add to it.
-        particleKey: 'X_RSE',
     },
 
     // ─── Typeless moves ───
@@ -304,8 +299,8 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     glare: { particleKey: 'Leer' }, // Leer IS the glare
     lockon: { particleKey: 'Lock_On' }, // its own art, hyphen aside
     mindreader: { particleKey: 'Lock_On' }, // the same sure-hit effect
-    // (`disable` shares this art — declared above, with its description.)
-    imprison: { particleKey: 'X_RSE' }, // an X over the sealed move, both ways round
+    disable: { particleKey: 'X_RSE' }, // an X over the sealed move
+    imprison: { particleKey: 'X_RSE' }, // ditto, both ways round
     block: { particleKey: 'Mean_Look.None' }, // the no-escape stare (one of its two versions)
     whirlwind: { particleKey: 'Gust_Wind' }, // blown away
     smokescreen: { particleKey: 'Smoke_Black' },
