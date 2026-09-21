@@ -1,5 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import type { UnlockRunRef } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
+import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import { ProgressService } from '../progress/progress.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import type { GateSnapshot } from '../../../shared/lib/progression/gate';
@@ -15,9 +17,15 @@ import { buildGateSnapshot } from './gate-snapshot';
  * A thin orchestration layer over three pure things — `buildGateSnapshot`,
  * `evaluateUnlocks` and `ProgressService`'s persistence — and it is thin on
  * purpose: everything that decides anything is a pure function over a
- * snapshot of RxDB, so doc 21 §6's OFF-1 holds structurally. This service
- * injects exactly two other services, neither of which is an HTTP client,
- * and `offline-gates.spec.ts` fails if that ever stops being true.
+ * snapshot of RxDB, so doc 21 §6's OFF-1 holds structurally. Every service it
+ * injects is a LOCAL read or write and none of them is an HTTP client, and
+ * `offline-gates.spec.ts` fails if that ever stops being true.
+ *
+ * `UnlockLedgerStore` is the third of them and the newest (owner 2026-09-21):
+ * opening a door now also writes an audit row saying what the save held when
+ * it opened. That row is an outbox entry in RxDB — the FLUSH lives in a
+ * different service this one may not name — so nothing here has become a
+ * server round trip, and nothing here can be made to wait on one.
  *
  * REFRESH ON READ. Beats, clears and rank all move from places that do not
  * know this service exists (a boss floor, a mission payout, a story scene),
@@ -33,6 +41,7 @@ import { buildGateSnapshot } from './gate-snapshot';
 export class ProgressionService {
     private readonly save = inject(SaveService);
     private readonly progress = inject(ProgressService);
+    private readonly ledger = inject(UnlockLedgerStore);
 
     private readonly _state = signal<UnlockState>(emptyUnlockState());
     /** Last evaluated web. Empty until the first `refresh()` resolves. */
@@ -97,7 +106,13 @@ export class ProgressionService {
      * is the single most common reason a gate flips, so it is the one place
      * worth pushing rather than waiting for the next read.
      */
-    async recordClear(def: Pick<DungeonDef, 'index' | 'id'>): Promise<void> {
+    async recordClear(def: Pick<DungeonDef, 'index' | 'id'>, run?: UnlockRunRef): Promise<void> {
+        // The audit row is written BEFORE the clear lands, so its prerequisite
+        // snapshot describes the save as it stood when the run was won rather
+        // than as it stands one line later, with the clear already folded in.
+        // A snapshot that already contains the thing it is meant to justify
+        // justifies nothing (owner 2026-09-21).
+        await this.audit('dungeon-clear', def.id, { run });
         await this.progress.markCleared(def.index, def.id);
         await this.refresh();
     }
@@ -115,20 +130,57 @@ export class ProgressionService {
     private async evaluate(): Promise<UnlockState> {
         await this.progress.whenLoaded();
         const profile = await this.save.getProfile();
+        // Captured before `applyUnlocks` folds the new state in: these two
+        // sets are what makes "newly opened" meaningful, and they are also the
+        // state the audit rows below are justified against.
+        const hadDungeons = new Set(this.progress.unlockedIds());
+        const hadRegions = new Set(this.progress.arrivedRegionIds());
         this.snapshot = buildGateSnapshot({
             profile,
             clearedIds: this.progress.clearedIds(),
-            arrivedRegionIds: this.progress.arrivedRegionIds(),
+            arrivedRegionIds: hadRegions,
         });
         const state = evaluateUnlocks(this.snapshot, {
             // Doc 21 §3.5: what was open stays open. The save's own sets are
             // the seed, so a v1 save that the web would not have opened yet
             // keeps every door it had.
-            regions: this.progress.arrivedRegionIds(),
-            dungeons: this.progress.unlockedIds(),
+            regions: hadRegions,
+            dungeons: hadDungeons,
         });
+        // Audit BEFORE persisting, for the reason `recordClear` gives: a
+        // snapshot taken after `applyUnlocks` would already contain the door
+        // it is being asked to account for.
+        for (const id of state.regions) if (!hadRegions.has(id)) await this.audit('region-open', id);
+        for (const id of state.dungeons) {
+            if (!hadDungeons.has(id)) await this.audit('dungeon-unlock', id);
+        }
         await this.progress.applyUnlocks(state.dungeons, state.regions);
         this._state.set(state);
         return state;
+    }
+
+    /**
+     * Queue one row for the unlock audit ledger (owner 2026-09-21).
+     *
+     * Awaited rather than fired off, so the row is durable before the unlock
+     * it describes is — but it cannot fail loudly: `UnlockLedgerStore.record`
+     * swallows its own errors by contract, because an unlock is the player's
+     * the moment the game grants it and bookkeeping must never be able to take
+     * it back. `refresh()` is called from every consumer on read, so this runs
+     * on a path that must stay cheap: it is one profile read already in hand
+     * plus one `pmdProgress` read, and only on the passes that actually opened
+     * something.
+     */
+    private async audit(
+        kind: 'dungeon-clear' | 'dungeon-unlock' | 'region-open',
+        unlockId: string,
+        extra: { run?: UnlockRunRef } = {},
+    ): Promise<void> {
+        const profile = await this.save.getProfile();
+        await this.ledger.record(
+            kind,
+            unlockId,
+            await this.ledger.snapshot(profile, extra.run ? { run: extra.run } : {}),
+        );
     }
 }

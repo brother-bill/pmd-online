@@ -1907,8 +1907,11 @@ export class HubWorldScene extends DistrictScene {
                         }),
                 );
                 await this.storyState.markBeat('square.plot');
-                // The campsite exists from this moment (home.config tier 0)
-                await this.save.updateHome({ tier: 0, visibility: 'private' });
+                // The campsite exists from this moment (home.config tier 0).
+                // Through HomeDeedsService because the stamp is no longer one
+                // write: it carries an unlock-ledger row with it, and the heal
+                // path has to produce the identical save.
+                await this.homeDeeds.grantPlot();
                 this.openPlotRoad();
                 return;
             }
