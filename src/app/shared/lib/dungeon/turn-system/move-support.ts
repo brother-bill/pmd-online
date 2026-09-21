@@ -68,7 +68,7 @@ export const CURSE_MOVE = 'Curse';
 export const DECOY_MOVE = 'Substitute';
 
 /**
- * The third move the dex can't route (doc 30 §1.1, G4c). Ingrain, Torment and
+ * The third of the four (doc 30 §1.1, G4c). Ingrain, Torment and
  * Disable all carry a `volatileStatus` that `mapDexStatus` now maps, so they
  * needed no entry anywhere; Perish Song carries NONE — in the dex it is an
  * `onHitField` hook we don't run, so there is no volatile to whitelist and no
@@ -95,6 +95,29 @@ export const PERISH_SONG_MOVE = 'Perish Song';
 export const INGRAIN_MOVE = 'Ingrain';
 
 /**
+ * Rest (doc 30 §1.1, G4d) — the FOURTH move the dex can't route, and the one
+ * with the least on its dex entry of any of them.
+ *
+ * `moves.get('Rest')` carries a category and nothing else: no `status`, no
+ * `volatileStatus`, no `boosts`, no `heal`. Both halves of Rest live in an
+ * `onHit` hook we do not run, so `isMoveImplemented` answered no and
+ * `filterImplementedMoves` has been stripping it out of every learnset —
+ * which is correct behaviour for a move the engine could not perform, and is
+ * exactly what this ticket is here to end.
+ *
+ * The shipped EoS description is the specification: "Gives the user a Napping
+ * status. A Pokémon with the Napping status falls asleep, THEN LATER awakens
+ * with all HP restored and status problems healed." So the resolver branches
+ * on this name to lay `napping` on the user, and `StatusEngine.wakeFromNap`
+ * pays the heal out when — and only when — the clock reaches zero. Whoever
+ * later teaches the dex to hand over an `onHit` must not let Rest fall back
+ * onto the generic path: a `status: 'slp'` plus a full `heal` would sleep the
+ * user AND heal it on the same turn, which is a free full restore with a nap
+ * thrown in after.
+ */
+export const NAPPING_MOVE = 'Rest';
+
+/**
  * Non-Ghost Curse's mainline spread, in the dex's own `boosts` shape so it
  * drops straight into `applyStatStages` (which then maps `spe` onto the PMD
  * travel-speed level, as it does for every other Speed change).
@@ -115,8 +138,9 @@ export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, 
  *    volatile that maps into the PMD status set, or self-heal — or they set
  *    a floor weather the engine models (WEATHER_SETTING_MOVES), or they
  *    grant one of the defensive states (DEFENSIVE_STATUS_MOVES), or they are
- *    one of the three moves the dex can't describe (CURSE_MOVE, DECOY_MOVE,
- *    PERISH_SONG_MOVE). Hazards, cures, side-wide buffs and the like are
+ *    one of the four moves the dex can't describe (CURSE_MOVE, DECOY_MOVE,
+ *    PERISH_SONG_MOVE, NAPPING_MOVE). Hazards, cures, side-wide buffs and
+ *    the like are
  *    still not modelled → still blocked.
  *
  * Runtime keeps its own honesty net for legacy saved movesets: an
@@ -131,7 +155,7 @@ export function isMoveImplemented(moveName: string, genNum = 9): boolean {
     if (WEATHER_SETTING_MOVES[moveName]) return true;
     if (DEFENSIVE_STATUS_MOVES[moveName]) return true;
     if (moveName === CURSE_MOVE || moveName === DECOY_MOVE) return true;
-    if (moveName === PERISH_SONG_MOVE) return true;
+    if (moveName === PERISH_SONG_MOVE || moveName === NAPPING_MOVE) return true;
     return !!(
         move.boosts ||
         (move.status && mapDexStatus(String(move.status))) ||
