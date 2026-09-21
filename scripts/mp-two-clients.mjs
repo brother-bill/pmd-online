@@ -29,6 +29,7 @@
  *   node scripts/mp-two-clients.mjs --watch         # + desync watcher
  *   node scripts/mp-two-clients.mjs --dungeon       # + both enter a dungeon together
  *   node scripts/mp-two-clients.mjs --dungeon --items   # + the floor-item scenario
+ *   node scripts/mp-two-clients.mjs --boss          # + the boss-arena spawn scenario
  *   node scripts/mp-two-clients.mjs --headless --watch --seconds 90
  *   node scripts/mp-two-clients.mjs --dungeon --dupe-probe   # thrown-gift dupe
  *
@@ -38,6 +39,9 @@
  *   --watch         poll both clients and report only DISAGREEMENTS
  *   --dungeon       after pairing, take both into Tiny Woods
  *   --items         run the floor-item scenario (implies --dungeon)
+ *   --boss          run the boss-arena spawn scenario (implies --dungeon):
+ *                   both jump to the arena, sit through the cutscene, and
+ *                   the tiles they end up on are compared across clients
  *   --walk          keep both players stepping, so rounds turn over at
  *                   gameplay rate instead of once per 60s AFK backstop
  *                   (use with --dungeon — an idle floor barely moves)
@@ -53,7 +57,7 @@
  *
  * This is a DEBUG harness, not a spec: it asserts nothing and fails nothing.
  * It exists so a human (or an agent) can watch two clients disagree — with
- * TWO exceptions, both of which drive a scenario end to end and exit
+ * THREE exceptions, each of which drives a scenario end to end and exits
  * non-zero on a real result:
  *
  *  - `--dupe-probe` reproduces the thrown-gift duplication (see `dupeProbe`
@@ -61,6 +65,8 @@
  *  - `--items` drives the floor-item sequence and prints ✓/✗ per step,
  *    because "does the host see the item" is a yes/no question with a right
  *    answer and no human worth making watch for it.
+ *  - `--boss` takes both into a boss arena and compares where the cutscene
+ *    left them, which is the one bug a screenshot of ONE client cannot show.
  */
 
 import { createRequire } from 'node:module';
@@ -120,7 +126,8 @@ const URL = opt('url', 'http://localhost:4201');
 const HEADLESS = flag('headless');
 const WATCH = flag('watch');
 const ITEMS = flag('items');
-const DUNGEON = flag('dungeon') || ITEMS;
+const BOSS = flag('boss');
+const DUNGEON = flag('dungeon') || ITEMS || BOSS;
 const WALK = flag('walk');
 const ADVANCE = Number(opt('advance', '0'));
 const DUPE_PROBE = flag('dupe-probe');
@@ -335,6 +342,111 @@ async function runItemScenario(host, guest) {
     return failures;
 }
 
+/**
+ * The boss-arena spawn scenario (owner report 2026-09-21).
+ *
+ * "When we load into a boss cutscene, after the scene ends and the fight
+ * begins, it spawns all players on the same tile, so they start teleporting
+ * people elsewhere in the room."
+ *
+ * The arena hands out one `playerSpawn`, and the intro cutscene walks the
+ * LOCAL player to the middle of the room — which is every client, for its
+ * own player. So the fight opened with the whole party claiming one tile,
+ * `EntityGrid` refusing the stack, and the losers being shoved somewhere
+ * else ("A teammate got there first!").
+ *
+ * Both clients jump to the arena with the `G` debug hotkey (`?debug`, the
+ * same key a human uses to skip the grind), click the cutscene through, and
+ * then answer the three questions the report is made of: are they on
+ * different tiles, do the two clients AGREE about which tiles, and did
+ * anyone get displaced getting there.
+ */
+async function runBossScenario(a, b) {
+    const failures = [];
+    const check = (label, ok, detail = '') => {
+        console.log(`  ${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+        if (!ok) failures.push(label);
+    };
+    const tile = c =>
+        c.page.evaluate(() => window.__pmdTestApi.dungeonState().player?.position ?? null);
+    const key = p => (p ? `${p.x},${p.y}` : 'nowhere');
+    const state = c =>
+        c.page.evaluate(() => ({
+            onBossFloor: window.__pmdTestApi.runState().onBossFloor,
+            enemies: window.__pmdTestApi.dungeonState().enemyCount,
+            mirrors: window.__pmdTestApi.peerMirrors(),
+            selfId: window.__pmdTestApi.partyState().selfId,
+            messages: window.__pmdTestApi.dungeonState().messages ?? [],
+        }));
+
+    console.log('\n  ── boss arena: one tile each ──\n');
+
+    for (const c of [a, b]) {
+        // Phaser's keyboard is on window; a focused chat box would eat the G.
+        await c.page.evaluate(() => document.activeElement?.blur?.());
+        await c.page.keyboard.press('g');
+    }
+    for (const c of [a, b]) {
+        await until(c.page, () => window.__pmdTestApi.runState().onBossFloor === true, {
+            label: `${c.tag} boss floor`,
+            timeout: 60_000,
+        }).catch(e => note(`${c.tag}: ${e.message}`));
+    }
+
+    // Click the cutscene through on both clients until the guardian is
+    // actually spawned — the intro ends by swapping the lone stand-in for
+    // the real fight, so `enemyCount` is the handover, not a timer.
+    const deadline = Date.now() + 180_000;
+    for (;;) {
+        const [sa, sb] = [await state(a), await state(b)];
+        if (sa.enemies > 0 && sb.enemies > 0) break;
+        if (Date.now() > deadline) {
+            note('the cutscene never handed over — is a choice box waiting?');
+            break;
+        }
+        for (const c of [a, b]) {
+            // Only ever click the box itself: the story dialog advances on
+            // click, and a stray Enter in the dungeon opens the chat.
+            const box = c.page.locator('[role=dialog]').first();
+            if (await box.isVisible().catch(() => false)) {
+                await box.click({ timeout: 1_000 }).catch(() => {});
+            }
+        }
+        await new Promise(r => setTimeout(r, 350));
+    }
+
+    const [sa, sb] = [await state(a), await state(b)];
+    const [ta, tb] = [await tile(a), await tile(b)];
+    check('both clients are in the arena', sa.onBossFloor && sb.onBossFloor);
+    check('the boss is up on both', sa.enemies > 0 && sb.enemies > 0,
+        `A:${sa.enemies} B:${sb.enemies}`);
+
+    // THE regression: one spawn tile for the whole party.
+    check('the two players are on different tiles', !!ta && !!tb && key(ta) !== key(tb),
+        `A:${key(ta)} B:${key(tb)}`);
+
+    // Distinct on each screen is not enough — both screens have to agree,
+    // or the host is resolving the fight against a teammate who isn't there.
+    const mirrorOf = (s, peerSelfId) =>
+        s.mirrors.find(m => m.id === `peer-${peerSelfId}`) ?? null;
+    const aSeesB = mirrorOf(sa, sb.selfId);
+    const bSeesA = mirrorOf(sb, sa.selfId);
+    check('A sees B where B says it is', !!aSeesB && key(aSeesB) === key(tb),
+        `A sees ${key(aSeesB)}, B is on ${key(tb)}`);
+    check('B sees A where A says it is', !!bSeesA && key(bSeesA) === key(ta),
+        `B sees ${key(bSeesA)}, A is on ${key(ta)}`);
+
+    // The symptom the owner actually watched happen.
+    for (const [c, s] of [[a, sa], [b, sb]]) {
+        const shoved = s.messages.filter(m => /got there first|swapped places/i.test(m));
+        check(`${c.tag} was never displaced`, shoved.length === 0, shoved.join(' | '));
+    }
+
+    note(`A log: ${sa.messages.join(' | ')}`);
+    note(`B log: ${sb.messages.join(' | ')}`);
+    return failures;
+}
+
 /** Set by --watch; prints how much of the run was actually comparable. */
 let reportWatch = () => {};
 
@@ -450,6 +562,25 @@ async function main() {
             // The scenario is the whole run only when nothing else was
             // asked for. Every other flag drives the SAME pair afterwards,
             // so returning here would silently skip it.
+            if (
+                !WATCH && SECONDS === 0 && !BOSS &&
+                !RELOAD && !KILL_HOST && !DUPE_PROBE && !WALK && ADVANCE <= 0
+            ) {
+                await browser.close();
+                return;
+            }
+        }
+
+        if (BOSS) {
+            // Runs last of the two scenarios on purpose: it ends the party
+            // on a boss floor there is no walking off.
+            const failures = await runBossScenario(a, b);
+            if (failures.length) {
+                console.log(`\n  ${failures.length} boss-spawn step(s) FAILED\n`);
+                await browser.close();
+                process.exit(1);
+            }
+            console.log('\n  all boss-spawn steps passed\n');
             if (
                 !WATCH && SECONDS === 0 &&
                 !RELOAD && !KILL_HOST && !DUPE_PROBE && !WALK && ADVANCE <= 0
