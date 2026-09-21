@@ -1244,9 +1244,11 @@ export class DungeonScene extends BaseScene {
                 // Facing-only drift: snap the pose in place
                 enemy.warpTo({ ...enemy.position }, live.dir as Direction8);
             } else {
-                const occupant = this.entityGrid.getAt(live.pos);
-                if (occupant && occupant.id !== id) continue; // retry next tick
-                this.entityGrid.moveEntity(enemy, { ...enemy.position }, { ...live.pos });
+                // A teammate mirror yields the tile (EntityGrid.claimStep);
+                // a real body keeps it and we retry next tick.
+                if (!this.entityGrid.claimStep(enemy, { ...enemy.position }, { ...live.pos })) {
+                    continue;
+                }
                 enemy.warpTo({ ...live.pos }, live.dir as Direction8);
             }
             if (live.hp >= 0) enemy.stats.hp = Math.min(enemy.stats.maxHp, live.hp);
@@ -1478,6 +1480,16 @@ export class DungeonScene extends BaseScene {
             if (outOfPlay(peer)) continue;
             const to = { x: peer.x, y: peer.y };
             let mirror = this.peerMirrors.get(peer.peerId);
+            // A mirror that is no longer indexed on its own tile yielded it
+            // to a stronger claim (EntityGrid.claim/claimStep) and has to be
+            // re-derived from this sample rather than left as a ghost —
+            // invisible to `getAt`, so everything walks through it, and still
+            // holding a slot in `peerMirrors` so nothing rebuilds it.
+            if (mirror && !this.entityGrid.isIndexed(mirror)) {
+                this.entityGrid.remove(mirror); // also out of the entity list
+                this.peerMirrors.delete(peer.peerId);
+                mirror = undefined;
+            }
             if (
                 mirror &&
                 mirror.speciesName !== peer.species &&
@@ -5760,8 +5772,16 @@ export class DungeonScene extends BaseScene {
         return { x: tileToWorld(peer.x), y: tileToWorld(peer.y) };
     }
 
-    /** Puppet client: replay one host-ordered enemy action (doc 10 §2). */
-    private async applyReplicatedEnemyAction(act: {
+    /**
+     * Puppet client: replay one host-ordered enemy action (doc 10 §2).
+     *
+     * A MOVE returns nothing on purpose, so FloorSyncService's ordered queue
+     * keeps draining: the step has already been committed to the grid, and
+     * only its walk tween is still outstanding. An ATTACK returns its promise
+     * — that one really does change the world (damage, status, faints) and
+     * the next event must not be applied over the top of it.
+     */
+    private applyReplicatedEnemyAction(act: {
         enemyId: string;
         action: 'move' | 'attack';
         direction: string;
@@ -5769,14 +5789,16 @@ export class DungeonScene extends BaseScene {
         moveName?: string;
         at?: { x: number; y: number };
         hits?: ReplicatedHit[];
-    }): Promise<void> {
+    }): Promise<void> | void {
         const engine = this.turnEngine;
         if (!engine || this.floorSync.isHosting()) return;
         const dir = (act.direction || 'down') as Direction8;
         if (act.action === 'move' && act.to) {
-            await engine.applyReplicatedEnemyMove(act.enemyId, { ...act.to }, dir);
-        } else if (act.action === 'attack') {
-            await engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName, act.hits);
+            engine.applyReplicatedEnemyMove(act.enemyId, { ...act.to }, dir);
+            return;
+        }
+        if (act.action === 'attack') {
+            return engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName, act.hits);
         }
     }
 

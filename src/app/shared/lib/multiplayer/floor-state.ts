@@ -471,6 +471,19 @@ export function isEnemyDefeated(state: FloorSimState, enemyId: string): boolean 
     return state.defeatedEnemies.includes(enemyId);
 }
 
+/**
+ * The live enemy standing on this tile, from SHARED state (doc 10 §2), or
+ * undefined. `pos.x < 0` is "the host has never said" and `hp === 0` is a
+ * body on its way off the board — same predicate `peersInDanger` uses.
+ */
+export function enemyAt(state: FloorSimState, at: GridPos): string | undefined {
+    for (const [enemyId, enemy] of Object.entries(state.enemies ?? {})) {
+        if (enemy.pos.x < 0 || enemy.hp === 0) continue;
+        if (enemy.pos.x === at.x && enemy.pos.y === at.y) return enemyId;
+    }
+    return undefined;
+}
+
 /** THE reducer: every peer (host included) applies events only through here. */
 export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimState {
     if (event.floor !== state.floor) return state;

@@ -36,6 +36,12 @@
  *   --headless      no windows (CI / quick capture)
  *   --watch         poll both clients and report only DISAGREEMENTS
  *   --dungeon       after pairing, take both into Tiny Woods
+ *   --walk          keep both players stepping, so rounds turn over at
+ *                   gameplay rate instead of once per 60s AFK backstop
+ *                   (use with --dungeon — an idle floor barely moves)
+ *   --advance <n>   every n seconds, take BOTH clients down a floor
+ *                   (`__pmdTestApi.advanceFloor`) — the floor-rebuild path
+ *                   the owner's "usually when entering a new floor" names
  *   --dupe-probe    (with --dungeon) run the thrown-gift duplication check
  *   --reload        reload B and report whether it rejoins on its own
  *   --kill-host     close whichever client holds the floor, and report who
@@ -106,6 +112,8 @@ const URL = opt('url', 'http://localhost:4201');
 const HEADLESS = flag('headless');
 const WATCH = flag('watch');
 const DUNGEON = flag('dungeon');
+const WALK = flag('walk');
+const ADVANCE = Number(opt('advance', '0'));
 const DUPE_PROBE = flag('dupe-probe');
 const RELOAD = flag('reload');
 const KILL_HOST = flag('kill-host');
@@ -135,7 +143,12 @@ async function openClient(browser, tag, starter) {
         const text = m.text();
         if (text.includes('[MPSync')) {
             if (!QUIET) say(tag, text);
-        } else if (/error|failed|uncaught/i.test(text) && m.type() === 'error') {
+        } else if (m.type() === 'error') {
+            // EVERY console.error, not just ones whose text says "error":
+            // `EntityGrid`'s refusal to stack two entities on one tile reads
+            // "enemy-0 cannot step onto peer-… at 9,18", and that line is the
+            // whole story when a replicated enemy step goes missing. It was
+            // filtered out by a keyword match and cost a repro run to notice.
             say(tag, `!! ${text.slice(0, 200)}`);
         }
     });
@@ -166,6 +179,9 @@ async function openPartyDialog(page) {
     const partyTab = page.getByRole('tab', { name: /party/i });
     if (await partyTab.count()) await partyTab.first().click().catch(() => {});
 }
+
+/** Set by --watch; prints how much of the run was actually comparable. */
+let reportWatch = () => {};
 
 async function main() {
     const browser = await chromium.launch({
@@ -356,6 +372,42 @@ async function main() {
         }
     }
 
+    // ── keep the floor busy ────────────────────────────────────────────────
+    //
+    // An idle party is a terrible test bed: nobody spends their allowance, so
+    // the round only turns over on the host's 60s AFK backstop and the enemy
+    // phase runs about five times in five minutes. Stepping both players puts
+    // the round back on gameplay cadence (~1/s), which is the rate the enemy
+    // replication actually has to keep up with.
+    if (WALK) {
+        note('walking both players (rounds turn over on actions, not the AFK timer)…');
+        const KEYS = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'];
+        let step = 0;
+        const walk = async () => {
+            // Opposite phases, so the two are not forever stepping in lockstep
+            // into each other and trading `occupied` rejections.
+            const ka = KEYS[step % KEYS.length];
+            const kb = KEYS[(step + 2) % KEYS.length];
+            step++;
+            await Promise.all([
+                a.page.keyboard.press(ka).catch(() => {}),
+                b.page.keyboard.press(kb).catch(() => {}),
+            ]);
+        };
+        setInterval(walk, 700).unref();
+    }
+
+    if (ADVANCE > 0) {
+        note(`taking both clients down a floor every ${ADVANCE}s`);
+        setInterval(() => {
+            void Promise.all(
+                [a, b].map(c =>
+                    c.page.evaluate(() => window.__pmdTestApi.advanceFloor()).catch(() => {}),
+                ),
+            ).then(() => note(`floor advance requested on both clients ${stamp()}`));
+        }, ADVANCE * 1000).unref();
+    }
+
     // ── the desync watcher ─────────────────────────────────────────────────
     if (WATCH) {
         note('watching for disagreements (only differences are printed)…');
@@ -364,12 +416,17 @@ async function main() {
                 .evaluate(() => {
                     const api = window.__pmdTestApi;
                     const d = api.dungeonState?.() ?? {};
+                    const r = api.roundState?.() ?? {};
                     return {
                         scene: api.currentScene?.() ?? null,
                         floor: d.floorNumber ?? null,
                         active: !!d.dungeonActive,
                         host: api.isFloorHost?.() ?? null,
-                        round: api.roundState?.()?.round ?? null,
+                        round: r.round ?? null,
+                        // How far into the host's ordered stream this client
+                        // has applied, and whether a replay is still running.
+                        seq: r.seq ?? null,
+                        replaying: r.replaying === true,
                         // Sorted so a pure ordering difference never reads as a desync.
                         enemies: (d.enemies ?? [])
                             .map(e => `${e.id}@${e.x},${e.y}:${e.hp}`)
@@ -379,29 +436,56 @@ async function main() {
                 })
                 .catch(() => null);
 
+        // Every replicated thing on a floor is a function of the events up to
+        // the applied seq, so two clients AT THE SAME SEQ must agree and two
+        // clients at different seqs have no reason to: the host applies its
+        // own enemy batch the instant it broadcasts, and the peer applies it
+        // one delivery later. Diffing across that window reports the network
+        // as a bug — loudly and constantly enough to bury a real one. So the
+        // comparison waits for the streams to line up, and `skipped` is what
+        // keeps that from being an excuse: a client that is PERSISTENTLY
+        // behind never lines up, and the summary says so.
         let last = '';
+        let compared = 0;
+        let skipped = 0;
+        let maxLag = 0;
         const tick = async () => {
             const [sa, sb] = await Promise.all([snap(a.page), snap(b.page)]);
             if (!sa || !sb) return;
             const diffs = [];
-            if (sa.floor !== sb.floor) diffs.push(`floor A=${sa.floor} B=${sb.floor}`);
             if (sa.scene !== sb.scene) diffs.push(`scene A=${sa.scene} B=${sb.scene}`);
-            if (sa.round !== sb.round) diffs.push(`round A=${sa.round} B=${sb.round}`);
             if (sa.host && sb.host) diffs.push(`BOTH claim floor host`);
-            const onlyA = sa.enemies.filter(e => !sb.enemies.includes(e));
-            const onlyB = sb.enemies.filter(e => !sa.enemies.includes(e));
-            if (onlyA.length) diffs.push(`enemies only A sees: ${onlyA.join(' ')}`);
-            if (onlyB.length) diffs.push(`enemies only B sees: ${onlyB.join(' ')}`);
+            // seq -1 = not on a synced floor at all (mid rebuild): the two
+            // enemy lists belong to different floors and diffing them is
+            // meaningless, not a finding.
+            if (sa.seq < 0 || sb.seq < 0 || sa.seq !== sb.seq || sa.replaying || sb.replaying) {
+                // Not comparable yet — one of them is mid-stream.
+                skipped++;
+                maxLag = Math.max(maxLag, Math.abs((sa.seq ?? 0) - (sb.seq ?? 0)));
+            } else {
+                compared++;
+                if (sa.floor !== sb.floor) diffs.push(`floor A=${sa.floor} B=${sb.floor}`);
+                if (sa.round !== sb.round) diffs.push(`round A=${sa.round} B=${sb.round}`);
+                const onlyA = sa.enemies.filter(e => !sb.enemies.includes(e));
+                const onlyB = sb.enemies.filter(e => !sa.enemies.includes(e));
+                if (onlyA.length) diffs.push(`enemies only A sees: ${onlyA.join(' ')}`);
+                if (onlyB.length) diffs.push(`enemies only B sees: ${onlyB.join(' ')}`);
+            }
             if (!diffs.length) return;
             const line = diffs.join(' | ');
             if (line === last) return; // don't spam a standing disagreement
             last = line;
-            console.log(`\n  ✗ DESYNC ${stamp()}  ${line}\n`);
+            console.log(`\n  ✗ DESYNC ${stamp()}  seq ${sa.seq}  ${line}\n`);
         };
         // `unref` so the watcher never outlives the run: a bare setInterval
         // keeps node's event loop alive, so `--watch --seconds n` hung forever
         // after the browser had already closed.
         setInterval(tick, 1000).unref();
+        reportWatch = () =>
+            note(
+                `watcher: ${compared} comparable tick(s), ${skipped} skipped ` +
+                    `(streams apart; worst seq gap ${maxLag})`,
+            );
     }
 
     if (DUPE_PROBE) {
@@ -423,6 +507,7 @@ async function main() {
     if (SECONDS > 0) {
         note(`exiting in ${SECONDS}s`);
         await new Promise(r => setTimeout(r, SECONDS * 1000));
+        reportWatch();
         await browser.close();
         return;
     }
