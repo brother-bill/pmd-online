@@ -126,6 +126,9 @@
         "common": {
             "castswap": {
                 "1": "Oh! You look different today. Still you, though — I'd know you anywhere."
+            },
+            "tabs": {
+                "hint": "{{prev}} で前のタブ、{{next}} で次のタブに切り替えます。"
             }
         },
         "hub": {

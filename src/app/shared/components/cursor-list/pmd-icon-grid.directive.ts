@@ -10,9 +10,11 @@ import {
     untracked,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { BALANCE } from '../../config/balance.config';
+import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { measureRowFit } from './row-fit';
@@ -40,11 +42,13 @@ export interface PmdIconRow<T> {
 }
 
 /**
- * Page turning from a controller. Its own action names, deliberately NOT
- * the cursor list's: `LibGamepadService.registerAction` is keyed by name on
- * a root singleton and fires every action whose mapping holds the button,
- * so two names on L1/R1 coexist while ONE name shared between two owners
- * would let the first teardown unregister the survivor's binding.
+ * Page turning from a controller — the TRIGGERS now, not the shoulders
+ * (`DIALOG_PAGE_PREV`/`NEXT`; the tab strip took LB/RB, and its docblock has
+ * the whole argument). Its own action names, deliberately NOT the cursor
+ * list's: `LibGamepadService.registerAction` is keyed by name on a root
+ * singleton and fires every action whose mapping holds the button, so two
+ * names on one button coexist while ONE name shared between two owners would
+ * let the first teardown unregister the survivor's binding.
  */
 const PAD = {
     PAGE_PREV: 'pmdIconGridPagePrev',
@@ -161,6 +165,7 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
     private readonly gamepad = inject(LibGamepadService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly dialog = inject(DialogService);
+    private readonly bindings = inject(InputBindingsService);
     private readonly destroyRef = inject(DestroyRef);
 
     /** The grid element — a consumer asks it "is focus still inside me?". */
@@ -251,10 +256,14 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
         const holders = padHolders.get(this.gamepad) ?? 0;
         if (holders === 0) {
             this.gamepad.registerAction(PAD.PAGE_PREV, {
-                gamepad: { buttons: [LibGamepadButton.LB] },
+                gamepad: {
+                    buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)],
+                },
             });
             this.gamepad.registerAction(PAD.PAGE_NEXT, {
-                gamepad: { buttons: [LibGamepadButton.RB] },
+                gamepad: {
+                    buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)],
+                },
             });
         }
         padHolders.set(this.gamepad, holders + 1);
@@ -345,12 +354,20 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
 
     // ─── Commands ───
 
-    /** One page, landing on the same column of the new page's edge row. */
-    pageBy(delta: 1 | -1): void {
+    /**
+     * One page, landing on the new page's edge row.
+     *
+     * `column` defaults to the one the cursor is travelling in, which is what
+     * a VERTICAL page turn means — Down at the bottom of column 3 arrives at
+     * the top of column 3. A page turned SIDEWAYS (the cursor pushed past the
+     * last cell of the page) states its own column instead, because there the
+     * player is reading in text order and the cell after the last one is the
+     * first one, not the one directly below it.
+     */
+    pageBy(delta: 1 | -1, column = this.cursorColumn()): void {
         const size = this.windowSize();
         const page = clampPage(this.pageIndex() + delta, this.total(), size);
         if (page === this.pageIndex()) return;
-        const column = this.cursorColumn();
         // Down enters the next page at its FIRST row and Up backs into the
         // previous page at its LAST, so the cursor keeps travelling the way
         // the player pushed it — the one thing a page turn must not lose.
@@ -426,9 +443,44 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
         return Math.min(rowStart + column, last);
     }
 
+    /**
+     * Arrows (and therefore the d-pad, which `DialogService` forwards here as
+     * real `keydown`s) turn the page when the cursor is pushed PAST the edge
+     * of the page it is on. That is where paging went when the tab strip took
+     * LB/RB — see `PmdTabStripComponent`'s docblock for why it could not
+     * simply be bound to the d-pad instead, and why one shared bridge means
+     * this needs no pad registration of its own.
+     *
+     * Sideways is the one the player meets first, because `colWrap` is
+     * `continuous`: Right walks the whole page in reading order and only
+     * clamps on its LAST cell, and there the next page's first row is
+     * literally the next cell. Vertically it is the same move a page at a
+     * time, which is what `rowWrap="nowrap"` leaves room for (doc 29 §3.2).
+     */
     protected onKeydown(event: KeyboardEvent): void {
         if (event.key === 'PageUp' || event.key === 'PageDown') {
             this.pageBy(event.key === 'PageDown' ? 1 : -1);
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
+        const across = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+        if (across !== 0) {
+            if (!this.clampedAcross(event.target as HTMLElement | null, across)) return;
+            if (across === 1 ? this.atEnd() : this.atStart()) {
+                // Off the end of the last page (or the front of the first):
+                // hand the direction to the dialog's walk, exactly as a
+                // clamped Up/Down does. A widget that clamps AND eats all
+                // four arrows is a 2.1.1 keyboard trap on a pad, which has
+                // no Tab.
+                this.dialog.walkFocus(across);
+            } else {
+                // The landing column is the reading-order neighbour: Right
+                // onto the first cell of the next page, Left onto the last
+                // of the previous one (`edgeIndex` clamps it to what that
+                // row actually holds).
+                this.pageBy(across, across === 1 ? 0 : this.columns() - 1);
+            }
             event.preventDefault();
             event.stopPropagation();
             return;
@@ -464,13 +516,30 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
      * gap has nowhere to go either, and the grid clamps there too.
      */
     private clamped(target: HTMLElement | null, direction: 1 | -1): boolean {
-        const cell = target?.closest<HTMLElement>(CELL);
-        if (!cell || !this.element.contains(cell)) return false;
-        const cells = [...this.element.querySelectorAll<HTMLElement>(CELL)];
-        const at = cells.indexOf(cell);
+        const at = this.cellIndexOf(target);
         if (at < 0) return false;
         const cols = this.columns();
-        return direction === -1 ? at < cols : at + cols >= cells.length;
+        const cells = this.element.querySelectorAll(CELL).length;
+        return direction === -1 ? at < cols : at + cols >= cells;
+    }
+
+    /**
+     * The sideways half of `clamped`, and a much shorter question, because
+     * `colWrap="continuous"` means Right only runs out of grid on the very
+     * last rendered cell and Left only on the very first — every other cell
+     * has a reading-order neighbour on the page.
+     */
+    private clampedAcross(target: HTMLElement | null, direction: 1 | -1): boolean {
+        const at = this.cellIndexOf(target);
+        if (at < 0) return false;
+        return direction === -1 ? at === 0 : at === this.element.querySelectorAll(CELL).length - 1;
+    }
+
+    /** Where the event's cell sits among the RENDERED ones, or -1. */
+    private cellIndexOf(target: HTMLElement | null): number {
+        const cell = target?.closest<HTMLElement>(CELL);
+        if (!cell || !this.element.contains(cell)) return -1;
+        return [...this.element.querySelectorAll<HTMLElement>(CELL)].indexOf(cell);
     }
 
     /**
