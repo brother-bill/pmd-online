@@ -29,6 +29,12 @@ export class BaseScene extends Scene {
         super(config);
     }
 
+    /**
+     * The sweep-up, and only the sweep-up: whatever a scene's own teardown
+     * did not take down goes here. It runs LAST (see `handleShutdown`) —
+     * `children.removeAll(true)` destroys the entire display list, so
+     * nothing a scene owns is still usable once this has run.
+     */
     protected cleanupScene() {
         this.sound.stopAll();
         this.tweens.killAll();
@@ -81,9 +87,19 @@ export class BaseScene extends Scene {
         // dungeon and hub run there is not counted as part of the entry.
         const spriteLoad = spriteLoadMeter.closeScope();
         if (spriteLoad) console.info(`[Sprites] ${formatSpriteLoadReport(spriteLoad)}`);
-        this.cleanupScene();
+        // The scene's OWN teardown first, while the objects it is tearing
+        // down still exist; `cleanupScene()` after it, as the sweep-up.
+        // The other way round, every onShutdown ran against a display list
+        // Phaser had already destroyed — and `Sprite.preDestroy()` is
+        // literally `this.anims.destroy(); this.anims = undefined`, so a
+        // teardown that stops an animation threw, and the throw skipped the
+        // REST of that teardown. Leaving a decorated house did exactly that
+        // (2026-09-20): the ambience's `anims.stop()` threw, four lines of
+        // teardown below it never ran, and the orphaned Angular effect
+        // outlived the scene to flush against dead physics on the next visit.
         this.shutdown$.next();
         this.onShutdown();
+        this.cleanupScene();
         // Hand-maintained cleanup lists drift as listeners get added (the
         // dungeon once leaked an ENTITY_DAMAGED listener per visit —
         // stacking damage numbers). onBus subscriptions clean themselves.
@@ -104,10 +120,12 @@ export class BaseScene extends Scene {
      **/
     private handleDestroy(): void {
         this.logger.info('DESTROY');
-        this.cleanupScene();
+        // Same order as handleShutdown, for the same reason: the scene's own
+        // teardown while its objects are alive, the sweep-up last.
         this.shutdown$.complete();
         this.destroy$.next();
         this.onDestroy();
+        this.cleanupScene();
         this.destroy$.complete();
         this.events.removeAllListeners();
     }
