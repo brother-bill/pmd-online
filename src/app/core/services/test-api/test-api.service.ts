@@ -59,6 +59,7 @@ import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
 import { PartySessionService } from '../party/party-session.service';
+import { PartyRejoinService } from '../party/party-rejoin.service';
 import { EmoteService } from '../emote/emote.service';
 import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
@@ -168,6 +169,7 @@ export class TestApiService {
     private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly session = inject(PartySessionService);
+    private readonly rejoin = inject(PartyRejoinService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
@@ -694,6 +696,18 @@ export class TestApiService {
                 this.run.startRun(def, seed);
                 return true;
             },
+            /**
+             * Pin the seed of the run the HUB is about to start, so a probe
+             * meets a known floor while still entering through the dungeon
+             * list and the party panel.
+             *
+             * `startRun` above cannot do this, and specs that used it for
+             * this purpose were not pinning anything: "Enter!" calls
+             * `launchRun`, which starts the run again with a seed of its own
+             * (see `DungeonRunService.pinNextRunSeed`). Call this BEFORE the
+             * click; it is consumed by the next run start.
+             */
+            pinNextRunSeed: (seed: number) => this.run.pinNextRunSeed(seed),
             /** Endless mode (pit-config): arm a pit run before entering. */
             startPitRun: (seed?: number) => this.run.startPitRun(seed),
             /** EventBus listener count for an event name (wiring debug). */
@@ -1333,6 +1347,19 @@ export class TestApiService {
 
             /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
             isFloorHost: () => this.floorSync.isHosting(),
+
+            /**
+             * Party session + reload→rejoin state (doc 10 §2). What
+             * `mp-two-clients.mjs --reload` asks a refreshed client to prove:
+             * that it is back in the SAME room, without anybody re-reading
+             * the code out, and that it knows whether it got there.
+             */
+            partyState: () => ({
+                code: this.session.shareCode(),
+                selfId: this.session.selfId,
+                peers: this.session.peers().length,
+                rejoin: { status: this.rejoin.status(), code: this.rejoin.code() },
+            }),
 
             /** Round-lockstep view (doc 10 §3) — MP turn-order asserts. */
             roundState: () => ({
