@@ -71,7 +71,13 @@ function fixture(rounds: number) {
     };
     const engine = new TurnEngine(
         store as never, new EntityGrid(), { getTileAt: () => null } as never,
-        player as never, { getStairLocations: () => [], getItemLocations: () => [] } as never,
+        player as never,
+        {
+            getStairLocations: () => [],
+            getItemLocations: () => [],
+            // The minimap POI sync reads all three every step (doc 30 §1.2).
+            getTrapLocations: () => [],
+        } as never,
     );
     engine.mpRoundMode = () => true;
     engine.mpSelfEngaged = () => true;
