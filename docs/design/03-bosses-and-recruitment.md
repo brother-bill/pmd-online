@@ -108,9 +108,11 @@ recruitChance = speciesBase                     // from BST band: ≤300 BST: 12
 
 ## Definition of done (M2/M3 parts)
 
-- [ ] Boss floor scene path: arena build, dialogue, fight, victory/defeat flow
-- [ ] Bidoof ×4 opener; `bossScript` hook for gimmick bosses
-- [ ] Boss revisit recruitment with rank/item modifiers; uniqueness enforced
-- [ ] Wild recruitment rolls + join/storage flow + ally AI in Ally phase
-- [ ] Party of 2 with faint cascade and collapse flow
-- [ ] XP/level/move-learn engines with unit tests
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] Boss floor scene path: arena build, dialogue, fight, victory/defeat flow
+- [x] Bidoof ×4 opener; `bossScript` hook for gimmick bosses
+- [x] Boss revisit recruitment with rank/item modifiers; uniqueness enforced
+- [x] Wild recruitment rolls + join/storage flow + ally AI in Ally phase
+- [x] Party of 2 with faint cascade and collapse flow
+- [x] XP/level/move-learn engines with unit tests

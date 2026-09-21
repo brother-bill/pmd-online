@@ -292,8 +292,10 @@ and the Test/Unused variants). Reserved for:
 
 ## Definition of done (M2, progression part)
 
-- [ ] `dungeon-registry.ts` with all 104 entries + derived DL helpers
-- [ ] Generator consumes registry (floors, spawn table, weather, boss floor hook)
-- [ ] Linear unlock chain read from save data; dungeon-select lists unlocked dungeons with recommended level
-- [ ] Spawn-table generation script + coverage assertion
-- [ ] Registry/CDN/sprite validation script in CI
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] `dungeon-registry.ts` with all 104 entries + derived DL helpers
+- [x] Generator consumes registry (floors, spawn table, weather, boss floor hook)
+- [x] ~~Linear unlock chain~~ read from save data; dungeon-select lists unlocked dungeons with recommended level — shipped, then **superseded**: unlocking is `Gate` predicates and the screen is region-grouped (doc 21, #213). The "recommended level" chip was deliberately removed in favour of the level range itself (see the 2026-09-14 note above)
+- [x] Spawn-table generation script + coverage assertion
+- [x] Registry/CDN/sprite validation script in CI
