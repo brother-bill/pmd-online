@@ -3432,13 +3432,18 @@ export class DungeonScene extends BaseScene {
                     await this.maybeRecruitBoss(def);
                 }
             } else if (endReason === 'defeat') {
-                // Signed-in players may post an SOS and freeze the run instead.
+                // The player may post an SOS and freeze the run instead — to
+                // the board signed in, as a shareable CODE otherwise (doc 16
+                // tier 3).
                 // No pit rescues: rescuers can't reconstruct level-5 copies.
                 // No raid rescues either: the job would name the dungeon the
                 // raid borrowed its skin from, sending rescuers to a normal
                 // expedition that has no downed team in it.
+                // No dojo rescues: a bout is not a place anyone can be sent
+                // to, and its def is not in the registry — nothing on the
+                // other side could name the mat, let alone rebuild it.
                 runFrozen =
-                    def && !this.run.isPit() && !this.run.isRaid()
+                    def && !this.run.isPit() && !this.run.isRaid() && !this.run.isDojo()
                         ? await this.maybePostRescue(def)
                         : false;
                 results.outcome = runFrozen ? 'sos' : 'collapse';
