@@ -96,14 +96,18 @@ function makeSave(opts: { money?: number; rankPoints?: number; roster?: PmdRoste
     };
 }
 
-type Internals = {
+/** The protected surface this spec drives, named rather than cast per call. */
+interface Internals {
     step(): string;
     notice(): string;
     money(): number;
     options(): { label: string; value?: string; disabled?: boolean }[];
-    onSelected(event: { index: number; option: { label: string; value?: string; disabled?: boolean } }): void;
+    onSelected(event: {
+        index: number;
+        option: { label: string; value?: string; disabled?: boolean };
+    }): void;
     goBack(): void;
-};
+}
 
 /** Let every already-queued promise continuation run before asserting. */
 function flushMicrotasks(): Promise<void> {
