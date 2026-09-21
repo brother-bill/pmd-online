@@ -326,7 +326,7 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 | Status icons | done | A2: `icon/` badges + arrows + aggro markers (see §1.1) |
 | Floor-entry title card, impact feedback, Monster House ambush BGM | done (G7, 2026-09-14; shake removed 2026-09-17; the wave drops in 2026-09-20) | `screen-flash.ts` (explosion/ambush flashes, reduced-motion veto), `BattleSfxService` (super-effective and critical cues), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM`, `monster-house-drop.ts` — full account in §1.7.1 |
 | Weather visuals | missing | doc 17 |
-| Combat log i18n | partial | inline English (CLAUDE.md known gap) |
+| Combat log i18n | done (2026-09-21) | The store carries `{ key, params }` and the HUD resolves at RENDER time, so a language switch re-translates scrollback instead of freezing it — `log-line.ts`, `dungeon.log.*` in all three packs. Two guards: `log-i18n.spec.ts` greps `turn-system/` for a sentence and asserts every key has a row in en/es/ja, and `validate:story-keys` scans `dungeon.log.*` alongside `story.*`. Still English by design: the PARAM values — species, move, item and trap names come from the registries |
 
 #### 1.7.1 The Monster House ambush, end to end
 
@@ -542,7 +542,8 @@ stops naming a real sheet, which is the one way this table can rot.
     position.
 
 Cheap polish: ~~screen shake on crits and Monster Houses, floor-entry card,
-ambush BGM~~ (G7), ~~draw Trap-Seer reveals~~ (G1), i18n the combat log.
+ambush BGM~~ (G7), ~~draw Trap-Seer reveals~~ (G1), ~~i18n the combat log~~
+(2026-09-21, §1.7's table row).
 Screen shake was removed on 2026-09-17; critical hits now use `DUN_Slash`
 through battle SFX, alongside the existing `DUN_Hit_Super_Effective` cue.
 The Monster House got the rest of its presentation on 2026-09-20 — the wave

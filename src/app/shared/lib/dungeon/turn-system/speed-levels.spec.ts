@@ -12,6 +12,8 @@ import { CombatResolver } from './combat-resolver';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import { createEntityStats } from './entity-stats-factory';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
+import { logTexts, pushLog } from '../../../../../testing/log-text';
+import type { LogLine } from './log-line';
 
 function makeEntity(
     overrides: Partial<DungeonEntity> & Pick<DungeonEntity, 'id' | 'speciesName'>,
@@ -41,7 +43,7 @@ function makeContext(entities: DungeonEntity[]) {
         isWalkable: () => true,
         getTurnNumber: () => 1,
         getPhase: () => 'enemy',
-        addMessage: msg => void messages.push(msg),
+        addMessage: pushLog(messages),
         removeEntity: () => undefined,
         addDamageTrace: trace => void traces.push(trace),
         applyStatusToEntity: () => true,
@@ -132,12 +134,12 @@ describe('speed levels (slows really cost actions per turn)', () => {
         // it must move travelSpeed (what the host's turn loop reads),
         // not the vestigial statStages.speed
         const raikou = makeEntity({ id: 'e', speciesName: 'Raikou' });
-        const messages: string[] = [];
+        const messages: LogLine[] = [];
 
         CombatResolver.applyStatStageDeltas(raikou, { speed: -1 }, messages);
 
         expect(raikou.stats.travelSpeed).toBe(0.5);
-        expect(messages.join(' ')).toMatch(/slowed down/i);
+        expect(logTexts(messages).join(' ')).toMatch(/slowed down/i);
     });
 
     it('MP replication: non-speed deltas still step the 0–20 stages', () => {

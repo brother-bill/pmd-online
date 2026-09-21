@@ -1064,9 +1064,18 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 ## Content rules
 
 - All story/dialog text is i18n-keyed (`story.*` in `public/i18n/*.json`,
-  en/es/ja) — never inline English in story flows. The dungeon combat log
-  is currently inline English (known gap; don't add NEW keyed-vs-inline
-  inconsistency to story content).
+  en/es/ja) — never inline English in story flows.
+- The dungeon combat log is keyed too, under its own `dungeon.log.*`
+  namespace (doc 30 §1.7). The store carries `{ key, params }` and the HUD
+  resolves it at RENDER time, which is what makes a language switch
+  re-translate scrollback instead of freezing it. So: `addMessage` takes a
+  KEY, never a sentence, and a param whose value is itself translated (a
+  stat name, a tactic label) is a NESTED `LogLine`, not a pre-resolved
+  string. `log-i18n.spec.ts` greps `turn-system/` for a sentence and
+  asserts every key has a row in all three packs;
+  `validate:story-keys` scans `dungeon.log.*` alongside `story.*`.
+  Still English inside those sentences, by design for now: the PARAM
+  values — species, move, item and trap names come from the registries.
 - UI must be WCAG 2.2 AA: keyboard + gamepad + touch all first-class
   (two input worlds: LibGamepadService for Angular UI, gamepad-poll for
   Phaser gameplay).

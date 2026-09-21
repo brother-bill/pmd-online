@@ -15,6 +15,7 @@ import { StatusEngine } from './status-engine';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, StatusType, TurnEngineContext } from './entity-types';
 import { resetGameplayRng, seedGameplayRng } from '../rng';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * Combat replay golden (doc 11 §3.2): a scripted, seeded encounter whose
@@ -71,12 +72,12 @@ describe('combat replay golden (doc 11 §3)', () => {
             isWalkable: () => true,
             getTurnNumber: () => log.length,
             getPhase: () => 'player',
-            addMessage: msg => void log.push(msg),
+            addMessage: pushLog(log),
             removeEntity: () => undefined,
             applyStatusToEntity: (target, status: StatusType) =>
-                statusEngine.apply(target, status, m => void log.push(m)),
+                statusEngine.apply(target, status, pushLog(log)),
             notifyEntityDamaged: (target, moveType) =>
-                statusEngine.onDamaged(target, m => void log.push(m), moveType),
+                statusEngine.onDamaged(target, pushLog(log), moveType),
         };
 
         // 30 alternating rounds (or until someone drops)
@@ -90,8 +91,8 @@ describe('combat replay golden (doc 11 §3)', () => {
                 context,
             );
             log.push(`round=${round} damage=${results[0]?.damage ?? -1}`);
-            statusEngine.tick(player, m => void log.push(m));
-            statusEngine.tick(enemy, m => void log.push(m));
+            statusEngine.tick(player, pushLog(log));
+            statusEngine.tick(enemy, pushLog(log));
         }
         log.push(`final player=${player.stats.hp} enemy=${enemy.stats.hp}`);
         return log;

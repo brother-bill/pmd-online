@@ -23,6 +23,7 @@ import { itemThrowPath, thrownItemRest } from './item-throw-path';
 import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { CombatResolver } from './combat-resolver';
+import { logLine, type LogLine } from './log-line';
 
 
 /**
@@ -63,6 +64,10 @@ export function isSupportiveEffect(kind: string): boolean {
     );
 }
 
+/** "<who> used the <what>!" — the line every orb and room effect opens with. */
+const usedItem = (user: DungeonEntity, item: string): LogLine =>
+    logLine('dungeon.log.item.used', { name: user.speciesName, item });
+
 export class ItemUseHandler {
     constructor(
         private readonly store: DungeonTurnStore,
@@ -91,7 +96,7 @@ export class ItemUseHandler {
         if (!this.hasItem(itemKey, context)) return false;
         const def = getItemDef(itemKey);
         if (!def) {
-            context.addMessage("Nothing happens...");
+            context.addMessage('dungeon.log.item.unknown');
             return false;
         }
 
@@ -143,7 +148,10 @@ export class ItemUseHandler {
             })
             : undefined;
 
-        context.addMessage(`${entity.speciesName} threw the ${itemName}!`);
+        context.addMessage('dungeon.log.item.threw', {
+            name: entity.speciesName,
+            item: itemName,
+        });
         // Scene plays the arc/pierce tween along the flight path (doc 06 §3.6)
         const animations: Promise<void>[] = [];
         EventBus.emit(AppEvents.ITEM_THROWN, {
@@ -164,8 +172,8 @@ export class ItemUseHandler {
             }
             context.addMessage(
                 rest
-                    ? `The ${itemName} fell to the ground.`
-                    : 'It sailed through the air and vanished.',
+                    ? logLine('dungeon.log.item.throw-landed', { item: itemName })
+                    : logLine('dungeon.log.item.throw-vanished'),
             );
             this.store.removeFromInventory(itemKey);
             return true;
@@ -186,19 +194,24 @@ export class ItemUseHandler {
                         peerEntityId: target.id,
                         itemKey,
                     });
-                    context.addMessage(`The ${itemName} hit ${target.speciesName}!`);
+                    context.addMessage('dungeon.log.item.throw-hit', {
+                        item: itemName,
+                        name: target.speciesName,
+                    });
                 } else {
-                    context.addMessage(
-                        `The ${itemName} bounced off ${target.speciesName}...`,
-                    );
+                    context.addMessage('dungeon.log.item.throw-bounced', {
+                        item: itemName,
+                        name: target.speciesName,
+                    });
                 }
                 continue;
             }
             // Orbs activate through Use, not Throw. A hit used to consume the
             // orb with no outcome line because it has no throwable effect.
             if (def.category === 'orb' && !def.throwable?.applyEffectOnHit) {
-                const key = 'story.dungeon.item.orb-thrown';
-                context.addMessage(context.translate?.(key, { name: target.speciesName }) ?? key);
+                context.addMessage('story.dungeon.item.orb-thrown', {
+                    name: target.speciesName,
+                });
             }
             if (def.throwable?.damage) {
                 // Power Pitcher IQ boosts thrown-item damage.
@@ -255,24 +268,30 @@ export class ItemUseHandler {
                 const amount = Math.round(effect.amount * iqHealMultiplier(target));
                 const healed = Math.min(amount, target.stats.maxHp - target.stats.hp);
                 target.stats.hp += healed;
-                context.addMessage(
-                    `${target.speciesName} ate the ${name}! Restored ${healed} HP.`,
-                );
+                context.addMessage('dungeon.log.item.heal-hp', {
+                    name: target.speciesName,
+                    item: name,
+                    amount: healed,
+                });
                 return true;
             }
 
             case 'heal-belly': {
                 this.store.restoreBelly(effect.amount);
-                context.addMessage(
-                    `${target.speciesName} ate the ${name}! Belly restored by ${effect.amount}.`,
-                );
+                context.addMessage('dungeon.log.item.heal-belly', {
+                    name: target.speciesName,
+                    item: name,
+                    amount: effect.amount,
+                });
                 // Survivalist IQ: 50% chance to shrug off Grimy Food's risk.
                 // The resist roll is drawn only when the risk would have fired
                 // AND the eater has the skill, so non-holders keep the stream.
                 if (effect.grimyRisk && chance(BALANCE.grimyStatusChance)) {
                     if (!(iqSurvivalist(target) && chance(0.5))) {
                         const status = chance(0.5) ? 'poison' : 'sleep';
-                        this.statusEngine?.apply(target, status, m => context.addMessage(m));
+                        this.statusEngine?.apply(target, status, (key, params) =>
+                            context.addMessage(key, params),
+                        );
                     }
                 }
                 return true;
@@ -282,19 +301,24 @@ export class ItemUseHandler {
                 if (!this.ppTracker) return false;
                 if (effect.amount === 'all') {
                     this.ppTracker.restoreAllPP(target.id);
-                    context.addMessage(`${target.speciesName} drank the ${name}! All PP restored!`);
+                    context.addMessage('dungeon.log.item.pp-all', {
+                        name: target.speciesName,
+                        item: name,
+                    });
                     return true;
                 }
                 const slots = this.ppTracker.getMoveSlotsForEntity(target.id);
                 const slot = slots?.find(s => s.currentPp < s.maxPp);
                 if (!slot) {
-                    context.addMessage('All moves have full PP!');
+                    context.addMessage('dungeon.log.item.pp-full');
                     return false;
                 }
                 this.ppTracker.restorePP(target.id, slot.name, effect.amount);
-                context.addMessage(
-                    `${target.speciesName} drank the ${name}! ${slot.name}'s PP was restored.`,
-                );
+                context.addMessage('dungeon.log.item.pp-one', {
+                    name: target.speciesName,
+                    item: name,
+                    move: slot.name,
+                });
                 return true;
             }
 
@@ -306,11 +330,16 @@ export class ItemUseHandler {
                         ? present.map(s => s.type)
                         : effect.statuses.filter(s => present.some(p => p.type === s));
                 if (toCure.length === 0) {
-                    context.addMessage(`${target.speciesName} ate the ${name}. Nothing happened.`);
+                    context.addMessage('dungeon.log.item.ate-nothing', {
+                        name: target.speciesName,
+                        item: name,
+                    });
                     return true; // still consumed
                 }
                 for (const status of toCure) {
-                    this.statusEngine.cure(target, status, m => context.addMessage(m));
+                    this.statusEngine.cure(target, status, (key, params) =>
+                        context.addMessage(key, params),
+                    );
                 }
                 return true;
             }
@@ -319,7 +348,11 @@ export class ItemUseHandler {
                 // A Stun Seed paralyses, and paralysis lands with the GBA
                 // bolt on it (doc 30 §3.3, A5) — the same beam the move half
                 // plays, because the status is what the bolt is about.
-                if (this.statusEngine?.apply(target, effect.status, m => context.addMessage(m))) {
+                if (
+                    this.statusEngine?.apply(target, effect.status, (key, params) =>
+                        context.addMessage(key, params),
+                    )
+                ) {
                     emitStatusBeam(statusBeamKey(effect.status), target.position);
                 }
                 return true;
@@ -338,7 +371,10 @@ export class ItemUseHandler {
                             })
                           : undefined;
                 if (!frontTarget || frontTarget.id === user.id) {
-                    context.addMessage(`${user.speciesName} used the ${name}! Nothing happened.`);
+                    context.addMessage('dungeon.log.item.used-nothing', {
+                        name: user.speciesName,
+                        item: name,
+                    });
                     return true;
                 }
                 await this.dealDamage(frontTarget, effect.amount, user, context, name);
@@ -352,14 +388,14 @@ export class ItemUseHandler {
                 // are owner-authoritative and sync via presence/moves.
                 const isEnemyTarget = !target.isPlayer && !target.isAlly;
                 if (isEnemyTarget && context.isMpPuppet?.()) {
-                    context.addMessage('Nothing happened.');
+                    context.addMessage('story.dungeon.item.no-effect');
                     return true;
                 }
                 const moved = context.warpEntity?.(target) ?? false;
                 context.addMessage(
                     moved
-                        ? `${target.speciesName} was warped away!`
-                        : 'Nothing happened.',
+                        ? logLine('dungeon.log.item.warped', { name: target.speciesName })
+                        : logLine('story.dungeon.item.no-effect'),
                 );
                 return true;
             }
@@ -385,7 +421,10 @@ export class ItemUseHandler {
                     stat: effect.stat,
                     amount: effect.amount,
                 });
-                context.addMessage(`${target.speciesName} drank the ${name}! Its power grew!`);
+                context.addMessage('dungeon.log.item.vitamin', {
+                    name: target.speciesName,
+                    item: name,
+                });
                 return true;
             }
 
@@ -397,15 +436,19 @@ export class ItemUseHandler {
                         target.stats.level + effect.delta,
                     );
                     target.stats.xp = xpForLevel(result.newLevel);
-                    context.addMessage(
-                        `${target.speciesName} ate the ${name}! Grew to level ${result.newLevel}!`,
-                    );
+                    context.addMessage('dungeon.log.item.level-up', {
+                        name: target.speciesName,
+                        item: name,
+                        level: result.newLevel,
+                    });
                 } else {
                     target.stats.level = Math.max(1, target.stats.level + effect.delta);
                     target.stats.xp = xpForLevel(target.stats.level);
-                    context.addMessage(
-                        `${target.speciesName} ate the ${name}... Fell to level ${target.stats.level}!`,
-                    );
+                    context.addMessage('dungeon.log.item.level-down', {
+                        name: target.speciesName,
+                        item: name,
+                        level: target.stats.level,
+                    });
                 }
                 return true;
             }
@@ -418,19 +461,24 @@ export class ItemUseHandler {
                 // loud instead; the seed is still spent, as PMD spends it.
                 const isEnemyTarget = !target.isPlayer && !target.isAlly;
                 if (isEnemyTarget && context.isMpPuppet?.()) {
-                    const key = 'story.dungeon.item.no-effect';
-                    context.addMessage(context.translate?.(key) ?? 'Nothing happened.');
+                    context.addMessage('story.dungeon.item.no-effect');
                     return true;
                 }
                 context.addMessage(
                     target === user
-                        ? `${target.speciesName} ate the ${name}!`
-                        : `The ${name} hit ${target.speciesName}!`,
+                        ? logLine('dungeon.log.item.ate', {
+                              name: target.speciesName,
+                              item: name,
+                          })
+                        : logLine('dungeon.log.item.hit', {
+                              name: target.speciesName,
+                              item: name,
+                          }),
                 );
                 // The ONE stage writer: it clamps to 0–20, prints the
                 // rose/fell lines and pops the arrows, so an item and a move
                 // move a stage the same way and look the same doing it.
-                const messages: string[] = [];
+                const messages: LogLine[] = [];
                 CombatResolver.applyStatStageDeltas(
                     target,
                     Object.fromEntries(effect.stats.map(stat => [stat, effect.delta])),
@@ -442,14 +490,11 @@ export class ItemUseHandler {
 
             case 'travel-speed': {
                 const raised = this.raiseTravelSpeed(target);
-                const key = raised
-                    ? 'story.dungeon.item.speed-boost'
-                    : 'story.dungeon.item.speed-already';
-                const fallback = raised
-                    ? `${target.speciesName} ate the ${name}! It sped up!`
-                    : `${target.speciesName} is already moving fast!`;
                 context.addMessage(
-                    context.translate?.(key, { name: target.speciesName, item: name }) ?? fallback,
+                    raised
+                        ? 'story.dungeon.item.speed-boost'
+                        : 'story.dungeon.item.speed-already',
+                    { name: target.speciesName, item: name },
                 );
                 // Consumed either way: a player who could poll "am I fast
                 // already?" for free would never have to remember.
@@ -457,13 +502,14 @@ export class ItemUseHandler {
             }
 
             case 'revive':
-                context.addMessage(
-                    `Can't use the ${name} directly. It activates automatically when a team member faints.`,
-                );
+                context.addMessage('dungeon.log.item.revive-passive', { item: name });
                 return false;
 
             case 'escape':
-                context.addMessage(`${user.speciesName} used the ${name}! Escaping the dungeon...`);
+                context.addMessage('dungeon.log.item.escape', {
+                    name: user.speciesName,
+                    item: name,
+                });
                 // Blue column on the way out (doc 30 §3.3) — the orb's own
                 // exit, told apart from the warp trap's purple and the
                 // staircase's white by colour alone.
@@ -486,9 +532,10 @@ export class ItemUseHandler {
                     entityId: target.id,
                     itemKey: def.id,
                 });
-                context.addMessage(
-                    `${target.speciesName} ate the ${name}! Belly restored a little.`,
-                );
+                context.addMessage('dungeon.log.item.gummi', {
+                    name: target.speciesName,
+                    item: name,
+                });
                 return true;
 
             case 'cleanse-sticky': {
@@ -502,19 +549,22 @@ export class ItemUseHandler {
                 // trap's worse half with no counter at all.
                 const freed =
                     this.store.cleanseStickyItems() + this.cleanseHeldItems(user, context);
-                context.addMessage(`${user.speciesName} used the ${name}!`);
+                context.addMessage(usedItem(user, name));
                 context.addMessage(
-                    freed > 0
-                        ? `A clean light washed over the team! ${freed} item${
-                              freed === 1 ? '' : 's'
-                          } came unstuck.`
-                        : 'A clean light washed over the team… nothing was stuck.',
+                    freed === 0
+                        ? logLine('dungeon.log.item.cleanse-none')
+                        : logLine(
+                              freed === 1
+                                  ? 'dungeon.log.item.cleanse-one'
+                                  : 'dungeon.log.item.cleanse-many',
+                              { count: freed },
+                          ),
                 );
                 return true;
             }
 
             case 'held':
-                context.addMessage(`The ${name} should be given to a team member in the hub.`);
+                context.addMessage('dungeon.log.item.held-at-hub', { item: name });
                 return false;
 
             // The Key and the boxes (doc 30 §1.3.3–§1.3.4) are spent
@@ -524,18 +574,16 @@ export class ItemUseHandler {
             // staircase itself (`tile-interaction-handler`); a box is opened
             // by Xatu at the hub.
             case 'sealed-key':
-                context.addMessage(
-                    `The ${name} fits a sealed staircase. Step onto one and it will turn.`,
-                );
+                context.addMessage('dungeon.log.item.sealed-key', { item: name });
                 return false;
 
             case 'deposit-box':
-                context.addMessage(`The ${name} is locked tight. Xatu at the guild can open it.`);
+                context.addMessage('dungeon.log.item.deposit-box', { item: name });
                 return false;
 
             case 'none':
             default:
-                context.addMessage(`Can't use the ${name} right now.`);
+                context.addMessage('dungeon.log.item.unusable', { item: name });
                 return false;
         }
     }
@@ -588,7 +636,7 @@ export class ItemUseHandler {
         context: TurnEngineContext,
     ): boolean {
         const name = def.name;
-        context.addMessage(`${user.speciesName} used the ${name}!`);
+        context.addMessage(usedItem(user, name));
 
         switch (effect) {
             case 'reveal-map': {
@@ -611,8 +659,8 @@ export class ItemUseHandler {
                 // the floor. Said separately, because "revealed" is about the
                 // minimap and this is about what you can see in front of you.
                 const lit = this.store.lightFloor?.() ?? false;
-                context.addMessage('The whole floor was revealed!');
-                if (lit) context.addMessage('The darkness lifted — the floor is lit!');
+                context.addMessage('dungeon.log.item.map-revealed');
+                if (lit) context.addMessage('dungeon.log.item.floor-lit');
                 return true;
             }
             case 'confuse-foes':
@@ -621,36 +669,37 @@ export class ItemUseHandler {
                 const status = ROOM_STATUS[effect];
                 let affected = false;
                 for (const enemy of this.getRoomEnemies(user, context)) {
-                    if (this.statusEngine?.apply(enemy, status, m => context.addMessage(m))) {
+                    if (
+                        this.statusEngine?.apply(enemy, status, (key, params) =>
+                            context.addMessage(key, params),
+                        )
+                    ) {
                         affected = true;
                     }
                     context.reportEnemyItemEffect?.(enemy.id, [status]);
                 }
                 // EoS orbs are spent on use (docs/faq/iq skill.txt, One-Room
                 // Orb). Keep that cost even when no target accepts the status.
-                if (!affected) {
-                    const key = 'story.dungeon.item.orb-no-effect';
-                    context.addMessage(context.translate?.(key) ?? key);
-                }
+                if (!affected) context.addMessage('story.dungeon.item.orb-no-effect');
                 return true;
             }
             case 'warp-foes':
                 // Host-authoritative enemy positions (see 'warp' above)
                 if (context.isMpPuppet?.()) {
-                    context.addMessage('The orb flashed... but nothing moved.');
+                    context.addMessage('dungeon.log.item.orb-inert');
                     return true;
                 }
                 for (const enemy of this.getRoomEnemies(user, context)) {
                     context.warpEntity?.(enemy);
                 }
-                context.addMessage('The foes were scattered across the floor!');
+                context.addMessage('dungeon.log.item.foes-scattered');
                 return true;
             case 'team-speed': {
                 // "All"-Mach: the WHOLE team — user + allies (it only sped
                 // up the leader before; the partner never got the boost)
                 const team = [user, ...(context.getAllAllies?.() ?? [])];
                 for (const member of team) this.raiseTravelSpeed(member);
-                context.addMessage('The team sped up!');
+                context.addMessage('dungeon.log.item.team-sped-up');
                 return true;
             }
             case 'team-protect': {
@@ -661,18 +710,18 @@ export class ItemUseHandler {
                 const team = [user, ...(context.getAllAllies?.() ?? [])];
                 let affected = false;
                 for (const member of team) {
-                    if (this.statusEngine?.apply(member, 'protect', m => context.addMessage(m))) {
+                    if (
+                        this.statusEngine?.apply(member, 'protect', (key, params) =>
+                            context.addMessage(key, params),
+                        )
+                    ) {
                         affected = true;
                     }
                 }
-                const key = affected
-                    ? 'story.dungeon.item.team-protect'
-                    : 'story.dungeon.item.orb-no-effect';
                 context.addMessage(
-                    context.translate?.(key) ??
-                        (affected
-                            ? 'A shield settled over the whole team!'
-                            : 'The orb was used up, but it had no effect!'),
+                    affected
+                        ? 'story.dungeon.item.team-protect'
+                        : 'story.dungeon.item.orb-no-effect',
                 );
                 return true;
             }
@@ -703,31 +752,44 @@ export class ItemUseHandler {
         context: TurnEngineContext,
     ): Promise<boolean> {
         if (target.moves.includes(move)) {
-            context.addMessage(`${target.speciesName} already knows ${move}!`);
+            context.addMessage('dungeon.log.item.already-knows', {
+                name: target.speciesName,
+                move,
+            });
             return false;
         }
         const compatible = await this.canLearn(target.speciesName, move);
         if (!compatible) {
-            context.addMessage(`${target.speciesName} can't learn ${move}.`);
+            context.addMessage('dungeon.log.item.cannot-learn', {
+                name: target.speciesName,
+                move,
+            });
             return false;
         }
         if (target.moves.length >= 4) {
             // Keep-4 flow (doc 03 §5)
             const forget = (await context.promptMoveReplace?.(target, move)) ?? null;
             if (!forget || !target.moves.includes(forget)) {
-                context.addMessage(`${target.speciesName} kept its current moves.`);
+                context.addMessage('dungeon.log.move.kept', { name: target.speciesName });
                 return false; // TM not consumed
             }
             target.moves[target.moves.indexOf(forget)] = move;
             this.ppTracker?.replaceMove(target.id, forget, move);
-            context.addMessage(
-                `${target.speciesName} forgot ${forget} and learned ${move} from the ${def.name}!`,
-            );
+            context.addMessage('dungeon.log.item.tm-replaced', {
+                name: target.speciesName,
+                forgot: forget,
+                move,
+                item: def.name,
+            });
             return true;
         }
         target.moves.push(move);
         this.ppTracker?.addMove(target.id, move);
-        context.addMessage(`${target.speciesName} learned ${move} from the ${def.name}!`);
+        context.addMessage('dungeon.log.item.tm-learned', {
+            name: target.speciesName,
+            move,
+            item: def.name,
+        });
         return true;
     }
 
@@ -744,10 +806,10 @@ export class ItemUseHandler {
         if (inventory.some(i => i.itemKey === itemKey && i.count > 0 && !i.sticky)) return true;
         if (inventory.some(i => i.itemKey === itemKey && i.count > 0 && i.sticky)) {
             const name = getItemDef(itemKey)?.name ?? itemKey;
-            context.addMessage(`The ${name} is stuck to your bag! It won't come loose.`);
+            context.addMessage('dungeon.log.item.stuck-in-bag', { item: name });
             return false;
         }
-        context.addMessage("You don't have that item!");
+        context.addMessage('dungeon.log.item.not-held');
         return false;
     }
 
@@ -760,7 +822,10 @@ export class ItemUseHandler {
     ): Promise<void> {
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: itemName, damage });
         target.stats.hp -= damage;
-        context.addMessage(`${target.speciesName} took ${damage} damage!`);
+        context.addMessage('dungeon.log.combat.took-damage-plain', {
+            name: target.speciesName,
+            damage,
+        });
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
             damage,
@@ -768,7 +833,7 @@ export class ItemUseHandler {
         });
         if (target.stats.hp <= 0) {
             target.stats.hp = 0;
-            context.addMessage(`${target.speciesName} fainted!`);
+            context.addMessage('dungeon.log.combat.fainted', { name: target.speciesName });
             EventBus.emit(AppEvents.ENTITY_DEFEATED, {
                 entityId: target.id,
                 defeatedBy: attacker.id,

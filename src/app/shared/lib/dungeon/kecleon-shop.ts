@@ -22,6 +22,7 @@ import { dungeonBuyPrice } from '../../config/kecleon-shop.config';
 import { getItemDef } from '../../config/item-registry';
 import type { DungeonStateManager } from './dungeon-state';
 import type { DungeonTurnStore, UnpaidItem } from './turn-system/dungeon-turn.store';
+import type { AddMessage } from './turn-system/log-line';
 
 /** What the pay-up sheet came back with. */
 export type ShopCheckoutChoice = 'pay' | 'put-back' | 'steal';
@@ -123,13 +124,13 @@ export function putBackShopItems(
  */
 export function commitShopTheft(
     store: DungeonTurnStore,
-    addMessage: (msg: string) => void,
+    addMessage: AddMessage,
 ): boolean {
     // `?.` — this runs on every stairs step, and spec harnesses hand the
     // tile handler partial store stubs (see tile-interaction-handler).
     if ((store.unpaidItems?.() ?? []).length === 0 || store.shopHostile?.()) return false;
     const value = store.commitShopTheft();
-    addMessage('Kecleon: “Thief! Thief!”');
+    addMessage('dungeon.log.shop.thief');
     EventBus.emit(AppEvents.KECLEON_THEFT, { value });
     return true;
 }

@@ -1234,7 +1234,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 'Move linking arranges adjacent slots only, the way the original games draw it, and caps a chain at three moves rather than a full moveset.',
                 'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',
-                'The combat log is English only. Story and dialogue are translated; the dungeon log is not.',
+                'The dungeon log is translated, but the names inside it are not: a Pokémon, a move, an item or a trap is named in English whatever language the sentence around it is in.',
             ] },
             { title: 'Around the game', bullets: [
                 `Dungeon unlocking is a web now — ${REGIONS.length} regions, ${THREADS.length} lateral routes, and gates on the same declarative predicate the town places use. What has not moved with it is difficulty: a dungeon's level and its floor count are still computed from its number in the list, so a region's tier band is a label rather than a promise, and the back half is still long.`,

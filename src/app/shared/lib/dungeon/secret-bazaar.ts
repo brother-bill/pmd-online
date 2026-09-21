@@ -33,6 +33,7 @@ import {
 import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
 import { getItemDef } from '../../config/item-registry';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
+import { logLine, type LogLine } from './turn-system/log-line';
 
 /**
  * One thing a keeper is offering: a row the counter sheet draws as a button.
@@ -78,14 +79,16 @@ export interface BazaarParty {
 export interface BazaarPurchase {
     ok: boolean;
     /** Lines for the dungeon message log (inline English, like the rest). */
-    messages: string[];
+    messages: LogLine[];
     /** Set when Shedinja was paid: the scene ends the run as an escape. */
     escaped?: boolean;
 }
 
 /** `story.bazaar.why.broke`, and the log line for the same refusal. */
 const BROKE_KEY = 'story.bazaar.why.broke';
-const BROKE = 'You cannot afford that.';
+const BROKE = logLine('dungeon.log.bazaar.broke');
+/** The ware left the bag between the menu opening and the answer. */
+const GONE = logLine('dungeon.log.bazaar.gone');
 
 /**
  * What this keeper is offering right now.
@@ -220,29 +223,31 @@ export function applyBazaarOffer(
         case 'heal': {
             if (!afford(price)) return { ok: false, messages: [BROKE] };
             const healed = party.members.filter(m => m.stats.hp < m.stats.maxHp);
-            if (healed.length === 0) return { ok: false, messages: ['Nobody here is hurt.'] };
+            if (healed.length === 0) {
+                return { ok: false, messages: [logLine('dungeon.log.bazaar.nobody-hurt')] };
+            }
             for (const member of healed) member.stats.hp = member.stats.maxHp;
             store.earnRunMoney(-price);
             return {
                 ok: true,
                 messages: [
-                    'Kirlia: “Let me see…” A warm light settles over the team.',
-                    `Everyone was healed! (${price} Poké)`,
+                    logLine('dungeon.log.bazaar.heal-lede'),
+                    logLine('dungeon.log.bazaar.healed', { amount: price }),
                 ],
             };
         }
         case 'belly': {
             if (!afford(price)) return { ok: false, messages: [BROKE] };
             if (party.belly >= party.maxBelly) {
-                return { ok: false, messages: ['You are full.'] };
+                return { ok: false, messages: [logLine('dungeon.log.bazaar.belly-full')] };
             }
             store.restoreBelly(party.maxBelly);
             store.earnRunMoney(-price);
             return {
                 ok: true,
                 messages: [
-                    'Mime Jr.: “Eat up, eat up!”',
-                    `Your Belly was filled! (${price} Poké)`,
+                    logLine('dungeon.log.bazaar.belly-lede'),
+                    logLine('dungeon.log.bazaar.belly-filled', { amount: price }),
                 ],
             };
         }
@@ -253,8 +258,8 @@ export function applyBazaarOffer(
                 ok: true,
                 escaped: true,
                 messages: [
-                    'Shedinja: “…”  A hole opens in the air behind the stall.',
-                    `You step through, everything still in your bag. (${price} Poké)`,
+                    logLine('dungeon.log.bazaar.escape-lede'),
+                    logLine('dungeon.log.bazaar.escaped', { amount: price }),
                 ],
             };
         }
@@ -263,42 +268,50 @@ export function applyBazaarOffer(
     if (offerId.startsWith('buy:')) {
         const itemKey = offerId.slice('buy:'.length);
         const ware = bazaarWares(floorSeed, dungeonLevel).find(w => w.itemKey === itemKey);
-        if (!ware) return { ok: false, messages: ['Ursaring has nothing like that.'] };
+        if (!ware) return { ok: false, messages: [logLine('dungeon.log.bazaar.no-such-ware')] };
         if (!afford(ware.buyPrice)) return { ok: false, messages: [BROKE] };
         // Bag first: an item that will not fit must not cost money, and
         // `addToInventory` is the one thing here that can refuse.
         if (!store.addToInventory(ware.itemKey, ware.count)) {
-            return { ok: false, messages: ['Ursaring: “No room in that bag of yours.”'] };
+            return { ok: false, messages: [logLine('dungeon.log.bazaar.bag-full')] };
         }
         store.earnRunMoney(-ware.buyPrice);
         return {
             ok: true,
-            messages: [`You bought the ${ware.name}. (${ware.buyPrice} Poké)`],
+            messages: [
+                logLine('dungeon.log.bazaar.bought', {
+                    item: ware.name,
+                    amount: ware.buyPrice,
+                }),
+            ],
         };
     }
 
     if (offerId.startsWith('swap:') || offerId.startsWith('sell:')) {
         const index = Number(offerId.slice(5));
         const slot = store.inventory()[index];
-        if (!slot || slot.count <= 0) return { ok: false, messages: ['That is gone.'] };
-        if (slot.sticky) return { ok: false, messages: ['It is stuck fast to your bag.'] };
+        if (!slot || slot.count <= 0) return { ok: false, messages: [GONE] };
+        if (slot.sticky) return { ok: false, messages: [logLine('dungeon.log.bazaar.stuck')] };
         const name = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
 
         if (offerId.startsWith('sell:')) {
             const paid = bazaarSellPrice(slot.itemKey, 1, dungeonLevel);
             if (store.removeInventorySlot(index, 1) === null) {
-                return { ok: false, messages: ['That is gone.'] };
+                return { ok: false, messages: [GONE] };
             }
             store.earnRunMoney(paid);
-            return { ok: true, messages: [`Swalot took the ${name} for ${paid} Poké.`] };
+            return {
+                ok: true,
+                messages: [logLine('dungeon.log.bazaar.sold', { item: name, amount: paid })],
+            };
         }
 
         // The swap. The return is decided BEFORE the item leaves, so a trade
         // that has nothing to give back is refused with the bag untouched.
         const back = bazaarTradeReturn(floorSeed, slot.itemKey, 1);
-        if (!back) return { ok: false, messages: ['Swalot turns his head away.'] };
+        if (!back) return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
         if (store.removeInventorySlot(index, 1) === null) {
-            return { ok: false, messages: ['That is gone.'] };
+            return { ok: false, messages: [GONE] };
         }
         const backName = getItemDef(back)?.name ?? back;
         if (!store.addToInventory(back, 1)) {
@@ -308,17 +321,17 @@ export function applyBazaarOffer(
             // silently.
             return {
                 ok: false,
-                messages: [`Swalot swallowed the ${name}… and your bag has no room for what came back.`],
+                messages: [logLine('dungeon.log.bazaar.swap-no-room', { item: name })],
             };
         }
         return {
             ok: true,
             messages: [
-                `Swalot swallowed the ${name}…`,
-                `…and brought up a ${backName}!`,
+                logLine('dungeon.log.bazaar.swap-in', { item: name }),
+                logLine('dungeon.log.bazaar.swap-out', { item: backName }),
             ],
         };
     }
 
-    return { ok: false, messages: ['Nothing happened.'] };
+    return { ok: false, messages: [logLine('story.dungeon.item.no-effect')] };
 }
