@@ -37,12 +37,31 @@ export function artKey(art: MinigameArt): string {
  *   exactly the players who most need to read it.
  * - **Legal moves are marked in text and shape, never colour alone** — the
  *   hint dot has a border and the accessible name says "legal move".
- * - Cells are ≥44×44 CSS px (WCAG 2.2 target size) and take a plain tap.
+ * - Cells are ≥44×44 CSS px **as rendered** (WCAG 2.2 target size) and take
+ *   a plain tap. Inside a dialog pane that is `44px x --ui-dialog-zoom-inv`
+ *   authored, because the pane's `zoom` multiplies what reaches the screen —
+ *   see `--cell-min` in the styles below.
+ *
+ * It also SIZES itself: the board squares up to whatever width and height
+ * the dialog gives it (`container-type: size` + `100cqw`/`100cqh`), down to
+ * that floor and no further. A board that ignored the space was the whole of
+ * the "can't see the chess board without scrolling" report — it rendered at
+ * its natural 366px in a dialog of any size, because `width: max-content`
+ * over `minmax(44px, 1fr)` tracks can only ever be the minimum.
  */
 @Component({
     selector: 'app-board-grid',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    // Both board dimensions live on the HOST, not on the grid div: the
+    // host's own floor (min-width/min-height below) needs them too, and a
+    // custom property set there inherits down to the grid anyway. `--rows`
+    // is new — the grid never needed the row count in CSS while it was a
+    // stack of content-sized rows.
+    host: {
+        '[style.--cols]': 'view().cols',
+        '[style.--rows]': 'view().rows',
+    },
     template: `
         <div
             #grid
@@ -50,7 +69,6 @@ export function artKey(art: MinigameArt): string {
             role="grid"
             [attr.aria-label]="gridLabel()"
             [attr.aria-disabled]="interactive() ? null : 'true'"
-            [style.--cols]="view().cols"
             (keydown)="onKeydown($event)">
             @for (row of rows(); track row.index) {
                 <div class="row" role="row">
@@ -88,29 +106,107 @@ export function artKey(art: MinigameArt): string {
     `,
     styles: [
         `
+            /* The board takes the space it is GIVEN and squares itself to
+               it. Three pieces, and all three are needed — a board that
+               grows into a bigger dialog without the floor below would
+               eventually be unhittable, and a floor without the growth is
+               what shipped (a 366px board in a dialog of any size).
+
+               1. container-type: size makes this element a query
+                  container, so 100cqw/100cqh inside it mean "the width
+                  and height the dialog handed this board". Reading its own
+                  content would be circular, which is exactly what size
+                  containment rules out — and the consequence to keep in
+                  mind is that the host contributes NOTHING to its own
+                  height, so the min-height below is what it measures when
+                  no flex line stretches it.
+               2. flex: 1 1 auto claims the leftover when the board sits
+                  in a flex line (the frame body is a flex column, and
+                  table-dialog's board row is a flex row); inert elsewhere.
+               3. The floor is a size, not a min() — the host may not
+                  shrink under a whole board of minimum cells, so when the
+                  space really is too small the board overflows and the
+                  frame body pans/scrolls to it (today's behaviour, and the
+                  right one: cells never shrink under target size). */
             :host {
-                display: block;
+                display: grid;
+                place-content: center;
+                container-type: size;
+                flex: 1 1 auto;
+                --gap: 2px;
+                /* WCAG 2.2 target size (2.5.8, and 2.5.5 AAA's 44), written
+                   so it survives the pane zoom.
+
+                   A dialog pane carries zoom: var(--ui-magnification)
+                   (shared/config/ui-scale.config.ts), so a length authored
+                   in here is multiplied before it reaches the screen: a
+                   plain 44px cell RENDERS at 132 CSS px on a desktop at
+                   magnification 3, and at 57 on a phone at the 1.3
+                   legibility floor. That is the same mistake a plain 92vh
+                   makes inside a pane, and it takes the same correction —
+                   x --ui-dialog-zoom-inv — so that what lands on the
+                   screen is 44 CSS px at EVERY magnification rather than at
+                   magnification 1 only.
+
+                   It is not a relaxation of the target: 44 rendered px is
+                   still AAA, and the uncorrected value was not a stricter
+                   reading of the rule but an accident of authoring inside a
+                   zoomed box. It is also what makes the board fit at all —
+                   the frame's own cap is 92dvh, which at magnification 3 is
+                   331 authored px, and an 8x8 board of 44 authored px cells
+                   is 366. Under the uncorrected floor a full-screen chess
+                   board is arithmetically impossible on every 16:9 display
+                   (the cap works out to the same ~331px at 720p and at 4K),
+                   and every cell would sit ON the floor, which is to say
+                   nothing below would ever do anything.
+
+                   Fallback 1, not 0.3333: outside a pane there is no zoom
+                   to undo, and the conservative answer there is the literal
+                   44px. */
+                --cell-min: calc(44px * var(--ui-dialog-zoom-inv, 1));
+                min-width: calc(
+                    var(--cols, 8) * var(--cell-min) + (var(--cols, 8) - 1) * var(--gap)
+                );
+                min-height: calc(
+                    var(--rows, 8) * var(--cell-min) + (var(--rows, 8) - 1) * var(--gap)
+                );
             }
 
             .grid {
+                /* The largest SQUARE cell that fits both axes, never under
+                   the floor. min() of the two axes is what keeps the board
+                   square (and the cells square with it) without an
+                   aspect-ratio that would have to know about the gaps. */
+                --cell: max(
+                    var(--cell-min),
+                    min(
+                        calc((100cqw - (var(--cols, 8) - 1) * var(--gap)) / var(--cols, 8)),
+                        calc((100cqh - (var(--rows, 8) - 1) * var(--gap)) / var(--rows, 8))
+                    )
+                );
                 display: flex;
                 flex-direction: column;
-                gap: 2px;
+                gap: var(--gap);
+                /* Sized by its tracks now, so max-content is exact; the
+                   host's min-width above is what keeps it reachable when
+                   the floor wins (it can never be wider than its host). */
                 width: max-content;
-                max-width: 100%;
-                margin: 0 auto;
             }
 
             .row {
                 display: grid;
-                grid-template-columns: repeat(var(--cols, 8), minmax(44px, 1fr));
-                gap: 2px;
+                grid-template-columns: repeat(var(--cols, 8), var(--cell));
+                gap: var(--gap);
             }
 
             .cell {
-                /* WCAG 2.2 target size — also the smallest a thumb can hit. */
-                min-width: 44px;
-                min-height: 44px;
+                /* Square, and never under the target-size floor — the same
+                   one --cell is clamped to, so there is a single number
+                   deciding it rather than two that can disagree. */
+                width: var(--cell);
+                height: var(--cell);
+                min-width: var(--cell-min);
+                min-height: var(--cell-min);
                 position: relative;
                 display: flex;
                 align-items: center;
@@ -118,8 +214,14 @@ export function artKey(art: MinigameArt): string {
                 box-sizing: border-box;
                 /* --pmd-ring-clearance (styles.scss): the inset focus ring
                    lands 3-5px inside the border edge, which is exactly where
-                   a 32px .art sat in an unpadded 44px cell. */
-                padding: 6px;
+                   a 32px .art sat in an unpadded 44px cell. It stays an
+                   absolute length while the cell around it resizes, because
+                   the RING is absolute — it is the same 2px gold outline at
+                   every board size, so the room it needs cannot be a
+                   fraction of the square. The art scales inside it instead
+                   (.art below fills this padding box), which is why that
+                   rule is a percentage and this one is not. */
+                padding: var(--pmd-ring-clearance);
                 border: 1px solid rgba(255, 255, 255, 0.28);
                 border-radius: 3px;
                 background: rgba(255, 255, 255, 0.06);
@@ -148,30 +250,42 @@ export function artKey(art: MinigameArt): string {
                 box-shadow: inset 0 0 0 3px var(--pmd-gold, #e0b83c);
             }
 
-            /* The hint is a SHAPE with a light border; colour is decoration. */
+            /* The hint is a SHAPE with a light border; colour is decoration.
+               Every length is a ratio of the cell (the constants are the
+               old px over 44) so the mark keeps its proportions on a board
+               that grew into a full-screen dialog or shrank to the floor. */
             .hint-dot {
                 position: absolute;
-                right: 3px;
-                bottom: 3px;
-                width: 9px;
-                height: 9px;
+                right: calc(var(--cell) * 0.07);
+                bottom: calc(var(--cell) * 0.07);
+                width: calc(var(--cell) * 0.2);
+                height: calc(var(--cell) * 0.2);
                 border-radius: 50%;
-                border: 2px solid rgba(255, 255, 255, 0.92);
+                border: max(1px, calc(var(--cell) * 0.045)) solid rgba(255, 255, 255, 0.92);
                 background: var(--pmd-gold-bright, #ffd54f);
             }
 
+            /* Fills the padding box, which IS the ring clearance above — so
+               the piece is as big as the cell allows at every board size
+               (30px in the 44px cell this used to hard-code 32px for) and
+               never under the focus ring, whatever the board is scaled to. */
             .art {
-                width: 32px;
-                height: 32px;
+                width: 100%;
+                height: 100%;
                 object-fit: contain;
                 pointer-events: none;
             }
 
+            /* Also a ratio of the cell rather than of the font scale: this
+               glyph labels a SQUARE, so it tracks the square. (In a pane
+               --ui-font-scale is 1 by construction — see
+               shared/config/ui-scale.config.ts — so 15px was 15px, and
+               0.34 x 44 is the same 15.) */
             .shape {
                 position: absolute;
-                left: 2px;
+                left: calc(var(--cell) * 0.045);
                 top: 0;
-                font-size: calc(15px * var(--ui-font-scale, 1));
+                font-size: calc(var(--cell) * 0.34);
                 line-height: 1.1;
                 text-shadow:
                     0 0 3px #000,

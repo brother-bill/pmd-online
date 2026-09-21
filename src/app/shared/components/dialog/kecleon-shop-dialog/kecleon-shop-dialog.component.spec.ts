@@ -6,19 +6,27 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { BALANCE } from '../../../config/balance.config';
 
 /**
- * The Kecleon counter after the retro-list migration (doc 29 §7b).
+ * The Kecleon counter after the icon-grid migration (doc 29 §6c).
  *
- * Two things are asserted that are not just "it still renders": the three
- * tabs share ONE cursor list (the change doc 29 §7 asked for — six
- * hover handlers across three lists became one cursor), and switching tabs
- * sends the cursor home, because a stale offset in a shorter list is §3.1's
- * "Page 1 while showing page two" arrived at from the other end.
+ * Three things are asserted that are not just "it still renders":
  *
- * jsdom has no layout, so `pageSize="auto"` declines and the declared
- * `BALANCE.cursorListWindow` fallback stands — which is what keeps the whole
- * observable surface here DOM attributes and node counts.
+ * - the three tabs share ONE list (the change doc 29 §7 asked for — six
+ *   hover handlers across three lists became one cursor), and it is now an
+ *   Aria grid, with the single tab stop that buys;
+ * - switching tabs sends the cursor home, because a cursor left in a shorter
+ *   shelf points at nothing and the grid's page is derived from it;
+ * - every cell says in WORDS what the icon cannot — the name, the price, the
+ *   stock, and the reason it cannot be pressed — on the cell's own label, in
+ *   the info line under the grid, and in the menu the cell opens. "Not
+ *   enough Poké" in particular must never be a dead control (§6c).
+ *
+ * jsdom has no layout, so `appPmdIconGrid` cannot measure a window and the
+ * `BALANCE.iconGrid*` fallbacks stand — which is what keeps the counts here
+ * predictable and the whole observable surface DOM attributes and nodes.
  */
 
 const BAG = [
@@ -68,6 +76,13 @@ describe('KecleonShopDialogComponent', () => {
         return fixture.nativeElement as HTMLElement;
     }
 
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 3; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
     function clickTab(el: HTMLElement, name: string): void {
         const tab = [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(
             b => b.textContent!.trim() === name,
@@ -76,29 +91,70 @@ describe('KecleonShopDialogComponent', () => {
         fixture.detectChanges();
     }
 
-    it('serves all three tabs from ONE cursor list', async () => {
-        const el = await render();
-        expect(el.querySelectorAll('[appPmdCursorList], [data-pmd-arrow-owner]')).toHaveLength(1);
-        expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
+    /** Every icon cell on the shelf, in reading order. */
+    function cells(el: HTMLElement): HTMLElement[] {
+        return [...el.querySelectorAll<HTMLElement>('.grid [role="gridcell"]')];
+    }
 
-        const list = el.querySelector('.rows')!;
+    function cellButton(el: HTMLElement, at: number): HTMLButtonElement {
+        return cells(el)[at].querySelector<HTMLButtonElement>('button')!;
+    }
+
+    /** Open one cell's action menu — the only way to trade now. */
+    async function openCell(el: HTMLElement, at: number): Promise<void> {
+        cellButton(el, at).click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+    }
+
+    /** A pointer event jsdom can build, carrying the type the gate reads. */
+    function pointerEnter(target: Element, pointerType: string): void {
+        const event = new Event('pointerenter', { bubbles: false });
+        Object.defineProperty(event, 'pointerType', { value: pointerType });
+        target.dispatchEvent(event);
+    }
+
+    const info = (el: HTMLElement): string => el.querySelector('.info')!.textContent!.trim();
+
+    /**
+     * One shelf's grid exists at a time — the tabs share ONE list in the
+     * sense doc 29 §7b meant (one cursor, one rail, one row shape), not by
+     * keeping a stale grid alive under a new label.
+     */
+    it('shows only the selected shelf, with one rail and one tab stop', async () => {
+        const el = await render();
+        for (const name of ['Buy', 'Sell', 'Buy']) {
+            clickTab(el, name);
+            expect(el.querySelectorAll('.grid')).toHaveLength(1);
+            expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
+            // ONE tab stop for the whole grid — the roving tabindex is the
+            // point of picking the Aria grid over a column of buttons.
+            expect(el.querySelectorAll('.grid [tabindex="0"]')).toHaveLength(1);
+            // The tab strip is really a tab strip: a selected tab, a panel it
+            // controls, and the panel named by it.
+            const selected = el.querySelector('[role="tab"][aria-selected="true"]')!;
+            expect(selected.textContent!.trim()).toBe(name);
+            const panel = el.querySelector('[role="tabpanel"]:not([inert])')!;
+            expect(panel.getAttribute('aria-labelledby')).toBe(selected.id);
+            expect(selected.getAttribute('aria-controls')).toBe(panel.id);
+        }
         clickTab(el, 'Sell');
-        // Same node, different contents: a per-tab list would have replaced it.
-        expect(el.querySelector('.rows')).toBe(list);
-        expect(el.querySelectorAll('.rows li button')[0].textContent!.trim()).toBe('Sell');
+        expect(cells(el)).toHaveLength(BAG.length);
     });
 
-    it('numbers rows against the whole tab and keeps one tab stop', async () => {
+    it('states real grid semantics, numbered against the whole shelf', async () => {
         const el = await render();
-        const rows = el.querySelectorAll('.rows li');
+        const grid = el.querySelector('.grid')!;
+        expect(grid.getAttribute('role')).toBe('grid');
+        expect(grid.getAttribute('aria-label')).toBe('Kecleon Shop stock');
+        expect(grid.getAttribute('aria-colcount')).toBe(String(BALANCE.iconGridColumns));
+        const rows = grid.querySelectorAll('[role="row"]');
         expect(rows.length).toBeGreaterThan(0);
-        expect(rows[0].getAttribute('aria-posinset')).toBe('1');
-        const total = rows[0].getAttribute('aria-setsize');
-        expect(Number(total)).toBeGreaterThanOrEqual(rows.length);
-
-        const stops = el.querySelectorAll('.rows [tabindex="0"]');
-        expect(stops).toHaveLength(1);
-        expect(stops[0].getAttribute('aria-current')).toBe('true');
+        // The row number counts from the WHOLE list, not from the page.
+        expect(rows[0].getAttribute('aria-rowindex')).toBe('1');
+        expect(Number(grid.getAttribute('aria-rowcount'))).toBeGreaterThanOrEqual(rows.length);
+        expect(cells(el).length).toBeGreaterThan(0);
+        expect(cells(el)[0].getAttribute('aria-colindex')).toBe('1');
     });
 
     it('replaces the scrollbar with a named rail', async () => {
@@ -111,42 +167,200 @@ describe('KecleonShopDialogComponent', () => {
     });
 
     /**
-     * Left where it was, the cursor survives into a shorter tab and drags a
-     * stale OFFSET with it — the window then shows page two's rows under a
-     * counter reading "Page 1" (doc 29 §3.1).
+     * Left where it was, the cursor survives into a shorter tab and points at
+     * a ware that is no longer on the shelf — and the grid derives its PAGE
+     * from the cursor, so the window would open on a page that is not there.
      */
     it('sends the cursor home when the tab changes', async () => {
         const el = await render();
-        const list = el.querySelector('.rows')!;
-        // Walk down two rows on the Buy tab…
-        const active = () => list.querySelector('li.pmd-cursor-active')!;
-        for (let i = 0; i < 2; i++) {
-            list.dispatchEvent(
-                new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
-            );
-        }
+        const active = () => el.querySelector('.icon.pmd-cursor-active');
+        cellButton(el, 1).focus();
         fixture.detectChanges();
-        expect(active().getAttribute('aria-posinset')).toBe('3');
+        expect(active()).toBe(cellButton(el, 1));
 
         clickTab(el, 'Sell');
-        expect(active().getAttribute('aria-posinset')).toBe('1');
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(active()).toBe(cellButton(el, 0));
+        // …and the Aria grid's roving tabindex comes home with it, or the
+        // next Tab into the shelf lands where the cursor is not. That is what
+        // the per-panel rebuild buys: ngGrid owns its own active cell and has
+        // no API to move it, so a grid that survived the switch would keep
+        // this on the previous shelf's cell.
+        expect(el.querySelector('.grid [tabindex="0"]')).toBe(cellButton(el, 0));
+    });
+
+    /** Aria owns Left/Right; Up/Down lets a controller leave the tab strip. */
+    it('switches with Left/Right and lets a controller leave the tabs with Down', async () => {
+        const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
+        const el = await render();
+        const buyTab = el.querySelector<HTMLButtonElement>('[role="tab"]:first-child')!;
+        buyTab.focus();
+        buyTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const sellTab = el.querySelector<HTMLButtonElement>('[role="tab"]:last-child')!;
+        expect(sellTab.getAttribute('aria-selected')).toBe('true');
+        expect(document.activeElement).toBe(sellTab);
+
+        sellTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        expect(walk).toHaveBeenCalledWith(1);
     });
 
     /**
-     * The info pane used to be driven by a `hovered` signal only a mouse
-     * could move, so a keyboard player never saw it change. It reads the
-     * LIST's cursor now.
+     * `@angular/aria` gives a visible tabpanel `tabindex="0"`, and the app's
+     * one focus ring is INSET on `:focus` — so a panel that KEEPS focus
+     * paints a gold border around the whole grid and reads as "the grid is
+     * selected". It hands focus straight on to the roving cursor instead.
      */
-    it('describes the row under the cursor, not the row under the mouse', async () => {
+    it('never keeps focus on the tabpanel — it hands it to the cursor cell', async () => {
         const el = await render();
-        const info = () => el.querySelector('.info')?.textContent!.trim() ?? '';
-        const first = info();
-        expect(first.length).toBeGreaterThan(0);
+        const pane = el.querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')!;
+        pane.focus();
+        pane.dispatchEvent(new FocusEvent('focus'));
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(cells(el)[0].contains(document.activeElement)).toBe(true);
+        });
+    });
 
-        el.querySelector('.rows')!.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    /**
+     * An icon alone says less than a row ever did, so the name, the price and
+     * the stock have to be somewhere a keyboard can reach: the cell's own
+     * label, and the info line that `(focus)` writes as well as hover.
+     */
+    it('names every cell in words, and the info line follows the cursor', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        const label = cellButton(el, 0).getAttribute('aria-label')!;
+        expect(label).toContain('oran-berry');
+        expect(label).toContain('story.shop.grid.price');
+        expect(label).toContain('story.shop.grid.owned');
+        // The badge on the icon is the price, not the count.
+        expect(cellButton(el, 0).querySelector('.tag')!.textContent!.trim()).toMatch(/^\d+$/);
+
+        const first = info(el);
+        expect(first).toContain('oran-berry');
+        cellButton(el, 1).focus();
+        fixture.detectChanges();
+        expect(info(el)).not.toBe(first);
+        expect(info(el)).toContain('apple');
+    });
+
+    /** A tap must not fire a hover-preview before its own activation (§3.4). */
+    it('previews a ware for a mouse, never for a tap', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        const before = info(el);
+
+        pointerEnter(cellButton(el, 1), 'touch');
+        fixture.detectChanges();
+        expect(info(el)).toBe(before);
+
+        pointerEnter(cellButton(el, 1), 'mouse');
+        fixture.detectChanges();
+        expect(info(el)).not.toBe(before);
+    });
+
+    /**
+     * The register's Info/Give lesson (§6b): the actions belong in a panel
+     * OVER the grid, not inside a cell whose height would then depend on its
+     * state. Escape closes that panel — not the counter.
+     */
+    it('opens the actions as a menu over the grid, and closes it without closing the shop', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        await openCell(el, 0);
+        expect(el.querySelector('.panel')).not.toBeNull();
+        // The grid is still there to go back to.
+        expect(el.querySelectorAll('.grid')).toHaveLength(1);
+        expect(el.querySelector('.panel-title')!.textContent!.trim()).toBe('oran-berry');
+        expect(el.querySelector('.panel-actions button')!.textContent!.trim()).toBe('Sell');
+
+        el.querySelector('.panel')!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
         );
         fixture.detectChanges();
-        expect(info()).not.toBe(first);
+        await fixture.whenStable();
+        expect(el.querySelector('.panel')).toBeNull();
+        expect(TestBed.inject(DialogRef).close).not.toHaveBeenCalled();
+
+        // …and the × does the same thing.
+        await openCell(el, 0);
+        el.querySelector<HTMLButtonElement>('.panel-close')!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(el.querySelector('.panel')).toBeNull();
+    });
+
+    it('sells through the menu and says so', async () => {
+        const save = TestBed.inject(SaveService);
+        const remove = vi.spyOn(save, 'removeFromBag');
+        const earn = vi.spyOn(save, 'earnMoney');
+        const el = await render();
+        clickTab(el, 'Sell');
+        await openCell(el, 0);
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+        expect(remove).toHaveBeenCalledWith('oran-berry', 1);
+        expect(earn).toHaveBeenCalled();
+        expect(el.querySelector('.notice')!.textContent).toContain('Sold');
+    });
+
+    /**
+     * A pile Kecleon will not take IS refused at the control — and the reason
+     * is on the line above it, so the button is never dead for a reason
+     * nobody stated. Marker AND word, never colour alone (1.4.1).
+     */
+    it('refuses a fully stuck pile, and says which', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        // The apple is ×4 with all four stuck.
+        const stuck = cellButton(el, 1);
+        expect(stuck.classList.contains('blocked')).toBe(true);
+        expect(stuck.querySelector('.mark')!.textContent!.trim()).toBe('✕');
+        expect(stuck.getAttribute('aria-label')).toContain('story.shop.grid.allStuck');
+
+        await openCell(el, 1);
+        expect(el.querySelector<HTMLButtonElement>('.panel-actions button')!.disabled).toBe(true);
+        expect(el.querySelector('.panel-sub')!.textContent).toContain('story.shop.grid.allStuck');
+    });
+
+    /**
+     * §6c's rule: "you can't afford this" is a spoken reason, never a
+     * silently disabled control. The ⚠ marker and the words say it before the
+     * press; pressing it gets Kecleon's own refusal.
+     */
+    it('states a shortfall in words and still lets you press Buy', async () => {
+        const save = TestBed.inject(SaveService);
+        vi.spyOn(save, 'getProfile').mockResolvedValue({
+            money: 0,
+            rankPoints: 0,
+        } as Awaited<ReturnType<SaveService['getProfile']>>);
+        vi.spyOn(save, 'spendMoney').mockResolvedValue(false);
+        const el = await render();
+        const broke = cellButton(el, 0);
+        expect(broke.classList.contains('blocked')).toBe(false);
+        expect(broke.querySelector('.mark')!.textContent!.trim()).toBe('⚠');
+        expect(broke.getAttribute('aria-label')).toContain('story.shop.grid.cantAfford');
+        expect(info(el)).toContain('story.shop.grid.cantAfford');
+
+        await openCell(el, 0);
+        const buy = el.querySelector<HTMLButtonElement>('.panel-actions button')!;
+        expect(buy.disabled).toBe(false);
+        buy.click();
+        await settle();
+        expect(el.querySelector('.notice')!.textContent).toContain('short on Poké');
+    });
+
+    it('names an empty shelf explicitly and keeps a focus destination', async () => {
+        vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([]);
+        const el = await render();
+        clickTab(el, 'Sell');
+        expect(el.querySelector('.cell.empty')!.textContent).toContain('Your bag is empty.');
+        // An empty grid still has somewhere for the roving tabindex to sit,
+        // so a controller can walk back out of it.
+        expect(el.querySelectorAll('.grid [tabindex="0"]')).toHaveLength(1);
+        expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
     });
 });

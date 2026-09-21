@@ -6,7 +6,15 @@ import type { SheetLoaderService } from '../sheets/sheet-loader.service';
 import type { EntityStatus, StatusType } from '../turn-system/entity-types';
 import { STATUS_META } from '../turn-system/status-engine';
 import { badgeSheets } from './badge-sheets';
-import { AGGRO_MARKER_ICONS, BADGE_CATEGORY, statArrowIcon, type AggroMarker } from './status-badge-icons';
+import {
+    AGGRO_MARKER_ICONS,
+    BADGE_CATEGORY,
+    persistentStatArrows,
+    statArrowIcon,
+    type AggroMarker,
+    type PersistentStatArrow,
+    type StatStageReading,
+} from './status-badge-icons';
 
 /**
  * Everything that floats above one entity's head (design doc 30 §3.1, A2).
@@ -22,7 +30,10 @@ import { AGGRO_MARKER_ICONS, BADGE_CATEGORY, statArrowIcon, type AggroMarker } f
  *  - the **application flash** — the badge's own sheet, once, at full size
  *    at the head before it settles into the row. Doc 07 §4 asks for sleep's
  *    "Z bubbles" to be *seen* arriving, and `Sleep.None` is that art;
- *  - **stat-stage arrows** that rise and fade;
+ *  - **stat-stage arrows** that rise and fade — the announcement that a stage
+ *    just moved;
+ *  - the **persistent stat-stage arrows** that live in the row for as long as
+ *    a stat is away from neutral (see `setStatStages`);
  *  - the **aggro markers** an enemy shows when it notices you, loses you, or
  *    is about to stagger somewhere confused.
  *
@@ -81,10 +92,34 @@ export interface StatusBadgeRigOptions {
     reducedMotion?: boolean;
     /** Height above the sprite centre; defaults to the BALANCE knob. */
     offsetY?: number;
+    /**
+     * The entity's live `stats`, sampled every `postupdate` to keep the
+     * persistent stat-stage arrows honest. Omitted (specs, the gallery) means
+     * no sampling and `setStatStages` is the only way in.
+     */
+    stats?: () => StatStageReading | null;
 }
 
-interface Badge {
-    type: StatusType;
+/**
+ * One slot in the row: a status, or one of the two stat-stage arrows.
+ *
+ * `stage-down` / `stage-up` cannot collide with a `StatusType` — the status
+ * table's keys are bare condition names — and keeping both kinds in ONE list
+ * is what makes them share the centring, the `postupdate` glue, the fade and
+ * the teardown instead of growing a second almost-identical row.
+ */
+type BadgeId = StatusType | 'stage-down' | 'stage-up';
+
+/** What the row should be showing: resolved before anything is mounted. */
+interface Slot {
+    id: BadgeId;
+    /** The `icon/` sheet. For an arrow this changes when the colour does. */
+    key: string;
+    /** Whether arriving plays the full-size one-shot first. */
+    flash: boolean;
+}
+
+interface Badge extends Omit<Slot, 'flash'> {
     sprite: Phaser.GameObjects.Sprite;
     /** Scale that puts this sheet's native frame on the tile grid. */
     scale: number;
@@ -95,24 +130,46 @@ interface Badge {
 /** Statuses render in this order, whatever order they arrived in. */
 const ROW_ORDER = Object.keys(STATUS_META) as StatusType[];
 
+/** The arrows sit to the right of the statuses, down before up. */
+const STAGE_ORDER: BadgeId[] = ['stage-down', 'stage-up'];
+
+function rowRank(id: BadgeId): number {
+    const status = ROW_ORDER.indexOf(id as StatusType);
+    return status >= 0 ? status : ROW_ORDER.length + STAGE_ORDER.indexOf(id);
+}
+
+function isStatusId(id: BadgeId): id is StatusType {
+    return ROW_ORDER.includes(id as StatusType);
+}
+
 export class StatusBadgeRig {
     private readonly sheets: SheetLoaderService | null;
     private readonly reducedMotion: boolean;
     private readonly offsetY: number;
 
-    /** The row, already in `ROW_ORDER`. */
+    /** The row, already in `rowRank` order. */
     private readonly badges: Badge[] = [];
-    /** Statuses whose sheet is in flight — never mount one twice. */
-    private readonly loading = new Set<StatusType>();
-    /** What `setStatuses` last asked for; a load that lands late checks it. */
-    private wanted: StatusType[] = [];
+    /** Slots whose sheet is in flight (`id|key`) — never mount one twice. */
+    private readonly loading = new Set<string>();
+    /** What the row should be; a load that lands late checks it. */
+    private wanted: Slot[] = [];
+    /** Every status present, uncapped — the row is sliced out of this. */
+    private statuses: StatusType[] = [];
+    /** The persistent arrows the last stage reading resolved to. */
+    private arrows: PersistentStatArrow[] = [];
     /** One-shots that track the head (the marker) vs ones that don't (arrows). */
     private readonly glued = new Set<Phaser.GameObjects.Sprite>();
     private readonly loose = new Set<Phaser.GameObjects.Sprite>();
     private marker: { kind: AggroMarker; sprite: Phaser.GameObjects.Sprite } | null = null;
     private destroyed = false;
 
-    private readonly onPostUpdate = () => this.layout();
+    /** The entity's live stats, or null when nobody handed us one. */
+    private readonly readStats: (() => StatStageReading | null) | null;
+
+    private readonly onPostUpdate = () => {
+        if (this.readStats) this.setStatStages(this.readStats());
+        this.layout();
+    };
 
     constructor(
         private readonly scene: Phaser.Scene,
@@ -122,6 +179,7 @@ export class StatusBadgeRig {
         this.sheets = options.sheets ?? badgeSheets(scene);
         this.reducedMotion = options.reducedMotion ?? prefersReducedMotion();
         this.offsetY = options.offsetY ?? BALANCE.statusBadgeOffsetY;
+        this.readStats = options.stats ?? null;
         // postupdate, not update: movement is tweened, and a tween is stepped
         // during update — reading the anchor before that lands the row one
         // frame behind the sprite it belongs to.
@@ -130,31 +188,55 @@ export class StatusBadgeRig {
 
     /** The statuses currently drawn, in row order (for specs and the gallery). */
     get row(): StatusType[] {
-        return this.badges.map(badge => badge.type);
+        return this.badges.map(badge => badge.id).filter(isStatusId);
+    }
+
+    /** The persistent stat-stage arrows currently drawn, by sheet key. */
+    get statStageRow(): string[] {
+        return this.badges.filter(badge => !isStatusId(badge.id)).map(badge => badge.key);
     }
 
     /**
      * Reconcile the row against the entity's statuses. Called on every apply,
      * expiry, cure and floor change — `updateStatusIndicator`'s whole job.
+     *
+     * The full list is kept, not the capped one: how many slots the statuses
+     * get depends on how many arrows are riding along, and that answer changes
+     * without anyone calling this.
      */
     setStatuses(statuses: readonly EntityStatus[]): void {
         if (this.destroyed) return;
-        const next = ROW_ORDER.filter(type => statuses.some(s => s.type === type)).slice(
-            0,
-            BALANCE.statusBadgeMaxInRow,
-        );
-        this.wanted = next;
+        this.statuses = ROW_ORDER.filter(type => statuses.some(s => s.type === type));
+        this.reconcile();
+    }
 
-        for (const badge of [...this.badges]) {
-            if (!next.includes(badge.type)) this.fadeOut(badge);
-        }
-        for (const type of next) {
-            if (this.badges.some(badge => badge.type === type)) continue;
-            if (this.loading.has(type)) continue;
-            this.loading.add(type);
-            void this.mount(type);
-        }
-        this.layout();
+    /**
+     * Reconcile the PERSISTENT stat-stage arrows against the entity's live
+     * stages — a badge that stays for as long as the stat is away from
+     * neutral, and leaves the moment it comes home.
+     *
+     * **This is polled, not pushed, and deliberately so.** A stage is written
+     * in a dozen places — the resolver's own stat moves, a replicated peer
+     * delta, the Wonder Tile's reset, the stairs, an IQ transient being handed
+     * back, a mega's stat rebuild — and none of them is a choke point. Telling
+     * each of those to announce itself would make "the badge is stuck on"
+     * a bug waiting for the thirteenth writer; reading the numbers instead
+     * cannot go stale, whoever moved them. The cost is a handful of
+     * comparisons on a frame the rig was already handling (the row's glue runs
+     * on the same event), and nothing is touched unless the answer changed.
+     *
+     * It is public because the reading is an argument: a spec — or anything
+     * without a live entity — drives it directly.
+     */
+    setStatStages(reading: StatStageReading | null): void {
+        if (this.destroyed) return;
+        const next = persistentStatArrows(reading);
+        const same =
+            next.length === this.arrows.length &&
+            next.every((arrow, at) => arrow.icon === this.arrows[at].icon);
+        if (same) return;
+        this.arrows = next;
+        this.reconcile();
     }
 
     /**
@@ -190,23 +272,70 @@ export class StatusBadgeRig {
         this.marker = null;
     }
 
+    // ─── the row ───
+
+    /**
+     * Work out what the row should hold and move it there.
+     *
+     * The arrows take their slots FIRST. There are at most two of them, the
+     * cap is four, and a debuff nobody can see is the whole reason they
+     * exist — so a sixth status is what gets left out, not the "you are still
+     * at -2 Defence". Nothing is hidden by that: the HUD chips list every
+     * status the leader has and the log named each one as it landed.
+     */
+    private reconcile(): void {
+        const room = Math.max(0, BALANCE.statusBadgeMaxInRow - this.arrows.length);
+        const next: Slot[] = [
+            ...this.statuses
+                .slice(0, room)
+                .map(type => ({ id: type, key: STATUS_META[type].icon, flash: true })),
+            // No arrival beat: `showStatStageChange` already popped the rising
+            // arrow that says "this just changed", and playing a second
+            // announcement over it would only say it twice.
+            ...this.arrows.map(arrow => ({
+                id: `stage-${arrow.direction}` as BadgeId,
+                key: arrow.icon,
+                flash: false,
+            })),
+        ];
+        this.wanted = next;
+
+        for (const badge of [...this.badges]) {
+            // Key as well as id: an arrow whose colour moved to another stat
+            // is a different sheet in the same slot.
+            if (!next.some(slot => slot.id === badge.id && slot.key === badge.key)) {
+                this.fadeOut(badge);
+            }
+        }
+        for (const slot of next) {
+            if (this.badges.some(badge => badge.id === slot.id)) continue;
+            const token = `${slot.id}|${slot.key}`;
+            if (this.loading.has(token)) continue;
+            this.loading.add(token);
+            void this.mount(slot);
+        }
+        this.layout();
+    }
+
     // ─── mounting ───
 
-    private async mount(type: StatusType): Promise<void> {
-        const key = STATUS_META[type].icon;
+    private async mount(slot: Slot): Promise<void> {
+        const { id, key } = slot;
         const sheets = await this.ensure(key);
-        this.loading.delete(type);
-        // Cured (or the whole rig torn down) while the atlas was in flight.
-        if (!sheets || this.destroyed || !this.wanted.includes(type)) return;
-        if (this.badges.some(badge => badge.type === type)) return;
+        this.loading.delete(`${id}|${key}`);
+        // Cured, healed back to neutral, recoloured, or the whole rig torn
+        // down, while the atlas was in flight.
+        if (!sheets || this.destroyed) return;
+        if (!this.wanted.some(want => want.id === id && want.key === key)) return;
+        if (this.badges.some(badge => badge.id === id)) return;
 
         const sprite = this.spawn(sheets, key);
-        const badge: Badge = { type, sprite, scale: this.scaleFor(key), flashing: false };
+        const badge: Badge = { id, key, sprite, scale: this.scaleFor(key), flashing: false };
         this.badges.push(badge);
-        this.badges.sort((a, b) => ROW_ORDER.indexOf(a.type) - ROW_ORDER.indexOf(b.type));
+        this.badges.sort((a, b) => rowRank(a.id) - rowRank(b.id));
 
         const idle = this.anim(key, BALANCE.statusBadgeFps, -1);
-        const flash = this.anim(key, BALANCE.statusBadgeFlashFps, 0);
+        const flash = slot.flash ? this.anim(key, BALANCE.statusBadgeFlashFps, 0) : null;
 
         if (this.reducedMotion || !flash) {
             sprite.setScale(badge.scale);

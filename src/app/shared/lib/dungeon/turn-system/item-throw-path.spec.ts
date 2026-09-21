@@ -23,9 +23,20 @@ const from = { x: 10, y: 10 };
 const ammunition = Object.values(ITEM_REGISTRY).filter(isThrowOnlyItem);
 
 describe('ammunition auto-aim', () => {
-    it('derives all three weapons from registry capabilities, excluding Poké and edible seeds', () => {
-        expect(ammunition.map(item => item.id)).toEqual(['gravelerock', 'iron_thorn', 'silver_spike']);
+    it('derives every weapon from registry capabilities, excluding Poké and edible seeds', () => {
+        // The ammunition ladder, cheapest to dearest (catalogue pass
+        // 2026-09-20 added the two ENDS: Geo Pebble and Golden Thorn).
+        expect([...ammunition].map(item => item.id).sort()).toEqual([
+            'geo_pebble',
+            'golden_thorn',
+            'gravelerock',
+            'iron_thorn',
+            'silver_spike',
+        ]);
+        // Poké is a currency pile and a Blast Seed is eaten as well as
+        // thrown — neither is throw-ONLY, which is what this derivation is.
         expect(isThrowOnlyItem(getItemDef('blast_seed')!)).toBe(false);
+        expect(ammunition.map(item => item.id)).not.toContain('poke_money');
     });
 
     for (const def of ammunition) {

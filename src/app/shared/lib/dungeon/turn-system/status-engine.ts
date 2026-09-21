@@ -387,12 +387,57 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     },
 };
 
-/** Damage-over-time cadence: deal `damage` every `everyTurns` world ticks. */
+/**
+ * Damage-over-time cadence: deal `damage` every `everyTurns` world ticks.
+ * The numbers are BALANCE knobs (`statusDot`) — this table only says WHICH
+ * states bleed, which is a rule, not a magnitude.
+ */
 const DOT_TABLE: Partial<Record<StatusType, { damage: number; everyTurns: number }>> = {
-    poison: { damage: 1, everyTurns: 2 },
-    badPoison: { damage: 2, everyTurns: 2 },
-    burn: { damage: 2, everyTurns: 3 },
+    poison: BALANCE.statusDot.poison,
+    badPoison: BALANCE.statusDot.badPoison,
+    burn: BALANCE.statusDot.burn,
 };
+
+/**
+ * Can a Wonder Tile shake this status off? (doc 07 §5)
+ *
+ * The owner's rule: stepping on one resets status conditions EXCEPT the
+ * ones the mainline Mystery Dungeon games will not let a tile cure — the
+ * ones that need an item. Rather than a hand-kept switch that a new status
+ * can quietly miss, the partition is DERIVED from two facts the table
+ * already states, and the resulting two lists are enumerated and locked in
+ * `status-engine.spec.ts` so a new row cannot land on the wrong side in
+ * silence:
+ *
+ *  1. `beneficial` — Protect, Reflect, Light Screen, Safeguard and Mist are
+ *     states the holder put on ITSELF. A tile that stripped your own
+ *     Reflect would be a hazard wearing a boon's sprite. Never cured.
+ *  2. `duration === null` — an affliction with no timer is exactly the EoS
+ *     class that lasts until an ITEM clears it or the floor ends: poison
+ *     (Pecha Berry), bad poison, burn (Rawst Berry) and Leech Seed (Heal
+ *     Seed / leaving the floor, and it belongs to whoever planted it).
+ *     Never cured — this is the exception the owner named.
+ *
+ * Everything else carries its own turn counter: sleep, paralysis, freeze,
+ * confusion, yawn, cringe, recharging, petrified, immobilized, infatuation,
+ * taunt, encore and curse all run out on their own, so a tile ending them
+ * early is a shortcut, not a new rule.
+ */
+export function curableByWonderTile(type: StatusType): boolean {
+    const meta = STATUS_META[type];
+    if (!meta) return false;
+    if (meta.beneficial) return false;
+    return meta.duration !== null;
+}
+
+/** The two halves of the Wonder Tile rule above, for docs and specs. */
+export function wonderTileCureLists(): { cured: StatusType[]; kept: StatusType[] } {
+    const types = Object.keys(STATUS_META) as StatusType[];
+    return {
+        cured: types.filter(curableByWonderTile),
+        kept: types.filter(t => !curableByWonderTile(t)),
+    };
+}
 
 
 export function getStatuses(entity: DungeonEntity): EntityStatus[] {
@@ -834,6 +879,33 @@ export class StatusEngine {
         if (msg) addMessage?.(msg);
         entity.updateStatusIndicator?.(entity.statuses ?? []);
         return true;
+    }
+
+    /**
+     * Wonder Tile (doc 07 §5): shake off every status a TILE is allowed to
+     * cure, and leave the ones that need an item — see
+     * `curableByWonderTile` for the rule and the reason per entry.
+     *
+     * Returns what it actually removed (in table order, so the log lines
+     * are stable across peers), so the caller can say "nothing happened"
+     * honestly rather than announcing a cure that cured nothing.
+     *
+     * No RNG: the tile is not a roll, which is what keeps it outside the
+     * seeded-stream ordering the combat golden pins (doc 10 §2).
+     */
+    clearWonderTileCurable(entity: DungeonEntity, addMessage?: AddMessage): StatusType[] {
+        const cured = getStatuses(entity)
+            .map(s => s.type)
+            .filter(curableByWonderTile)
+            .slice(0, Math.max(0, BALANCE.wonderTileMaxStatusesCured));
+        if (cured.length === 0) return [];
+        for (const type of cured) {
+            this.remove(entity, type);
+            const msg = STATUS_META[type].expireMsg(entity.speciesName);
+            if (msg) addMessage?.(msg);
+        }
+        entity.updateStatusIndicator?.(entity.statuses ?? []);
+        return cured;
     }
 
     /** Floor transition: clear every status (PMD rule). Stat stages reset separately. */

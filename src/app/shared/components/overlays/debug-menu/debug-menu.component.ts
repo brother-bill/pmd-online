@@ -15,7 +15,16 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
-import { getDungeonByIndex } from '../../../config/dungeon-registry';
+import { HomeDeedsService } from '../../../../core/services/home/home-deeds.service';
+import { GardenService } from '../../../../core/services/home/garden.service';
+import { SceneService } from '../../../../core/services/scene/scene.service';
+import { BALANCE } from '../../../config/balance.config';
+import { WATERING_CAN_ID } from '../../../config/item-registry';
+import { DUNGEON_REGISTRY, getDungeonByIndex } from '../../../config/dungeon-registry';
+import { FURNITURE_REGISTRY } from '../../../config/furniture-registry';
+import { SWATCH_LIST } from '../../../config/swatch-registry';
+import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../config/home.config';
+import { RANK_TIERS } from '../../../config/rank.config';
 import { DebugAssetMapComponent } from './debug-asset-map.component';
 import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
@@ -27,7 +36,21 @@ import { AssetGalleryService } from '../../../../core/services/gallery/asset-gal
  * dev builds always and in prod with ?debug (the test-api gate). Most
  * resets take effect on the NEXT scene entry; the Reload button is the
  * honest "apply now".
+ *
+ * It also goes the OTHER way (owner request 2026-09-20): a fresh local save
+ * cannot reach base building at all — the plot is a story grant, the rooms
+ * are bank-priced deeds and the palette is whatever furniture you own — so
+ * there is a "Base building" block that fast-forwards to that state, plus
+ * levels / money / rank / clears for getting to late-game content without
+ * playing to it. Every one of those writes through the SAME service method
+ * the earned path uses; none of them reach into RxDB directly, and none of
+ * them delete player data.
  */
+
+/** Ceiling for the debug level jumps (the series' own cap). */
+const MAX_TEAM_LEVEL = 100;
+/** Watering cans the garden kit hands over — enough not to think about it. */
+const GARDEN_KIT_CANS = 3;
 @Component({
     selector: 'app-debug-menu',
     standalone: true,
@@ -64,13 +87,59 @@ import { AssetGalleryService } from '../../../../core/services/gallery/asset-gal
                 <button class="debug-btn" (click)="run('Cleared next dungeon', clearNextDungeon)">
                     Mark next dungeon cleared
                 </button>
+                <button class="debug-btn" (click)="run('All dungeons cleared', clearAllDungeons)">
+                    Mark every dungeon cleared
+                </button>
+                <button class="debug-btn" (click)="run('Rank maxed', maxRank)">
+                    Rank up to {{ topRank.name }}
+                </button>
 
                 <div class="debug-section">Team</div>
                 <button class="debug-btn" (click)="run('Team reset to Lv 5', resetLevels)">
                     Reset team levels to 5
                 </button>
+                <button class="debug-btn" (click)="run('Team +10 levels', levelUp10)">
+                    Team +10 levels
+                </button>
+                <button class="debug-btn" (click)="run('Team set to Lv 50', setLevel50)">
+                    Set team to Lv 50
+                </button>
+                <button class="debug-btn" (click)="run('Team rested', restTeam)">
+                    Rest team (full PP)
+                </button>
                 <button class="debug-btn" (click)="run('+1,000 Poké', addMoney)">
                     +1,000 Poké
+                </button>
+                <button class="debug-btn" (click)="run('+100,000 Poké', addBigMoney)">
+                    +100,000 Poké
+                </button>
+
+                <div class="debug-section">Base building</div>
+                <button class="debug-btn" (click)="run('Plot granted', unlockPlot)">
+                    Unlock the plot (campsite)
+                </button>
+                <button class="debug-btn" (click)="run('Deeds bought', buyAllDeeds)">
+                    Buy every home deed (→ yard)
+                </button>
+                <button class="debug-btn" (click)="run('Furniture granted', grantFurniture)">
+                    Grant every furniture piece
+                </button>
+                <button class="debug-btn" (click)="run('Swatches granted', grantSwatches)">
+                    Grant starter wall / floor swatches
+                </button>
+
+                <div class="debug-section">Garden</div>
+                <button class="debug-btn" (click)="run('Garden kit granted', grantGardenKit)">
+                    Grant flower beds + watering can
+                </button>
+                <button class="debug-btn" (click)="run('Starter garden planted', plantGarden)">
+                    Plant a starter garden (needs the plot open)
+                </button>
+                <button class="debug-btn" (click)="run('Garden day advanced', advanceGardenDay)">
+                    Advance the garden one day
+                </button>
+                <button class="debug-btn" (click)="run('Night slept', sleepNight)">
+                    Sleep a night (once per real day)
                 </button>
 
                 <div class="debug-section">Assets</div>
@@ -234,7 +303,13 @@ export class DebugMenuComponent {
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
     private readonly db = inject(DatabaseService);
+    private readonly deeds = inject(HomeDeedsService);
     protected readonly gallery = inject(AssetGalleryService);
+    private readonly garden = inject(GardenService);
+    private readonly scenes = inject(SceneService);
+
+    /** Top of the rank ladder — named on the button so the two never drift. */
+    protected readonly topRank = RANK_TIERS[RANK_TIERS.length - 1];
 
     /** Same opt-in gate as __pmdTestApi / the floor-skip hotkeys. */
     protected readonly enabled =
@@ -322,6 +397,33 @@ export class DebugMenuComponent {
         return `Cleared ${def.displayName} (d${def.index})`;
     };
 
+    /** Every dungeon cleared at once — also opens the Wares swatch shelf,
+     *  which gates on the cleared set (`unlockedSwatches`, doc 22 §5.3). */
+    protected readonly clearAllDungeons = async (): Promise<string> => {
+        for (const def of DUNGEON_REGISTRY) {
+            await this.progress.markCleared(def.index, def.id);
+        }
+        return `Cleared all ${DUNGEON_REGISTRY.length} dungeons`;
+    };
+
+    /**
+     * Jump to the top rank tier. This is the debug menu's answer to the
+     * storage cap as much as to the badge: rank decides `bagSlots` and
+     * `storageCap` (rank.config), so a Normal-rank save has 64 storage
+     * slots and cannot hold the furniture catalogue below. Several town
+     * features gate on a rank tier too (town-features.ts).
+     *
+     * Goes through `awardRp`, not a profile patch, so the crossed tiers'
+     * money lands and their prize items are QUEUED in the grant ledger the
+     * way an earned rank-up queues them — they arrive at the next hub entry.
+     */
+    protected readonly maxRank = async (): Promise<string> => {
+        const profile = await this.save.getProfile();
+        const gap = Math.max(0, this.topRank.rpNeeded - profile.rankPoints);
+        const { newRp, crossed } = await this.save.awardRp(gap);
+        return `Rank ${this.topRank.name} — ${newRp} RP, ${crossed.length} tier(s) crossed`;
+    };
+
     /** Back to the starting level — the "fresh game" team state. */
     protected readonly resetLevels = async (): Promise<void> => {
         const roster = await this.save.getRoster();
@@ -330,8 +432,255 @@ export class DebugMenuComponent {
         }
     };
 
+    protected readonly levelUp10 = (): Promise<string> => this.setTeamLevels(l => l + 10);
+
+    protected readonly setLevel50 = (): Promise<string> => this.setTeamLevels(() => 50);
+
+    /**
+     * Re-level the whole roster, storage members included — the base and the
+     * team are the same save, and a debug jump that skipped the bench would
+     * be a trap the next time one is swapped in.
+     *
+     * `xp: 0` matches `resetLevels`: xp is progress WITHIN the level, so
+     * carrying it across a jump means nothing. Stored movesets are left
+     * alone; an entry with an empty `moves` array (how the roster is seeded)
+     * derives a level-appropriate kit at dungeon entry, so it follows the
+     * new level by itself.
+     */
+    private async setTeamLevels(next: (level: number) => number): Promise<string> {
+        const roster = await this.save.getRoster();
+        let changed = 0;
+        for (const entry of roster) {
+            const level = Math.max(1, Math.min(MAX_TEAM_LEVEL, Math.round(next(entry.level))));
+            if (level === entry.level) continue;
+            await this.save.updateRosterEntry(entry.id, { level, xp: 0 });
+            changed++;
+        }
+        return `Levelled ${changed}/${roster.length} team member(s)`;
+    }
+
+    /**
+     * Full PP for everyone. `pp` is parallel to `moves` and an ABSENT entry
+     * reads as the move's max, so an empty array is "fully rested" for any
+     * moveset — it cannot go stale against a kit that changes with level.
+     */
+    protected readonly restTeam = async (): Promise<string> => {
+        const roster = await this.save.getRoster();
+        for (const entry of roster) {
+            await this.save.updateRosterEntry(entry.id, { pp: [] });
+        }
+        return `Rested ${roster.length} team member(s)`;
+    };
+
     protected readonly addMoney = async (): Promise<void> => {
         await this.save.earnMoney(1000);
+    };
+
+    /** Enough to actually buy something — deeds alone cost 77,500. */
+    protected readonly addBigMoney = async (): Promise<void> => {
+        await this.save.earnMoney(100000);
+    };
+
+    // ─── base building (doc 22) ───
+
+    /**
+     * Hand over the west-road plot without Persian's cutscene (doc 22 §2).
+     *
+     * The scene does exactly two things — mark `square.plot` and stamp home
+     * tier 0 — and `HomeDeedsService.healGrantedPlot()` is already the
+     * second of them (it exists to repair saves that got the beat without
+     * the tier). So this marks the beat and lets the heal do the stamping,
+     * rather than writing `pmdHome` from here. Idempotent both times.
+     */
+    protected readonly unlockPlot = async (): Promise<string> => {
+        await this.storyState.markBeat(PLOT_GRANT_BEAT);
+        const granted = await this.deeds.healGrantedPlot();
+        const tier = await this.deeds.ownedTier();
+        return granted ? 'Plot granted (campsite, tier 0)' : `Plot already granted (tier ${tier})`;
+    };
+
+    /**
+     * Walk the whole deed ladder — campsite → cabin → house → extension →
+     * yard — so the editor has real rooms to decorate.
+     *
+     * Deeds are paid from the BANK (doc 22 §9), so the vault is topped up
+     * first and every purchase still goes through `HomeDeedsService.buy`:
+     * the gate check, `growHomeRooms` and the refund-on-failure all live
+     * behind it, and reproducing them here would be a second implementation
+     * of the one thing that must not disagree with itself.
+     */
+    protected readonly buyAllDeeds = async (): Promise<string> => {
+        await this.unlockPlot();
+        const owed = HOME_TIERS.reduce((sum, tier) => sum + tier.loanPoke, 0);
+        const banked = (await this.save.getProfile()).bankMoney ?? 0;
+        const short = Math.max(0, owed - banked);
+        if (short > 0) {
+            await this.save.earnMoney(short);
+            await this.save.depositMoney(short);
+        }
+        const bought: number[] = [];
+        // Bounded rather than `while (true)`: a `buy` that reported success
+        // without advancing the tier would otherwise spin forever.
+        for (let step = 0; step < HOME_TIERS.length; step++) {
+            const next = await this.deeds.nextTier();
+            if (!next) break;
+            const result = await this.deeds.buy(next.tier);
+            if (!result.ok) {
+                return `Stopped at tier ${next.tier} (${result.reason}) — bought ${bought.length}`;
+            }
+            bought.push(next.tier);
+        }
+        return `Home at tier ${await this.deeds.ownedTier()} — bought ${bought.length} deed(s)`;
+    };
+
+    /**
+     * One of every furniture row (doc 22 §5.1), which is what the base
+     * editor's palette is built from (`HomeEditorStore.refreshCatalogue`
+     * reads storage + bag and keeps the ids `FURNITURE_REGISTRY` knows).
+     */
+    protected readonly grantFurniture = (): Promise<string> =>
+        this.grantEach(Object.keys(FURNITURE_REGISTRY), 'furniture');
+
+    /**
+     * A bounded starter set of wallpapers and floors, not the catalogue:
+     * `SWATCH_LIST` is two per dungeon atlas over 104 dungeons, and the
+     * storeroom holds 64 at Normal rank. Wall + floor for the first four
+     * dungeons covers the static (`atlas`) shape, and every `sheet` row is
+     * included because those are the handful of ANIMATED swatches (doc 31
+     * §2.2, D3) and there is no other cheap way to see one.
+     */
+    protected readonly grantSwatches = (): Promise<string> => {
+        const early = new Set(DUNGEON_REGISTRY.slice(0, 4).map(d => d.id));
+        const ids = SWATCH_LIST.filter(
+            s => s.art.kind === 'sheet' || early.has(s.dungeonId),
+        ).map(s => s.id);
+        return this.grantEach(ids, 'swatches');
+    };
+
+    /**
+     * Put one of each id somewhere the base editor's placement debit can
+     * actually REACH: usable storage under the rank cap first, the bag
+     * second. This is `HomeEditorStore.returnToInventory`'s routing, and
+     * deliberately not `bankToStorage` — that path's over-cap surplus lands
+     * in the withdraw-only `lockedQty` bin, which neither
+     * `consumeFromStorage` nor `removeFromBag` can touch, so a "granted"
+     * piece would list in the palette and then refuse to place. That is the
+     * bug fixed on 2026-09-20; handing it back through a debug button would
+     * be reintroducing it under a friendlier name.
+     *
+     * Room is made BEFORE granting, not apologised for after: the furniture
+     * catalogue is 97 rows and a Normal-rank storeroom holds 64
+     * (rank.config), so a fresh save would refuse a third of it. The cap IS
+     * the rank, so the rank goes up — and the status line says it did,
+     * because a button that silently promotes your team is worse than one
+     * that refuses. Nothing is deleted to make room, and any refusal that
+     * still happens is COUNTED and reported rather than swallowed.
+     */
+    private async grantEach(itemIds: readonly string[], label: string): Promise<string> {
+        const { used, cap } = await this.save.getStorageUsage();
+        let note = '';
+        if (used + itemIds.length > cap) {
+            await this.maxRank();
+            note = `, rank → ${this.topRank.name} for room`;
+        }
+        let stored = 0;
+        let bagged = 0;
+        let refused = 0;
+        for (const itemId of itemIds) {
+            if (await this.save.storeGranted(itemId, 1)) stored++;
+            else if (await this.save.addToBag(itemId, 1, { enforceCap: true })) bagged++;
+            else refused++;
+        }
+        const parts = [`${stored} → storage`];
+        if (bagged > 0) parts.push(`${bagged} → bag`);
+        if (refused > 0) parts.push(`${refused} REFUSED (no room)`);
+        return `Granted ${label}: ${parts.join(', ')}${note}`;
+    }
+
+    // ─── the garden (doc 31 §2.1) ───
+
+    /**
+     * Flowers to plant and the can to water them with (owner request
+     * 2026-09-20: "not sure if I'm seeing watering mechanics").
+     *
+     * "Grant every furniture piece" above already includes the ten beds —
+     * they are furniture rows — but NOT the watering can, which is a bag
+     * ITEM and the one gate `GardenService.water` actually checks. So a
+     * tester who pressed every button in the Base-building block still got
+     * "this wants a watering can" at the flower. This grants both, plus a
+     * handful of cans so losing one to a bag sort is not the end of it.
+     *
+     * The two rows granted here are the ones the starter garden plants, so
+     * the palette can extend a planted bed rather than starting a third
+     * species nothing can cross with.
+     */
+    protected readonly grantGardenKit = async (): Promise<string> => {
+        const beds = BALANCE.debugStarterGarden.map(row => row.furnitureId);
+        const granted = await this.grantEach([...new Set(beds)], 'flower beds');
+        const cans = await this.save.addToBag(WATERING_CAN_ID, GARDEN_KIT_CANS, {
+            enforceCap: true,
+        });
+        return `${granted}; watering can ×${GARDEN_KIT_CANS} ${cans ? '→ bag' : 'REFUSED (bag full)'}`;
+    };
+
+    /**
+     * Put six beds in the yard without the editor.
+     *
+     * Goes through the live PlotScene, not through `HomeEditorStore` from
+     * here: the scene owns the yard's geometry (which cells the terrain
+     * refuses, where the house stands) and the redraw, and a placement
+     * written behind its back would sit in the save without appearing until
+     * the next scene entry. The honest failure — "you are not on the plot" —
+     * is better than a button that writes something nobody can see.
+     */
+    protected readonly plantGarden = async (): Promise<string> => {
+        const scene = this.scenes.getCurrentScene() as unknown as {
+            debugPlantGarden?: () => Promise<{ planted: number; reason?: string }>;
+        } | undefined;
+        if (!scene?.debugPlantGarden) {
+            return 'Not on the plot — walk the west road first, then press this';
+        }
+        const result = await scene.debugPlantGarden();
+        if (result.planted === 0) return `Planted nothing (${result.reason ?? 'unknown'})`;
+        return `Planted ${result.planted} bed(s) — water them, then advance a day`;
+    };
+
+    /**
+     * Turn the garden's day over.
+     *
+     * Prefers the scene's hook, which rolls AND redraws, so the beds you
+     * just watered visibly grow; falls back to the service off the plot, for
+     * setting a garden up before walking to it. Never touches the real daily
+     * clock — it moves the garden's own pointer, which is what
+     * `GardenService.debugAdvanceDay` is for.
+     */
+    protected readonly advanceGardenDay = async (): Promise<string> => {
+        const scene = this.scenes.getCurrentScene() as unknown as {
+            debugAdvanceGardenDay?: () => Promise<{ dayKey: string | null }>;
+        } | undefined;
+        if (scene?.debugAdvanceGardenDay) {
+            const state = await scene.debugAdvanceGardenDay();
+            return `Garden day → ${state.dayKey ?? '?'} (yard redrawn)`;
+        }
+        const report = await this.garden.debugAdvanceDay();
+        return `Garden day → ${report.dayKey} (off the plot — redraws on entry)`;
+    };
+
+    /**
+     * A night in the bed, without the bed. Idempotent within one real day
+     * (doc 31 §2.3: one night to a day), which is exactly why the button
+     * above exists beside it.
+     */
+    protected readonly sleepNight = async (): Promise<string> => {
+        const scene = this.scenes.getCurrentScene() as unknown as {
+            debugSleep?: () => Promise<{ dayKey: string | null }>;
+        } | undefined;
+        if (scene?.debugSleep) {
+            const state = await scene.debugSleep();
+            return `Slept — garden at ${state.dayKey ?? '?'}`;
+        }
+        const report = await this.garden.rollForSleep();
+        return `Slept — garden at ${report.dayKey}`;
     };
 
     protected readonly wipeSave = async (): Promise<void> => {

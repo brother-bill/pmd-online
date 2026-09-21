@@ -14,7 +14,23 @@ import { mountDistrictMap } from './district-descriptor';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
 import { HUB_DESCRIPTOR, SQUARE_ROADS } from '../hub-world/square-stations';
-import { DISTRICT_DEPTHS, fadeCameraToBlack } from './district-plumbing';
+import {
+    ACTOR_TIE_BREAK,
+    DISTRICT_DEPTHS,
+    SHADOW_DEPTH_GAP,
+    WALKER_FEET_DY,
+    districtActorDepth,
+    districtPropDepth,
+    fadeCameraToBlack,
+    monDepth,
+    sortMonByFeet,
+} from './district-plumbing';
+import {
+    SWAP_BODY_PX,
+    keeperSwapTargets,
+    pushingIntoKeeper,
+    resolveKeeperSwap,
+} from './keeper-swap';
 import { Scenes } from '../../../shared/enums/scenes';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PHASER_EVENTS } from '../../../../testing/phaser.mock';
@@ -223,19 +239,20 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(first).toEqual({ kind: 'rect', x: 0, y: 0, w: 112, h: 64 });
         expect([scene.grouped[0].x, scene.grouped[0].y]).toEqual([56, 32]);
 
-        // 3 exits and 22 stations: PMDO's 13, eight moved stations, and the casino.
+        // 3 exits and 23 stations: PMDO's 13, eight moved stations, the casino
+        // and the Stadium's own added marker.
         expect([...mounted.data.exits.keys()].sort()).toEqual([
             'north_exit',
             'post_office_entrance',
             'west_exit',
         ]);
-        expect(mounted.data.stations).toHaveLength(22);
+        expect(mounted.data.stations).toHaveLength(23);
         // …with the repeated name (the picnic ground's two stump tables) kept
         // in the LIST and collapsed in the by-name view, which is what makes
         // 22 points and 21 anchors both correct. The scene stages the stump
         // tables from the list.
         expect(mounted.data.stations.filter(s => s.name === 'stump_table')).toHaveLength(2);
-        expect(mounted.data.anchors.size).toBe(21);
+        expect(mounted.data.anchors.size).toBe(22);
         expect(mounted.data.anchors.get('mission_board')).toEqual({ x: 108, y: 556 });
 
         // The one wired exit is the carved south opening, which the map has
@@ -559,5 +576,222 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         // twice — the listeners came off with the first one.
         raced.finishFadeOut();
         expect(raced.pending()).toBe(0);
+    });
+});
+
+/**
+ * Who draws in front of whom on an outdoor map (W8).
+ *
+ * The bug these lock down, in the owner's words (2026-09-20): "im standing in
+ * front of a pokemon but my sprite appears underneath it, when it should only
+ * do that when i move behind the pokemon sprite."
+ *
+ * Every Pokémon that was not the local player drew at a FLAT depth — station
+ * keepers and the map's own townsfolk at 40/39, a teammate's ghost at 40 —
+ * while the leader was y-sorted into the scenery band at 25. A flat depth
+ * cannot answer "in front of" at all: it gives the same answer from the north
+ * as from the south, and 40 > 25 made that answer "behind" every time.
+ *
+ * So the rule under test is ONE rule for every body on the map, and what
+ * matters about it is an ordering, not a number: further down the screen
+ * draws in front.
+ */
+
+/** The map with the most rows decides whether the band is wide enough. */
+const TALLEST_MAP_PX = Math.max(
+    SQUARE.height * SQUARE.tileheight,
+    NORTH.height * NORTH.tileheight,
+    SOUTH.height * SOUTH.tileheight,
+);
+
+/** A sprite double: the two properties `sortMonByFeet` reads and writes. */
+function fakeMon(y: number, depth: number = DISTRICT_DEPTHS.player) {
+    return {
+        y,
+        depth: depth as number,
+        setDepth(next: number) {
+            this.depth = next;
+            return this;
+        },
+    };
+}
+
+describe('the outdoor y-sort — one band for everything with feet', () => {
+    it('draws the body further down the map in front', () => {
+        expect(districtActorDepth(316)).toBeGreaterThan(districtActorDepth(300));
+    });
+
+    it('puts the leader in front of a keeper they are standing south of', () => {
+        // The reported bug, as an assertion. A whole tile of separation, so
+        // no tie-break is doing the work.
+        const keeper = monDepth(fakeMon(300));
+        expect(monDepth(fakeMon(316)), 'standing south of the keeper').toBeGreaterThan(keeper);
+        expect(monDepth(fakeMon(284)), 'standing north of the keeper').toBeLessThan(keeper);
+    });
+
+    it('sorts two Pokémon by their y alone, whatever their frame size is', () => {
+        // The offset to a Pokémon's feet is a shared constant, not each
+        // sprite's own displayHeight: PMD gives Idle and Walk their own
+        // FrameHeight, so a measured offset would make a walking peer pop a
+        // row forward and back as its animation changed. A constant cancels.
+        expect(monDepth(fakeMon(200))).toBe(districtActorDepth(200 + WALKER_FEET_DY));
+        expect(monDepth(fakeMon(201))).toBeGreaterThan(monDepth(fakeMon(200)));
+    });
+
+    it('settles a body level with a prop in the body’s favour', () => {
+        const feet = 400;
+        expect(districtActorDepth(feet)).toBeGreaterThan(districtPropDepth(feet));
+        // …and by much less than half a row, so it decides ties and never an
+        // ordering: a prop one row below still draws in front.
+        expect(ACTOR_TIE_BREAK).toBeLessThan(0.005);
+        expect(districtPropDepth(feet + 16)).toBeGreaterThan(districtActorDepth(feet));
+    });
+
+    it('keeps a whole map of rows inside the band', () => {
+        // If the deepest row reached the band above, a Pokémon at the bottom
+        // of the map would outrank the cliff art that exists to cover it.
+        const deepest = districtActorDepth(TALLEST_MAP_PX + WALKER_FEET_DY);
+        expect(districtPropDepth(0)).toBeGreaterThan(DISTRICT_DEPTHS.prop);
+        expect(deepest).toBeLessThan(DISTRICT_DEPTHS.above);
+        expect(deepest).toBeLessThan(DISTRICT_DEPTHS.stationLabel);
+    });
+
+    it('never leaves a body on PMDAnimationDriver’s own depth', () => {
+        // `initSprites` builds every Pokémon at 10, and that IS the bug: a
+        // staged body must move off it whatever else changes.
+        const mon = fakeMon(300);
+        expect(mon.depth).toBe(DISTRICT_DEPTHS.player);
+        sortMonByFeet(mon);
+        expect(mon.depth).not.toBe(DISTRICT_DEPTHS.player);
+        expect(mon.depth).toBeGreaterThan(DISTRICT_DEPTHS.prop);
+    });
+
+    it('carries a shadow with its own body', () => {
+        const mon = fakeMon(300);
+        const shadow = fakeMon(300, 9);
+        const depth = sortMonByFeet(mon, shadow);
+        expect(mon.depth).toBe(depth);
+        expect(shadow.depth).toBe(depth - SHADOW_DEPTH_GAP);
+        // Under its own body and still above the prop band — a shadow sorted
+        // away from the Pokémon casting it is a Pokémon standing on someone
+        // else's feet.
+        expect(shadow.depth).toBeGreaterThan(DISTRICT_DEPTHS.prop);
+    });
+
+    it('does not re-set a depth that has not changed', () => {
+        // Phaser queues a scene-wide display list sort on every setDepth,
+        // even one writing the value it already held, and this runs per ghost
+        // per frame.
+        const mon = fakeMon(300);
+        const shadow = fakeMon(300, 9);
+        sortMonByFeet(mon, shadow);
+        let writes = 0;
+        mon.setDepth = function (next: number) {
+            writes++;
+            this.depth = next;
+            return this;
+        };
+        shadow.setDepth = mon.setDepth;
+        sortMonByFeet(mon, shadow);
+        expect(writes).toBe(0);
+        mon.y += 16;
+        sortMonByFeet(mon, shadow);
+        expect(writes).toBe(2);
+    });
+});
+
+/**
+ * Trading places with a station keeper (owner 2026-09-20: "You should be able
+ * to switch spots with a kecleon shopkeeper").
+ *
+ * `keeper-swap.ts` carries the whole decision and none of Phaser, for the
+ * reason this file's header gives about `DistrictScene` itself — so the rules
+ * are driven here with plain numbers: when a walk counts as walking INTO
+ * somebody, which keeper wins when two share a stall, and the invariant that
+ * the two never end up on one spot.
+ */
+describe('a walk into a keeper trades places (owner 2026-09-20)', () => {
+    /** A keeper one body north of a walker at the origin of these tests. */
+    const WALKER = { x: 100, y: 100 };
+    const NORTH = { key: 'party', point: { x: 100, y: 88 } };
+
+    it('swaps two distinct positions and nothing else', () => {
+        const swap = keeperSwapTargets(WALKER, NORTH.point, NORTH.key);
+        expect(swap).not.toBeNull();
+        expect(swap!.walkerTo).toEqual(NORTH.point);
+        expect(swap!.keeperTo).toEqual(WALKER);
+        // The hub's answer to the dungeon's one-entity-per-tile rule: the two
+        // destinations are the two origins, so applying both leaves one
+        // occupant on each — there is no state in which they share a spot.
+        expect(swap!.walkerTo).not.toEqual(swap!.keeperTo);
+        // …and neither result aliases an input, or applying the first would
+        // rewrite the second's source.
+        expect(swap!.walkerTo).not.toBe(NORTH.point);
+        expect(swap!.keeperTo).not.toBe(WALKER);
+    });
+
+    it('refuses a pair already standing on one spot', () => {
+        // A coincident pair has no swap to make and no direction to make it
+        // in; producing one would read as a body absorbing another.
+        expect(keeperSwapTargets(WALKER, { ...WALKER })).toBeNull();
+    });
+
+    it('fires on a walk INTO a keeper and not on one brushing past', () => {
+        const minDot = BALANCE.keeperSwapMinDot;
+        // Straight at them.
+        expect(pushingIntoKeeper(WALKER, { x: 0, y: -160 }, NORTH.point, minDot)).toBe(true);
+        // Past them, along the wall they are standing against.
+        expect(pushingIntoKeeper(WALKER, { x: 160, y: 0 }, NORTH.point, minDot)).toBe(false);
+        // Away from them.
+        expect(pushingIntoKeeper(WALKER, { x: 0, y: 160 }, NORTH.point, minDot)).toBe(false);
+        // Standing still is not walking into anybody.
+        expect(pushingIntoKeeper(WALKER, { x: 0, y: 0 }, NORTH.point, minDot)).toBe(false);
+    });
+
+    it('reads a half-tilted stick the same as a held arrow key', () => {
+        // Hub movement is analog (touch and pad go through `padVector`), so
+        // the test has to be a heading and never a speed — a quarter-tilt
+        // walk into a keeper is still a walk into them.
+        const minDot = BALANCE.keeperSwapMinDot;
+        for (const speed of [160, 240, 40, 4]) {
+            expect(
+                pushingIntoKeeper(WALKER, { x: 0, y: -speed }, NORTH.point, minDot),
+                `speed ${speed}`,
+            ).toBe(true);
+        }
+        // A diagonal that still points mostly at them counts; one that has
+        // turned into "past them" does not.
+        expect(pushingIntoKeeper(WALKER, { x: -60, y: -160 }, NORTH.point, minDot)).toBe(true);
+        expect(pushingIntoKeeper(WALKER, { x: -160, y: -60 }, NORTH.point, minDot)).toBe(false);
+    });
+
+    it('needs contact, not proximity', () => {
+        const minDot = BALANCE.keeperSwapMinDot;
+        const push = { x: 0, y: -160 };
+        // Within the walk-up radius but a body and a half away: the prompt is
+        // showing, the swap is not.
+        const far = [{ key: 'party', point: { x: 100, y: 100 - SWAP_BODY_PX - 2 } }];
+        expect(resolveKeeperSwap(WALKER, push, far, minDot)).toBeNull();
+        const touching = [{ key: 'party', point: { x: 100, y: 100 - SWAP_BODY_PX + 2 } }];
+        expect(resolveKeeperSwap(WALKER, push, touching, minDot)?.key).toBe('party');
+    });
+
+    it('picks the nearer of two keepers sharing one stall', () => {
+        // The square's north-west stall stands two 24px apart, and "whichever
+        // was declared first" is not an answer a player can predict from
+        // where they are standing — the walk-up prompt already picks the
+        // nearest, so this does too.
+        const brothers = [
+            { key: 'tmshop', point: { x: 106, y: 92 } },
+            { key: 'shop', point: { x: 96, y: 92 } },
+        ];
+        expect(resolveKeeperSwap({ x: 98, y: 100 }, { x: 0, y: -160 }, brothers, 0.6)?.key)
+            .toBe('shop');
+        expect(resolveKeeperSwap({ x: 104, y: 100 }, { x: 0, y: -160 }, brothers, 0.6)?.key)
+            .toBe('tmshop');
+    });
+
+    it('offers nothing when the map has no swappable keeper on it', () => {
+        expect(resolveKeeperSwap(WALKER, { x: 0, y: -160 }, [], 0.6)).toBeNull();
     });
 });

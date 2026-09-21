@@ -17,6 +17,7 @@
         "generate:fishing-pools": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-fishing-pools.ts",
         "generate:mega-stones": "node --experimental-strip-types scripts/generate-mega-stones.ts",
         "generate:move-data": "node --experimental-strip-types scripts/generate-move-data.ts",
+        "generate:beatmap": "${PYTHON:-python3} scripts/beatmap.py",
         "validate:content": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/validate-dungeon-registry.ts && node --experimental-strip-types scripts/audit-item-assets.ts && node --experimental-strip-types scripts/validate-story-keys.ts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-market-items.ts --check",
         "validate:story-keys": "node --experimental-strip-types scripts/validate-story-keys.ts",
         "generate:market-items": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-market-items.ts",

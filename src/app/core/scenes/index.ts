@@ -7,4 +7,5 @@ export * from './personality-quiz/personality-quiz.scene';
 export * from './plot/plot.scene';
 export * from './district/guild-grounds.scene';
 export * from './district/landing.scene';
+export * from './club/club.scene';
 export * from './preloader/preloader.scene';
