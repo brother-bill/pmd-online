@@ -9,7 +9,7 @@ import { DailyCycleService } from './daily-cycle.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 
 /**
- * The daily cycle client (doc 20 §8 / doc 21 §4). Four properties, and the
+ * The daily cycle client (doc 20 §8 / doc 21 §4). Two properties, and the
  * offline one is not a nice-to-have — doc 21 §6 makes it a hard requirement:
  *
  * 1. **Server-preferred.** api-time's clock decides which UTC day it is, so
@@ -20,11 +20,14 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
  *    to the identical pure function on the device clock and reports
  *    `source: 'local'`. Nothing throws into the hub, and nothing is a
  *    spinner that never resolves.
- * 3. **The flip is the one exception.** Its outcome is the server's, so
- *    offline it REFUSES rather than rolling locally. Both refusals leave the
- *    flip unspent: a flip whose prize evaporates is worse than no flip.
- * 4. **A replay is a re-read, not a re-roll**, which is what makes a lost
- *    response and a reload both harmless.
+ *
+ * There used to be a third and a fourth, about the coin flip's claim: its
+ * outcome was the server's, so the client refused offline rather than
+ * rolling, and a replay re-read the stored roll rather than re-rolling. The
+ * daily is now the Daily Dig, a skill round no server can score, so
+ * `claimCoinFlip` is gone and those properties moved into the save
+ * (`daily-dig-record.spec.ts`). The route itself is untouched and still
+ * deployed; nothing on this side calls it.
  */
 
 const DAY = '2026-09-11';
@@ -49,13 +52,6 @@ function serverDay(dayKey = DAY) {
 describe('DailyCycleService (doc 21 §4)', () => {
     let daily: DailyCycleService;
     let token: string | null;
-    /**
-     * Deliberately independent of `token`. A player can hold an account and
-     * still get no token back — a refresh that could not reach api-time
-     * returns null with the session intact — and conflating the two is what
-     * told a signed-in owner to sign in (playtest 2026-09-12).
-     */
-    let signedIn: boolean;
     let fetchMock: ReturnType<typeof vi.fn>;
 
     function configure(): void {
@@ -65,10 +61,7 @@ describe('DailyCycleService (doc 21 §4)', () => {
                 DailyCycleService,
                 {
                     provide: PmdAuthService,
-                    useValue: {
-                        getValidAccessToken: async () => token,
-                        isSignedIn: () => signedIn,
-                    },
+                    useValue: { getValidAccessToken: async () => token },
                 },
             ],
         });
@@ -77,7 +70,6 @@ describe('DailyCycleService (doc 21 §4)', () => {
 
     beforeEach(() => {
         token = 'test-token';
-        signedIn = true;
         fetchMock = vi.fn();
         vi.stubGlobal('fetch', fetchMock);
         configure();
@@ -95,7 +87,7 @@ describe('DailyCycleService (doc 21 §4)', () => {
             expect(resolved.source).toBe('server');
             expect(resolved.dayKey).toBe('2099-01-02');
             expect(resolved.visitor).toEqual(hubVisitorForDayKey('2099-01-02'));
-            expect(resolved.coinPrize).toEqual(coinPrizeForDayKey('2099-01-02'));
+            expect(resolved.prize).toEqual(coinPrizeForDayKey('2099-01-02'));
         });
 
         it('falls back to the local clock when the request fails', async () => {
@@ -130,7 +122,7 @@ describe('DailyCycleService (doc 21 §4)', () => {
 
             expect(offline.dayKey).toBe(online.dayKey);
             expect(offline.visitor).toEqual(online.visitor);
-            expect(offline.coinPrize).toEqual(online.coinPrize);
+            expect(offline.prize).toEqual(online.prize);
             expect(offline.source).not.toBe(online.source);
         });
 
@@ -167,126 +159,8 @@ describe('DailyCycleService (doc 21 §4)', () => {
             const local = daily.localDay(new Date('2031-02-28T23:59:59.000Z'));
             expect(local.dayKey).toBe('2031-02-28');
             expect(local.visitor.dexNo).toBeGreaterThan(0);
-            expect(local.coinPrize.money).toBeGreaterThanOrEqual(0);
+            expect(local.prize.money).toBeGreaterThanOrEqual(0);
         });
     });
 
-    describe('claiming the coin flip', () => {
-        it('reports the win the server rolled', async () => {
-            fetchMock.mockResolvedValue(
-                jsonResponse({
-                    dayKey: DAY,
-                    kind: 'coin-flip',
-                    won: true,
-                    prize: { itemId: 'oran_berry', money: 300 },
-                    alreadyClaimed: false,
-                }),
-            );
-            const outcome = await daily.claimCoinFlip();
-            expect(outcome).toEqual({
-                kind: 'won',
-                dayKey: DAY,
-                prize: { itemId: 'oran_berry', money: 300 },
-                alreadyClaimed: false,
-            });
-        });
-
-        it('reports a loss as a loss, not as a failure', async () => {
-            fetchMock.mockResolvedValue(
-                jsonResponse({
-                    dayKey: DAY,
-                    kind: 'coin-flip',
-                    won: false,
-                    prize: null,
-                    alreadyClaimed: false,
-                }),
-            );
-            expect(await daily.claimCoinFlip()).toEqual({
-                kind: 'lost',
-                dayKey: DAY,
-                alreadyClaimed: false,
-            });
-        });
-
-        it('carries `alreadyClaimed` through, so a replay reads as a replay', async () => {
-            fetchMock.mockResolvedValue(
-                jsonResponse({
-                    dayKey: DAY,
-                    kind: 'coin-flip',
-                    won: true,
-                    prize: { itemId: 'oran_berry', money: 300 },
-                    alreadyClaimed: true,
-                }),
-            );
-            const outcome = await daily.claimCoinFlip();
-            expect(outcome.kind === 'won' && outcome.alreadyClaimed).toBe(true);
-        });
-
-        it('sends no day of its own — the server stamps its own UTC day', async () => {
-            fetchMock.mockResolvedValue(
-                jsonResponse({
-                    dayKey: DAY,
-                    kind: 'coin-flip',
-                    won: false,
-                    prize: null,
-                    alreadyClaimed: false,
-                }),
-            );
-            await daily.claimCoinFlip();
-            const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-            expect(JSON.parse(String(init.body))).toEqual({ kind: 'coin-flip' });
-        });
-
-        it('refuses offline instead of rolling locally', async () => {
-            fetchMock.mockRejectedValue(new Error('offline'));
-            expect(await daily.claimCoinFlip()).toEqual({ kind: 'offline' });
-        });
-
-        it('refuses on a non-2xx instead of inventing an outcome', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({ message: 'boom' }, false));
-            expect(await daily.claimCoinFlip()).toEqual({ kind: 'offline' });
-        });
-
-        it('refuses a body the contract rejects', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({ won: 'yes' }));
-            expect(await daily.claimCoinFlip()).toEqual({ kind: 'offline' });
-        });
-
-        it('never reaches the network signed out', async () => {
-            token = null;
-            signedIn = false;
-            configure();
-            expect(await daily.claimCoinFlip()).toEqual({ kind: 'signed-out' });
-            expect(fetchMock).not.toHaveBeenCalled();
-        });
-
-        it('never says "sign in" to a player who is signed in', async () => {
-            // The account is there; only the token could not be minted (a
-            // refresh that never reached api-time, or a session still being
-            // validated at boot). "Sign in" here is a dead end — there is no
-            // action behind it — so this is the post being down, which is
-            // true, actionable, and already has its own authored line.
-            token = null;
-            signedIn = true;
-            configure();
-            expect(await daily.claimCoinFlip()).toEqual({ kind: 'offline' });
-            expect(fetchMock, 'and nothing is claimed without a token').not.toHaveBeenCalled();
-        });
-
-        it('prices a win the server reported without a prize', async () => {
-            // Nothing is invented: the day's pot is the same pure function on
-            // both sides, so it is READ rather than guessed.
-            fetchMock.mockResolvedValue(
-                jsonResponse({
-                    dayKey: DAY,
-                    kind: 'coin-flip',
-                    won: true,
-                    prize: null,
-                    alreadyClaimed: false,
-                }),
-            );
-            const outcome = await daily.claimCoinFlip();
-            expect(outcome.kind === 'won' && outcome.prize).toEqual(coinPrizeForDayKey(DAY));
-        });
-    });
 });

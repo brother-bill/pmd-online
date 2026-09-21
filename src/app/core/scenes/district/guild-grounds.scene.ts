@@ -9,7 +9,8 @@ import {
     mountMapDecorations,
     objectSheetFor,
 } from './district-props';
-import { DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
+import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import type { DistrictStationDef } from './district-stations';
 import type { NorthStationKey } from './guild-grounds-stations';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
@@ -94,6 +95,8 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly tableStandIns = new Map<NorthStationKey, TableProp>();
     private decorations?: DistrictPropSet;
     private ambientNpcs: { destroy(): void }[] = [];
+    /** The Stadium's lit doorway, outside the club (doc 32 §7). */
+    private marquee?: ClubMarquee;
 
     /** Resolved on create: false while the dojo's doors are still shut. */
     private dojoUnlocked = false;
@@ -116,6 +119,7 @@ export class GuildGroundsScene extends DistrictScene {
         this.tableStandIns.clear();
         this.decorations = undefined;
         this.ambientNpcs = [];
+        this.marquee = undefined;
         this.selectOpen = false;
     }
 
@@ -153,6 +157,7 @@ export class GuildGroundsScene extends DistrictScene {
         );
 
         this.installStationInput();
+        this.createClubMarquee();
 
         // Scenery LAST and un-awaited: the grounds are complete without a
         // flower, and each sheet is a separate atlas fetch — holding the
@@ -196,6 +201,51 @@ export class GuildGroundsScene extends DistrictScene {
             this.dojoUnlocked = unlocked;
             this.refreshStationTints();
         });
+    }
+
+    // ─── the Stadium's doorway (doc 32 §7) ───
+
+    /**
+     * The club, from outside.
+     *
+     * The owner asked for this twice — once in the feature's original brief
+     * ("a simple light outside of the building so it is known that its a
+     * dance club from outside") and once after playing it ("I want those rgb
+     * dancing lights outside the dance room too, by the bellossom... so that
+     * players can see its a club from the outside"). Until now Bellossom was
+     * a Pokémon standing on grass.
+     *
+     * Built here rather than in `createSetDressing` because it needs no asset
+     * at all — it is shapes and one line of text — so holding it behind two
+     * atlas fetches would leave the club's door dark for the first second of
+     * every visit, which is exactly the second a player arriving up the
+     * south road is looking across the grounds.
+     *
+     * Anchored off the station rather than typed: moving `stadium` in
+     * `guild-grounds-stations.ts` moves its doorway with it.
+     */
+    private createClubMarquee(): void {
+        const anchor = this.stationAt('stadium');
+        if (!anchor) return;
+        this.marquee = new ClubMarquee(this, anchor, {
+            reducedMotion: prefersReducedMotion(),
+            addSign: (at, size) =>
+                this.addDistrictText(
+                    at.x,
+                    at.y,
+                    this.storyText('story.rhythm.club.marquee'),
+                    size,
+                    { color: CLUB_MARQUEE.signColour },
+                ).setOrigin(0.5, 0.5),
+            // The arch is walk-through, so the one thing it must not do is
+            // swallow the player standing in its mouth.
+            walkerAt: () => this.player?.sprite,
+        });
+        // Same cadence and the same teardown as the walker's own y-sort: one
+        // listener, released on shutdown rather than left on a dead scene.
+        const sweep = (time: number): void => this.marquee?.update(time);
+        this.events.on('update', sweep);
+        this.events.once('shutdown', () => this.events.off('update', sweep));
     }
 
     // ─── set dressing: the map's own NPCs and decorations (doc 32 §2) ───
@@ -276,7 +326,10 @@ export class GuildGroundsScene extends DistrictScene {
                 const sprites = driver.initSprites(npc.x, npc.y);
                 driver.ensureAnimations();
                 driver.setIdle(facingFor(npc.props['dir']));
-                sprites.sprite.setDepth(DISTRICT_DEPTHS.stationNpc - 1);
+                // The map's own townsfolk stand on it like anything else
+                // with feet (W8) — flat at 39 they were in front of the
+                // leader from every side, including from south of them.
+                sortMonByFeet(sprites.sprite, sprites.shadow);
                 this.ambientNpcs.push({
                     destroy: () => {
                         sprites.sprite.destroy();
@@ -319,6 +372,19 @@ export class GuildGroundsScene extends DistrictScene {
             case 'rps':
                 await this.openHandGame();
                 return;
+            // The Stadium (doc 26 §10). Lazily imported like the other scene
+            // transitions here: the club drags Phaser stage code and the
+            // rhythm machine in with it, and a player who never dances should
+            // never pay for that bundle.
+            //
+            // `from` is the return address — `ClubScene.leave()` hands the
+            // player back to whatever key opened it, so arriving from the
+            // Guild Grounds returns to the Guild Grounds rather than the hub.
+            case 'stadium': {
+                const { ClubScene } = await import('../club/club.scene');
+                await this.transitionTo(Scenes.Club, ClubScene, { from: this.scene.key });
+                return;
+            }
             case 'yard-chess':
                 this.openSimpleDialog(TableDialogComponent, { gameId: 'chess' });
                 return;
@@ -581,6 +647,8 @@ export class GuildGroundsScene extends DistrictScene {
         this.tableStandIns.clear();
         for (const npc of this.ambientNpcs) npc.destroy();
         this.ambientNpcs = [];
+        this.marquee?.destroy();
+        this.marquee = undefined;
         this.decorations?.destroy();
         this.decorations = undefined;
         super.onShutdown();

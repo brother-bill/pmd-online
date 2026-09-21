@@ -33,18 +33,26 @@ import type {
 } from '../../../lib/minigames/casino';
 
 import { CasinoCardComponent } from './casino-card.component';
-import { CoinTossComponent } from '../coin-flip-dialog/coin-toss.component';
+import { CoinTossComponent } from './coin-toss.component';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { AssetService } from '../../../../core/services/asset.service';
 
-/** Shared betting controls; Meowth keeps his existing dialog and daily reward. */
+/**
+ * The paid table — heads-or-tails or blackjack, by `game`.
+ *
+ * One component for both because the money path is identical: a stake, a
+ * committed receipt, a presentation of what the receipt already says. Which
+ * game it is decides only the rules line and the controls.
+ *
+ * It renders no heading of its own: it lives in a tabpanel of
+ * `CasinoDialogComponent`, and the tab is the heading (doc 34 §Tabs).
+ */
 @Component({
     selector: 'app-casino-table',
     standalone: true,
     imports: [CasinoCardComponent, CoinTossComponent, NgOptimizedImage],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <h3>{{ t(game() === 'coin' ? 'coin' : 'blackjack') }}</h3>
         <details>
             <summary tabindex="0">{{ t('table-rules') }}</summary>
             <p>{{ rulesLine() }}</p>
@@ -192,13 +200,8 @@ import { AssetService } from '../../../../core/services/asset.service';
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.5;
             }
-            h3,
             p {
                 margin: 0 0 8px;
-            }
-            h3 {
-                color: var(--pmd-gold-bright);
-                font-size: inherit;
             }
             input {
                 display: block;
