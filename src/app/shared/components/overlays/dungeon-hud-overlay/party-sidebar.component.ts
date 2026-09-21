@@ -133,7 +133,19 @@ import { locationKeyFor } from '../../../config/scene-registry';
                         {{ chat.isMuted(peer.name) ? '🔇' : '🔈' }}
                     </button>
                     }
-                    @if (inDanger(peer.peerId)) {
+                    @if (isDown(peer.peerId)) {
+                    <!-- Doc 10 §5: a body on the floor, said in the rail as
+                         well as in the log — glyph AND word, like every other
+                         chip here, and the aria-label carries the way out. In
+                         a spar the seat line below already says "is out", so
+                         this is the co-op read only. -->
+                    <span
+                        class="down-chip"
+                        role="img"
+                        [attr.aria-label]="t('story.party.peer-down-label')"
+                        >{{ t('story.party.peer-down') }}</span
+                    >
+                    } @else if (inDanger(peer.peerId)) {
                     <span
                         class="danger-chip"
                         role="img"
@@ -227,6 +239,17 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 margin-left: 4px;
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 color: #ff8a65;
+            }
+
+            /* Down beats "enemy near": the same corner, and the one the row
+               shows when both are true (the chip is the more urgent fact,
+               and a body has no combat range of its own). */
+            .down-chip {
+                float: right;
+                margin-left: 4px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-weight: bold;
+                color: #ff8a80;
             }
 
             .peer {
@@ -467,6 +490,7 @@ export class PartySidebarComponent {
                 lastAction: string | null;
                 inDanger: boolean;
                 engaged: boolean;
+                downed: boolean;
             }
         >();
         for (const p of this.floorSync.roundPeers()) map.set(p.peerId, p);
@@ -484,6 +508,20 @@ export class PartySidebarComponent {
 
     protected selfInDanger(): boolean {
         return this.inDanger(this.session.selfId);
+    }
+
+    /**
+     * Is this teammate lying down on our floor (doc 10 §5)?
+     *
+     * The HOST-ordered answer (off the round-status signal, so the row
+     * re-renders when it changes) — never the peer's sampled HP, or the chip
+     * would flicker on for a beat whenever presence ran ahead of the faint
+     * the host actually ordered. Sparring rows are excluded: `seatStateFor`
+     * already says "is out" in words on the line below, and two ways of
+     * saying it is one too many.
+     */
+    protected isDown(peerId: string): boolean {
+        return !this.sparring() && this.roundByPeer().get(peerId)?.downed === true;
     }
 
     /** Is anyone gating the round? (false = free-roam exploring) */

@@ -110,6 +110,24 @@ export interface MinimapTrap {
     trapType: string;
 }
 
+/**
+ * A teammate who is DOWN on this floor, awaiting a Reviver Seed (doc 10 §5).
+ *
+ * The store carries it because three unrelated surfaces have to agree about
+ * the same bodies and only the dungeon scene can see the shared floor state:
+ * the minimap marker, the bag's revive picker, and the party rail's chip.
+ * Written by the scene's presence tick from the HOST-ordered `downed` list
+ * (never from raw presence, which samples hp<=0 a beat early), and empty on
+ * every solo run.
+ */
+export interface DownedTeammate {
+    peerId: string;
+    name: string;
+    /** The tile the body is lying on — the marker and the picker's distance. */
+    x: number;
+    y: number;
+}
+
 export interface DungeonTurnState {
     turnNumber: number;
     phase: TurnPhase;
@@ -209,8 +227,14 @@ export interface DungeonTurnState {
      * prose — the overlay owns the lookup, so the banner speaks the player's
      * language while the message log keeps the engine's own copy. `seq`
      * bumps on every push so two identical warnings still re-show.
+     *
+     * `params` rides along for the same reason the log lines carry theirs: a
+     * teammate-down notice names the teammate, and resolving that name here
+     * would freeze it in whatever language was loaded at the time.
      */
-    floorBanner: { key: string; seq: number } | null;
+    floorBanner: { key: string; params?: Record<string, string | number>; seq: number } | null;
+    /** Teammates lying down on this floor (doc 10 §5) — MP only. */
+    downedTeammates: DownedTeammate[];
 }
 
 const initialState: DungeonTurnState = {
@@ -250,6 +274,7 @@ const initialState: DungeonTurnState = {
     onShopCarpet: false,
     shopTheftValue: 0,
     floorBanner: null,
+    downedTeammates: [] as DownedTeammate[],
 };
 
 /** Keep only the most recent traces on screen. */
@@ -344,6 +369,7 @@ export const DungeonTurnStore = signalStore(
                 allyTactics: {} as Record<string, AllyTactic>,
                 leaderSwitchLocked: false,
                 floorBanner: null,
+                downedTeammates: [] as DownedTeammate[],
             });
         },
         /** This ally's standing order, or the default when none was given. */
@@ -826,16 +852,45 @@ export const DungeonTurnStore = signalStore(
                 // The new floor's clock starts at zero, so the old floor's
                 // last wind warning must not still be on screen
                 floorBanner: null,
+                // Reaching the next floor is the OTHER way a body gets up
+                // (doc 10 §5), so no marker survives the stairs. The scene
+                // republishes this from shared state every tick anyway —
+                // clearing it here is what makes the empty moment honest.
+                downedTeammates: [] as DownedTeammate[],
             });
         },
         /**
          * Flash an i18n-keyed line across the HUD (doc 30 §1.3 wind
-         * warnings). The overlay translates it and clears itself.
+         * warnings, doc 10 §5 teammate-down notice). The overlay translates
+         * it — with `params`, if the line names somebody — and clears itself.
          */
-        showFloorBanner(key: string) {
+        showFloorBanner(key: string, params?: Record<string, string | number>) {
             patchState(store, s => ({
-                floorBanner: { key, seq: (s.floorBanner?.seq ?? 0) + 1 },
+                floorBanner: { key, params, seq: (s.floorBanner?.seq ?? 0) + 1 },
             }));
+        },
+        /**
+         * Publish the floor's fallen teammates (doc 10 §5). Written by the
+         * dungeon scene's presence tick from the host-ordered `downed` list;
+         * read by the minimap, the bag's revive picker and the party rail.
+         *
+         * Identity-stable when nothing changed: this runs every 100ms tick
+         * and a fresh array each time would re-render three surfaces (one of
+         * them a canvas) for no news.
+         */
+        setDownedTeammates(downed: DownedTeammate[]) {
+            const current = store.downedTeammates();
+            const same =
+                current.length === downed.length &&
+                current.every(
+                    (c, i) =>
+                        c.peerId === downed[i].peerId &&
+                        c.x === downed[i].x &&
+                        c.y === downed[i].y &&
+                        c.name === downed[i].name,
+                );
+            if (same) return;
+            patchState(store, { downedTeammates: downed });
         },
         setWeather(type: WeatherType, turns: number) {
             patchState(store, { weather: { type, remainingTurns: turns } });

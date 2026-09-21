@@ -29,6 +29,7 @@ import {
 import type { AllyTactic, InventoryItem, LogLine } from '../../../lib/dungeon/turn-system';
 import { megaEligibility } from '../../../lib/pokemon-data';
 import { canLinkAt } from '../../../lib/dungeon/progression';
+import { chebyshev } from '../../../lib/dungeon/grid-util';
 import { BALANCE } from '../../../config/balance.config';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -50,6 +51,8 @@ type MenuState =
     | 'throw'
     | 'item-action'
     | 'give-target'
+    /** Reviver Seed + a teammate down on this floor (doc 10 §5): who to use it on. */
+    | 'revive-target'
     /** Party roster: one row per ally, showing its standing order. */
     | 'party'
     /** One ally: Tactics / Switch to them (doc 30 §1.5). */
@@ -318,7 +321,21 @@ const PAD_ACTIONS = {
                 {{ action }}
             </button>
             }
-            } @case ('give-target') {
+            } @case ('revive-target') {
+            <!-- Doc 10 §5: no range requirement (owner, 2026-09-21 — "use and
+                 choose a teammate"), so the row carries WHERE they fell and
+                 how far that is instead of being greyed out for distance. -->
+            <div class="menu-title">{{ t('story.party.revive.title') }}</div>
+            @for (body of reviveTargets(); track body.peerId; let i = $index) {
+            <button
+                class="menu-item item-entry"
+                [class.selected]="selectedIndex() === i"
+                (mouseenter)="selectIndex(i)"
+                (click)="reviveTarget(body.peerId)">
+                <span class="item-name">💀 {{ body.name }}</span>
+                <span class="item-count">{{ body.where }}</span>
+            </button>
+            } } @case ('give-target') {
             <div class="menu-title">Give to…</div>
             @for (member of giveTargets(); track member.id; let i = $index) {
             <button
@@ -515,6 +532,11 @@ export class DungeonGroundMenuComponent {
         if (state === 'item-action' || state === 'give-target') {
             return describeItem(this.pendingItemKey());
         }
+        if (state === 'revive-target') {
+            return this.t('story.party.revive.hint', {
+                item: this.getItemName(this.pendingItemKey()),
+            });
+        }
         if (state === 'tactics') {
             return this.t(allyTacticHintKey(this.tacticValues()[0]));
         }
@@ -527,6 +549,41 @@ export class DungeonGroundMenuComponent {
             return this.t('story.party.menu.hint');
         }
         return '';
+    });
+
+    /**
+     * Does the pending item bring a fallen teammate back (doc 10 §5)?
+     *
+     * Asked of the REGISTRY effect, not of the two seed ids: a third reviving
+     * item would otherwise be usable from the bag everywhere except on the
+     * one thing it is for.
+     */
+    protected readonly pendingItemRevives = computed(
+        () => getItemDef(this.pendingItemKey())?.effect.kind === 'revive',
+    );
+
+    /**
+     * The bodies a Reviver Seed can be spent on from the bag: teammates the
+     * HOST has down on this floor (the store's list — see `DownedTeammate`).
+     *
+     * `where` is the floor, the tile, and the walk — the owner asked for a
+     * picker with no range requirement, so distance is information rather
+     * than a gate, and a player with two friends down picks the one they can
+     * actually reach afterwards.
+     */
+    protected readonly reviveTargets = computed(() => {
+        const me = this.store.playerEntity()?.position;
+        const floor = this.store.floorNumber();
+        return this.store.downedTeammates().map(body => ({
+            peerId: body.peerId,
+            name: body.name,
+            where: this.t('story.party.revive.where', {
+                floor,
+                x: body.x,
+                y: body.y,
+                tiles: me ? chebyshev(me, body) : 0,
+            }),
+        }));
     });
 
     /** Give targets: the leader + living allies, with what they hold now. */
@@ -1034,7 +1091,25 @@ export class DungeonGroundMenuComponent {
 
     protected useSelectedItem(): void {
         if (!this.itemActions().includes('Use')) return;
+        // A Reviver Seed with somebody down asks WHO first (doc 10 §5). With
+        // nobody down it stays the old refusal line ("it activates when a
+        // team member faints"), which is the honest answer in solo and on a
+        // floor where everyone is standing.
+        if (this.pendingItemRevives() && this.reviveTargets().length > 0) {
+            this.pushMenu('revive-target');
+            return;
+        }
         this.actionService.submitAction({ type: 'useItem', itemKey: this.pendingItemKey() });
+        this.closeMenu();
+    }
+
+    /** Spend the pending seed on this body — host-ordered (doc 10 §5). */
+    protected reviveTarget(peerId: string): void {
+        this.actionService.submitAction({
+            type: 'useItem',
+            itemKey: this.pendingItemKey(),
+            targetPeerId: peerId,
+        });
         this.closeMenu();
     }
 
@@ -1207,6 +1282,11 @@ export class DungeonGroundMenuComponent {
                 }
                 break;
             }
+            case 'revive-target': {
+                const body = this.reviveTargets()[idx];
+                if (body) this.reviveTarget(body.peerId);
+                break;
+            }
         }
     }
 
@@ -1247,6 +1327,8 @@ export class DungeonGroundMenuComponent {
                 return 0;
             case 'give-target':
                 return this.giveTargets().length;
+            case 'revive-target':
+                return this.reviveTargets().length;
             default:
                 return 0;
         }

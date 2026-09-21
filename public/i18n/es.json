@@ -2348,7 +2348,7 @@
             },
             "in-combat": "⚔ en combate",
             "exploring": "🚶 explorando: muévete con libertad",
-            "down": "💀 Caíste: una Semilla Revivir o el siguiente piso te reanimará",
+            "down": "💀 Caíste: la Semilla Revivir de un compañero, o el siguiente piso, te reanimará",
             "round": "Ronda {{round}}",
             "your-move": "¡te toca!",
             "waiting": "esperando a {{names}}…",
@@ -2418,6 +2418,15 @@
                     "foe-adjacent": "¡No con un enemigo justo a tu lado!",
                     "locked": "Aquí no puedes cambiar de líder."
                 }
+            },
+            "peer-down": "💀 caído",
+            "peer-down-label": "Debilitado: una Semilla Revivir lo reanima",
+            "peer-down-banner": "💀 ¡{{name}} ha caído en el piso B{{floor}}! Una Semilla Revivir lo reanimará.",
+            "peer-down-banner-unnamed": "💀 ¡Un compañero ha caído en el piso B{{floor}}! Una Semilla Revivir lo reanimará.",
+            "revive": {
+                "title": "¿A quién reanimas?",
+                "hint": "Usa la {{item}} en un compañero caído. No hace falta llegar hasta él.",
+                "where": "B{{floor}} ({{x}},{{y}}) · {{tiles}} casillas"
             }
         },
         "settings": {
@@ -3495,7 +3504,7 @@
                 "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!"
             },
             "party": {
-                "leader-down": "You fainted! A Reviver Seed — or the team reaching the next floor — will bring you back.",
+                "leader-down": "¡Te has debilitado! La Semilla Revivir de un compañero —o que el equipo llegue al siguiente piso— te reanimará.",
                 "leader-defeated": "You fainted! Your team was sent back...",
                 "a-teammate": "A teammate",
                 "plain-attack": "attack",
@@ -3515,7 +3524,10 @@
                 "woke-on-new-floor": "You came to on the new floor — 1 HP, tread carefully!",
                 "caught-up": "You caught up with your team!",
                 "peer-defeated": "A teammate defeated {{name}}!",
-                "onward": "Onward! The party moves to the next floor."
+                "onward": "Onward! The party moves to the next floor.",
+                "peer-down": "¡{{name}} ha caído en el piso B{{floor}}! Una Semilla Revivir lo reanimará.",
+                "revive-refunded": "No hacía falta la {{item}}: {{name}} ya no la espera. Vuelve a tu mochila.",
+                "revive-refund-full": "No hacía falta la {{item}}, ¡pero tu mochila está demasiado llena para recuperarla!"
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
