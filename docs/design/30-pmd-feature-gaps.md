@@ -98,7 +98,7 @@ and the scene now queues them from the table rather than a literal list.
 | Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts` |
 | Hidden stairs, secret room | done | G2, 2026-09-14: seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`). The Secret BAZAAR is still missing — see §1.3.1 |
 | Secondary terrain (water/lava/chasm) generated | done | G2, 2026-09-14: `f_secondary_terrain_generation: true`, density by DL, kind by theme (`secondary-terrain.config.ts`); chasm added to `terrain-traversal.ts` |
-| Darkness / visibility radius | missing | everything drawn; fog-of-war only on the minimap |
+| Darkness / visibility radius | built, OFF | 2026-09-21: `shared/lib/dungeon/visibility/` — one pure `visibleTiles` (EoS: 2-tile hall radius on a `dark` floor, the room you stand in lit whole), a render-texture mask over the field, the minimap remembering only what it showed, Z-targeting gated on it, Luminous Orb lifting it. Per-dungeon `DungeonDef.darkness`, and **every one of the 104 rows ships undarkened** (§5 parks the call with the owner) — `docs/handoffs/2026-09-21-darkness-floors.md` proposes which 22 to turn on |
 | Floor turn limit + wind | done | G6, 2026-09-14: `BALANCE.floorTurnLimit` 1000 (EoS), `pitFloorTurnLimit` 500, **0 = no clock** for boss arenas and dojo mats; three warnings at 250/150/50 turns left (`balance.config.ts` `floorWindWarnings`, keys `story.dungeon.wind.*`), log + HUD banner (`dungeon-floor-banner.component.ts`); the eject ends the run through the EXISTING collapse (`setEndReason('defeat')`), host-authoritative in MP (`windEjected`); `floor-turn-limit.spec.ts` |
 | Reinforcements every 55 turns | done | `balance.config.ts:246` |
 | Sealed chambers / keys, Mystery Part / Secret Slab | missing | enum only |
@@ -539,5 +539,11 @@ Gap track (pure code, can run now):
   House ambush BGM.
 - **G8** ally tactics menu (~6) + mid-dungeon leader switch.
 
-Parked with the owner: Wonder Mail codes (doc 16 tier 3), darkness radius,
-link moves, wands, chests/keys, egg moves/relearner.
+Parked with the owner: Wonder Mail codes (doc 16 tier 3), link moves, wands,
+chests/keys, egg moves/relearner.
+
+Darkness has LEFT this list in the only way a parked mechanic can without an
+answer: it is built, it is switched off in the registry, and the decision the
+owner was holding — which floors are dark — is now a one-line edit per
+dungeon with a proposal attached (`docs/handoffs/2026-09-21-darkness-floors.md`,
+`__pmdTestApi.setFloorDarkness()` to see it first).
