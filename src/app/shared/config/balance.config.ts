@@ -476,6 +476,55 @@ export const BALANCE = {
     /** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */
     pmdStagesPerMainlineStage: 2,
 
+    /**
+     * ─── Ability magnitudes (doc 16) ───
+     *
+     * The numbers behind the abilities THIS engine applies. The shapes live
+     * in `pmd-ability-effects.ts` (one `mechanic` per ability) and the hooks
+     * in `ability-engine.ts`; only the magnitudes belong here.
+     *
+     * Where Explorers of Sky states a number its own description ("12%
+     * chance", "two stages", "at maximum five turns") that number is the
+     * value below — the EoS text is the spec. Where it says only "faster"
+     * or "more likely", the value is this game's pick and is called out.
+     * Evasion/accuracy figures are on the PMD 0–20 stage scale (10 neutral),
+     * the same scale Compound Eyes' +2 already uses.
+     */
+    abilities: {
+        /** Super Luck: "more likely to deal critical hits" — our pick, on top of critRate. */
+        superLuckCritBonus: 0.15,
+        /** Cute Charm: EoS's stated 12% to infatuate a physical attacker. */
+        cuteCharmChance: 0.12,
+        /** Serene Grace: "an extra chance" — doubled, as in the main series. */
+        sereneGraceScalar: 2,
+        /** Simple: "doubled in their magnitude" — EoS's own word. */
+        simpleStatScalar: 2,
+        /** Early Bird: "wakes up faster" — half the rolled sleep/yawn turns. */
+        earlyBirdSleepScalar: 0.5,
+        /** Natural Cure: EoS's "lasting at maximum five turns", verbatim. */
+        naturalCureMaxTurns: 5,
+        /** Sand Veil: EoS's "boost in Evasion of two stages". */
+        sandVeilEvasionStages: 2,
+        /** Tangled Feet: EoS's "evasion is boosted two stages". */
+        tangledFeetEvasionStages: 2,
+        /** Rain Dish: "recovers its HP faster" — twice as often (half the interval). */
+        rainDishRegenScalar: 0.5,
+        /** Pressure: EoS's "one more PP than normal". */
+        pressureExtraPp: 1,
+        /** Bad Dreams: flat HP per turn off each sleeper in reach — our pick. */
+        badDreamsDamage: 4,
+        /** Bad Dreams: "in the vicinity" — Chebyshev tiles. Our pick. */
+        badDreamsRadius: 2,
+        /** Plus / Minus: EoS's "Sp. Atk. is boosted by 50%", as a damage scalar. */
+        plusMinusSpecialScalar: 1.5,
+        /** Rivalry: "extra damage to the same gender" — mainline's ±25%. */
+        rivalrySameGenderScalar: 1.25,
+        /** Rivalry: "less to the opposite gender". */
+        rivalryOppositeGenderScalar: 0.75,
+        /** Steadfast / Unburden: "movement speed boosted by one stage". */
+        speedLevelsPerBoost: 1,
+    },
+
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───
     /**
      * Idle rate of a badge sitting in the row above a head. The `icon/` dump

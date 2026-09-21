@@ -28,7 +28,22 @@ import {
     abilityBlocksStatDrop,
     abilitySurvivesOHKO,
     abilityAccuracyStageBonus,
+    abilityBlocksMoveFlag,
+    abilityBlocksSecondaries,
+    abilityCritBonus,
+    abilityEvasionStageBonus,
+    abilityExtraPpCost,
+    abilityIgnoresRecoil,
+    abilityMaxesOffenseOnCrit,
+    abilityPairSpecialScalar,
+    abilityPausesAfterMove,
+    abilityReversesDrain,
+    abilitySecondaryChanceScalar,
+    abilityStatChangeScalar,
+    abilitySuppressesExplosions,
+    abilityWondersGuard,
 } from './ability-engine';
+import { genderOf } from './gender';
 import {
     iqSureHit,
     iqHealMultiplier,
@@ -48,6 +63,8 @@ import {
     iqBodyguard,
     BODYGUARD_HP_FRACTION,
     iqWaryFighter,
+    iqNoCharger,
+    NO_CHARGER_EXTRA_PP,
 } from './iq-skills';
 import { chance, gameplayRng, randInt } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
@@ -265,7 +282,15 @@ export class CombatResolver {
         if (dexEarly?.flags.charge && !action.chargedRelease) {
             // PMD/mainline sun rule: Solar Beam skips its charge in sunshine
             const sunnySkip = moveName === 'Solar Beam' && context.getWeather?.() === 'sunny';
-            if (!sunnySkip) {
+            // No-Charger IQ (doc 16): the charge turn is skipped outright and
+            // the saved turn is paid for in PP. The move then falls through
+            // and resolves NOW, exactly as the sunny Solar Beam does — which
+            // is what "take 1 turn, using 2 PP" means.
+            const noCharger = iqNoCharger(attacker);
+            if (noCharger) {
+                context.spendExtraPp?.(attacker, moveName, NO_CHARGER_EXTRA_PP);
+            }
+            if (!sunnySkip && !noCharger) {
                 attacker.stats.charging = {
                     moveName,
                     direction: action.direction ?? attacker.direction,
@@ -418,10 +443,28 @@ export class CombatResolver {
             context.applyStatusToEntity?.(attacker, 'recharging');
         }
 
+        // Truant: "Paused at the end of the turn" is this engine's
+        // `recharging` — the one-turn skip canAct already consumes. Hit or
+        // miss, because the PMD text says "uses a move", not "lands one".
+        // The regular attack is not a move and never triggers it, so a
+        // Truant holder always has something it can do.
+        if (!isRegularAttack && abilityPausesAfterMove(attacker)) {
+            context.applyStatusToEntity?.(attacker, 'recharging');
+        }
+
         // Explosion / Self-Destruct: the user faints, hit or miss (mainline
         // rule) — same body-cleanup path as a recoil self-KO (dead-sweep /
-        // handlePlayerDown pick it up from 0 HP)
-        if (dexEarly?.selfdestruct === 'always' && attacker.stats.hp > 0) {
+        // handlePlayerDown pick it up from 0 HP). Damp is the exception, and
+        // it saves the user as well as the room: "explosions cannot occur"
+        // means the move never goes off, not that it goes off harmlessly.
+        const damp =
+            dexEarly?.selfdestruct === 'always'
+                ? abilitySuppressesExplosions(this.everyoneOnFloor(context))
+                : undefined;
+        if (damp) {
+            context.addMessage(`${damp.speciesName}'s ${damp.stats.ability} prevents explosions!`);
+        }
+        if (!damp && dexEarly?.selfdestruct === 'always' && attacker.stats.hp > 0) {
             EventBus.emit(AppEvents.SCREEN_FLASH, { preset: 'explosion' });
             context.recordFatalDamage?.(attacker, { source: attacker.speciesName, move: moveName, damage: attacker.stats.hp });
             attacker.stats.hp = 0;
@@ -885,6 +928,40 @@ export class CombatResolver {
     }
 
     /**
+     * Who counts as "an ally on the floor" for `entity` — the Plus/Minus
+     * pairing, and nothing else so far. Floor-WIDE (the PMD text says "on the
+     * floor", not "next to you"), so it asks the context for the whole side
+     * rather than walking the eight neighbours the way Cheerleader does.
+     *
+     * A hostile's companions are the other hostiles; a team member's are the
+     * party — the LEADER included, which is why the leader is asked for
+     * separately: `getAllAllies` deliberately excludes them, so without this
+     * a Minus ally would never find the Plus on the Pokémon walking in front
+     * of it while the leader found the ally fine. Returns an empty list when
+     * the context offers neither hook, which is the right answer for a bare
+     * spec harness: no partner, no boost.
+     */
+    /** Everybody standing on the floor, both sides — Damp's presence check. */
+    private static everyoneOnFloor(context: TurnEngineContext): DungeonEntity[] {
+        const leader = context.getTeamLeader?.();
+        return [
+            ...(leader ? [leader] : []),
+            ...(context.getAllAllies?.() ?? []),
+            ...(context.getAllEnemies?.() ?? []),
+        ];
+    }
+
+    private static floorCompanionsOf(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+    ): readonly DungeonEntity[] {
+        if (!entity.isPlayer && !entity.isAlly) return context.getAllEnemies?.() ?? [];
+        const leader = context.getTeamLeader?.();
+        const allies = context.getAllAllies?.() ?? [];
+        return leader ? [leader, ...allies] : allies;
+    }
+
+    /**
      * Bodyguard IQ: if `target` is a cornered ally (HP ≤ BODYGUARD_HP_FRACTION of
      * max) and a living SAME-SIDE ally on an adjacent tile holds Bodyguard, that
      * ally intercepts the hit. The attacker's own side never triggers it (a foe
@@ -964,8 +1041,32 @@ export class CombatResolver {
             };
         }
 
+        // Soundproof: a sound move simply does not reach the holder. Placed
+        // beside Protect rather than at the damage step, and for the same
+        // reason — it has to hold against a status move (Sing, Growl,
+        // Screech are all sound) and against a sure-hit one, and it must not
+        // read to the attacker as a miss it can profit from.
+        if (
+            target.id !== attacker.id &&
+            !typeless &&
+            abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(moveName)?.flags)
+        ) {
+            const blocked = `${target.speciesName}'s ${target.stats.ability} blocked the ${moveName}!`;
+            context.addMessage(blocked);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [blocked],
+                targetDefeated: false,
+                targetId: target.id,
+                ...moveVfx(move),
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+            };
+        }
+
         const moveAccuracy = move?.accuracy ?? 100;
-        if (!this.checkAccuracy(moveAccuracy, attacker, target)) {
+        if (!this.checkAccuracy(moveAccuracy, attacker, target, context.getWeather?.())) {
             const missMsg = typeless
                 ? `${attacker.speciesName}'s attack missed ${target.speciesName}!`
                 : `${attacker.speciesName}'s ${moveName} missed ${target.speciesName}!`;
@@ -1023,8 +1124,12 @@ export class CombatResolver {
         // Roll for crit — always consume the RNG (keeps the seeded stream
         // stable), but Battle/Shell Armor and the Critical Dodger IQ skill
         // force the outcome to false. Sharp Shooter / Type-Advantage Master
-        // raise the attacker's crit THRESHOLD (no extra draw → stream stable).
-        const critRate = BALANCE.critRate + iqCritBonus(attacker, effectType, target.stats.types);
+        // and Super Luck raise the attacker's crit THRESHOLD (no extra draw →
+        // stream stable).
+        const critRate =
+            BALANCE.critRate +
+            iqCritBonus(attacker, effectType, target.stats.types) +
+            abilityCritBonus(attacker);
         const isCritical =
             chance(critRate) && !abilityBlocksCrit(target) && !iqBlocksCrit(target);
 
@@ -1064,6 +1169,17 @@ export class CombatResolver {
                 // Erratic Player IQ sharpens type match-ups in the damage roll.
                 iqSkills: iqErraticPlayer(attacker) ? ['Erratic Player'] : [],
                 typeless,
+                // Rivalry's gender term (doc 16). Derived, never rolled —
+                // `genderOf` reads the id, so asking costs no seeded draw
+                // and every peer gets the same answer for the same mob.
+                attackerGender: genderOf(attacker),
+                defenderGender: genderOf(target),
+                // Plus / Minus: live only while the other half of the pair is
+                // on the floor, which is a board question the calc can't ask.
+                pairSpecialScalar: abilityPairSpecialScalar(
+                    attacker,
+                    this.floorCompanionsOf(attacker, context),
+                ),
             });
         } catch {
             damageResult = {
@@ -1186,6 +1302,28 @@ export class CombatResolver {
             };
         }
 
+        // Wonder Guard: anything that is not super-effective simply does not
+        // land. Checked AFTER the effectiveness messages so the log still
+        // says what the move was worth, and after the absorbers so a Shedinja
+        // with a type absorber would still drink rather than shrug. Typeless
+        // swings (the regular attack, a thrown item) go through, per its text.
+        if (abilityWondersGuard(target, damageResult.typeEffectiveness, typeless)) {
+            const shrugged = `${target.speciesName}'s ${target.stats.ability} shrugged the attack off!`;
+            messages.push(shrugged);
+            for (const msg of messages) context.addMessage(msg);
+            return {
+                hit: true,
+                damage: 0,
+                messages,
+                targetDefeated: false,
+                targetId: target.id,
+                ...moveVfx(move),
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+                typeEffectiveness: damageResult.typeEffectiveness,
+            };
+        }
+
         if (damageResult.isCritical) {
             messages.push('A critical hit!');
         }
@@ -1299,16 +1437,53 @@ export class CombatResolver {
         // the games). Recoil can faint the attacker; the turn engine's
         // dead-sweep handles the 0-HP body like Counter/Aftermath recoil.
         if (dexMove?.drain && finalDamage > 0 && attacker.stats.hp > 0) {
-            const drained = Math.min(
-                Math.max(1, Math.floor((finalDamage * dexMove.drain[0]) / dexMove.drain[1])),
-                attacker.stats.maxHp - attacker.stats.hp,
+            const share = Math.max(
+                1,
+                Math.floor((finalDamage * dexMove.drain[0]) / dexMove.drain[1]),
             );
-            if (drained > 0) {
-                attacker.stats.hp += drained;
-                context.addMessage(`${attacker.speciesName} drained ${drained} HP!`);
+            if (abilityReversesDrain(target)) {
+                // Liquid Ooze: the drainer takes what it tried to take. It can
+                // faint the attacker, which the turn engine's dead-sweep
+                // handles like recoil — the same body-cleanup path Aftermath
+                // and Counter already rely on.
+                context.recordFatalDamage?.(attacker, {
+                    source: target.speciesName,
+                    move: moveName,
+                    damage: share,
+                });
+                attacker.stats.hp = Math.max(0, attacker.stats.hp - share);
+                context.addMessage(
+                    `${attacker.speciesName} sucked up ${target.speciesName}'s ${target.stats.ability}!`,
+                );
+                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                    entityId: attacker.id,
+                    damage: share,
+                    remainingHp: attacker.stats.hp,
+                    visualDelayMs: 0,
+                });
+                if (attacker.stats.hp <= 0) {
+                    context.addMessage(`${attacker.speciesName} fainted!`);
+                    EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                        entityId: attacker.id,
+                        defeatedBy: target.id,
+                    });
+                }
+            } else {
+                const drained = Math.min(share, attacker.stats.maxHp - attacker.stats.hp);
+                if (drained > 0) {
+                    attacker.stats.hp += drained;
+                    context.addMessage(`${attacker.speciesName} drained ${drained} HP!`);
+                }
             }
         }
-        if (dexMove?.recoil && finalDamage > 0 && attacker.stats.hp > 0) {
+        // Rock Head: the holder pays no recoil at all — checked here rather
+        // than zeroing the number, so nothing reports a 0-damage recoil hit.
+        if (
+            dexMove?.recoil &&
+            finalDamage > 0 &&
+            attacker.stats.hp > 0 &&
+            !abilityIgnoresRecoil(attacker)
+        ) {
             const recoil = Math.max(
                 1,
                 Math.floor((finalDamage * dexMove.recoil[0]) / dexMove.recoil[1]),
@@ -1336,6 +1511,32 @@ export class CombatResolver {
             boostDeltas: {},
         };
         if (!targetDefeated) {
+            // Anger Point: being crit slams the survivor's offenses to the top
+            // of the 0–20 scale. Before the secondaries, so a stat DROP the
+            // same hit carries still bites into the new maximum rather than
+            // being overwritten by it.
+            if (damageResult.isCritical && abilityMaxesOffenseOnCrit(target)) {
+                const stages = target.stats.statStages;
+                const deltas: Record<string, number> = {};
+                if (stages.atk < 20) deltas['atk'] = 20 - stages.atk;
+                if (stages.spAtk < 20) deltas['spAtk'] = 20 - stages.spAtk;
+                if (Object.keys(deltas).length > 0) {
+                    stages.atk = 20;
+                    stages.spAtk = 20;
+                    target.showStatStageChange?.(deltas);
+                    context.addMessage(
+                        `${target.speciesName}'s ${target.stats.ability} maxed out its Attack and Sp. Atk!`,
+                    );
+                    Object.assign(secondaries.boostDeltas, deltas);
+                }
+            }
+            // Pressure: striking the holder costs the attacker further PP.
+            // The tracker lives on the turn engine, so this asks for it —
+            // the resolver has never owned PP and does not start here.
+            const extraPp = abilityExtraPpCost(target);
+            if (extraPp > 0 && !typeless && attacker.id !== target.id) {
+                context.spendExtraPp?.(attacker, moveName, extraPp);
+            }
             // Wake/thaw/petrify-break rolls for the hit target
             context.notifyEntityDamaged?.(target, effectType);
             // Secondaries and contact reactions run for this landed strike.
@@ -1367,8 +1568,8 @@ export class CombatResolver {
             // recoil) and the Counter IQ skills. Host-authoritative, seeded RNG.
             const onHitHooks = {
                 rng: gameplayRng,
-                applyStatus: (e: DungeonEntity, s: StatusType) =>
-                    context.applyStatusToEntity?.(e, s) ?? false,
+                applyStatus: (e: DungeonEntity, s: StatusType, from?: DungeonEntity) =>
+                    context.applyStatusToEntity?.(e, s, from) ?? false,
                 dealRecoil: (e: DungeonEntity, amount: number) => {
                     context.recordFatalDamage?.(e, { source: target.speciesName, move: 'Contact retaliation', damage: amount });
                     e.stats.hp = Math.max(0, e.stats.hp - amount);
@@ -1565,10 +1766,36 @@ export class CombatResolver {
         const secondaries = moveData?.secondaries ?? [];
         if (secondaries.length === 0) return applied;
 
+        // Serene Grace multiplies the attacker's chances; Shield Dust refuses
+        // whatever they roll. Shield Dust deliberately does NOT skip the loop:
+        // every secondary still draws its roll, so a Shield Dust holder in the
+        // fight leaves the seeded stream exactly where it would otherwise be
+        // (and a same-move replay stays comparable). Only the APPLICATION is
+        // refused — and only to the target, which is why the attacker's own
+        // `self.boosts` still land: those are not an effect "on this Pokémon".
+        const chanceScalar = abilitySecondaryChanceScalar(attacker);
+        const targetImmune = abilityBlocksSecondaries(target) && target.id !== attacker.id;
+
         const messages: string[] = [];
+        let dusted = false;
         for (const secondary of secondaries) {
-            const chance = (secondary.chance ?? 100) / 100;
+            const chance = Math.min(1, ((secondary.chance ?? 100) / 100) * chanceScalar);
             if (gameplayRng() >= chance) continue;
+
+            if (targetImmune) {
+                // The attacker's own boost is not an effect "on this
+                // Pokémon", so Shield Dust does not eat it.
+                if (secondary.self?.boosts) {
+                    this.applyStatStages(attacker, secondary.self.boosts, messages, attacker);
+                }
+                if (!dusted) {
+                    dusted = true;
+                    messages.push(
+                        `${target.speciesName}'s ${target.stats.ability} shielded it from the after-effect!`,
+                    );
+                }
+                continue;
+            }
 
             if (secondary.status) {
                 const status = mapDexStatus(secondary.status);
@@ -1672,7 +1899,12 @@ export class CombatResolver {
                 continue;
             }
 
-            const pmdChange = change * BALANCE.pmdStagesPerMainlineStage;
+            // Simple doubles the MAGNITUDE, both ways: a Swords Dance on the
+            // holder is worth twice as much and so is a Growl. Applied after
+            // every refusal above, so an immunity still wins outright rather
+            // than blocking twice as much of nothing.
+            const pmdChange =
+                change * BALANCE.pmdStagesPerMainlineStage * abilityStatChangeScalar(target);
             const oldStage = target.stats.statStages[stageKey];
             const newStage = Math.max(0, Math.min(20, oldStage + pmdChange));
             target.stats.statStages[stageKey] = newStage;
@@ -1809,6 +2041,7 @@ export class CombatResolver {
         moveAccuracy: number,
         attacker: DungeonEntity,
         target: DungeonEntity,
+        weather?: string | null,
     ): boolean {
         // "Sure hit" moves (accuracy === 0 means always hits in PMD)
         if (moveAccuracy === 0) return true;
@@ -1821,7 +2054,15 @@ export class CombatResolver {
             20,
             (attacker.stats.statStages?.accuracy ?? 10) + abilityAccuracyStageBonus(attacker),
         );
-        const evaStage = target.stats.statStages?.evasion ?? 10;
+        // Sand Veil (its weather) and Tangled Feet (its confusion) are
+        // conditional evasion stages the holder carries but never OWNS in
+        // `statStages` — see abilityEvasionStageBonus for why they are added
+        // here instead of written into the stat.
+        const evaStage = Math.min(
+            20,
+            (target.stats.statStages?.evasion ?? 10) +
+                abilityEvasionStageBonus(target, weather, hasStatus(target, 'confusion')),
+        );
         const accMultiplier = stageToMultiplier(accStage);
         const evaMultiplier = stageToMultiplier(evaStage);
 

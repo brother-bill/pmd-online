@@ -5,6 +5,7 @@ import { TrapType, TRAP_DEFS, trapDisplayName } from '../../../config/trap-table
 import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
 import { pick, randInt } from '../rng';
 import { CombatResolver } from './combat-resolver';
+import { abilityAnchorsItem, abilityResistsWarp, applyUnburdenOnItemLoss } from './ability-engine';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
@@ -64,7 +65,19 @@ export class TrapEffectHandler {
         context: TurnEngineContext,
     ): TrapEffectResult {
         const effect = TRAP_EFFECTS[trapType as TrapType];
-        return effect ? effect(this, entity, context) : {};
+        const result = effect ? effect(this, entity, context) : {};
+        // Suction Cups: "nullifies warp effects". Stripped from the RESULT
+        // rather than branched per trap, so it covers the Warp and Gust tiles
+        // and whatever else later returns a warp — and so the trap still
+        // fires, prints and counts as sprung. Only the displacement is
+        // refused, which is exactly what the ability says.
+        if (result.warp && abilityResistsWarp(entity)) {
+            context.addMessage(
+                `${entity.speciesName}'s ${entity.stats.ability} kept it rooted to the spot!`,
+            );
+            return { ...result, warp: false };
+        }
+        return result;
     }
 
     // ─── Effects that live on the stepper or the bag ───
@@ -291,10 +304,28 @@ export class TrapEffectHandler {
      * mob just trips.
      */
     trip(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
+        // Sticky Hold: "will not let go of held items, even if a trap … tries
+        // to remove it." The LEADER's bag is not a held item, so a Sticky
+        // Hold leader still drops from the bag — the ability guards what the
+        // Pokémon is carrying in its hands, which is what `heldItem` is.
+        if (!entity.isPlayer && entity.heldItem && abilityAnchorsItem(entity)) {
+            context.addMessage(
+                `${entity.speciesName} tripped, but its ${entity.stats.ability} held on!`,
+            );
+            return {};
+        }
         const droppedKey = entity.isPlayer ? this.store.dropRandomItem() : this.dropHeldItem(entity);
         if (droppedKey) {
             const name = ITEM_CONFIGS[droppedKey]?.name ?? droppedKey;
             context.addMessage(`${entity.speciesName} tripped and dropped a ${name}!`);
+            // Unburden: empty hands, quicker feet. Held items only — the
+            // leader shed a BAG item, and a bag is not what Unburden is about
+            // (and the leader is still carrying the other nineteen things).
+            if (!entity.isPlayer && applyUnburdenOnItemLoss(entity)) {
+                context.addMessage(
+                    `${entity.speciesName}'s ${entity.stats.ability} quickened its step!`,
+                );
+            }
             return { droppedItemKey: droppedKey };
         }
         context.addMessage(`${entity.speciesName} tripped!`);

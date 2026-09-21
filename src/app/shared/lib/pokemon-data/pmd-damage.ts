@@ -81,6 +81,22 @@ export function calculatePMDDamage(
         defender.types = [neutralDefenderType(gen, move.type as TypeName)];
     }
 
+    // Scrappy: Normal and Fighting reach Ghosts. Same substitution trick as
+    // typeless above, and for the same reason — the Ghost immunity makes
+    // @smogon/calc return a flat 0, and NO ratio applied afterwards recovers
+    // a 0 (the roll floor would hand back 1 damage and call it a hit). Only
+    // the Ghost slot is swapped, so a Gengar's Poison still resists Fighting.
+    // Handing "Scrappy" to the calc by name would not help either way: the
+    // PMD effectiveness loop below re-reads the type chart from scratch.
+    if (
+        !context.typeless &&
+        normalizeAbility(context.attackerAbility) === 'scrappy' &&
+        (move.type === 'Normal' || move.type === 'Fighting')
+    ) {
+        const neutral = neutralDefenderType(gen, move.type as TypeName);
+        defender.types = defender.types.map(t => (t === 'Ghost' ? neutral : t)) as typeof defender.types;
+    }
+
     // The store's weather tokens are lowercase app words; @smogon/calc
     // matches its Weather union CASE-SENSITIVELY ('Sun' | 'Rain' | 'Sand' |
     // 'Hail'). The old `as any` passthrough meant weather NEVER modified
@@ -190,6 +206,29 @@ export function calculatePMDDamage(
     // turn calculator, never applies at all).
     if (isPhysical && normalizeAbility(context.defenderAbility) === 'intimidate') {
         penalizedDamage *= INTIMIDATE_PHYS_MULTIPLIER;
+    }
+
+    // 5b. Rivalry: more against its own gender, less against the other. The
+    // calc's own Rivalry can never fire — it is handed a species and a level,
+    // so both sides are always genderless to it — which makes this the single
+    // application and rules out double-counting. A genderless Pokémon on
+    // EITHER side switches the whole thing off at ×1.
+    if (normalizeAbility(context.attackerAbility) === 'rivalry') {
+        const { attackerGender: mine, defenderGender: theirs } = context;
+        if (mine && theirs) {
+            penalizedDamage *=
+                mine === theirs
+                    ? BALANCE.abilities.rivalrySameGenderScalar
+                    : BALANCE.abilities.rivalryOppositeGenderScalar;
+        }
+    }
+
+    // 5c. Plus / Minus: "Sp. Atk. is boosted by 50%" while the pair is
+    // together on the floor. Special moves only — it is a Sp. Atk boost, not
+    // a damage one — and the caller has already decided whether the partner
+    // is really there (the calc cannot see a second Pokémon at all).
+    if (move.category === 'Special') {
+        penalizedDamage *= context.pairSpecialScalar ?? 1;
     }
 
     // 6. Raw-stat channel: vitamins and held bands mutate entity.stats,
