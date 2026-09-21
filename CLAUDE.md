@@ -13,7 +13,7 @@ From `apps/pmd-online/`:
 ```bash
 pnpm exec eslint .                        # lint — catches refactor orphans tsc misses
 pnpm exec tsc --noEmit -p tsconfig.app.json
-pnpm run test                             # 54 files / all unit specs, incl. combat goldens
+pnpm run test                             # every unit spec, incl. the combat goldens
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
                                           # playwright discovers vitest *.spec.ts instead
 pnpm run validate:story-keys              # whenever story content / i18n keys changed
@@ -36,11 +36,27 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   depends on such a singleton's initial state passes on a 24-core box and
   fails on a runner. That is how CI run 34655562938 went red (fixed: the
   sprite refcount is now per-registry, see `PokemonSpriteManager.refCounts`).
-  To reproduce order-dependent bleed locally, drop a `vitest-base.config.ts`
-  with `fileParallelism: false` and an alphabetical `sequence.sequencer` next
-  to `angular.json` and run `ng test --watch=false --runner-config`
-  (vitest's own `VITEST_MAX_THREADS`/`_FORKS` env vars do NOT reach this
-  builder — they look like they work and change nothing).
+  Reproduce it with the committed probe — every spec file, one worker, in an
+  order you pick:
+  `ng test --watch=false --runner-config vitest-order-probe.config.ts`
+  (`PROBE_ORDER=reverse`, or `seed:7` for a replayable shuffle; vitest's own
+  `VITEST_MAX_THREADS`/`_FORKS` env vars do NOT reach this builder — they
+  look like they work and change nothing).
+  Two things now hold the line, and new code has to pick one of them:
+  - **Scope what can be scoped.** State that describes a specific object
+    belongs ON that object, never in a process-wide flag or counter: sprite
+    refcounts hang off the game's texture registry, and
+    `patchPhaserGamepadPlugin` off the prototype it patched. An `installed`
+    boolean speaks for the whole worker, which is a lie the moment a second
+    game, or a spec file with its own phaser stub, holds a second one.
+  - **What is genuinely global is reset per test** by
+    `src/testing/worker-state.setup.ts` (in `angular.json`'s `setupFiles`):
+    the gameplay RNG stream, `EventBus` listeners, `spriteLoadMeter` and
+    `localStorage`. So do NOT hand-roll cleanup for those, and do not rely
+    on another spec's cleanup either. Adding to that list means proving the
+    leak first with a two-file probe (write in one file, read in the next) —
+    `worker-state-is-per-test.spec.ts` is the guard that fails if the setup
+    file stops being loaded.
 - Deeper visual/behavioral verification: Playwright probe scripts against
   `ng serve --port 4201` using the `window.__pmdTestApi` hooks
   (`completeQuiz`, `recruitPartner`, `markStoryBeat`, `openHubStation`,

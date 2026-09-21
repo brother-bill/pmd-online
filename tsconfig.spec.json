@@ -9,6 +9,7 @@
     "include": [
         "src/**/*.spec.ts",
         "src/**/*.test.ts",
-        "src/testing/*.setup.ts"
+        "src/testing/*.setup.ts",
+        "vitest-order-probe.config.ts"
     ]
 }

@@ -37,14 +37,33 @@ interface GamepadPluginInternals {
     disconnectAll(): void;
 }
 
-let installed = false;
+/**
+ * The prototypes already patched — NOT a process-wide `installed` flag.
+ *
+ * The flag this replaces could not answer the question it was asked. What
+ * "already done" describes is one `GamepadPlugin.prototype`, and a run can
+ * hold more than one: a second `Phaser.Game`, or — under the unit-test
+ * builder, where specs share bundled chunks with `isolate: false` — a spec
+ * file whose own phaser stub won the race to load this module. All of them
+ * reach the patch through ONE copy of this function, so a boolean set by the
+ * first caller answered for an object every later caller had never seen: the
+ * patch returned early, their prototype kept the vendor bodies, and the
+ * sparse-array crash described above came back. Keyed on the prototype, each
+ * one is answered for itself — the same per-registry fix as
+ * `PokemonSpriteManager.refCounts`, which used to count holders of a texture
+ * key process-wide when that key names a different atlas in every game.
+ *
+ * Marked AFTER the assignments, never before: reaching
+ * `Phaser.Input.Gamepad` can throw (a test double with no gamepad surface),
+ * and a latch set on the way in would leave this module claiming a patch it
+ * never applied — to every later caller, for the life of the process.
+ */
+const patchedPrototypes = new WeakSet<object>();
 
 /** Install once before constructing the Phaser.Game. Idempotent. */
 export function patchPhaserGamepadPlugin(): void {
-    if (installed) return;
-    installed = true;
-
     const proto = Phaser.Input.Gamepad.GamepadPlugin.prototype as unknown as GamepadPluginInternals;
+    if (patchedPrototypes.has(proto)) return;
 
     proto.stopListeners = function (this: GamepadPluginInternals): void {
         this.target.removeEventListener('gamepadconnected', this.onGamepadHandler);
@@ -60,4 +79,6 @@ export function patchPhaserGamepadPlugin(): void {
             if (pad) pad.pad.connected = false;
         }
     };
+
+    patchedPrototypes.add(proto);
 }
