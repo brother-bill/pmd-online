@@ -69,6 +69,7 @@ const fishingStub = {
     }),
     start: async () => undefined,
     buyPrize: async () => false,
+    reconcileFurniture: async () => undefined,
     setPatientFishing: async () => undefined,
     setSimpleReel: async () => undefined,
 };

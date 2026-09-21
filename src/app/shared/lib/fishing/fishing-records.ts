@@ -16,6 +16,8 @@
 
 import { healDayKey } from '@singularity/pmd-contracts';
 
+import { fishingOwnables } from '../../config/fishing.config';
+
 /** One species' line in the pond Log. */
 export interface PmdFishingSpeciesRecord {
     count: number;
@@ -40,7 +42,12 @@ export interface PmdFishingRecord {
     ticketsToday?: number;
     /** UTC day key on which the daily contest bonus was last claimed. */
     contestDayKey?: string;
-    /** Prize ids bought with tickets (rod skins, aquarium placeholder). */
+    /**
+     * Prize ids the pond has handed over: the wall's rows (rod skins, the
+     * aquarium, emotes) and the junk table's furniture. For a furniture row
+     * this is the RECEIPT — the piece itself is an ordinary item in the bag
+     * or the storeroom, which is what the home editor places.
+     */
     prizesOwned?: string[];
 }
 
@@ -132,6 +139,48 @@ export function applyLineFound(
 export function applyRod(rec: PmdFishingRecord, rod: string): PmdFishingRecord {
     const ladder = ['old', 'good', 'super'];
     return ladder.indexOf(rod) > ladder.indexOf(rec.rod) ? { ...rec, rod } : rec;
+}
+
+/** One piece the record says is owned, and the registry row behind it. */
+export interface FishingFurnitureOwed {
+    /** The `prizesOwned` id — wall row or junk id. */
+    prizeId: string;
+    /** The `FURNITURE_REGISTRY` id to hand over. */
+    furnitureId: string;
+}
+
+/**
+ * The grant id a fishing prize is delivered under.
+ *
+ * Deterministic and spelled in ONE place, because that is the whole
+ * exactly-once bound: the purchase, the junk pull and the backfill below all
+ * mint the same id for the same prize, so `ItemGrantService` delivers the
+ * piece once however many of them fire.
+ */
+export function fishingPrizeGrantId(prizeId: string): string {
+    return `fishing:prize:${prizeId}`;
+}
+
+/**
+ * Every placeable piece this record is owed — the migration for saves made
+ * while the pond recorded ownership and handed over nothing (doc 27 §7.3 ×
+ * doc 31, the "prizes you own but cannot place" bug).
+ *
+ * Pure, and deliberately NOT a rewrite of the record: the ids in
+ * `prizesOwned` are save-stable and still correct — what was missing was the
+ * object. The caller turns each row into a grant under
+ * `fishingPrizeGrantId`, so running this on every pond visit is idempotent
+ * and an existing owner gets exactly one copy, not one per visit.
+ *
+ * Ids this build does not know (a prize removed later, a save from a newer
+ * build) are ignored rather than dropped — the record keeps them, and a
+ * build that knows them again hands the piece over.
+ */
+export function furnitureOwed(rec: PmdFishingRecord): readonly FishingFurnitureOwed[] {
+    const owned = new Set(rec.prizesOwned ?? []);
+    return fishingOwnables()
+        .filter(row => row.kind === 'furniture' && row.furnitureId && owned.has(row.id))
+        .map(row => ({ prizeId: row.id, furnitureId: row.furnitureId as string }));
 }
 
 export function buyPrize(

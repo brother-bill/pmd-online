@@ -11,6 +11,7 @@ import {
     type PmdFishingRecord,
 } from '../../../shared/lib/fishing/fishing-records';
 import { FishingService } from './fishing.service';
+import { ItemGrantService } from '../grant/item-grant.service';
 import { ProgressService } from '../progress/progress.service';
 import { PartySessionService } from '../party/party-session.service';
 import { SaveService } from '../save/save.service';
@@ -50,6 +51,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
     const addToRoster = vi.fn(async () => ({}));
     const markBeat = vi.fn(async () => undefined);
     const earnMoney = vi.fn(async () => undefined);
+    const grant = vi.fn(async () => 'bag' as const);
     let fishingRecord: PmdFishingRecord;
 
     beforeEach(() => {
@@ -59,6 +61,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         addToRoster.mockClear();
         markBeat.mockClear();
         earnMoney.mockClear();
+        grant.mockClear();
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -107,6 +110,10 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                 {
                     provide: StoryStateService,
                     useValue: { hasBeat: async () => false, markBeat },
+                },
+                {
+                    provide: ItemGrantService,
+                    useValue: { grant, offerRoomFor: async () => false },
                 },
                 { provide: PartySessionService, useValue: { updateLocalStatus: () => undefined } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
@@ -206,6 +213,71 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         // WHICH key the card asks for — the short one, not `junk.bigPearl`.
         expect(service.lastCatch()?.label).toBe('story.fishing.ui.catch.bigPearl');
         expect(service.lastCatch()?.junkKind).toBe('money');
+    });
+
+    // ─── Furniture prizes are objects, not receipts (doc 27 §7.3 × doc 31) ───
+
+    it('a fished piece is handed over as the item the editor places', async () => {
+        const piece = FISHING_JUNK.find(j => j.kind === 'furniture')!;
+        await seams.resolveJunk({ kind: 'junk', junk: piece, berryItemId: null });
+        expect(savedRecord?.prizesOwned).toEqual([piece.id]);
+        expect(grant).toHaveBeenCalledTimes(1);
+        const [request] = grant.mock.calls[0] as unknown as [
+            { id: string; itemId: string; source?: string },
+        ];
+        expect(request.itemId).toBe(piece.furnitureId);
+        expect(request.id).toBe(`fishing:prize:${piece.id}`);
+        expect(request.source).toBe('fishing');
+        // A second pull of the same piece is still traded for pearl money,
+        // and must not hand over a second copy.
+        grant.mockClear();
+        await seams.resolveJunk({ kind: 'junk', junk: piece, berryItemId: null });
+        expect(grant).not.toHaveBeenCalled();
+        expect(earnMoney).toHaveBeenCalledWith(BALANCE.fishPearlMoney);
+    });
+
+    it('buying the aquarium hands over the aquarium', async () => {
+        fishingRecord = { ...emptyFishingRecord(), tickets: 999 };
+        expect(await service.buyPrize('aquarium')).toBe(true);
+        expect(savedRecord?.prizesOwned).toEqual(['aquarium']);
+        const [request] = grant.mock.calls[0] as unknown as [{ id: string; itemId: string }];
+        expect(request.itemId).toBe('aquarium');
+        expect(request.id).toBe('fishing:prize:aquarium');
+        // A rod skin is a declared cosmetic — nothing to deliver.
+        grant.mockClear();
+        expect(await service.buyPrize('skin-reed')).toBe(true);
+        expect(grant).not.toHaveBeenCalled();
+    });
+
+    it('a prize you cannot afford hands over nothing', async () => {
+        fishingRecord = { ...emptyFishingRecord(), tickets: 0 };
+        expect(await service.buyPrize('aquarium')).toBe(false);
+        expect(grant).not.toHaveBeenCalled();
+    });
+
+    it('backfills a save that owns prizes it was never handed', async () => {
+        // The bug this whole lane exists for: bought before the pond handed
+        // anything over, so the record says "owned" and the home has nothing.
+        const piece = FISHING_JUNK.find(j => j.kind === 'furniture')!;
+        fishingRecord = {
+            ...emptyFishingRecord(),
+            prizesOwned: ['aquarium', 'skin-gilded', piece.id],
+        };
+        await service.reconcileFurniture();
+        const granted = grant.mock.calls.map(
+            call => (call as unknown as [{ itemId: string }])[0].itemId,
+        );
+        expect(granted).toEqual(['aquarium', piece.furnitureId]);
+        // Idempotent: the grant ids are deterministic, so a second pass asks
+        // for exactly the same deliveries and the ledger settles them once.
+        const first = grant.mock.calls.map(
+            call => (call as unknown as [{ id: string }])[0].id,
+        );
+        grant.mockClear();
+        await service.reconcileFurniture();
+        expect(grant.mock.calls.map(call => (call as unknown as [{ id: string }])[0].id)).toEqual(
+            first,
+        );
     });
 
     it('pearls pay out on the spot', async () => {

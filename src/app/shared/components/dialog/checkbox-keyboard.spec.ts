@@ -236,6 +236,7 @@ describe('checkbox keyboard operability', () => {
                             contestSpeciesToday: () => null,
                             gateContext: () => Promise.resolve(null),
                             buyPrize: () => Promise.resolve(false),
+                            reconcileFurniture: () => Promise.resolve(),
                             start: () => Promise.resolve(),
                         },
                     },

@@ -32,7 +32,10 @@ import {
     buyPrize,
     claimContest,
     awardTickets,
+    fishingPrizeGrantId,
+    furnitureOwed,
 } from '../../../shared/lib/fishing/fishing-records';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getDefaultMoveset } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
 import { ProgressService } from '../progress/progress.service';
@@ -392,6 +395,16 @@ export class FishingService {
                 itemTexture: def?.texture,
             };
         }
+        // Furniture names itself: the card says "Driftwood Table", not
+        // "Flotsam", because the piece is now a thing you own and will go
+        // looking for in the editor's palette under exactly that name.
+        if (junk.kind === 'furniture' && junk.furnitureId) {
+            return {
+                kind: 'junk',
+                junkKind: 'furniture',
+                label: this.furnitureName(junk.furnitureId),
+            };
+        }
         const labelKey =
             junk.kind === 'money'
                 ? junk.id === 'big-pearl'
@@ -517,7 +530,15 @@ export class FishingService {
                     };
                 });
                 if (kept) {
-                    this.pushMessage(this.t(junk.nameKey));
+                    // The receipt is written first and the piece handed over
+                    // second, on purpose: the grant ledger is durable and
+                    // keyed on the prize, so a tab that dies in the gap has
+                    // the piece re-offered by the next pond visit
+                    // (`reconcileFurniture`) rather than losing it.
+                    await this.grantFurniture(junk.id, junk.furnitureId);
+                    this.pushMessage(
+                        this.t(junk.nameKey, { item: this.furnitureName(junk.furnitureId) }),
+                    );
                 } else {
                     // A duplicate piece: Whiscash trades it for pearl money.
                     await this.save.earnMoney(BALANCE.fishPearlMoney);
@@ -590,10 +611,66 @@ export class FishingService {
     async buyPrize(prizeId: string): Promise<boolean> {
         const prize = FISHING_PRIZES.find(p => p.id === prizeId);
         if (!prize) return false;
-        return this.records.mutateFishing(rec => {
+        const bought = await this.records.mutateFishing(rec => {
             const result = buyPrize(rec, prize.id, prize.costTickets);
             return { rec: result.rec, result: result.bought };
         });
+        // A furniture prize is an OBJECT, not a line in a record: the piece
+        // goes to the bag (or the storeroom) the moment it is paid for, which
+        // is what the home editor's palette reads.
+        if (bought && prize.kind === 'furniture') {
+            await this.grantFurniture(prize.id, prize.furnitureId, { interactive: true });
+        }
+        return bought;
+    }
+
+    /**
+     * Hand over every placeable prize this save already says it owns.
+     *
+     * The backfill for the bug the wiki caught: prizes bought (and junk
+     * hauled up) before the pond handed anything over are recorded as owned
+     * with no object behind them. Grant ids are deterministic
+     * (`fishingPrizeGrantId`), so this is idempotent — a player who already
+     * has their aquarium gets `already-granted` and nothing moves.
+     *
+     * Called when the pond dialog opens, which is both where the receipts are
+     * visible and the one place every owner is guaranteed to pass through.
+     * Non-interactive: a make-room panel ambushing someone who opened a
+     * station to read their catch log would be worse than owing them the
+     * piece, and what is owed is re-offered by the next `drain` (hub entry).
+     */
+    async reconcileFurniture(): Promise<void> {
+        const rec = await this.records.getFishing();
+        for (const owed of furnitureOwed(rec)) {
+            await this.grantFurniture(owed.prizeId, owed.furnitureId);
+        }
+    }
+
+    /**
+     * Deliver one furniture prize. A prize whose row names no piece — a rod
+     * skin, an emote — is not furniture and never reaches here; an id that
+     * names a piece this build does not have is skipped rather than granted
+     * as a phantom item (`fishing-prizes-placeable.spec.ts` is what keeps
+     * that branch unreachable).
+     */
+    private async grantFurniture(
+        prizeId: string,
+        furnitureId: string | undefined,
+        opts: { interactive?: boolean } = {},
+    ): Promise<void> {
+        if (!furnitureId || !getFurnitureDef(furnitureId)) return;
+        await this.grants.grant({
+            id: fishingPrizeGrantId(prizeId),
+            itemId: furnitureId,
+            source: 'fishing',
+            interactive: opts.interactive ?? false,
+        });
+    }
+
+    /** A piece's keyed display name, for the log line and the catch card. */
+    private furnitureName(furnitureId: string | undefined): string {
+        const def = furnitureId ? getFurnitureDef(furnitureId) : undefined;
+        return def ? this.t(def.nameKey) : (furnitureId ?? '');
     }
 
     // ─── Helpers ───

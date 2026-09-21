@@ -1037,7 +1037,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The game uses your best unlocked rod. The Good Rod requires the pond plus ${BALANCE.fishGoodRodCatches} catches or rank tier ${BALANCE.fishGoodRodRankTier}. The Super Rod requires ${BALANCE.fishSuperRodCatches} catches and the completed lost-lines story beat.`,
                 'Rods change rarity weights. Legendary catches additionally require the Super Rod and the associated keeper dungeon clear; a tiny rarity weight alone does not unlock them.',
                 `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, improving to 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod. These are fishing odds, not dungeon shiny odds.`,
-            ], note: 'Some fishing furniture, rod-skin, and aquarium rewards are currently recorded as ownership or journal entries rather than fully realized placeable visuals. Do not assume every prize becomes a usable home object.' },
+            ], note: 'Every furniture prize the pond awards — the aquarium from the prize wall, and the pieces you haul up as junk — is handed to you as a real item you can place at home; if your bag and storeroom are both full it is owed to you and offered again. Rod skins and pond emotes are cosmetics and never become objects.' },
         ],
     },
     {
