@@ -1,15 +1,32 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
+import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     HomeResidentsService,
     residentRefusalKey,
 } from '../../../../core/services/home/home-residents.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
-import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
+import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { getPMDSpecies, getPMDSpriteInfo } from '../../../lib/pokemon-data';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+
+/** Which list a cell came from — the action it offers is the difference. */
+type ResidentSide = 'here' | 'waiting';
 
 /**
  * Who lives here (design doc 22 §7). Chansey's Form 9-C, change of address.
@@ -18,23 +35,49 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
  * expedition by definition — and residents are PURELY cosmetic, so this is
  * never a stat decision, just a "who do you want to come home to" one.
  *
- * ## Two cursor lists (doc 29 §7a / §7b)
+ * ## Two tabs and an icon grid (doc 29 §6c), 2026-09-20
  *
- * A row is a name, a level and ONE button, so both halves are
- * `appPmdCursorList`s and not Aria grids. Each windows what fits
- * (`pageSize="auto"`) under its own `app-pmd-cursor-rail`, and the frame
- * declares `scroll="none"`.
+ * It was two stacked cursor lists, and the owner's report was that the
+ * bottom one — "could move in", the side that can run to a thousand
+ * entries — showed one or two Pokémon:
  *
- * Two lists in one dialog is the case §3.3's refcount and focus filter were
- * written for, and storage is where they were first exercised: the L1/R1
- * registration is refcounted on the gamepad service, and each pad
- * subscription acts only when its own list holds `document.activeElement`.
+ * > "the residents dialog … has the same issue as other dialogs with two
+ * > sections splitting it in half. the could move in list doesn't have
+ * > enough space to show more than 1 or 2 pokemon in the list."
  *
- * The candidate side is the one doc 29 §5.1 predicted would converge — the
- * roster can run to a thousand entries, and what is windowed here is the
- * viewport over an array already in hand. Paging the DATA underneath (the
- * register's shape) is a separate ticket; nothing about this list's
- * behaviour changes when it lands, which is the point of the split.
+ * Both halves of the fix were needed, and neither alone would have done it.
+ * **Tabs** give each list the WHOLE body instead of half of it — two
+ * sections splitting the dialog in half is the complaint, and a tab strip is
+ * two lines of header rather than a second list's worth of rows. **The icon
+ * grid** then spends that body on icons instead of lines: a row that is a
+ * name, a level and a button is one Pokémon per line of dialog, where the
+ * same box holds seven to nine icons per row and four rows of them.
+ *
+ * The pattern is §7a's grid case, not a third one: a row of icons is N
+ * controls, so the arrows, the roving tabindex and the single tab stop are
+ * `@angular/aria`'s, exactly as in the register. `appPmdIconGrid` adds the
+ * measured window and the page turn (doc 29 §6c).
+ *
+ * ## Name and details are not hover
+ *
+ * An icon alone says which Pokémon only to someone who knows the sprite, so
+ * the name has to come from somewhere. It comes from three places that all
+ * follow the CURSOR rather than the pointer: every cell's `aria-label`
+ * (announced on focus, so a screen reader and a gamepad get it), the info
+ * line under the grid (written by `(focus)` and by a mouse hover alike), and
+ * the action panel a cell opens. Hover is the only one of the three a
+ * keyboard cannot reach, which is why it is the only one that is not
+ * load-bearing.
+ *
+ * ## Pressing a cell opens the actions
+ *
+ * The owner's model is the register's Info/Lead/Give/Feed row, and the
+ * register's own lesson (doc 29 §6b) is that those belong in a SUB-PANEL
+ * over the list rather than inside the row: a measured window over rows that
+ * change height clips rows with nothing to scroll to. So a cell is one
+ * control that opens a panel, the panel is prose (`scroll="body"`), and the
+ * grid is untouched underneath — which is also what lets one measured stride
+ * speak for every cell.
  */
 @Component({
     selector: 'app-home-residents-dialog',
@@ -42,111 +85,237 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
-        PmdCursorListDirective,
-        PmdCursorRowDirective,
         PmdCursorRailComponent,
+        PmdIconGridDirective,
+        Grid,
+        GridRow,
+        GridCell,
+        GridCellWidget,
+        Tabs,
+        TabList,
+        Tab,
+        TabPanel,
+        TabContent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.home.residents.title')" scroll="none">
+        <app-pmd-dialog-frame
+            ngTabs
+            [label]="t('story.home.residents.title')"
+            size="full"
+            scroll="none">
             <h2 class="title" pmdDialogHeader>{{ t('story.home.residents.title') }}</h2>
             <p class="count" role="status" pmdDialogHeader>
                 {{ t('story.home.residents.count', countParams()) }}
             </p>
 
-            <div class="lists">
-                <section class="pane">
-                    <h3 class="section-title">{{ t('story.home.residents.living-here') }}</h3>
+            <!-- Tabs, not two stacked lists: each side gets the whole body.
+                 Arrow ownership is Aria's along the strip; Up/Down is handed
+                 back to the dialog walk so a controller can leave it. -->
+            <div
+                class="tabs"
+                ngTabList
+                pmdDialogHeader
+                data-pmd-arrow-owner
+                [selectedTab]="side()"
+                (selectedTabChange)="selectSide($event)"
+                [attr.aria-label]="t('story.home.residents.tabs')"
+                (keydown)="onTabKeydown($event)">
+                @for (tab of sides; track tab) {
+                <!-- Gamepad confirm dispatches click without a pointerdown. -->
+                <button
+                    type="button"
+                    ngTab
+                    [value]="tab"
+                    #tabControl="ngTab"
+                    class="pmd-button tab"
+                    (click)="tabControl.open()">
+                    {{ t(tabKey(tab)) }}
+                    <span class="tab-count">{{ sideCount(tab) }}</span>
+                </button>
+                }
+            </div>
+
+            @for (tab of sides; track tab) {
+            <!-- (focus) on the PANEL, not on anything in it: @angular/aria
+                 gives a visible tabpanel tabindex="0", and the app's one
+                 focus ring is inset on :focus — so landing on the panel
+                 painted a gold border around the whole grid and told the
+                 player the grid was "selected" (owner, 2026-09-20). A
+                 tabpanel whose content is focusable does not need to hold
+                 focus, so it hands it straight on to the roving cursor. -->
+            <div
+                class="pane"
+                ngTabPanel
+                [value]="tab"
+                [preserveContent]="false"
+                (focus)="onPaneFocus($event)">
+                <ng-template ngTabContent>
                     <ul
-                        class="rows here"
-                        [appPmdCursorList]="residents()"
-                        pageSize="auto"
-                        #hereList="appPmdCursorList"
-                        [ariaLabel]="t('story.home.residents.living-here')">
-                        @for (slot of hereList.window(); track slot.item.id) {
-                        @let entry = slot.item;
-                        <li class="row" [appPmdCursorRow]="slot">
-                            <span class="name">{{ entry.species }}</span>
-                            <span class="level">Lv{{ entry.level }}</span>
+                        class="grid"
+                        [class.here]="tab === 'here'"
+                        [class.waiting]="tab === 'waiting'"
+                        ngGrid
+                        focusMode="roving"
+                        rowWrap="nowrap"
+                        colWrap="continuous"
+                        #grid="appPmdIconGrid"
+                        [appPmdIconGrid]="entries()"
+                        [ariaLabel]="t(tabKey(tab))">
+                        @for (row of grid.rows(); track row.index) {
+                        <li class="grid-row" ngGridRow [rowIndex]="row.index">
+                            @for (slot of row.cells; track slot.item.id) {
+                            <span class="cell" ngGridCell [colIndex]="slot.column">
+                                <button
+                                    type="button"
+                                    class="icon"
+                                    ngGridCellWidget
+                                    [class.pmd-cursor-active]="slot.active"
+                                    [attr.aria-label]="cellLabel(slot.item)"
+                                    (pointerenter)="hoverCell($event, grid, slot.index)"
+                                    (focus)="point(slot.index)"
+                                    (click)="openPanel(slot.item, slot.index)">
+                                    @if (portraitUrls().get(slot.item.species); as url) {
+                                    <img class="art" [src]="url" alt="" />
+                                    } @else {
+                                    <span class="art placeholder" aria-hidden="true">?</span>
+                                    }
+                                    <span class="level" aria-hidden="true">{{
+                                        slot.item.level
+                                    }}</span>
+                                </button>
+                            </span>
+                            }
+                        </li>
+                        } @empty {
+                        <li class="grid-row" ngGridRow>
+                            <span class="cell empty" ngGridCell>{{ emptyMessage() }}</span>
+                        </li>
+                        }
+                    </ul>
+                    <app-pmd-cursor-rail [list]="grid" />
+
+                    @if (panelEntry(); as entry) {
+                    <!-- The action menu, OVER the grid rather than instead of
+                         it (owner, 2026-09-20: "it should open a panel
+                         instead of showing a new page we back from"). Two
+                         things follow from that. The grid stays mounted, so
+                         closing the menu is not a re-measure and the cursor
+                         is still where it was; and it is absolutely
+                         positioned, so opening it does not shrink the box the
+                         window was measured against. It also cannot live
+                         inside a CELL — that would make the cell's height
+                         depend on its state, and one taller cell
+                         desynchronises the measured window (doc 29 §6.1). -->
+                    <div
+                        class="panel"
+                        role="group"
+                        [attr.aria-label]="panelLabel(entry)"
+                        (keydown)="onPanelKeydown($event)">
+                        <button
+                            type="button"
+                            class="pmd-button panel-close"
+                            [attr.aria-label]="t('story.home.residents.back')"
+                            (click)="closePanel()">
+                            <span aria-hidden="true">×</span>
+                        </button>
+                        <div class="panel-head">
+                            <span class="portrait large" aria-hidden="true">
+                                @if (portraitUrls().get(entry.species); as url) {
+                                <img class="art" [src]="url" alt="" />
+                                } @else { ? }
+                            </span>
+                            <div class="panel-lines">
+                                <h3 class="panel-title">{{ entry.species }}</h3>
+                                <p class="panel-sub">{{ summary(entry) }}</p>
+                            </div>
+                        </div>
+                        <div class="panel-actions">
+                            @if (side() === 'here') {
                             <button
                                 type="button"
                                 class="pmd-button action"
-                                [attr.aria-label]="actionLabel('story.home.residents.move-out-label', entry)"
-                                [attr.aria-current]="slot.active ? 'true' : null"
-                                [attr.tabindex]="slot.active ? 0 : -1"
-                                (pointerenter)="hoverRow($event, hereList, slot.index)"
-                                (focus)="hereList.pointTo(slot.index)"
+                                [attr.aria-label]="
+                                    t('story.home.residents.move-out-label', { item: entry.species })
+                                "
                                 (click)="moveOut(entry)">
                                 {{ t('story.home.residents.move-out') }}
                             </button>
-                        </li>
-                        } @empty {
-                        <li class="row empty">{{ t('story.home.residents.nobody') }}</li>
-                        }
-                    </ul>
-                    <app-pmd-cursor-rail [list]="hereList" />
-                </section>
-
-                <section class="pane">
-                    <h3 class="section-title">{{ t('story.home.residents.could-move-in') }}</h3>
-                    <ul
-                        class="rows waiting"
-                        [appPmdCursorList]="candidates()"
-                        pageSize="auto"
-                        #waitingList="appPmdCursorList"
-                        [ariaLabel]="t('story.home.residents.could-move-in')">
-                        @for (slot of waitingList.window(); track slot.item.id) {
-                        @let entry = slot.item;
-                        <li class="row" [appPmdCursorRow]="slot">
-                            <span class="name">{{ entry.species }}</span>
-                            <span class="level">Lv{{ entry.level }}</span>
+                            } @else {
                             <!-- aria-disabled, never [disabled]: a full house
-                                 must not take these rows out of the cursor's
-                                 walk (doc 29 §3.2), and "why can I not move
-                                 anyone in" is answered by pressing one. -->
+                                 must not take the control out of the walk
+                                 (doc 29 §3.2), and "why can I not move anyone
+                                 in" is answered by pressing it. -->
                             <button
                                 type="button"
                                 class="pmd-button action"
                                 [class.blocked]="full()"
                                 [attr.aria-disabled]="full() ? 'true' : null"
-                                [attr.aria-label]="actionLabel('story.home.residents.move-in-label', entry)"
-                                [attr.aria-current]="slot.active ? 'true' : null"
-                                [attr.tabindex]="slot.active ? 0 : -1"
-                                (pointerenter)="hoverRow($event, waitingList, slot.index)"
-                                (focus)="waitingList.pointTo(slot.index)"
+                                [attr.aria-label]="
+                                    t('story.home.residents.move-in-label', { item: entry.species })
+                                "
                                 (click)="moveIn(entry)">
                                 {{ t('story.home.residents.move-in') }}
                             </button>
-                        </li>
-                        } @empty {
-                        <li class="row empty">{{ t('story.home.residents.no-candidates') }}</li>
-                        }
-                    </ul>
-                    <app-pmd-cursor-rail [list]="waitingList" />
-                </section>
+                            }
+                        </div>
+                    </div>
+                    }
+                </ng-template>
             </div>
+            }
 
             <div class="footer" pmdDialogFooter>
+                <!-- One ROW, not three stacked blocks. Every authored pixel
+                     of chrome is a pixel of grid, and at the desktop pane
+                     zoom of 3 the dialog only has ~331 of them to spend: the
+                     preview line and Close beside each other rather than
+                     above each other is a whole extra row of icons. -->
+                <div class="foot-row">
+                    <!-- The cursor's name and details, in words. role="note",
+                         not a live region: position is carried by the focused
+                         cell's own label, and a region that spoke on every
+                         arrow press would be a torrent (doc 29 §4). -->
+                    <p class="info" role="note">{{ infoText() }}</p>
+                    <button
+                        type="button"
+                        class="pmd-button action close"
+                        (click)="dialogRef.close()">
+                        {{ t('story.home.residents.done') }}
+                    </button>
+                </div>
                 @if (notice()) {
                 <p class="notice" role="status">{{ notice() }}</p>
                 }
-                <button type="button" class="pmd-button action close" (click)="dialogRef.close()">
-                    {{ t('story.home.residents.done') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            /* A DEFINITE height, not a max-height: pageSize="auto" measures
-               the box each list is handed, so that box must come from the
-               PANEL rather than from the rows in it. A content-sized panel is
-               circular and settles on whatever the first paint measured —
-               in practice one row (doc 29 §3.6). */
+            /* One cell size for the whole dialog, so the arithmetic below and
+               the directive's measurement cannot drift apart. --ui-font-scale
+               is 1 in a CDK pane (screen space) and 3 in design space; stating
+               it keeps the cell the same PHYSICAL size if this dialog is ever
+               mounted in the overlay. */
             app-pmd-dialog-frame {
-                width: 420px;
-                height: calc(85dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                --pmd-icon-cell: calc(44px * var(--ui-font-scale, 1));
+                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
             }
 
+            /* size="full", unconditionally: a grid of icons is a WORKSPACE
+               in pmd-dialog-frame's sense — its content has a shape of its
+               own and wants every pixel the viewport can spare — and that is
+               not a nicety here, it is the difference between a grid and a
+               strip. Measured at 1920x1080, where the pane zoom is 3 and a
+               dialog therefore has only ~306 authored px of height to spend:
+               a 440px frame left the body 127 of them, EIGHT icons in one
+               row. Full gives it 96dvw x 92dvh and trims the frame padding,
+               and the same body holds three rows of twelve.
+
+               Unconditional, and NOT bound per state the way table-dialog
+               binds it, because the action menu is a card over the grid
+               rather than a second state of the dialog (see .panel below).
+               Nothing here sizes the frame itself, so there is no
+               :not(.size-full) rule to keep in step with the modifier. */
             .title {
                 margin: 0;
                 font-size: calc(18px * var(--ui-font-scale, 1));
@@ -158,89 +327,241 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
-            .lists {
+            .tabs {
+                display: flex;
+                gap: 6px;
+                margin-bottom: 6px;
+            }
+
+            .tab {
+                flex: 1;
+                min-height: 24px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .tab[aria-selected='true'] {
+                color: var(--pmd-gold-bright);
+                border-color: var(--pmd-gold-bright);
+                text-decoration: underline;
+                text-underline-offset: 3px;
+            }
+
+            .tab-count {
+                margin-left: 4px;
+                opacity: 0.7;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            .pane {
                 display: flex;
                 flex-direction: column;
                 flex: 1;
                 min-height: 0;
+                /* The positioning context for the action menu below, so
+                   opening it does not take height from the grid. */
+                position: relative;
             }
 
-            /* The two halves share the body evenly, and the share lives HERE
-               rather than on the lists: the directive host-binds flex: 1 1 0
-               on the <ul> itself (an inline style, which beats this sheet)
-               so that the measured box is "what the container had left"
-               rather than "what the rows add up to". The floor is a heading
-               plus one row plus the rail, so neither half can be squeezed to
-               a list with nothing in it. */
-            .pane {
-                display: flex;
-                flex-direction: column;
-                flex: 1 1 0;
-                min-height: calc(104px * var(--ui-font-scale, 1));
+            .pane[inert] {
+                display: none;
             }
 
-            .section-title {
-                margin: 6px 0 3px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
-            .rows {
+            /* The grid host. No flex or overflow here: the directive
+               host-binds flex: 1 1 0, min-height: 0 and
+               overflow: hidden, so the measured box is what the pane had
+               left rather than what the cells add up to. */
+            .grid {
                 list-style: none;
                 margin: 0;
                 padding: 0;
+                display: flex;
+                flex-direction: column;
+                row-gap: var(--pmd-icon-gap);
             }
 
-            /* Uniform by arithmetic, never by a clip (doc 29 §6.1):
+            /* Uniform by arithmetic, and it must NEVER wrap: a wrapped row is
+               a row of a different height, and one of those desynchronises
+               the measured window from what it measured (doc 29 §6.1). The
+               overflow is the grid host's, so a row that is one cell too wide
+               for a hair of rounding clips rather than reflowing. */
+            .grid-row {
+                display: flex;
+                flex-wrap: nowrap;
+                column-gap: var(--pmd-icon-gap);
+                flex: 0 0 auto;
+            }
 
-                 button  11 x 1 + 12 padding + 2 border = 25
-                 row     25 + 6 padding + 2 border      = 33
-                 stride  33 + 2 margin                  = 35 */
-            .row {
+            /* A FIXED box, which is what makes the column count measurable:
+               floor(box / stride) is only honest while the cell's width
+               does not depend on how many cells are in the row. */
+            .cell {
+                display: block;
+                flex: 0 0 auto;
+                box-sizing: border-box;
+                width: var(--pmd-icon-cell);
+                height: var(--pmd-icon-cell);
+                /* Stated, and it has to be: a gridcell carries tabindex="-1",
+                   which styles.scss's zero-specificity ring-clearance floor
+                   matches — 6px of padding inside a fixed 44px box, twice
+                   over (cell and button), would leave 14px of art. The cell
+                   never takes the ring itself while it holds a widget (it
+                   delegates its tab stop), so the clearance belongs to the
+                   button inside it, which takes the floor untouched. */
+                padding: 0;
+            }
+
+            /* …except the EMPTY cell, which holds no widget and therefore IS
+               the focus target. It keeps the floor. */
+            .cell.empty {
+                width: auto;
+                height: auto;
+                flex: 1 1 auto;
+                padding: var(--pmd-ring-clearance);
+                color: rgba(255, 255, 255, 0.75);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            /* 40 authored px against WCAG 2.2 AA's 24 CSS-px minimum (2.5.8),
+               and a CDK pane's zoom only enlarges it from there. */
+            .icon {
+                position: relative;
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                justify-content: center;
                 box-sizing: border-box;
-                min-height: calc(33px * var(--ui-font-scale, 1));
+                width: 100%;
+                height: 100%;
+                /* No padding of its own: styles.scss's --pmd-ring-clearance
+                   floor is the one that applies, so the inset focus ring has
+                   the band it needs and the audit has nothing to argue with. */
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
-                padding: 3px 8px;
-                margin-bottom: 2px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                color: inherit;
+                font: inherit;
+                cursor: pointer;
+                image-rendering: pixelated;
             }
 
-            .row.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.18);
-                border-color: rgba(128, 216, 255, 0.5);
+            .icon:hover {
+                background: rgba(255, 255, 255, 0.18);
             }
 
-            .row.empty {
-                color: rgba(255, 255, 255, 0.75);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+            /* The cursor cell, so the window's position is visible at a
+               glance — alongside the focus ring, never instead of it. */
+            .icon.pmd-cursor-active {
+                background: rgba(128, 216, 255, 0.22);
+                border-color: rgba(128, 216, 255, 0.65);
             }
 
-            .name {
-                flex: 1;
-                /* A flex item's automatic minimum is min-content, wide enough
-                   to hold the whole unbroken name — the ellipsis below never
-                   engages without this and the row grows instead. */
-                min-width: 0;
+            .art {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
             }
 
-            /* One line each: a wrapped line is a taller row, and one taller
-               row desynchronises the measured window from what it measured. */
-            .name,
-            .level {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
+            .art.placeholder {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                opacity: 0.45;
+                font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
 
+            /* The level rides the icon rather than taking a line of its own:
+               it is the one number that decides between two of the same
+               species, and the name is one focus away in the info line. */
             .level {
-                color: rgba(255, 255, 255, 0.7);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                position: absolute;
+                right: 1px;
+                bottom: 0;
+                padding: 0 1px;
+                background: rgba(0, 0, 0, 0.65);
+                border-radius: 2px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+                color: #ffe082;
+            }
+
+            /* A card over the grid's lower edge, not a page that replaces
+               it. Absolute, because a flow sibling would shrink the box the
+               window was measured against and re-page the grid underneath
+               every time the menu opened. */
+            .panel {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 2;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                box-sizing: border-box;
+                padding: 8px 10px;
+                background: rgba(12, 18, 38, 0.98);
+                border: 1px solid var(--pmd-gold, #d4af37);
+                border-radius: 6px;
+            }
+
+            /* Top-right, out of the content's way, and a real named button:
+               the glyph is aria-hidden and the name is the i18n one. */
+            .panel-close {
+                position: absolute;
+                top: 4px;
+                right: 4px;
+                min-width: calc(24px * var(--ui-font-scale, 1));
+                min-height: calc(24px * var(--ui-font-scale, 1));
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .panel-head {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .portrait.large {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                flex: 0 0 auto;
+                width: calc(56px * var(--ui-font-scale, 1));
+                height: calc(56px * var(--ui-font-scale, 1));
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 4px;
+                background: rgba(0, 0, 0, 0.25);
+                image-rendering: pixelated;
+            }
+
+            .panel-lines {
+                min-width: 0;
+            }
+
+            .panel-title {
+                margin: 0;
+                font-size: calc(15px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+            }
+
+            .panel-sub {
+                margin: 2px 0 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+                opacity: 0.85;
+            }
+
+            .panel-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
             }
 
             .footer {
@@ -248,12 +569,36 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
                 flex-direction: column;
             }
 
+            .foot-row {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-top: 4px;
+                padding-top: 4px;
+                border-top: 1px solid rgba(255, 255, 255, 0.25);
+            }
+
+            /* ONE line, reserved so the grid above does not resize on every
+               arrow press — the text swaps as the cursor moves. One is enough
+               here and two are not enough in storage: this line is a name, a
+               level and a typing, where an item's is its whole description.
+               A clipped tail is the cheap loss either way, because the same
+               words are on the focused cell's own label. */
+            .info {
+                flex: 1 1 auto;
+                min-width: 0;
+                height: calc(1.35 * 11px * var(--ui-font-scale, 1));
+                overflow: hidden;
+                margin: 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                opacity: 0.9;
+            }
+
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
-                   every used font size (ui-scale.config.ts), and a button
-                   whose box varies with the pane zoom desynchronises the
-                   measured window. */
+                   every used font size (ui-scale.config.ts). */
                 line-height: 1;
                 padding: 6px 12px;
             }
@@ -266,13 +611,13 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
             }
 
             .close {
-                margin-top: 6px;
-                align-self: flex-end;
+                flex: 0 0 auto;
             }
 
             .notice {
                 margin: 6px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
                 color: #80d8ff;
             }
         `,
@@ -282,11 +627,36 @@ export class HomeResidentsDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly service = inject(HomeResidentsService);
     private readonly trans = inject(TranslationService);
+    private readonly dialog = inject(DialogService);
+    private readonly portraits = inject(PortraitLoaderService);
+    private readonly injector = inject(Injector);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+    protected readonly sides = ['here', 'waiting'] as const;
+    protected readonly side = signal<ResidentSide>('here');
 
     protected readonly residents = signal<PmdRosterEntry[]>([]);
     protected readonly candidates = signal<PmdRosterEntry[]>([]);
     protected readonly capacity = signal(0);
     protected readonly notice = signal('');
+
+    /** species → portrait URL; a missing one degrades to a "?" placeholder. */
+    protected readonly portraitUrls = signal(new Map<string, string>());
+
+    /** The cell whose action menu is open; null while the grid is showing. */
+    protected readonly panelEntry = signal<PmdRosterEntry | null>(null);
+    /** Where the cursor was when the panel opened, so closing returns to it. */
+    private panelIndex = 0;
+
+    private readonly grid =
+        viewChild<PmdIconGridDirective<PmdRosterEntry>>('grid');
+
+    /** The cursor, mirrored out of the grid so it survives the sub-panel. */
+    private readonly cursor = signal(0);
+
+    protected readonly entries = computed(() =>
+        this.side() === 'here' ? this.residents() : this.candidates(),
+    );
 
     constructor() {
         void this.refresh();
@@ -300,18 +670,157 @@ export class HomeResidentsDialogComponent {
         return { used: String(this.residents().length), total: String(this.capacity()) };
     }
 
+    protected tabKey(side: ResidentSide): string {
+        return side === 'here'
+            ? 'story.home.residents.living-here'
+            : 'story.home.residents.could-move-in';
+    }
+
+    protected sideCount(side: ResidentSide): number {
+        return side === 'here' ? this.residents().length : this.candidates().length;
+    }
+
+    protected emptyMessage(): string {
+        return this.t(
+            this.side() === 'here'
+                ? 'story.home.residents.nobody'
+                : 'story.home.residents.no-candidates',
+        );
+    }
+
+    protected selectSide(value: unknown): void {
+        if (value !== 'here' && value !== 'waiting') return;
+        this.side.set(value);
+        this.panelEntry.set(null);
+        this.cursor.set(0);
+    }
+
     /**
-     * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4) — a phantom
-     * cursor move before the tap's own activation is the double-fire that
-     * gate exists to stop.
+     * The tabpanel hands focus straight on. `@angular/aria` gives a visible
+     * panel `tabindex="0"`, and the app's single focus ring is INSET on
+     * `:focus`, so a panel that keeps focus paints a gold border around the
+     * whole grid — which reads as "the grid is selected" rather than "the
+     * cursor is here" (owner, 2026-09-20). Only when the panel itself is the
+     * target: a focus event bubbling up from a cell must be left alone.
      */
-    protected hoverRow(
+    protected onPaneFocus(event: FocusEvent): void {
+        if (event.target !== event.currentTarget) return;
+        if (this.panelEntry()) this.focusPanel();
+        else this.grid()?.focusCursor();
+    }
+
+    /**
+     * Escape closes the MENU, not the dialog. Stopped rather than only
+     * prevented: the CDK overlay listens for Escape on the document, and a
+     * player closing a menu does not expect the counter to close too.
+     */
+    protected onPanelKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.closePanel();
+    }
+
+    /** Aria owns Left/Right; Up/Down lets a controller leave the tab strip. */
+    protected onTabKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.dialog.walkFocus(event.key === 'ArrowDown' ? 1 : -1);
+    }
+
+    /** Every way of reaching a cell ends here, so one cursor serves all three. */
+    protected point(index: number): void {
+        this.cursor.set(index);
+        this.grid()?.pointTo(index);
+    }
+
+    /**
+     * Mouse hover points the cursor; a TAP does not (doc 29 §3.4).
+     * `pointerenter` fires for touch too, and a phantom cursor move before
+     * the tap's own activation is the double-fire that gate exists to stop.
+     */
+    protected hoverCell(
         event: PointerEvent,
-        list: { pointTo(index: number): void },
+        grid: { hover(event: PointerEvent, index: number): void },
         index: number,
     ): void {
         if (event.pointerType !== 'mouse') return;
-        list.pointTo(index);
+        grid.hover(event, index);
+        this.cursor.set(index);
+    }
+
+    protected cellLabel(entry: PmdRosterEntry): string {
+        return this.t('story.home.residents.cell-label', {
+            item: entry.species,
+            level: String(entry.level),
+        });
+    }
+
+    /** Name, level and typing — the line the info pane and the panel share. */
+    protected summary(entry: PmdRosterEntry): string {
+        return this.t('story.home.residents.summary', {
+            item: entry.species,
+            level: String(entry.level),
+            types: (getPMDSpecies(entry.species)?.types ?? []).join(' / ') || '—',
+        });
+    }
+
+    protected infoText(): string {
+        const entry = this.entries()[this.cursor()];
+        return entry ? this.summary(entry) : this.t('story.home.residents.hint');
+    }
+
+    protected panelLabel(entry: PmdRosterEntry): string {
+        return this.t('story.home.residents.actions-label', { item: entry.species });
+    }
+
+    protected openPanel(entry: PmdRosterEntry, index: number): void {
+        this.panelIndex = index;
+        this.cursor.set(index);
+        this.panelEntry.set(entry);
+        this.focusPanel();
+    }
+
+    /**
+     * The menu takes focus when it opens, on its first ENABLED action —
+     * because a control that is not there cannot hold it. Before this,
+     * pressing a cell with the keyboard left focus nowhere and the next Tab
+     * restarted at the top of the dialog.
+     *
+     * The `.panel-close` fallback is not belt-and-braces, it is the case the
+     * first selector misses: a menu whose only action is refused (a pile that
+     * is entirely sticky, and in the shop a sold-out or fully-stuck row) has
+     * NO enabled action, so `:not([disabled])` matches nothing and focus
+     * falls to `<body>` — the exact defect this method exists to prevent,
+     * surviving in the one state where the player most needs a way out.
+     * Caught by the shop's adopter, 2026-09-20, and ported back here.
+     */
+    private focusPanel(): void {
+        afterNextRender(
+            () => {
+                const panel = this.host.nativeElement;
+                const target =
+                    panel.querySelector<HTMLElement>('.panel-actions button:not([disabled])') ??
+                    panel.querySelector<HTMLElement>('.panel-close');
+                target?.focus();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /**
+     * Back to the grid, with focus on the cell the menu was opened from.
+     * Not "the first cell": returning a keyboard player to the top of the
+     * page is the same defect as a page turn that drops focus (doc 29 §6b).
+     * The grid never went away, so this is a focus move and not a restore —
+     * `restoreCursor` still runs because the cell it names is the one that
+     * has to take the roving tabindex back.
+     */
+    protected closePanel(): void {
+        const index = this.panelIndex;
+        this.panelEntry.set(null);
+        afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
     }
 
     protected async moveIn(entry: PmdRosterEntry): Promise<void> {
@@ -321,17 +830,17 @@ export class HomeResidentsDialogComponent {
                 ? this.t('story.home.residents.moved-in', { item: entry.species })
                 : this.t(residentRefusalKey(result.reason), { item: entry.species }),
         );
+        // A refusal leaves the panel open — the Pokémon is still a candidate
+        // and the reason is above the button that was just pressed.
+        if (result.ok) this.closePanel();
         await this.refresh();
     }
 
     protected async moveOut(entry: PmdRosterEntry): Promise<void> {
         await this.service.remove(entry.id);
         this.notice.set(this.t('story.home.residents.moved-out', { item: entry.species }));
+        this.closePanel();
         await this.refresh();
-    }
-
-    protected actionLabel(key: string, entry: PmdRosterEntry): string {
-        return this.t(key, { item: entry.species });
     }
 
     private async refresh(): Promise<void> {
@@ -343,6 +852,36 @@ export class HomeResidentsDialogComponent {
         this.residents.set(residents);
         this.candidates.set(candidates);
         this.capacity.set(capacity);
+        await this.loadPortraits([...residents, ...candidates]);
+    }
+
+    /**
+     * One static portrait per unique species (the register's pattern):
+     * best-effort, cached by the loader, missing art keeps the placeholder.
+     * Both sides at once rather than per page — the roster is already in
+     * hand here, and the loader dedupes by species.
+     */
+    private async loadPortraits(roster: readonly PmdRosterEntry[]): Promise<void> {
+        const species = [...new Set(roster.map(m => m.species))].filter(
+            s => !this.portraitUrls().has(s),
+        );
+        await Promise.all(
+            species.map(async name => {
+                try {
+                    const id = getPMDSpriteInfo(name).spriteId;
+                    const { variant } = await this.portraits.getTraitsForVariant(id);
+                    if (!variant || variant.traits.length === 0) return;
+                    const trait =
+                        variant.traits.find(t => t.toLowerCase() === 'normal') ?? variant.traits[0];
+                    await this.portraits.preloadTraits(id, variant, [trait]);
+                    this.portraitUrls.update(m =>
+                        new Map(m).set(name, this.portraits.buildImageUrl(id, variant, trait)),
+                    );
+                } catch {
+                    /* placeholder stays */
+                }
+            }),
+        );
     }
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */

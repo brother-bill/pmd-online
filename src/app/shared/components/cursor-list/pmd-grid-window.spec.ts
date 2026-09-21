@@ -2,8 +2,11 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { describe, expect, it, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
 import { PmdGridWindowDirective, focusCellInRow } from './pmd-grid-window.directive';
+import { PmdIconGridDirective } from './pmd-icon-grid.directive';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { BALANCE } from '../../config/balance.config';
 
 /**
  * The seam between `@angular/aria`'s grid and a retro windowed list
@@ -149,5 +152,226 @@ describe('PmdGridWindowDirective', () => {
         expect(document.activeElement).toBe(cells(0)[1]);
         grid.focusEdgeRow(1, 1);
         expect(document.activeElement).toBe(cells(2)[1]);
+    });
+});
+
+/**
+ * The icon grid (doc 29 §6c) — the same roving model, with the window and
+ * the page turn owned here instead of reported to a store.
+ *
+ * jsdom has no layout, so `columns()`/`rowsPerPage()` fall back to
+ * `BALANCE.iconGrid*` and every number below is arithmetic over that. That
+ * is the point rather than a gap: the measurement's pixel traps live in
+ * `measureRowFit` and are fenced there, while what can go wrong HERE —
+ * chunking, absolute row numbers, which arrow turns a page and which one
+ * hands the player back to the dialog walk — is all index arithmetic and
+ * DOM position.
+ */
+@Component({
+    standalone: true,
+    imports: [PmdIconGridDirective, Grid, GridRow, GridCell, GridCellWidget],
+    template: `
+        <button type="button" class="above">above</button>
+        <ul
+            class="igrid"
+            ngGrid
+            focusMode="roving"
+            rowWrap="nowrap"
+            colWrap="continuous"
+            #g="appPmdIconGrid"
+            [appPmdIconGrid]="items()"
+            ariaLabel="Icons">
+            @for (row of g.rows(); track row.index) {
+                <li class="irow" ngGridRow [rowIndex]="row.index">
+                    @for (slot of row.cells; track slot.item) {
+                        <span class="icell" ngGridCell [colIndex]="slot.column">
+                            <button
+                                type="button"
+                                class="ibtn"
+                                ngGridCellWidget
+                                [class.on]="slot.active"
+                                [attr.aria-label]="slot.item"
+                                (focus)="g.pointTo(slot.index)">
+                                {{ slot.item }}
+                            </button>
+                        </span>
+                    }
+                </li>
+            } @empty {
+                <li class="irow" ngGridRow>
+                    <span class="icell empty" ngGridCell>nothing here</span>
+                </li>
+            }
+        </ul>
+        <button type="button" class="below">below</button>
+    `,
+})
+class IconHostComponent {
+    readonly items = signal(Array.from({ length: 15 }, (_, i) => `item-${i}`));
+}
+
+describe('PmdIconGridDirective', () => {
+    let fixture: ComponentFixture<IconHostComponent>;
+    const COLS = BALANCE.iconGridColumns;
+    const WINDOW = BALANCE.iconGridColumns * BALANCE.iconGridRows;
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({ imports: [IconHostComponent] }).compileComponents();
+        fixture = TestBed.createComponent(IconHostComponent);
+        // Attached to the document: the grid moves focus, and focus events
+        // do not fire on a detached tree.
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
+        fixture.detectChanges();
+    });
+
+    afterEach(() => {
+        (fixture.nativeElement as HTMLElement).remove();
+    });
+
+    function root(): HTMLElement {
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    function iconRows(): HTMLElement[] {
+        return [...root().querySelectorAll<HTMLElement>('.irow')];
+    }
+
+    function iconCells(): HTMLElement[] {
+        return [...root().querySelectorAll<HTMLElement>('.icell')];
+    }
+
+    function grid(): PmdIconGridDirective<string> {
+        return fixture.debugElement
+            .query(el => el.name === 'ul')
+            .injector.get(PmdIconGridDirective) as PmdIconGridDirective<string>;
+    }
+
+    function sync(): void {
+        fixture.detectChanges();
+    }
+
+    it('chunks the page into rows of `columns`, numbered against the WHOLE list', () => {
+        expect(iconCells()).toHaveLength(WINDOW);
+        expect(iconRows()).toHaveLength(BALANCE.iconGridRows);
+        expect(iconRows().map(r => r.getAttribute('aria-rowindex'))).toEqual(
+            Array.from({ length: BALANCE.iconGridRows }, (_, i) => String(i + 1)),
+        );
+        expect(root().querySelector('.igrid')!.getAttribute('aria-rowcount')).toBe(
+            String(Math.ceil(15 / COLS)),
+        );
+        expect(root().querySelector('.igrid')!.getAttribute('aria-colcount')).toBe(String(COLS));
+        // The probe hook a layout measurement reads, so "how many fit" is
+        // answerable without counting nodes that may be partly off-box.
+        expect(root().querySelector('.igrid')!.getAttribute('data-pmd-icon-window')).toBe(
+            `${COLS}x${BALANCE.iconGridRows}`,
+        );
+    });
+
+    it('collapses the whole grid into ONE tab stop', () => {
+        expect(root().querySelectorAll('.igrid [tabindex="0"]').length).toBe(1);
+    });
+
+    it('turns the page on PageDown/PageUp and keeps the row numbers absolute', () => {
+        iconCells()[0].querySelector<HTMLButtonElement>('button')!.focus();
+        press(root().querySelector('.igrid')!, 'PageDown');
+        sync();
+        expect(grid().pageIndex()).toBe(1);
+        expect(iconCells()).toHaveLength(15 - WINDOW);
+        expect(iconRows()[0].getAttribute('aria-rowindex')).toBe(
+            String(BALANCE.iconGridRows + 1),
+        );
+        expect(grid().atEnd()).toBe(true);
+
+        press(root().querySelector('.igrid')!, 'PageUp');
+        sync();
+        expect(grid().pageIndex()).toBe(0);
+        expect(grid().atStart()).toBe(true);
+        expect(grid().pageCount()).toBe(2);
+    });
+
+    it('turns the page for a Down the Aria grid clamped, keeping the column', () => {
+        // Last row of page one, second column: Down has nowhere to go inside
+        // the grid, and the grid consumes the key without saying so.
+        const lastRow = iconRows()[BALANCE.iconGridRows - 1];
+        const cell = lastRow.querySelectorAll<HTMLElement>('.icell')[1];
+        cell.querySelector<HTMLButtonElement>('button')!.focus();
+        press(cell, 'ArrowDown');
+        sync();
+        expect(grid().pageIndex()).toBe(1);
+        // Entered the next page at its FIRST row, in the column the cursor
+        // was travelling in — not back at cell one.
+        expect(grid().cursor()).toBe(WINDOW + 1);
+    });
+
+    it('backs into the previous page at its LAST row, same column', () => {
+        grid().pageBy(1);
+        sync();
+        const cell = iconCells()[1];
+        cell.querySelector<HTMLButtonElement>('button')!.focus();
+        press(cell, 'ArrowUp');
+        sync();
+        expect(grid().pageIndex()).toBe(0);
+        expect(grid().cursor()).toBe(WINDOW - COLS + 1);
+    });
+
+    it('hands a clamped arrow back to the dialog walk when there is no page', () => {
+        const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
+        const first = iconCells()[0];
+        first.querySelector<HTMLButtonElement>('button')!.focus();
+        press(first, 'ArrowUp');
+        expect(walk).toHaveBeenCalledWith(-1);
+        expect(grid().pageIndex()).toBe(0);
+
+        // …and off the end of the LAST page, including out of a partial row
+        // that has nothing under it.
+        grid().pageBy(1);
+        sync();
+        const tail = iconCells()[0];
+        tail.querySelector<HTMLButtonElement>('button')!.focus();
+        press(tail, 'ArrowDown');
+        expect(walk).toHaveBeenCalledWith(1);
+    });
+
+    it('does not decline an arrow the grid can actually honour', () => {
+        const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
+        const cell = iconCells()[0];
+        cell.querySelector<HTMLButtonElement>('button')!.focus();
+        press(cell, 'ArrowDown');
+        sync();
+        expect(walk).not.toHaveBeenCalled();
+        expect(grid().pageIndex()).toBe(0);
+    });
+
+    it('follows focus, so the cursor and the DOM never disagree', () => {
+        iconCells()[5].querySelector<HTMLButtonElement>('button')!.focus();
+        sync();
+        expect(grid().cursor()).toBe(5);
+        expect(grid().activeItem()).toBe('item-5');
+        expect(root().querySelector('.ibtn.on')).toBe(iconCells()[5].querySelector('button'));
+    });
+
+    it('restores the cursor onto a cell on another page, and takes focus there', () => {
+        grid().restoreCursor(WINDOW + 2);
+        sync();
+        expect(grid().pageIndex()).toBe(1);
+        expect(document.activeElement).toBe(iconCells()[2].querySelector('button'));
+    });
+
+    it('clamps a cursor left past the end by a list that shrank', () => {
+        grid().restoreCursor(14);
+        sync();
+        fixture.componentInstance.items.set(['only-one']);
+        sync();
+        expect(grid().cursor()).toBe(0);
+        expect(grid().pageIndex()).toBe(0);
+        expect(iconCells()).toHaveLength(1);
+    });
+
+    it('keeps a focus destination when there is nothing in the list', () => {
+        fixture.componentInstance.items.set([]);
+        sync();
+        expect(root().querySelectorAll('.igrid [tabindex="0"]').length).toBe(1);
+        expect(root().querySelector('.icell.empty')).not.toBeNull();
+        expect(grid().pageCount()).toBe(1);
     });
 });

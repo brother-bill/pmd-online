@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Subject } from 'rxjs';
@@ -11,6 +13,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { BALANCE } from '../../../config/balance.config';
+import { MIN_UI_MAGNIFICATION } from '../../../config/ui-scale.config';
 import { Scenes } from '../../../enums/scenes';
 import { ChatWidgetComponent } from './chat-widget.component';
 
@@ -866,5 +869,177 @@ describe('ChatWidgetComponent — the corner it lives in', () => {
         hub.store.setCutsceneActive(true);
         hub.detect();
         expect(hub.pill()).not.toBeNull();
+    });
+});
+
+/**
+ * The 2026-09-20 follow-up, in the owner's words: "The chat feels a little
+ * too large. But the text feels like there is too much padding between
+ * rows/spacing between text. need to compact space more".
+ *
+ * Two findings, and the second is the emphasised one. Measured at
+ * 1920x1080 (magnification 3, so a 36px host font) before the fix, one
+ * message to the next was **64.77px** of stride for ~26px of glyph — a 45px
+ * line box, 14.4px of row padding and a 5.4px flex gap — inside a panel
+ * spanning the full 1896px width of the monitor.
+ *
+ * jsdom has no layout, so the rhythm is asserted where it is authored: the
+ * component's own stylesheet, in the `em` units that make it track
+ * `--ui-magnification`. That is the same approach ui-scale.config.spec.ts
+ * takes to the magnification wiring, and it is what keeps the two numbers
+ * that produce a stride from being widened one at a time by somebody who
+ * only looked at one of them.
+ */
+describe('ChatWidgetComponent — the rhythm of the transcript', () => {
+    // Specs are bundled for the browser but execute in Node (vitest/jsdom),
+    // so reach `process` via globalThis — a bare one fails the bundle step
+    // (the same note ui-scale.config.spec.ts carries).
+    const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+    const source = readFileSync(
+        join(appRoot, 'src/app/shared/components/overlays/chat/chat-widget.component.ts'),
+        'utf8',
+    );
+
+    /**
+     * Every top-level declaration block written against exactly this
+     * selector, concatenated. `.chat-panel` is named twice at the top level
+     * — once sharing a rule with `.chat-pill` — so taking only the first
+     * match reads the wrong four lines; the media-query copies are indented
+     * deeper and are deliberately out of reach here.
+     */
+    function rule(selector: string): string {
+        const anchor = `\n            ${selector} {`;
+        const blocks: string[] = [];
+        for (let at = source.indexOf(anchor); at > -1; at = source.indexOf(anchor, at + 1)) {
+            const open = source.indexOf('{', at);
+            blocks.push(source.slice(open + 1, source.indexOf('}', open)));
+        }
+        expect(blocks.length, `no rule for ${selector}`).toBeGreaterThan(0);
+        return blocks.join('\n');
+    }
+
+    /**
+     * A single `em` length out of one declaration, as a number. The leading
+     * `[;\s]` is what keeps `width` from reading `max-width` (and is a
+     * character class rather than a lookbehind so the bundler's target
+     * cannot come into it).
+     */
+    function em(block: string, property: string, occurrence = 0): number {
+        const declaration = new RegExp(`[;\\s]${property}:([^;]+);`).exec(block);
+        expect(declaration, `${property} not declared`).not.toBeNull();
+        const lengths = [...declaration![1].matchAll(/(-?[\d.]+)em/g)].map(m => Number(m[1]));
+        expect(lengths.length, `${property} has no em length`).toBeGreaterThan(occurrence);
+        return lengths[occurrence];
+    }
+
+    it('states the transcript line box explicitly, and tighter than the chrome', () => {
+        const log = rule('.chat-log');
+        const host = rule(':host');
+        const lineBox = Number(/line-height:\s*([\d.]+);/.exec(log)?.[1]);
+        const chromeBox = Number(/line-height:\s*([\d.]+);/.exec(host)?.[1]);
+
+        // Unitless and stated — `normal` is re-resolved AND re-rounded to
+        // whole device pixels at every used font size, and this widget's
+        // used size varies with the player's setting, so a `normal` here
+        // would stop tracking the viewport (ui-scale.config.ts,
+        // UI_FONT_LINE_HEIGHT's note).
+        expect(log).not.toMatch(/line-height:\s*normal/);
+        expect(lineBox).toBeGreaterThan(0);
+        expect(lineBox).toBeLessThan(chromeBox);
+
+        // ...and NOT squeezed down to the game font's own 0.625 box. Every
+        // row carries a rank badge and those are emoji (rank.config.ts), so
+        // the row is laid out by the fallback face and needs the taller box.
+        expect(lineBox).toBeGreaterThanOrEqual(1.1);
+
+        // The <p> combat line and the <button> chat line are consecutive
+        // rows of ONE transcript: same leading, or the log reads ragged.
+        expect(rule('.line')).toMatch(/line-height:\s*1\.15;/);
+    });
+
+    it('keeps the per-row stride inside a compact budget', () => {
+        const log = rule('.chat-log');
+        const line = rule('.line');
+        const message = rule('.message');
+
+        const lineBox = Number(/line-height:\s*([\d.]+);/.exec(log)?.[1]);
+        const gap = em(log, 'gap');
+        const padBlock = em(line, 'padding');
+        const stride = lineBox + 2 * padBlock + gap;
+
+        // 1.8em was the shipped stride and is what "too much padding between
+        // rows" measured. Under 1.4em keeps a 36px host font under ~50px per
+        // message; over 1.05em keeps consecutive emoji badges from touching.
+        expect(stride).toBeLessThanOrEqual(1.4);
+        expect(stride).toBeGreaterThanOrEqual(1.05);
+        // The dungeon line pays the same padding, so one kind of row cannot
+        // drift away from the other.
+        expect(em(message, 'padding')).toBeCloseTo(padBlock, 5);
+    });
+
+    it('holds the 24px target floor on a chat row at the smallest magnification', () => {
+        // Every row is a button — it toggles mute on that speaker — so WCAG
+        // 2.2 SC 2.5.8 floors its RENDERED height. At MIN_UI_MAGNIFICATION
+        // the host font is 1.3 x 12px = 15.6px, and the tightened box above
+        // is 19.8px there: real px, not em, is the whole point.
+        const line = rule('.line');
+        expect(line).toMatch(/min-height:\s*24px;/);
+
+        const hostFontPx = MIN_UI_MAGNIFICATION * 12;
+        const lineBox = Number(/line-height:\s*([\d.]+);/.exec(rule('.chat-log'))?.[1]);
+        const naturalPx = hostFontPx * (lineBox + 2 * em(line, 'padding'));
+        expect(naturalPx).toBeLessThan(24);
+    });
+
+    it('does not let an overflowing log squash the rows it is meant to scroll', () => {
+        // The trap that the 24px floor above opens, and the reason these two
+        // declarations have to travel together. A row is a flex item of
+        // `.chat-log`, so it shipped with flex's automatic minimum size
+        // (`min-height: auto`) — which is the only thing that made an
+        // over-full log SCROLL rather than compress. Stating any min-height
+        // replaces that, and the floor silently becomes a squash target:
+        // measured at 1920x1080, rows fell 44px at six messages -> 36 at
+        // eight -> 28 at ten -> 24 at fourteen.
+        for (const selector of ['.line', '.message']) {
+            expect(rule(selector), `${selector} must not shrink`).toMatch(
+                /flex-shrink:\s*0;/,
+            );
+        }
+        // Belt and braces on the pairing itself: whichever row type states a
+        // min-height must also state the flex-shrink that keeps it honest.
+        expect(rule('.line')).toMatch(/min-height:\s*24px;/);
+    });
+
+    it('gives touch its own log cap, because the target floor costs it rows', () => {
+        // A phone sits at MIN_UI_MAGNIFICATION, where `.line` is pinned at
+        // the 24px floor while the font is 15.6px — so a row costs 1.60em
+        // there against 1.27em on a desktop, and one `em` cap cannot buy the
+        // same number of messages in both places. Without this the phone
+        // dropped from six visible messages to five, which is a regression
+        // on the complaint the cap was last raised to answer.
+        const touchCap = /@media \(hover: none\) and \(pointer: coarse\) \{\s*\.chat-log \{\s*max-height: min\(([\d.]+)em/.exec(
+            source,
+        );
+        expect(touchCap, 'no orientation-agnostic touch cap for .chat-log').not.toBeNull();
+
+        const desktopCap = em(rule('.chat-log'), 'max-height');
+        expect(Number(touchCap![1])).toBeGreaterThan(desktopCap);
+    });
+
+    it('sizes the panel to a reading measure instead of to the monitor', () => {
+        const panel = rule('.chat-panel');
+        // `left: 12px` + `right: 12px` made this 1896px wide on a 1920
+        // desktop. A width bound in `em` shrinks with the magnification, so
+        // it is a measure rather than a breakpoint, and `min()` hands the
+        // whole viewport back on anything narrower.
+        expect(panel).toMatch(/width:\s*min\([\d.]+em,\s*calc\(100dvw - 24px\)\);/);
+        expect(em(panel, 'width')).toBeLessThanOrEqual(32);
+        // Load-bearing: a fixed box given left + right + width drops `right`
+        // in LTR, which would fling the panel to the opposite corner from
+        // the pill it replaces.
+        expect(panel).toMatch(/left:\s*auto;/);
+        // Both touch layouts dock off their own insets and must keep doing
+        // so — they restate `width: auto` for exactly that reason.
+        expect([...source.matchAll(/width:\s*auto;/g)]).toHaveLength(3);
     });
 });

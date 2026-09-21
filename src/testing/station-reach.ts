@@ -33,6 +33,30 @@ import type { ColliderSpec, MapPoint } from '../app/core/scenes/district/distric
  * set a strict subset of the real one: it can call a walkable station
  * unwalkable, never the reverse.
  *
+ * ## What this flood assumes, and what would break it
+ *
+ * The colliders above are the WHOLE of what is solid outdoors. That is a
+ * claim about the game, not a modelling choice, and it is true today: the
+ * only Arcade bodies a district ever creates are the map's own obstacle
+ * objects (`buildColliders`) and the walker's own 16×16 (`HubWorldPlayer`).
+ * No keeper, ghost, prop or townsfolk has one.
+ *
+ * **Give any of them a body and this file goes quietly optimistic** — it
+ * would keep reporting a town that is fully walkable while the real one had
+ * grown a wall the flood never saw. So a runtime body must arrive here in the
+ * same change that creates it, as extra colliders passed into `mapReach`.
+ *
+ * The keeper place-swap (`district/keeper-swap.ts`, owner 2026-09-20)
+ * deliberately does NOT add one: a swap changes who is standing where, never
+ * what is solid, so the reachable set is untouched. What it does add is a new
+ * thing the maps' reach specs have to prove, and `standable` is what proves
+ * it — a swap puts the walker on the keeper's post, so every keeper declared
+ * `swappable` must be standing on ground the walker could have reached on
+ * foot anyway, and every keeper who is NOT (each one the painting puts behind
+ * a counter) must not be declared.
+ *
+ * ## A green run here is not "the obvious path is clear"
+ *
  * Known gap (found 2026-09-20, Guild Grounds west lawn, placing the Stadium):
  * `approach` answers "is any octant near this point reachable from spawn at
  * all", not "is the octant a player would naturally use — walking straight in

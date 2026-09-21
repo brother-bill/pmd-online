@@ -1,9 +1,10 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { WIKI_SECTIONS } from './wiki.content';
 
 @Component({
     selector: 'app-wiki',
+    imports: [NgTemplateOutlet],
     templateUrl: './wiki.component.html',
     styleUrl: './wiki.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,

@@ -337,7 +337,10 @@ const LOG_STICK_EPSILON_PX = 24;
                    fallback face — the exact case ui-scale.config.ts says must
                    keep its own box. 'normal' is what is not allowed here: it
                    re-rounds to whole device pixels at every used font size,
-                   and this font size now varies with the setting. */
+                   and this font size now varies with the setting.
+                   This is the CHROME's box (pill, buttons, composer, help);
+                   the transcript states a tighter one of its own on
+                   '.chat-log' — see the note there. */
                 line-height: 1.25;
             }
 
@@ -419,17 +422,29 @@ const LOG_STICK_EPSILON_PX = 24;
                 right: 12px;
                 bottom: 12px;
                 z-index: 45;
-                left: 12px;
-                width: auto;
+                /* Anchored to the corner the pill lives in, at a READING
+                   width rather than the width of the monitor. It used to
+                   span 'left: 12px' to 'right: 12px', which on a 1920
+                   desktop is a 1896px-wide panel holding ~60-character
+                   lines — the bulk half of the owner's 2026-09-20 "the chat
+                   feels a little too large". 30em is ~1080px at the shipped
+                   magnification and shrinks with it, so the bound is a
+                   measure, not a breakpoint; 'min()' hands the whole
+                   viewport back on anything narrower than that.
+                   'left: auto' is load-bearing: with 'width' set, a fixed
+                   box over-constrained by both insets drops 'right' (LTR)
+                   and the panel would jump to the left edge. */
+                left: auto;
+                width: min(30em, calc(100dvw - 24px));
                 /* Real viewport caps: help and controls remain reachable at
                    high magnification by scrolling the bar if necessary. */
                 max-width: calc(100dvw - 24px);
-                max-height: 55dvh;
+                max-height: 48dvh;
                 overflow-y: auto;
                 display: flex;
                 flex-direction: column;
-                gap: 0.35em;
-                padding: 0.5em;
+                gap: 0.25em;
+                padding: 0.35em;
                 border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
                 border-radius: 0.3em;
                 /* Its own fill rather than the shared --hud-panel-bg: this
@@ -479,7 +494,15 @@ const LOG_STICK_EPSILON_PX = 24;
 
             .message {
                 margin: 0;
-                padding: 0.1em 0.35em;
+                /* Same rhythm as .line — a combat line and a chat line are
+                   consecutive rows of one transcript, so they cannot carry
+                   different leading without the log looking ragged. No
+                   min-height here: a <p> is not a target, so it keeps flex's
+                   'min-height: auto'; the flex-shrink is restated anyway so
+                   both kinds of row survive an overflowing log identically
+                   (see the note on .line). */
+                padding: 0.03em 0.35em;
+                flex-shrink: 0;
                 overflow-wrap: anywhere;
             }
 
@@ -531,20 +554,50 @@ const LOG_STICK_EPSILON_PX = 24;
             .chat-log {
                 flex: 1 1 auto;
                 /* Several lines across the screen, with full history on
-                   scroll. 3.8em drew TWO lines at the shipped magnification
-                   (a line box is ~1.8em once its padding and the flex gap are
-                   counted), which is not enough of a combat log to follow a
-                   fight — owner, 2026-09-20: "I can only see 2 lines at a
-                   time". 10em is ~5.5 lines and still leaves the panel inside
-                   its 55dvh cap with the composer and the help row. The dvh
-                   half is the real cap on a short window. */
+                   scroll. 3.8em drew TWO lines at the shipped magnification,
+                   which is not enough of a combat log to follow a fight —
+                   owner, 2026-09-20: "I can only see 2 lines at a time".
+                   10em answered that at a stride of 1.8em per row: measured
+                   at 1920x1080 the cap landed on the dvh half (324px) and
+                   showed 5.0 lines. The rhythm below is now 1.27em, so this
+                   smaller cap (302px there, -6.7%) shows 6.6 — MORE of the
+                   log in a SHORTER box, which is how both halves of the same
+                   session's "feels a little too large… need to compact space
+                   more" get answered at once. The dvh half is still the real
+                   cap on a short window. */
                 min-height: 0;
-                max-height: min(10em, 30dvh);
+                max-height: min(8.5em, 28dvh);
                 flex-shrink: 0;
                 overflow-y: auto;
                 display: flex;
                 flex-direction: column;
-                gap: 0.15em;
+                /*
+                 * ── The transcript's own line box ──────────────────────
+                 *
+                 * The owner's 2026-09-20 note was "the text feels like there
+                 * is too much padding between rows/spacing between text".
+                 * Measured at 1920x1080 (magnification 3, so 36px), the
+                 * stride from one message to the next was 64.77px for ~26px
+                 * of glyph: a 45px line box (1.25), 14.4px of row padding
+                 * and a 5.4px flex gap. It is 45.70px now (-29%), and
+                 * 28.03 -> 24.92px on a 390x844 phone, where the target
+                 * floor on '.line' is what stops it going further.
+                 *
+                 * 1.15 rather than the chrome's 1.25, and NOT
+                 * UI_FONT_LINE_HEIGHT (0.625): every row carries a rank
+                 * badge, and those are emoji (rank.config.ts: ⚪ 🥉 💎 🌟),
+                 * so the line is laid out by the fallback face, which
+                 * is exactly the case ui-scale.config.ts says must keep a
+                 * box of its own. 1.15 still contains the tallest emoji face
+                 * a desktop browser will pick here (Noto Color Emoji's own
+                 * normal is ~1.12, Segoe UI Emoji's ~1.2 at the ascent that
+                 * matters), so the glyphs sit inside their box rather than
+                 * encroaching on the row above. Unitless, never 'normal' —
+                 * this is screen space and the used font size varies with
+                 * the player's setting (see the :host note).
+                 */
+                line-height: 1.15;
+                gap: 0.06em;
                 overscroll-behavior: contain;
                 /* Scroll anchoring pins the viewport to an element near the
                    top when content is appended below it, which fights the
@@ -571,8 +624,11 @@ const LOG_STICK_EPSILON_PX = 24;
             .chat-panel.collapsed.idle {
                 background: transparent;
                 border-color: transparent;
-                /* Hug the button instead of spanning the screen. */
+                /* Hug the button. The panel is already corner-anchored at a
+                   reading width, so this is about dropping the remaining
+                   box rather than un-spanning the screen. */
                 left: auto;
+                width: auto;
                 align-items: flex-end;
             }
 
@@ -590,9 +646,40 @@ const LOG_STICK_EPSILON_PX = 24;
                 border: none;
                 background: rgba(255, 255, 255, 0.06);
                 border-radius: 0.2em;
-                padding: 0.2em 0.35em;
+                padding: 0.03em 0.35em;
                 color: inherit;
+                /* 'font' is a shorthand and RESETS line-height, so it would
+                   pull the chrome's 1.25 back in off :host if the log's own
+                   box were not restated after it. Order matters here. */
                 font: inherit;
+                line-height: 1.15;
+                /* Real px, exactly like the pill's 44px: every row is a
+                   button (it toggles mute on that speaker), so WCAG 2.2
+                   SC 2.5.8 puts a floor on its RENDERED height, which must
+                   not scale. It only binds at the bottom of the
+                   magnification range — at MIN_UI_MAGNIFICATION (1.3) the
+                   row's own box is 18.9px, and the tightening above is what
+                   took it under 24 (it measured 25.7px before). Everywhere
+                   else the content overtakes it: 43.6px at the shipped
+                   magnification 3. */
+                min-height: 24px;
+                /*
+                 * Load-bearing, and NOT obvious: a row is a flex item of
+                 * '.chat-log', so it shipped with 'min-height: auto' — flex's
+                 * automatic minimum size — which is the only thing that was
+                 * stopping an overflowing log from SQUASHING its rows instead
+                 * of scrolling. Stating 'min-height' above replaces that, so
+                 * the 24px floor silently became a 24px squash target:
+                 * measured at 1920x1080, rows went 44px at six messages ->
+                 * 36 at eight -> 28 at ten -> 24 at fourteen, i.e. the
+                 * rhythm collapsed exactly when the transcript got busy and
+                 * a player most needed to read it.
+                 *
+                 * '0' is what makes the row keep its natural height and the
+                 * log scroll, which is the behaviour doc 29 section 8 fences
+                 * for this surface in the first place.
+                 */
+                flex-shrink: 0;
                 cursor: pointer;
             }
 
@@ -659,7 +746,7 @@ const LOG_STICK_EPSILON_PX = 24;
             .input-row {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 0.35em;
+                gap: 0.25em;
                 align-items: stretch;
             }
 
@@ -689,6 +776,27 @@ const LOG_STICK_EPSILON_PX = 24;
 
             .quick-menu {
                 overflow-y: auto;
+            }
+
+            /*
+             * Touch, either orientation — the one place the log's cap is not
+             * the desktop number, and the reason is the target floor rather
+             * than the screen.
+             *
+             * A phone sits at MIN_UI_MAGNIFICATION (1.3), so its rows are
+             * held at the 24px floor on '.line' while its font is 15.6px:
+             * a row costs 1.60em there against 1.27em on a desktop. The same
+             * em cap therefore buys FEWER messages on the small screen, and
+             * 8.5em measured out at five where the shipped 10em gave six —
+             * a regression on exactly the complaint ("I can only see 2 lines
+             * at a time") the 10em was raised to answer. 9.8em restores the
+             * sixth message and is still under the 156px this was, so the
+             * panel keeps shrinking without the log paying for it.
+             */
+            @media (hover: none) and (pointer: coarse) {
+                .chat-log {
+                    max-height: min(9.8em, 30dvh);
+                }
             }
 
             /* Touch layouts (keep the query in sync with TouchDeviceService) */
@@ -747,6 +855,11 @@ const LOG_STICK_EPSILON_PX = 24;
                     bottom: auto;
                     left: calc(12px + env(safe-area-inset-left));
                     right: calc(12px + env(safe-area-inset-right));
+                    /* Restated because the desktop rule now sets a width,
+                       and a fixed box given left + right + width drops the
+                       'right' inset (LTR) — which would un-dock the panel
+                       from the safe area it is measured against above. */
+                    width: auto;
                     background: rgba(10, 10, 18, 0.7);
                     max-height: 50dvh;
                 }

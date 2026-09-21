@@ -1,0 +1,170 @@
+import { emptyGateSnapshot } from '../progression/gate';
+import type { GateSnapshot } from '../progression/gate';
+import { defineCampaign } from './campaign';
+import {
+    STORY_RECORD_VERSION,
+    beatDeferrals,
+    beatWaiting,
+    campaignState,
+    campaignsRecordOf,
+    emptyCampaignsRecord,
+    migrateStoryRecord,
+    stampCampaignMilestones,
+    storyRecordVersion,
+} from './story-record';
+import { ACT1_CAMPAIGN } from './campaigns';
+
+function snapshot(beats: string[]): GateSnapshot {
+    return { ...emptyGateSnapshot(), beats: new Set(beats) };
+}
+
+/** A save written before campaigns existed — the v1 shape (doc 35 §8). */
+const V1_MID_ACT1 = {
+    beats: {
+        'spine.act1.awakening': true,
+        'spine.act1.bidoof': true,
+        'spine.act1.alakazam-sighting': true,
+    },
+    choices: { 'spine.awakening-anthony': 'yes' },
+    witnessed: {},
+};
+
+describe('story record migration (doc 35 §8)', () => {
+    it('reads an absent version as v1', () => {
+        expect(storyRecordVersion(V1_MID_ACT1)).toBe(1);
+        expect(storyRecordVersion(undefined)).toBe(1);
+        expect(storyRecordVersion({ v: 2 })).toBe(2);
+    });
+
+    it('migrates a mid-Act-1 save WITHOUT touching a single beat', () => {
+        const migrated = migrateStoryRecord(V1_MID_ACT1);
+        expect(migrated.v).toBe(STORY_RECORD_VERSION);
+        // The whole safety argument in one assertion: truth state is
+        // untouched, so a player mid-Act-1 can neither lose progress nor be
+        // re-shown a beat they have seen.
+        expect(migrated.beats).toEqual(V1_MID_ACT1.beats);
+        expect(migrated.choices).toEqual(V1_MID_ACT1.choices);
+        expect(migrated.campaigns).toEqual(emptyCampaignsRecord());
+    });
+
+    it('is idempotent', () => {
+        const once = migrateStoryRecord(V1_MID_ACT1);
+        const twice = migrateStoryRecord(once);
+        expect(twice).toEqual(once);
+    });
+
+    it('migrates an empty/absent record into a usable one', () => {
+        const fresh = migrateStoryRecord(undefined);
+        expect(fresh).toEqual({
+            v: STORY_RECORD_VERSION,
+            beats: {},
+            choices: {},
+            witnessed: {},
+            campaigns: { rest: 0, byId: {} },
+        });
+    });
+
+    it('preserves fields this client has never heard of (doc 35 §8.3)', () => {
+        const withFuture = {
+            ...V1_MID_ACT1,
+            standing: { kecleon: 3 },
+            tokens: { ember: 2 },
+        };
+        const migrated = migrateStoryRecord(withFuture);
+        expect((migrated as unknown as { standing: unknown }).standing).toEqual({
+            kecleon: 3,
+        });
+        expect((migrated as unknown as { tokens: unknown }).tokens).toEqual({ ember: 2 });
+    });
+
+    it('never migrates a NEWER record down', () => {
+        const future = {
+            v: STORY_RECORD_VERSION + 5,
+            beats: { 'spine.act1.awakening': true },
+            choices: {},
+            witnessed: {},
+            campaigns: { rest: 1, byId: { act1: { waiting: { 'act1.lugia': 4 } } } },
+            somethingNew: true,
+        };
+        const migrated = migrateStoryRecord(future);
+        expect(migrated.v).toBe(STORY_RECORD_VERSION + 5);
+        expect(migrated.campaigns.byId['act1'].waiting?.['act1.lugia']).toBe(4);
+        expect((migrated as unknown as { somethingNew: boolean }).somethingNew).toBe(true);
+    });
+
+    it('survives a corrupt or hand-edited campaigns container', () => {
+        expect(campaignsRecordOf({ campaigns: 'nope' })).toEqual(emptyCampaignsRecord());
+        expect(campaignsRecordOf({ campaigns: { rest: -4, byId: null } })).toEqual(
+            emptyCampaignsRecord(),
+        );
+        expect(campaignsRecordOf(null)).toEqual(emptyCampaignsRecord());
+        const salvaged = campaignsRecordOf({
+            campaigns: { byId: { act1: { waiting: null, startedAt: 7 } } },
+        });
+        expect(salvaged.byId['act1']).toEqual({ waiting: {}, deferred: {} });
+    });
+
+    it('defaults every per-beat counter', () => {
+        const state = campaignState(emptyCampaignsRecord(), 'act1');
+        expect(beatWaiting(state, 'act1.lugia')).toBe(0);
+        expect(beatDeferrals(state, 'act1.lugia')).toBe(0);
+    });
+});
+
+describe('campaign milestone stamping (doc 35 §8.2)', () => {
+    const NOW = '2026-09-20T12:00:00.000Z';
+
+    it('stamps startedAt for a campaign whose beats have already played', () => {
+        const stamped = stampCampaignMilestones(
+            emptyCampaignsRecord(),
+            [ACT1_CAMPAIGN],
+            snapshot(['act1.awakening']),
+            NOW,
+        );
+        expect(stamped.byId['act1']).toEqual({ startedAt: NOW });
+    });
+
+    it('stamps completedAt for a save that finished before campaigns existed', () => {
+        const required = ACT1_CAMPAIGN.beats
+            .filter(beat => beat.required !== false)
+            .map(beat => beat.id);
+        const stamped = stampCampaignMilestones(
+            emptyCampaignsRecord(),
+            [ACT1_CAMPAIGN],
+            snapshot(required),
+            NOW,
+        );
+        expect(stamped.byId['act1'].startedAt).toBe(NOW);
+        expect(stamped.byId['act1'].completedAt).toBe(NOW);
+    });
+
+    it('returns the SAME object when nothing changed, so nothing is written', () => {
+        const state = emptyCampaignsRecord();
+        const stamped = stampCampaignMilestones(state, [ACT1_CAMPAIGN], snapshot([]), NOW);
+        expect(stamped).toBe(state);
+
+        const already = stampCampaignMilestones(
+            { rest: 0, byId: { act1: { startedAt: '2020-01-01T00:00:00.000Z' } } },
+            [ACT1_CAMPAIGN],
+            snapshot(['act1.awakening']),
+            NOW,
+        );
+        expect(already.byId['act1'].startedAt).toBe('2020-01-01T00:00:00.000Z');
+    });
+
+    it('a campaign with no beats played stamps nothing', () => {
+        const empty = defineCampaign({
+            id: 'unstarted',
+            order: 0,
+            nameKey: 'story.campaign.act1.name',
+            beats: [{ id: 'unstarted.one', home: { kind: 'hub' } }],
+        });
+        const stamped = stampCampaignMilestones(
+            emptyCampaignsRecord(),
+            [empty],
+            snapshot([]),
+            NOW,
+        );
+        expect(stamped.byId['unstarted']).toBeUndefined();
+    });
+});

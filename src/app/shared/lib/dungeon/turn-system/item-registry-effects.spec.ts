@@ -11,8 +11,11 @@ vi.mock('phaser', async () =>
 import { describe, expect, it } from 'vitest';
 import { ItemUseHandler, isSupportiveEffect } from './item-use-handler';
 import { StatusEngine } from './status-engine';
-import { ITEM_REGISTRY, getItemDef } from '../../../config/item-registry';
+import { ITEM_REGISTRY, getItemDef, tmItemId } from '../../../config/item-registry';
 import type { ItemDef } from '../../../config/item-registry';
+import { BALANCE } from '../../../config/balance.config';
+import { isMoveImplemented } from './move-support';
+import { pmdGenerations } from '../../pokemon-data';
 import { EventBus, AppEvents } from '../../../events';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
@@ -42,11 +45,15 @@ const EFFECT_KINDS = [
     'warp',
     'permanent-stat',
     'level-change',
+    // Catalogue pass 2026-09-20: the seed shelf's two new verbs.
+    'stat-stage',
+    'travel-speed',
     'revive',
     'escape',
     'room-effect',
     'teach-move',
     'iq-gain',
+    'cleanse-sticky',
     'held',
     'none',
 ] as const;
@@ -129,6 +136,9 @@ function makeHarness(itemKeys: string[], entity: DungeonEntity, enemies: Dungeon
         },
         restoreBelly: (n: number) => void (flags.bellyRestored += n),
         setEndReason: (r: string) => void (flags.endReason = r),
+        // Cleanse Orb (doc 30 §1.4): nothing here is sticky, so the honest
+        // stand-in returns 0 — the orb's "nothing was stuck" branch.
+        cleanseStickyItems: () => 0,
         terrainData: () => [
             [1, 1],
             [1, 1],
@@ -196,6 +206,10 @@ describe('item registry — data invariants', () => {
             'heal-belly',
             'apply-status',
             'warp',
+            // A thrown Vile Seed is eaten by whoever it hits, exactly like a
+            // thrown Sleep Seed — without the flag it would be a 300 Poké
+            // pebble.
+            'stat-stage',
         ]);
         for (const item of ALL_ITEMS) {
             if (!item.throwable) continue;
@@ -214,6 +228,38 @@ describe('item registry — data invariants', () => {
                     item.effect.amount,
                 );
             }
+        }
+    });
+
+    /**
+     * A TM is a promise: buy it and your Pokémon performs that move. Three
+     * ways to break the promise, all caught here — a move the engine
+     * withholds (`isMoveImplemented`), an id that no longer matches the
+     * slug saved bags use, and a disc whose colour lies about the damage
+     * class it now encodes (doc 06 §2, catalogue pass).
+     */
+    it('every TM teaches a move the engine performs, keyed and coloured by the dex', () => {
+        const gen = pmdGenerations.get(9);
+        const tms = ALL_ITEMS.filter(item => item.effect.kind === 'teach-move');
+        expect(tms.length).toBeGreaterThan(30);
+        const disc: Record<string, string> = {
+            Physical: 'Disc_Blue.None',
+            Special: 'Disc_Yellow.None',
+            Status: 'Disc_Black.None',
+        };
+        for (const item of tms) {
+            const move = (item.effect as { move: string }).move;
+            expect(
+                isMoveImplemented(move),
+                `${item.id}: the engine does not perform ${move} — the TM would be a dud`,
+            ).toBe(true);
+            expect(item.id, `${move}: id does not match the slug rule`).toBe(tmItemId(move));
+            const category = gen.moves.get(move)?.category ?? '';
+            expect(item.texture, `${item.id}: disc colour vs ${category}`).toBe(disc[category]);
+        }
+        // Every one of the launch ten still resolves — saved bags hold them.
+        for (const legacy of ['tm_dig', 'tm_earthquake', 'tm_swords_dance']) {
+            expect(getItemDef(legacy), legacy).toBeDefined();
         }
     });
 
@@ -374,6 +420,69 @@ describe('item registry — every effect kind behaves as documented', () => {
         }
     });
 
+    it('stat-stage: moves every listed stage in its direction, clamped to 0–20', async () => {
+        for (const item of ALL_ITEMS.filter(i => i.effect.kind === 'stat-stage')) {
+            const effect = item.effect as unknown as { stats: string[]; delta: number };
+            expect(effect.stats.length, `${item.id}: no stats listed`).toBeGreaterThan(0);
+            expect(effect.delta, `${item.id}: a zero delta is an inert item`).not.toBe(0);
+            // Speed is a travel LEVEL here, not a 0–20 stage — an item that
+            // wrote it as a stage would be the "slows work on my screen
+            // only" bug wearing a seed.
+            expect(effect.stats, item.id).not.toContain('speed');
+            const entity = makeEntity();
+            const h = makeHarness([item.id], entity);
+            const before = { ...entity.stats.statStages } as unknown as Record<string, number>;
+            expect(await h.handler.useItem(item.id, entity, h.context), item.id).toBe(true);
+            const after = entity.stats.statStages as unknown as Record<string, number>;
+            for (const stat of effect.stats) {
+                expect(after[stat], `${item.id}: ${stat}`).toBe(
+                    Math.max(0, Math.min(20, before[stat] + effect.delta)),
+                );
+            }
+        }
+    });
+
+    it('stat-stage: a puppet cannot move an ENEMY stage (host-authoritative stats)', async () => {
+        const item = ALL_ITEMS.find(
+            i => i.effect.kind === 'stat-stage' && i.throwable?.applyEffectOnHit,
+        )!;
+        const entity = makeEntity();
+        const enemy = makeEntity({ isPlayer: false, id: 'enemy-s1' });
+        const before = { ...enemy.stats.statStages };
+        const h = makeHarness([item.id], entity, [enemy]);
+        h.setPuppet(true);
+        const applied = await (h.handler as unknown as {
+            execute(e: unknown, d: unknown, u: DungeonEntity, t: DungeonEntity, c: TurnEngineContext): Promise<boolean>;
+        }).execute(item.effect, item, entity, enemy, h.context);
+        // Consumed (PMD spends the seed) but the foe is untouched, and the
+        // refusal is said out loud rather than dropped silently.
+        expect(applied).toBe(true);
+        expect(enemy.stats.statStages).toEqual(before);
+        expect(h.messages.length).toBeGreaterThan(0);
+    });
+
+    it('travel-speed: raises the eater to the item speed level', async () => {
+        for (const item of ALL_ITEMS.filter(i => i.effect.kind === 'travel-speed')) {
+            const entity = makeEntity();
+            const h = makeHarness([item.id], entity);
+            expect(await h.handler.useItem(item.id, entity, h.context), item.id).toBe(true);
+            expect(entity.stats.travelSpeed, item.id).toBe(BALANCE.itemTravelSpeedLevel);
+            // Spent again at full speed: an item that refunded itself would
+            // let a player poll "am I fast already?" for nothing.
+            expect(await h.handler.useItem(item.id, entity, h.context), item.id).toBe(true);
+            expect(entity.stats.travelSpeed, item.id).toBe(BALANCE.itemTravelSpeedLevel);
+        }
+    });
+
+    it('cleanse-sticky: runs and reports, even on a bag with nothing stuck', async () => {
+        for (const item of ALL_ITEMS.filter(i => i.effect.kind === 'cleanse-sticky')) {
+            const entity = makeEntity();
+            const h = makeHarness([item.id], entity);
+            expect(await h.handler.useItem(item.id, entity, h.context), item.id).toBe(true);
+            expect(h.messages.length, item.id).toBeGreaterThan(0);
+        }
+    });
+
     it('revive: refuses direct use with an explanation (auto-trigger only)', async () => {
         const item = firstOfKind('revive');
         const entity = makeEntity();
@@ -416,11 +525,26 @@ describe('item registry — every effect kind behaves as documented', () => {
                         statuses: ['petrified'],
                     });
                     break;
+                case 'sleep-foes':
+                    expect(enemy.statuses?.some(s => s.type === 'sleep'), item.id).toBe(true);
+                    expect(h.flags.reportedEffects, item.id).toContainEqual({
+                        enemyId: 'enemy-r1',
+                        statuses: ['sleep'],
+                    });
+                    break;
                 case 'warp-foes':
                     expect(h.flags.warped, item.id).toContain('enemy-r1');
                     break;
                 case 'team-speed':
-                    expect(entity.stats.travelSpeed, item.id).toBe(2);
+                    expect(entity.stats.travelSpeed, item.id).toBe(
+                        BALANCE.itemTravelSpeedLevel,
+                    );
+                    break;
+                case 'team-protect':
+                    // The only orb aimed at the team: the user is shielded,
+                    // and no foe was touched.
+                    expect(entity.statuses?.some(s => s.type === 'protect'), item.id).toBe(true);
+                    expect(enemy.statuses ?? [], item.id).toHaveLength(0);
                     break;
                 default:
                     throw new Error(`room effect '${roomEffect}' has no assertion — add one`);

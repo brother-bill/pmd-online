@@ -14,6 +14,7 @@ import {
     type FakeSprite,
 } from '../../../../../testing/phaser-scene.fake';
 import { BALANCE } from '../../../config/balance.config';
+import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
 import { STATUS_META } from '../turn-system/status-engine';
 import type { EntityStatus, StatusType } from '../turn-system/entity-types';
 import { SheetLoaderService } from '../sheets/sheet-loader.service';
@@ -94,6 +95,14 @@ function frameSide(key: string): number {
 
 const SLEEP = STATUS_META.sleep.icon;
 const CONFUSE = STATUS_META.confusion.icon;
+
+/** An entity's `stats`, in the slice the persistent arrows read. */
+function stageStats(
+    overrides: Partial<Record<string, number>> = {},
+    travelSpeed = 1,
+): { statStages: Record<string, number>; travelSpeed: number } {
+    return { statStages: { ...DEFAULT_PMD_STAT_STAGES, ...overrides }, travelSpeed };
+}
 
 describe('status badge rig (doc 30 §3.1, A2)', () => {
     let fake: FakePhaserScene;
@@ -313,6 +322,211 @@ describe('status badge rig (doc 30 §3.1, A2)', () => {
             await settle();
 
             expect(fake.sprites).toEqual([]);
+        });
+    });
+
+    describe('persistent stat-stage badges', () => {
+        /**
+         * The gap the owner hit playtesting on 2026-09-20: a burned Pokémon
+         * carries a badge until the burn ends, and a Pokémon at -2 Defence
+         * carried NOTHING a second after the arrow faded. These stay for as
+         * long as the stat is away from neutral.
+         *
+         * They are POLLED off the entity's live stats every `postupdate`
+         * rather than pushed, because a stage is written from a dozen places
+         * and none of them is a choke point — so every one of these drives
+         * the rig the way the game does: mutate the stats, tick a frame.
+         */
+        const DEF_DOWN = 'Arrow_Down_Blue.None';
+
+        /** A rig watching a mutable stats object, the way an entity's does. */
+        function rigWatching(
+            stats: { statStages: Record<string, number>; travelSpeed: number },
+            reducedMotion = false,
+        ): StatusBadgeRig {
+            return new StatusBadgeRig(fake.scene, anchor, {
+                sheets: loader,
+                reducedMotion,
+                stats: () => stats,
+            });
+        }
+
+        it('keeps a looping arrow in the row for as long as the stat is down', async () => {
+            const stats = stageStats({ def: 6 });
+            rig = rigWatching(stats);
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            expect(rig.statStageRow).toEqual([DEF_DOWN]);
+            const badge = live(fake)[0];
+            // The row's quiet loop, and no arrival flash: the rising one-shot
+            // already announced the change, and saying it twice is noise.
+            expect(badge.played).toEqual([
+                `sheet:icon:${DEF_DOWN}:down@${BALANCE.statusBadgeFps}r-1`,
+            ]);
+            expect(badge.scaleX).toBe(BALANCE.statusBadgePx / frameSide(DEF_DOWN));
+
+            // Frames later it is still the same sprite — this is not a pop.
+            fake.fireSceneEvent('postupdate');
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            expect(rig.statStageRow).toEqual([DEF_DOWN]);
+            expect(badge.destroyed).toBe(false);
+            expect(live(fake).length).toBe(1);
+        });
+
+        it('drops the arrow the moment the stage comes home', async () => {
+            const stats = stageStats({ def: 6 });
+            rig = rigWatching(stats);
+            fake.fireSceneEvent('postupdate');
+            await settle();
+            const badge = live(fake)[0];
+
+            // Whatever put it back — turns expiring, a Wonder Tile, the
+            // stairs — the rig sees the number, not the event.
+            stats.statStages['def'] = DEFAULT_PMD_STAT_STAGES.def;
+            fake.fireSceneEvent('postupdate');
+
+            expect(rig.statStageRow).toEqual([]);
+            expect(fake.tweenCalls.at(-1)).toMatchObject({
+                alpha: 0,
+                duration: BALANCE.statusBadgeFadeMs,
+            });
+            expect(badge.destroyed).toBe(true);
+        });
+
+        it('aggregates every lowered stat into ONE arrow, coloured by the worst', async () => {
+            // Screech + Sand-Attack + a Growl: four arrows would be wider
+            // than the head. One down arrow, wearing the colour of the stat
+            // that has fallen furthest (atk, -2 mainline stages).
+            rig = rigWatching(stageStats({ atk: 6, def: 8, accuracy: 8 }));
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            expect(rig.statStageRow).toEqual(['Arrow_Down_Red.None']);
+        });
+
+        it('shows both directions when the entity is up on one and down on another', async () => {
+            rig = rigWatching(stageStats({ atk: 14, def: 6 }));
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            // Down first, and the SHAPE is the signal — never the colour
+            // (WCAG 1.4.1), which only names the stat that moved furthest.
+            expect(rig.statStageRow).toEqual(['Arrow_Down_Blue.None', 'Arrow_Up_Red.None']);
+            expect(live(fake).map(badge => badge.x)).toEqual([
+                HEAD_X - STEP / 2,
+                HEAD_X + STEP / 2,
+            ]);
+        });
+
+        it('watches the travel LEVEL too, which is where a slow really lands', async () => {
+            // `speed` is not a 0–20 stage in this engine (stepTravelSpeed):
+            // String Shot sets travelSpeed 0.5, and that is a debuff the
+            // player must be able to see.
+            const stats = stageStats({}, 0.5);
+            rig = rigWatching(stats);
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            expect(rig.statStageRow).toEqual(['Arrow_Down_Yellow.None']);
+
+            stats.travelSpeed = 1;
+            fake.fireSceneEvent('postupdate');
+
+            expect(rig.statStageRow).toEqual([]);
+        });
+
+        it('rides the movement tween like the rest of the row', async () => {
+            rig = rigWatching(stageStats({ def: 6 }));
+            fake.fireSceneEvent('postupdate');
+            await settle();
+            const badge = live(fake)[0];
+
+            (anchor as { x: number }).x = 148.4;
+            (anchor as { y: number }).y = 96;
+            fake.fireSceneEvent('postupdate');
+
+            expect(badge.x).toBe(148);
+            expect(badge.y).toBe(96 - BALANCE.statusBadgeOffsetY);
+        });
+
+        it('keeps the arrow and drops the animation under reduced motion', async () => {
+            rig = rigWatching(stageStats({ def: 6 }), true);
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            // Calmed, not removed: a debuff you cannot see is worse than one
+            // that does not animate.
+            const badge = live(fake)[0];
+            expect(rig.statStageRow).toEqual([DEF_DOWN]);
+            expect(badge.played).toEqual([]);
+            expect(badge.frame).toBe(`${DEF_DOWN}_000_000.png`);
+        });
+
+        it('takes its slot from a fifth status, never the other way round', async () => {
+            rig = rigWatching(stageStats({ def: 6 }));
+            rig.setStatuses(
+                statuses('sleep', 'confusion', 'yawn', 'cringe', 'recharging', 'immobilized'),
+            );
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            // Four badges total, and the arrow is one of them — the statuses
+            // that lost a slot are still in the HUD chips and the log.
+            expect(rig.row.length).toBe(BALANCE.statusBadgeMaxInRow - 1);
+            expect(rig.statStageRow).toEqual([DEF_DOWN]);
+            expect(live(fake).length).toBe(BALANCE.statusBadgeMaxInRow);
+        });
+
+        it('recolours in place when a different stat becomes the worst', async () => {
+            const stats = stageStats({ def: 6 });
+            rig = rigWatching(stats);
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            stats.statStages['atk'] = 4;
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            expect(rig.statStageRow).toEqual(['Arrow_Down_Red.None']);
+            expect(live(fake).length).toBe(1);
+        });
+
+        it('mounts nothing for a stage healed while its atlas was in flight', async () => {
+            const stats = stageStats({ def: 6 });
+            rig = rigWatching(stats);
+            fake.deferLoads(true);
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            stats.statStages['def'] = DEFAULT_PMD_STAT_STAGES.def;
+            fake.fireSceneEvent('postupdate');
+            fake.flush();
+            await settle();
+
+            expect(live(fake)).toEqual([]);
+            expect(rig.statStageRow).toEqual([]);
+        });
+
+        it('stops reading the stats once destroyed', async () => {
+            const stats = stageStats({ def: 6 });
+            rig = rigWatching(stats);
+            fake.fireSceneEvent('postupdate');
+            await settle();
+            const badge = live(fake)[0];
+
+            rig.destroy();
+
+            expect(badge.destroyed).toBe(true);
+            // Dead rigs do not draw: this one is glued to a fainted entity.
+            stats.statStages['atk'] = 4;
+            fake.fireSceneEvent('postupdate');
+            await settle();
+
+            expect(live(fake)).toEqual([]);
+            expect(rig.statStageRow).toEqual([]);
         });
     });
 

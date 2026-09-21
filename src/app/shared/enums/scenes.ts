@@ -15,4 +15,9 @@ export enum Scenes {
      */
     DistrictNorth = 'DistrictNorthScene',
     DistrictSouth = 'DistrictSouthScene',
+    /**
+     * The Stadium's club floor (doc 26 §10.4) — a one-screen interior, not a
+     * walkable map, reached from whichever district ends up holding its door.
+     */
+    Club = 'ClubScene',
 }

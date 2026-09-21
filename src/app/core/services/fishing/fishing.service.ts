@@ -7,6 +7,8 @@ import {
     FISHING_PRIZES,
     bestRod,
     contestSpeciesForDayKey,
+    type FishTier,
+    type FishingJunkKind,
     type FishingRodId,
     type RodGateContext,
     rodUnlocked,
@@ -43,6 +45,31 @@ import { TownRecordsService } from '../town-records/town-records.service';
 /** Overlay-facing phase: machine phases plus idle and cancellable preparation. */
 export type FishingUiPhase = 'idle' | 'starting' | FishingPhase;
 
+/**
+ * What the overlay puts on the catch card — a PRESENTATION projection of the
+ * roll, never a second source of truth for it.
+ *
+ * It carries only what a card can draw (a label, a portrait id, a rarity
+ * word, a size) and deliberately nothing the save side keys on: the roll
+ * itself still lands through `resolveLanding`, and this is set from the same
+ * `FishingCatch` on the way past. Nothing reads it back — dropping it would
+ * change no rule, which is the property that keeps it presentation.
+ */
+export interface FishingCatchView {
+    kind: 'pokemon' | 'junk';
+    /** Already-translated one-line name for the card. */
+    label: string;
+    /** Pokémon only — the overlay resolves the portrait from this. */
+    species?: string;
+    shiny?: boolean;
+    sizeCm?: number;
+    tier?: FishTier;
+    /** Junk berry only: CDN `item/<texture>.png`. */
+    itemTexture?: string;
+    /** Junk shape for the drawn fallback icon (pearl, crate, line). */
+    junkKind?: FishingJunkKind;
+}
+
 const TICK_MS = 33;
 
 /**
@@ -78,6 +105,7 @@ export class FishingService {
     private readonly _rod = signal<FishingRodId | null>(null);
     private readonly _patient = signal(false);
     private readonly _simpleReel = signal(false);
+    private readonly _lastCatch = signal<FishingCatchView | null>(null);
 
     /** The minigame is on screen (hub scene locks player input on this). */
     readonly active = computed(() => this._phase() !== 'idle');
@@ -88,6 +116,8 @@ export class FishingService {
     readonly rod = this._rod.asReadonly();
     readonly patientFishing = this._patient.asReadonly();
     readonly simpleReel = this._simpleReel.asReadonly();
+    /** What the last landing put on the hook — the overlay's catch card. */
+    readonly lastCatch = this._lastCatch.asReadonly();
 
     constructor() {
         this.destroyRef.onDestroy(() => this.stopTimer());
@@ -183,6 +213,7 @@ export class FishingService {
         if (castId !== this.castId) return;
         this._rod.set(rod);
         this._messages.set([this.t('story.fishing.msg.cast')]);
+        this._lastCatch.set(null);
         this.pendingCatch = null;
         this.lastPhase = null;
         this.machine = new FishingMachine(
@@ -230,6 +261,7 @@ export class FishingService {
         this.machine = null;
         this.pendingCatch = null;
         this.lastPhase = null;
+        this._lastCatch.set(null);
         this._phase.set('idle');
         this._snapshot.set(null);
         this.session.updateLocalStatus({ fs: 0 });
@@ -318,6 +350,10 @@ export class FishingService {
         const caught = this.pendingCatch;
         this.pendingCatch = null;
         if (!caught || this.resolving) return;
+        // The card is published BEFORE the save work: everything below here
+        // awaits RxDB, and a player who landed a Feebas should see it the
+        // frame the line clears the water, not when the roster write returns.
+        this._lastCatch.set(this.toCatchView(caught));
         this.resolving = true;
         try {
             if (caught.kind === 'junk') await this.resolveJunk(caught);
@@ -327,6 +363,44 @@ export class FishingService {
         } finally {
             this.resolving = false;
         }
+    }
+
+    /**
+     * Roll → card. Junk gets a SHORT label (the log already carries
+     * Whiscash's sentence about it), a berry gets its registry name and
+     * texture, and everything else falls back to a drawn glyph keyed on
+     * `junkKind` so a card is never blank.
+     */
+    private toCatchView(caught: FishingCatch): FishingCatchView {
+        if (caught.kind === 'pokemon') {
+            return {
+                kind: 'pokemon',
+                label: caught.entry.species,
+                species: caught.entry.species,
+                shiny: caught.shiny,
+                sizeCm: caught.sizeCm,
+                tier: caught.tier,
+            };
+        }
+        const { junk, berryItemId } = caught;
+        if (junk.kind === 'berry') {
+            const def = getItemDef(berryItemId ?? 'oran_berry');
+            return {
+                kind: 'junk',
+                junkKind: 'berry',
+                label: def?.name ?? (berryItemId ?? 'oran_berry'),
+                itemTexture: def?.texture,
+            };
+        }
+        const labelKey =
+            junk.kind === 'money'
+                ? junk.id === 'big-pearl'
+                    ? 'story.fishing.ui.catch.bigPearl'
+                    : 'story.fishing.ui.catch.pearl'
+                : junk.kind === 'lines'
+                  ? 'story.fishing.ui.catch.lines'
+                  : 'story.fishing.ui.catch.furniture';
+        return { kind: 'junk', junkKind: junk.kind, label: this.t(labelKey) };
     }
 
     private async resolvePokemon(

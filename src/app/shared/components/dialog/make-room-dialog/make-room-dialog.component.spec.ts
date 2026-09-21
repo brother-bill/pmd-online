@@ -194,12 +194,12 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
 
     it('names who is handing the item over', async () => {
         const { fixture } = render({
-            incoming: [{ key: 'g1', itemId: 'reviver_seed', qty: 2, source: 'coin' }],
+            incoming: [{ key: 'g1', itemId: 'reviver_seed', qty: 2, source: 'dig' }],
         });
         await flush(fixture);
 
         expect(fixture.nativeElement.querySelector('.body')!.textContent).toContain(
-            lookup('story.grant.from.coin'),
+            lookup('story.grant.from.dig'),
         );
     });
 });

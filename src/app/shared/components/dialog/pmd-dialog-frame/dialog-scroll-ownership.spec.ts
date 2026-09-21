@@ -22,11 +22,12 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    for double scrollbars) fails here.
  * 3. A dialog that WINDOWS its rows (docs/design/29-retro-lists.md) replaces
  *    scrolling rather than owning it: it must declare `scroll="none"` and
- *    must not keep a scroller of its own. Two directives window rows — the
- *    cursor list for one-control rows and the Aria-grid window for rows with
- *    several (doc 29 §7a) — and this branch has to know both names, or the
- *    register's `[scroll]=` binding falls into the "no scroller ⇒ must not
- *    declare" branch below and fails for exactly the wrong reason.
+ *    must not keep a scroller of its own. Three directives window rows — the
+ *    cursor list for one-control rows, the Aria-grid window for rows with
+ *    several, and the icon grid for a measured grid of cells (doc 29 §7a,
+ *    §6c) — and this branch has to know every name, or a windowed dialog's
+ *    `[scroll]=` binding falls into the "no scroller ⇒ must not declare"
+ *    branch below and fails for exactly the wrong reason.
  */
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
@@ -55,7 +56,7 @@ const DECLARES_CHILD_SCROLL = /(?:\sscroll="child"|\[scroll\]=)/;
 /** The frame is told nobody scrolls (static or bound form). */
 const DECLARES_NO_SCROLL = /(?:\sscroll="none"|\[scroll\]=)/;
 /** The dialog windows its rows instead of scrolling them — either pattern. */
-const WINDOWS_ITS_ROWS = /appPmdCursorList|appPmdGridWindow/;
+const WINDOWS_ITS_ROWS = /appPmdCursorList|appPmdGridWindow|appPmdIconGrid/;
 
 describe('dialog scroll ownership', () => {
     describe('frame enforcement', () => {
