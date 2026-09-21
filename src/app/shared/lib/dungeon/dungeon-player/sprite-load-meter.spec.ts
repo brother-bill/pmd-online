@@ -9,6 +9,7 @@ import {
     DUNGEON_ACTOR_ANIMATIONS,
     HUB_NPC_ANIMATIONS,
     HUB_PLAYER_ANIMATIONS,
+    HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../../../config/sprite-animation-sets';
 import MANIFEST_0025 from '../../../../../testing/fixtures/sprite-0025.manifest.json';
@@ -92,11 +93,52 @@ describe('sprite load meter', () => {
         expect(bytes / KB).toBeCloseTo(318.0, 0);
     });
 
-    it('a hub counter NPC loads two animations, not thirty-five', async () => {
+    it('a standing keeper loads ONE animation, not two and not thirty-five', async () => {
+        const { requests, bytes } = await measure(HUB_STATION_ANIMATIONS);
+
+        // manifest.json + AnimData.xml + Idle's Anim/Shadow atlases (png +
+        // json each) + Offsets-Data.json. No Walk: nothing plays it.
+        expect(requests).toBe(7);
+        expect(bytes / KB).toBeCloseTo(14.7, 0);
+    });
+
+    it('a hub body that WALKS loads two animations, not thirty-five', async () => {
         const { requests, bytes } = await measure(HUB_NPC_ANIMATIONS);
 
         expect(requests).toBe(12);
         expect(bytes / KB).toBeCloseTo(22.9, 0);
+    });
+
+    /**
+     * The saving this ticket is: every counter keeper, townsfolk and dummy
+     * in the four outdoor rooms used to fetch the Walk group below on the
+     * chance that its species had no Idle.
+     */
+    it('standing costs strictly less than walking, per species', async () => {
+        const standing = await measure(HUB_STATION_ANIMATIONS);
+        const walking = await measure(HUB_NPC_ANIMATIONS);
+
+        expect(walking.requests - standing.requests).toBe(5);
+        expect(standing.bytes).toBeLessThan(walking.bytes);
+    });
+
+    it('a species with no Idle pays for Walk instead — one group, never both', async () => {
+        const idleless = structuredClone(MANIFEST) as PokemonManifest;
+        delete idleless.variants[idleless.default_variant].animations['Idle'];
+
+        const fake = fakePhaserScene(idleless);
+        spriteLoadMeter.beginScope('MeasureScene');
+        const manager = new PokemonSpriteManager(fake.scene, '0025', {
+            resolveUrl: rel => `${CDN}/${rel}`,
+            animations: HUB_STATION_ANIMATIONS,
+        });
+        manager.preloadManifest();
+        fake.flush();
+        await manager.initialize();
+
+        expect(manager.getAnimationNames()).toEqual(['Walk']);
+        expect(spriteLoadMeter.report()?.requests).toBe(7);
+        manager.destroy();
     });
 
     it('a cutscene walk-on costs the same two animations', async () => {
@@ -121,6 +163,7 @@ describe('sprite load meter', () => {
     it('every narrowed set is a real saving against the full load', async () => {
         const full = await measure(undefined);
         for (const set of [
+            HUB_STATION_ANIMATIONS,
             HUB_NPC_ANIMATIONS,
             CUTSCENE_WALK_ANIMATIONS,
             HUB_PLAYER_ANIMATIONS,
