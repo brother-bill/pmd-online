@@ -37,6 +37,9 @@
  *   --watch         poll both clients and report only DISAGREEMENTS
  *   --dungeon       after pairing, take both into Tiny Woods
  *   --dupe-probe    (with --dungeon) run the thrown-gift duplication check
+ *   --reload        reload B and report whether it rejoins on its own
+ *   --kill-host     close whichever client holds the floor, and report who
+ *                   takes over (use with --dungeon)
  *   --seconds <n>   exit after n seconds (default: stay open until Ctrl-C)
  *   --quiet         suppress the [MPSync] stream, keep desync reports
  *
@@ -104,6 +107,8 @@ const HEADLESS = flag('headless');
 const WATCH = flag('watch');
 const DUNGEON = flag('dungeon');
 const DUPE_PROBE = flag('dupe-probe');
+const RELOAD = flag('reload');
+const KILL_HOST = flag('kill-host');
 const QUIET = flag('quiet');
 const SECONDS = Number(opt('seconds', '0'));
 
@@ -260,6 +265,95 @@ async function main() {
         const hostA = await a.page.evaluate(() => window.__pmdTestApi.isFloorHost());
         const hostB = await b.page.evaluate(() => window.__pmdTestApi.isFloorHost());
         note(`floor host — A:${hostA} B:${hostB}`);
+    }
+
+    // ── reload → rejoin ────────────────────────────────────────────────────
+    //
+    // The thing a refresh used to be: a permanent exit. Nothing here types a
+    // code — if B comes back into the party, it did it off what it remembered.
+    if (RELOAD) {
+        const before = await a.page.evaluate(() => window.__pmdTestApi.partyState());
+        note(`reloading B (party ${before.code}, A sees ${before.peers} peer(s))…`);
+        await b.page.reload({ waitUntil: 'domcontentloaded' });
+        await until(b.page, () => window.__pmdTestApi !== undefined, {
+            label: 'B test api after reload',
+            timeout: 90_000,
+        });
+        await b.page.evaluate(() => {
+            window.__mpDebug = true;
+        });
+        // Press Play. The rejoin runs on hub entry, not on the title card —
+        // presence would otherwise claim B is standing in the square while
+        // the main menu is still up.
+        await b.page.getByRole('option', { name: /^play$/i }).click();
+        await until(b.page, () => window.__pmdTestApi.currentScene() === 'HubWorldScene', {
+            label: 'B hub after reload',
+            timeout: 90_000,
+        });
+        try {
+            await until(
+                b.page,
+                () => window.__pmdTestApi.partyState().rejoin.status === 'rejoined',
+                { label: 'B rejoins its party', timeout: 60_000 },
+            );
+            const after = await b.page.evaluate(() => window.__pmdTestApi.partyState());
+            note(
+                after.code === before.code
+                    ? `B rejoined ${after.code} on its own (new peer id ${after.selfId.slice(0, 6)})`
+                    : `B joined ${after.code}, which is NOT ${before.code}`,
+            );
+        } catch (e) {
+            const after = await b.page.evaluate(() => window.__pmdTestApi.partyState());
+            note(`B did not rejoin: ${e.message} (status ${after.rejoin.status})`);
+        }
+        // Both directions, because one-sided presence is the failure this
+        // whole feature is about.
+        for (const [who, page] of [
+            ['A', a.page],
+            ['B', b.page],
+        ]) {
+            await until(page, () => window.__pmdTestApi.partyState().peers > 0, {
+                label: `${who} sees the other again`,
+                timeout: 60_000,
+            }).catch(e => note(`${who}: ${e.message}`));
+        }
+        if (DUNGEON) {
+            await until(
+                b.page,
+                () => window.__pmdTestApi.dungeonState().dungeonActive === true,
+                { label: 'B follows the party back underground', timeout: 120_000 },
+            ).catch(e => note(`B: ${e.message}`));
+            const state = await b.page.evaluate(() => window.__pmdTestApi.dungeonState());
+            note(`B is on B${state.floorNumber}F with ${(state.enemies ?? []).length} enemies`);
+        }
+    }
+
+    // ── host migration ─────────────────────────────────────────────────────
+    //
+    // With no migration, the host leaving strands everyone else on a floor
+    // with no authority — a split-brain the state hash structurally cannot
+    // see. Exactly one survivor has to take over, off its own election.
+    if (KILL_HOST) {
+        const claims = await Promise.all(
+            [a, b].map(c => c.page.evaluate(() => window.__pmdTestApi.isFloorHost())),
+        );
+        const hostIndex = claims.findIndex(Boolean);
+        if (hostIndex < 0) {
+            note('nobody claims the floor host — nothing to kill');
+        } else {
+            const host = [a, b][hostIndex];
+            const survivor = [a, b][1 - hostIndex];
+            note(`killing the floor host (${host.tag})…`);
+            await host.context.close();
+            await until(survivor.page, () => window.__pmdTestApi.isFloorHost() === true, {
+                label: `${survivor.tag} takes over the floor`,
+                timeout: 60_000,
+            }).catch(e => note(`${survivor.tag}: ${e.message}`));
+            const round = await survivor.page.evaluate(
+                () => window.__pmdTestApi.roundState().round,
+            );
+            note(`${survivor.tag} is host now, at round ${round}`);
+        }
     }
 
     // ── the desync watcher ─────────────────────────────────────────────────

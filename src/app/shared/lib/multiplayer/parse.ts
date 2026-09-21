@@ -7,6 +7,7 @@ import type { DojoMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';
 import { normalizeRuleset } from './dojo-ruleset';
 import type { EnemyLiveState, FloorPeerState, FloorSimState } from './floor-state';
+import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import type {
     FloorEvent,
     FloorEventBody,
@@ -15,6 +16,7 @@ import type {
     FloorIntent,
     GridPos,
     IntentEnvelope,
+    PartyWhereabouts,
     PeerVfxHit,
     ReplicatedHit,
     RunStartPayload,
@@ -372,8 +374,9 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             return { kind: 'kecleonTheft' };
         case 'defeatEnemy': {
             const enemyId = id(raw['enemyId']);
-            if (!enemyId) return null;
-            return { kind: 'defeatEnemy', enemyId };
+            const byPlayer = optional(raw['byPlayer'], flag);
+            if (!enemyId || bad(byPlayer)) return null;
+            return { kind: 'defeatEnemy', enemyId, byPlayer: byPlayer ?? undefined };
         }
         case 'damageEnemy': {
             const enemyId = id(raw['enemyId']);
@@ -580,8 +583,18 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
         case 'enemyDefeated': {
             const enemyId = id(raw['enemyId']);
             const byPeerId = id(raw['byPeerId']);
-            if (!enemyId || !byPeerId) return null;
-            return { kind: 'enemyDefeated', enemyId, byPeerId };
+            // The host's frozen EXP roster. Bounded by the party ceiling —
+            // a forged list can name at most the peers that fit on a floor.
+            const participants = optional(raw['participants'], v =>
+                list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)),
+            );
+            if (!enemyId || !byPeerId || bad(participants)) return null;
+            return {
+                kind: 'enemyDefeated',
+                enemyId,
+                byPeerId,
+                participants: participants ?? undefined,
+            };
         }
         case 'enemyReinforced': {
             const enemyId = id(raw['enemyId']);
@@ -819,14 +832,25 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         if (!enemyId || !species || level === null || !at || bad(shiny)) return null;
         return { enemyId, species, level, at, shiny: shiny ?? undefined };
     });
+    // Who is down (2026-09-21): a resyncing peer has to learn it from the
+    // snapshot, or its first rebuilt round would gate on a corpse again.
+    const downed = optional(raw['downed'], v => list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)));
     const freeMoves = optional(raw['freeMoves'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
     const enemies = optional(raw['enemies'], v => map(v, MAX_ENEMY_IDS, enemyState));
+    // EXP participation (2026-09-21): a client that missed the ordered
+    // `enemyDefeated` learns from the snapshot who that kill owed.
+    const enemyParticipants = optional(raw['enemyParticipants'], v =>
+        map(v, MAX_ENEMY_IDS, entry =>
+            list(entry, MAX_PEERS_IN_SNAPSHOT, peer => id(peer)),
+        ),
+    );
     const teams = optional(raw['teams'], v => map(v, MAX_SEATS, entry => id(entry)));
     const match = optional(raw['match'], matchState);
 
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!claimedItems || !defeatedEnemies || !reinforcements) return null;
-    if (bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
+    if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
+    if (bad(enemyParticipants)) return null;
     // `match` is only ever set alongside `teams` (FloorSimState) — a snapshot
     // claiming a match on a co-op floor is not a floor this build can reduce.
     if (match !== undefined && teams === undefined) return null;
@@ -841,8 +865,10 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         defeatedEnemies,
         reinforcements,
     };
+    if (downed !== undefined) state.downed = downed;
     if (freeMoves !== undefined) state.freeMoves = freeMoves;
     if (enemies !== undefined) state.enemies = enemies;
+    if (enemyParticipants !== undefined) state.enemyParticipants = enemyParticipants;
     if (teams !== undefined) state.teams = teams;
     if (match !== undefined) state.match = match;
     return state;
@@ -1087,4 +1113,21 @@ export function parseHubEmote(value: unknown): { move: string } | null {
     if (!isRecord(value)) return null;
     const move = id(value['move']);
     return move === null ? null : { move };
+}
+
+/**
+ * A peer's answer to "where is the party?" (see `PartyWhereabouts`).
+ *
+ * The nested run rides the SAME gate a broadcast `runStart` goes through —
+ * it ends up in `followPartyRun`, which starts a real run off it, so there
+ * is no weaker reading of it available here just because it arrived as an
+ * answer rather than an announcement.
+ */
+export function parseWhereabouts(value: unknown): PartyWhereabouts | null {
+    if (!isRecord(value)) return null;
+    const location = oneOf(value['location'], PRESENCE_LOCATIONS);
+    if (location === null) return null;
+    const run = optional(value['run'], parseRunStart);
+    if (bad(run)) return null;
+    return run !== undefined ? { location, run } : { location };
 }

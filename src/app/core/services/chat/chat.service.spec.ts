@@ -184,3 +184,78 @@ describe('ChatService — Team Talk with nobody else there (doc 23 §7)', () => 
         }
     });
 });
+
+/**
+ * The OTHER half of the greeting race (see `party-chat-roundtrip.spec.ts`
+ * for the send side).
+ *
+ * Chat and presence are two Trystero actions on one room and nothing orders
+ * them, so the first line a joiner says routinely overtakes the presence
+ * packet that names them. `receive` needs the name — mutes are stored by team
+ * name, not peer id — and it used to drop what it could not attribute. That
+ * made a race lasting a fraction of a second into a permanent loss, and it
+ * lost exactly the message people care about most: the first one.
+ *
+ * Parking it costs nothing when presence is already there (the common case
+ * takes the same branch it always did) and the log's own (peerId, seq)
+ * de-duplication means a double flush cannot double-render.
+ */
+describe('ChatService — a line that arrives before its sender is known', () => {
+    it('parks it, then renders it with the sender identity presence brings', async () => {
+        const ui = await setup();
+        try {
+            ui.session.join('QK7PW3');
+            // Presence has not landed: we do not know who 'peer-a' is yet.
+            ui.session.onChat?.({ k: 't', p: '', t: 'hi!', ts: 1000, seq: 0 }, 'peer-a');
+            expect(ui.chat.entries(), 'nothing renders unattributed').toEqual([]);
+
+            ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Rascal', badge: '🥈' }]);
+            TestBed.tick();
+
+            expect(ui.chat.entries()).toHaveLength(1);
+            expect(ui.chat.entries()[0].text).toBe('hi!');
+            expect(ui.chat.entries()[0].peerId).toBe('peer-a');
+            expect(ui.chat.entries()[0].name).toBe('Team Rascal');
+            expect(ui.chat.unread()).toBe(1);
+            expect(ui.bubbles).toEqual([{ speakerId: 'peer-a', text: 'hi!' }]);
+
+            // A later presence beat must not say it twice.
+            ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Rascal', badge: '🥇' }]);
+            TestBed.tick();
+            expect(ui.chat.entries()).toHaveLength(1);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('keeps the order the lines were said in', async () => {
+        const ui = await setup();
+        try {
+            ui.session.join('QK7PW3');
+            ui.session.onChat?.({ k: 't', p: '', t: 'first', ts: 1000, seq: 0 }, 'peer-a');
+            ui.session.onChat?.({ k: 't', p: '', t: 'second', ts: 1001, seq: 1 }, 'peer-a');
+            ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Rascal', badge: '⚪' }]);
+            TestBed.tick();
+
+            expect(ui.chat.entries().map(e => e.text)).toEqual(['first', 'second']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('does not resurrect a parked line in the next party', async () => {
+        const ui = await setup();
+        try {
+            ui.session.join('QK7PW3');
+            ui.session.onChat?.({ k: 't', p: '', t: 'old party', ts: 1000, seq: 0 }, 'peer-a');
+            ui.session.join('ZYXWVU');
+            TestBed.tick();
+            ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Rascal', badge: '⚪' }]);
+            TestBed.tick();
+
+            expect(ui.chat.entries()).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+});

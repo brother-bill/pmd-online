@@ -82,6 +82,15 @@ export interface DungeonPokemon extends BasePokemon {
     };
     hiddenPowerType: string;
     hiddenPowerBasePower: number;
+    /**
+     * NOT the live model. `DungeonPokemon` and `createDefaultPokemonData`
+     * below have no callers — the game's fighting entity is `DungeonEntity`
+     * (`shared/lib/dungeon/turn-system/entity-types.ts`), which carries
+     * `heldItem` + `heldItemSticky`, and the saved one is `PmdRosterEntry`.
+     * Doc 30 §1.4 used to point HERE for "sticky held items are missing";
+     * they shipped on the real types in G5b (2026-09-21), and this `sticky`
+     * is still a hard-coded `false` only because nothing reads it.
+     */
     heldItem: {
         id: string;
         sticky: boolean;

@@ -414,6 +414,10 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
             kind: 'enemyDefeated',
             enemyId: 'enemy-3',
             byPeerId: PEER,
+            // Nobody was ever tracked in range of enemy-3 (it isn't even in
+            // the live map) — the killer is the whole EXP roster. See
+            // xp-participants.spec.ts for the roster in a real fight.
+            participants: [PEER],
         });
         state = applyEvent(state, first[0]);
         expect(state.defeatedEnemies).toEqual(['enemy-3']);
@@ -688,6 +692,181 @@ describe('teammate pass-through swap (doc 10 §4, PMD swap rule)', () => {
             swap: true,
         });
         expect(events).toHaveLength(0);
+    });
+});
+
+/**
+ * Death leaves the board AND the round (owner report 2026-09-21).
+ *
+ * Two reports, one defect: a defeated player stayed a participant. Their
+ * roster entry kept reserving its tile, so a teammate walking through the
+ * corridor got an 'occupied' rejection and the rollback snapped them back
+ * ("my dead body was blocking a corridor… players get teleported back"), and
+ * the same entry kept gating the round lockstep on an action they could never
+ * commit — the soft lock that ends the floor for everybody still standing.
+ */
+describe('a defeated player leaves the board and leaves the round', () => {
+    /** Down PEER through the host, with the host seeing hp 0 for itself. */
+    function downPeer(host: FloorHost, state: FloorSimState, peerId = PEER): FloorSimState {
+        const events = host.faintPeer(state, peerId, HOST, 0);
+        expect(events.length).toBeGreaterThan(0);
+        return events.reduce(applyEvent, state);
+    }
+
+    it('frees the tile they fell on — the walker is not rejected and not rolled back', () => {
+        const host = new FloorHost(2);
+        let state = downPeer(host, seedCombat(seedState()));
+        expect(state.downed).toEqual([PEER]);
+
+        // HOST walks onto the corridor tile PEER is lying on
+        const events = host.validate(state, HOST, { kind: 'move', to: { x: 6, y: 5 } });
+        expect(events.map(e => e.body.kind)).not.toContain('moveRejected');
+        state = events.reduce(applyEvent, state);
+        expect(state.peers[HOST].pos).toEqual({ x: 6, y: 5 });
+        // Both players are on the same tile in shared state, which is fine:
+        // only one of them is standing on it.
+        expect(state.peers[PEER].pos).toEqual({ x: 6, y: 5 });
+    });
+
+    it('a live teammate on the tile is still a swap/rejection — the rule only sheds the DEAD', () => {
+        const host = new FloorHost(2);
+        const state = seedCombat(seedState());
+        expect(
+            host.validate(state, HOST, { kind: 'move', to: { x: 6, y: 5 } }).map(e => e.body.kind),
+        ).toEqual(['moveRejected']);
+    });
+
+    it('a dead peer cannot hold the round open — it closes the moment they go down', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+
+        // HOST commits; the round is now waiting on PEER alone
+        state = host.validate(state, HOST, { kind: 'wait' }).reduce(applyEvent, state);
+        expect(state.round).toBe(0);
+        expect(roundLaggards(state)).toEqual([PEER]);
+        expect(roundComplete(state)).toBe(false);
+
+        // PEER goes down without ever committing one. Before the fix this
+        // state was terminal: the round waited for an action that could
+        // never arrive, and the whole floor stalled behind it.
+        const events = host.faintPeer(state, PEER, HOST, 0);
+        expect(events.map(e => e.body.kind)).toEqual(['peerFainted', 'roundAdvanced']);
+        state = events.reduce(applyEvent, state);
+        expect(state.round).toBe(1);
+        expect(roundLaggards(state)).toEqual([HOST]);
+
+        // …and rounds keep turning over for the survivor, one per action
+        for (let i = 0; i < 3; i++) {
+            const turn = host.validate(state, HOST, { kind: 'wait' });
+            expect(turn.map(e => e.body.kind)).toEqual(['peerWaited', 'roundAdvanced']);
+            state = turn.reduce(applyEvent, state);
+        }
+        expect(state.round).toBe(4);
+    });
+
+    it('a dead peer is not "in danger" and never gates, however close the enemy stands', () => {
+        const host = new FloorHost(2);
+        const state = downPeer(host, seedCombat(seedState()));
+        expect(peersInDanger(state).has(PEER)).toBe(false);
+        expect(engagedPeers(state).has(PEER)).toBe(false);
+        expect(stepSpendsAction(state, PEER)).toBe(false);
+    });
+
+    it('a dead peer does not count toward the free-roam world tick either', () => {
+        const host = new FloorHost(2);
+        // No enemies: nobody is engaged, so the world ticks after roughly
+        // one free step per LIVING player — a corpse owes no step.
+        let state = downPeer(host, seedState());
+        const step = host.validate(state, HOST, { kind: 'move', to: { x: 5, y: 6 } });
+        expect(step.map(e => e.body.kind)).toEqual(['peerMoved', 'roundAdvanced']);
+        state = step.reduce(applyEvent, state);
+        expect(state.round).toBe(1);
+    });
+
+    it('drops a downed peer’s action intents outright — never a rollback event', () => {
+        const host = new FloorHost(2);
+        const state = downPeer(host, seedCombat(seedState()));
+        for (const intent of [
+            { kind: 'move', to: { x: 5, y: 6 } },
+            { kind: 'attack', direction: 'up', moveName: 'Tackle' },
+            { kind: 'wait' },
+            { kind: 'throwItem', direction: 'up', itemKey: 'gravelrock' },
+        ] as const) {
+            expect(host.validate(state, PEER, intent)).toEqual([]);
+        }
+    });
+
+    it('is host-ordered and idempotent: no evidence, no faint; twice down, one event', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        // The host only orders a KO it can see in its OWN presence view
+        expect(host.faintPeer(state, PEER, HOST, 12)).toEqual([]);
+        expect(host.faintPeer(state, PEER, HOST, undefined)).toEqual([]);
+        // …and only for somebody actually in this floor's roster
+        expect(host.faintPeer(state, 'zzz-stranger', HOST, 0)).toEqual([]);
+
+        state = downPeer(host, state);
+        // The reporter's back-stop replays the intent until the echo lands;
+        // every repeat past the first has to be a no-op
+        expect(host.faintPeer(state, PEER, HOST, 0)).toEqual([]);
+        expect(state.downed).toEqual([PEER]);
+    });
+
+    it('a revive puts them back on the board and back in the round roster', () => {
+        const host = new FloorHost(2);
+        let state = downPeer(host, seedCombat(seedState()));
+
+        const revive = host.validate(state, HOST, { kind: 'reviveTeammate', targetPeerId: PEER });
+        expect(revive.map(e => e.body.kind)).toEqual(['peerRevived']);
+        state = revive.reduce(applyEvent, state);
+
+        expect(state.downed).toEqual([]);
+        expect(engagedPeers(state).has(PEER)).toBe(true);
+        expect(roundLaggards(state)).toContain(PEER);
+        // Their tile is solid again — and they can take turns again
+        expect(
+            host.validate(state, HOST, { kind: 'move', to: { x: 6, y: 5 } }).map(e => e.body.kind),
+        ).toEqual(['moveRejected']);
+        expect(
+            host.validate(state, PEER, { kind: 'wait' }).map(e => e.body.kind),
+        ).toContain('peerWaited');
+        // Reviving somebody who is already standing is refused, so two
+        // teammates racing to the same body don't both order one
+        expect(host.validate(state, HOST, { kind: 'reviveTeammate', targetPeerId: PEER })).toEqual([]);
+    });
+
+    it('a downed peer who leaves the floor leaves the downed list with it', () => {
+        const host = new FloorHost(2);
+        let state = downPeer(host, seedCombat(seedState()));
+        state = applyEvent(state, host.peerLeft(PEER));
+        expect(state.downed).toEqual([]);
+        expect(state.peers[PEER]).toBeUndefined();
+    });
+
+    it('replays to identical hashes on independent sims', () => {
+        const host = new FloorHost(2);
+        let authoritative = seedCombat(seedState());
+        const log: FloorEvent[] = [];
+        const record = (events: FloorEvent[]) => {
+            for (const event of events) {
+                log.push(event);
+                authoritative = applyEvent(authoritative, event);
+            }
+        };
+        record(host.faintPeer(authoritative, PEER, HOST, 0));
+        record(host.validate(authoritative, HOST, { kind: 'move', to: { x: 6, y: 5 } }));
+        record(host.validate(authoritative, HOST, { kind: 'reviveTeammate', targetPeerId: PEER }));
+
+        const simA = replay(log, seedCombat(seedState()));
+        const simB = replay(log, seedCombat(seedState()));
+        expect(floorStateHash(simA)).toBe(floorStateHash(simB));
+        expect(floorStateHash(simA)).toBe(floorStateHash(authoritative));
+        // A floor where nobody has fallen still hashes the bytes it always
+        // did, so a party on a mixed build agrees until the first death
+        const untouched = seedCombat(seedState());
+        expect(floorStateHash(untouched)).toBe(
+            floorStateHash({ ...untouched, downed: undefined }),
+        );
     });
 });
 
@@ -1087,14 +1266,19 @@ describe('CO-OP REGRESSION: a floor with no teams behaves exactly as before', ()
         expect(host.flushPeerHits()).toEqual([]);
     });
 
-    it('faints, forfeits and rematches are no-ops without a match', () => {
+    it('MATCH verdicts are no-ops without a match — but a faint is not', () => {
         const host = new FloorHost(2);
         const state = seedState();
-        expect(host.faintPeer(state, PEER, HOST, 0)).toEqual([]);
         expect(host.forfeitPeer(state, PEER, 'quit')).toEqual([]);
         expect(host.restartMatch(state)).toEqual([]);
         expect(host.checkTurnLimit(state, { [PEER]: { hp: 0, maxHp: 10 } })).toEqual([]);
         expect(host.validate(state, PEER, { kind: 'forfeit' })).toEqual([]);
+        // A KO, though, is a co-op fact too since 2026-09-21: it takes the
+        // fallen player off the board and out of the round on EVERY floor.
+        // It just carries no verdict here, because there is no match to win.
+        const faint = host.faintPeer(state, PEER, HOST, 0);
+        expect(faint.map(e => e.body.kind)).toEqual(['peerFainted']);
+        expect(applyEvent(state, faint[0]).match).toBeUndefined();
     });
 
     it('the co-op state hash is unchanged by the sparring fields', () => {

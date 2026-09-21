@@ -400,3 +400,61 @@ textarea {
     line-height: 1.4;
     min-height: calc(1.4em + 10px);
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// Overflowing text scrolls itself — see shared/directives/
+// auto-scroll-overflow.directive.ts and shared/config/auto-scroll.config.ts.
+//
+// The directive owns the behaviour and sets `overflow` through host style
+// bindings (so no dialog source contains the literal `overflow-y: auto` that
+// dialog-scroll-ownership.spec.ts audits for). What lives here is the part
+// that cannot be an inline style: a pseudo-element rule, and the edge fade
+// that tells a reader there is more in a box whose bar is hidden.
+//
+// There is no `text-overflow` in this file, and there is none in any dialog:
+// an ellipsis is the failure mode this replaced (owner, 2026-09-21).
+.pmd-autoscroll {
+    // The directive writes scrollTop/scrollLeft once per frame. If anything
+    // upstream ever sets `scroll-behavior: smooth`, each of those writes
+    // would start its own easing and the travel would jitter and lag.
+    scroll-behavior: auto;
+}
+
+// A one-line label (a list row's name, a mission title) pans sideways. Its
+// scrollbar is suppressed rather than shown: a horizontal bar is ~12px tall,
+// which on a 26px row is half the row, and every row in the list would grow
+// one. The edge fade below is that box's affordance instead — including
+// under prefers-reduced-motion, where it is the ONLY affordance.
+.pmd-autoscroll-x {
+    scrollbar-width: none;
+}
+
+.pmd-autoscroll-x::-webkit-scrollbar {
+    display: none;
+}
+
+// Fade whichever edge still has text behind it. Drawn only on the
+// horizontal case; a vertical box (a dialog body, a description pane) keeps
+// a real scrollbar, which says the same thing without masking the content.
+//
+// `mask-image` and not a gradient overlay: the boxes this lands on sit on
+// half a dozen different row backgrounds (hover, cursor-active, the
+// bulletin's parchment), and a hard-coded fade-to-colour is wrong on all but
+// one of them.
+.pmd-autoscroll-x.pmd-autoscroll-more-end {
+    mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+}
+
+.pmd-autoscroll-x.pmd-autoscroll-more-start {
+    mask-image: linear-gradient(to right, transparent, #000 16px);
+}
+
+.pmd-autoscroll-x.pmd-autoscroll-more-start.pmd-autoscroll-more-end {
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 16px,
+        #000 calc(100% - 16px),
+        transparent
+    );
+}

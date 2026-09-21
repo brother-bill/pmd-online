@@ -208,20 +208,24 @@ describe('KecleonShopDialogComponent', () => {
     });
 
     /**
-     * `@angular/aria` gives a visible tabpanel `tabindex="0"`, and the app's
-     * one focus ring is INSET on `:focus` — so a panel that KEEPS focus
-     * paints a gold border around the whole grid and reads as "the grid is
-     * selected". It hands focus straight on to the roving cursor instead.
+     * A tabpanel is only a tab stop when it holds nothing focusable (APG);
+     * ours holds a roving grid, which is already its own single stop.
+     * `@angular/aria` said otherwise unconditionally and had to be patched
+     * out (#219); the shared strip's panel is a plain div this dialog writes
+     * itself, so it is true by construction now — but it is exactly the kind
+     * of thing that comes back when somebody adds a `tabindex` to make
+     * scripted focus work, which is why the assertion stays.
      */
-    it('never keeps focus on the tabpanel — it hands it to the cursor cell', async () => {
+    it('keeps the tabpanel out of the tab sequence, leaving the grid as the tab stop', async () => {
         const el = await render();
-        const pane = el.querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')!;
-        pane.focus();
-        pane.dispatchEvent(new FocusEvent('focus'));
-        await vi.waitFor(() => {
-            fixture.detectChanges();
-            expect(cells(el)[0].contains(document.activeElement)).toBe(true);
-        });
+        const pane = el.querySelector<HTMLElement>('[role="tabpanel"]')!;
+        expect(pane.querySelector('[role="grid"]')).not.toBeNull();
+        expect(pane.getAttribute('tabindex')).toBeNull();
+
+        // One tab stop inside the pane, and it is the roving cursor's cell.
+        const stops = [...pane.querySelectorAll<HTMLElement>('[tabindex="0"]')];
+        expect(stops).toHaveLength(1);
+        expect(cells(el)[0].contains(stops[0])).toBe(true);
     });
 
     /**

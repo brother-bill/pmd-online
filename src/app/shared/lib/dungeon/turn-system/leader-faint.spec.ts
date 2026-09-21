@@ -22,7 +22,7 @@ import { isReplicatedEnemyId, type DungeonEntity } from './entity-types';
  * ("Bulbasaur took the lead!"), which both broke the rule and dragged the
  * floor through a full turn-system rebuild.
  */
-function makeEngine(opts: { mpSpectator?: boolean } = {}) {
+function makeEngine(opts: { mpSpectator?: boolean; openFloor?: boolean } = {}) {
     const messages: string[] = [];
     const endReason: string[] = [];
     let active = true;
@@ -56,11 +56,17 @@ function makeEngine(opts: { mpSpectator?: boolean } = {}) {
         isAlly: false,
         statuses: [] as { type: string; turnsLeft: number }[],
         lockInput: () => undefined,
+        warpTo(pos: { x: number; y: number }) {
+            this.position = { ...pos };
+        },
     };
     const engine = new TurnEngine(
         store as never,
         grid,
-        { getTileAt: () => null } as never,
+        // `openFloor` gives the revive tests a board to stand up on —
+        // every tile plain floor (DmaType 2), so walkability is not what
+        // they are measuring.
+        { getTileAt: () => (opts.openFloor ? { type: 2, roomIndex: 0 } : null) } as never,
         playerAdapter as never,
         {} as never,
     );
@@ -140,6 +146,84 @@ describe('multiplayer keeps the spectator-down flow', () => {
 
         expect(playerAdapter.speciesName).toBe('Pikachu');
         expect(playerAdapter.pokemonId).toBe('0025');
+    });
+});
+
+/**
+ * Death leaves the BOARD (owner report 2026-09-21): "my dead body was
+ * blocking a corridor so players couldn't walk past me". The combat defeat
+ * pipeline already took the body off the grid, but the upkeep deaths —
+ * starvation, DoT, weather, a trap — reach handlePlayerDown without passing
+ * through it, and the corpse they left behind held its tile against the
+ * teammate mirrors that reconcile onto it.
+ */
+describe('a downed body leaves the grid, and a revive puts it back', () => {
+    it('takes the fallen player off the grid whichever way they died', async () => {
+        const { grid, playerAdapter, down } = makeEngine({ mpSpectator: true });
+        grid.add(playerAdapter as never);
+        expect(grid.getAt({ x: 1, y: 1 })).toBe(playerAdapter as never);
+
+        expect(await down()).toBe(true);
+
+        expect(grid.getAt({ x: 1, y: 1 })).toBeUndefined();
+        expect(grid.getById('player')).toBeUndefined();
+    });
+
+    it('is idempotent — a second faint on an already-empty tile is harmless', async () => {
+        const { grid, playerAdapter, down } = makeEngine({ mpSpectator: true });
+        grid.add(playerAdapter as never);
+        await down();
+        await down();
+        expect(grid.getAt({ x: 1, y: 1 })).toBeUndefined();
+    });
+
+    it('stands back up where it fell when the tile is still free', () => {
+        const { engine, grid, playerAdapter } = makeEngine({
+            mpSpectator: true,
+            openFloor: true,
+        });
+        engine.reviveDownedPlayer(7);
+        expect(playerAdapter.position).toEqual({ x: 1, y: 1 });
+        expect(grid.getAt({ x: 1, y: 1 })).toBe(playerAdapter as never);
+        expect(playerAdapter.stats.hp).toBe(7);
+    });
+
+    it('stands up on the NEAREST free tile when somebody took the one it fell on', () => {
+        const { engine, grid, playerAdapter } = makeEngine({
+            mpSpectator: true,
+            openFloor: true,
+        });
+        // Exactly the case the board fix creates: a teammate walked through
+        // the corridor while we lay there, and is standing on our tile now.
+        const walker = makeAlly('peer-walker');
+        walker.position = { x: 1, y: 1 };
+        grid.add(walker);
+
+        engine.reviveDownedPlayer(7);
+
+        expect(grid.getAt({ x: 1, y: 1 })).toBe(walker);
+        expect(playerAdapter.position).not.toEqual({ x: 1, y: 1 });
+        // Nearest, not random: one chebyshev ring out, and never inside
+        // another body
+        const { x, y } = playerAdapter.position;
+        expect(Math.max(Math.abs(x - 1), Math.abs(y - 1))).toBe(1);
+        expect(grid.getAt({ x, y })).toBe(playerAdapter as never);
+    });
+
+    it('places a revive deterministically — no seeded RNG draw to desync the party', () => {
+        const placements = [0, 1, 2].map(() => {
+            const { engine, grid, playerAdapter } = makeEngine({
+                mpSpectator: true,
+                openFloor: true,
+            });
+            const walker = makeAlly('peer-walker');
+            walker.position = { x: 1, y: 1 };
+            grid.add(walker);
+            engine.reviveDownedPlayer(7);
+            return { ...playerAdapter.position };
+        });
+        expect(placements[1]).toEqual(placements[0]);
+        expect(placements[2]).toEqual(placements[0]);
     });
 });
 

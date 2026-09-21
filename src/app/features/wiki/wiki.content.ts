@@ -213,7 +213,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Chestnut]: `Drops a chestnut for a flat ${BALANCE.trapChestnutDamage} damage — it never scales with level, so it stings early and is nothing late.`,
     [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items lying on the floor into enemies.`,
     [TrapType.Random]: 'Fires a different trap’s effect at random.',
-    [TrapType.Sticky]: 'Glues one pile in the bag shut. A stuck pile cannot be used, thrown, given, dropped or sold; a Cleanse Orb is the only way out.',
+    [TrapType.Sticky]: 'Glues one pile in the bag shut — or the item the stepper is holding. A stuck pile cannot be used, thrown, given, dropped or sold, and a stuck held item cannot be taken off at all; a Cleanse Orb is the only way out.',
     [TrapType.Trigger]: 'Rings the floor rather than doing anything itself — everything nearby knows where you are.',
     [TrapType.WonderTile]: 'Not a trap at all. A permanent, always-visible tile that wipes stat changes and shakes off conditions.',
 };
@@ -299,7 +299,7 @@ export const ABILITY_COUNTS = {
  */
 const IQ_SKILLS_INERT: Record<string, string> = {
     Escapist: 'The original FAQ says it has no real effect. It has none here either.',
-    Collector: 'There are no deposit boxes to drop, so there is nothing for it to raise.',
+    Collector: 'Deposit boxes exist now, but nothing raises the rate they turn up at — the floor tables treat a box like any other rare drop.',
     'No-Charger': 'Charge-up moves exist, but this shortcut is not wired to them.',
     'Item Master': 'Allies never decide to use an item on their own, so there is nothing to improve.',
     'Item Catcher': 'Nothing in this game throws items at your team.',
@@ -386,6 +386,14 @@ export const STONE_TABLE = itemTable('Mega stones and evolution items',
     i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Ammunition and TMs',
     i => i.category === 'throwable' || i.category === 'tm');
+/**
+ * The Key and the boxes (doc 30 §1.3.3–§1.3.4). Their own table because they
+ * are the only items in the game that are spent somewhere other than the
+ * bag — one at a door, the rest at a counter — and the catalogue spec
+ * requires every non-furniture row to be listed exactly once.
+ */
+export const KEY_BOX_TABLE = itemTable('Keys and deposit boxes',
+    i => i.category === 'key' || i.category === 'box');
 
 /** The Specs, found by the flags the engine gates on — never by id. */
 export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
@@ -588,9 +596,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Water, lava and chasms. Water is crossed by Water types, anything airborne and Ghosts; lava by Fire types, anything airborne and Ghosts, and it burns anyone crossing who is not Fire; a chasm is a hole, so only something that flies gets over it. Ghosts walk through walls. The All-Terrain Hiker and Absolute Mover IQ skills grant the first two and the last.',
                 `Monster Houses: a room that wakes up all at once. The music changes to the ambush theme, and the wave — ${BALANCE.monsterHouseWaveSize} more of them — falls into the room from above rather than appearing in it. The whole drop takes well under a second and nothing waits on it; the engine has already placed every one of them before the first sprite moves. The music returns to the floor's once the room is clear and nothing is still on your heels.`,
                 `Kecleon shops. His wares sit on a carpet; pick one up and you are holding it, not owning it. Pay at the counter on the way out or he and his relatives will take it up with you. Prices climb about ${percent(BALANCE.dungeonShopDepthMarkup)} per floor of depth, and he pays roughly ${percent(BALANCE.dungeonShopSellShare)} of a price when buying from you.`,
-                `Hidden stairs. About a ${percent(BALANCE.hiddenStairsChance)} chance per floor, invisible until you are next to them unless something senses them, and they lead to a ${BALANCE.secretRoomWidth}×${BALANCE.secretRoomHeight} secret room with about ${BALANCE.secretRoomItems} items in it and nothing to fight. Its exit puts you on the floor you would have reached anyway.`,
+                `Hidden stairs. About a ${percent(BALANCE.hiddenStairsChance)} chance per floor, invisible until you are next to them unless something senses them. They lead to one of two rooms, on a ${percent(BALANCE.secretBazaarChance)} coin flip: a ${BALANCE.secretRoomWidth}×${BALANCE.secretRoomHeight} secret room with about ${BALANCE.secretRoomItems} items in it and nothing to fight, or the Secret Bazaar. Either exit puts you on the floor you would have reached anyway.`,
+                `The Secret Bazaar. A lamplit hall with five keepers standing behind a counter: Kirlia heals the whole team, Mime Jr. fills your Belly, Shedinja opens a way out of the dungeon with everything you are carrying, Ursaring lays out ${BALANCE.secretBazaarWares} wares, and Swalot will either buy an item off you or swallow one and bring up something else. They charge Poké, at the same depth markup Kecleon uses. Step up to a counter to be served; you cannot walk through one.`,
+                `Sealed stairs. A second staircase, in plain sight and padlocked, on about a ${percent(BALANCE.sealedChamberChance)} chance per floor. A Key opens it — Keys are a rare floor find and are never for sale — and behind it is a ${BALANCE.sealedChamberWidth}×${BALANCE.sealedChamberHeight} chamber with about ${BALANCE.sealedChamberItems} items and a deposit box. The Key is spent when you turn it, and only if you say yes.`,
                 `Shiny Pokémon. About 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild spawns, and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} story bosses. A shiny you recruit keeps its colours.`,
-            ], note: 'The Secret Bazaar the original games put behind some hidden stairs is not built; every hidden staircase here leads to the treasure room. Sealed chambers and their keys, deposit boxes and the darkness that shrinks your sight radius on certain floors are all absent too — a floor here is always fully lit.' },
+                `Darkness. A floor can shrink how far you see: ${BALANCE.darknessSightTiles.dark} tiles around you in a corridor on a dark floor, ${BALANCE.darknessSightTiles.dim} on a dim one, and the room you are standing in lit whole the moment you step into it. What you cannot see you cannot target, and the map remembers only ground you have actually seen. A Luminous Orb burns the darkness off the floor for good.`,
+            ], note: 'Darkness IS built, but no dungeon is set dark yet — that call is still being made, so every floor you can currently walk into is fully lit, and boss arenas, dojo mats, the bazaar and the secret rooms will stay that way whatever is decided.' },
             { title: 'Weather', paragraphs: [
                 `Each floor rolls weather from its dungeon’s own pool with about a ${percent(BALANCE.floorWeatherChance)} chance. Damaging weather blows out after ${BALANCE.damagingWeatherTurns} turns; the rest lasts the floor. Some abilities set the weather the moment their owner walks in, and Air Lock and Cloud Nine clear it.`,
                 `Sandstorm and hail (and snow) chip 1 HP off everybody every ${BALANCE.damagingWeatherTickEvery} turns, except the types that shrug them off. Sun and rain do what you expect to Fire and Water. Fog halves Electric damage and halves how far enemies can see. Cloudy weakens every move that is not Normal, multiplying its damage by ${BALANCE.cloudyNonNormalScalar}.`,
@@ -600,7 +611,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Wild enemies never use a move above a base power ceiling set by the dungeon’s level: ${BALANCE.enemyMoveBpCapByDL.slice(0, 3).map(row => `${row.bpCap} up to level ${row.maxDL}`).join(', ')}, uncapped after that. It is why an early Zubat cannot open with something enormous.`,
                 'You can give each ally standing orders — seven of them, the same set the original games use — and you can hand leadership to an ally in the middle of a floor.',
                 'A move that hits everything in its range hits your own team too. The menu warns you before you fire one next to a partner.',
-            ], note: 'Allies do not tick status conditions at all. An ally’s poison never hurts it, an enemy’s Leech Seed on your partner drains nothing, and a burn on your partner still weakens its physical damage but never burns away. This is long-standing and known; fixing it changes the balance of every damage-over-time effect at once.' },
+                'Your allies carry their status conditions the way everything else does: a poisoned partner loses HP on the same beat you would, a seed on it drains into whoever planted it, a bind squeezes until its binder walks off, and everything with a timer runs out. An ally can faint to one, and you are asked before a Reviver Seed is spent on it.',
+            ], note: 'An ally ages on ITS OWNER’S clock, not the floor’s: in a party your partner ticks when you act, so a teammate’s fight on the far side of the map never burns your partner’s poison down. Until 2026-09-21 allies did not tick at all.' },
         ],
     },
     {
@@ -783,6 +795,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A stackable item fills a slot to ${BALANCE.itemStackCap} and then opens another. Held items, TMs and furniture never stack, so each copy costs a slot of its own.`,
                 'An item you cannot fit is not lost. It is owed to you, and offered back at a make-room panel in town, exactly once.',
                 'A Sticky Trap glues one pile shut: it cannot be used, thrown, given, dropped, sold or deposited, and it survives saving and even a collapse. The Cleanse Orb is the only cure.',
+                'The same trap can glue on what a Pokémon is HOLDING instead. Only the leader carries the bag, so a partner who steps on one risks its held item and nothing else; a stuck held item cannot be taken back, swapped, given away or even shaken loose by a Trip Trap, and it rides home with its holder. Again the Cleanse Orb is the only cure — and it frees the team as well as the bag.',
                 `A team collapse costs you all the Poké you were carrying — money banked with Persian is safe — and about ${percent(BALANCE.collapseItemLossPct)} of what was in the bag.`,
                 'Kangaskhan Storage and the Kecleon counter show their stock as a grid of item icons rather than a list of names. Move the cursor over a cell and its name is read out; press it and what you can do with that item opens as a small panel over the grid, so the grid never scrolls away underneath you.',
             ] },
@@ -805,7 +818,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ['Petrify Orb / Foe-Hold Orb', 'Hold foes in the room.'],
                     ['Totter Orb / Warp Orb', 'Confuse / warp foes in the room.'],
                     ['All-Mach Orb', 'Raises team movement speed through a room effect.'],
-                    ['Cleanse Orb', 'Removes sticky flags from bag items; consumed even if nothing was sticky.'],
+                    ['Cleanse Orb', 'Removes sticky flags from bag items and from the team’s held items; consumed even if nothing was sticky.'],
                     ['Power Band / Special Band', 'While held, add 10 Attack / Special Attack.'],
                     ['Defense Scarf / Zinc Band', 'While held, add 10 Defense / Special Defense.'],
                     ['Pecha Scarf / Insomniscope', 'Block poison and bad poison / sleep and yawn while held.'],
@@ -819,8 +832,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             } },
             { title: 'Throwing and sticky items', paragraphs: [
                 `Many seeds deliver their effect to a thrown target. Berries can support teammates. Straight throws stop at walls and fly up to ${BALANCE.throwRange} tiles, while lobbed rocks sail over them; range and piercing depend on the item and on the Power Pitcher, Pierce Hurler and Gap Prober IQ skills.`,
-                'Sticky items are unusable until cleansed. The Cleanse Orb is the explicit counter to sticky bag items. Check what you are throwing: using a status seed yourself can inflict its status on you.',
-            ], note: 'An item stuck to a Pokémon rather than sitting in the bag is not modelled — a held item can never become sticky.' },
+                'Sticky items are unusable until cleansed. The Cleanse Orb is the explicit counter, and it clears both kinds — bag piles and held items alike. Check what you are throwing: using a status seed yourself can inflict its status on you.',
+            ], note: 'A held item can become sticky too. A Sticky Trap rolls over the leader’s bag slots and the stepper’s own held item together, so a partner with nothing but a scarf on will lose the scarf to it every time. Enemies’ held items are never affected.' },
             { title: 'The full catalogue', paragraphs: [
                 `There are ${ITEM_COUNTS.total} item rows in the game, of which ${ITEM_COUNTS.furniture} are furniture, wallpapers and floors for your home; those are browsed at Wares rather than listed here. The rest are below, generated from the registry.`,
                 'Every description is the one the game’s own information panel shows you, so nothing here can quietly disagree with what you read in the bag.',
@@ -839,7 +852,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${ITEM_COUNTS.stones} Mega stones are in the game. A stone is held, not used: equip it on the species it belongs to and that Pokémon walks into the dungeon already Mega Evolved, for the whole run, reversibly.`,
             ], table: STONE_TABLE,
             difference: 'Mega Evolution is a mode you enter the dungeon in, not a once-per-battle transformation. There is no Key Stone and no mid-fight button; you buy the stone in town, equip it, and it holds until you unequip it.',
-            note: 'Wands, Boxes and the keys that open sealed chambers are categories the game does not have at all.' },
+            note: 'Wands are a category the game does not have at all. Boxes and the keys that open sealed chambers do exist now — they have their own table below.' },
+            { title: 'Keys and deposit boxes', paragraphs: [
+                'A Key opens one sealed staircase and is then gone. Keys are found on dungeon floors, rarely, and no counter in town sells one: the sealed chamber is meant to be a thing you stumble into prepared, not a thing you buy your way into.',
+                'A deposit box cannot be opened where you find it. Carry it out of the dungeon and Xatu, in the south-east of the square, will open it for nothing and keep nothing. What is inside is one item drawn from the box’s tier: the nifty, heavy and dainty boxes hold something you can otherwise only buy or earn — a Max Reviver Seed, a vitamin, a ribbon, a band — and the rarer boxes hold an evolution item or a Mega stone.',
+                'Only the three plainest boxes turn up on dungeon floors. The rest are what a sealed chamber is for, which is also what a Key is for. A run that ends in a faint loses the box with everything else.',
+            ], table: KEY_BOX_TABLE,
+            difference: 'The original games’ boxes hold *exclusive items* — held items locked to one species, a category this game does not have. Rather than invent one, a box here holds one of the things you otherwise cannot find lying on a floor at all. Xatu also charges nothing: his counter in the original games is an appraisal, and so is this one.',
+            note: 'A box is one appraisal, so boxes never stack. Xatu refuses to open one when your bag has no room for what is inside, rather than opening it and dropping the prize.' },
         ],
     },
     {
@@ -905,7 +925,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `There are ${IQ_COUNTS.total} skills. ${IQ_COUNTS.total - IQ_COUNTS.inert} of them do something; ${IQ_COUNTS.inert} unlock and then sit there. Which ones a given Pokémon can ever unlock depends on its IQ group, shown in the table — a skill your Pokémon’s group does not include will never appear no matter how many Gummis it eats.`,
                 'Skills marked for an ally act on the ally AI and do nothing for whoever is leading; skills marked for the leader are the other way round.',
             ], table: IQ_TABLE,
-            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behaviour the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on: there are no deposit boxes to collect, nothing throws items at your team, and seeds still affect only the Pokémon that eats them.` },
+            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behaviour the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on, or no hook into the one they describe: nothing raises the rate a deposit box turns up at, nothing throws items at your team, and seeds still affect only the Pokémon that eats them.` },
         ],
     },
     {
@@ -1108,9 +1128,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
                 'The Grudge Trap is the one canon trap with no entry.',
                 'Nothing reveals traps on the minimap. That was a separate pair of glasses in the original games and this one does not have it — the X-Ray pair shows items and Pokémon only.',
-                'The Secret Bazaar, sealed chambers and their keys, deposit boxes, and the darkness that shrinks your sight on some floors are all absent.',
-                'Allies do not tick status conditions, so an ally’s poison never hurts it and a seed on your partner drains nothing.',
-                'Held items never become sticky, although bag items do.',
+                'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',
+                'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 'Move linking, egg moves and a move relearner do not exist.',
                 'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',
                 'The combat log is English only. Story and dialogue are translated; the dungeon log is not.',

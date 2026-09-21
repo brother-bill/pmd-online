@@ -1,11 +1,14 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+    MAX_UI_MAGNIFICATION,
     MIN_UI_MAGNIFICATION,
     UI_DESIGN_FONT_SCALE,
     UI_DESIGN_HEIGHT,
     UI_DESIGN_WIDTH,
+    UI_DIALOG_WIDTH_FRACTION,
     UI_FONT_LINE_HEIGHT,
+    UI_REFLOW_WIDTH,
     UI_SCALE_PREF_DEFAULT,
     UI_SCALE_PREF_MAX,
     UI_SCALE_PREF_MIN,
@@ -14,6 +17,7 @@ import {
     UI_SCALE_VARS,
     clampUiScalePref,
     computeUiScaleVars,
+    uiMagnificationFloor,
 } from './ui-scale.config';
 
 /**
@@ -79,14 +83,38 @@ describe('UI magnification — one model, two mount points', () => {
             });
 
             it('never magnifies below the one legibility floor', () => {
-                expect(dialogMagnification(vars)).toBeGreaterThanOrEqual(MIN_UI_MAGNIFICATION);
-                expect(hudMagnification(vars)).toBeGreaterThanOrEqual(
-                    MIN_UI_MAGNIFICATION - 1e-9,
+                const floor = uiMagnificationFloor(w);
+                expect(dialogMagnification(vars)).toBeGreaterThanOrEqual(floor);
+                expect(hudMagnification(vars)).toBeGreaterThanOrEqual(floor - 1e-9);
+            });
+
+            it('never magnifies above the authored size, automatically', () => {
+                // The preference is what may exceed the ceiling; the
+                // container on its own may not.
+                expect(dialogMagnification(vars)).toBeLessThanOrEqual(MAX_UI_MAGNIFICATION);
+                expect(hudMagnification(vars)).toBeLessThanOrEqual(
+                    MAX_UI_MAGNIFICATION + 1e-9,
                 );
             });
 
+            it('leaves a dialog its reflow width whenever the screen can grant it', () => {
+                // SC 1.4.10 in the app's own units: a pane capped at 96dvw,
+                // divided by the magnification, is how many authored px the
+                // layout inside it gets. Below 320 the content is clipped
+                // rather than laid out — the "ellipsing in dialogs" report.
+                //
+                // It holds at every size for two different reasons, which is
+                // why it is asserted at every size: above the floor the fit
+                // scale alone leaves 614+ authored px (0.96 x 1920 / 3), and
+                // at the floor the cap is precisely this budget.
+                const authoredWidth =
+                    (UI_DIALOG_WIDTH_FRACTION * w) / dialogMagnification(vars);
+                expect(authoredWidth).toBeGreaterThanOrEqual(UI_REFLOW_WIDTH - 1e-6);
+            });
+
             it('floors both chains at the same viewport, or neither', () => {
-                const atFloor = (m: number) => Math.abs(m - MIN_UI_MAGNIFICATION) < 1e-9;
+                const floor = uiMagnificationFloor(w);
+                const atFloor = (m: number) => Math.abs(m - floor) < 1e-9;
                 expect(atFloor(hudMagnification(vars))).toBe(
                     atFloor(dialogMagnification(vars)),
                 );
@@ -134,6 +162,49 @@ describe('UI magnification — one model, two mount points', () => {
         const wide = computeUiScaleVars(3840, 1080);
         expect(num(wide, '--ui-scale')).toBeCloseTo(1, 10);
         expect(hudMagnification(wide)).toBeCloseTo(dialogMagnification(wide), 10);
+    });
+
+    it('stops magnifying past the authored size and grows the design box instead', () => {
+        // The 1440p/4K report: the same UI, the same two list rows, just
+        // bigger. Above the design canvas --ui-scale pins at 1, so the box
+        // (and therefore how much fits in it) is what tracks the container.
+        for (const [w, h] of [
+            [2560, 1440],
+            [3840, 2160],
+            [7680, 4320],
+        ]) {
+            const vars = computeUiScaleVars(w, h);
+            expect(dialogMagnification(vars), `${w}x${h}`).toBe(MAX_UI_MAGNIFICATION);
+            expect(num(vars, '--ui-scale')).toBeCloseTo(1, 10);
+            expect(num(vars, '--ui-box-w')).toBeCloseTo(w, 6);
+            expect(num(vars, '--ui-box-h')).toBeCloseTo(h, 6);
+        }
+        // ...and the ceiling engages exactly AT the design size, not before:
+        // one pixel under it the container is still what decides.
+        const under = computeUiScaleVars(UI_DESIGN_WIDTH - 192, UI_DESIGN_HEIGHT - 108);
+        expect(dialogMagnification(under)).toBeLessThan(MAX_UI_MAGNIFICATION);
+    });
+
+    it('caps the floor at the width, so a phone is not magnified past its own screen', () => {
+        // A 390px phone used to floor at a flat 1.3 and hand a 96dvw pane
+        // 300 authored px — under SC 1.4.10's 320, i.e. clipped content.
+        expect(uiMagnificationFloor(390)).toBeCloseTo(1.17, 10);
+        expect(uiMagnificationFloor(320)).toBeCloseTo(0.96, 10);
+        expect(dialogMagnification(computeUiScaleVars(390, 180))).toBeCloseTo(1.17, 10);
+
+        // Inert everywhere the screen can afford the flat floor — which is
+        // every container from a 434px-wide one upward, desktops included.
+        const firstAfforded = (UI_REFLOW_WIDTH * MIN_UI_MAGNIFICATION) / UI_DIALOG_WIDTH_FRACTION;
+        expect(firstAfforded).toBeCloseTo(433.33, 2);
+        for (const width of [434, 844, 1366, 1920, 3840]) {
+            expect(uiMagnificationFloor(width), `${width}px`).toBe(MIN_UI_MAGNIFICATION);
+        }
+
+        // A container that has not been measured yet (0, or a detached
+        // element) must not compute a floor of 0 and publish a 0x interface.
+        for (const rubbish of [0, -10, Number.NaN]) {
+            expect(uiMagnificationFloor(rubbish)).toBe(MIN_UI_MAGNIFICATION);
+        }
     });
 
     it('floors at one viewport size, not two', () => {
@@ -222,9 +293,9 @@ describe('UI magnification — the player preference', () => {
                     //    upstream of the split, so it cannot separate them.
                     expect(hudMagnification(vars)).toBeCloseTo(dialogMagnification(vars), 10);
 
-                    // 2. The smallest setting never breaches legibility.
+                    // 2. The smallest setting never breaches the floor.
                     expect(dialogMagnification(vars)).toBeGreaterThanOrEqual(
-                        MIN_UI_MAGNIFICATION - 1e-9,
+                        uiMagnificationFloor(w) - 1e-9,
                     );
 
                     // 3. The largest setting cannot push a dialog off-screen:
@@ -264,18 +335,36 @@ describe('UI magnification — the player preference', () => {
         }
     });
 
+    it('reaches SC 1.4.4’s 200% above the ceiling too', () => {
+        // The ceiling bounds the AUTOMATIC magnification only. If it were
+        // re-applied after the preference, the resize control would be dead
+        // on every monitor at or above the design size — which is most of
+        // them, and exactly the ones the ceiling engages on.
+        for (const [w, h] of [
+            [UI_DESIGN_WIDTH, UI_DESIGN_HEIGHT],
+            [2560, 1440],
+            [3840, 2160],
+        ]) {
+            const at1x = dialogMagnification(computeUiScaleVars(w, h));
+            const at2x = dialogMagnification(computeUiScaleVars(w, h, UI_SCALE_PREF_MAX));
+            expect(at1x, `${w}x${h}`).toBe(MAX_UI_MAGNIFICATION);
+            expect(at2x, `${w}x${h}`).toBeCloseTo(at1x * UI_SCALE_PREF_MAX, 10);
+        }
+    });
+
     it('still does something on a phone, where the automatic scale is floored', () => {
         // The reason the preference multiplies the FLOORED magnification and
         // not the raw fit: a portrait phone's raw magnification is ~0.5, so
         // multiplying that would leave the setting inert from 1x to 2.6x —
         // no effect at exactly the size where a player most wants one.
+        const floor = uiMagnificationFloor(390);
         const at1x = dialogMagnification(computeUiScaleVars(390, 844));
-        expect(at1x).toBe(MIN_UI_MAGNIFICATION);
+        expect(at1x).toBeCloseTo(floor, 10);
         const at2x = dialogMagnification(computeUiScaleVars(390, 844, UI_SCALE_PREF_MAX));
-        expect(at2x).toBeCloseTo(MIN_UI_MAGNIFICATION * UI_SCALE_PREF_MAX, 10);
+        expect(at2x).toBeCloseTo(floor * UI_SCALE_PREF_MAX, 10);
         // ...and the floor still catches the reduction that would breach it.
         const atMin = dialogMagnification(computeUiScaleVars(390, 844, UI_SCALE_PREF_MIN));
-        expect(atMin).toBe(MIN_UI_MAGNIFICATION);
+        expect(atMin).toBeCloseTo(floor, 10);
     });
 });
 
@@ -495,6 +584,32 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         // layouts off safe-area insets, which are physical device lengths.
         expect(widget).not.toMatch(/^\s*zoom:/m);
         expect(widget).toMatch(/env\(safe-area-inset/);
+    });
+
+    it('magnifies the screen-space move wheel from --ui-magnification too', () => {
+        // The other overlay sibling, and the same bug from the other end
+        // (owner 2026-09-21: "very tiny on my screen"). It never used the
+        // inert --ui-font-scale hook — it used `vmin` clamps, which track the
+        // viewport but stop dead at their caps, so a 2560x1440 monitor got a
+        // 620px compass with 19px move names. It now reads the model's own
+        // number on ONE length, `em` for the rest, exactly as the chat widget
+        // does.
+        const wheel = read(
+            'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component.ts',
+        );
+        expect(wheel).toMatch(/font-size:\s*calc\(14px \* var\(--ui-magnification, 3\)\)/);
+        // No second floor under it: MIN_UI_MAGNIFICATION is the only one, and
+        // it already holds the worst case at 14 x 1.3 = 18.2px.
+        expect(MIN_UI_MAGNIFICATION * 14).toBeGreaterThan(12);
+        // The two idioms that cannot work out here: the inert design-space
+        // hook, and a viewport clamp that caps (which is what "tiny on a big
+        // monitor" looked like in CSS).
+        expect(wheel).not.toMatch(/font-size:[^;\n]*--ui-font-scale/);
+        expect(wheel).not.toMatch(/font-size:[^;\n]*vmin/);
+        // ...and not a pane's `zoom` either — it would multiply the
+        // safe-area gutter, which is a physical device length.
+        expect(wheel).not.toMatch(/^\s*zoom:/m);
+        expect(wheel).toMatch(/env\(safe-area-inset/);
     });
 
     it('leaves no second magnification chain behind', () => {

@@ -64,7 +64,12 @@ import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/p
 // pre-existing `tsc -p tsconfig.app.json` failure on `main`, fixed here
 // because this ticket edits the file and cannot verify itself around it.
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS, animationsForMoves } from '../../../shared/config/sprite-animation-sets';
+import {
+    HUB_NPC_ANIMATIONS,
+    HUB_PLAYER_ANIMATIONS,
+    HUB_STATION_ANIMATIONS,
+    animationsForMoves,
+} from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
@@ -618,8 +623,10 @@ export class PlotScene extends DistrictScene {
 
         try {
             const info = getPMDSpriteInfo('Kecleon');
+            // The stall keeper stands in the tent opening and never leaves
+            // it — the same one-atlas bargain every counter in town is on.
             const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, 'Kecleon', {
-                animations: HUB_NPC_ANIMATIONS,
+                animations: HUB_STATION_ANIMATIONS,
             });
             if (!manager || !this.scene.isActive()) return;
             const driver = new PMDAnimationDriver(this, manager);

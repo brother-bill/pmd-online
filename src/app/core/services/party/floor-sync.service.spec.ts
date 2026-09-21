@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { DOJO_DEFAULT_RULESET } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import { initialFloorState, upsertPeer } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
 import type { FloorEvent, FloorHistoryRequest, FloorHistoryPage, GridPos } from '../../../shared/lib/multiplayer/protocol';
 import { FloorSyncService } from './floor-sync.service';
 import { PartySessionService } from './party-session.service';
@@ -803,5 +804,107 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             expect(session.sent.map(e => e.body.kind)).toEqual(['itemClaimed']);
             expect(rolledBack).toEqual([]);
         });
+    });
+
+    // ─── a defeated player leaves the round (owner report 2026-09-21) ───
+
+    /** Put an enemy on the floor so the danger-scoped lockstep is live. */
+    function seedCombat(): void {
+        sync.seedFloorEnemies([{ enemyId: 'enemy-1', pos: { x: 7, y: 6 }, dir: 'down' }]);
+    }
+
+    function presenceHp(peerId: string, hp: number): void {
+        session.presence = session.presence.map(p => (p.peerId === peerId ? { ...p, hp } : p));
+    }
+
+    it('a co-op KO is host-ordered, and the round stops waiting on the body', () => {
+        hostFloor();
+        seedCombat();
+        // Everyone is in range; the round is owed by all three
+        sync.submitIntent({ kind: 'wait' });
+        session.onFloorIntent!({ from: PEER, intent: { kind: 'wait' }, sentAt: 0 }, PEER);
+        expect(sync.round()).toBe(0);
+        expect(sync.roundPeers().find(p => p.peerId === VICTIM)?.engaged).toBe(true);
+
+        // VICTIM falls and reports it; the host confirms against presence
+        session.sent = [];
+        presenceHp(VICTIM, 0);
+        session.onFloorIntent!({ from: VICTIM, intent: { kind: 'faint' }, sentAt: 0 }, VICTIM);
+
+        expect(session.sent.map(e => e.body.kind)).toEqual(['peerFainted', 'roundAdvanced']);
+        expect(sync.isDownedShared(VICTIM)).toBe(true);
+        expect(sync.round()).toBe(1);
+        expect(sync.roundPeers().find(p => p.peerId === VICTIM)?.engaged).toBe(false);
+    });
+
+    it('a teammate walks through the tile the body is lying on', () => {
+        hostFloor();
+        seedCombat();
+        presenceHp(VICTIM, 0);
+        session.onFloorIntent!({ from: VICTIM, intent: { kind: 'faint' }, sentAt: 0 }, VICTIM);
+        session.sent = [];
+
+        // PEER steps onto VICTIM's tile (7,5). Before the fix this came back
+        // as moveRejected and PEER's sprite snapped to where it started.
+        session.onFloorIntent!(
+            { from: PEER, intent: { kind: 'move', to: { x: 7, y: 5 } }, sentAt: 0 },
+            PEER,
+        );
+        const kinds = session.sent.map(e => e.body.kind);
+        expect(kinds).toContain('peerMoved');
+        expect(kinds).not.toContain('moveRejected');
+    });
+
+    it('re-asserts our own KO until the host’s presence view catches up', async () => {
+        hostFloor();
+        seedCombat();
+        // Presence is a ~100ms sample on its own clock, so our faint intent
+        // can legitimately arrive before the HP that proves it.
+        sync.selfVitals = () => ({ hp: 20, maxHp: 20 });
+        sync.reportSelfFainted();
+        expect(session.sent).toEqual([]);
+        expect(sync.isSelfDowned()).toBe(false);
+
+        // Too soon to replay — the back-stop is not a busy loop
+        sync.reassertSelfFaint();
+        expect(session.sent).toEqual([]);
+
+        sync.selfVitals = () => ({ hp: 0, maxHp: 20 });
+        await vi.advanceTimersByTimeAsync(DEFEAT_REASSERT_INTERVAL_MS);
+        sync.reassertSelfFaint();
+        expect(session.sent.map(e => e.body.kind)).toContain('peerFainted');
+        expect(sync.isSelfDowned()).toBe(true);
+
+        // Once the ordered echo has landed the back-stop goes quiet
+        session.sent = [];
+        await vi.advanceTimersByTimeAsync(DEFEAT_REASSERT_INTERVAL_MS);
+        sync.reassertSelfFaint();
+        expect(session.sent).toEqual([]);
+    });
+
+    it('F2: a forged faint concedes the forger’s own body, never a teammate’s', () => {
+        hostFloor();
+        // PEER, on a modified client, claims VICTIM went down. VICTIM is at
+        // full HP and PEER is the one who is actually on the floor at 0.
+        presenceHp(PEER, 0);
+        session.onFloorIntent!({ from: VICTIM, intent: { kind: 'faint' }, sentAt: 0 }, PEER);
+        expect(sync.isDownedShared(VICTIM)).toBe(false);
+        expect(sync.isDownedShared(PEER)).toBe(true);
+    });
+
+    it('a revive puts them back on the board and back in the round roster', () => {
+        hostFloor();
+        seedCombat();
+        presenceHp(VICTIM, 0);
+        session.onFloorIntent!({ from: VICTIM, intent: { kind: 'faint' }, sentAt: 0 }, VICTIM);
+        session.sent = [];
+
+        session.onFloorIntent!(
+            { from: PEER, intent: { kind: 'reviveTeammate', targetPeerId: VICTIM }, sentAt: 0 },
+            PEER,
+        );
+        expect(session.sent.map(e => e.body.kind)).toEqual(['peerRevived']);
+        expect(sync.isDownedShared(VICTIM)).toBe(false);
+        expect(sync.roundPeers().find(p => p.peerId === VICTIM)?.engaged).toBe(true);
     });
 });

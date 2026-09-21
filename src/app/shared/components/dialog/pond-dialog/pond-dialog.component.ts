@@ -19,6 +19,7 @@ import {
     type PmdFishingRecord,
 } from '../../../lib/fishing/fishing-records';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 
 interface LogRow {
     species: string;
@@ -39,29 +40,27 @@ interface LogRow {
     selector: 'app-pond-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent, PmdTabStripComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.fishing.ui.title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.fishing.ui.title') }}</h2>
             <p class="tickets" role="status" pmdDialogHeader>
                 🎟 {{ record().tickets }} {{ t('story.fishing.ui.tickets') }}
             </p>
-            <div class="tabs" role="tablist" pmdDialogHeader>
-                @for (tabDef of tabs; track tabDef.key) {
-                    <button
-                        type="button"
-                        role="tab"
-                        class="tab"
-                        [attr.aria-selected]="tab() === tabDef.key"
-                        [class.active]="tab() === tabDef.key"
-                        (click)="tab.set(tabDef.key)"
-                    >
-                        {{ t(tabDef.labelKey) }}
-                    </button>
-                }
-            </div>
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
+                class="tabs"
+                pmdDialogHeader
+                [tabs]="tabs"
+                [selected]="tab()"
+                (selectedChange)="tab.set($event)"
+                [ariaLabel]="t('story.fishing.ui.title')" />
 
-            <div class="tab-panel">
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(tab())"
+                [attr.aria-labelledby]="strip.tabId(tab())">
                 @if (tab() === 'fish') {
                     <p class="blurb">{{ t('story.fishing.ui.blurb') }}</p>
                     <!-- The playtest question this tab exists to answer is
@@ -208,23 +207,8 @@ interface LogRow {
                 color: var(--pmd-gold-bright);
             }
             .tabs {
-                display: flex;
-                gap: 4px;
+                display: block;
                 margin-bottom: 8px;
-            }
-            .tab {
-                flex: 1;
-                background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px 4px 0 0;
-                color: inherit;
-                font: inherit;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 6px;
-                cursor: pointer;
-            }
-            .tab.active {
-                background: rgba(255, 255, 255, 0.25);
             }
             .tab-panel {
                 height: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333));
@@ -355,10 +339,11 @@ export class PondDialogComponent {
     private readonly townRecords = inject(TownRecordsService);
     private readonly trans = inject(TranslationService);
 
+    /** Labels resolved once: the strip prints strings, not keys. */
     protected readonly tabs = [
-        { key: 'fish' as const, labelKey: 'story.fishing.ui.tab.fish' },
-        { key: 'log' as const, labelKey: 'story.fishing.ui.tab.log' },
-        { key: 'rods' as const, labelKey: 'story.fishing.ui.tab.rods' },
+        { key: 'fish' as const, label: this.t('story.fishing.ui.tab.fish') },
+        { key: 'log' as const, label: this.t('story.fishing.ui.tab.log') },
+        { key: 'rods' as const, label: this.t('story.fishing.ui.tab.rods') },
     ];
     protected readonly tab = signal<'fish' | 'log' | 'rods'>('fish');
     protected readonly record = signal<PmdFishingRecord>(emptyFishingRecord());

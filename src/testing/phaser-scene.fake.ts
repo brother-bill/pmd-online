@@ -35,6 +35,8 @@ export interface FakeSprite {
     rotation: number;
     scaleX: number;
     scaleY: number;
+    /** Real Phaser sprites start visible; a badge row rides its anchor's. */
+    visible: boolean;
     /** Texture key passed to `add.sprite` (beams namespace theirs). */
     texture: string;
     /** Atlas frame — `add.sprite`'s 4th argument, then `setFrame`. */
@@ -72,6 +74,7 @@ export interface FakeSprite {
     setPosition(x: number, y: number): FakeSprite;
     setDepth(depth: number): FakeSprite;
     setAlpha(alpha: number): FakeSprite;
+    setVisible(visible: boolean): FakeSprite;
     setOrigin(): FakeSprite;
     setRotation(rotation: number): FakeSprite;
     setScale(x?: number, y?: number): FakeSprite;
@@ -223,6 +226,7 @@ function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite 
         rotation: 0,
         scaleX: 1,
         scaleY: 1,
+        visible: true,
         texture,
         frame,
         destroyed: false,
@@ -268,6 +272,10 @@ function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite 
         },
         setAlpha(alpha) {
             sprite.alpha = alpha;
+            return sprite;
+        },
+        setVisible(visible) {
+            sprite.visible = visible;
             return sprite;
         },
         setOrigin: () => sprite,

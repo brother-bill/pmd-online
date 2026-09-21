@@ -70,6 +70,18 @@ function marketStub(overrides: Partial<Record<string, unknown>> = {}) {
     };
 }
 
+/**
+ * A counter's tab, by the words on it. The strip owns the ids now, so
+ * nothing outside it should be spelling one out — and a label lookup fails
+ * loudly on a renamed key, which an id never did.
+ */
+function tab(element: HTMLElement, key: string): HTMLButtonElement {
+    const label = lookup(`story.market.tabs.${key}`);
+    return [...element.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+        button => button.textContent!.trim() === label,
+    )!;
+}
+
 /** Let the component's async loads settle, then re-render. */
 async function flush(fixture: { detectChanges(): void }): Promise<void> {
     for (let i = 0; i < 3; i++) {
@@ -87,7 +99,13 @@ async function render(market: ReturnType<typeof marketStub>) {
             { provide: MarketService, useValue: market },
             { provide: SaveService, useValue: { getProfile: async () => ({ rankPoints: 0 }) } },
             { provide: SyncService, useValue: { markDirty: () => undefined } },
-            { provide: DialogService, useValue: { confirm: async () => false } },
+            {
+                provide: DialogService,
+                // `drivesInput` is what the shared tab strip asks before it
+                // answers a shoulder or its keyboard pair; a stub without it
+                // throws out of a document listener, where nothing catches.
+                useValue: { confirm: async () => false, drivesInput: () => true },
+            },
             { provide: StoryStateService, useValue: { speciesName: (s: string) => s } },
             { provide: TranslationService, useValue: transStub },
         ],
@@ -115,7 +133,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         let resolve!: (result: { data: MarketPage; source: string }) => void;
         browse.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
         element.querySelector<HTMLButtonElement>('th button')!.click();
-        element.querySelector<HTMLButtonElement>('#post-tab-vault')!.click();
+        tab(element, 'vault').click();
         await flush(fixture);
         resolve({ data: emptyMarketPage, source: 'server' });
         await flush(fixture);
@@ -134,7 +152,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         const myListings = vi.fn();
         const fixture = await render(marketStub({ browse, vault, imports, parcels, myListings }));
         const element = fixture.nativeElement as HTMLElement;
-        element.querySelector<HTMLButtonElement>('#post-tab-market')!.click();
+        tab(element, 'market').click();
         await flush(fixture);
         expect(browse).toHaveBeenCalledTimes(1);
         element.querySelector<HTMLButtonElement>('.pager button:last-child')!.click();

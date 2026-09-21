@@ -35,6 +35,22 @@ export interface SceneRegistryEntry {
      * the sidebar keeps that one branch.
      */
     locationKey?: string;
+    /**
+     * This scene already binds ENTER to something of its own, so chat must
+     * not take it (`sceneClaimsEnter`).
+     *
+     * Owner, 2026-09-21: Enter with no menu open opens the chat composer.
+     * But the hub has bound Enter to the dungeon gate since it shipped, and
+     * the club to "use the thing in front of you" — a collision real enough
+     * that the two-client harness carried a retry loop around it. "When no
+     * menu is open" cannot be decided per call site without somebody
+     * guessing, so it is decided HERE, once, and both worlds read it: the
+     * Angular widget skips Enter on a claiming scene (so the keystroke
+     * reaches Phaser at all), and the claiming scene's own handler is what
+     * acts on it. `scene-registry.spec.ts` fails if a scene grows a
+     * `keydown-ENTER` handler without saying so on this line.
+     */
+    claimsEnter?: boolean;
 }
 
 /**
@@ -56,6 +72,8 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         world: true,
         presence: 'hub',
         locationKey: 'story.party.location.hub',
+        // Enter opens the dungeon gate here (hub-world.scene.ts).
+        claimsEnter: true,
     },
     { key: Scenes.HomeRoom, world: true, presence: 'plot', locationKey: 'story.party.location.plot' },
     { key: Scenes.Dungeon, world: true, presence: 'dungeon' },
@@ -84,7 +102,8 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
      * Multiplayer (doc 26 §10.6) adds `presence: 'club'` here, to the
      * `PresenceLocation` union and to the sidebar's label, together.
      */
-    { key: Scenes.Club, world: false },
+    // Enter is one of the club's three "use it" keys (club.scene.ts).
+    { key: Scenes.Club, world: false, claimsEnter: true },
 ];
 
 /** Scene keys you can be standing in with a party (the chat pill's list). */
@@ -108,4 +127,14 @@ export function locationKeyFor(location: PresenceLocation | undefined): string |
 /** The presence tag a scene key broadcasts, if it is a world scene. */
 export function presenceForScene(key: string): PresenceLocation | undefined {
     return SCENE_REGISTRY.find(entry => entry.key === key)?.presence;
+}
+
+/**
+ * True when this scene has its own use for ENTER, so chat must leave the
+ * key alone there (see `claimsEnter`). An unknown key — a scene that is not
+ * registered at all — reads as "does not claim it", which is the safe
+ * answer: chat opening is recoverable, a swallowed keystroke is not.
+ */
+export function sceneClaimsEnter(key: string): boolean {
+    return SCENE_REGISTRY.find(entry => entry.key === key)?.claimsEnter === true;
 }

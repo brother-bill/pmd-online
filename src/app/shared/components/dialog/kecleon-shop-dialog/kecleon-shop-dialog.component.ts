@@ -10,7 +10,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
@@ -19,6 +18,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import {
@@ -204,11 +204,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
-        Tabs,
-        TabList,
-        Tab,
-        TabPanel,
-        TabContent,
+        PmdTabStripComponent,
         Grid,
         GridRow,
         GridCell,
@@ -217,53 +213,35 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
         PmdCursorRailComponent,
     ],
     template: `
-        <app-pmd-dialog-frame ngTabs [label]="title" size="full" scroll="none">
+        <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <p class="money" role="status" pmdDialogHeader>💰 {{ money() }} Poké</p>
-            <div
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
                 class="tabs"
                 [class.shelves]="kind === 'wares'"
-                ngTabList
                 pmdDialogHeader
-                data-pmd-arrow-owner
-                [selectedTab]="tab()"
-                (selectedTabChange)="switchTab($event)"
-                [attr.aria-label]="title"
-                (keydown)="onTabKeydown($event)">
-                <!-- tabDef, not t: a one-letter loop variable shadows the
-                     component's own t() translate helper for every expression
-                     inside the block, and the compiler's complaint ("this
-                     expression is not callable") names the wrong thing. -->
-                @for (tabDef of tabs; track tabDef.key) {
-                <!-- Gamepad confirm dispatches click without a pointerdown. -->
-                <button
-                    type="button"
-                    ngTab
-                    [value]="tabDef.key"
-                    #tabControl="ngTab"
-                    class="tab"
-                    (click)="tabControl.open()">
-                    {{ tabDef.label }}
-                </button>
-                }
-            </div>
+                [tabs]="tabs"
+                [selected]="tab()"
+                (selectedChange)="switchTab($event)"
+                [ariaLabel]="title" />
 
-            <!-- One pane per tab, but only the SELECTED one is instantiated
-                 (preserveContent false), so the counter holds exactly one
-                 grid at a time and a tab change builds a fresh one. That is
-                 what makes "the cursor comes home" true by construction:
-                 ngGrid owns its own active cell and exposes no way to move
-                 it, so a grid that survived the switch would keep its roving
-                 tabindex on the previous shelf's cell — the highlight would
-                 come home and the next Tab into the shelf would not. -->
-            @for (shelf of tabs; track shelf.key) {
+            <!-- ONE pane at a time, and REBUILT when the shelf changes: the
+                 loop plus the test is what destroys the old block and creates
+                 a new one, where a bare @if on the shelf value would keep the
+                 same block alive (its condition never stops being true) and
+                 with it the same grid. That rebuild is what makes "the cursor
+                 comes home" true by construction — ngGrid owns its own active
+                 cell and exposes no way to move it, so a grid that survived
+                 the switch would keep its roving tabindex on the previous
+                 shelf's cell: the highlight would come home and the next Tab
+                 into the shelf would not. -->
+            @for (shelf of tabKeys; track shelf) { @if (tab() === shelf) {
             <div
                 class="pane"
-                ngTabPanel
-                [value]="shelf.key"
-                [preserveContent]="false"
-                (focus)="onPaneFocus($event)">
-                <ng-template ngTabContent>
+                role="tabpanel"
+                [id]="strip.panelId(shelf)"
+                [attr.aria-labelledby]="strip.tabId(shelf)">
                 <ul
                     class="grid"
                     ngGrid
@@ -373,9 +351,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     </div>
                 </div>
                 }
-                </ng-template>
             </div>
-            }
+            } }
 
             <div class="footer" pmdDialogFooter>
                 <!-- One ROW, not three stacked blocks. Every authored pixel of
@@ -429,49 +406,19 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             }
 
             .tabs {
-                display: flex;
-                gap: 4px;
+                display: block;
                 margin-bottom: 8px;
             }
 
-            .tab {
-                flex: 1;
-                background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px 4px 0 0;
-                color: inherit;
-                font: inherit;
-                padding: 6px;
-                cursor: pointer;
-            }
-
+            /* Eleven shelves do not fit on one line, and a tab must never
+               shrink below its label — shrinking is what stops a wrap from
+               happening. The strip already wraps; these are the "do not
+               shrink" and "a point smaller" halves, handed to it as custom
+               properties (which inherit through emulated encapsulation)
+               rather than reached for with ::ng-deep. */
             .tabs.shelves {
-                flex-wrap: wrap;
-            }
-
-            /* 1 0 auto, not 1: a shelf tab must never shrink below its
-               label, because shrinking is what stops a wrap from happening. */
-            .tabs.shelves .tab {
-                flex: 1 0 auto;
-                /* 5px, not 4: the frame paints its focus ring 5px in from
-                   the border edge, so anything tighter puts the ring on the
-                   label (dialog-focus-indicator.spec.ts). */
-                padding: 5px 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                /* Screen space re-resolves and re-rounds 'normal' at every
-                   used size (ui-scale.config.ts); state the box. */
-                line-height: 1.2;
-            }
-
-            /* Aria owns the selected state now, so the style keys off the
-               attribute it sets rather than a class the template duplicated.
-               Underlined as well as filled — never colour alone (1.4.1). */
-            .tab[aria-selected='true'] {
-                background: rgba(255, 255, 255, 0.25);
-                color: var(--pmd-gold-bright);
-                border-color: var(--pmd-gold-bright);
-                text-decoration: underline;
-                text-underline-offset: 3px;
+                --pmd-tab-flex: 1 0 auto;
+                --pmd-tab-font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
             .pane {
@@ -815,6 +762,8 @@ export class KecleonShopDialogComponent {
                   { key: 'sell' as const, label: 'Sell' },
               ];
 
+    /** Just the keys, for the loop that rebuilds the pane (see the template). */
+    protected readonly tabKeys: readonly ShopTab[] = this.tabs.map(entry => entry.key);
     protected readonly tab = signal<ShopTab>(this.tabs[0].key);
     protected readonly money = signal(0);
     protected readonly stock = signal<ShopStockEntry[]>([]);
@@ -1158,9 +1107,7 @@ export class KecleonShopDialogComponent {
      * from the cursor, so it would open on a page that is not there (§3.1
      * arrived at from the other end).
      */
-    protected switchTab(value: unknown): void {
-        if (!this.tabs.some(t => t.key === value)) return;
-        const tab = value as ShopTab;
+    protected switchTab(tab: ShopTab): void {
         if (this.tab() === tab) return;
         this.tab.set(tab);
         this.panelRow.set(null);
@@ -1168,14 +1115,6 @@ export class KecleonShopDialogComponent {
         // bring the MIRROR home; the new grid starts at cell one and its
         // roving tabindex with it.
         this.cursor.set(0);
-    }
-
-    /** Aria owns Left/Right; Up/Down lets a controller leave the tab strip. */
-    protected onTabKeydown(event: KeyboardEvent): void {
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.dialogs.walkFocus(event.key === 'ArrowDown' ? 1 : -1);
     }
 
     // ─── the action menu ───
@@ -1215,22 +1154,6 @@ export class KecleonShopDialogComponent {
         const index = this.panelIndex;
         this.panelRow.set(null);
         afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
-    }
-
-    /**
-     * The tabpanel-shaped guard storage states: `@angular/aria` gives a
-     * visible panel `tabindex="0"`, and the app's one focus ring is INSET on
-     * `:focus`, so a container that KEEPS focus paints a gold border around
-     * the whole grid and reads as "the grid is selected". This pane carries
-     * no tabindex of its own, so the case is defensive here — and it stays,
-     * because the one thing that must never happen is focus resting on the
-     * box instead of on the cursor. Only when the pane itself is the target:
-     * a focus event bubbling up from a cell must be left alone.
-     */
-    protected onPaneFocus(event: FocusEvent): void {
-        if (event.target !== event.currentTarget) return;
-        if (this.panelRow()) this.focusPanel();
-        else this.grid()?.focusCursor();
     }
 
     /**

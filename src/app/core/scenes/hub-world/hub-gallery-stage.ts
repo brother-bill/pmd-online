@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { EventBus } from '../../../shared/events';
 import { AppEvents } from '../../../shared/events';
 import { DungeonConfig, tileToWorld, worldToTile } from '../../../shared/config/dungeon.config';
-import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { EFFECT_DEPTH_OVER } from '../../../shared/lib/dungeon/particle/particle-loader.service';
@@ -206,7 +206,8 @@ export class HubGalleryStage implements GalleryStage {
                 this.scene,
                 DUMMY_DEX,
                 'Substitute',
-                { animations: HUB_NPC_ANIMATIONS },
+                // It is a dummy: it stands there and gets measured against.
+                { animations: HUB_STATION_ANIMATIONS },
             );
             if (!manager || !this.scene.scene.isActive() || this.dummyDriver) return;
             const driver = new PMDAnimationDriver(this.scene, manager);

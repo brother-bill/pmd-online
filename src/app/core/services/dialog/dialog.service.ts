@@ -11,6 +11,29 @@ import {
     type ConfirmData,
 } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
+import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
+
+/**
+ * A panel opened from INSIDE the top dialog that owns the pad while it is
+ * showing — an anchored row menu lifted into its own CDK overlay
+ * (`PmdRowMenuComponent`).
+ *
+ * The pad needs this and the keyboard does not, and the asymmetry is real:
+ * a key event carries a target, so a widget that owns the arrows can say so
+ * in the DOM (`data-pmd-arrow-owner`) and this service's capture-phase
+ * listener stands down. A gamepad button carries nothing — it arrives as a
+ * named action on an observable, and every subscriber sees it. So the panel
+ * has to say, out of band, "I am where the pad is now": B closes ME rather
+ * than the dialog, and the focus walk and A button scope to my items rather
+ * than to a pane the panel is no longer inside (a portaled overlay is a
+ * sibling of the dialog, not a descendant of it).
+ */
+export interface DialogInputClaim {
+    /** The panel the pad's walk, its A button and its arrows are scoped to. */
+    readonly element: HTMLElement;
+    /** What B does instead of closing the dialog. */
+    readonly cancel: () => void;
+}
 
 export interface PmdDialogOptions {
     /**
@@ -74,23 +97,6 @@ const ARROW_NATIVE_INPUT_TYPES = new Set([
     'radio',
 ]);
 
-/**
- * `<input>` types that hold no typed text, so W/A/S/D on one is a direction
- * rather than a character. Everything NOT here (text, search, number, date,
- * and any unknown type — the DOM reports those as `'text'`) keeps the letter.
- */
-const NON_TEXT_INPUT_TYPES = new Set([
-    'checkbox',
-    'radio',
-    'range',
-    'color',
-    'file',
-    'button',
-    'submit',
-    'reset',
-    'image',
-]);
-
 /** The walker's keys, mirrored onto the dialog cursor (see `navKeyFor`). */
 const WASD_TO_ARROW: Record<string, string> = {
     w: 'ArrowUp',
@@ -140,6 +146,8 @@ export class DialogService {
 
     /** Open refs, oldest → newest; the last entry is the top dialog. */
     private readonly openRefs: DialogRef<unknown>[] = [];
+    /** Panels that have taken the pad off the dialog, oldest → newest. */
+    private readonly inputClaims: DialogInputClaim[] = [];
     private readonly openCount = signal(0);
     /** When the last dialog closed — back-to-back opens are continuations. */
     private lastClosedAt = 0;
@@ -210,6 +218,14 @@ export class DialogService {
                     break;
                 }
                 case PAD_ACTIONS.CANCEL: {
+                    // A claimed panel answers B first — otherwise the one
+                    // press that should dismiss an open row menu closes the
+                    // dialog it was opened from.
+                    const claim = this.inputClaims[this.inputClaims.length - 1];
+                    if (claim) {
+                        claim.cancel();
+                        break;
+                    }
                     const top = this.openRefs[this.openRefs.length - 1];
                     if (top && !top.config.disableClose) top.close();
                     break;
@@ -285,11 +301,48 @@ export class DialogService {
         this.dialog.closeAll();
     }
 
-    /** The top dialog's container element (focus-walk scope). */
+    /**
+     * Take the pad for a panel opened from inside the top dialog, until the
+     * returned function is called. See `DialogInputClaim`.
+     *
+     * Stacked, so a menu opened over a menu releases in the order it was
+     * claimed and the one underneath is still claimed when it does.
+     */
+    claimInput(claim: DialogInputClaim): () => void {
+        this.inputClaims.push(claim);
+        return () => {
+            const index = this.inputClaims.indexOf(claim);
+            if (index >= 0) this.inputClaims.splice(index, 1);
+        };
+    }
+
+    /**
+     * Where the pad's focus walk lives right now: a claimed panel if one is
+     * up, otherwise the top dialog's container element.
+     */
     private topPane(): HTMLElement | null {
+        const claim = this.inputClaims[this.inputClaims.length - 1];
+        if (claim) return claim.element;
         const top = this.openRefs[this.openRefs.length - 1];
         const overlay = top?.overlayRef.overlayElement;
         return overlay?.querySelector<HTMLElement>('cdk-dialog-container') ?? overlay ?? null;
+    }
+
+    /**
+     * Is this element inside the surface the pad and the dialog shortcuts are
+     * currently driving?
+     *
+     * A gamepad button carries no target (see `DialogInputClaim`), and a
+     * document-level shortcut key sees every dialog at once, so a widget that
+     * claims a button has to ask whether it is the one being driven. Three
+     * answers fall out of `topPane()` for free and all three are the ones we
+     * want: a strip in a dialog UNDER another dialog says no, a strip in the
+     * top dialog says yes, and a strip goes inert the moment a row menu
+     * claims the pad — that panel is a sibling overlay, so it contains
+     * nothing of the dialog it was opened from.
+     */
+    drivesInput(element: Element | null): boolean {
+        return !!element && (this.topPane()?.contains(element) ?? false);
     }
 
     /**
@@ -430,26 +483,6 @@ export class DialogService {
     }
 
     /**
-     * Does this control turn a typed letter into text? W/A/S/D is a direction
-     * everywhere EXCEPT here, where it is four letters of someone's team name.
-     *
-     * Deliberately the opposite shape to `usesArrowsNatively`: that one lists
-     * the input types that DO answer arrows, this one lists the few that do
-     * NOT take typed characters, so an unknown or unrecognised `type` (which
-     * the DOM normalises to `'text'`) lands on the side that keeps the letter.
-     * Eating a keystroke in a text field is not recoverable by the player;
-     * declining to walk the cursor is.
-     */
-    private acceptsTypedText(target: HTMLElement | null): boolean {
-        if (!target) return false;
-        if (target.isContentEditable) return true;
-        // A select's own typeahead jumps to the option starting with the letter
-        if (target.tagName === 'SELECT' || target.tagName === 'TEXTAREA') return true;
-        if (target.tagName !== 'INPUT') return false;
-        return !NON_TEXT_INPUT_TYPES.has((target as HTMLInputElement).type);
-    }
-
-    /**
      * The direction this keypress means, or null when it means nothing here.
      *
      * W/A/S/D answers exactly where the arrow keys answer — reported as "I can
@@ -467,7 +500,7 @@ export class DialogService {
         if (event.ctrlKey || event.metaKey || event.altKey) return null;
         const mapped = WASD_TO_ARROW[event.key.toLowerCase()];
         if (!mapped) return null;
-        return this.acceptsTypedText(target) ? null : mapped;
+        return acceptsTypedText(target) ? null : mapped;
     }
 
     private readonly onKeydown = (event: KeyboardEvent): void => {
