@@ -1462,5 +1462,25 @@
             "w": 8,
             "h": 104
         }
+    ],
+    "entrances": [
+        {
+            "name": "entrance_west",
+            "x": 12,
+            "y": 392,
+            "into": "E"
+        },
+        {
+            "name": "entrance_east",
+            "x": 1140,
+            "y": 392,
+            "into": "W"
+        },
+        {
+            "name": "spawn",
+            "x": 1116,
+            "y": 388,
+            "into": "W"
+        }
     ]
 }

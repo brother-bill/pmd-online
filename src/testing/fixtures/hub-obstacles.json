@@ -3037,5 +3037,6 @@
         }
     ],
     "stations": [],
-    "exits": []
+    "exits": [],
+    "entrances": []
 }
