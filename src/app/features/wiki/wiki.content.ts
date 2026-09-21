@@ -215,6 +215,9 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Random]: 'Fires a different trap’s effect at random.',
     [TrapType.Sticky]: 'Glues one pile in the bag shut — or the item the stepper is holding. A stuck pile cannot be used, thrown, given, dropped or sold, and a stuck held item cannot be taken off at all; a Cleanse Orb is the only way out.',
     [TrapType.Trigger]: 'Rings the floor rather than doing anything itself — everything nearby knows where you are.',
+    [TrapType.Grudge]: BALANCE.grudgeTrapRelativeToStepper
+        ? 'Turns whoever sprang it against the other side: every Pokémon opposing the stepper bears a grudge, and knocking one out empties the PP of the move that did it.'
+        : 'Nothing happens to the stepper. Every enemy on the floor bears a grudge instead, and knocking one out empties the PP of the move that did it — so a Grudge Trap is paid for later, one move at a time. The regular attack has no PP, so it is always free.',
     [TrapType.WonderTile]: 'Not a trap at all. A permanent, always-visible tile that wipes stat changes and shakes off conditions.',
 };
 
@@ -227,6 +230,17 @@ export const WONDER_TILE_TABLE: WikiTable = {
         ['Cured', WONDER_TILE.cured.map(type => STATUS_META[type].label).join(', ')],
         ['Left on you', WONDER_TILE.kept.map(type => STATUS_META[type].label).join(', ')],
     ],
+};
+
+/**
+ * How many hazards and how many always-on tiles the registry holds. Read
+ * rather than written, because the prose beside the table used to say
+ * "Twenty traps and one tile" — a sentence that was correct on the day it
+ * was typed and would have been a lie the moment the Grudge row landed.
+ */
+export const TRAP_COUNTS = {
+    traps: TRAP_DEFS.filter(def => def.kind === 'trap').length,
+    tiles: TRAP_DEFS.filter(def => def.kind === 'tile').length,
 };
 
 export const TRAP_TABLE_WIKI: WikiTable = {
@@ -617,7 +631,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'traps', title: 'Traps & tiles',
-        summary: 'Twenty traps and one tile that is a gift. The table is generated from the trap registry, so it is never behind the game.',
+        summary: TRAP_COUNTS.tiles === 1
+            ? `${TRAP_COUNTS.traps} traps, and one tile that is a gift rather than a hazard. The count and the table are both read from the trap registry, so neither can fall behind the game.`
+            : `${TRAP_COUNTS.traps} traps, and ${TRAP_COUNTS.tiles} tiles that are gifts rather than hazards. The count and the table are both read from the trap registry, so neither can fall behind the game.`,
         sources: [
             'src/app/shared/config/trap-table.ts',
             'src/app/shared/lib/dungeon/turn-system/trap-effect-handler.ts',
@@ -632,8 +648,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Ground traps need a foot on the plate, so Flying types and Pokémon with Levitate float over them. Gas, falling and summoning traps catch everyone.',
                 'Trap Seer stops a hidden trap from firing and reveals it instead. Trap Buster gives you a chance to destroy one outright. Trap Avoider keeps allies off them.',
                 'Enemies trigger traps too, which is occasionally worth arranging.',
+                'A trap you have found stays on the minimap as an orange cross for the rest of the floor. Only ones that have actually been found are marked — no item and no skill puts an unmet trap on the map.',
             ], table: TRAP_TABLE_WIKI,
-            note: 'The Grudge Trap is the one canon trap with no row here. Everything it needs now exists, so it is a missing table entry rather than a missing mechanic.' },
+            note: BALANCE.grudgeTrapRelativeToStepper
+                ? 'Every canon trap now has a row. The Grudge Trap curses whichever side did not step on it, so an enemy that springs one puts the grudge on your team.'
+                : 'Every canon trap now has a row. The Grudge Trap curses the enemies whoever springs it — a wild Pokémon that steps on one curses its own kind, because the alternative would make an enemy tripping a hazard a favour to you.' },
             { title: 'The Wonder Tile', paragraphs: [
                 'The Wonder Tile is the exception to everything above: permanent, always drawn, never used up, and worth walking onto. It wipes every stat change — yours included, so it is not free — and shakes off the conditions a tile is allowed to cure.',
                 'Which conditions those are is decided by a rule rather than a list. A guard you put on yourself is never stripped, because a tile that removed your own Reflect would be a hazard wearing a boon’s sprite. An affliction with no timer — the poisons, burn, a Leech Seed — is the kind that needs an item or the end of the floor, and the tile leaves it. Everything with a turn counter of its own is ended early.',
@@ -846,8 +865,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ? `Without the zoom pair the dungeon camera is pinned at ×${BALANCE.dungeonZoom.base} for the whole run. The wheel and the pinch are not ignored — they answer, out loud, naming the item that would let them work. Only the dungeon camera is gated: the town, the districts and the club are unchanged.`
                     : `The dungeon camera currently zooms for everybody, so the zoom pair grants something already free.`,
             ], table: SPECS_TABLE,
-            difference: 'X-Ray Specs deliberately do not show the stairs, and they do not show traps. Hiding the staircase is a rule this game has (a hidden staircase is only on the map once you have actually been next to it), and an item that handed it to you would make that rule unobservable. Traps were a separate pair of glasses in the original games, and that pair is not in this one.',
-            note: `Swapping the leader's held item mid-floor moves the camera on its own, and this is deliberate rather than a glitch: if you are zoomed out at ×3 wearing the zoom pair and you give yourself something else — or hand the lead to a teammate who is not wearing them — the view snaps back to ×${BALANCE.dungeonZoom.base} within a frame. A pulled-out view that outlived the item would be the gate leaking. No item reveals traps on the map at all.` },
+            difference: 'X-Ray Specs deliberately do not show the stairs, and they do not show traps. Hiding the staircase is a rule this game has (a hidden staircase is only on the map once you have actually been next to it), and an item that handed it to you would make that rule unobservable. Traps were a separate pair of glasses in the original games, and that pair is not in this one — the minimap marks the traps you have already met, and no item widens that.',
+            note: `Swapping the leader's held item mid-floor moves the camera on its own, and this is deliberate rather than a glitch: if you are zoomed out at ×3 wearing the zoom pair and you give yourself something else — or hand the lead to a teammate who is not wearing them — the view snaps back to ×${BALANCE.dungeonZoom.base} within a frame. A pulled-out view that outlived the item would be the gate leaking. No item reveals an unmet trap on the map at all.` },
             { title: 'Stones and evolution items', paragraphs: [
                 `${ITEM_COUNTS.stones} Mega stones are in the game. A stone is held, not used: equip it on the species it belongs to and that Pokémon walks into the dungeon already Mega Evolved, for the whole run, reversibly.`,
             ], table: STONE_TABLE,
@@ -1126,8 +1145,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${UNMODELLED_STATUSES.length} status conditions from the original games have no equivalent state here.`,
                 `${ABILITY_COUNTS.inert} abilities are described but do nothing.`,
                 `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
-                'The Grudge Trap is the one canon trap with no entry.',
-                'Nothing reveals traps on the minimap. That was a separate pair of glasses in the original games and this one does not have it — the X-Ray pair shows items and Pokémon only.',
+                'No item or skill reveals an unmet trap on the minimap. Traps you have already found are marked, and stay marked for the floor; the trap-spotting glasses of the original games are not in this one, and the X-Ray pair shows items and Pokémon only.',
                 'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',
                 'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 'Move linking, egg moves and a move relearner do not exist.',

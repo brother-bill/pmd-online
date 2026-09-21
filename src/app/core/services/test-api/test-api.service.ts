@@ -328,6 +328,13 @@ export class TestApiService {
             /** This floor's staircases, incl. the hidden one and whether it's been seen. */
             stairs: () => this.store.minimapStairs(),
             /**
+             * The traps this floor has already given up — exactly the set the
+             * minimap draws a cross on (doc 30 §1.2). A probe can assert that
+             * an untripped trap is absent from it, which is the half of the
+             * rule a screenshot cannot show.
+             */
+            seenTraps: () => this.store.minimapTraps(),
+            /**
              * The floor's own clock (doc 30 §1.3): turns spent on this floor
              * and the limit in force (0 = none — a boss arena or a dojo mat).
              * `setTurnsOnFloor` winds it forward so a probe can reach the

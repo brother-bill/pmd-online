@@ -218,6 +218,20 @@ export interface EntityStats {
      */
     sealedMoves?: string[];
     /**
+     * Grudge (doc 30 §1.2, the Grudge Trap): the holder's death takes the
+     * move that killed it with it — the KO'ing move is drained to 0 PP.
+     *
+     * A plain flag on `stats` rather than a `StatusType`, for the same two
+     * reasons `sealedMoves` is: stats already cross the MP wire and survive
+     * a quicksave, so the spite replicates and resumes with no schema to
+     * teach, and it is cleared with the rest of the floor state on the
+     * stairs. It is also not an affliction anything can act on — nothing
+     * cures it, no AI scores against it, and it does nothing at all until
+     * the holder falls — so a `STATUS_META` row would buy a HUD badge for a
+     * state with no turn counter and no counterplay.
+     */
+    grudge?: boolean;
+    /**
      * Protect-family consecutive-use decay (EoS): the first use always works,
      * each immediate repeat is halved (BALANCE.protect*). `lastTurn` is the
      * engine turn the last ATTEMPT happened on, so walking away for a couple

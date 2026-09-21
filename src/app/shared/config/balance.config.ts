@@ -906,6 +906,22 @@ export const BALANCE = {
     /** Mud Trap: stages knocked off the one stat it picks. */
     trapMudStages: 1,
     /**
+     * Grudge Trap: WHOSE side is cursed when it goes off.
+     *
+     * EoS states the trap as "every ENEMY on the floor is afflicted with
+     * Grudge", and EoS only ever has one stepper — you. Here traps fire for
+     * whoever stands on them (G1), so the sentence needs a frame of
+     * reference, and `false` (the default) keeps the literal one: the
+     * hostile side is cursed, whoever sprang it. A Rattata that trips a
+     * Grudge Trap curses its own kind, which is the reading that keeps the
+     * trap a HAZARD — the mirror reading would make an enemy stepping on one
+     * a small gift to you.
+     *
+     * `true` switches to the relative reading: the STEPPER's foes are cursed,
+     * so an enemy springing it grudges your party instead.
+     */
+    grudgeTrapRelativeToStepper: false,
+    /**
      * Sticky Trap: how many bag slots' worth of chance the stepper's HELD
      * item is worth in the one roll that decides what gets glued down
      * (doc 30 §1.4).

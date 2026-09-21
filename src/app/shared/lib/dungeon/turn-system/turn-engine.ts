@@ -1,5 +1,5 @@
 import type { DamageSource, FatalDamage } from './defeat-report';
-import { trapDisplayName } from '../../../config/trap-table';
+import { trapDef, trapDisplayName } from '../../../config/trap-table';
 import type { Scene } from 'phaser';
 import { emitMoveVfx, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit } from './combat-vfx';
@@ -712,9 +712,13 @@ export class TurnEngine implements TurnEngineContext {
 
         // A Seal Trap holds for the floor it was sprung on (EoS) — the stairs
         // are the cure, and this is the one place every floor passes through.
+        // A Grudge is floor-scoped for the same reason and cleared with it;
+        // enemies need no line here because a new floor spawns new ones.
         this.playerAdapter.stats.sealedMoves = undefined;
+        this.playerAdapter.stats.grudge = undefined;
         for (const ally of this.entityGrid.getAllAllies()) {
             ally.stats.sealedMoves = undefined;
+            ally.stats.grudge = undefined;
         }
 
         // Init PP tracking for player + allies (Multitalent IQ raises max PP)
@@ -2142,7 +2146,10 @@ export class TurnEngine implements TurnEngineContext {
                 attacker,
             );
             await this.playDamageFlashes(results);
-            await this.handleDefeatedEntities(results, attacker);
+            // `action.moveName` and not the REGULAR_ATTACK_MOVE fallback used
+            // for the particles above: spacebar is not a move and has no PP
+            // slot, so a Grudge must not name Tackle and drain it.
+            await this.handleDefeatedEntities(results, attacker, action.moveName);
             await this.awaitAnimation(
                 animation, attacker.isPlayer ? 'player-attack' : isEnemy(attacker) ? 'enemy-attack' : 'entity-attack',
             );
@@ -2461,11 +2468,70 @@ export class TurnEngine implements TurnEngineContext {
         }
         if (result.blast && (await this.applyTrapBlast(pos, result.blast, trapDisplayName(trapType)))) return true;
         if (result.alarm) await this.ringTrapAlarm(pos);
+        if (result.grudge) this.layGrudge(result.grudge, entity);
         if (result.summon) await this.summonFromTrap(pos, result.summon);
         if (result.pitfall && this.applyPitfall(entity)) return true;
 
         this.store.syncEntities(this.snapshotEntities());
         return false;
+    }
+
+    /**
+     * Grudge Trap (doc 30 §1.2): mark a whole side of the floor spiteful.
+     *
+     * The flag does nothing until one of them falls — `defeatEntity` reads it
+     * and drains the killing move. Reinforcements that spawn AFTER the trap
+     * went off are not cursed, deliberately: the trap is an event, not a
+     * property of the floor, and a floor-wide latch would mean a Monster
+     * House sprung twenty turns later cost you your whole moveset.
+     *
+     * MP: applied to the LOCAL board only. Enemies are host-authoritative
+     * mirrors (doc 10 §2) and nothing broadcasts a trap's outcome, so a
+     * grudge an enemy sprang on the host does not reach a puppet's copies.
+     * The case that matters — you springing it, you paying for your own kills
+     * out of your own PP — is entirely local and always right.
+     */
+    private layGrudge(scope: 'foes' | 'stepperFoes', stepper: DungeonEntity): void {
+        const stepperIsTeam = stepper.isPlayer || stepper.isAlly;
+        const curseTheTeam = scope === 'stepperFoes' && !stepperIsTeam;
+        const victims: DungeonEntity[] = curseTheTeam
+            ? [this.playerAdapter, ...this.getAllAllies()]
+            : this.getAllEnemies();
+        let cursed = 0;
+        for (const victim of victims) {
+            if (victim.isRemotePeer || victim.isDecoy || victim.stats.hp <= 0) continue;
+            victim.stats.grudge = true;
+            cursed++;
+        }
+        this.addMessage(
+            cursed === 0
+                ? 'Nobody was here to bear the grudge.'
+                : curseTheTeam
+                  ? 'Your team was consumed by a grudge!'
+                  : 'The enemies were consumed by a grudge!',
+        );
+    }
+
+    /**
+     * Grudge's price, paid at the moment a cursed Pokémon falls: the move
+     * that killed it loses all its PP (doc 30 §1.2).
+     *
+     * `killingMove` is absent for everything that is not a cast move — the
+     * regular attack, a thrown Gravelrock, trap damage, a status tick — and
+     * every one of those is correctly free: there is no PP slot to empty.
+     * That is EoS's rule too, and it is what makes the trap a tax on your
+     * moveset rather than on your turn.
+     */
+    private collectGrudge(defeated: DungeonEntity, killer?: DungeonEntity, killingMove?: string): void {
+        if (!defeated.stats.grudge || !killer || !killingMove) return;
+        const slot = this.ppTracker
+            .getMoveSlotsForEntity(killer.id)
+            ?.find(s => s.name === killingMove);
+        if (!slot) return;
+        this.ppTracker.drainPP(killer.id, killingMove);
+        this.addMessage(
+            `${defeated.speciesName}'s grudge drained ${killer.speciesName}'s ${killingMove} of all its PP!`,
+        );
     }
 
     /**
@@ -3258,7 +3324,7 @@ export class TurnEngine implements TurnEngineContext {
                   CombatResolver.resolve(enemy, action, this);
         this.emitParticleForCombat(results, resolvedMove, direction);
         await this.playDamageFlashes(results);
-        await this.handleDefeatedEntities(results, enemy);
+        await this.handleDefeatedEntities(results, enemy, moveName);
         // Enemy weather moves flip the floor weather on puppets too (the
         // host flipped its copy inside its own enemy phase)
         this.checkWeatherMove(resolvedMove);
@@ -3588,6 +3654,7 @@ export class TurnEngine implements TurnEngineContext {
         stats.practiceSwinger = undefined;
         stats.waryRetreat = undefined;
         stats.sealedMoves = undefined;
+        stats.grudge = undefined;
         stats.protectGuard = undefined;
         stats.lastMoveUsed = undefined;
         this.fatalDamage = null;
@@ -3863,9 +3930,20 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Stairs + live floor items for the minimap (cheap; runs per step).
-     * A hidden staircase joins the map the moment it has been SEEN and
-     * stays there — the PMD promise that the minimap never forgets.
+     * Stairs + live floor items + seen traps for the minimap (cheap; runs
+     * per step). A hidden staircase joins the map the moment it has been
+     * SEEN and stays there — the PMD promise that the minimap never forgets.
+     *
+     * Traps join it the moment the floor gives one up, by any of the routes
+     * that set `revealed`: a foot on the plate, Trap Seer or Trap Avoider
+     * sensing it, or a floater drifting over one. Nothing SYNCS these — the
+     * reveal already replicates through the floor state (doc 10 §2.1), and
+     * the markers are derived from it here on every peer independently.
+     *
+     * `kind: 'tile'` rows are filtered out: a Wonder Tile is born revealed,
+     * so it would put a permanent marker on the map from floor build, and
+     * this marker means "a hazard was found here". A boon sharing the hazard
+     * symbol would be worse than no marker at all.
      */
     private syncMinimapPois(): void {
         this.store.setMinimapPois(
@@ -3874,6 +3952,10 @@ export class TurnEngine implements TurnEngineContext {
                 .filter(s => !s.hidden || s.seen)
                 .map(s => ({ x: s.x, y: s.y, hidden: s.hidden })),
             this.dungeonState.getItemLocations(),
+            this.dungeonState
+                .getTrapLocations()
+                .filter(t => t.revealed && trapDef(t.trapType)?.kind !== 'tile')
+                .map(t => ({ x: t.x, y: t.y, trapType: t.trapType })),
         );
     }
 
@@ -4231,12 +4313,13 @@ export class TurnEngine implements TurnEngineContext {
     private async handleDefeatedEntities(
         results: CombatResult[],
         killer?: DungeonEntity,
+        killingMove?: string,
     ): Promise<void> {
         for (const result of results) {
             if (!result.targetDefeated || !result.targetId) continue;
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
-            await this.defeatEntity(defeated, killer);
+            await this.defeatEntity(defeated, killer, killingMove);
         }
     }
 
@@ -4247,8 +4330,17 @@ export class TurnEngine implements TurnEngineContext {
      * kills (item-use-handler) so a boss felled by a Gravelrock ends the run
      * exactly like one felled by a move — the earlier gap that left a 0-HP boss
      * lingering in `this.enemies`, so the victory never fired and the room hung.
+     *
+     * `killingMove` is the CAST move that landed the blow, when there was one
+     * — the Grudge Trap's only reader (see `collectGrudge`). Callers that
+     * kill with something that has no PP slot (a thrown item, the regular
+     * attack) leave it undefined rather than inventing a name.
      */
-    async defeatEntity(defeated: DungeonEntity, killer?: DungeonEntity): Promise<void> {
+    async defeatEntity(
+        defeated: DungeonEntity,
+        killer?: DungeonEntity,
+        killingMove?: string,
+    ): Promise<void> {
         // Remote-peer mirrors never die locally — the owning client is
         // authoritative for its own faint (doc 10 §5)
         if (defeated.isRemotePeer) return;
@@ -4288,6 +4380,11 @@ export class TurnEngine implements TurnEngineContext {
         // (e.g. a thrown-item kill landing after combat already felled it).
         const wasEnemy = isEnemy(defeated);
         if (wasEnemy && !this.enemies.includes(defeated)) return;
+
+        // The Grudge Trap collects here and nowhere else: after the revive
+        // branch (a Reviver Seed means nothing fell) and after the
+        // double-defeat guard, so one body can only take one move with it.
+        this.collectGrudge(defeated, killer, killingMove);
 
         if (killer && (killer.isPlayer || killer.isAlly)) {
             await this.awardExperience(killer, defeated);
