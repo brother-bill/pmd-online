@@ -309,11 +309,16 @@ exists.
   [audit F6](docs/audit/2026-09-11-p2p-plumbing.md); design:
   [doc 39](docs/design/39-intent-reliability.md) (**design only, unapproved**)
 - Two-context MP e2e untested (Trystero needs public relays — flaky in CI)
-- **Raid difficulty for mixed-level parties is unsolved.** Raids are still a
-  fixed wall (`RAID_DUNGEON_LEVEL = 60`, mobs 60→68, boss 78, no party input)
-  offered from the first clear of dungeon 1. [Doc 18](docs/design/18-raid-balance.md)
-  measures it and lays out three options; its recommendation was built (#207)
-  and reverted (#239). **Owner decision, still open**
+- **Raid difficulty for mixed-level parties is unsolved** — though entry is
+  now gated. The fight is still a flat wall (`RAID_DUNGEON_LEVEL = 60`, mobs
+  60→68, boss 78, nothing scales to the party), but since **#243** the row is
+  disabled until every party member is at `BALANCE.raidMinLevel` (50), on the
+  select row and re-checked on the wire. So an unprepared team can no longer
+  wander in — and a level-20 and a level-80 player still cannot raid
+  together. [Doc 18](docs/design/18-raid-balance.md) measures the gap and
+  lays out three options; its recommendation was built (#207) and reverted
+  (#239), and #243 states plainly that "doc 18 §4 stays unbuilt".
+  **Owner decision, still open**
 - ~~Protect/counter move family unsupported (falls back per doc 07 §3)~~ —
   **shipped 2026-09-14** (doc 30 G4a): `protect` is a real entity state with
   EoS consecutive-use decay (`entity-types.ts:42-43,265`), alongside Reflect /

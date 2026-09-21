@@ -18,6 +18,11 @@ evolution, mega, raids and the dojo all shipped after it was written._
 > Corrected rows this pass: weather types, weather in the calc, weather
 > visuals in §1.7, egg/relearn/link moves, §1.6's missing list, and the A1/A2
 > and G2/G5/G6/G7/G8 bullets in §5, which had shipped but were never struck.
+>
+> **Amended 2026-09-22**, after PRs #216 and #241 landed on `main` under this
+> branch: §1.1's heading and four of its rows (22 → **34** of ~39), §1.4's
+> three new items, and §5's G4c/G4d bullets. `GENERATOR_VERSION` is **4**
+> now, not 3.
 
 This doc is the ledger for the **dungeon-fidelity** pass that runs before the
 story/decorating/base-building work deepens. Each row names the evidence so
@@ -28,10 +33,23 @@ the next audit can diff against it rather than re-read the tree.
 Status key: **done** · **partial** · **missing**. Evidence is a file, and a
 line where it helps.
 
-### 1.1 Status conditions (22 of ~35)
+### 1.1 Status conditions (34 of ~39)
 
 _The count is `StatusType` rows: the 12 the launch engine had, plus G4a's
-five defensive states and G4b's five utility ones._
+five defensive states, G4b's five utility ones, **G4c's four (#216) and
+G4d's eight (#241)**. Recounted 2026-09-22 against
+`entity-types.ts` — `StatusType` has 34 members. The heading read "22 of
+~35" until then, which was two whole passes out of date._
+
+_The denominator moved too, and upward: G4d's audit of the shipped move
+descriptions named **three EoS conditions nobody had listed** — Whiffer
+(Smokescreen), Embargo (Embargo) and Sleepless (Uproar, Worry Seed) — all
+genuinely absent. It also corrected two entries this table had wrong:
+Smokescreen causes Whiffer, not Blinker, and Embargo is its own condition,
+not Muzzled, so neither move was pressed into service for a state it does
+not cause. Still missing, then: **Cross-Eyed, Transformed, Whiffer, Embargo,
+Sleepless** — five, two of which (Cross-Eyed, Transformed) G4d withheld
+rather than half-build because it could not find them a producer._
 
 | Condition | Status | Evidence |
 |---|---|---|
@@ -43,9 +61,10 @@ five defensive states and G4b's five utility ones._
 | Mega | done | `entity-types.ts:170`; 47 stones |
 | Protect, Reflect, Light Screen, Safeguard, Mist | done | G4a, 2026-09-14: `STATUS_META` rows + `DEFENSIVE_STATUS_MOVES` (`move-support.ts`) as the one source of truth; guard/halving hooks in `combat-resolver.ts`, Safeguard gate in `StatusEngine.apply`, Mist in `applyStatStages`; boss caps + `beneficial` flag; `defensive-statuses.spec.ts` |
 | Leech Seed, Curse, Infatuation, Decoy/Substitute, Taunt, Encore | done | G4b, 2026-09-14: four of the six unhid themselves through `mapDexStatus` (the volatile map IS the whitelist); Curse and Substitute are branched in `combat-resolver.ts` because the dex can't describe them (`CURSE_MOVE` / `DECOY_MOVE` in `move-support.ts`). Drains/bleeds in `StatusEngine.tick` behind a `StatusTickEnv`, Taunt through the ONE `canEntityUseMove` gate, Encore through `applyEncore` + `mustStruggle`, gender in `turn-system/gender.ts`, the decoy body in `decoy-entity.ts`; `utility-statuses.spec.ts`, `utility-moves-offered.spec.ts` |
-| Ingrain, Perish Song | **missing** | still blocked by `move-support.ts`; `move-support.spec.ts` pins them |
-| Torment, Disable | **missing** | their dex volatiles look exactly like Taunt's and Encore's, which is why `mapDexStatus` is a whitelist and not a passthrough |
-| Nightmare, Napping, Blinker, Cross-Eyed, Terrified, Invisible, Exposed, Muzzled, Magnet Rise, Transformed | **missing** | not in `StatusType` |
+| Ingrain, Perish Song | done (corrected 2026-09-22 — **#216**, G4c) | `move-support.ts` unhid them and `move-support.spec.ts` now pins them the other way; `'ingrain'` / `'perishSong'` are `StatusType` rows |
+| Torment, Disable | done (corrected 2026-09-22 — **#216**, G4c) | `'torment'` / `'disable'` are `StatusType` rows. The whitelist reasoning below still stands and is why they needed a pass of their own: their dex volatiles look exactly like Taunt's and Encore's, which is why `mapDexStatus` is a whitelist and not a passthrough |
+| Nightmare, Napping, Blinker, Terrified, Invisible, Exposed, Muzzled, Magnet Rise | done (**#241**, G4d, 2026-09-21) | Eight `StatusType` rows, each shipped **with the producer it was missing** — the shipped PMD move descriptions turned out to be the specification (Rest → Napping, Nightmare → Nightmare, Foresight/Odor Sleuth → Exposed, Magnet Rise → Magnet Rise), and where no move caused the state a new item does: the **Blinker Seed** and its answer the **Eyedrop Seed**, and the **Invisify Orb** (§1.4). Knobs in `balance.config.ts` (`nappingTurns`, `nightmareTurns`/`nightmareDamage`, `blinkerTurns`/`blinkerSightTiles`, `terrifiedTurns`, `muzzledTurns`, `invisibleTurns`, `magnetRiseTurns`, `stenchTerrifyChance`, `runAwayHpFraction`) + AI weights; `exotic-statuses.spec.ts` |
+| Cross-Eyed, Transformed | **missing** | the two G4d **withheld** rather than half-build: no producer was found for either, and a state nothing can cause is a badge with no path to it |
 | **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts`. **2026-09-20:** a stat away from neutral now also keeps a PERSISTENT arrow in the same row for as long as it is away — the rising arrow says "this just changed", the badge says "this is still true", and PMD shows both. Aggregated to at most one arrow per DIRECTION (shape is the signal, WCAG 1.4.1; the colour then names the stat that has moved furthest), because four simultaneous debuffs would be wider than the head. It is polled off the entity's live `stats` on `postupdate` (`persistentStatArrows`), not pushed, so it clears on whatever put the stat back — turns expiring, the Wonder Tile, the stairs — without each of those writers having to announce itself |
 
 `move-support.ts` enforces the gaps that remain by making the unmodelled
@@ -304,7 +323,8 @@ a transaction, and the consumed box IS its record.
 | Category | Status | Evidence |
 |---|---|---|
 | Food, gummis (+IQ), berries, seeds, drinks, orbs (8), held items, TMs (10), throwables with arc | done, with behaviour | `item-registry.ts`; `item-use-handler.ts` |
-| Wands / Wonder Orbs family | missing | no category |
+| Wands / Wonder Orbs family | missing | no category. Still true after G4d added an *orb* (below): orbs have always existed (8 at launch), and this row is about the **wand** family, of which there is not one — `grep -i wand src/app/shared/config/item-registry.ts` returns nothing |
+| Blinker Seed, Eyedrop Seed, Invisify Orb | done (**#241**, G4d, 2026-09-21) | The producers G4d's statuses needed (§1.1). All three carry `floorLoot: true`, which grew `FLOOR_LOOT_POOL` and therefore remapped every seeded loot draw — **that is why `GENERATOR_VERSION` is now 4** (`generator-version.ts`; `floor-purity.spec.ts` pins it, and `fingerprintDigest` confirmed only item names moved: tiles, stairs, spawn tiles, traps and the rng stream were untouched) |
 | Boxes, keys | done | G9, 2026-09-21: two new item categories (`key`, `box`) — §1.3.3 and §1.3.4. Doc 06 §2's deferral is spent |
 | **Stacking** | done (G5, 2026-09-14) | `shared/lib/items/item-stacking.ts` — 99/stack (`BALANCE.itemStackCap`), overflow opens a slot, non-stackables one per slot; the home bag's cap counts stacks |
 | **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships. The Sticky Trap (§1.2) is the producer and is wired: the trap sticks one SLOT off the seeded stream (`stickableSlots()` + `makeInventorySlotSticky()`). A stuck Kecleon ware can't be put back either — it stays owed (`kecleon-shop.ts`) |
@@ -793,6 +813,16 @@ Gap track (pure code, can run now):
 - ~~**G8** ally tactics menu (~6) + mid-dungeon leader switch.~~ Done
   2026-09-14 — §1.5. Allies also tick their own statuses now (#212).
 
+- ~~**G4c** Ingrain, Perish Song, Torment, Disable.~~ Done 2026-09-21
+  (**#216**) — §1.1.
+- ~~**G4d** the eight exotic statuses, each with a producer: Napping,
+  Nightmare, Blinker, Terrified, Muzzled, Exposed, Invisible, Magnet
+  Rise.~~ Done 2026-09-21 (**#241**) — §1.1. What it does NOT do,
+  deliberately: Cross-Eyed and Transformed are withheld for want of a
+  producer, and the three conditions its audit newly named (Whiffer,
+  Embargo, Sleepless) are recorded in §1.1 but not built. It also bumped
+  `GENERATOR_VERSION` to **4**, because its three new floor-loot items
+  remapped the seeded loot draw (§1.4).
 - **G9** the Secret Bazaar, sealed chambers + keys, deposit boxes. Done
   2026-09-21 — §1.3.2–§1.3.4. What it does NOT do, deliberately: a bazaar
   cannot be revisited (its exit staircase is the only way out, as the
