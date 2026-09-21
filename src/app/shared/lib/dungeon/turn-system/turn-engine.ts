@@ -1176,6 +1176,16 @@ export class TurnEngine implements TurnEngineContext {
             }
             return;
         }
+        // …and a STUCK held item can't be swapped out to make room for it
+        // (doc 30 §1.4). Refused before the bag is touched, so a refused
+        // give costs the player nothing but the message.
+        if (target.heldItemSticky && target.heldItem) {
+            const stuck = getItemDef(target.heldItem)?.name ?? target.heldItem;
+            this.addMessage(
+                `The ${stuck} is stuck to ${target.speciesName}! It won't come off.`,
+            );
+            return;
+        }
 
         const returned = target.heldItem ?? null;
         this.store.removeFromInventory(itemKey, 1);
@@ -2183,6 +2193,7 @@ export class TurnEngine implements TurnEngineContext {
             megaForme: this.playerAdapter.megaForme,
             statuses: (this.playerAdapter.statuses ?? []).map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
+            heldItemSticky: this.playerAdapter.heldItemSticky === true,
         });
 
         // Enemies
@@ -2226,6 +2237,7 @@ export class TurnEngine implements TurnEngineContext {
                 megaForme: ally.megaForme,
                 statuses: (ally.statuses ?? []).map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
+                heldItemSticky: ally.heldItemSticky === true,
             });
         }
 

@@ -213,7 +213,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Chestnut]: `Drops a chestnut for a flat ${BALANCE.trapChestnutDamage} damage — it never scales with level, so it stings early and is nothing late.`,
     [TrapType.Pokemon]: `Turns up to ${BALANCE.trapPokemonMaxSpawns} items lying on the floor into enemies.`,
     [TrapType.Random]: 'Fires a different trap’s effect at random.',
-    [TrapType.Sticky]: 'Glues one pile in the bag shut. A stuck pile cannot be used, thrown, given, dropped or sold; a Cleanse Orb is the only way out.',
+    [TrapType.Sticky]: 'Glues one pile in the bag shut — or the item the stepper is holding. A stuck pile cannot be used, thrown, given, dropped or sold, and a stuck held item cannot be taken off at all; a Cleanse Orb is the only way out.',
     [TrapType.Trigger]: 'Rings the floor rather than doing anything itself — everything nearby knows where you are.',
     [TrapType.WonderTile]: 'Not a trap at all. A permanent, always-visible tile that wipes stat changes and shakes off conditions.',
 };
@@ -784,6 +784,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A stackable item fills a slot to ${BALANCE.itemStackCap} and then opens another. Held items, TMs and furniture never stack, so each copy costs a slot of its own.`,
                 'An item you cannot fit is not lost. It is owed to you, and offered back at a make-room panel in town, exactly once.',
                 'A Sticky Trap glues one pile shut: it cannot be used, thrown, given, dropped, sold or deposited, and it survives saving and even a collapse. The Cleanse Orb is the only cure.',
+                'The same trap can glue on what a Pokémon is HOLDING instead. Only the leader carries the bag, so a partner who steps on one risks its held item and nothing else; a stuck held item cannot be taken back, swapped, given away or even shaken loose by a Trip Trap, and it rides home with its holder. Again the Cleanse Orb is the only cure — and it frees the team as well as the bag.',
                 `A team collapse costs you all the Poké you were carrying — money banked with Persian is safe — and about ${percent(BALANCE.collapseItemLossPct)} of what was in the bag.`,
                 'Kangaskhan Storage and the Kecleon counter show their stock as a grid of item icons rather than a list of names. Move the cursor over a cell and its name is read out; press it and what you can do with that item opens as a small panel over the grid, so the grid never scrolls away underneath you.',
             ] },
@@ -806,7 +807,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ['Petrify Orb / Foe-Hold Orb', 'Hold foes in the room.'],
                     ['Totter Orb / Warp Orb', 'Confuse / warp foes in the room.'],
                     ['All-Mach Orb', 'Raises team movement speed through a room effect.'],
-                    ['Cleanse Orb', 'Removes sticky flags from bag items; consumed even if nothing was sticky.'],
+                    ['Cleanse Orb', 'Removes sticky flags from bag items and from the team’s held items; consumed even if nothing was sticky.'],
                     ['Power Band / Special Band', 'While held, add 10 Attack / Special Attack.'],
                     ['Defense Scarf / Zinc Band', 'While held, add 10 Defense / Special Defense.'],
                     ['Pecha Scarf / Insomniscope', 'Block poison and bad poison / sleep and yawn while held.'],
@@ -820,8 +821,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             } },
             { title: 'Throwing and sticky items', paragraphs: [
                 `Many seeds deliver their effect to a thrown target. Berries can support teammates. Straight throws stop at walls and fly up to ${BALANCE.throwRange} tiles, while lobbed rocks sail over them; range and piercing depend on the item and on the Power Pitcher, Pierce Hurler and Gap Prober IQ skills.`,
-                'Sticky items are unusable until cleansed. The Cleanse Orb is the explicit counter to sticky bag items. Check what you are throwing: using a status seed yourself can inflict its status on you.',
-            ], note: 'An item stuck to a Pokémon rather than sitting in the bag is not modelled — a held item can never become sticky.' },
+                'Sticky items are unusable until cleansed. The Cleanse Orb is the explicit counter, and it clears both kinds — bag piles and held items alike. Check what you are throwing: using a status seed yourself can inflict its status on you.',
+            ], note: 'A held item can become sticky too. A Sticky Trap rolls over the leader’s bag slots and the stepper’s own held item together, so a partner with nothing but a scarf on will lose the scarf to it every time. Enemies’ held items are never affected.' },
             { title: 'The full catalogue', paragraphs: [
                 `There are ${ITEM_COUNTS.total} item rows in the game, of which ${ITEM_COUNTS.furniture} are furniture, wallpapers and floors for your home; those are browsed at Wares rather than listed here. The rest are below, generated from the registry.`,
                 'Every description is the one the game’s own information panel shows you, so nothing here can quietly disagree with what you read in the bag.',
