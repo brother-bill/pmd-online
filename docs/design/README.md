@@ -1,6 +1,15 @@
 # PMD-Online — Game Design & Implementation Plan
 
-_Last updated: 2026-09-14 (doc 30 added). This plan supersedes the old phase roadmap (Phases 1–8)._
+_Last updated: 2026-09-21 (documentation passthrough — [`docs/audit/2026-09-21-docs-passthrough.md`](../audit/2026-09-21-docs-passthrough.md)). This plan supersedes the old phase roadmap (Phases 1–8)._
+
+> **Read a document's `_Provenance:_` line before building from it.**
+> Every design doc gained one on 2026-09-21. "Written by a fleet job as a
+> proposal" is **not** an owner decision: doc 18 §4 was marked
+> "**recommended**" by the job that wrote it, a later job read that as a
+> work order and shipped it (#207), and the owner reverted it (#239).
+> Proposals: **18** (reverted), **20**, **21**, **29**, **34**, **38**,
+> **39** (unapproved design, do not implement). Everything else is the
+> owner's.
 
 > **2026-09-08 — story & progression rework.** [Doc 20](20-story-overhaul.md)
 > and [doc 21](21-progression-web.md) supersede the linear unlock chain in
@@ -42,7 +51,7 @@ account persistence, and same-dungeon multiplayer.
 | [07-status-effects-and-moves.md](07-status-effects-and-moves.md) | Full status-condition system, move secondary effects, stat stages, message/log surfacing |
 | [08-hub-world.md](08-hub-world.md) | Pokémon Square: rotating Kecleon shop, storage, bulletin board, team management, quiz redo, dungeon-select map |
 | [09-persistence-and-api.md](09-persistence-and-api.md) | RxDB schema, api-time `pmd` module entities/endpoints, snapshot sync protocol, quiz/starter persistence |
-| [10-multiplayer.md](10-multiplayer.md) | Trystero rooms, deterministic shared-seed dungeons, per-room turn lock, presence, desync handling |
+| [10-multiplayer.md](10-multiplayer.md) | Trystero rooms, deterministic shared-seed dungeons, **danger-scoped derived combat** (§1/§3's per-room turn lock was never built and is superseded by §2.1 4b), authority buckets, party XP, presence, desync handling, host migration + reload rejoin |
 | [11-testing.md](11-testing.md) | Unit test targets (formulas, engines), deterministic golden tests, Playwright e2e suites, multiplayer sim tests |
 | [12-evolution.md](12-evolution.md) | Evolution design |
 | [13-story-and-narrative.md](13-story-and-narrative.md) | *The Answered Wish*: world premise, acts + beat maps, arcs, choices, voice, localization rules |
@@ -50,7 +59,7 @@ account persistence, and same-dungeon multiplayer.
 | [15-act-1-playout.md](15-act-1-playout.md) | Act 1 scene-by-scene playout (triggers, staging, music, state) — doubles as the Sprint A implementation spec |
 | [16-eos-faq-integration.md](16-eos-faq-integration.md) | Mining the EoS FAQ corpus for mechanics fidelity |
 | [17-weather-overlays.md](17-weather-overlays.md) | Weather overlay rendering |
-| [18-raid-balance.md](18-raid-balance.md) | Weekly raid difficulty for mixed-level parties: measured level gap, three mechanisms (enemy level anchor, the Summit's Boon, depth-as-difficulty), recommendation + knobs |
+| [18-raid-balance.md](18-raid-balance.md) | ⚠ **OPTIONS PAPER, NOT AN APPROVED DESIGN** — a fleet proposal whose §4 recommendation was built (#207) and **reverted by the owner (#239)**; none of its knobs exist. Still worth reading: the measured level gap (§1) and the constraints (§2). Weekly raid difficulty for mixed-level parties remains an **open owner decision** |
 | [20-story-overhaul.md](20-story-overhaul.md) | **Story overhaul**: the depth diagnosis, what survives *The Answered Wish*, the extended Bidoof register, the twelve-NPC cast, the ambient bickering layer, multiplayer woven into the fiction, choice→consequence classes. Supersedes doc 13 §6 + §10 |
 | [21-progression-web.md](21-progression-web.md) | **Progression web**: why the linear chain fails, regions/threads/gates, untangling `index`, save migration, the unique-interaction catalogue (RPS, coin flip, daily visitor), **offline behaviour**, home-building attachment, build order. Supersedes doc 02's unlock chain + curves |
 | [19-town-features.md](19-town-features.md) | **The Square remembers** (umbrella): the `square` thread and the Town Charter (how players learn what to unlock), the feature registry + Gate ladder, party vs account social layers, authority buckets per feature, the free-text and cross-player-economy decisions, offline faces, shared client/server infrastructure, the T0–T6 build order |
@@ -62,17 +71,30 @@ account persistence, and same-dungeon multiplayer.
 | [27-fishing.md](27-fishing.md) | Whiscash Pond: rods, the cast/bite/reel minigame with adjustable timing, generated Water-type pools with a freed-Keeper rule for legendaries, level-5 catches, shiny odds, the log and daily contest |
 | [28-guild-register.md](28-guild-register.md) | The Guild Register: verified (server-minted) vs unverified Pokémon and items — starters/partners/raid prizes/vault goods are server-authoritative records with a seal; only they trade or spar (Ed25519 attestation for P2P); the 1,000 roster cap and *Set free*; keyset pagination for every roster and server list |
 | [29-retro-lists.md](29-retro-lists.md) | **Retro lists**: the scrollbar replaced by cursor-driven windowing — ▲/▼ chevrons and a page counter instead of a drag handle, the chooser/transcript split (logs keep free scrolling), the `appPmdCursorList` directive family, the `data-pmd-arrow-owner` seam and `scroll="none"`, the dungeon-select prototype, and the migration order for the remaining scrollers. §7a is the rule for which roving model a dialog picks — one control per row → cursor list, several → `@angular/aria` grid + `appPmdGridWindow` (the register, §6b) — and there is never a third |
-| [30-pmd-feature-gaps.md](30-pmd-feature-gaps.md) | **Dungeon-fidelity ledger** (2026-09-14): every EoS mechanic done/partial/missing with code evidence — 12/35 statuses, 5/25 traps, weather invisible, shops/hidden stairs/secondary terrain generated-but-unread; the priority order; the new `icon/` `objects/` `beam/` manifests and what each asset is for; the hub debug gallery spec; ticket map A1–A6 / G1–G8 |
+| [30-pmd-feature-gaps.md](30-pmd-feature-gaps.md) | **Dungeon-fidelity ledger** (2026-09-14, re-audited 2026-09-21): every EoS mechanic done/partial/missing with code evidence. The summary in this row was the state when doc 30 was written; it is now **22/35 statuses, 21/25 traps + the Wonder Tile, seven weather types with overlays, and shops / hidden stairs / secondary terrain all read at runtime**. Also: the priority order; the `icon/` `objects/` `beam/` `bg/` manifests and what each asset is for; the hub debug gallery spec; ticket map A1–A7 / G1–G9 (all closed but the wands) |
 | [31-decoration-objects.md](31-decoration-objects.md) | **Decoration objects** (2026-09-14): flowers with Mendelian genes, stages, watering and cross-pollination; animated wallpapers/carpets with room effects; feet-anchored furniture + interact verbs; the art inventory on disk (25 unused props, 3 statues, 2 painted interiors, 1,025 fill tiles, watering VFX) and the produce→pixelize→gallery→upload loop; tickets D1–D6 |
 | [32-town-districts.md](32-town-districts.md) | **Town districts** (2026-09-14): the square keeps the daily loop (11 stations), the Guild Grounds go north on the dump's painted `TownBase`, the Landing goes south on `BaseCamp` + its animated sea; PMDO ground maps are 1:1 paintings with 8px collision (`rsground-to-tiled.py`), rendered at native 24px at zoom 3; who moves where and why; H1 district-scene base, H2/H3 districts, H4 the square after |
 | [33-the-west.md](33-the-west.md) | **The West redo** (2026-09-15): a base is a terrain (one of PMD's friend-area camps, all converted: forest, canyon, cliff, snow, garden, spring, peak, cavestop), a house (stone dome / tree-hut / plain), a yard around the door, and a walkable interior on the painted hut; scenic sky, cloud shadows, ambience; tickets W5a–c |
+| [34-casino.md](34-casino.md) | **Play Yard casino** (2026-09-17, fleet-written and shipped in the same PR): Meowth at the Guild Grounds' Play Yard, paid heads-or-tails beside his free daily reward, house blackjack; stakes, saved hands and settlement receipts commit atomically through the bank/shop mutation path |
 | [35-story-campaigns-and-push.md](35-story-campaigns-and-push.md) | **Campaigns and the push model** (2026-09-20): why some beats only happen to players who walk to a place, and the `home` + `patience` scheduler that brings them instead (skippable — three dismissals and a beat settles back at its home forever); the campaign registry that replaces one Act-1-shaped story, with Act 1 and the square migrated onto it; how a DLC campaign is added with no schema migration; the versioned story record and why a save mid-Act-1 needs no backfill (scheduling state, never truth state) |
 | [38-spar-betting.md](38-spar-betting.md) | **Marowak spectator betting** (2026-09-20): one pre-match fixed-odds pool per single-game 1v1, opened by the lowest party peer ID, seats and rules frozen on open and the book locked before `dojoStart`; a house pool paid by the casino, never a transfer between players |
 | [39-intent-reliability.md](39-intent-reliability.md) | **Peer→host intent reliability** (2026-09-21, design only): why host→peer is reliable and peer→host is a bare datagram, and the fix — a per-sender `seq` on `IntentEnvelope`, an `intentsSeen` watermark carried as an ordered event (so the ack inherits the reliable channel and migrates with the floor), host-side dedupe that makes retrying non-idempotent intents safe, and ONE outbox timer replacing the three hand-rolled re-assert loops; the per-intent idempotence table; the table channel (audit F6) |
 
-## Current state (verified 2026-07-04 — STALE, see [doc 30](30-pmd-feature-gaps.md) for the 2026-09-14 audit)
+## Current state — ~~verified 2026-07-04~~ **LONG SUPERSEDED**
 
-**Working:** PIGO floor generator port (`shared/lib/dungeon-mystery/`, ~6.9k LOC),
+> **Do not read the two paragraphs below as current.** They describe the
+> engine on **2026-07-04**, before M0–M9 shipped. The authoritative ledger is
+> [doc 30](30-pmd-feature-gaps.md) (audited 2026-09-14, re-audited
+> 2026-09-21); the milestone-level summary is
+> [`STATUS.md`](../../STATUS.md). Every single thing the "Missing" paragraph
+> lists has since shipped — statuses, secondaries, recruitment, XP/levelling,
+> persistence, hub interactions, quests/ranks/missions, progression data,
+> boss fights, shop/storage, networking, and a suite that is now 373 unit
+> spec files and 53 Playwright specs rather than "4 unit specs + 2 e2e".
+> The block is kept, struck, because deleting it would hide how far the
+> project moved.
+
+**Working (2026-07-04):** PIGO floor generator port (`shared/lib/dungeon-mystery/`, ~6.9k LOC),
 turn engine with Player→Ally→Enemy→World phases, `@smogon/calc` damage with PMD
 type multipliers (1.4/0.7/0.5) and stat stages, PMD-faithful enemy AI (A*, LOS,
 move scoring), PP tracking, belly, 5 trap types, weather (5 types), auto-pickup
@@ -80,7 +102,7 @@ items (11 configs), floor advancement, personality quiz (16 natures → starter
 pairs, answers persisted to RxDB), hub scene shell, 145 dungeon tilesets on CDN,
 950 Pokémon sprites, 665 particle effects.
 
-**Missing (what this plan builds):** every status effect except poison, move
+**~~Missing~~ (what this plan built — all of it shipped):** every status effect except poison, move
 secondary effects, party/recruitment logic (types exist, no code), XP/leveling,
 all persistence beyond quiz answers, hub interactions, quests/ranks/missions,
 dungeon progression data, boss fights, shop/storage, all networking, and a real
@@ -89,6 +111,11 @@ test suite (4 unit specs + 2 e2e specs today).
 ## Milestones
 
 Ordered by dependency; each is shippable. Rough sizing in parentheses.
+
+> **M0–M9 are all shipped** (STATUS.md, and every one of their
+> definition-of-done lists is ticked as of 2026-09-21). They are kept as the
+> record of the build order, not as a work queue. The live queues are the
+> M-A…M-K line below, the T0…T6 town line, and doc 30 §5.
 
 - **M0 — Balance layer** (S): tuning config + enemy damage scalar. Unblocks playtesting everything else. → doc 01
 - **M1 — Status effects & move effects** (M): full condition set + secondary effects + message log surfacing. → doc 07
@@ -182,8 +209,8 @@ M6–M7 make it *deep*; M8 makes it *multiplayer*.
 
 ## Open questions (deferred, not blocking)
 
-1. **Sprite coverage audit** — sprites cap at ID 1025; a build-time script must verify every boss in the registry has a sprite (fallback: swap that boss's dungeon into the bonus pool). See doc 02 §7.
-2. **Evolution** — where/how pokémon evolve (Luminous Spring equivalent in hub?) — design in M4, not scoped in detail here.
+1. ~~**Sprite coverage audit**~~ — **answered.** `shared/config/sprite-coverage.ts` is a generated set refreshed by `pnpm sync:sprite-coverage`, `hasSprite()` keeps sprite-less species out of wild pools, and `pnpm validate:content` warns which main-quest bosses are affected. The decision taken (2026-07-04) was to render them as the Substitute "?" with real stats rather than swap the dungeon out; five bosses are in that state (893, 896, 1001, 1002, 1014 — 980/1025 covered).
+2. ~~**Evolution**~~ — **answered and shipped.** [Doc 12](12-evolution.md); the Luminous Spring station is in the square, `progression/evolution.ts` evaluates level/item/ribbon conditions off dex data, and the evolution items are in the doc 06 registry.
 3. **PvP / friend systems** — designed 2026-09-09 in docs 19 and 25 (sparring is party-scoped and unranked; friends are codes over the account layer).
 4. **The locked bin** — since the playtest round, over-cap run loot is owed at the square instead of binned, so the bin only holds collapse banking, SOS refunds and furniture returns. Owner call pending: keep it, auto-release into the vault on a capacity upgrade, or remove it and route those three through the make-room panel.
 5. **Pinned pit/raid banners** — on landscape phones they cost the gate list a row each (1 row visible with both open). Ticket #253 proposes folding them into the cursor list as its first rows; parked until the owner rules.
