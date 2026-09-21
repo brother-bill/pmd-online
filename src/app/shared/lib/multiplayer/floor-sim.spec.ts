@@ -4,6 +4,7 @@ import {
     engagedPeers,
     floorStateHash,
     initialFloorState,
+    floorItemAt,
     isItemClaimed,
     isSparring,
     peersInDanger,
@@ -370,17 +371,16 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
     it('item first-claim: the second claimant is rejected and claims cost no action', () => {
         const host = new FloorHost(2);
         let state = seedState();
-        const first = host.validate(state, HOST, { kind: 'claimItem', at: { x: 2, y: 2 }, itemKey: 'apple_red' });
+        const at = { x: 2, y: 2 };
+        const first = host.validate(state, HOST, { kind: 'claimItem', at, itemKey: 'apple_red' });
         expect(first).toHaveLength(1);
         for (const event of first) state = applyEvent(state, event);
-        expect(isItemClaimed(state, { x: 2, y: 2 })).toBe(true);
+        expect(isItemClaimed(state, at)).toBe(true);
         expect(state.peers[HOST].spent).toBe(0);
-        // Refused OUT LOUD — the loser has to hear it to roll back
-        const second = host.validate(state, PEER, {
-            kind: 'claimItem',
-            at: { x: 2, y: 2 },
-            itemKey: 'apple_red',
-        });
+        // Refused OUT LOUD — the loser has to hear it to roll back. A
+        // rejected claim used to return [], which reached nobody, so the
+        // loser kept the item and every bystander kept rendering it.
+        const second = host.validate(state, PEER, { kind: 'claimItem', at, itemKey: 'apple_red' });
         expect(second).toHaveLength(1);
         expect(second[0].body).toEqual({
             kind: 'itemClaimRejected',
@@ -388,8 +388,39 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
             at: { x: 2, y: 2 },
             itemKey: 'apple_red',
         });
+
+        // …and it settles nothing in the ledger: the item stays the winner's.
+        const before = floorStateHash(state);
         state = applyEvent(state, second[0]);
+        expect(floorItemAt(state, at)?.by).toBe(HOST);
+        expect(floorStateHash(state)).toBe(before);
+
         expect(state.peers[PEER].spent).toBe(0);
+    });
+
+    it('answers the WINNER re-sending its own claim with a confirmation, not a rejection', () => {
+        // Peer→host intents have no ack, so an unconfirmed claim is re-sent
+        // (`CLAIM_REASSERT_INTERVAL_MS`). If the host answered that repeat
+        // the way it answers a loser, the winner would roll back an item it
+        // rightfully won and had already banked — the re-assert back-stop
+        // would itself become the duplication bug's mirror image.
+        const host = new FloorHost(2);
+        let state = seedState();
+        const at = { x: 2, y: 2 };
+        for (const event of host.validate(state, PEER, { kind: 'claimItem', at, itemKey: 'apple_red' })) {
+            state = applyEvent(state, event);
+        }
+        expect(floorItemAt(state, at)?.by).toBe(PEER);
+
+        const again = host.validate(state, PEER, { kind: 'claimItem', at, itemKey: 'apple_red' });
+        expect(again).toHaveLength(1);
+        expect(again[0].body).toMatchObject({ kind: 'itemClaimed', peerId: PEER, at });
+
+        // Replaying it changes nothing: the ledger does not change hands.
+        const before = floorStateHash(state);
+        state = applyEvent(state, again[0]);
+        expect(floorItemAt(state, at)?.by).toBe(PEER);
+        expect(floorStateHash(state)).toBe(before);
     });
 
     it('move intents carry roomIndex into shared peer state', () => {
@@ -1367,8 +1398,14 @@ describe('a floor item is claimed exactly once (doc 10 §2, thrown-gift dupe)', 
                 for (const event of events) state = applyEvent(state, event);
                 return events.map(e => e.body.kind);
             },
-            claim(from: string, at = TILE): string[] {
-                return this.send(from, { kind: 'claimItem', at, itemKey: 'apple_red' });
+            /**
+             * A real client always names the item it actually walked onto
+             * (`tileState.hasItem.itemKey`), so the key is a parameter: the
+             * host uses it to tell a fresh stack from a stale claim about
+             * the one a drop replaced.
+             */
+            claim(from: string, at = TILE, itemKey = 'apple_red'): string[] {
+                return this.send(from, { kind: 'claimItem', at, itemKey });
             },
         };
     }
@@ -1431,7 +1468,7 @@ describe('a floor item is claimed exactly once (doc 10 §2, thrown-gift dupe)', 
         const after = applyEvent(settled, rejection);
         expect(after.seq).toBe(settled.seq + 1);
         expect(floorStateHash(after)).toBe(floorStateHash(settled));
-        expect(after.claimedItems).toEqual(settled.claimedItems);
+        expect(after.items).toEqual(settled.items);
         // An independent peer replaying the same log lands in the same place
         expect(floorStateHash(replay([rejection], settled))).toBe(floorStateHash(after));
     });
@@ -1445,8 +1482,9 @@ describe('a floor item is claimed exactly once (doc 10 §2, thrown-gift dupe)', 
         expect(world.send(PEER, { kind: 'dropItem', at: TILE, itemKey: 'oran_berry' }))
             .toEqual(['itemDropped']);
         expect(isItemClaimed(world.state, TILE)).toBe(false);
-        expect(world.claim(HOST)).toEqual(['itemClaimed']);
-        expect(world.claim(PEER)).toEqual(['itemClaimRejected']);
+        // Claimed by NAME: the berry is what is on the tile now.
+        expect(world.claim(HOST, TILE, 'oran_berry')).toEqual(['itemClaimed']);
+        expect(world.claim(PEER, TILE, 'oran_berry')).toEqual(['itemClaimRejected']);
     });
 
     it('claims never spend an action, refused or granted', () => {

@@ -7,9 +7,9 @@ import {
     clampAllowance,
     defeatRoster,
     enemyAt,
+    floorItemAt,
     isDowned,
     isEnemyDefeated,
-    isItemClaimed,
     isSparring,
     peerAt,
     roundComplete,
@@ -80,6 +80,17 @@ export class FloorHost {
 
     private emit(body: FloorEventBody): FloorEvent {
         return { seq: this.nextSeq++, floor: this.floor, body };
+    }
+
+    /**
+     * A fresh floor-item instance id (see `FloorItemInstance`). Derived from
+     * the seq the next event will carry, which is the floor's one ordered
+     * host-owned counter — so ids are unique without a clock, a random draw
+     * (both banned in the deterministic sim) or a round trip, and a migrated
+     * host resuming from `resumeFrom` cannot re-issue one.
+     */
+    private mintInstanceId(): string {
+        return `i${this.floor}:${this.nextSeq}`;
     }
 
     /** Spend an action; append roundAdvanced when it was the last one owed. */
@@ -290,22 +301,53 @@ export class FloorHost {
                 ]);
             }
 
-            case 'claimItem':
-                // First claim wins; the loser's pickup is rolled back (doc 10 §2).
-                // Claims ride along a move — they don't spend an action.
+            case 'claimItem': {
+                // SNATCH (owner ruling 2026-09-21): the first claim the host
+                // resolves wins, whoever sent it — and EVERY claim produces a
+                // broadcast verdict, win or lose. That is the half that was
+                // missing. A lost claim used to return [], which reached
+                // nobody: the loser kept the item, every other client kept
+                // showing it, and only a claim the host itself had sent was
+                // ever rolled back — so the rule ran in one direction only.
                 //
-                // The refusal is an EVENT, never silence. A floor item is a
-                // real item: picking it up writes a run inventory that run
-                // end banks into the save, so "claimed exactly once" is the
-                // only thing standing between one object and two. Returning
-                // [] told the host's own client (it sees its intents
-                // synchronously) and nobody else — so a NON-host whose claim
-                // lost kept the item it had already banked, and the party
-                // ended the run with two. That is the thrown-gift
-                // duplication the owner hit on 2026-09-21: a thrown item is
-                // created at runtime by one client, so both the thrower and
-                // the catcher hold a floor copy, and both could bank it.
-                if (isItemClaimed(state, intent.at)) {
+                // The refusal being an EVENT rather than silence is also what
+                // stops an item becoming two. A floor item is a real item:
+                // picking it up writes a run inventory that run end banks into
+                // the save, so "claimed exactly once" is the only thing
+                // standing between one object and two. Returning [] told the
+                // host's own client (it sees its intents synchronously) and
+                // nobody else — so a NON-host whose claim lost kept the item
+                // it had already banked, and the party ended the run with two.
+                // That is the thrown-gift duplication (#202): a thrown item is
+                // created at runtime by one client, so both the thrower and the
+                // catcher hold a floor copy, and both could bank it.
+                //
+                // Claims ride along a move; they don't spend an action.
+                const existing = floorItemAt(state, intent.at);
+                if (existing?.by !== undefined) {
+                    // Settled already — and WHO is asking decides the answer.
+                    if (existing.by === from) {
+                        // The winner replaying a claim it never saw confirmed.
+                        // There is no ack channel, so an unanswered claim is
+                        // re-sent (`CLAIM_REASSERT_INTERVAL_MS`); answering
+                        // that repeat with a REJECTION would roll back an item
+                        // this peer rightfully won and has already banked.
+                        // Re-assert the standing verdict instead: the reducer
+                        // no-ops on it and the winner's client simply stops
+                        // re-asserting.
+                        return [
+                            this.emit({
+                                kind: 'itemClaimed',
+                                peerId: existing.by,
+                                at: intent.at,
+                                itemKey: existing.itemKey,
+                                instanceId: existing.id,
+                            }),
+                        ];
+                    }
+                    // A genuine loser. Name THEM, so the rollback is theirs
+                    // alone and every other client still learns the tile is
+                    // spent (`itemClaimRejected` retires it everywhere).
                     return [
                         this.emit({
                             kind: 'itemClaimRejected',
@@ -315,14 +357,38 @@ export class FloorHost {
                         }),
                     ];
                 }
+                if (existing !== undefined && existing.itemKey !== intent.itemKey) {
+                    // The tile is free, but it is holding something ELSE —
+                    // a drop re-stocked it. So this claim is about an item
+                    // that no longer exists, and crediting it would hand the
+                    // claimer a stack they never touched and delete it from
+                    // every other floor.
+                    //
+                    // Silence is safe here, and only here. For a drop to
+                    // land on this tile at all, the tile was free on the
+                    // DROPPER's client (every bag→floor path skips an
+                    // occupied tile), which for a tile somebody is claiming
+                    // means the claim before this one was already settled
+                    // and broadcast. So the sender is merely behind on an
+                    // `itemClaimed` that clears its pending claim and stops
+                    // its re-assert the moment it lands — and a client that
+                    // somehow misses that heals off the snapshot ledger.
+                    return [];
+                }
                 return [
                     this.emit({
                         kind: 'itemClaimed',
                         peerId: from,
                         at: intent.at,
-                        itemKey: intent.itemKey,
+                        itemKey: existing?.itemKey ?? intent.itemKey,
+                        // An item nobody has touched has no ledger entry yet
+                        // (the seeded spawn is identical everywhere, so it
+                        // needs none until the floor has to agree about it).
+                        // Mint its instance here, from the ordered seq.
+                        instanceId: existing?.id ?? this.mintInstanceId(),
                     }),
                 ];
+            }
 
             case 'enemyEffect':
                 // Ordered pass-through (doc 10 §2): the reporter already
@@ -407,6 +473,13 @@ export class FloorHost {
                         byPeerId: from,
                         at: intent.at,
                         itemKey: intent.itemKey,
+                        count: intent.count ?? 1,
+                        // A NEW instance, so the drop is snatchable on its own
+                        // terms and is not shadowed by the claim that retired
+                        // whatever used to lie there — which is the common
+                        // case, because the classic full-bag SWAP drops onto
+                        // the very tile it just took an item from.
+                        instanceId: this.mintInstanceId(),
                     }),
                 ];
             }

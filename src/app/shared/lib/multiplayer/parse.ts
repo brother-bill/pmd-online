@@ -6,7 +6,12 @@ import type { MinigameOutcome } from '../minigames/minigame-def';
 import type { DojoMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';
 import { normalizeRuleset } from './dojo-ruleset';
-import type { EnemyLiveState, FloorPeerState, FloorSimState } from './floor-state';
+import type {
+    EnemyLiveState,
+    FloorItemInstance,
+    FloorPeerState,
+    FloorSimState,
+} from './floor-state';
 import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import type {
     FloorEvent,
@@ -316,8 +321,12 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         case 'dropItem': {
             const at = tile(raw['at']);
             const key = itemKey(raw['itemKey']);
-            if (!at || !key) return null;
-            return { kind: 'dropItem', at, itemKey: key };
+            // A drop comes out of a bag slot, so one stack is the most there
+            // can honestly be. Absent reads as 1 (the shape older clients
+            // send); present-but-absurd is a refusal, per rule 1.
+            const count = optional(raw['count'], v => int(v, 1, BALANCE.itemStackCap));
+            if (!at || !key || bad(count)) return null;
+            return { kind: 'dropItem', at, itemKey: key, count: count ?? undefined };
         }
         case 'throwItem': {
             const direction = id(raw['direction']);
@@ -502,15 +511,25 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const peerId = id(raw['peerId']);
             const at = tile(raw['at']);
             const key = itemKey(raw['itemKey']);
-            if (!peerId || !at || !key) return null;
-            return { kind: 'itemClaimed', peerId, at, itemKey: key };
+            const instanceId = id(raw['instanceId']);
+            if (!peerId || !at || !key || !instanceId) return null;
+            return { kind: 'itemClaimed', peerId, at, itemKey: key, instanceId };
         }
         case 'itemDropped': {
             const byPeerId = id(raw['byPeerId']);
             const at = tile(raw['at']);
             const key = itemKey(raw['itemKey']);
-            if (!byPeerId || !at || !key) return null;
-            return { kind: 'itemDropped', byPeerId, at, itemKey: key };
+            const instanceId = id(raw['instanceId']);
+            const count = optional(raw['count'], v => int(v, 1, BALANCE.itemStackCap));
+            if (!byPeerId || !at || !key || !instanceId || bad(count)) return null;
+            return {
+                kind: 'itemDropped',
+                byPeerId,
+                at,
+                itemKey: key,
+                count: count ?? undefined,
+                instanceId,
+            };
         }
         case 'peerThrew': {
             const peerId = id(raw['peerId']);
@@ -761,11 +780,27 @@ function enemyState(value: unknown): EnemyLiveState | null {
     return { pos, dir, hp };
 }
 
-/** `claimedItems` entries are `itemKeyAt()` output — "x,y", nothing else. */
-const tileKey = (value: unknown): string | null => {
+/** Item-ledger keys are `tileKey()` output — "x,y", nothing else. */
+const ledgerTileKey = (value: unknown): string | null => {
     const key = text(value, 16);
     return key !== null && /^\d+,\d+$/.test(key) ? key : null;
 };
+
+/**
+ * One entry of the floor-item ledger (`FloorItemInstance`). This is the
+ * payload a JOINER heals from, so it is the one that decides whether items
+ * appear and disappear correctly on a client that missed the events — hence
+ * the same refusal discipline the rest of the file uses rather than a cast.
+ */
+function floorItem(value: unknown): FloorItemInstance | null {
+    if (!isRecord(value)) return null;
+    const instanceId = id(value['id']);
+    const key = itemKey(value['itemKey']);
+    const count = int(value['count'], 1, BALANCE.itemStackCap);
+    const by = optional(value['by'], v => id(v));
+    if (!instanceId || !key || count === null || bad(by)) return null;
+    return { id: instanceId, itemKey: key, count, by: by ?? undefined };
+}
 
 function matchState(value: unknown): DojoMatchState | null {
     if (!isRecord(value)) return null;
@@ -820,7 +855,13 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     const hostId = text(raw['hostId']);
     const peers = map(raw['peers'], MAX_PEERS_IN_SNAPSHOT, peerState);
     const round = int(raw['round'], 0, Number.MAX_SAFE_INTEGER);
-    const claimedItems = list(raw['claimedItems'], MAX_TILE_KEYS, tileKey);
+    // The item ledger (2026-09-21). This is how a client that joined
+    // mid-floor learns which items are already gone and which were dropped
+    // after it generated its own copy of the floor — and how a client that
+    // lost an intent heals. Keys carry the tile, so both are checked here.
+    const items = map(raw['items'], MAX_TILE_KEYS, (entry, key) =>
+        ledgerTileKey(key) === null ? null : floorItem(entry),
+    );
     const defeatedEnemies = list(raw['defeatedEnemies'], MAX_ENEMY_IDS, entry => id(entry));
     const reinforcements = list(raw['reinforcements'], MAX_ENEMY_IDS, entry => {
         if (!isRecord(entry)) return null;
@@ -848,7 +889,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     const match = optional(raw['match'], matchState);
 
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
-    if (!claimedItems || !defeatedEnemies || !reinforcements) return null;
+    if (!items || !defeatedEnemies || !reinforcements) return null;
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
     if (bad(enemyParticipants)) return null;
     // `match` is only ever set alongside `teams` (FloorSimState) — a snapshot
@@ -861,7 +902,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         hostId,
         peers,
         round,
-        claimedItems,
+        items,
         defeatedEnemies,
         reinforcements,
     };
