@@ -1,5 +1,8 @@
 import type { StatusType } from '../dungeon/turn-system/entity-types';
 import type { TypeName } from '@pkmn/data';
+import { BALANCE } from '../../config/balance.config';
+
+const ABILITY_TUNING = BALANCE.abilities;
 
 /**
  * PMD ("Explorers of Sky") ability effects, transcribed from the in-game
@@ -24,9 +27,28 @@ import type { TypeName } from '@pkmn/data';
  *     statused), Intimidate (×0.8 incoming physical — PMD's flat effect,
  *     not mainline's on-entry drop). Engine-side HP gates (Defeatist,
  *     Multiscale) work because combat-resolver now passes both HP fractions.
- *   Rivalry is NOT modelled (kind 'none'): entities now carry a gender
- *     (G4b, for Infatuation), but the damage path has no channel for it.
+ *   Three more are explicit modifiers rather than by-name ones, because the
+ *     calc cannot see what they key off: Scrappy (pmd-damage re-reads the
+ *     type chart to build PMD's 1.4×/0.7× scale, which walks straight past
+ *     whatever the calc decided about Ghosts) and Plus/Minus (needs a live
+ *     ally on the floor). Rivalry is the opposite case and worth the warning:
+ *     the calc DOES implement it, and reads a gender it invents from the
+ *     species when none is given, so the fix was to feed it the real one —
+ *     an explicit modifier on top would have doubled a multiplier that was
+ *     already firing.
  *   Either way the tag means: damage path owns it, never re-apply here.
+ *
+ * ## `none` vs `declined`
+ *
+ * `none` means "some OTHER system owns this" and is down to Levitate alone
+ * (terrain traversal). Everything this engine will not model carries
+ * `kind: 'declined'` WITH a reason, which the wiki prints: nine abilities,
+ * for three kinds of reason — no Terrified state (Run Away, Stench), no live
+ * per-entity typing or ability in the damage path (Color Change, Forecast,
+ * Trace), no synchronous spawn path (Illuminate), and the three whose own
+ * Explorers of Sky description reads "Effectively useless" (Anticipation,
+ * Forewarn, Frisk). A reader can tell "not built yet" from "will not be
+ * built, here is why" without leaving the table.
  *
  * Abilities absent from this table (e.g. Technician, No Guard, Sniper, Iron
  * Fist, Adaptability, Mold Breaker — gen-5+ or gen-4 mons not covered by the
@@ -35,15 +57,35 @@ import type { TypeName } from '@pkmn/data';
  */
 
 export type PMDAbilityMechanic =
-    /** Purely cosmetic / flavour, or a utility we haven't mechanised yet. */
+    /**
+     * Not a battle effect at all — the ability is resolved by some OTHER
+     * system and never reaches this engine. Levitate (terrain traversal) is
+     * the only one; the wiki names it explicitly rather than counting it as
+     * missing. Anything genuinely unimplemented is `declined` instead.
+     */
     | { kind: 'none' }
+    /**
+     * Deliberately NOT modelled, with the reason stated. The distinction from
+     * an unimplemented ability is the whole point of this kind: "does nothing,
+     * on purpose, because X" is an answer, and the wiki prints `reason`
+     * verbatim beside the ability instead of counting it as a gap. Use it for
+     * the two honest cases only:
+     *  - the engine has no system the effect could act on (no Terrified state,
+     *    no live per-entity typing in the damage path);
+     *  - the effect is meaningless here, including the several whose own
+     *    Explorers of Sky description reads "Effectively useless."
+     */
+    | { kind: 'declined'; reason: string }
     /** Damage effect already applied by @smogon/calc — documented, not re-applied. */
     | { kind: 'smogonDamage' }
     /**
      * When the holder is damaged by a physical/contact attacker, roll `chance`
      * to inflict `status` on that attacker (Static, Poison Point, Flame Body…).
+     * `physicalOnly` narrows it to physical hits (Cute Charm), and the holder
+     * goes in as the status SOURCE, which is what lets an infatuation know who
+     * charmed it (and refuse a same-gender or genderless pairing).
      */
-    | { kind: 'contactStatus'; status: StatusType; chance: number }
+    | { kind: 'contactStatus'; status: StatusType; chance: number; physicalOnly?: boolean }
     /** Effect Spore: contact rolls one of several statuses at `chance` total. */
     | { kind: 'contactStatusAny'; statuses: StatusType[]; chance: number }
     /**
@@ -79,7 +121,57 @@ export type PMDAbilityMechanic =
     /** When the holder contracts a status, mirror it to adjacent foes (Synchronize). */
     | { kind: 'synchronize' }
     /** When damaged, `chance` to immobilise the attacker (Arena Trap / Shadow Tag / Magnet Pull). */
-    | { kind: 'immobiliseAttacker'; chance: number; onlyType?: TypeName };
+    | { kind: 'immobiliseAttacker'; chance: number; onlyType?: TypeName }
+    /** Additive crit-rate bonus on the holder's own attacks (Super Luck). */
+    | { kind: 'critBoost'; bonus: number }
+    /** Being struck by a crit slams the holder's offenses to max stage (Anger Point). */
+    | { kind: 'critMaxOffense' }
+    /** The holder's own recoil moves cost it nothing (Rock Head). */
+    | { kind: 'noRecoil' }
+    /** An HP-drain against the holder damages the drainer instead (Liquid Ooze). */
+    | { kind: 'reverseDrain' }
+    /** Move secondary effects never land on the holder (Shield Dust). */
+    | { kind: 'secondaryImmunity' }
+    /** The holder's own move secondaries roll at `scalar`× their chance (Serene Grace). */
+    | { kind: 'secondaryChanceScalar'; scalar: number }
+    /** Every stat-stage change ON the holder is multiplied (Simple). */
+    | { kind: 'statChangeScalar'; scalar: number }
+    /** Only super-effective (or typeless) damage reaches the holder (Wonder Guard). */
+    | { kind: 'superEffectiveOnly' }
+    /** Moves carrying this dex flag cannot touch the holder (Soundproof). */
+    | { kind: 'moveFlagImmunity'; flag: 'sound' }
+    /** Sleep-family durations rolled on the holder are scaled (Early Bird). */
+    | { kind: 'sleepDurationScalar'; scalar: number }
+    /** No affliction on the holder outlasts `turns` (Natural Cure). */
+    | { kind: 'statusDurationCap'; turns: number }
+    /** In `weather` the holder's afflictions clear at end of turn (Hydration). */
+    | { kind: 'weatherCure'; weather: string }
+    /** Cringing raises the holder's movement speed a level (Steadfast). */
+    | { kind: 'cringeSpeedBoost' }
+    /** In `weather` the holder's natural regen interval is scaled (Rain Dish). */
+    | { kind: 'weatherRegen'; weather: string; intervalScalar: number }
+    /** In `weather` the holder carries bonus evasion stages (Sand Veil). */
+    | { kind: 'weatherEvasion'; weather: string; stages: number }
+    /** While confused the holder carries bonus evasion stages (Tangled Feet). */
+    | { kind: 'confusedEvasion'; stages: number }
+    /** In `weather` the holder's attack repeats once, free (Chlorophyll / Swift Swim). */
+    | { kind: 'weatherDoubleStrike'; weather: string }
+    /** Attacking the holder costs the attacker `extra` further PP (Pressure). */
+    | { kind: 'extraPpCost'; extra: number }
+    /** The holder cannot be warped off its tile (Suction Cups). */
+    | { kind: 'warpImmunity' }
+    /** The holder never has its held item shaken loose (Sticky Hold). */
+    | { kind: 'itemAnchor' }
+    /** Losing the held item raises the holder's movement speed (Unburden). */
+    | { kind: 'unburdenSpeed' }
+    /** No explosion resolves while the holder stands on the floor (Damp). */
+    | { kind: 'suppressExplosions' }
+    /** Casting a move leaves the holder unable to act next turn (Truant). */
+    | { kind: 'pauseAfterMove' }
+    /** Sleeping entities within `radius` bleed every turn (Bad Dreams). */
+    | { kind: 'sleepAura'; damage: number; radius: number }
+    /** An empty-handed holder finds a floor item on entry (Pickup). */
+    | { kind: 'floorEntryPickup' };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -105,12 +197,15 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Anger Point': {
         name: 'Anger Point',
         pmdDesc: 'When this Pokémon is struck by a critical hit, its Attack and Sp. Atk. are boosted to the maximum stage.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'critMaxOffense' },
     },
     Anticipation: {
         name: 'Anticipation',
         pmdDesc: 'Effectively useless.',
-        mechanic: { kind: 'none' },
+        mechanic: {
+            kind: 'declined',
+            reason: 'Its own Explorers of Sky description is "Effectively useless." There is nothing to build.',
+        },
     },
     'Arena Trap': {
         name: 'Arena Trap',
@@ -120,7 +215,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Bad Dreams': {
         name: 'Bad Dreams',
         pmdDesc: "Pokémon in the vicinity of the wielder, when they're asleep, suffer damage every turn.",
-        mechanic: { kind: 'none' },
+        mechanic: {
+            kind: 'sleepAura',
+            damage: ABILITY_TUNING.badDreamsDamage,
+            radius: ABILITY_TUNING.badDreamsRadius,
+        },
     },
     'Battle Armor': {
         name: 'Battle Armor',
@@ -135,7 +234,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Chlorophyll: {
         name: 'Chlorophyll',
         pmdDesc: 'When it is Sunny, after the wielder of this ability attacks, it will use the same attack a second time. No extra PP is consumed.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'weatherDoubleStrike', weather: 'sunny' },
     },
     'Clear Body': {
         name: 'Clear Body',
@@ -150,7 +249,16 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Color Change': {
         name: 'Color Change',
         pmdDesc: 'When this Pokémon is attacked, it will adapt the type of the attack used against it provided the move deals any damage.',
-        mechanic: { kind: 'none' },
+        // Retyping an entity cannot reach damage here: pmd-damage.ts builds
+        // both sides from the SPECIES name, and type effectiveness is read off
+        // the species' own types, not `stats.types`. A Color Change that
+        // flipped `stats.types` would change the AI's move scoring and the
+        // weather chip immunity while every damage roll carried on as before —
+        // an ability that half-works reads as a bug, so it does not fire.
+        mechanic: {
+            kind: 'declined',
+            reason: 'The damage calculator is handed the species, and reads its types from there, so a live type change cannot reach a damage roll.',
+        },
     },
     'Compound Eyes': {
         name: 'Compound Eyes',
@@ -160,12 +268,19 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Cute Charm': {
         name: 'Cute Charm',
         pmdDesc: 'When this Pokémon suffers from a physical attack that deals damage, there is a 12% chance that the attacker will become infatuated.',
-        mechanic: { kind: 'none' },
+        // The holder is the status SOURCE, so StatusEngine's gender rule
+        // applies: a same-gender or genderless attacker shrugs it off.
+        mechanic: {
+            kind: 'contactStatus',
+            status: 'infatuation',
+            chance: ABILITY_TUNING.cuteCharmChance,
+            physicalOnly: true,
+        },
     },
     Damp: {
         name: 'Damp',
         pmdDesc: 'Explosions cannot occur while this Pokémon is on the floor.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'suppressExplosions' },
     },
     Download: {
         name: 'Download',
@@ -185,7 +300,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Early Bird': {
         name: 'Early Bird',
         pmdDesc: 'This Pokémon wakes up faster than normal from sleeping statuses.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'sleepDurationScalar', scalar: ABILITY_TUNING.earlyBirdSleepScalar },
     },
     'Effect Spore': {
         name: 'Effect Spore',
@@ -215,17 +330,30 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Forecast: {
         name: 'Forecast',
         pmdDesc: 'This Pokémon changes type depending on the weather on the floor.',
-        mechanic: { kind: 'none' },
+        // Same wall as Color Change: the damage path types both sides from
+        // the species. Castform's three forms are also separate species rows,
+        // and swapping an entity's species mid-floor is a sprite/atlas change,
+        // not a stat one.
+        mechanic: {
+            kind: 'declined',
+            reason: 'Same reason as Color Change — the damage calculator types both sides from the species, so a weather-driven retype would change nothing that hurts.',
+        },
     },
     Forewarn: {
         name: 'Forewarn',
         pmdDesc: 'Effectively useless.',
-        mechanic: { kind: 'none' },
+        mechanic: {
+            kind: 'declined',
+            reason: 'Its own Explorers of Sky description is "Effectively useless." There is nothing to build.',
+        },
     },
     Frisk: {
         name: 'Frisk',
         pmdDesc: 'Effectively useless.',
-        mechanic: { kind: 'none' },
+        mechanic: {
+            kind: 'declined',
+            reason: 'Its own Explorers of Sky description is "Effectively useless." There is nothing to build.',
+        },
     },
     Guts: {
         name: 'Guts',
@@ -245,7 +373,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Hydration: {
         name: 'Hydration',
         pmdDesc: 'This Pokémon cures its status problems when it is Raining.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'weatherCure', weather: 'rain' },
     },
     'Hyper Cutter': {
         name: 'Hyper Cutter',
@@ -255,7 +383,15 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Illuminate: {
         name: 'Illuminate',
         pmdDesc: 'When this Pokémon suffers damage, a wild Pokémon appears on the floor off-screen if less than 10 foes are on the floor.',
-        mechanic: { kind: 'none' },
+        // The only way to put a mob on the board mid-floor is the trap
+        // summon, which is async (it loads the sprite atlas before the
+        // spawn) and host-only. This fires from inside a synchronous damage
+        // resolution, where there is nothing to await it with — and a hit
+        // that quietly queued a spawn for later would not be this ability.
+        mechanic: {
+            kind: 'declined',
+            reason: 'Spawning a wild Pokémon needs the asynchronous, host-only summon path, and this fires in the middle of a damage roll that cannot wait for it.',
+        },
     },
     Immunity: {
         name: 'Immunity',
@@ -300,7 +436,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Liquid Ooze': {
         name: 'Liquid Ooze',
         pmdDesc: 'If this Pokémon is struck by an HP-draining effect, the draining Pokémon is damaged instead of healed.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'reverseDrain' },
     },
     'Magma Armor': {
         name: 'Magma Armor',
@@ -320,12 +456,16 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Minus: {
         name: 'Minus',
         pmdDesc: "If this Pokémon has an ally on the floor with the Plus ability, this Pokémon's Sp. Atk. is boosted by 50%.",
-        mechanic: { kind: 'none' },
+        // Paired with Plus below — the damage path owns the ×1.5 (an explicit
+        // PMD modifier, because @smogon/calc's Plus/Minus needs a live ally
+        // it has no way to see). ability-engine decides whether the partner
+        // is actually on the floor.
+        mechanic: { kind: 'smogonDamage' },
     },
     'Natural Cure': {
         name: 'Natural Cure',
         pmdDesc: "This Pokémon's status ailments last less time and recover naturally, lasting at maximum five turns.",
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'statusDurationCap', turns: ABILITY_TUNING.naturalCureMaxTurns },
     },
     Oblivious: {
         name: 'Oblivious',
@@ -348,12 +488,13 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Pickup: {
         name: 'Pickup',
         pmdDesc: 'When this Pokémon enters a floor, provided it is not holding any item, it will pick up an item.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'floorEntryPickup' },
     },
     Plus: {
         name: 'Plus',
         pmdDesc: "If this Pokémon has an ally on the floor with the Minus ability, this Pokémon's Sp. Atk. is boosted by 50%.",
-        mechanic: { kind: 'none' },
+        /** See Minus — the pair is one modifier, applied in pmd-damage.ts. */
+        mechanic: { kind: 'smogonDamage' },
     },
     'Poison Point': {
         name: 'Poison Point',
@@ -363,7 +504,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Pressure: {
         name: 'Pressure',
         pmdDesc: 'When this Pokémon is attacked, the attacker consumes one more PP than normal.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'extraPpCost', extra: ABILITY_TUNING.pressureExtraPp },
     },
     'Pure Power': {
         name: 'Pure Power',
@@ -373,23 +514,28 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Rain Dish': {
         name: 'Rain Dish',
         pmdDesc: 'This Pokémon recovers its HP faster than normal during Rainy weather.',
-        mechanic: { kind: 'none' },
+        mechanic: {
+            kind: 'weatherRegen',
+            weather: 'rain',
+            intervalScalar: ABILITY_TUNING.rainDishRegenScalar,
+        },
     },
     Rivalry: {
         name: 'Rivalry',
         pmdDesc: 'Deals extra damage to Pokémon of the same gender and less to the opposite gender.',
-        // Entities DO carry a gender since G4b (see turn-system/gender.ts),
-        // but nothing threads it into the damage calc — @smogon/calc
-        // defaults both sides genderless and our explicit PMD modifiers have
-        // no gender term — so this still resolves to nothing. 'none' keeps
-        // the table honest; wiring it is a damage-path change, not a
-        // one-line retag (it was mistagged smogonDamage once already).
-        mechanic: { kind: 'none' },
+        // @smogon/calc's own Rivalry, made correct rather than replaced. It
+        // was already firing — a Pokemon built without a gender inherits its
+        // SPECIES' default one, so a holder collected a multiplier off two
+        // invented genders — which is exactly why an explicit PMD modifier
+        // would have been the wrong fix: it would have squared it. The real
+        // genders (turn-system/gender.ts) now ride in on the damage context,
+        // and a genderless side switches the ability off, as it should.
+        mechanic: { kind: 'smogonDamage' },
     },
     'Rock Head': {
         name: 'Rock Head',
         pmdDesc: 'This Pokémon suffers no damage from recoil moves like Double-Edge and Flare Blitz.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'noRecoil' },
     },
     'Rough Skin': {
         name: 'Rough Skin',
@@ -399,7 +545,14 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Run Away': {
         name: 'Run Away',
         pmdDesc: 'When this Pokémon has less than 50% HP, provided it is not the team leader, it becomes Terrified.',
-        mechanic: { kind: 'none' },
+        // Terrified is a real Explorers of Sky state — the victim runs from
+        // everything instead of choosing an action — and this engine has no
+        // such state and no fleeing AI to hang it on. Mapping it to an
+        // existing status would be a different ability wearing this name.
+        mechanic: {
+            kind: 'declined',
+            reason: 'There is no Terrified condition in this game — nothing flees — so there is nothing for it to inflict on its holder.',
+        },
     },
     'Sand Stream': {
         name: 'Sand Stream',
@@ -409,17 +562,24 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Sand Veil': {
         name: 'Sand Veil',
         pmdDesc: 'During Sandstorm weather, this Pokémon has an automatic boost in Evasion of two stages.',
-        mechanic: { kind: 'none' },
+        mechanic: {
+            kind: 'weatherEvasion',
+            weather: 'sandstorm',
+            stages: ABILITY_TUNING.sandVeilEvasionStages,
+        },
     },
     Scrappy: {
         name: 'Scrappy',
         pmdDesc: 'Wielders of this Ability can hit Ghost Pokémon with Normal- and Fighting-type moves.',
-        mechanic: { kind: 'none' },
+        // Explicit PMD modifier, not the calc's own: pmd-damage reads the
+        // type chart itself to build its 1.4×/0.7× PMD effectiveness, and
+        // that read bypasses whatever @smogon/calc did about Scrappy.
+        mechanic: { kind: 'smogonDamage' },
     },
     'Serene Grace': {
         name: 'Serene Grace',
         pmdDesc: 'Moves used by this Pokémon have an extra chance to dole out any of their extra effects.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'secondaryChanceScalar', scalar: ABILITY_TUNING.sereneGraceScalar },
     },
     'Shadow Tag': {
         name: 'Shadow Tag',
@@ -439,12 +599,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Shield Dust': {
         name: 'Shield Dust',
         pmdDesc: 'The additional effects of damaging moves will not affect this Pokémon.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'secondaryImmunity' },
     },
     Simple: {
         name: 'Simple',
         pmdDesc: 'Stat change modifications to this Pokémon are doubled in their magnitude.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'statChangeScalar', scalar: ABILITY_TUNING.simpleStatScalar },
     },
     'Solar Power': {
         name: 'Solar Power',
@@ -459,7 +619,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Soundproof: {
         name: 'Soundproof',
         pmdDesc: 'Sound based moves do not affect this Pokémon.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'moveFlagImmunity', flag: 'sound' },
     },
     'Speed Boost': {
         name: 'Speed Boost',
@@ -474,17 +634,21 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Steadfast: {
         name: 'Steadfast',
         pmdDesc: 'If this Pokémon cringes, it will have its movement speed boosted by one stage.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'cringeSpeedBoost' },
     },
     Stench: {
         name: 'Stench',
         pmdDesc: 'When another Pokémon deals damage to this Pokémon, the attacker has a 12% chance to become Terrified.',
-        mechanic: { kind: 'none' },
+        /** Same missing state as Run Away: nothing here can be Terrified. */
+        mechanic: {
+            kind: 'declined',
+            reason: 'There is no Terrified condition in this game — nothing flees — so the 12% has nothing to inflict.',
+        },
     },
     'Sticky Hold': {
         name: 'Sticky Hold',
         pmdDesc: 'This Pokémon will not let go of held items, even if a trap or a move like Knock Off tries to remove it.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'itemAnchor' },
     },
     'Storm Drain': {
         name: 'Storm Drain',
@@ -499,12 +663,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Suction Cups': {
         name: 'Suction Cups',
         pmdDesc: 'This Pokémon cannot be thrown wildly (Whirlwind, Roar, Vital Throw) and nullifies warp effects.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'warpImmunity' },
     },
     'Super Luck': {
         name: 'Super Luck',
         pmdDesc: 'This Pokémon is more likely to deal critical hits.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'critBoost', bonus: ABILITY_TUNING.superLuckCritBonus },
     },
     Swarm: {
         name: 'Swarm',
@@ -514,7 +678,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Swift Swim': {
         name: 'Swift Swim',
         pmdDesc: 'When it is Rainy, after the wielder attacks, it will use the same attack a second time. No extra PP is consumed.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'weatherDoubleStrike', weather: 'rain' },
     },
     Synchronize: {
         name: 'Synchronize',
@@ -524,7 +688,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Tangled Feet': {
         name: 'Tangled Feet',
         pmdDesc: 'When this Pokémon is confused, its evasion is boosted two stages.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'confusedEvasion', stages: ABILITY_TUNING.tangledFeetEvasionStages },
     },
     'Thick Fat': {
         name: 'Thick Fat',
@@ -544,12 +708,21 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Trace: {
         name: 'Trace',
         pmdDesc: "When the wielder suffers damage, it copies one of the attacker's Abilities and replaces this with it.",
-        mechanic: { kind: 'none' },
+        // Half of what an ability does here is decided when the entity is
+        // BUILT and cannot be re-decided: Levitate's traversal flags, the
+        // weather a setter already imposed on floor entry, Brick Tough-style
+        // stat edits. And `stats.ability` is not part of the replicated
+        // entity snapshot (doc 10 §2), so a host that Traced would disagree
+        // with every puppet about what the Pokémon can now do.
+        mechanic: {
+            kind: 'declined',
+            reason: 'An ability is partly baked in when a Pokémon is built, and is not replicated to other players, so swapping one mid-floor would work differently on every screen.',
+        },
     },
     Truant: {
         name: 'Truant',
         pmdDesc: 'When this Pokémon uses a move or an Orb, it will become Paused at the end of the turn.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'pauseAfterMove' },
     },
     Unaware: {
         name: 'Unaware',
@@ -559,7 +732,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Unburden: {
         name: 'Unburden',
         pmdDesc: 'When this Pokémon loses its hold item its movement speed increases.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'unburdenSpeed' },
     },
     'Vital Spirit': {
         name: 'Vital Spirit',
@@ -589,7 +762,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Wonder Guard': {
         name: 'Wonder Guard',
         pmdDesc: 'Only moves which hit this Pokémon super-effectively may be used against it. Typeless moves (and thrown items) also deal damage.',
-        mechanic: { kind: 'none' },
+        mechanic: { kind: 'superEffectiveOnly' },
     },
 };
 

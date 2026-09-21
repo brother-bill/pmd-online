@@ -18,7 +18,7 @@ import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from
  * owner's own resolution path, exactly like the ability contact effects, and
  * needs no protocol event. Wild enemies carry no IQ.
  *
- * WIRED (54/63). Build-time stat skills (Brick Tough, All-Terrain Hiker,
+ * WIRED (59/63). Build-time stat skills (Brick Tough, All-Terrain Hiker,
  * Aggressor/Defender, Time Tripper, Absolute Mover — walls-phase) via
  * applyIqStatSkills; combat hooks in combat-resolver (Critical Dodger, Quick
  * Dodger, Clutch Performer, Concentrator, Sure-Hit Attacker, Sharp Shooter,
@@ -39,16 +39,23 @@ import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from
  * each is `active()`-gated so a no-IQ entity (all wild enemies) is unaffected and
  * draws no RNG (golden combat stays stable).
  *
- * NOT WIRED (9) — no subsystem in this game, no effect, or already covered:
- * Escapist (FAQ: "no real effect"); Collector (no deposit-box drops); No-Charger
- * (no 2-turn charge-move system); Item Master (no ally-item-use AI); Item Catcher
- * (nothing throws items AT the party in this game); Course Checker /
- * Exclusive Move-User / Status Checker (the EnemyAI target/move heuristics already
- * implement the spirit — the AI only picks reachable targets, prefers real moves
- * over the basic attack, and skips status moves on already-statused targets).
- * (iqNatureGifter has a predicate but awaits party-wide seed effects.)
+ * ALREADY COVERED (3) — unlocking them changes nothing because nothing was
+ * missing. Course Checker / Exclusive Move-User / Status Checker: the EnemyAI
+ * target/move heuristics already only pick reachable targets, already prefer a
+ * real move over the basic attack, and already skip a status move aimed at an
+ * already-statused target. These are NOT gaps and the wiki no longer counts
+ * them as such.
+ *
+ * NOT WIRED (4) — no subsystem in this game to act on: Escapist (the FAQ's own
+ * text is "no real effect"); Collector (no deposit-box drops); Item Master (no
+ * ally-item-use AI); Item Catcher (nothing throws items AT the party in this
+ * game). (iqNatureGifter has a predicate but awaits party-wide seed effects.)
+ *
  * House Avoider IS wired (2026-07-19): armed-house tiles join the ally hazard
  * avoider via context.isArmedMonsterHouseAt.
+ *
+ * No-Charger IS wired (2026-09-21): the "no charge system" note it used to
+ * carry went stale the day two-turn charge moves shipped. See `iqNoCharger`.
  */
 
 /** Whether `entity` currently has `skillName` active (unlocked for its group). */
@@ -163,6 +170,21 @@ export function iqAccuracyPenalty(defender: DungeonEntity): number {
     }
     if (active(defender, 'Concentrator')) mult *= CONCENTRATOR_EVA_MULT;
     return mult;
+}
+
+/**
+ * No-Charger — "Charge-up moves take 1 turn, using 2 PP." The two-turn charge
+ * system it needs shipped with the charge-move work (the resolver stores
+ * `stats.charging` and the engine auto-fires the release next turn), so the
+ * skill is a straight shortcut: skip the charge turn, pay one more PP for it.
+ *
+ * `NO_CHARGER_EXTRA_PP` is the second point the description names, spent
+ * through the same `spendExtraPp` hook Pressure uses — the resolver has never
+ * owned the PP tracker and does not start here.
+ */
+export const NO_CHARGER_EXTRA_PP = 1;
+export function iqNoCharger(attacker: DungeonEntity): boolean {
+    return active(attacker, 'No-Charger');
 }
 
 /** PP Saver — the holder has a chance for a move to cost no PP. */

@@ -302,7 +302,7 @@ a transaction, and the consumed box IS its record.
 
 | System | Status | Evidence |
 |---|---|---|
-| IQ skills | partial 54/63 | `iq-skills.ts:20-50`; "No-Charger — no charge system" note is stale, charge moves shipped |
+| IQ skills | partial 57/62 | `iq-skills.ts`; the "No-Charger — no charge system" note is gone (2026-09-21): charge moves shipped, so No-Charger is wired and fires the move the turn you pick it for a second PP. Five are still genuinely inert (`IQ_SKILLS_INERT` in `wiki.content.ts`: Escapist, Collector, Item Master, Item Catcher, Nature Gifter) and three more — Course Checker, Exclusive Move-User, Status Checker — unlock and change nothing because the ally AI already behaved that way, which is a different thing from unbuilt and is counted separately (`IQ_COUNTS.alreadyCovered`) |
 | Recruitment (EoS rates, bands, Friend Bow, on-defeat) | done | `progression/recruitment.ts` |
 | Evolution, level-up learning, keep-4 prompt | done | `progression/evolution.ts`, `move-learn.ts` |
 | Egg moves, relearn NPC, link moves | missing | `isLinked` is a stub (`pmd-move-adapter.ts:19,194`) |

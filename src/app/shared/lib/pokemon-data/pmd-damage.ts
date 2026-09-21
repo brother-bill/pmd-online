@@ -36,11 +36,24 @@ export function calculatePMDDamage(
     const attackerBoosts = pmdStagesToCalcBoosts(context.attackerStatStages);
     const defenderBoosts = pmdStagesToCalcBoosts(context.defenderStatStages);
 
+    // Gender is Rivalry's, and it is handed to the CALC rather than applied
+    // here on purpose. @smogon/calc's gen-9 mechanics really do implement
+    // Rivalry (`attacker.hasAbility('Rivalry') && !gender.includes('N')`) —
+    // the trap is that a Pokemon built without one inherits the SPECIES'
+    // default gender, so a Rivalry holder was already collecting a silent
+    // ×1.25 off two made-up genders. An explicit PMD modifier on top of that
+    // would have doubled it; supplying the real genders instead makes the
+    // calc's own rule correct and keeps this the single application.
+    // 'N' is a real answer (Magnemite, the birds) and switches it off, which
+    // is exactly what the mainline rule says.
+    const calcGender = (g: 'M' | 'F' | null | undefined) => (g === undefined ? undefined : (g ?? 'N'));
+
     const attacker = new Pokemon(gen, attackerName, {
         level: context.attackerLevel ?? 50,
         ability: context.attackerAbility,
         item: context.attackerItem,
         boosts: attackerBoosts,
+        gender: calcGender(context.attackerGender),
     });
 
     const defender = new Pokemon(gen, defenderName, {
@@ -48,6 +61,7 @@ export function calculatePMDDamage(
         ability: context.defenderAbility,
         item: context.defenderItem,
         boosts: defenderBoosts,
+        gender: calcGender(context.defenderGender),
     });
 
     // Real HP flows into the engine so ITS HP-dependent abilities behave
@@ -79,6 +93,22 @@ export function calculatePMDDamage(
     // the only way in. STAB is NOT fixable this way — see below.)
     if (context.typeless) {
         defender.types = [neutralDefenderType(gen, move.type as TypeName)];
+    }
+
+    // Scrappy: Normal and Fighting reach Ghosts. Same substitution trick as
+    // typeless above, and for the same reason — the Ghost immunity makes
+    // @smogon/calc return a flat 0, and NO ratio applied afterwards recovers
+    // a 0 (the roll floor would hand back 1 damage and call it a hit). Only
+    // the Ghost slot is swapped, so a Gengar's Poison still resists Fighting.
+    // Handing "Scrappy" to the calc by name would not help either way: the
+    // PMD effectiveness loop below re-reads the type chart from scratch.
+    if (
+        !context.typeless &&
+        normalizeAbility(context.attackerAbility) === 'scrappy' &&
+        (move.type === 'Normal' || move.type === 'Fighting')
+    ) {
+        const neutral = neutralDefenderType(gen, move.type as TypeName);
+        defender.types = defender.types.map(t => (t === 'Ghost' ? neutral : t)) as typeof defender.types;
     }
 
     // The store's weather tokens are lowercase app words; @smogon/calc
@@ -190,6 +220,17 @@ export function calculatePMDDamage(
     // turn calculator, never applies at all).
     if (isPhysical && normalizeAbility(context.defenderAbility) === 'intimidate') {
         penalizedDamage *= INTIMIDATE_PHYS_MULTIPLIER;
+    }
+
+    // (Rivalry is NOT here. It is applied by @smogon/calc, off the real
+    // genders threaded into the two Pokemon above — see the note there.)
+
+    // 5b. Plus / Minus: "Sp. Atk. is boosted by 50%" while the pair is
+    // together on the floor. Special moves only — it is a Sp. Atk boost, not
+    // a damage one — and the caller has already decided whether the partner
+    // is really there (the calc cannot see a second Pokémon at all).
+    if (move.category === 'Special') {
+        penalizedDamage *= context.pairSpecialScalar ?? 1;
     }
 
     // 6. Raw-stat channel: vitamins and held bands mutate entity.stats,
