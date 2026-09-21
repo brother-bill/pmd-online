@@ -93,6 +93,20 @@ export class PmdAuthService {
     /** Callbacks fired after a successful interactive sign-in (sync flow). */
     onSignedIn?: () => void;
 
+    /**
+     * Resolves once a restored session has been validated — immediately when
+     * there was nothing stored to restore.
+     *
+     * This is the awaitable twin of `resolving`, and it exists for save sync:
+     * reconciliation has to run on a SILENT restore too (the refresh token
+     * lives 7 days, so the sign-in dialog — the only thing that used to
+     * trigger it — never opens on a normal returning visit), and it must not
+     * run before we know whether the server still accepts this session. It
+     * never rejects: `fetchCurrentUser` swallows its own failures, and an
+     * unreachable api-time is not evidence of anything.
+     */
+    readonly sessionReady: Promise<void>;
+
     constructor() {
         this.tokens = this.readStoredTokens();
         this._session.set(this.tokens !== null);
@@ -100,7 +114,11 @@ export class PmdAuthService {
             // Session restore: validate silently. A 401 signs out; a network
             // failure leaves the session standing, because it is not evidence.
             this._resolving.set(true);
-            void this.fetchCurrentUser().finally(() => this._resolving.set(false));
+            this.sessionReady = this.fetchCurrentUser().finally(() =>
+                this._resolving.set(false),
+            );
+        } else {
+            this.sessionReady = Promise.resolve();
         }
     }
 

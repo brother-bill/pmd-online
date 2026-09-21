@@ -5,6 +5,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from './core/services/asset.service';
 import { TestApiService } from './core/services/test-api/test-api.service';
 import { HomeVisitStore } from './core/services/home/home-visit.store';
+import { SaveConflictHostService } from './core/services/sync/save-conflict-host.service';
 
 @Component({
     imports: [RouterModule],
@@ -18,6 +19,7 @@ export class AppComponent {
     private assetService = inject(AssetService);
     private testApi = inject(TestApiService);
     private homeVisits = inject(HomeVisitStore);
+    private saveConflicts = inject(SaveConflictHostService);
 
     title = 'pmd-online';
 
@@ -30,5 +32,10 @@ export class AppComponent {
         // plot scene: a teammate can walk onto my plot while I am standing
         // in the square, and they should still get the door opened.
         this.homeVisits.installHost();
+        // Cloud-save reconciliation (doc 09 §2). Injecting the host is what
+        // constructs SyncService at boot — which is what makes the conflict
+        // guard run on a SILENTLY restored session, not just on an
+        // interactive sign-in — and installHost puts its question on screen.
+        this.saveConflicts.installHost();
     }
 }
