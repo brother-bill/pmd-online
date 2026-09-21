@@ -248,14 +248,22 @@ interface TableSnapshotRequestPayload {
 
 /**
  * Stair vote messages (doc 10 §3): which floor's stairs opened the window,
- * and whether they were the HIDDEN staircase (doc 30 §1.3) — the party has
- * to agree on the destination, not just on leaving, or one peer walks into
- * a secret room the others never built.
+ * and WHERE they lead (doc 30 §1.3) — the party has to agree on the
+ * destination, not just on leaving, or one peer walks into a secret room the
+ * others never built.
  */
 interface StairsVotePayload {
     [key: string]: number;
     floor: number;
-    /** 1 = the hidden staircase's secret-room detour. Absent on readiness. */
+    /**
+     * `DETOUR_WIRE_CODE` — 0 = the floor's own exit, otherwise which
+     * one-floor detour (treasure room / Secret Bazaar / sealed chamber).
+     *
+     * A code and not a flag since doc 30 §1.3.2 gave the hidden staircase a
+     * second destination: the name stays `secret` because it is the same
+     * field on the same wire, and the scene decodes it through
+     * `detourFromWireCode`. Always 0 on readiness.
+     */
     secret: number;
 }
 
@@ -775,9 +783,12 @@ export class PartySessionService {
         this.broadcastPresence();
     }
 
-    /** Stair-stepper → everyone: open the 30s wait-for-party window (doc 10 §3). */
-    proposeStairsVote(floor: number, secret = false): void {
-        this.sendStairsVoteAction?.({ floor, secret: secret ? 1 : 0 });
+    /**
+     * Stair-stepper → everyone: open the 30s wait-for-party window (doc 10
+     * §3). `detour` is a `DETOUR_WIRE_CODE` — 0 for the floor's own exit.
+     */
+    proposeStairsVote(floor: number, detour = 0): void {
+        this.sendStairsVoteAction?.({ floor, secret: detour });
     }
 
     /** Peer → everyone: I reached the stairs too — count me ready. */

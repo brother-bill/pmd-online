@@ -8,15 +8,21 @@ import {
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 
 /**
- * Google sign-in + save sync (doc 09 §2). After a successful sign-in the
- * restore/push/fork resolution runs right here: silent cases narrate what
- * happened; a fork shows both saves and lets the player choose.
+ * Google sign-in + save sync (doc 09 §2). After a successful INTERACTIVE
+ * sign-in the restore/push/fork resolution runs from here and the silent
+ * cases are narrated in the notice line.
+ *
+ * It is no longer the only trigger, and it no longer owns the fork choice.
+ * A restored session reconciles at boot without this dialog ever opening
+ * (`SyncService`'s constructor), and the two-save choice is a shared,
+ * app-wide prompt (`save-conflict-dialog`) so that a conflict raised where
+ * no dialog is open — boot, or a 409 on a checkpoint push — still reaches
+ * the player.
  */
 @Component({
     selector: 'app-sign-in-dialog',
@@ -46,22 +52,8 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
                 Signed in on this device — still fetching your account details.
             </p>
             }
-            @if (fork(); as blob) {
-            <p class="body">
-                A cloud save from <strong>{{ forkDate(blob) }}</strong> is newer than this
-                device's save. Which one do you want to keep?
-            </p>
-            <div class="actions">
-                <button type="button" class="pmd-button action primary" (click)="restoreCloud(blob)">
-                    Use cloud save ({{ blob.profile.teamName }})
-                </button>
-                <button type="button" class="pmd-button action" (click)="keepLocal()">
-                    Keep this device's save
-                </button>
-            </div>
-            } @else {
             <button type="button" class="pmd-button action" (click)="signOut()">Sign out</button>
-            } } @else {
+            } @else {
             <p class="body">
                 Sign in to back up your rescue team and enable rescues between players.
             </p>
@@ -118,19 +110,8 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
                 justify-content: center;
             }
 
-            .actions {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-            }
-
             .action {
                 padding: 8px 14px;
-            }
-
-            .action.primary {
-                border-color: var(--pmd-gold-bright);
-                color: var(--pmd-gold-bright);
             }
 
             .action.close {
@@ -157,7 +138,6 @@ export class SignInDialogComponent {
 
     protected readonly buttonReady = signal(false);
     protected readonly notice = signal('');
-    protected readonly fork = signal<PmdSaveBlob | null>(null);
 
     constructor() {
         this.auth.onSignedIn = () => void this.resolveSaves();
@@ -173,29 +153,8 @@ export class SignInDialogComponent {
         });
     }
 
-    protected forkDate(blob: PmdSaveBlob): string {
-        return new Date(blob.savedAt).toLocaleString();
-    }
-
-    protected async restoreCloud(blob: PmdSaveBlob): Promise<void> {
-        await this.sync.restoreFromServer(blob);
-        this.fork.set(null);
-        this.notice.set('Cloud save restored! Return to the main menu to continue.');
-    }
-
-    protected async keepLocal(): Promise<void> {
-        this.fork.set(null);
-        const pushed = await this.sync.pushSnapshot();
-        this.notice.set(
-            pushed
-                ? 'Kept this device’s save and backed it up to the cloud.'
-                : 'Kept this device’s save (cloud backup will retry later).',
-        );
-    }
-
     protected signOut(): void {
         this.auth.signOut();
-        this.fork.set(null);
         this.buttonReady.set(false);
         this.notice.set('Signed out. Your save stays on this device.');
         // No re-render here: the signed-out branch brings a fresh host with
@@ -213,8 +172,12 @@ export class SignInDialogComponent {
                 this.notice.set('Cloud save restored to this device!');
                 break;
             case 'offer-restore':
-                this.notice.set('');
-                this.fork.set(result.serverBlob);
+                // The choice itself belongs to the app-wide prompt, which is
+                // already opening over this dialog: it shows both saves' team,
+                // size, money and dates, and it is the SAME prompt a boot-time
+                // conflict or a mid-session 409 raises. Two copies of a
+                // destructive either/or is one copy too many.
+                this.notice.set('Two saves to choose between — see the prompt.');
                 break;
             case 'offline':
                 this.notice.set('Signed in — cloud sync will retry when reachable.');

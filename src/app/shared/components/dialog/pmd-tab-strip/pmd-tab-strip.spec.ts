@@ -1,0 +1,281 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { Subject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PmdTabStripComponent } from './pmd-tab-strip.component';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+
+/**
+ * The shared tab strip: the shoulders cycle tabs from anywhere in the
+ * dialog, the keyboard pair does the same, and the cue says which.
+ *
+ * The pad action NAMES are spelled out here rather than imported, on
+ * purpose: they are what `LibGamepadService` keys its registry by, so a
+ * rename is a silent break for anything already holding the old name. This
+ * spec is the thing that notices.
+ */
+const PAD_PREV = 'pmdTabStripPrev';
+const PAD_NEXT = 'pmdTabStripNext';
+
+/** The real en.json, so a missing `story.common.tabs.*` key fails here. */
+const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
+    .map(p => join(process.cwd(), p))
+    .find(existsSync);
+const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+function lookup(key: string): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) {
+        node = (node as Record<string, unknown> | undefined)?.[part];
+    }
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node;
+}
+
+const transStub = {
+    instant: (key: string, params?: Record<string, unknown>) =>
+        lookup(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
+            String(params?.[name] ?? '')),
+};
+
+type Side = 'buy' | 'sell' | 'trade';
+
+@Component({
+    standalone: true,
+    imports: [PmdTabStripComponent],
+    template: `
+        <button type="button" class="before">before</button>
+        <app-pmd-tab-strip
+            #strip="pmdTabStrip"
+            [tabs]="tabs"
+            [selected]="tab()"
+            (selectedChange)="pick($event)"
+            ariaLabel="Counters" />
+        <div
+            class="panel"
+            role="tabpanel"
+            [id]="strip.panelId(tab())"
+            [attr.aria-labelledby]="strip.tabId(tab())">
+            <button type="button" class="in-panel">in {{ tab() }}</button>
+            <input class="name" type="text" [attr.aria-label]="'Team name on ' + tab()" />
+        </div>
+    `,
+})
+class HostComponent {
+    readonly tabs = [
+        { key: 'buy' as const, label: 'Buy' },
+        { key: 'sell' as const, label: 'Sell' },
+        { key: 'trade' as const, label: 'Trade', badge: 3 },
+    ];
+    readonly tab = signal<Side>('buy');
+    readonly picks: Side[] = [];
+
+    pick(next: Side): void {
+        this.picks.push(next);
+        this.tab.set(next);
+    }
+}
+
+describe('PmdTabStripComponent', () => {
+    let fixture: ComponentFixture<HostComponent>;
+    let pad: Subject<{ type: string; action: string }>;
+    let devices: InputDeviceService;
+    const walkFocus = vi.fn();
+    /** Whether the stub dialog says this strip is the surface being driven. */
+    let driven = true;
+
+    beforeEach(async () => {
+        pad = new Subject();
+        walkFocus.mockReset();
+        driven = true;
+        await TestBed.configureTestingModule({
+            imports: [HostComponent],
+            providers: [
+                { provide: TranslationService, useValue: transStub },
+                {
+                    provide: DialogService,
+                    useValue: { walkFocus, drivesInput: () => driven },
+                },
+                { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+                {
+                    provide: LibGamepadService,
+                    useValue: {
+                        registerAction: vi.fn(),
+                        unregisterAction: vi.fn(),
+                        buttonEvents: () => pad,
+                    },
+                },
+            ],
+        }).compileComponents();
+        fixture = TestBed.createComponent(HostComponent);
+        // Attached to the document: the strip moves focus, and focus events
+        // do not fire on a detached tree.
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
+        devices = TestBed.inject(InputDeviceService);
+        await settle();
+    });
+
+    afterEach(() => {
+        (fixture.nativeElement as HTMLElement).remove();
+    });
+
+    async function settle(): Promise<void> {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    function root(): HTMLElement {
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    function tabs(): HTMLButtonElement[] {
+        return [...root().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    }
+
+    function selected(): HTMLButtonElement {
+        return root().querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!;
+    }
+
+    function cues(): string[] {
+        return [...root().querySelectorAll<HTMLElement>('.cue')].map(el => el.textContent!.trim());
+    }
+
+    async function padPress(action: string): Promise<void> {
+        pad.next({ type: 'down', action });
+        await settle();
+    }
+
+    async function type(key: string, target: Element = document.activeElement ?? document.body) {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        await settle();
+        return event;
+    }
+
+    it('states the roles, one tab stop, and the selected tab as more than colour', () => {
+        expect(root().querySelector('[role="tablist"]')!.getAttribute('aria-label')).toBe(
+            'Counters',
+        );
+        expect(tabs()).toHaveLength(3);
+        // APG's roving tabindex: the strip is ONE stop, and it is the
+        // selected tab — three stops is three Tab presses to walk past.
+        expect(tabs().filter(t => t.getAttribute('tabindex') === '0')).toHaveLength(1);
+        expect(selected().textContent).toContain('Buy');
+        // aria-controls only on the tab whose panel actually exists: the
+        // others' panels are not rendered, and a dangling reference is worse
+        // than an absent one.
+        expect(selected().getAttribute('aria-controls')).toBe(
+            root().querySelector('.panel')!.id,
+        );
+        expect(tabs()[1].getAttribute('aria-controls')).toBeNull();
+        // A live count rides the tab it belongs to, inside its name.
+        expect(tabs()[2].textContent).toContain('3');
+    });
+
+    it('cycles with the shoulders, wrapping at both ends', async () => {
+        await padPress(PAD_NEXT);
+        expect(fixture.componentInstance.tab()).toBe('sell');
+        await padPress(PAD_NEXT);
+        await padPress(PAD_NEXT);
+        // Past the last tab is the first one: the ends are exactly where a
+        // cycle earns its keep.
+        expect(fixture.componentInstance.tab()).toBe('buy');
+        await padPress(PAD_PREV);
+        expect(fixture.componentInstance.tab()).toBe('trade');
+    });
+
+    it('cycles from the keyboard, from wherever the player actually is', async () => {
+        // In the PANEL, not on the strip — that is the whole point of
+        // listening on the document rather than on the tablist.
+        root().querySelector<HTMLButtonElement>('.in-panel')!.focus();
+        const event = await type('e');
+        expect(event.defaultPrevented).toBe(true);
+        expect(fixture.componentInstance.tab()).toBe('sell');
+
+        // The switch re-homed focus into the rebuilt panel, so the second
+        // press comes from there — which is exactly the loop a player is in.
+        expect(document.activeElement).toBe(root().querySelector('.in-panel'));
+        await type('q');
+        expect(fixture.componentInstance.tab()).toBe('buy');
+    });
+
+    it('leaves the letter alone in a text field', async () => {
+        const field = root().querySelector<HTMLInputElement>('.name')!;
+        field.focus();
+        const event = await type('e', field);
+        // E is a letter of somebody's team name before it is a shortcut.
+        expect(event.defaultPrevented).toBe(false);
+        expect(fixture.componentInstance.tab()).toBe('buy');
+    });
+
+    it('stays inert while another surface is the one being driven', async () => {
+        driven = false;
+        await padPress(PAD_NEXT);
+        await type('e');
+        // A dialog under another dialog, or a row menu that has claimed the
+        // pad: every strip in the app sees the same global pad action.
+        expect(fixture.componentInstance.tab()).toBe('buy');
+    });
+
+    it('lands focus in the new panel when the press came from outside the strip', async () => {
+        root().querySelector<HTMLButtonElement>('.in-panel')!.focus();
+        await padPress(PAD_NEXT);
+        // The panel that had focus was destroyed by the switch; without
+        // this, focus falls to <body> and the next press does nothing.
+        expect(document.activeElement).toBe(root().querySelector('.in-panel'));
+    });
+
+    it('keeps focus on the strip when the press came from the strip', async () => {
+        selected().focus();
+        await padPress(PAD_NEXT);
+        expect(document.activeElement).toBe(selected());
+        expect(selected().textContent).toContain('Sell');
+    });
+
+    it('walks the strip with Left/Right and hands Up/Down back to the dialog', async () => {
+        selected().focus();
+        await type('ArrowRight');
+        expect(fixture.componentInstance.tab()).toBe('sell');
+        await type('ArrowLeft');
+        expect(fixture.componentInstance.tab()).toBe('buy');
+        await type('End');
+        expect(fixture.componentInstance.tab()).toBe('trade');
+        await type('Home');
+        expect(fixture.componentInstance.tab()).toBe('buy');
+
+        // A strip that clamps AND eats all four arrows is a 2.1.1 keyboard
+        // trap on a pad, which has no Tab.
+        await type('ArrowDown');
+        expect(walkFocus).toHaveBeenCalledWith(1);
+        await type('ArrowUp');
+        expect(walkFocus).toHaveBeenCalledWith(-1);
+    });
+
+    it('labels the cue for the device in hand, and flips it live', async () => {
+        expect(cues()).toEqual(['Q', 'E']);
+        const hint = root().querySelector('.sr-only')!.textContent!;
+        expect(hint).toBe(lookup('story.common.tabs.hint').replace('{{prev}}', 'Q').replace('{{next}}', 'E'));
+        expect(root().querySelector('[role="tablist"]')!.getAttribute('aria-describedby')).toBe(
+            root().querySelector('.sr-only')!.id,
+        );
+
+        // The owner's report is that they switch constantly, mid-session —
+        // so the prompt has to follow without reopening the dialog.
+        devices.use('gamepad');
+        await settle();
+        expect(cues()).toEqual(['LB', 'RB']);
+
+        // Touch has no shoulder on the deck, and the tabs are a tap away.
+        devices.use('touch');
+        await settle();
+        expect(cues()).toEqual([]);
+        expect(root().querySelector('[role="tablist"]')!.getAttribute('aria-describedby')).toBeNull();
+    });
+});

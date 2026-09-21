@@ -11,6 +11,7 @@ import {
     initialFloorState,
     isDowned,
     isSparring,
+    participantsFor,
     peersInDanger,
     roundComplete,
     roundLaggards,
@@ -400,8 +401,13 @@ export class FloorSyncService {
     onSwapped?: (at: GridPos) => void;
     /** Fallen-player callback: a teammate spent a Reviver Seed on us (§5). */
     onRevived?: (byPeerId: string) => void;
-    /** A teammate's KO was ordered first — remove the enemy from our sim. */
-    onEnemyDefeated?: (enemyId: string, byPeerId: string) => void;
+    /**
+     * A teammate's KO was ordered first — remove the enemy from our sim,
+     * and take our cut of the EXP if we were in that fight. `participants`
+     * is the host's frozen roster (see `enemyDefeated`); we are in it when
+     * we were ever inside combat range of that enemy while it lived.
+     */
+    onEnemyDefeated?: (enemyId: string, byPeerId: string, participants: readonly string[]) => void;
     /**
      * A teammate committed one STEP onto this tile (ordered, per-step — the
      * reliable stream, as opposed to sampled presence). Tile triggers that
@@ -588,6 +594,22 @@ export class FloorSyncService {
     /** Has the shared (host-ordered) state recorded this enemy as dead? */
     isEnemyDefeatedShared(enemyId: string): boolean {
         return this.state?.defeatedEnemies.includes(enemyId) ?? false;
+    }
+
+    /**
+     * Who this enemy's EXP is owed to. Once the host has ordered the kill
+     * this is its frozen roster; while the enemy lives it is our own
+     * running ledger of who we have seen in range of it — which is what
+     * the killer's client divides by under BALANCE.multiplayerXpShare
+     * 'split' (it swings before the host answers).
+     */
+    defeatParticipants(enemyId: string): string[] {
+        return this.state ? participantsFor(this.state, enemyId) : [];
+    }
+
+    /** Are WE owed a cut of this enemy's EXP? */
+    isXpParticipant(enemyId: string): boolean {
+        return this.defeatParticipants(enemyId).includes(this.session.selfId);
     }
 
     /** Our own position in the SHARED state — the self-drift check reads it. */
@@ -968,8 +990,8 @@ export class FloorSyncService {
     }
 
     /** Our sim resolved an enemy KO — the host orders it for everyone. */
-    reportEnemyDefeated(enemyId: string): void {
-        this.submitIntent({ kind: 'defeatEnemy', enemyId });
+    reportEnemyDefeated(enemyId: string, byPlayer = true): void {
+        this.submitIntent({ kind: 'defeatEnemy', enemyId, byPlayer });
     }
 
     /** Our hit dealt damage — the host applies it and broadcasts the new HP. */
@@ -1347,8 +1369,16 @@ export class FloorSyncService {
         }
 
         // Enemy lifecycle (doc 10 §2): the author already applied it locally
+        // — including its own EXP, which is why the killer is skipped here.
+        // The roster is read back off the reducer rather than the event body
+        // so both halves of the fan-out (this, and the snapshot back-stop
+        // below) quote the same frozen list.
         if (event.body.kind === 'enemyDefeated' && event.body.byPeerId !== this.session.selfId) {
-            this.onEnemyDefeated?.(event.body.enemyId, event.body.byPeerId);
+            this.onEnemyDefeated?.(
+                event.body.enemyId,
+                event.body.byPeerId,
+                this.defeatParticipants(event.body.enemyId),
+            );
         }
         // The floor's clock ran out (doc 30 §1.3). The host already settled
         // its own collapse before broadcasting; the rest follow here.

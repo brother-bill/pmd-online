@@ -11,9 +11,11 @@ import {
 } from '@angular/core';
 import type { Signal, WritableSignal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { BALANCE } from '../../config/balance.config';
+import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { measureRowFit } from './row-fit';
@@ -49,7 +51,17 @@ export interface PmdCursorRailHost {
     pageBy(delta: 1 | -1): void;
 }
 
-/** Page turning from a controller; namespaced per doc 10's two input worlds. */
+/**
+ * Page turning from a controller; namespaced per doc 10's two input worlds.
+ *
+ * On the TRIGGERS (`DIALOG_PAGE_PREV`/`NEXT`) since the tab strip took the
+ * shoulders. A one-dimensional list gets no edge-paging the way the icon
+ * grid does, and cannot: its window follows the cursor a row at a time, so
+ * there is no "past the edge of the page" press to hang a page turn on —
+ * the only clamp is the end of the whole list. The triggers are also what
+ * the touch deck's L/R pills send, so this is the first time a finger can
+ * page at all.
+ */
 const PAD = {
     PAGE_PREV: 'pmdCursorPagePrev',
     PAGE_NEXT: 'pmdCursorPageNext',
@@ -110,8 +122,8 @@ const padHolders = new WeakMap<LibGamepadService, number>();
  * Keyboard and pad are ONE code path: `data-pmd-arrow-owner` tells
  * `DialogService` to stop consuming the arrows, and its `forwardToArrowOwner`
  * re-dispatches the d-pad as a real `keydown` on the focused row, which
- * bubbles to this host. Only page turning needs its own pad binding (L1/R1),
- * because no key event carries it.
+ * bubbles to this host. Only page turning needs its own pad binding (the
+ * triggers — see `PAD` below), because no key event carries it.
  */
 @Directive({
     selector: '[appPmdCursorList]',
@@ -194,6 +206,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     private readonly gamepad = inject(LibGamepadService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly dialog = inject(DialogService);
+    private readonly bindings = inject(InputBindingsService);
     private readonly destroyRef = inject(DestroyRef);
 
     private readonly rawCursor = signal(0);
@@ -293,10 +306,14 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         const holders = padHolders.get(this.gamepad) ?? 0;
         if (holders === 0) {
             this.gamepad.registerAction(PAD.PAGE_PREV, {
-                gamepad: { buttons: [LibGamepadButton.LB] },
+                gamepad: {
+                    buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)],
+                },
             });
             this.gamepad.registerAction(PAD.PAGE_NEXT, {
-                gamepad: { buttons: [LibGamepadButton.RB] },
+                gamepad: {
+                    buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)],
+                },
             });
         }
         padHolders.set(this.gamepad, holders + 1);
