@@ -1,0 +1,382 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import {
+    PRESENCE_LOCATIONS,
+    SCENE_REGISTRY,
+    WORLD_SCENES,
+    locationKeyFor,
+    presenceForScene,
+} from '../../../shared/config/scene-registry';
+import type { PresenceLocation } from '../../../shared/config/scene-registry';
+import { Scenes } from '../../../shared/enums/scenes';
+import { CLUB_WALK } from '../../../shared/config/rhythm.config';
+import { sortClubActor } from './club-stage';
+import { PeerGhostLayer } from '../district/peer-ghosts';
+import type { GhostSprite, PeerGhostOptions } from '../district/peer-ghosts';
+import type { PeerPresence } from '../../services/party/party-session.service';
+import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+
+/**
+ * The Stadium's multiplayer (doc 26 §10.6) — owner 2026-09-21: "when in the
+ * stadium (dance room), it doesn't support multiplayer (players aren't able to
+ * see each other in there, they get a different instance it seems and their
+ * body remains in the hub world while they are in the dance floor)".
+ *
+ * Two symptoms, ONE omission: the club never broadcast a `location`, so every
+ * other client went on drawing the walker's last OUTDOOR position (a body left
+ * standing in the Guild Grounds) and no client could list who was on the dance
+ * floor. Both turn on the scene registry's `presence: 'club'` tag, which is
+ * why most of this file is about that tag and the reconcile it feeds.
+ *
+ * ## Doubles, and no mocking at all
+ *
+ * `PeerGhostLayer` is deliberately `import type Phaser` only (see its header),
+ * so the whole spawn/step/despawn cycle steps here without the bundle. The
+ * REAL `PMDAnimationDriver` runs against the scene double below — nothing is
+ * stubbed, because `vi.mock` is unavailable for relative imports under
+ * `@angular/build:unit-test` and because the driver needs no help: every one
+ * of its animation calls is guarded by `spritesAlive()`, which reads
+ * `sprite.scene`, and a fake sprite has none. So it no-ops exactly where a
+ * spec about presence wants it to, and the reconcile around it is the shipped
+ * code rather than a re-description of it.
+ */
+
+/** The real locale files — these specs read the labels that actually ship. */
+const LOCALES = ['en', 'es', 'ja'].map(lang => {
+    const path = [`public/i18n/${lang}.json`, `apps/pmd-online/public/i18n/${lang}.json`]
+        .map(p => join(process.cwd(), p))
+        .find(existsSync);
+    return { lang, bundle: JSON.parse(readFileSync(path!, 'utf-8')) as Record<string, unknown> };
+});
+
+/** `ClubScene.GHOST_LABEL_DY` — the districts' 26px at the club's own scale. */
+const GHOST_LABEL_DY = 26 * CLUB_WALK.scale;
+
+// ───────────────────────────────────────────────────────────────── the doubles
+
+interface FakeSprite extends GhostSprite {
+    alpha: number;
+    scale: number;
+    destroyed: boolean;
+    /** Deliberately absent: see this file's header — it is what silences the
+     *  driver's animation calls. Declared so the intent is not a typo. */
+    scene?: undefined;
+}
+
+function fakeSprite(x: number, y: number): FakeSprite {
+    const sprite: FakeSprite = {
+        x,
+        y,
+        depth: 10,
+        alpha: 1,
+        scale: 1,
+        destroyed: false,
+        setPosition(nx, ny) {
+            sprite.x = nx;
+            sprite.y = ny;
+            return sprite;
+        },
+        setAlpha(a: number) {
+            sprite.alpha = a;
+            return sprite;
+        },
+        setScale(s: number) {
+            sprite.scale = s;
+            return sprite;
+        },
+        setDepth(d: number) {
+            sprite.depth = d;
+            return sprite;
+        },
+        destroy() {
+            sprite.destroyed = true;
+            return sprite;
+        },
+    };
+    return sprite;
+}
+
+interface FakeLabel {
+    x: number;
+    y: number;
+    destroyed: boolean;
+    setPosition(x: number, y: number): FakeLabel;
+    destroy(): void;
+}
+
+function fakeLabel(x: number, y: number): FakeLabel {
+    const label: FakeLabel = {
+        x,
+        y,
+        destroyed: false,
+        setPosition(nx, ny) {
+            label.x = nx;
+            label.y = ny;
+            return label;
+        },
+        destroy() {
+            label.destroyed = true;
+        },
+    };
+    return label;
+}
+
+/** All `PMDAnimationDriver.initSprites` asks of a scene. */
+const fakeScene = {
+    add: { sprite: (x: number, y: number) => fakeSprite(x, y) },
+} as never;
+
+/** A loader that always answers, so the layer's `await` resolves. */
+const loader = {
+    loadPokemon: async () => ({}) as never,
+} as unknown as PokemonLoaderService;
+
+/** One peer's presence record, in the shape the wire carries. */
+function peer(over: Partial<PeerPresence> = {}): PeerPresence {
+    return {
+        peerId: 'peer-a',
+        name: 'Ember',
+        species: 'Charmander',
+        badge: '',
+        location: 'club',
+        floor: 0,
+        hp: 20,
+        maxHp: 20,
+        x: 700,
+        y: 880,
+        dir: 'down',
+        mv: 0,
+        lastSeen: 0,
+        ...over,
+    };
+}
+
+/** What `ClubScene.ghosts()` passes, so the spec drives the shipped options. */
+function clubLayer(over: Partial<PeerGhostOptions> = {}): PeerGhostLayer {
+    return new PeerGhostLayer(fakeScene, loader, {
+        scale: CLUB_WALK.scale,
+        labelDy: GHOST_LABEL_DY,
+        addLabel: (x, y) => fakeLabel(x, y),
+        sort: (sprite, shadow) => void sortClubActor(sprite, shadow, CLUB_WALK.scale),
+        isActive: () => true,
+        ...over,
+    });
+}
+
+/**
+ * Spawning a body is a CDN await, so one `render` can never produce one. Step
+ * the layer, drain the queue, then step it again — which is what the scene's
+ * per-frame `syncPresence` does over two frames.
+ */
+async function settle(layer: PeerGhostLayer, peers: readonly PeerPresence[]): Promise<void> {
+    layer.render(peers);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    layer.render(peers);
+}
+
+// ───────────────────────────────────────────────────────────────── the registry
+
+describe('the club in the scene registry', () => {
+    it('is a world scene that broadcasts its own presence tag', () => {
+        // The whole fix hangs off this row. Without a tag the club cannot say
+        // it has left the map outside, and cannot list who is inside.
+        expect(presenceForScene(Scenes.Club)).toBe('club');
+        expect(WORLD_SCENES).toContain(Scenes.Club);
+        expect(PRESENCE_LOCATIONS).toContain('club');
+    });
+
+    it('names itself in the party sidebar, in every shipped locale', () => {
+        expect(locationKeyFor('club')).toBe('story.party.location.club');
+        for (const { lang, bundle } of LOCALES) {
+            const labels = (
+                bundle as unknown as { story: { party: { location: Record<string, string> } } }
+            ).story.party.location;
+            expect(labels['club'], `${lang}: a teammate in the club must have a name`).toBeTruthy();
+        }
+    });
+
+    it('gives every world scene a presence tag — an untagged one IS this bug', () => {
+        // The club shipped as the one `world: false` place you could stand in,
+        // and that is precisely how it came to leave a body behind. A new
+        // scene that repeats the omission fails here, not in a playtest.
+        for (const entry of SCENE_REGISTRY) {
+            if (!entry.world) continue;
+            expect(
+                entry.presence,
+                `${entry.key} is a world scene with no presence tag`,
+            ).toBeTruthy();
+        }
+    });
+});
+
+// ────────────────────────── entering the club clears the outdoor presence ghost
+
+describe('entering the club clears the outdoor presence ghost', () => {
+    /** The Guild Grounds' view of the party, and the dance floor's. */
+    let lawn: PeerGhostLayer;
+    let floor: PeerGhostLayer;
+    let despawned: string[];
+    let labels: FakeLabel[];
+    let record: PeerPresence;
+
+    /** What each room asks the session for: the peers reporting THAT place. */
+    const peersIn = (location: PresenceLocation): PeerPresence[] =>
+        record.location === location ? [record] : [];
+
+    beforeEach(() => {
+        despawned = [];
+        labels = [];
+        const track = (): Partial<PeerGhostOptions> => ({
+            addLabel: (x, y) => {
+                const label = fakeLabel(x, y);
+                labels.push(label);
+                return label;
+            },
+            onDespawn: peerId => despawned.push(peerId),
+        });
+        lawn = clubLayer(track());
+        floor = clubLayer(track());
+        record = peer({ location: 'north', x: 400, y: 500 });
+    });
+
+    it('takes the body off the lawn and puts it on the dance floor', async () => {
+        // Outside: one ghost standing in the Guild Grounds.
+        await settle(lawn, peersIn('north'));
+        await settle(floor, peersIn('club'));
+        expect(lawn.size).toBe(1);
+        expect(floor.size).toBe(0);
+
+        // …and the peer walks into the Stadium. This one line on the wire is
+        // what the club never used to send (`ClubScene.announceArrival`).
+        record = { ...record, location: 'club', x: CLUB_WALK.spawnX, y: CLUB_WALK.spawnY };
+
+        await settle(lawn, peersIn('north'));
+        await settle(floor, peersIn('club'));
+        expect(lawn.size, 'a dancer must not be left standing outside').toBe(0);
+        expect(floor.size, 'and must be visible to whoever is in there too').toBe(1);
+    });
+
+    it('destroys the outdoor body and its label rather than merely hiding them', async () => {
+        await settle(lawn, peersIn('north'));
+        const label = labels[0]!;
+        record = { ...record, location: 'club' };
+
+        lawn.render(peersIn('north'));
+        expect(label.destroyed).toBe(true);
+        expect(despawned).toContain(record.peerId);
+    });
+
+    it('puts the body BACK outside when the dancer leaves the club', async () => {
+        record = { ...record, location: 'club' };
+        await settle(floor, peersIn('club'));
+        expect(floor.size).toBe(1);
+
+        record = { ...record, location: 'north', x: 400, y: 500 };
+        await settle(floor, peersIn('club'));
+        await settle(lawn, peersIn('north'));
+        expect(floor.size).toBe(0);
+        expect(lawn.size).toBe(1);
+    });
+
+    it('cleans up when a peer vanishes mid-dance — a disconnect, not a walk', async () => {
+        record = { ...record, location: 'club' };
+        await settle(floor, peersIn('club'));
+        expect(floor.size).toBe(1);
+
+        // A dropped peer simply stops being listed; there is no goodbye.
+        floor.render([]);
+        expect(floor.size).toBe(0);
+        expect(despawned).toContain(record.peerId);
+    });
+
+    it('takes every body with the room when the party session ends', async () => {
+        record = { ...record, location: 'club' };
+        await settle(floor, peersIn('club'));
+        expect(floor.size).toBe(1);
+
+        // `ClubScene.onShutdown` / the `!session.isActive()` branch.
+        floor.reset();
+        expect(floor.size).toBe(0);
+        expect(despawned).toContain(record.peerId);
+
+        // …and a re-entered room still spawns: the in-flight set was cleared
+        // too, so a fetch that never resolved cannot veto the next visit.
+        await settle(floor, peersIn('club'));
+        expect(floor.size).toBe(1);
+    });
+});
+
+// ──────────────────────────────────────────── the club's own ghost, on the floor
+
+describe('a ghost on the dance floor', () => {
+    it("is drawn at the room's scale, not a district's", async () => {
+        const seen: FakeSprite[] = [];
+        const layer = clubLayer({ sort: sprite => void seen.push(sprite as FakeSprite) });
+
+        await settle(layer, [peer()]);
+        expect(seen.length).toBeGreaterThan(0);
+        // Scale 3 at zoom 1, matching the crowd it stands among — a body left
+        // at a district's scale 1 would be a third of everyone else's height.
+        expect(seen[0]!.scale).toBe(CLUB_WALK.scale);
+        // Translucent, like every other ghost in the game.
+        expect(seen[0]!.alpha).toBeLessThan(1);
+    });
+
+    it("hangs its name clear of a body three times a district's height", async () => {
+        const labels: FakeLabel[] = [];
+        const layer = clubLayer({
+            addLabel: (x, y) => {
+                const label = fakeLabel(x, y);
+                labels.push(label);
+                return label;
+            },
+        });
+
+        await settle(layer, [peer({ x: 700, y: 880 })]);
+        // At the outdoor offset this name would sit on the ghost's chest.
+        expect(880 - labels[0]!.y).toBe(GHOST_LABEL_DY);
+    });
+
+    it('glides after the peer and re-sorts in front of what it walks past', async () => {
+        const labels: FakeLabel[] = [];
+        const sorted: FakeSprite[] = [];
+        const layer = clubLayer({
+            addLabel: (x, y) => {
+                const label = fakeLabel(x, y);
+                labels.push(label);
+                return label;
+            },
+            sort: (sprite, shadow) => {
+                sortClubActor(sprite, shadow, CLUB_WALK.scale);
+                sorted.push(sprite as FakeSprite);
+            },
+        });
+
+        await settle(layer, [peer({ x: 700, y: 800 })]);
+        const behind = sorted.at(-1)!.depth;
+
+        // A peer walking DOWN the floor is nearer the camera, so their row —
+        // and so their depth — must rise: the districts' feet-sort (W8),
+        // through `sortClubActor`. Many ticks because the glide is a lerp.
+        for (let tick = 0; tick < 40; tick++) layer.render([peer({ x: 700, y: 900 })]);
+        expect(sorted.at(-1)!.depth).toBeGreaterThan(behind);
+        // …and the label rode along instead of staying where it was built.
+        expect(labels[0]!.y).toBeGreaterThan(800);
+    });
+
+    it('snaps rather than skates when a peer warps across the room', async () => {
+        const seen: FakeSprite[] = [];
+        const layer = clubLayer({ sort: sprite => void seen.push(sprite as FakeSprite) });
+        await settle(layer, [peer({ x: 300, y: 800 })]);
+
+        // A scene change moves a peer further in one tick than any walk can.
+        // One render, and the body must already BE there — a lerp would leave
+        // it a quarter of the way, sliding across the floor for a second.
+        const far = peer({ x: 1400, y: 950 });
+        layer.render([far]);
+        expect(seen.at(-1)!.x).toBe(far.x);
+        expect(seen.at(-1)!.y).toBe(far.y);
+    });
+});

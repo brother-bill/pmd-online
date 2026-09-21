@@ -690,6 +690,10 @@ export class TurnEngine implements TurnEngineContext {
 
     setEnemies(enemies: DungeonEntity[]): void {
         this.enemies = enemies;
+        // Enemy ids restart at `enemy-0` on every floor, so a tween chain
+        // left over from the last one would make the new enemy-0 queue its
+        // first step behind a destroyed sprite's animation.
+        this.replicatedMoveAnims.clear();
 
         // Init PP tracking for all enemies
         for (const enemy of enemies) {
@@ -1680,7 +1684,10 @@ export class TurnEngine implements TurnEngineContext {
     /** Register a late-spawned enemy (reinforcements, bossScript add-waves). */
     /** Returns false when the tile was taken between pick and placement. */
     addEnemy(enemy: DungeonEntity): boolean {
-        if (!this.entityGrid.add(enemy)) {
+        // `claim`: a replicated reinforcement lands on the tile the HOST
+        // named, so a teammate mirror sampled onto it must not delete the
+        // spawn on this client alone.
+        if (!this.entityGrid.claim(enemy)) {
             enemy.destroy();
             return false;
         }
@@ -3440,18 +3447,88 @@ export class TurnEngine implements TurnEngineContext {
         return hits;
     }
 
-    /** MP puppet client (doc 10 §2): replay a host-ordered enemy step. */
-    async applyReplicatedEnemyMove(
-        enemyId: string,
-        to: GridPosition,
-        direction: Direction8,
-    ): Promise<void> {
+    /**
+     * Cosmetic walk tweens for host-ordered enemy steps, one chain per enemy
+     * so a second step never races the first one's tween. See
+     * `applyReplicatedEnemyMove` for why they are NOT awaited by the caller.
+     */
+    private readonly replicatedMoveAnims = new Map<string, Promise<void>>();
+
+    /**
+     * MP puppet client (doc 10 §2): replay a host-ordered enemy step.
+     *
+     * Returns VOID, deliberately. The grid commit is the whole state change —
+     * `executeMove` only tweens a sprite the grid has already moved — and the
+     * host commits its entire mover batch synchronously before animating any
+     * of it (see the enemy phase in `processTurn`). This used to `await` the
+     * tween, and FloorSyncService blocks its ordered queue on whatever a
+     * replay hands back (`waitForEffect` → `drainWork`), so the puppet applied
+     * ONE enemy step per walk animation — reducer state included. Measured
+     * with `scripts/mp-two-clients.mjs` on 2026-09-21: the host broadcast a
+     * round's four movers inside 2ms and the puppet finished applying them
+     * 1.2s later, leaving three enemies a tile behind on the puppet's screen
+     * for most of a second every round. That is the owner's "sometimes I would
+     * see an enemy that my friend wouldn't" — an enemy one tile back is behind
+     * a wall or out of the room — and it was invisible to the drift back-stop
+     * in `DungeonScene.reconcileReplicatedEnemies`, because the SHARED state
+     * the back-stop compares against was stuck in the same queue.
+     *
+     * Do not make this await again to "keep the walk in step": the step is
+     * already in step (the grid moved), and the round does not wait for
+     * anyone's animation on the host either.
+     */
+    applyReplicatedEnemyMove(enemyId: string, to: GridPosition, direction: Direction8): void {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
         const oldPos = { ...enemy.position };
-        this.entityGrid.moveEntity(enemy, oldPos, to);
-        await enemy.executeAction({ type: 'move', direction, targetPosition: to }, this);
+        // `claimStep`, not `moveEntity`: a stale teammate mirror standing on
+        // the destination used to silently veto the host's step, and the
+        // drift back-stop refuses occupied tiles too, so the enemy stayed a
+        // tile behind for as long as the mirror did.
+        if (!this.entityGrid.claimStep(enemy, oldPos, to)) {
+            // A real body holds the tile (our own player, mid-rollback). The
+            // step is NOT faked into the sprite — an animation to a tile the
+            // entity is not on is the grid/screen split this method exists to
+            // avoid; `reconcileReplicatedEnemies` lands it once the tile frees.
+            return;
+        }
         this.store.syncEntities(this.snapshotEntities());
+        this.queueReplicatedMoveAnim(enemyId, () =>
+            enemy.executeAction({ type: 'move', direction, targetPosition: to }, this),
+        );
+    }
+
+    /**
+     * Chain one enemy's walk tweens. Two steps for the same enemy can be
+     * drained in a single batch (a speed sub-round, or a burst after a
+     * stall), and both tweens target the same sprite — started together they
+     * fight, and the loser drags the sprite back across the tile.
+     */
+    private queueReplicatedMoveAnim(enemyId: string, run: () => Promise<void>): Promise<void> {
+        const prev = this.replicatedMoveAnims.get(enemyId);
+        let started: Promise<void>;
+        if (prev) {
+            started = prev.then(run);
+        } else {
+            // Nothing in flight for this enemy → start the tween NOW, in the
+            // same tick as the grid commit. Deferring it even to a microtask
+            // would leave the sprite a tile behind the board for a frame.
+            try {
+                started = run();
+            } catch {
+                started = Promise.resolve();
+            }
+        }
+        const chained = started.catch(() => undefined);
+        this.replicatedMoveAnims.set(enemyId, chained);
+        void chained.then(() => {
+            // Only the tail clears the slot — an entry replaced while we were
+            // in flight belongs to a later step that is still animating.
+            if (this.replicatedMoveAnims.get(enemyId) === chained) {
+                this.replicatedMoveAnims.delete(enemyId);
+            }
+        });
+        return chained;
     }
 
     /** Network delivery may bunch several strikes together; animate in wire order. */
@@ -3490,6 +3567,11 @@ export class TurnEngine implements TurnEngineContext {
     ): Promise<void> {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
+        // The walk tween runs off the ordered queue now, so a strike can
+        // arrive while this enemy is still sliding into the tile it struck
+        // from. Let the step land first — same order the host used (its
+        // mover batch is awaited before any attacker swings).
+        await this.replicatedMoveAnims.get(enemyId);
         const action: EntityAction = { type: 'attack', direction, moveName };
         const animDone = enemy.executeAction(action, this);
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;

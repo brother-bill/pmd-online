@@ -332,7 +332,43 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         expect(state.seq).toBe(events[0].seq); // no gap for later events
     });
 
-    it('item first-claim: the second claimant is told who won, and claims cost no action', () => {
+    it('refuses to seat a player on a tile the host’s own enemy holds', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState()); // enemy-9 at (7,6)
+
+        const events = host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 6 } });
+        expect(events).toHaveLength(1);
+        expect(events[0].body).toEqual({
+            kind: 'moveRejected',
+            peerId: PEER,
+            at: { x: 6, y: 5 },
+            reason: 'occupied',
+        });
+        state = applyEvent(state, events[0]);
+        expect(state.peers[PEER].pos).toEqual({ x: 6, y: 5 });
+        expect(state.peers[PEER].spent).toBe(0);
+
+        // Accepting it was the split: the host's own EntityGrid then refused
+        // to put that player's mirror on the enemy's square, so the shared
+        // state and the host's board disagreed with nothing able to notice.
+        const free = host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 5 } });
+        expect(free.map(e => e.body.kind)).toContain('peerMoved');
+    });
+
+    it('a defeated enemy stops reserving its tile', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        for (const event of host.validate(state, HOST, {
+            kind: 'defeatEnemy',
+            enemyId: 'enemy-9',
+        })) {
+            state = applyEvent(state, event);
+        }
+        const events = host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 6 } });
+        expect(events.map(e => e.body.kind)).toContain('peerMoved');
+    });
+
+    it('item first-claim: the second claimant is rejected and claims cost no action', () => {
         const host = new FloorHost(2);
         let state = seedState();
         const at = { x: 2, y: 2 };

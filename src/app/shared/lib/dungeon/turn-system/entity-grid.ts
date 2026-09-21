@@ -85,6 +85,64 @@ export class EntityGrid {
         return true;
     }
 
+    /** Is this entity actually indexed on the tile it believes it is on? */
+    isIndexed(entity: DungeonEntity): boolean {
+        return this.grid.get(posKey(entity.position))?.id === entity.id;
+    }
+
+    /**
+     * Take a tile off a remote-peer mirror, which is the ONE thing on this
+     * grid that always yields.
+     *
+     * A mirror is a 100ms presence SAMPLE of another client's position. It
+     * owns no sprite (the translucent ghost does), it is re-derived from the
+     * next sample, and it is routinely a tile stale. Everything it collides
+     * with has a stronger claim and CANNOT be re-derived: a deterministic
+     * floor spawn every client computes from the run seed, and a host-ordered
+     * enemy step every client must replay. Dropped, those are simply gone
+     * from this screen and present on everyone else's — the owner's
+     * "sometimes I would see an enemy that my friend wouldn't". Reproduced
+     * 2026-09-21 with `scripts/mp-two-clients.mjs`: `[EntityGrid] enemy-0
+     * cannot step onto peer-…` on the peer, and its copy of that enemy stayed
+     * a tile behind the host's from then on; `refusing to stack
+     * kecleon-shopkeeper onto peer-…` on floor build, and that client never
+     * had a shopkeeper at all.
+     *
+     * Non-mirror occupants keep the tile: two real bodies on one square is
+     * the corruption this class exists to refuse, and the drift back-stop
+     * retries those.
+     *
+     * The lifted mirror is left UN-INDEXED at its old position — callers with
+     * a tile to spare re-place it (`claimStep`), and `isIndexed` is how the
+     * scene's presence tick notices the rest and rebuilds them.
+     */
+    private liftMirrorFrom(pos: GridPosition, claimant: DungeonEntity): DungeonEntity | undefined {
+        const occupant = this.grid.get(posKey(pos));
+        if (!occupant || occupant.id === claimant.id || !occupant.isRemotePeer) return undefined;
+        this.grid.delete(posKey(pos));
+        return occupant;
+    }
+
+    /** `add`, but a peer mirror standing on the tile yields it (see above). */
+    claim(entity: DungeonEntity): boolean {
+        this.liftMirrorFrom(entity.position, entity);
+        return this.add(entity);
+    }
+
+    /** `moveEntity`, but a peer mirror on `to` yields and parks on `from`. */
+    claimStep(entity: DungeonEntity, from: GridPosition, to: GridPosition): boolean {
+        const mirror = this.liftMirrorFrom(to, entity);
+        const moved = this.moveEntity(entity, from, to);
+        if (mirror) {
+            // `from` is free by construction once the step lands; if it
+            // didn't (a real body holds `to`), put the mirror back.
+            const park = moved ? from : mirror.position;
+            mirror.position = { x: park.x, y: park.y };
+            this.add(mirror);
+        }
+        return moved;
+    }
+
     /** Forget any index slot still pointing at this entity from elsewhere. */
     private dropStaleKeyFor(entity: DungeonEntity): void {
         for (const [key, indexed] of this.grid) {
