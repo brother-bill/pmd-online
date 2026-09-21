@@ -445,12 +445,17 @@ pipeline, no new dialog widget:
 
 **i18n.** Every line is a `story.*` key in `public/i18n/{en,es,ja}.json`. New
 namespaces: `story.cast.<npc>.*`, `story.chatter.<id>.*`,
-`story.visitor.<id>.*`. **`scripts/validate-story-keys.ts` needs work**: it
-scrapes literal `story.*` strings out of TS, skips any key containing `${`, and
-carries hand-maintained `VARIANTS` / `CHOICE_OPTIONS` lists. Chatter and visitor
-keys are built from config `keyBase` values, so the scanner will not see them.
-The validator must be taught to read the config modules — otherwise the entire
-ambient layer is invisible to CI and ships with missing keys.
+`story.visitor.<id>.*`. ~~**`scripts/validate-story-keys.ts` needs work**~~ — **done
+(2026-09-21 check).** It still scrapes literal `story.*` strings, still skips
+keys containing `${`, and still carries the hand-maintained `VARIANTS` /
+`CHOICE_OPTIONS` lists — but it **was** taught to read the config modules, and
+reads three of them by `keyBase`: `daily-visitor.ts` (×
+`VISITOR_SUFFIXES`), `hub-chatter.ts` (the ambient layer, "entirely
+keyBase-built" in the script's own comment) and `yard-personas.ts`. It also
+expands the quick-chat groups into `VARIANTS`. So the ambient layer is **not**
+invisible to CI: a chatter line added without its i18n row fails
+`pnpm run validate:story-keys`. The script also scans `dungeon.log.*`
+alongside `story.*` since the combat log was keyed (#236).
 
 **Degradation.** Ships incrementally and in any order: the cast table is
 per-NPC, chatter is per-entry, visitors are per-entry. There is no big-bang.
