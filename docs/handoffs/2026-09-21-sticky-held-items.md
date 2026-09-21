@@ -60,10 +60,13 @@ to change.
 4. **The Trip Trap cannot shake a stuck item loose.** A Sticky Trap you undo
    by tripping over the next trap would be no trap at all, and
    `dropRandomItem` already skips stuck piles on the bag side.
-5. **Refusal, not a dead button.** The team dialog keeps Take focusable and
-   `aria-disabled`, and says why on activation. A disabled control cannot
-   answer "why can't I take this?", and the answer has to name the Cleanse
-   Orb. Same choice the dungeon bag menu already made.
+5. **Refusal, not a dead button.** The team dialog's Take stays focusable and
+   `aria-disabled` with the reason readable beside it. A natively disabled
+   control cannot answer "why can't I take this?", and the answer has to name
+   the Cleanse Orb. Same choice the dungeon bag menu already made — and,
+   after the #203 merge, the same one that dialog now makes for the leader's
+   two impossible actions, so the refusal reads as house style rather than a
+   one-off.
 6. **A DOJO bout cannot glue anything on.** The arena lays its own traps
    (`BALANCE.dojoArenaTrapChance`), so the persistence listener is gated on
    `isDojo` — otherwise a mode that promises to cost nothing would hand out a
@@ -92,17 +95,56 @@ to change.
     saying where the real flag lives, so the next reader of the doc is not
     sent to it again.
 
+## Merged with `main`, 2026-09-21
+
+`main` moved under this branch while it was in review — #203, #208, #211,
+#212 and #201 landed. Merged, never rebased (this branch is published).
+Only one file actually conflicted, and it is the interesting one.
+
+**#203 rewrote the team register's rows.** The five per-row buttons became
+ONE row button opening an anchored `pmd-row-menu`. The resolution takes
+main's row structure verbatim and re-expresses this branch's work in the
+vocabulary main introduced, rather than bolting the old buttons back on:
+
+- The 🔒 + "Stuck" marker moved into main's new `.name` line, beside the
+  auto-scroll directive and the register seal that now share it.
+- `rowAria` carries the marker too. An `aria-label` replaces an element's
+  contents for naming, so once the row became one button a glyph left only
+  in the DOM would have gone sighted-only.
+- The Take refusal is now a **soft-disabled menu item** with
+  `story.register.menu.take_refused` under it — exactly the idiom #203
+  established for the leader's two impossible actions (`aria-disabled`,
+  still focusable, still announced, hint carries the reason). This is the
+  same decision as owner-question 5 below, in the new dialog's own voice.
+- `take()`/`give()` keep their guards and their `story.bag.sticky.heldBlocked`
+  notice: a refused menu item never reaches them, but the give panel's
+  swap-back does.
+- `sticky-held-items.dialog.spec.ts` drives the menu now instead of the
+  buttons it used to click, and gained the aria-label and
+  under-the-menu-guard cases the new shape made worth asserting.
+
+Everything else auto-merged and was read rather than assumed. #212's
+`tickAllyStatuses` / `allyStatusTickScale` sit beside this branch's
+`giveHeldItem` guard and `heldItemSticky` snapshots in `turn-engine.ts` and
+`balance.config.ts`; both sides' i18n keys and both sides' doc 30 rows are
+present; every file only `main` touched is byte-identical to `origin/main`.
+
+`libs/pmd-contracts/dist` was **rebuilt, not merged** — it is compiler
+output, and this worktree's copy predated `heldItemSticky`.
+
 ## Verification run
 
-From `apps/pmd-online`, all green on the committed tree:
+From `apps/pmd-online`, all green on the merged, committed tree:
 
 - `pnpm exec eslint .`
 - `pnpm exec tsc --noEmit -p tsconfig.app.json`
-- `pnpm run test` — 318 files, 4327 tests, incl. the combat-replay golden
+- `npx ng build` — production build, no errors
+- `pnpm run test` — 324 files, 4453 tests, incl. the combat-replay golden
 - `ng test --watch=false --runner-config vitest-order-probe.config.ts`, and
-  again with `PROBE_ORDER=reverse` — both 4327 passed (the singleton-order
+  again with `PROBE_ORDER=reverse` — both 4453 passed (the singleton-order
   guard from CLAUDE.md)
-- `pnpm run validate:story-keys` — 1798 keys, 0 warnings
+- `pnpm run validate:content` — 1823 story keys, 0 warnings; trade rules in
+  sync
 - `libs/pmd-contracts`: `pnpm run build`
 
 Playwright was not run (fleet jobs skip it, per the job brief). The
