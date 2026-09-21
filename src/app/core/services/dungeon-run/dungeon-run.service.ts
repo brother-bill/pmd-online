@@ -87,6 +87,24 @@ export class DungeonRunService {
     private readonly _sparring = signal<DojoStartPayload | null>(null);
     readonly sparring = this._sparring.asReadonly();
     private _resume: RunResume | null = null;
+    /**
+     * A seed the NEXT seedless run start must take, then forget (e2e).
+     *
+     * Three specs used to "pin the seed" by calling `startRun` themselves
+     * between the dungeon list and the party panel's "Enter!". That never
+     * worked: Enter! runs `HubWorldScene.launchRun`, which calls `startRun`
+     * again with no seed of its own, so the pin was overwritten a moment
+     * later by a fresh `Math.random()` — and `secondary-terrain`, which
+     * needs a floor with water on it, was left playing the same lottery its
+     * header said it had stopped playing (it lost three attempts on shard 4
+     * of frontend-deploy run 35548849792).
+     *
+     * A pin has to survive the run start the UI itself makes, so it lives
+     * here rather than in a spec, one-shot so a later run is random again.
+     * Everything else about entry stays the real thing: the dungeon list,
+     * the party panel, the scene, the tileset.
+     */
+    private _pinnedSeed: number | null = null;
 
     readonly dungeon = this._dungeon.asReadonly();
     readonly onBossFloor = this._onBossFloor.asReadonly();
@@ -95,6 +113,25 @@ export class DungeonRunService {
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
     readonly isDojo = computed(() => this._dojoBoutId() !== null || this._sparring() !== null);
 
+    /**
+     * Force the seed the next run started WITHOUT one will use (e2e only —
+     * `__pmdTestApi.pinNextRunSeed`). Pass null to drop an unused pin.
+     */
+    pinNextRunSeed(seed: number | null): void {
+        this._pinnedSeed = seed;
+    }
+
+    /**
+     * The seed a run start takes: an explicit one (a rescue replay, a
+     * teammate's broadcast, a resumed quicksave) always wins, then a pin,
+     * then a fresh roll. The pin is consumed either way.
+     */
+    private seedForNewRun(runSeed?: number): number {
+        const pinned = this._pinnedSeed;
+        this._pinnedSeed = null;
+        return runSeed ?? pinned ?? ((Math.random() * 0x7fffffff) | 0);
+    }
+
     startRun(def: DungeonDef, runSeed?: number): void {
         this._dungeon.set(def);
         this._onBossFloor.set(false);
@@ -102,7 +139,7 @@ export class DungeonRunService {
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
         this._sparring.set(null);
-        this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+        this._runSeed.set(this.seedForNewRun(runSeed));
     }
 
     /**
@@ -126,7 +163,7 @@ export class DungeonRunService {
         this._dojoBoutId.set(bout.id);
         this._sparring.set(null);
         this._dojoUnrestricted.set(unrestricted);
-        this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+        this._runSeed.set(this.seedForNewRun(runSeed));
         return true;
     }
 
@@ -202,7 +239,7 @@ export class DungeonRunService {
         this._dojoBoutId.set(null);
         this._sparring.set(null);
         this._raidWeekKey.set(week.weekKey);
-        this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+        this._runSeed.set(this.seedForNewRun(runSeed));
         return true;
     }
 
@@ -219,7 +256,7 @@ export class DungeonRunService {
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
         this._sparring.set(null);
-        this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+        this._runSeed.set(this.seedForNewRun(runSeed));
     }
 
     /**

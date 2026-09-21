@@ -99,11 +99,16 @@ test.describe('turn pacing probe', () => {
             await expect(tinyWoods).toBeVisible({ timeout: 1000 });
         }).toPass({ timeout: 30_000 });
         await tinyWoods.click();
-        // Pin the run seed BEFORE entering: floor layout, enemy species and
-        // spawn positions all derive from it, and without it every run
-        // measures a different fight — which made before/after numbers
-        // uncomparable.
-        await page.evaluate(() => (window as any).__pmdTestApi.startRun('tiny-woods', 20260802));
+        // Pin the run seed the party panel's "Enter!" is about to start the
+        // run with: floor layout, enemy species and spawn positions all
+        // derive from it, and without it every run measures a different
+        // fight — which made before/after numbers uncomparable.
+        //
+        // The `startRun(id, seed)` this replaces pinned nothing: `launchRun`
+        // starts the run again on the click below with a seed of its own, so
+        // the numbers were never actually comparable (see
+        // `DungeonRunService.pinNextRunSeed`).
+        await page.evaluate(() => (window as any).__pmdTestApi.pinNextRunSeed(20260802));
         await page.getByRole('button', { name: /enter!/i }).click();
 
         await page.waitForFunction(

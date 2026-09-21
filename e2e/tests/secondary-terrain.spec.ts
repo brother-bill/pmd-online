@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
+import { SECONDARY_TERRAIN_RUN_SEED } from '../../src/testing/secondary-terrain-seed';
 
 /**
  * Secondary terrain, end to end (doc 30 §1.3).
@@ -16,8 +18,34 @@ import type { Page } from '@playwright/test';
  * probe that looked at the canvas could not tell water from a blue floor
  * variant.
  *
- * No wall-clock assertions: the loops below are bounded by attempts and by
- * generous liveness deadlines, and nothing here measures how FAST anything is.
+ * No wall-clock assertions: the walk below is bounded by TURNS taken, per
+ * `turn-pacing-probe`'s header, and nothing here measures how fast anything
+ * is.
+ *
+ * ## Nothing here is drawn from a hat any more
+ *
+ * Both halves used to gamble, and between them the test was a coin flip
+ * (3 of 6 local runs red; three attempts red on shard 4 of frontend-deploy
+ * run 35548849792, at "no secondary terrain on any of four floors"):
+ *
+ *  - the floor was whatever `Math.random()` handed `startRun`, so the spec
+ *    walked up to four floors hoping one of them was wet. About a third of
+ *    DL-3 floors are (see `src/testing/secondary-terrain-seed.ts` for the
+ *    measurement and for why a starter floor is ever wet given
+ *    `secondaryTerrainDensityByDL` switches rivers off below DL 5), which
+ *    leaves roughly one run in eight meeting none;
+ *  - and then it warped the leader to a random tile up to 40 times waiting
+ *    to land beside the water — a second draw, on a floor where the shoreline
+ *    is a couple of dozen tiles out of several hundred.
+ *
+ * Both are gone. The run seed is PINNED before entry (`turn-pacing-probe`'s
+ * idiom) so floor 1 is the same known-wet floor every run, and the leader
+ * WALKS to the water breadth-first over the engine's own
+ * `tileAt().walkableForLeader`, which is a route the floor chose rather than
+ * a number the test hoped for.
+ *
+ * Widening the floor budget or adding retries was the other way out and it is
+ * the counterfeit one: it moves the odds and calls that a fix.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -34,28 +62,38 @@ interface TileReport {
 /** DmaType 1 = secondary terrain (water here); 2 = plain floor. */
 const SECONDARY = 1;
 
+/**
+ * Ceiling on the walk — a bound, never the thing being measured. The pinned
+ * floor puts water one step from the spawn; this is room for the leader to
+ * be pushed around by a trap and walk back.
+ */
+const MAX_WALK_TURNS = 30;
+
 async function waitForTestApi(page: Page): Promise<void> {
     await page.goto('/');
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }
 
-async function assetsReachable(page: Page): Promise<boolean> {
+/**
+ * Probes the DUNGEON's own assets, not just the hub's (ally-tactics' rule): a
+ * box can reach the hub png and still 404 the Tiny Woods atlas, and when it
+ * does the run never starts — which reads as a timeout rather than a skip.
+ */
+async function dungeonAssetsReachable(page: Page): Promise<boolean> {
     return page.evaluate(async () => {
         try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
+            const api = (window as any).__pmdTestApi;
+            const urls = [
+                api.assetUrl('feature/hub-world/5327.png'),
+                api.assetUrl('tilesets/TinyWoods/dungeon-atlas.png'),
+                api.assetUrl('tilesets/TinyWoods/dungeon-atlas.json'),
+            ];
+            const res = await Promise.all(urls.map((u: string) => fetch(u, { method: 'HEAD' })));
+            return res.every((r: Response) => r.ok);
         } catch {
             return false;
         }
-    });
-}
-
-async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
-    return page.evaluate(() => {
-        const player = (window as any).__pmdTestApi.dungeonState().player;
-        return { x: player.position.x, y: player.position.y };
     });
 }
 
@@ -76,35 +114,94 @@ async function waterTiles(page: Page): Promise<TileReport[]> {
     });
 }
 
-/** The four cardinal neighbours of the leader, as the engine sees them. */
-async function neighbours(page: Page): Promise<(TileReport | null)[]> {
+/**
+ * The next arrow key on a shortest path to WATER, or null if none is
+ * reachable.
+ *
+ * Breadth-first over the engine's own `tileAt().walkableForLeader`, exactly
+ * as `ally-tactics.stepAwayFrom` is: the route belongs to the floor, so a
+ * pocket or a doorway is walked around rather than oscillated in. Teammates
+ * and foes are treated as wall — stepping onto a teammate is a PMD swap and
+ * an arrow into a foe is refused outright (attacking is its own input), and
+ * neither press would spend the turn the caller is counting.
+ */
+async function stepTowardWater(page: Page): Promise<string | null> {
     return page.evaluate(() => {
         const api = (window as any).__pmdTestApi;
-        const player = api.dungeonState().player;
-        const { x, y } = player.position;
-        return [
-            api.tileAt(x, y - 1),
-            api.tileAt(x, y + 1),
-            api.tileAt(x - 1, y),
-            api.tileAt(x + 1, y),
+        const state = api.dungeonState();
+        const start = { ...state.player.position };
+        const blocked = new Set<string>(
+            [...state.allies, ...state.enemies].map((t: { x: number; y: number }) => `${t.x},${t.y}`),
+        );
+        const STEPS = [
+            { key: 'ArrowRight', dx: 1, dy: 0 },
+            { key: 'ArrowDown', dx: 0, dy: 1 },
+            { key: 'ArrowLeft', dx: -1, dy: 0 },
+            { key: 'ArrowUp', dx: 0, dy: -1 },
         ];
+
+        // `first` is the arrow that opened this branch — the only thing the
+        // caller needs, since the path is recomputed every turn.
+        const seen = new Set<string>([`${start.x},${start.y}`]);
+        let frontier: { at: { x: number; y: number }; first: string; water: boolean }[] = [];
+        for (const s of STEPS) {
+            const at = { x: start.x + s.dx, y: start.y + s.dy };
+            const id = `${at.x},${at.y}`;
+            if (seen.has(id) || blocked.has(id)) continue;
+            const tile = api.tileAt(at.x, at.y);
+            seen.add(id);
+            if (!tile?.walkableForLeader) continue;
+            frontier.push({ at, first: s.key, water: tile.type === 1 });
+        }
+
+        while (frontier.length) {
+            const reached = frontier.find(n => n.water);
+            if (reached) return reached.first;
+            const next: typeof frontier = [];
+            for (const node of frontier) {
+                for (const s of STEPS) {
+                    const at = { x: node.at.x + s.dx, y: node.at.y + s.dy };
+                    const id = `${at.x},${at.y}`;
+                    if (seen.has(id) || blocked.has(id)) continue;
+                    seen.add(id);
+                    const tile = api.tileAt(at.x, at.y);
+                    if (!tile?.walkableForLeader) continue;
+                    next.push({ at, first: node.first, water: tile.type === 1 });
+                }
+            }
+            frontier = next;
+        }
+        return null;
     });
 }
 
-const KEY_FOR_NEIGHBOUR = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] as const;
+/** Run state + the tail of the combat log, for a failure message. */
+async function runLog(page: Page): Promise<string> {
+    return page.evaluate(() => {
+        const s = (window as any).__pmdTestApi.dungeonState();
+        return JSON.stringify({
+            active: s.dungeonActive,
+            endReason: s.endReason,
+            floor: s.floorNumber,
+            turn: s.turnNumber,
+            log: s.messages,
+        });
+    });
+}
 
 test.describe('secondary terrain: a Water-type leader in a water dungeon', () => {
     test('the floor holds walkable water, and the leader steps onto it', async ({ page }) => {
-        // Real asset loads (tileset + sprites), plus warping around a floor
+        // Real asset loads (tileset + sprites), plus a walk across a floor
         test.setTimeout(300_000);
         await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        test.skip(
+            !(await dungeonAssetsReachable(page)),
+            'dungeon tileset unreachable on this box — no floor to wade into',
+        );
 
         // Piplup: a Water type, so `traversal.water` is true and the floor's
-        // rivers are shortcuts rather than walls.
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Piplup'),
-        );
+        // pools are shortcuts rather than walls.
+        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Piplup'));
 
         await page.getByRole('option', { name: /^play$/i }).click();
 
@@ -117,41 +214,61 @@ test.describe('secondary terrain: a Water-type leader in a water dungeon', () =>
         }).toPass({ timeout: 30_000 });
         await tinyWoods.click();
 
+        // Pin the seed the party panel's "Enter!" is about to start the run
+        // with, so floor 1 is the floor measured in
+        // `src/testing/secondary-terrain-seed.ts` — 20 secondary tiles, all
+        // of them reachable on foot — rather than a fresh `Math.random()`
+        // one that may hold no water at all.
+        //
+        // `startRun(id, seed)` is what this spec (and two others) used to
+        // call here, and it pinned NOTHING: `launchRun` starts the run again
+        // on the click below, with its own seed. Hence the dedicated hook.
+        await page.evaluate(
+            (seed: number) => (window as any).__pmdTestApi.pinNextRunSeed(seed),
+            SECONDARY_TERRAIN_RUN_SEED,
+        );
+
         // Party-confirmation panel (doc 08 §1): party + bag summary → Enter!
         await page.getByRole('button', { name: /enter!/i }).click();
 
         await page.waitForFunction(
             () => {
                 const api = (window as any).__pmdTestApi;
-                return api.dungeonState().dungeonActive && api.dungeonState().player !== null;
+                const state = api.dungeonState();
+                return (
+                    state.dungeonActive &&
+                    state.player !== null &&
+                    // The ENGINE's registration, not the store's phase:
+                    // `startDungeon()` sets phase 'player' the moment the run
+                    // starts, well before the scene has built a turn engine,
+                    // and presses before that land on nothing.
+                    api.turnPacing() !== null
+                );
             },
             { timeout: 60_000 },
         );
 
+        // The pin held — said out loud, because the previous way of pinning
+        // looked exactly like this one and silently did not, and every
+        // assertion below is about the floor that seed builds.
+        const runState = await page.evaluate(() => (window as any).__pmdTestApi.runState());
+        expect(runState.runSeed, 'the hub started the run on its own seed').toBe(
+            SECONDARY_TERRAIN_RUN_SEED,
+        );
+
+        // The subject is traversal, not a brawl: a leader picking its way to
+        // the shore is otherwise alone with whatever the generator rolled,
+        // and a turn spent trading Scratches is a turn not spent walking.
+        await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
+
         // ── 1. The generated floor really does carry secondary terrain ──
-        // A river is a per-seed lottery, so walk floors until one has water
-        // (Tiny Woods is a five-floor dungeon; four tries is plenty and the
-        // fifth floor's stairs would lead to the boss arena).
-        let water: TileReport[] = [];
-        for (let floor = 0; floor < 4; floor++) {
-            water = await waterTiles(page);
-            if (water.length > 0) break;
-            await page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
-            await page.waitForFunction(
-                floorBefore => {
-                    const api = (window as any).__pmdTestApi;
-                    const state = api.dungeonState();
-                    return (
-                        state.floorNumber > floorBefore &&
-                        state.dungeonActive &&
-                        state.player !== null
-                    );
-                },
-                floor + 1,
-                { timeout: 60_000 },
-            );
-        }
-        expect(water.length, 'no secondary terrain on any of four floors').toBeGreaterThan(0);
+        const water = await waterTiles(page);
+        expect(
+            water.length,
+            `no secondary terrain on the pinned floor (seed ${SECONDARY_TERRAIN_RUN_SEED}) — ` +
+                'if the generator or BALANCE changed, the unit spec next to the generator ' +
+                'says so too, and the seed needs re-picking rather than the budget widening',
+        ).toBeGreaterThan(0);
 
         // The dungeon's terrain kind comes from its theme tags — Tiny Woods
         // is 'forest', so water (fire → lava, sky/space → chasm).
@@ -161,42 +278,31 @@ test.describe('secondary terrain: a Water-type leader in a water dungeon', () =>
         expect(water.every(t => t.walkableForLeader)).toBe(true);
 
         // ── 2. The leader actually steps onto it ──
-        // Warp (the real warp-trap path) until the leader is beside water,
-        // then walk into it. Bounded by attempts, not by a stopwatch.
+        // A step, not a spawn: the generator never floods the player's own
+        // tile, and this says so before the walk rather than assuming it.
+        const start = await page.evaluate(() => (window as any).__pmdTestApi.tileUnderPlayer());
+        expect(start, 'no live floor under the player').not.toBeNull();
+        expect(start.type, 'the leader began the walk already standing in water').not.toBe(
+            SECONDARY,
+        );
+
         let stepped: TileReport | null = null;
-        for (let attempt = 0; attempt < 40 && !stepped; attempt++) {
-            const here = await page.evaluate(() =>
+        let turns = 0;
+        while (turns < MAX_WALK_TURNS && !stepped) {
+            const key = await stepTowardWater(page);
+            expect(key, `no route to water from ${JSON.stringify(await leaderTile(page))}`).not.toBeNull();
+            if (!(await takeTurn(page, () => page.keyboard.press(key!)))) break;
+            turns++;
+            const landed: TileReport | null = await page.evaluate(() =>
                 (window as any).__pmdTestApi.tileUnderPlayer(),
             );
-            // A warp can land the leader IN the river — that counts as being
-            // on water, but the step is what we are here for, so keep going
-            // unless we are already adjacent to some.
-            const around = await neighbours(page);
-            const index = around.findIndex(t => t?.type === SECONDARY && t.walkableForLeader);
-            if (index >= 0) {
-                const before = await playerPosition(page);
-                const key = KEY_FOR_NEIGHBOUR[index];
-                // Hold long enough for a turn commit + walk tween on a slow
-                // software-GL runner, the same budget floor-advance uses.
-                await page.keyboard.down(key);
-                await page.waitForTimeout(600);
-                await page.keyboard.up(key);
-                await page.waitForTimeout(400);
-                const after = await playerPosition(page);
-                if (after.x !== before.x || after.y !== before.y) {
-                    const landed = await page.evaluate(() =>
-                        (window as any).__pmdTestApi.tileUnderPlayer(),
-                    );
-                    if (landed?.type === SECONDARY) stepped = landed;
-                    continue;
-                }
-            }
-            expect(here, 'no live floor under the player').not.toBeNull();
-            await page.evaluate(() => (window as any).__pmdTestApi.warpPlayer());
-            await page.waitForTimeout(200);
+            if (landed?.type === SECONDARY) stepped = landed;
         }
 
-        expect(stepped, 'the leader never managed a step onto water').not.toBeNull();
+        expect(
+            stepped,
+            `the leader never managed a step onto water in ${turns} turns — ${await runLog(page)}`,
+        ).not.toBeNull();
         expect(stepped!.type).toBe(SECONDARY);
         expect(stepped!.terrain).toBe('water');
         expect(stepped!.walkableForLeader).toBe(true);
