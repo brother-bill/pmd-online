@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../save/save.service';
+import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import type { PmdRosterEntry, PmdStoryRecord } from '../database/database.service';
 import { PARTNER_CANDIDATES } from '../../../shared/config/partner-registry';
 import type { GateSnapshot } from '../../../shared/lib/progression/gate';
@@ -95,6 +96,7 @@ const CHOICES_BY_SCOPE: Record<string, string[]> = {
 export class StoryStateService {
     private readonly save = inject(SaveService);
     private readonly trans = inject(TranslationService);
+    private readonly unlockLedger = inject(UnlockLedgerStore);
 
     // ─── beats ───
 
@@ -104,7 +106,8 @@ export class StoryStateService {
     }
 
     async markBeat(beat: string): Promise<void> {
-        await this.save.mutateProfile(current => {
+        const already = await this.hasBeat(beat);
+        const audited = await this.save.mutateProfile(current => {
             const record = storyRecordOf(current);
             return {
                 patch: {
@@ -113,9 +116,24 @@ export class StoryStateService {
                         beats: { ...record.beats, [`spine.${beat}`]: true },
                     }),
                 },
-                result: null,
+                // The profile as it stood inside the lock, so the audit row
+                // below describes the beats that were set BEFORE this one.
+                result: already ? null : current,
             };
         });
+        // Beats gate regions, dungeons and town features (doc 21 §2.1), so a
+        // beat is an unlock and gets an audit row (owner 2026-09-21). Only the
+        // FIRST time: `markBeat` is idempotent and several story flows call it
+        // again on re-entry, and a ledger that recorded the repeats would bury
+        // the one row that meant something. Recording is best-effort by
+        // contract — a failure here must never leave the beat unmarked.
+        if (audited) {
+            await this.unlockLedger.record(
+                'story-beat',
+                beat,
+                await this.unlockLedger.snapshot(audited),
+            );
+        }
         // Flat mirror for legacy/simple gates: 'act1.awakening' → 'act1-awakening'
         await this.save.setStoryFlag(beat.replace(/\./g, '-'));
     }

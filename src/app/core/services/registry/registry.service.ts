@@ -4,6 +4,7 @@ import { environment } from '../../../../environments/environment';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { SaveService } from '../save/save.service';
+import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import {
     dequeueAll,
     enqueue,
@@ -66,6 +67,7 @@ export class RegistryService {
     private readonly auth = inject(PmdAuthService);
     private readonly reads = inject(PmdReadService);
     private readonly save = inject(SaveService);
+    private readonly unlockLedger = inject(UnlockLedgerStore);
 
     /** Last verified attestation, or null when signed out/offline/expired. */
     private readonly _attestation = signal<SignedAttestation | null>(null);
@@ -198,7 +200,7 @@ export class RegistryService {
             await this.queueRegistration(queued);
             return entry;
         }
-        return (await this.applyReceipt(receipt)) ?? entry;
+        return (await this.applyReceipt(receipt, { origin, weekKey: context.weekKey })) ?? entry;
     }
 
     private async postRegistration(
@@ -264,12 +266,35 @@ export class RegistryService {
     }
 
     /** Adopt the register's uuid + seal. Null when the entry has since gone. */
-    private async applyReceipt(receipt: RegistrationReceipt): Promise<PmdRosterEntry | null> {
-        return this.save.adoptRegisteredId(
+    private async applyReceipt(
+        receipt: RegistrationReceipt,
+        context: { origin: RosterOrigin; weekKey?: string } | null = null,
+    ): Promise<PmdRosterEntry | null> {
+        const entry = await this.save.adoptRegisteredId(
             receipt.localId,
             receipt.id,
             receipt.registeredAt || new Date().toISOString(),
         );
+        // The seal itself is an unlock (owner 2026-09-21), and one of the two
+        // the server can check HARD: it minted the row, so a ledger entry
+        // naming a uuid this account does not hold is not a judgement call.
+        // Recorded on the receipt rather than on the request, because a mint
+        // that never reached the server never unlocked anything.
+        if (entry && context) {
+            const profile = await this.save.getProfile();
+            const snapshot = await this.unlockLedger.snapshot(profile, {
+                origin: context.origin,
+            });
+            await this.unlockLedger.record('register-mint', receipt.id, snapshot);
+            // A raid claim is its own fact with its own server table: the week
+            // outlives the Pokémon (`pmd_raid_claim` exists precisely so
+            // releasing the legendary does not free the week up again), so it
+            // gets its own row rather than being inferred from the mint's.
+            if (context.origin === 'raid' && context.weekKey) {
+                await this.unlockLedger.record('raid-claim', context.weekKey, snapshot);
+            }
+        }
+        return entry;
     }
 
     private async queueRegistration(queued: QueuedRegistration): Promise<void> {
@@ -349,7 +374,10 @@ export class RegistryService {
             }
             const receipt = await this.postRegistration(queued);
             if (!receipt) continue; // one unsupported legacy mint must not block the others
-            await this.applyReceipt(receipt);
+            await this.applyReceipt(receipt, {
+                origin: queued.body.origin,
+                weekKey: queued.body.weekKey,
+            });
             mintedKeys.push(queued.idempotencyKey);
         }
 
@@ -429,6 +457,9 @@ export class RegistryService {
             shiny: prize.shiny,
             toStorage: true,
             origin: prize.origin,
+            // The run it was WON in, not the moment it was collected — the
+            // ledger's floor rule is about where the prize came from.
+            ...(prize.run ? { run: prize.run } : {}),
         });
         await this.save.mutateTownRecords(current => ({
             patch: { pendingPrizes: current.pendingPrizes.filter(p => p.id !== prizeId) },
