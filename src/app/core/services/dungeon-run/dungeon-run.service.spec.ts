@@ -53,6 +53,51 @@ describe('DungeonRunService', () => {
     });
 });
 
+describe('pinned run seed (e2e determinism)', () => {
+    let service: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(DungeonRunService);
+    });
+
+    it('survives the run start the HUB makes, which carries no seed', () => {
+        // The point of the hook: a probe pins, then the party panel's
+        // "Enter!" calls startRun with nothing of its own (launchRun), and
+        // the floor is still the one the probe asked for.
+        service.pinNextRunSeed(20260905);
+        const pinnedFloor1 = (() => {
+            service.startRun(getDungeonByIndex(1)!);
+            return service.floorSeed(1);
+        })();
+        expect(service.runSeed()).toBe(20260905);
+        // The floors are the seed's floors, not merely the number's: this is
+        // what the e2e's known-wet floor 1 hangs off.
+        service.startRun(getDungeonByIndex(1)!, 20260905);
+        expect(pinnedFloor1).toBe(service.floorSeed(1));
+    });
+
+    it('is one-shot: the run after it rolls fresh again', () => {
+        service.pinNextRunSeed(20260905);
+        service.startRun(getDungeonByIndex(1)!);
+        service.endRun();
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.runSeed()).not.toBe(20260905);
+    });
+
+    it('never outranks a real seed — a rescue replay or a teammate wins', () => {
+        // Same-floor MP and rescue replays hand startRun an explicit seed;
+        // a stale pin must not quietly desync the party from the host.
+        service.pinNextRunSeed(20260905);
+        service.startRun(getDungeonByIndex(1)!, 4242);
+        expect(service.runSeed()).toBe(4242);
+        // …and it was consumed rather than left armed for the next run.
+        service.endRun();
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.runSeed()).not.toBe(20260905);
+    });
+});
+
 describe('party follow sync (doc 10 §2)', () => {
     let service: DungeonRunService;
 

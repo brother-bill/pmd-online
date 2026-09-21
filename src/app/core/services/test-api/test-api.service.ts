@@ -696,6 +696,18 @@ export class TestApiService {
                 this.run.startRun(def, seed);
                 return true;
             },
+            /**
+             * Pin the seed of the run the HUB is about to start, so a probe
+             * meets a known floor while still entering through the dungeon
+             * list and the party panel.
+             *
+             * `startRun` above cannot do this, and specs that used it for
+             * this purpose were not pinning anything: "Enter!" calls
+             * `launchRun`, which starts the run again with a seed of its own
+             * (see `DungeonRunService.pinNextRunSeed`). Call this BEFORE the
+             * click; it is consumed by the next run start.
+             */
+            pinNextRunSeed: (seed: number) => this.run.pinNextRunSeed(seed),
             /** Endless mode (pit-config): arm a pit run before entering. */
             startPitRun: (seed?: number) => this.run.startPitRun(seed),
             /** EventBus listener count for an event name (wiring debug). */
