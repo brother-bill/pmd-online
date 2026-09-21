@@ -8,6 +8,7 @@
         "raid_blurb_claimed": "週替わりレイド ・ {{floors}}F ・ 色違い伝説 ・ 今週は受取済み",
         "raid_band": "レイド",
         "raid_band_claimed": "助っ人",
+        "raid_lock_level": "チーム全員がLv{{level}}以上",
         "status_pit": "試練の穴 開放中",
         "status_raid": "レイド開催中",
         "status_raid_claimed": "レイド受取済み",

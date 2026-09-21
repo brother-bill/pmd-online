@@ -255,6 +255,27 @@ export const BALANCE = {
 
     // ─── Weekly raids (raid-config) ───
     /**
+     * Entry floor for the weekly raid: every member of the party that walks
+     * in — leader and partners in the active slots — must be at least this
+     * level, and the gate is checked per client against that client's OWN
+     * team (the dungeon-select row, and the host's refusal of a runStart
+     * from an under-levelled peer).
+     *
+     * 50 because the raid is a flat endgame wall and not a scaling one:
+     * RAID_DUNGEON_LEVEL is 60, the floor ramp tops out eight above that and
+     * the boss another ten above THAT (raid-config). The design that lent
+     * every raider a floor level so a newcomer could be carried — doc 18 §4,
+     * the Summit's Boon — was reverted (#207/#239) and is not coming back, so
+     * the only thing standing between a level-10 team and a level-78 boss is
+     * this number. 50 is ten under the fight rather than level with it: a
+     * prepared team can still be carried by a veteran, an unprepared one
+     * cannot wander in.
+     *
+     * Raids ONLY. The pit clamps its entrants instead (PIT_ENTRY_LEVEL) and
+     * the dojo syncs to its ruleset cap, so neither reads this.
+     */
+    raidMinLevel: 50,
+    /**
      * Raid bosses are a different class of wall from story guardians. The
      * base multiplier is what a SOLO player faces; every extra body on the
      * floor adds raidBossHpPerExtraMember on top, so a full party fights a
