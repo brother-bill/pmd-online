@@ -25,11 +25,16 @@ import { drawPlacedItem, type ShadowArt } from './placed-props';
  *
  * This is the INTERIM set that T2a lifted out of the guild-induction
  * cutscene, now parameterised by room size and re-skinned from the saved
- * wallpaper/floor swatches. When a `{tileset, variant}` is chosen AND that
- * dungeon atlas happens to be loaded in this scene, the room's walls and
- * floor draw from its real `tileset_<variant>_<section>_<index>` frames; if
- * it is not loaded, the same room draws in the atlas's absence as flat
- * colour. Both paths are correct — one is prettier.
+ * wallpaper/floor swatches. When a `{tileset, variant}` is chosen, the room's
+ * walls and floor draw from that dungeon atlas's real
+ * `tileset_<variant>_<section>_<index>` frames; if the atlas is not in the
+ * texture registry, the same room draws in its absence as flat colour. Both
+ * paths are correct — one is prettier.
+ *
+ * FETCHING that atlas is the scene's job, not this file's: `plot.scene.ts`
+ * `loadSwatchAtlases()` pulls the ≤ 2 a room names before the set is built
+ * and redraws when one lands, the same lifecycle `loadSwatchSheets()` has for
+ * the animated half. This file only ever asks whether the art is there.
  *
  * The final form (a Tiled room template re-skinned through the 47-rule
  * autotiler) is doc 22 §3.3's "Final"; it changes THIS FILE only, because
@@ -130,6 +135,20 @@ export interface InteriorSetOptions {
      * twin and then to flat colour.
      */
     swatchSkin?: (ref: SheetSwatchRef) => AnimatedPropHandle | null;
+    /**
+     * Texture key a dungeon atlas is registered under — the STILL half of a
+     * swatch, and the same bargain again: the scene owns `DungeonLoaderService`,
+     * so the scene owns how that loader names its keys.
+     *
+     * Required, not optional, and that is the fix: this file used to spell the
+     * format itself as `<tileset>-atlas`, which is a key nothing in the app has
+     * ever registered (the loader's is `dungeon:atlas:<tileset>`). Every atlas
+     * swatch — 2 per dungeon across 104 dungeons, i.e. nearly the whole
+     * catalogue — therefore fell straight through to the flat tan rectangle
+     * below, for every player, always. A key format that lives in one place
+     * cannot drift again; an optional parameter with a default here could.
+     */
+    atlasKey: (tileset: string) => string;
     /** Hold every animation on frame 0 (the app reduced-motion opt-out). */
     reducedMotion?: boolean;
     /** Drop-shadow art if the operator has uploaded it (doc 31 §2.3, D2). */
@@ -211,7 +230,7 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
         }
         const atlas = atlasSwatch(swatch);
         if (!atlas) return null;
-        const key = `${atlas.tileset}-atlas`;
+        const key = options.atlasKey(atlas.tileset);
         if (!scene.textures.exists(key)) return null;
         // Index 0 is every atlas's "solid middle" tile — the one a flat
         // wall or floor fill wants. The autotiled edges are doc 22 §3.3's

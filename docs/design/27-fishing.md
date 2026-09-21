@@ -257,6 +257,88 @@ interior does:
 | Splash / ripple | existing `particle/` — `Water_Splash` family (present in the manifest); ripple = scaled `Bubble` | none needed |
 | Rod in hand | none (the throw anim covers it) | optional overlay per skin |
 
+**Superseded 2026-09-20 — none of it is waiting on art any more.** See §4.5.
+
+### 4.5 The pond vignette (2026-09-20)
+
+The owner's note was *"the fishing UI could be a lot more professional. Right
+now it's very simple and not pleasing to the eye. We should have better
+animations, drawings/sprites, and a more visual experience than just text."*
+That is a presentation ticket, and the table above is why the surface was text
+in the first place: the CDN still has no bobber, rod or splash, and it is not
+getting them for this.
+
+**So the pond is drawn rather than placed.** `overlays/fishing/` now renders a
+520x230 design-px vignette above the read-out panel, sharing one border with it
+so the two read as a single window:
+
+| Layer | How it is made | Phase it answers to |
+|---|---|---|
+| Sky + far bank + reeds | CSS gradients and two inline SVGs (a wavy bank path, five reed strokes with cattail heads) | always; reeds sway |
+| Water | three drifting shimmer bands, two lily pads, a lit waterline | always |
+| Rod | inline SVG — shaft, grip, two line guides — rotated about its butt by **the live tension value** | `reel` |
+| Line | one SVG quadratic whose control point SAGS by `30 x (1 - tension)` and straightens to a glowing gold as the fish pulls | all |
+| Bobber | four CSS spans (cap, belt, base, gloss); drops in on the cast, bobs on `wait`, sinks on `bite` | `wait` / `bite` / `reel` |
+| Ripple rings | three staggered CSS ellipses; fast and bright on a bite, slow on a settle | all |
+| Splash | eight droplets, each with its own vector | `bite` / `landed` / `escaped` |
+| Fish silhouette | a blurred CSS ellipse that swims, and darts during a pull — **only mounted from the bite onward**, because before that there is nothing on the hook | `bite` / `reel` |
+| Catch banner | a strip across the foot of the vignette: CDN **portrait** for a Pokemon (`PortraitLoaderService`, shiny asks variant `0001`), `item/<texture>.png` for a berry, a drawn glyph for pearls / flotsam / line | `landed` / `missed` / `escaped` |
+
+The only binary assets involved are ones the app already ships. Nothing was
+added to the CDN and no manifest changed.
+
+**The machine did not move.** Every visual is a function of `phase()` and
+`snapshot()` — the two readings the text UI already had.
+`fishing-machine.spec.ts` and `fishing-roll.spec.ts` are unchanged and green;
+no phase was added. The one service-side addition is `FishingService.lastCatch`,
+a *presentation projection* of the roll the landing is already resolving
+(species, size, rarity word, shiny, a junk label). Nothing reads it back —
+deleting it would change no rule, which is the property that keeps it
+presentation.
+
+**Three defects the screenshots found, which reasoning had not.** They are
+listed because each was invisible in the code and obvious in a picture:
+
+1. **The log never followed its tail.** `.log` keeps its scrollbar (doc 29 §8
+   fences it as a transcript, not a chooser) — but parked at the top, so
+   *"Landed a Horsea! (77 cm)"*, the entire payoff, was two lines below the
+   fold. It now scrolls to the newest line on every append.
+2. **The panel is translucent over a painted map.** `--hud-panel-bg` alone put
+   a hedge behind the log and a well behind the gauges. The token still
+   supplies the tint; an opaque plate under it supplies the contrast, and the
+   gauge tracks stopped being 10%-white.
+3. **The catch banner drew in Times New Roman.** The vignette is a *sibling*
+   of `.panel`, not a child, so it inherited none of the panel's font, colour
+   or text shadow. It states its own.
+
+### 4.6 Accessibility of the vignette
+
+- **1.4.1 Use of colour.** Every phase carries a glyph *and* a word
+  (`· ~ ! ↑ ★ … ✕` beside the `story.fishing.ui.phase.*` sentence). The
+  tension gauge's break band is a diagonal **hatch**, not a red region, and a
+  strained bar changes its fill *pattern* as well as its outline — both
+  survive greyscale. Both gauges print a numeric percentage next to their
+  name, on top of their `role="progressbar"` values.
+- **2.3.3 / 2.2.2 Motion.** Every `@keyframes` block states its travel as an
+  offset multiplied by `--ui-motion-shift`, which `styles.scss` sets to 0 under
+  `prefers-reduced-motion`. At 0 the scene is a still painting that still
+  reads: the bobber sits, rings pulse in opacity only, the banner fades in
+  without travelling — and the rod still bends, because the bend is the
+  *tension reading* rather than an animation. `fishing-controls.spec.ts`
+  asserts the invariant over the emitted stylesheet, so a new animation that
+  forgets the token goes red instead of shipping.
+- **Input parity is unchanged.** Keyboard `Space`/`E`/`Esc`, pad A/B through
+  `LibGamepadService` (overlay-prefixed action ids), and pointer hold on the
+  primary button, which keeps its 56 design-px box — 24 real CSS px at the
+  shared magnification floor.
+- **The vignette is `aria-hidden`.** Everything it draws — species, size,
+  shiny, rarity, outcome — is already pushed to the log's `role="log"
+  aria-live="polite"` region by the service, and announcing it twice would
+  interrupt the transcript rather than add to it.
+- **Design space.** The overlay is a child of `.overlay-wrapper`: raw
+  1920x1080 px, `--ui-font-scale` on font sizes only, no `vh`/`vw` — the panel
+  and the stage both measure `--ui-box-w`.
+
 ---
 
 ## §5 Pools and rarity

@@ -34,7 +34,7 @@ five defensive states and G4b's five utility ones._
 | Ingrain, Perish Song | **missing** | still blocked by `move-support.ts`; `move-support.spec.ts` pins them |
 | Torment, Disable | **missing** | their dex volatiles look exactly like Taunt's and Encore's, which is why `mapDexStatus` is a whitelist and not a passthrough |
 | Nightmare, Napping, Blinker, Cross-Eyed, Terrified, Invisible, Exposed, Muzzled, Magnet Rise, Transformed | **missing** | not in `StatusType` |
-| **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts` |
+| **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts`. **2026-09-20:** a stat away from neutral now also keeps a PERSISTENT arrow in the same row for as long as it is away — the rising arrow says "this just changed", the badge says "this is still true", and PMD shows both. Aggregated to at most one arrow per DIRECTION (shape is the signal, WCAG 1.4.1; the colour then names the stat that has moved furthest), because four simultaneous debuffs would be wider than the head. It is polled off the entity's live `stats` on `postupdate` (`persistentStatArrows`), not pushed, so it clears on whatever put the stat back — turns expiring, the Wonder Tile, the stairs — without each of those writers having to announce itself |
 
 `move-support.ts` enforces the gaps that remain by making the unmodelled
 status moves unlearnable rather than broken — species defined by those moves
@@ -75,7 +75,7 @@ replaced read "5 of ~25, one invented"._
 | Hunger | **removed** (non-canon) | replaced by Grimy, per EoS |
 | Mud, Grimy, Summon, Pitfall, Gust, Slumber, Slow, Seal, Self-Destruct, Explosion, PP-Zero, Chestnut, Pokémon, Random, Trigger, Sticky | done | `trap-table.ts` (20 traps + the tile); effects in `trap-effect-handler.ts`, damage/count knobs in `balance.config.ts` |
 | Grudge | still missing | the one canon trap left out. G4b landed the `curse` state it was waiting on, so it is now a trap-table entry plus the on-death PP wipe, not a mechanics ticket |
-| Wonder Tile | done | `kind: 'tile'` in the table — always visible, never consumed, wipes stat stages |
+| Wonder Tile | done | `kind: 'tile'` in the table — always visible, never consumed, wipes stat stages **and every status a tile may cure** (2026-09-20; the cure/no-cure list and the reason per status are doc 07 §5, derived from `STATUS_META` by `curableByWonderTile`). It was stat-only before that: you stepped on one asleep and walked off it asleep |
 | Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts` `trapIdentityAt`; the pool is now DL-weighted by repetition, so the hash stays the only roll |
 | Trap-Seer reveal draws the sprite | done | `TRAP_REVEALED` → `dungeon.scene.ts` `drawTrap` |
 | Enemies trigger traps | done | `tile-interaction-handler.ts` `checkTrapTile` runs for every stepper; airborne skip ground traps, Trap Avoider/Seer reveal instead |
@@ -94,7 +94,7 @@ and the scene now queues them from the table rather than a literal list.
 | Weather: Cloudy, Snow | missing | `dungeon-turn.store.ts:17` |
 | Weather visuals | done | A3 + A7, 2026-09-14: seven skies from `bg/` through `SheetLoaderService`, doc 17 |
 | Monster Houses | done | generated, armed, sprung, MP-safe (`monster-house.spec.ts`) |
-| Monster House presentation | partial | text only: no BGM, flash, camera punch |
+| Monster House presentation | done | ambush BGM + white flash + HUD banner + the wave falls in from above — see §1.7.1 |
 | Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts` |
 | Hidden stairs, secret room | done | G2, 2026-09-14: seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`). The Secret BAZAAR is still missing — see §1.3.1 |
 | Secondary terrain (water/lava/chasm) generated | done | G2, 2026-09-14: `f_secondary_terrain_generation: true`, density by DL, kind by theme (`secondary-terrain.config.ts`); chasm added to `terrain-traversal.ts` |
@@ -172,9 +172,114 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 | Move VFX | partial | 71 authored `particleKey`s; the rest infer `Move_Name` against the 665-sheet manifest. A miss no longer renders nothing — it renders the move's TYPE burst (`type-particle-fallback.ts`, G7). Measured by `pnpm run audit:move-vfx`: **69 authored / 219 inferred / 177 fallback / 0 invisible** of the 465 EoS moves, i.e. 38% are still an approximation and the override table is where they get fixed |
 | Hit feedback, damage numbers, SFX by effectiveness | done | `dungeon.scene.ts:2313-2330` |
 | Status icons | done | A2: `icon/` badges + arrows + aggro markers (see §1.1) |
-| Floor-entry title card, impact feedback, Monster House ambush BGM | done (G7, 2026-09-14; shake removed 2026-09-17) | `screen-flash.ts` (explosion/ambush flashes, reduced-motion veto), `BattleSfxService` (super-effective and critical cues), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM` |
+| Floor-entry title card, impact feedback, Monster House ambush BGM | done (G7, 2026-09-14; shake removed 2026-09-17; the wave drops in 2026-09-20) | `screen-flash.ts` (explosion/ambush flashes, reduced-motion veto), `BattleSfxService` (super-effective and critical cues), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM`, `monster-house-drop.ts` — full account in §1.7.1 |
 | Weather visuals | missing | doc 17 |
 | Combat log i18n | partial | inline English (CLAUDE.md known gap) |
+
+#### 1.7.1 The Monster House ambush, end to end
+
+A sprung house used to change the room without anything happening in it:
+five more Pokémon simply *existed* on the frame after you stepped in, which
+reads as a rendering glitch rather than an ambush. Four channels now fire
+together, and no two of them share a failure mode.
+
+**Music.** `beginMonsterHouseAmbush()` (`dungeon.scene.ts`) crossfades
+`MONSTER_HOUSE_BGM` in over 300ms — EoS's own Monster House theme, already
+on the CDN and already in `sound/manifest.json`; nothing new is uploaded.
+That is `MusicService`, an HTMLAudio element outside Phaser, so a scene
+transition's `sound.stopAll()` cannot touch it.
+
+It switches back two ways, and they are separate on purpose:
+
+- **Cleared** — `pollMonsterHouseCleared()` runs per frame *only while an
+  ambush is live* and crossfades `bgmForDungeon(def)` back over 600ms once
+  the house room is empty AND nothing alive is within
+  `BALANCE.monsterHouseCalmRadius` of the leader. Room-emptiness alone would
+  cut the music the instant the pack chased you into the corridor, which is
+  the least calm point of the encounter. It also refuses to overwrite a
+  track that is no longer the ambush's — a boss floor or a Kecleon hunt has
+  taken the BGM for its own reasons and keeps it.
+- **You left the floor** — `buildDungeon` replays the dungeon's own track on
+  every floor build, and `announceFloorEntry()` clears the ambush flag on
+  the same beat, so a staircase ends it whether the room was cleared or not.
+
+**The poll cannot end an ambush before the wave has landed**, and until
+2026-09-20 it did. `springMonsterHouseWave` awaits a sprite load per member
+— measured at 1.8s on a warm CDN — and the poll runs every frame in between,
+so a leader who met a house with nothing else alive within
+`monsterHouseCalmRadius` had the room read as *cleared* on the first frame:
+the Monster House theme played for one frame, and `dropInAmbusher` (which
+refuses once the ambush is over) then dropped nobody. Two guards now: the
+host holds `monsterHousePouring` across that await, and everyone gets a
+`BALANCE.monsterHouseMinAmbushMs` floor — really the puppet's guard, since a
+puppet pours nothing and its wave arrives over the wire. Ordinary floors hid
+this, because some wild Pokémon is usually within eight tiles of you.
+
+**The drop-in.** `monster-house-drop.ts`. Each wave member's sprite is
+placed `BALANCE.monsterHouseDrop.heightPx` (48px = two tiles, ≈240 screen px
+at `dungeonZoom.base`) above the tile the spawner put it on and falls onto
+it in `fallMs` on `Quad.easeIn` — gravity, not a glide — while its shadow
+*stays on the floor* and grows from `shadowStartScale` to full. The shadow
+is the whole trick: it is the only thing on screen that says the sprite is
+ABOVE its tile rather than beside it. One squash on landing, no bounce (a
+bounce re-lifts a sprite off a tile it already occupies for collision, and
+five at once turned the room into popcorn). Members stagger by `staggerMs`
+in spawn order, and a member is invisible until its own fall begins — a
+queued one hanging motionless in mid-air for 280ms reads as a bug, not a
+queue. A wave of five finishes in ~670ms.
+
+It blocks nothing: the engine has registered every spawn before the first
+sprite moves, so no `await` and no turn waits on any of this.
+`monsterHouseDropDurationMs()` exists for anything that wants to know when
+the room has stopped changing, and is not a stall anyone sits on. An
+ambusher that is given a turn mid-fall lands immediately
+(`EnemyEntity.finishDropIn()`), so a drop tween can never drag against a
+walk tween. Off-camera members skip the animation entirely.
+
+The module is Phaser-free at the type level (the narrow-interface trick
+`screen-flash.ts` uses), which is why `monster-house.spec.ts` can assert the
+fall without booting Phaser under jsdom.
+
+**Multiplayer.** The drop consumes no RNG — the order is the seeded
+spawner's and the stagger is that order's index — so it cannot desync
+anything. Host and solo drop the wave out of `springMonsterHouse()`; a
+puppet's wave arrives through the ordinary `enemyReinforced` replication
+path and is dropped from `spawnReplicatedReinforcement()`. Both go through
+`dropInAmbusher()`, which gates on *the tile being a house tile* rather than
+on an enemy-id prefix — the replication path carries ordinary 55-turn
+reinforcements too, and an id prefix is exactly the check that silently
+stops matching when a spawner is renamed.
+
+**Perceivable without the animation and without the audio.** Three
+independent signals, because each of the first two can be switched off by
+the player or the browser:
+
+| Channel | What switches it off |
+|---|---|
+| Ambush BGM | a muted tab, a blocked autoplay, the music slider at zero |
+| White flash | `reduceMotion()` — `applyScreenFlash` vetoes it |
+| The fall | `reduceMotion()` — but it degrades rather than vanishing: a staggered `reducedFadeMs` fade with no translation at all, so the arrival is still *seen* |
+| HUD banner (`story.dungeon.monsterHouse.banner`) + the combat log line | nothing |
+
+**Reaching it from a probe.** `__pmdTestApi.forceMonsterHouse(radius)` →
+`DungeonScene.forceMonsterHouse` → `DungeonStateManager.debugMarkMonsterHouse`,
+the counterpart of the existing `forceKecleonShop`. It marks the room around
+the leader and then raises the *real* `MONSTER_HOUSE_TRIGGERED` event, so
+everything after it is the shipped handler. It exists because the ambush was
+otherwise unreachable: the generator rolls a house on ~20% of floors and
+never on one with a Kecleon shop, and 35 floors were walked with a Trigger
+trap underfoot (which rings the alarm and springs any armed house) without
+meeting one. Measured through it, 2026-09-20: the floor track gives way to
+`1-38-monster-house`, the banner reads its line, sprites start exactly
+`heightPx` above their tiles and come down over a 580ms window, and clearing
+the room hands the BGM back to `1-7-tiny-woods`.
+
+The banner is the one that always fires, and it is i18n-keyed in all three
+locales. `dungeon-floor-banner.component.ts` keeps its `aria-label` for the
+wind warnings only: those are a named countdown, but the ambush line is a
+whole sentence, and an `aria-label` on a live region is read *instead of*
+its contents by several screen readers — labelled, the ambush would announce
+itself as "Floor warning".
 
 ## 2. Priority — by "feels like PMD" restored per hour
 
@@ -214,6 +319,9 @@ Cheap polish: ~~screen shake on crits and Monster Houses, floor-entry card,
 ambush BGM~~ (G7), ~~draw Trap-Seer reveals~~ (G1), i18n the combat log.
 Screen shake was removed on 2026-09-17; critical hits now use `DUN_Slash`
 through battle SFX, alongside the existing `DUN_Hit_Super_Effective` cue.
+The Monster House got the rest of its presentation on 2026-09-20 — the wave
+falls into the room and the ambush announces itself in the HUD as well as in
+the score (§1.7.1).
 
 ## 3. New asset classes (uploaded 2026-09-14)
 

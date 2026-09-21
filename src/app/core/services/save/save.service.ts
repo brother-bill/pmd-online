@@ -430,16 +430,49 @@ export class SaveService {
      * out which placement it is dropping, and `movedInstance` reads it back
      * out of the diff rather than trusting a second argument to agree.
      */
-    takeHomeItem(itemId: string, patch: Partial<Omit<PmdHome, 'id'>>): Promise<void> {
+    takeHomeItem(itemId: string, patch: Partial<Omit<PmdHome, 'id'>>): Promise<boolean> {
         return this.queueHomeWrite(async () => {
             const before = await this.readHome();
             const journalId = await this.openTransfer('to-inventory', itemId, before, patch);
-            await this.bankToStorage(itemId, 1);
+            // `storeGranted` then `addToBag` — deliberately NOT `bankToStorage`,
+            // which is the dungeon-LOOT path. Its over-cap surplus lands in the
+            // withdraw-only `lockedQty` bin, and the debit that places a piece
+            // again (`consumeFromStorage` / `removeFromBag`) can reach neither
+            // half of a locked row. With a full storeroom every picked-up piece
+            // therefore became a copy the palette listed and the editor refused,
+            // and `lockedQty` persists, so a refresh reloaded the same dead end
+            // (owner report 2026-09-20).
+            //
+            // This is the merge point of two fixes that were written in
+            // parallel and solve different halves: the journal above makes the
+            // credit and the layout write one recoverable transfer, and this
+            // line decides WHICH BIN the credit lands in. Taking the journal
+            // without this line reintroduces the trap; taking this line without
+            // the journal leaves the two writes unjoined.
+            if (
+                !(await this.storeGranted(itemId, 1)) &&
+                !(await this.addToBag(itemId, 1, { enforceCap: true }))
+            ) {
+                // Nowhere to put it. Abandon the transfer WITHOUT writing the
+                // layout, so the piece stays on the floor where the player can
+                // still see and use it. Returning false is what lets the editor
+                // refuse before it takes the piece off the floor — the credit
+                // is reserved first, and only a reserved credit earns the
+                // removal. Losing the layout write here is the whole point.
+                // 'rolled-back', not 'abandoned': the contract's own words are
+                // "neither half had landed; nothing to repair", which is exactly
+                // this — the credit was refused before anything was written.
+                // 'abandoned' means a REPAIR could not be applied, which is a
+                // different and worse story to leave in the ledger.
+                if (journalId) await this.transfers.settle(journalId, 'rolled-back');
+                return false;
+            }
             // A throw from here leaves the row OPEN on purpose: the credit
             // landed and the layout did not, so the save holds the piece
             // twice until the next load reads the row and un-places it.
             await this.writeHome(patch);
             if (journalId) await this.transfers.settle(journalId, 'completed');
+            return true;
         });
     }
 

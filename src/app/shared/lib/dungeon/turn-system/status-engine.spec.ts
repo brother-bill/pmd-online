@@ -1,4 +1,11 @@
-import { StatusEngine, STATUS_META, hasStatus, mapDexStatus } from './status-engine';
+import {
+    StatusEngine,
+    STATUS_META,
+    curableByWonderTile,
+    hasStatus,
+    mapDexStatus,
+    wonderTileCureLists,
+} from './status-engine';
 import { vi } from 'vitest';
 import type { DungeonEntity, StatusType } from './entity-types';
 import type { TypeName } from '@pkmn/data';
@@ -266,6 +273,109 @@ describe('StatusEngine', () => {
         applyEngine.apply(shed, 'burn');
         new StatusEngine(seqRng(0.9)).tick(shed);
         expect(hasStatus(shed, 'burn')).toBe(true);
+    });
+
+    /**
+     * The Wonder Tile ruleset (doc 07 §5). Both halves are written out in
+     * full rather than derived here: the predicate under test is itself
+     * derived, so a spec that re-derived it would agree with any bug. A new
+     * status lands on one of these two lists on purpose, or this goes red.
+     */
+    describe('Wonder Tile cure list (doc 07 §5)', () => {
+        it('cures exactly the timed afflictions', () => {
+            expect(wonderTileCureLists().cured).toEqual([
+                'sleep',
+                'paralysis',
+                'freeze',
+                'confusion',
+                'yawn',
+                'cringe',
+                'recharging',
+                'petrified',
+                'immobilized',
+                'curse',
+                'taunt',
+                'encore',
+                'infatuation',
+            ]);
+        });
+
+        it('keeps exactly the item-only afflictions and the self-cast boons', () => {
+            expect(wonderTileCureLists().kept).toEqual([
+                // need an item (Pecha / Rawst / Heal Seed) — the owner's
+                // stated exception, plus Leech Seed, which belongs to whoever
+                // planted it
+                'poison',
+                'badPoison',
+                'burn',
+                // boons the holder put on ITSELF: a tile that stripped these
+                // would be a hazard wearing a boon's sprite
+                'protect',
+                'reflect',
+                'lightScreen',
+                'safeguard',
+                'mist',
+                // untimed and SOURCED: it belongs to whoever planted it
+                'leechSeed',
+            ]);
+        });
+
+        it('every status is on exactly one of the two lists', () => {
+            const { cured, kept } = wonderTileCureLists();
+            expect([...cured, ...kept].sort()).toEqual(
+                (Object.keys(STATUS_META) as StatusType[]).sort(),
+            );
+            expect(cured.every(curableByWonderTile)).toBe(true);
+            expect(kept.some(curableByWonderTile)).toBe(false);
+        });
+
+        it('clears the curable half, leaves poison, and announces each cure', () => {
+            const engine = new StatusEngine(seqRng(0.99));
+            const entity = makeEntity();
+            // Applied directly: poison and sleep are both MAJOR, and the
+            // engine refuses a second major — the tile still has to deal
+            // with an entity that carries both (a trap, then a move).
+            entity.statuses = [
+                { type: 'poison', turnsLeft: -1 },
+                { type: 'sleep', turnsLeft: 4 },
+                { type: 'confusion', turnsLeft: 3 },
+                { type: 'reflect', turnsLeft: 5 },
+            ];
+            const messages: string[] = [];
+            const cured = engine.clearWonderTileCurable(entity, m => messages.push(m));
+
+            expect(cured).toEqual(['sleep', 'confusion']);
+            expect(entity.statuses.map(s => s.type)).toEqual(['poison', 'reflect']);
+            expect(messages).toEqual([
+                STATUS_META.sleep.expireMsg('Testmon'),
+                STATUS_META.confusion.expireMsg('Testmon'),
+            ]);
+        });
+
+        it('cures nothing, says nothing and redraws nothing on a clean stepper', () => {
+            const engine = new StatusEngine(seqRng(0.99));
+            const entity = makeEntity();
+            const indicator = vi.fn();
+            entity.updateStatusIndicator = indicator;
+            entity.statuses = [{ type: 'badPoison', turnsLeft: -1 }];
+            const messages: string[] = [];
+
+            expect(engine.clearWonderTileCurable(entity, m => messages.push(m))).toEqual([]);
+            expect(messages).toEqual([]);
+            expect(indicator).not.toHaveBeenCalled();
+            expect(entity.statuses.map(s => s.type)).toEqual(['badPoison']);
+        });
+
+        it('refreshes the badge row when it did cure something', () => {
+            const engine = new StatusEngine(seqRng(0.99));
+            const entity = makeEntity();
+            const indicator = vi.fn();
+            entity.updateStatusIndicator = indicator;
+            entity.statuses = [{ type: 'paralysis', turnsLeft: 4 }];
+
+            engine.clearWonderTileCurable(entity);
+            expect(indicator).toHaveBeenCalledExactlyOnceWith([]);
+        });
     });
 });
 

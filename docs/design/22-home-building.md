@@ -307,6 +307,20 @@ rule mons 10 / effects 10.5 extended so a player walks behind tall objects.
 | Fishing | doc 27's junk table (a boot, a bottle, driftwood → a driftwood table) and trophy mounts for record catches | ~6 pieces |
 | Market | doc 24: any tradeable furniture; prize-wall pieces are `untradeable` | — |
 
+**Getting there without playing there (`?debug`).** Every route above is a
+real progression, which makes the whole feature unreachable on a fresh save
+— the plot is a story grant, the rooms are bank-priced deeds, the palette is
+whatever you own. The F3 menu's **Base building** block fast-forwards all of
+it (plot → deeds → 97 furniture rows → swatches) and, since 2026-09-20, a
+**Garden** block beside it: flower beds plus the *Watering Can* — an ITEM,
+not furniture, and the one gate `GardenService.water` actually checks, so
+"grant every furniture piece" alone still left you refused at the flower —
+a starter garden planted straight into the yard, and the garden day turned
+over or slept through. Every button goes through the same service call the
+earned path uses; the planting goes through the live `PlotScene` so the yard
+redraws, and says "you are not on the plot" rather than writing something
+invisible. Doc 31 §2.1 has the rest of that legibility pass.
+
 ### 5.3 Wallpapers and floors are free
 
 Every one of the 104 dungeon atlases carries a complete `wall` and `floor`
@@ -531,6 +545,43 @@ roster Pokémon can be assigned to live at home from the team desk (Chansey:
   cosmetic — no stat, XP or belly effects — so the house is never a chore.
 - **Visitors** see residents as NPCs with the same lines; residents never
   speak *about* the visitor, which keeps the content owner-agnostic.
+
+### 7.1 The residents dialog: two tabs and an icon grid (2026-09-20)
+
+The dialog that assigns them was two stacked cursor lists, and the owner's
+report was that the bottom one showed one or two Pokémon:
+
+> "the residents dialog in base building menus … has the same issue as other
+> dialogs with two sections splitting it in half. the could move in list
+> doesn't have enough space to show more than 1 or 2 pokemon in the list."
+
+Measured on the built app at 1920×1080, with 80 candidates: **two rows**. The
+arithmetic is not the list's fault — it is the two-section shape. A CDK pane
+is at `zoom: 3` on a desktop, so the whole dialog had ~306 *authored* px to
+spend; each half then paid for its own heading and its own page rail, and the
+`min-height: 104px` that stopped either half collapsing was a floor the body
+could not afford twice.
+
+So both halves of the owner's own suggestion, because they fix different
+things:
+
+- **Tabs** (`@angular/aria` `ngTabs`, the shape Kangaskhan storage already
+  uses) give the chosen side the WHOLE body. The tab labels carry each
+  side's count, so "how many could move in" is answerable without switching.
+- **An icon grid** (`appPmdIconGrid`, doc 29 §6c) spends that body on 44px
+  portraits instead of on lines. Same measurement, same viewport: **36**
+  icons in a 12×3 window, page 1 of 3. On a 390×844 phone, 45 in 5×9.
+
+The rest follows doc 29 §6c rather than being decided here: the name and the
+typing follow the CURSOR (every cell's `aria-label`, plus an info line
+written by focus as well as by mouse hover — never hover alone); a cell is
+one control that opens an action menu as a card OVER the grid — closed by its
+`×`, by Escape or by choosing an action, with the grid left mounted
+underneath so the cursor never moves — and that card is where Move in / Move
+out live; and the refusal stays a spoken line rather than a
+disabled control, so "why can I not move anyone in" is answered by pressing
+it. A full house therefore still reads `0 of 0 living here` and says
+*"There is no room for {{item}}. A bigger deed would make one."*
 
 ---
 

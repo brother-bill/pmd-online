@@ -18,6 +18,9 @@ import { AppEvents, EventBus } from '../../../shared/events';
 import type { EventMap } from '../../../shared/events';
 
 class TestScene extends BaseScene {
+    /** Every teardown step this scene ran, in the order it ran them. */
+    readonly teardown: string[] = [];
+
     constructor() {
         super({ key: 'test' });
     }
@@ -28,6 +31,18 @@ class TestScene extends BaseScene {
 
     shutdownNow(): void {
         (this as unknown as { handleShutdown(): void }).handleShutdown();
+    }
+
+    destroyNow(): void {
+        (this as unknown as { handleDestroy(): void }).handleDestroy();
+    }
+
+    protected override onShutdown(): void {
+        this.teardown.push('onShutdown');
+    }
+
+    protected override onDestroy(): void {
+        this.teardown.push('onDestroy');
     }
 }
 
@@ -47,13 +62,20 @@ function createScene(): TestScene {
     });
     const scene = runInInjectionContext(injector, () => new TestScene());
     // Stub the Phaser.Scene systems cleanupScene()/handleShutdown() touch.
+    // The display list records itself so a test can see WHEN it was emptied.
     Object.assign(scene as unknown as Record<string, unknown>, {
         sound: { stopAll: () => {} },
         tweens: { killAll: () => {} },
         anims: { pauseAll: () => {} },
         time: { removeAllEvents: () => {} },
-        children: { removeAll: () => {} },
-        events: { on: () => {}, off: () => {} },
+        children: {
+            list: [] as { destroy(): void }[],
+            removeAll(destroyChild?: boolean) {
+                scene.teardown.push('cleanupScene');
+                if (destroyChild) for (const child of this.list.splice(0)) child.destroy();
+            },
+        },
+        events: { on: () => {}, off: () => {}, removeAllListeners: () => {} },
     });
     liveScenes.push(scene);
     return scene;
@@ -123,5 +145,77 @@ describe('BaseScene onBus cleanup', () => {
 
         expect(first).not.toHaveBeenCalled();
         expect(second).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * The ordering every scene's `onShutdown` is written against: its own
+ * objects are still alive while it tears itself down, and `cleanupScene()`
+ * — whose `children.removeAll(true)` destroys the entire display list — is
+ * the sweep-up afterwards. Reversed (as it was until 2026-09-20), a
+ * teardown that touches a destroyed object throws, and the throw skips the
+ * rest of that scene's teardown. See `BaseScene.handleShutdown`.
+ */
+describe('BaseScene teardown ordering', () => {
+    beforeAll(() => {
+        (globalThis as { Phaser?: unknown }).Phaser = {
+            Scenes: { Events: { SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
+        };
+    });
+
+    afterEach(() => {
+        while (liveScenes.length > 0) liveScenes.pop()?.shutdownNow();
+        EventBus.removeAllListeners();
+    });
+
+    it('runs the scene’s own shutdown before emptying the display list', () => {
+        const scene = createScene();
+
+        scene.shutdownNow();
+
+        expect(scene.teardown).toEqual(['onShutdown', 'cleanupScene']);
+    });
+
+    it('runs the scene’s own destroy before emptying the display list', () => {
+        const scene = createScene();
+
+        scene.destroyNow();
+
+        expect(scene.teardown).toEqual(['onDestroy', 'cleanupScene']);
+    });
+
+    it('leaves a scene’s objects usable throughout its teardown', () => {
+        // The 2026-09-20 crash in miniature: Phaser's `Sprite.preDestroy()`
+        // is `this.anims.destroy(); this.anims = undefined`, so a sprite the
+        // display list has destroyed throws on `anims.stop()` — and the
+        // throw is what cost the teardown the `roomWatcher.destroy()` below.
+        const sprite = {
+            anims: { stop: vi.fn() } as { stop: () => void } | undefined,
+            destroy() {
+                this.anims = undefined;
+            },
+        };
+        const watcher = { destroy: vi.fn() };
+        const scene = createScene();
+        (scene as unknown as { children: { list: unknown[] } }).children.list.push(sprite);
+        let already = false; // afterEach shuts every scene down a second time
+        Object.assign(scene as unknown as Record<string, unknown>, {
+            onShutdown() {
+                if (already) return;
+                already = true;
+                const anims = sprite.anims;
+                // What Phaser throws here, thrown the same way: a teardown
+                // holding a destroyed sprite does not get to stop it.
+                if (!anims) throw new TypeError('anims is undefined');
+                anims.stop();
+                watcher.destroy();
+                scene.teardown.push('onShutdown');
+            },
+        });
+
+        expect(() => scene.shutdownNow()).not.toThrow();
+        expect(scene.teardown).toEqual(['onShutdown', 'cleanupScene']);
+        expect(sprite.anims).toBeUndefined(); // the sweep-up still ran
+        expect(watcher.destroy).toHaveBeenCalledTimes(1);
     });
 });

@@ -2,9 +2,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import MANIFEST from '../../../../../testing/fixtures/icon-manifest.json';
+import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
 import { STATUS_META } from '../turn-system/status-engine';
 import type { StatusType } from '../turn-system/entity-types';
-import { AGGRO_MARKER_ICONS, STAT_ARROW_COLOR, statArrowIcon } from './status-badge-icons';
+import {
+    AGGRO_MARKER_ICONS,
+    STAT_ARROW_COLOR,
+    persistentStatArrows,
+    statArrowIcon,
+} from './status-badge-icons';
 
 /**
  * Every indicator the game asks `icon/` for, held against the shipped
@@ -59,6 +65,29 @@ describe('badge icons against the shipped icon/ manifest (doc 30 §3.1)', () => 
         // move, both draw nothing rather than guessing a sheet name.
         expect(statArrowIcon('hp', 2)).toBeNull();
         expect(statArrowIcon('atk', 0)).toBeNull();
+    });
+
+    it('aggregates the persistent arrows to one per direction, deterministically', () => {
+        const neutral = { ...DEFAULT_PMD_STAT_STAGES };
+
+        // Nothing to say: no reading, and a reading that is all neutral.
+        expect(persistentStatArrows(null)).toEqual([]);
+        expect(persistentStatArrows({ statStages: neutral, travelSpeed: 1 })).toEqual([]);
+
+        // Four debuffs, one arrow — the row holds four badges in total, so a
+        // badge per stat would bury the statuses. Colour names the worst.
+        const arrows = persistentStatArrows({
+            statStages: { ...neutral, atk: 6, def: 8, spDef: 8, accuracy: 8 },
+            travelSpeed: 0.5,
+        });
+        expect(arrows.map(arrow => arrow.icon)).toEqual(['Arrow_Down_Red.None']);
+        expect(SHEETS.has(arrows[0].icon)).toBe(true);
+
+        // A tie goes to the first stat in the table, not to iteration luck:
+        // two clients watching the same Pokémon must draw the same colour.
+        expect(
+            persistentStatArrows({ statStages: { ...neutral, def: 8, spAtk: 8 } })[0].icon,
+        ).toBe('Arrow_Down_Blue.None');
     });
 
     it('has every aggro marker', () => {

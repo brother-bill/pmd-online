@@ -172,9 +172,11 @@ test.describe('Kecleon Wares on the west road (doc 32 §6 H4)', () => {
         const dialog = page.locator('app-kecleon-shop-dialog');
         await expect(dialog).toBeVisible();
 
-        // Buy the first row of the first stocked shelf. The wares roll is
+        // Buy the first cell of the first stocked shelf. The wares roll is
         // 4–10 rows spread over ten shelves, so which shelf has stock is a
-        // function of today's date — walk them until one does.
+        // function of today's date — walk them until one does. A cell is ONE
+        // control that opens the ware's action menu (doc 29 §6c), so the
+        // purchase is two presses.
         const tabs = dialog.locator('.tab');
         const shelves = (await tabs.count()) - 1; // the last tab is Sell
         let bought = false;
@@ -188,9 +190,10 @@ test.describe('Kecleon Wares on the west road (doc 32 §6 H4)', () => {
             // clicking it here would prove nothing about the counter and
             // would move the base out from under the rest of the suite.
             if ((await tabs.nth(i).textContent())?.trim() === 'Ground') continue;
-            const buys = dialog.locator('.row .action');
-            if ((await buys.count()) === 0) continue;
-            await buys.first().click();
+            const wares = dialog.locator('.grid [role="gridcell"] button.icon');
+            if ((await wares.count()) === 0) continue;
+            await wares.first().click();
+            await dialog.locator('.panel-actions button').click();
             await expect(dialog.locator('.notice')).toContainText(/Bought/);
             bought = true;
             break;

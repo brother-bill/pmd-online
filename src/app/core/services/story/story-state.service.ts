@@ -3,6 +3,17 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../save/save.service';
 import type { PmdRosterEntry, PmdStoryRecord } from '../database/database.service';
 import { PARTNER_CANDIDATES } from '../../../shared/config/partner-registry';
+import type { GateSnapshot } from '../../../shared/lib/progression/gate';
+import type { StoryCampaign } from '../../../shared/lib/story/campaign';
+import type {
+    StoryCampaignsRecord,
+    StoryRecordV2,
+} from '../../../shared/lib/story/story-record';
+import {
+    emptyCampaignsRecord,
+    migrateStoryRecord,
+    stampCampaignMilestones,
+} from '../../../shared/lib/story/story-record';
 
 /** A story-cast member resolved to live roster data (evolution-safe). */
 export interface StoryCastMember {
@@ -18,20 +29,46 @@ export interface StoryCast {
     partner: StoryCastMember;
 }
 
-const EMPTY_RECORD: PmdStoryRecord = { beats: {}, choices: {}, witnessed: {} };
+/**
+ * The record as this client stores it: the contract's named fields plus the
+ * v2 additions (doc 35 §8.1). The contract schema is `.passthrough()`, so the
+ * extra keys survive a round-trip through api-time without a redeploy — but
+ * its TYPE is narrowed to the named fields, hence this intersection.
+ */
+type StoredStoryRecord = PmdStoryRecord & StoryRecordV2;
+
+const EMPTY_RECORD: StoredStoryRecord = {
+    v: 2,
+    beats: {},
+    choices: {},
+    witnessed: {},
+    campaigns: emptyCampaignsRecord(),
+} as StoredStoryRecord;
 
 /**
- * The story record as stored on a profile, with every map present. Pure and
- * synchronous so it can run INSIDE a `mutateProfile` critical section — every
- * write here spreads the record it read, and a beat marked from one scene
- * while another marks a choice would otherwise erase it.
+ * The story record as stored on a profile, with every map present and the
+ * version migrated forward (doc 35 §8). Pure and synchronous so it can run
+ * INSIDE a `mutateProfile` critical section — every write here spreads the
+ * record it read, and a beat marked from one scene while another marks a
+ * choice would otherwise erase it.
+ *
+ * Migration on READ, not on write: a save restored from a cloud blob or
+ * imported from a peer is migrated the moment it is looked at, rather than
+ * the next time it happens to be written.
  */
-function storyRecordOf(profile: { story?: PmdStoryRecord }): PmdStoryRecord {
-    return {
-        beats: profile.story?.beats ?? {},
-        choices: profile.story?.choices ?? {},
-        witnessed: profile.story?.witnessed ?? {},
-    };
+function storyRecordOf(profile: { story?: PmdStoryRecord }): StoredStoryRecord {
+    return migrateStoryRecord(profile.story) as StoredStoryRecord;
+}
+
+/**
+ * Widen back to the contract type for a profile patch. A function rather than
+ * an inline literal on purpose: an object literal carrying `v`/`campaigns`
+ * would trip excess-property checking against `PmdStoryRecord`, and silencing
+ * that with a cast at every call site is how one of them ends up casting away
+ * a real mistake.
+ */
+function toStored(record: StoredStoryRecord): PmdStoryRecord {
+    return record;
 }
 
 /** Legacy one-shot flags that predate the structured record, by act scope. */
@@ -71,7 +108,10 @@ export class StoryStateService {
             const record = storyRecordOf(current);
             return {
                 patch: {
-                    story: { ...record, beats: { ...record.beats, [`spine.${beat}`]: true } },
+                    story: toStored({
+                        ...record,
+                        beats: { ...record.beats, [`spine.${beat}`]: true },
+                    }),
                 },
                 result: null,
             };
@@ -92,10 +132,10 @@ export class StoryStateService {
             const record = storyRecordOf(current);
             return {
                 patch: {
-                    story: {
+                    story: toStored({
                         ...record,
                         choices: { ...record.choices, [`spine.${choiceId}`]: optionKey },
-                    },
+                    }),
                 },
                 result: null,
             };
@@ -175,7 +215,10 @@ export class StoryStateService {
         if (!scope) {
             // A full wipe names both keys outright, so the merge inside the
             // lock is enough — nothing here is derived from a prior read.
-            await this.save.updateProfile({ story: { ...EMPTY_RECORD }, storyFlags: {} });
+            await this.save.updateProfile({
+                story: toStored({ ...EMPTY_RECORD, campaigns: emptyCampaignsRecord() }),
+                storyFlags: {},
+            });
             return;
         }
         const beatPrefix = `spine.${scope}.`;
@@ -190,14 +233,24 @@ export class StoryStateService {
             const record = storyRecordOf(current);
             return {
                 patch: {
-                    story: {
+                    story: toStored({
+                        ...record,
                         beats: keep(record.beats, k => k.startsWith(beatPrefix)),
                         choices: keep(
                             record.choices,
                             k => k.startsWith(`spine.${scope}-`) || scopedChoices.includes(k),
                         ),
                         witnessed: keep(record.witnessed, k => k.startsWith(beatPrefix)),
-                    },
+                        // The scheduling state for the campaign of the same
+                        // name goes with it — a reset that left `deferred`
+                        // behind would replay Act 1 with its pushes already
+                        // spent, which is the one thing a story reset is for.
+                        campaigns: {
+                            ...record.campaigns,
+                            rest: 0,
+                            byId: keep(record.campaigns.byId, k => k === scope),
+                        },
+                    }),
                     storyFlags: keep(
                         current.storyFlags,
                         k => k.startsWith(flagPrefix) || legacy.includes(k),
@@ -210,8 +263,59 @@ export class StoryStateService {
 
     // ─── internals ───
 
+    // ─── campaign scheduling state (doc 35 §8) ───
+
+    /**
+     * The campaigns container, migrated forward on read. Scheduling state
+     * only: whether a beat has PLAYED is `beats`, and nothing here can
+     * contradict it (doc 35 §8).
+     */
+    async campaignsRecord(): Promise<StoryCampaignsRecord> {
+        return (await this.record()).campaigns;
+    }
+
+    /**
+     * Replace the campaigns container. The read happens inside the lock —
+     * the caller computed `next` from its own earlier read, and a beat marked
+     * by another scene in between must survive this write.
+     */
+    async setCampaignsRecord(next: StoryCampaignsRecord): Promise<void> {
+        await this.save.mutateProfile(current => ({
+            patch: { story: toStored({ ...storyRecordOf(current), campaigns: next }) },
+            result: null,
+        }));
+    }
+
+    /**
+     * Seed `startedAt`/`completedAt` from the beats already present
+     * (doc 35 §8.2). Derived and idempotent, so it is safe to call on every
+     * hub entry; it writes nothing when nothing changed.
+     */
+    async stampCampaignMilestones(
+        snapshot: GateSnapshot,
+        campaigns: readonly StoryCampaign[],
+        nowIso: string = new Date().toISOString(),
+    ): Promise<void> {
+        await this.save.mutateProfile(current => {
+            const record = storyRecordOf(current);
+            const campaignsRecord = stampCampaignMilestones(
+                record.campaigns,
+                campaigns,
+                snapshot,
+                nowIso,
+            );
+            if (campaignsRecord === record.campaigns) return { patch: {}, result: null };
+            return {
+                patch: { story: toStored({ ...record, campaigns: campaignsRecord }) },
+                result: null,
+            };
+        });
+    }
+
+    // ─── internals ───
+
     /** Read-only view of the record — writers use `storyRecordOf` in-lock. */
-    private async record(): Promise<PmdStoryRecord> {
+    private async record(): Promise<StoredStoryRecord> {
         return storyRecordOf(await this.save.getProfile());
     }
 

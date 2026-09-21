@@ -1,6 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
 import {
-    ClaimDailyResponseSchema,
     DailyResponseSchema,
     coinPrizeForDayKey,
     hubVisitorForDayKey,
@@ -16,30 +15,24 @@ export interface ResolvedDay {
     /** UTC day, e.g. `2026-09-11`. */
     dayKey: string;
     visitor: HubVisitor;
-    /** What today's winning flip pays — advertised even offline. */
-    coinPrize: CoinFlipPrize;
+    /**
+     * The pot today's daily minigame plays for — advertised even offline.
+     *
+     * Named for what it IS rather than for the wire field it arrives in:
+     * api-time still serves it as `coinPrize` from a `CoinFlipPrize`
+     * generator, because the daily used to be a coin flip and the contract
+     * in `@singularity/pmd-contracts` is deployed. Renaming it there is a
+     * server change, not a client one — so the wire name stays and this is
+     * the only place the two are tied together.
+     */
+    prize: CoinFlipPrize;
     /** 'server' = api-time's clock; 'local' = this device's clock (offline). */
     source: 'server' | 'local';
 }
 
 /**
- * What a coin-flip claim did. The two refusals are deliberately distinct
- * from a loss: nothing was spent, and saying so is the whole point.
- */
-export type CoinFlipOutcome =
-    | { kind: 'won'; dayKey: string; prize: CoinFlipPrize; alreadyClaimed: boolean }
-    | { kind: 'lost'; dayKey: string; alreadyClaimed: boolean }
-    /**
-     * No account to record the flip against — a real guest, not a player
-     * whose token merely could not be minted. Today's flip is still there.
-     */
-    | { kind: 'signed-out' }
-    /** The server never answered. Today's flip is still there. */
-    | { kind: 'offline' };
-
-/**
- * The daily cycle: which UTC day it is, who is visiting the square, and the
- * once-a-day coin flip.
+ * The daily cycle: which UTC day it is, who is visiting the square, and what
+ * today's once-a-day minigame is playing for.
  *
  * Modelled on `RaidScheduleService`, for the same reason and with the same
  * trade. `hubVisitorForDayKey` / `coinPrizeForDayKey` are pure functions of a
@@ -55,13 +48,24 @@ export type CoinFlipOutcome =
  * content changes at most once a day, so re-asking on every hub entry is
  * noise.
  *
- * **The one thing that is NOT computed locally is the flip's outcome.** It is
- * a one-shot reward, and a client that rolls its own coin always wins — so
- * `claimCoinFlip` asks the server and reports `offline` rather than rolling.
- * A flip whose prize evaporates is worse than no flip, so an unreachable
- * server leaves today's flip unspent and still there on reconnect. That is
- * the one place in this service where "less" is the honest answer; everything
- * else degrades to the identical local computation.
+ * ## This service no longer claims anything, 2026-09-20
+ *
+ * The daily used to be a coin flip, and it had a `claimCoinFlip()` that
+ * asked `POST /pmd/daily/claim` to ROLL it: a one-shot reward whose outcome
+ * a client decides is a reward a client always wins, so the server owned the
+ * coin and this side mirrored the row.
+ *
+ * The daily is now the Daily Dig, a ten-second skill round, and that trade
+ * is not available: the server cannot see which moles were hit, so there is
+ * no outcome for it to own. Scoring, pricing and the once-a-day bound all
+ * live on this side now (`daily-records.ts`), and the claim call is gone
+ * rather than kept as a shape whose answer nobody uses.
+ *
+ * The ROUTE and its contract are untouched and still deployed — removing
+ * them is an api-time change, not a client one. What this service still
+ * wants from the server is the thing it was always best at: **which day it
+ * is**, and what that day's pot is, both of which `GET /pmd/daily` answers
+ * and both of which degrade to the identical local computation.
  *
  * Nothing here throws.
  */
@@ -78,11 +82,6 @@ export class DailyCycleService {
         return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
     }
 
-    /** Signed in? The dialog shows the sign-in line instead of a Flip button. */
-    get signedIn(): boolean {
-        return this.auth.isSignedIn();
-    }
-
     /**
      * The local-clock answer. Always available, never authoritative — and
      * never null: `utcDayKey` produces a well-formed key by construction, so
@@ -93,7 +92,7 @@ export class DailyCycleService {
         return {
             dayKey,
             visitor: hubVisitorForDayKey(dayKey)!,
-            coinPrize: coinPrizeForDayKey(dayKey)!,
+            prize: coinPrizeForDayKey(dayKey)!,
             source: 'local',
         };
     }
@@ -145,7 +144,7 @@ export class DailyCycleService {
             const resolved: ResolvedDay = {
                 dayKey: parsed.data.dayKey,
                 visitor: parsed.data.visitor,
-                coinPrize: parsed.data.coinPrize,
+                prize: parsed.data.coinPrize,
                 source: 'server',
             };
             if (resolved.dayKey !== fallback.dayKey) {
@@ -158,69 +157,6 @@ export class DailyCycleService {
         } catch {
             this.current.set(fallback);
             return fallback;
-        }
-    }
-
-    /**
-     * Claim today's coin flip.
-     *
-     * The request carries no day: api-time stamps its own UTC day and keys
-     * the claim row `(user, dayKey, kind)`, so winding the device clock
-     * forward buys nothing. The route is idempotent — a replay returns the
-     * STORED outcome with `alreadyClaimed: true` rather than re-rolling,
-     * which is also what makes a lost response harmless: the flip that landed
-     * but never reached us is re-read, not re-rolled.
-     *
-     * Refusals (`signed-out`, `offline`) leave the flip unspent on both
-     * sides. The caller writes nothing for them.
-     */
-    async claimCoinFlip(opts: { timeoutMs?: number } = {}): Promise<CoinFlipOutcome> {
-        const token = await this.auth.getValidAccessToken();
-        if (!token) {
-            // A missing token is NOT a missing account. A refresh that could
-            // not reach api-time returns null with the session fully intact,
-            // and this branch used to answer that with "no name in the book,
-            // sign in" — at a player whose name was in the book, and who had
-            // no action to take. That case is what it actually is: the post
-            // is down, and the flip keeps until it is running again.
-            return this.auth.isSignedIn() ? { kind: 'offline' } : { kind: 'signed-out' };
-        }
-
-        const controller = new AbortController();
-        const timer = setTimeout(
-            () => controller.abort(),
-            opts.timeoutMs ?? DAILY.claimTimeoutMs,
-        );
-        try {
-            const res = await fetch(this.apiUrl('/pmd/daily/claim'), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ kind: 'coin-flip' }),
-                signal: controller.signal,
-            });
-            if (!res.ok) return { kind: 'offline' };
-            const parsed = ClaimDailyResponseSchema.safeParse(await res.json());
-            if (!parsed.success) {
-                console.warn('[Daily] unexpected claim shape — treating the flip as unspent');
-                return { kind: 'offline' };
-            }
-            const { dayKey, won, prize, alreadyClaimed } = parsed.data;
-            // A win the server reports without a prize is a row it could not
-            // price. Nothing is invented here — the day's prize is the same
-            // pure function on both sides, so read it rather than guess.
-            if (won) {
-                const pot = prize ?? coinPrizeForDayKey(dayKey);
-                if (!pot) return { kind: 'offline' };
-                return { kind: 'won', dayKey, prize: pot, alreadyClaimed };
-            }
-            return { kind: 'lost', dayKey, alreadyClaimed };
-        } catch {
-            return { kind: 'offline' };
-        } finally {
-            clearTimeout(timer);
         }
     }
 
