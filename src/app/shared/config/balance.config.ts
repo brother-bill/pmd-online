@@ -638,6 +638,33 @@ export const BALANCE = {
     bindDamage: 2,
     bindEveryTurns: 1,
 
+    // ─── The dex-described four (status-engine, doc 30 §1.1 G4c) ───
+    /**
+     * Ingrain, in EoS's own words: "incapable of moving but regains HP every
+     * few turns". Both halves are here — the root is the price of the regen,
+     * which is why it is TIMED rather than lasting the floor: a permanent
+     * root on a self-cast state would be a trap the player laid for itself.
+     * Only the user can ever be Ingrained (the move is `target: 'self'`), so
+     * nobody is ever rooted against their will.
+     */
+    ingrainTurns: 10,
+    ingrainHeal: 2,
+    ingrainEveryTurns: 2,
+    /**
+     * Perish Song: every hearer counts down from this and then faints, and
+     * the countdown is the whole move — no damage, no resistance, no type
+     * immunity. Short enough that the singer lives to see it land, long
+     * enough that walking out of the floor (or a Wonder Tile) is a real
+     * answer rather than a formality.
+     */
+    perishSongTurns: 4,
+    /**
+     * Disable: the target's last move is sealed for this many turns. Torment
+     * has no knob — EoS's Torment "persists as long as the target remains on
+     * the floor", so it is untimed by rule, not by tuning.
+     */
+    disableTurns: 6,
+
     // ─── Floor loot (dungeon-state, dungeon-generator) ───
     /**
      * Generator `item_density` by dungeon level. The generator spreads this
@@ -1121,6 +1148,28 @@ export const BALANCE = {
     /** A decoy is a free body between you and the foe — but only one. */
     aiDecoyScoreAdjacent: 0.5,
     aiDecoyScoreDistant: 0.1,
+    /**
+     * The G4c four. Ingrain roots the user, so it is only ever worth a turn
+     * when nothing is next to it and it has HP to win back: below
+     * `aiIngrainHpFraction` of max, with the nearest foe further than a step.
+     * Anything else and the AI has rooted itself in front of a Machop.
+     */
+    aiIngrainScore: 0.4,
+    aiIngrainHpFraction: 0.5,
+    /**
+     * Perish Song kills everything that hears it — including the singer's
+     * own side and, for an enemy, its whole pack. It scores high because the
+     * payoff is total, and it is scored like the other locks: 0 against a
+     * floor where every foe is already counting down.
+     */
+    aiPerishSongScore: 0.7,
+    /**
+     * Torment and Disable are Taunt and Encore's shape: worth a turn only
+     * against a foe that has actually cast something to take away, and never
+     * worth a second one against the same foe (`aiLockScoreUnmatched`).
+     */
+    aiTormentScoreMatched: 0.4,
+    aiDisableScoreMatched: 0.4,
 
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
