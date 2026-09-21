@@ -164,6 +164,21 @@ import { buildDojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-buil
 import type { DojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
 import { buildSecretRoom } from '../../../shared/lib/dungeon/secret-room/secret-room-builder';
 import type { SecretRoom } from '../../../shared/lib/dungeon/secret-room/secret-room-builder';
+import { buildSecretBazaar } from '../../../shared/lib/dungeon/secret-room/secret-bazaar-builder';
+import type { BazaarStallPlacement } from '../../../shared/lib/dungeon/secret-room/secret-bazaar-builder';
+import {
+    DETOUR_WIRE_CODE,
+    detourFromWireCode,
+    floorHasSealedStairs,
+    hiddenStairsDestination,
+    sealedChamberShape,
+    sealedStairsIndex,
+} from '../../../shared/lib/dungeon/secret-room/dungeon-detour';
+import type { DungeonDetour } from '../../../shared/lib/dungeon/secret-room/dungeon-detour';
+import { applyBazaarOffer, bazaarSheet } from '../../../shared/lib/dungeon/secret-bazaar';
+import { bazaarStall } from '../../../shared/config/secret-bazaar.config';
+import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
+import { SecretBazaarDialogComponent } from '../../../shared/components/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
 import { secondaryTerrainFor } from '../../../shared/config/secondary-terrain.config';
 import { applyLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
@@ -212,6 +227,7 @@ import {
 import {
     CUTSCENE_WALK_ANIMATIONS,
     DUNGEON_ACTOR_ANIMATIONS,
+    HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import {
@@ -269,6 +285,18 @@ const STORY_DIALOG_BACKDROP = {
  * the reason this needs no second texture off the CDN.
  */
 const HIDDEN_STAIRS_TINT = 0xffcc33;
+
+/**
+ * The sealed staircase's own art and its fallback (doc 30 §1.3.3).
+ *
+ * `objects/Locked_Stairs.None.png` is a staircase with a padlock drawn on
+ * it, so unlike the hidden staircase this one does NOT reuse Stairs_Down —
+ * a tint cannot say "you need a Key". The tint is only the 404 path: every
+ * object texture load in this scene is tolerant, and a staircase you cannot
+ * see at all would be worse than one in the wrong colour.
+ */
+const SEALED_STAIRS_TEXTURE = 'Locked_Stairs.None';
+const SEALED_STAIRS_TINT = 0x8899aa;
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -451,16 +479,27 @@ export class DungeonScene extends BaseScene {
     /** The Marowak Dojo's symmetric mat while a bout plays (dojo-config). */
     private dojoArena?: DojoArena;
     /**
-     * The secret room while the hidden-staircase detour plays (doc 30 §1.3).
-     * Set on the build, cleared when its exit staircase advances the run.
+     * The hand-built detour floor while it plays (doc 30 §1.3) — the
+     * treasure room, the Secret Bazaar or a sealed chamber; all three are
+     * one rectangular room with an exit staircase, so all three are a
+     * `SecretRoom`. Set on the build, cleared when its exit staircase
+     * advances the run.
      */
     private secretRoom?: SecretRoom;
+    /** The bazaar's keepers while one is the detour (doc 30 §1.3.2). */
+    private bazaarStalls: BazaarStallPlacement[] = [];
+    /** Stall keeper sprites, torn down with the floor. */
+    private bazaarStallSprites: { destroy(): void }[] = [];
     /**
-     * The next floor build is the secret room. Latched between accepting the
-     * offer (or a teammate's vote proposal carrying it) and `advanceFloor`,
-     * so the party enters the detour together or not at all.
+     * WHICH detour the next floor build is, if any. Latched between
+     * accepting the offer (or a teammate's vote proposal carrying it) and
+     * `advanceFloor`, so the party enters the detour together or not at all.
+     *
+     * A kind rather than three booleans: every destination shares the whole
+     * machinery and differs by one builder call (`secret-room/
+     * dungeon-detour.ts`).
      */
-    private secretRoomPending = false;
+    private detourPending?: DungeonDetour;
     /** Remaining HP-fraction triggers for the current bossScript (doc 03 §1). */
     private bossScriptThresholds: number[] = [];
     /**
@@ -571,6 +610,13 @@ export class DungeonScene extends BaseScene {
         this.load.image(
             SHOP_CARPET_TEXTURE,
             this.assetService.getAssetUrl(`objects/${SHOP_CARPET_TEXTURE}.png`),
+        );
+
+        // The sealed staircase (doc 30 §1.3.3), 404-tolerant the same way —
+        // `placeStairSprites` falls back to a tinted Stairs_Down.
+        this.load.image(
+            SEALED_STAIRS_TEXTURE,
+            this.assetService.getAssetUrl(`objects/${SEALED_STAIRS_TEXTURE}.png`),
         );
 
         // Trap/tile textures, derived from the trap table (doc 30 §1.2) —
@@ -1994,7 +2040,10 @@ export class DungeonScene extends BaseScene {
             applyIqStatSkills(this.playerAdapter.stats);
         }
 
-        this.playerAdapter.wireEntityGrid(this.entityGrid);
+        this.playerAdapter.wireEntityGrid(
+            this.entityGrid,
+            (x, y) => !!this.dungeonState.getTileStateAt(x, y)?.hasBazaarStall,
+        );
         this.entityGrid.add(this.playerAdapter);
 
         // Party of leader + up to 2 (doc 03 §4)
@@ -2107,7 +2156,11 @@ export class DungeonScene extends BaseScene {
             // reinforcements never arrive either.
             this.enemies = [];
             this.enemyCarry = null;
-            this.dungeonTurnStore.addMessage('A quiet room, and nobody else in it…');
+            this.dungeonTurnStore.addMessage(
+                this.bazaarStalls.length > 0
+                    ? 'Lamps, stalls, and five keepers who have been here a while…'
+                    : 'A quiet room, and nobody else in it…',
+            );
         } else if (this.enemyCarry) {
             // Same floor, rebuilt mid-run: restore, never re-roll (a fresh
             // spawnEnemies would put every enemy back at full HP on its
@@ -2211,6 +2264,26 @@ export class DungeonScene extends BaseScene {
                 },
                 STORY_DIALOG_BACKDROP,
             );
+
+        // Sealed staircase (doc 30 §1.3.3): the tile handler has already
+        // proved a Key is in the bag, so this is the spend prompt and
+        // nothing more. The engine takes the Key on a yes, never here —
+        // one owner for the one irreversible step.
+        this.turnEngine.onSealedStairs = async () =>
+            this.dialogService.confirm(
+                {
+                    title: 'A sealed staircase!',
+                    body: 'A padlock the size of your head, and a Key in your bag that fits it. Use the Key?',
+                    confirmLabel: 'Turn the Key',
+                    cancelLabel: 'Keep the Key',
+                },
+                STORY_DIALOG_BACKDROP,
+            );
+
+        // A Secret Bazaar counter (doc 30 §1.3.2). The sheet, the purchase
+        // and every price live in `secret-bazaar.ts`; this opens the dialog
+        // and puts what came back into the log.
+        this.turnEngine.onBazaarStall = async kind => this.openBazaarStall(kind);
 
         // Reviver Seed on a fainted ALLY: the player decides — an auto-spent
         // seed on a sacrificial Bidoof was a real economy grief
@@ -2340,6 +2413,11 @@ export class DungeonScene extends BaseScene {
             // the weather roll, which draws from the seeded stream (he does
             // not: his tile is the sorted door list's first free entry).
             await this.spawnShopkeeper();
+            // The bazaar's keepers, for the same reason and in the same
+            // place: a mid-floor rebuild tears every sprite down, and the
+            // counters would otherwise still open off invisible keepers
+            // (doc 30 §1.3.2). Both are idempotent.
+            await this.spawnBazaarKeepers();
             this.rollFloorWeather();
         }
 
@@ -2677,13 +2755,16 @@ export class DungeonScene extends BaseScene {
                     this.markStairsReady(fromPeerId);
                     return;
                 }
-                // A teammate took the hidden staircase (doc 30 §1.3): the
-                // whole party detours, so latch the destination here too.
-                if (payload.secret) this.secretRoomPending = true;
+                // A teammate took a staircase that is not the floor's exit
+                // (doc 30 §1.3): the whole party detours, so latch the
+                // DESTINATION here too — which room it is rides the message,
+                // because a peer who knew only "not the exit" would build
+                // the wrong one.
+                this.detourPending = detourFromWireCode(payload.secret);
                 this.stairsVote = { floor, ready: new Set([fromPeerId]) };
                 this.dungeonTurnStore.addMessage(
-                    payload.secret
-                        ? 'A teammate found a hidden staircase! Gather up — leaving in 30s.'
+                    this.detourPending
+                        ? 'A teammate found another way down! Gather up — leaving in 30s.'
                         : 'A teammate found the stairs! Gather up — leaving in 30s.',
                 );
                 this.stairsVote.timer = setTimeout(
@@ -2933,7 +3014,7 @@ export class DungeonScene extends BaseScene {
         // sideways into the secret room and comes back out onto the floor
         // the run was always going to reach next (doc 30 §1.3). So the boss
         // hand-off is deferred until the detour is over.
-        if (this.secretRoomPending) {
+        if (this.detourPending) {
             await this.advanceFloor();
             return;
         }
@@ -2955,7 +3036,7 @@ export class DungeonScene extends BaseScene {
      * vote instead of advancing at once. Returns true when the vote owns the
      * advance; false = single-player / alone, advance immediately.
      */
-    private maybeStartStairsVote(secret = false): boolean {
+    private maybeStartStairsVote(detour?: DungeonDetour): boolean {
         if (!this.session.isActive() || !this.run.isActive()) {
             return false;
         }
@@ -2971,7 +3052,7 @@ export class DungeonScene extends BaseScene {
             return true;
         }
         this.stairsVote = { floor, ready: new Set([this.session.selfId]) };
-        this.session.proposeStairsVote(floor, secret);
+        this.session.proposeStairsVote(floor, detour ? DETOUR_WIRE_CODE[detour] : 0);
         this.dungeonTurnStore.addMessage(
             'You wait on the stairs for your party — safe from harm. (30s)',
         );
@@ -3075,6 +3156,10 @@ export class DungeonScene extends BaseScene {
         this.shopkeeper = undefined;
         this.shopHostilityApplied = false;
         this.clearShopCarpet();
+        // The bazaar's keepers are sprites, not entities, so the sweep above
+        // never reaches them (doc 30 §1.3.2). Sprites only: this also runs
+        // for a MID-FLOOR rebuild, which re-stages the same bazaar.
+        this.clearBazaarStallSprites();
         this.entityGrid?.clear();
         this.entityGrid = undefined;
     }
@@ -3346,12 +3431,22 @@ export class DungeonScene extends BaseScene {
             sprite?.setTint(HIDDEN_STAIRS_TINT);
         });
 
-        // The player took it: the NEXT build is the secret room. Rides the
+        // The player took it: the NEXT build is the treasure room OR the
+        // Secret Bazaar, and which one is a pure function of the floor seed
+        // (doc 30 §1.3.2) so a party cannot disagree about it. Rides the
         // same stairs vote as the real staircase so a party detours as one
-        // (the proposal carries the flag — see maybeStartStairsVote).
+        // (the proposal carries the destination — see maybeStartStairsVote).
         this.onBus(AppEvents.HIDDEN_STAIRS_TAKEN, async () => {
-            this.secretRoomPending = true;
-            if (this.maybeStartStairsVote(true)) return;
+            this.detourPending = hiddenStairsDestination(this.detourSeed());
+            if (this.maybeStartStairsVote(this.detourPending)) return;
+            await this.performFloorAdvance();
+        });
+
+        // The Key turned (doc 30 §1.3.3) — the chamber behind the seal is
+        // the next build. Same latch, same vote, same one-floor detour.
+        this.onBus(AppEvents.SEALED_STAIRS_TAKEN, async () => {
+            this.detourPending = 'chamber';
+            if (this.maybeStartStairsVote('chamber')) return;
             await this.performFloorAdvance();
         });
 
@@ -4036,13 +4131,16 @@ export class DungeonScene extends BaseScene {
         // expedition's turn system (which reads `dojoArena?.tiles` first).
         this.dojoArena = undefined;
         this.secretRoom = undefined;
+        this.clearBazaarStalls();
 
-        // The hidden-staircase detour (doc 30 §1.3): one safe treasure room
-        // between this floor and the next. Consumes the latch so a second
-        // build on the same floor number is an ordinary floor again.
-        if (this.secretRoomPending) {
-            this.secretRoomPending = false;
-            await this.buildSecretRoomFloor(mapName, floorNumber);
+        // A one-floor detour (doc 30 §1.3): the treasure room, the Secret
+        // Bazaar or a sealed chamber, between this floor and the next.
+        // Consumes the latch so a second build on the same floor number is
+        // an ordinary floor again.
+        if (this.detourPending) {
+            const detour = this.detourPending;
+            this.detourPending = undefined;
+            await this.buildDetourFloor(mapName, floorNumber, detour);
             return;
         }
 
@@ -4131,6 +4229,11 @@ export class DungeonScene extends BaseScene {
         // rest of the floor's items rather than in a second pass.
         this.stockKecleonShop(floorNumber);
 
+        // The sealed staircase (doc 30 §1.3.3), after the stall for the same
+        // reason: it needs to know which tiles the carpet and the floor's
+        // items have already taken.
+        this.placeSealedStairs(floorNumber);
+
         if (this.itemManager) {
             await this.itemManager.ensureItemTexturesLoaded();
             this.itemManager.clear();
@@ -4159,26 +4262,115 @@ export class DungeonScene extends BaseScene {
      * been seen (doc 30 §1.3) and in gold, so it never reads as the exit —
      * the tint is the whole distinction, which is why it reuses
      * Stairs_Down rather than asking the CDN for a second texture.
+     *
+     * A SEALED one (doc 30 §1.3.3) is the exception that gets its own art:
+     * `Locked_Stairs.None` is a staircase with a lock drawn on it, and a
+     * tint could not say "you need a Key" the way a padlock does. It falls
+     * back to a tinted Stairs_Down if the texture has not resolved, because
+     * a staircase you cannot see is worse than one in the wrong colour.
      */
     private placeStairSprites(): void {
         if (!this.objectManager) return;
         this.objectManager.clear();
         for (const stair of this.dungeonState.getStairLocations()) {
             if (stair.hidden && !stair.seen) continue;
+            if (stair.sealed && this.textures.exists(SEALED_STAIRS_TEXTURE)) {
+                this.objectManager.createObjectFromConfig(stair.x, stair.y, 'stairs_sealed');
+                continue;
+            }
             const sprite = this.objectManager.placeStairs(stair.x, stair.y, stair.direction);
             if (stair.hidden) sprite?.setTint(HIDDEN_STAIRS_TINT);
+            else if (stair.sealed) sprite?.setTint(SEALED_STAIRS_TINT);
         }
     }
 
     /**
-     * Build the secret room the hidden staircase leads to (doc 30 §1.3).
+     * The seed a detour rolls from: this floor's, or the floor NUMBER in
+     * free-roam (which has no run seed at all — the same fallback
+     * `stockKecleonShop` uses, and for the same reason).
+     */
+    private detourSeed(): number {
+        const floor = this.dungeonTurnStore.floorNumber();
+        return this.run.isActive() ? this.run.floorSeed(floor) : floor;
+    }
+
+    /**
+     * Give this floor a sealed staircase if its seed says so (doc 30
+     * §1.3.3): a second, VISIBLE way down that only a Key opens, and behind
+     * it a chamber with a deposit box in it.
+     *
+     * Placed on a walkable room tile rather than by the generator, which
+     * only ever marks one exit — the same thing `forceKecleonShop` does for
+     * a carpet, and for the same reason. The tile is chosen by the floor
+     * seed's own hash, never a gameplay draw, so every peer's copy of the
+     * floor locks the same tile however many rolls their client has spent.
+     *
+     * No sealed staircase on a boss floor, a dojo mat, or a detour floor:
+     * none of those is a place with two ways out, and all three build their
+     * own room.
+     */
+    private placeSealedStairs(floorNumber: number): void {
+        if (this.secretRoom || this.dojoArena || this.run.onBossFloor() || this.run.isDojo()) return;
+        const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        if (!floorHasSealedStairs(seed)) return;
+
+        // A floor that was RESUMED already carries its seal in tile state;
+        // re-rolling would move it (`sealStairsAt` is idempotent, the tile
+        // choice is not).
+        if (this.dungeonState.getStairLocations().some(stair => stair.sealed)) return;
+
+        const listTiles = this.last(this.dungeonGenerationResult?.generationSteps)?.dungeon_data
+            .list_tiles;
+        if (!listTiles) return;
+        const candidates: { x: number; y: number }[] = [];
+        for (let x = 0; x < listTiles.length; x++) {
+            for (let y = 0; y < listTiles[x].length; y++) {
+                if (listTiles[x][y].terrain_flags.terrain_type !== 1) continue;
+                // Never on top of something that already owns the tile, and
+                // never in a Monster House (the seal is a reward, not a trap).
+                const state = this.dungeonState.getTileStateAt(x, y);
+                if (state?.hasStairs || state?.hasItem || state?.hasTrap) continue;
+                if (this.dungeonState.isShopTileAt(x, y)) continue;
+                if (this.dungeonState.isMonsterHouseAt(x, y)) continue;
+                candidates.push({ x, y });
+            }
+        }
+        if (candidates.length === 0) return;
+        // Sorted by construction (the scan is x-then-y), so this index is
+        // the same tile on every client.
+        const at = candidates[sealedStairsIndex(seed, candidates.length)];
+        this.dungeonState.sealStairsAt(at.x, at.y);
+        this.dungeonTurnStore.addMessage('A staircase on this floor is sealed shut…');
+    }
+
+    /**
+     * Build the one-floor detour a staircase that is not the exit leads to
+     * (doc 30 §1.3): the treasure room (G2), the Secret Bazaar (§1.3.2) or a
+     * sealed chamber (§1.3.3).
+     *
      * Mirrors `buildDojoFloor`: a hand-built room replaces PIGO output
      * outright, and the builder OWNS the rng stream while it runs, so the
      * floor's own gameplay stream is seeded AFTER it.
      */
-    private async buildSecretRoomFloor(mapName: string, floorNumber: number): Promise<void> {
+    private async buildDetourFloor(
+        mapName: string,
+        floorNumber: number,
+        detour: DungeonDetour,
+    ): Promise<void> {
         this.dojoArena = undefined;
-        this.secretRoom = buildSecretRoom(this.run.floorSeed(floorNumber));
+        this.clearBazaarStalls();
+        const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        if (detour === 'bazaar') {
+            const bazaar = buildSecretBazaar(seed);
+            this.secretRoom = bazaar;
+            this.bazaarStalls = bazaar.stalls;
+        } else {
+            this.secretRoom = buildSecretRoom(
+                seed,
+                detour === 'chamber' ? sealedChamberShape() : undefined,
+            );
+            this.bazaarStalls = [];
+        }
 
         const floorSeed = this.run.floorSeed(floorNumber) ^ 0x53c7e7;
         seedGameplayRng(floorSeed ^ 0x9e3779b9);
@@ -4196,6 +4388,28 @@ export class DungeonScene extends BaseScene {
         this.dungeonState.setMoneyLevel(this.run.isActive() ? this.run.dl() : 1);
         this.dungeonState.processGenerationResult(this.secretRoom.tiles);
 
+        // The chamber's whole point: one deposit box, always, on the tile
+        // the builder set aside for it (doc 30 §1.3.4). Named rather than
+        // rolled — the Key bought this, and a Key that bought an Oran Berry
+        // would be the feature not working.
+        if (detour === 'chamber' && this.secretRoom.treasure) {
+            const box = chamberTreasure(seed);
+            this.dungeonState.setItemAt(
+                this.secretRoom.treasure.x,
+                this.secretRoom.treasure.y,
+                box,
+            );
+        }
+
+        // The keepers stand in tile state BEFORE the item render, so nothing
+        // is drawn under one of them.
+        for (const stall of this.bazaarStalls) {
+            this.dungeonState.setBazaarStall(stall.x, stall.y, {
+                kind: stall.kind,
+                species: stall.species,
+            });
+        }
+
         if (this.itemManager) {
             await this.itemManager.ensureItemTexturesLoaded();
             this.itemManager.clear();
@@ -4205,6 +4419,126 @@ export class DungeonScene extends BaseScene {
 
         this.currentMapName = mapName;
         this.dungeonLoader.unloadAllExcept(this, this.currentMapName);
+    }
+
+    /**
+     * Stand the five keepers up (doc 30 §1.3.2).
+     *
+     * Sprites and tile state, never entities: a keeper takes no turn, has no
+     * HP and cannot be attacked, which is what `hasMissionClient` already
+     * models for the one other character in a dungeon you only ever talk to.
+     * Loaded with `HUB_STATION_ANIMATIONS` — one Idle each, the narrowest
+     * set there is, because standing behind a counter is all any of them
+     * ever does (CLAUDE.md: never ask for a FULL variant).
+     */
+    private async spawnBazaarKeepers(): Promise<void> {
+        if (this.bazaarStallSprites.length > 0) return;
+        for (const stall of this.bazaarStalls) {
+            try {
+                const sprite = getPMDSpriteInfo(stall.species);
+                const manager = await this.pokemonLoader.loadPokemon(
+                    this,
+                    sprite.spriteId,
+                    stall.species,
+                    { animations: HUB_STATION_ANIMATIONS },
+                );
+                if (!manager) continue;
+                const driver = new PMDAnimationDriver(this, manager);
+                const sprites = driver.initSprites(tileToWorld(stall.x), tileToWorld(stall.y));
+                driver.ensureAnimations();
+                driver.setIdle('down');
+                this.bazaarStallSprites.push({
+                    destroy: () => {
+                        sprites.sprite.destroy();
+                        sprites.shadow.destroy();
+                    },
+                });
+            } catch {
+                /* sprite hiccup — the counter still opens from the tile */
+            }
+        }
+    }
+
+    /**
+     * Drop the keeper SPRITES but keep who stands where — a mid-floor
+     * rebuild (leader switch, faint cascade) destroys every sprite on the
+     * floor and then re-stages it, and the bazaar has to come back.
+     */
+    private clearBazaarStallSprites(): void {
+        for (const sprite of this.bazaarStallSprites) sprite.destroy();
+        this.bazaarStallSprites = [];
+    }
+
+    /** The floor is gone: the keepers with it. */
+    private clearBazaarStalls(): void {
+        this.clearBazaarStallSprites();
+        this.bazaarStalls = [];
+    }
+
+    /**
+     * Open one of the five counters (doc 30 §1.3.2) and apply whatever was
+     * bought.
+     *
+     * The split is deliberate and it is the same one the Kecleon counter
+     * uses: what is on offer and what buying it DOES are pure functions in
+     * `secret-bazaar.ts`, so both are testable without a scene; this reads
+     * the live party, opens the sheet, and owns the two things only a scene
+     * can own — the dialog and ending the run.
+     *
+     * Resolved entirely on the buyer's client, even in a party. Nothing here
+     * spawns an entity or writes shared floor state: a heal touches the
+     * buyer's own party, a purchase their own bag and run money, and the
+     * shelf every peer sees comes from the floor seed either way.
+     */
+    private async openBazaarStall(kind: string): Promise<void> {
+        const stall = bazaarStall(kind);
+        if (!stall || !this.playerAdapter) return;
+        const seed = this.detourSeed();
+        const dl = this.run.isActive() ? this.run.dl() : 1;
+        // Leader first, then the allies who are still standing — a paid heal
+        // must not spend itself on a fainted ally the Reviver Seed prompt
+        // owns.
+        const party = {
+            members: [
+                this.playerAdapter as { speciesName: string; stats: { hp: number; maxHp: number } },
+                ...this.enemies.filter(e => e.isAlly && e.stats.hp > 0),
+            ],
+            belly: this.dungeonTurnStore.belly(),
+            maxBelly: this.dungeonTurnStore.maxBelly(),
+        };
+
+        const sheet = bazaarSheet(
+            stall.key,
+            stall.species,
+            this.dungeonTurnStore,
+            party,
+            seed,
+            dl,
+        );
+        const ref = this.dialogService.open<SecretBazaarDialogComponent, typeof sheet>(
+            SecretBazaarDialogComponent,
+            { data: sheet, role: 'alertdialog', disableClose: true },
+        );
+        const chosen = (await firstValueFrom(ref.closed)) as unknown as string | null | undefined;
+        if (!chosen) return;
+
+        const result = applyBazaarOffer(
+            stall.key,
+            chosen,
+            this.dungeonTurnStore,
+            party,
+            seed,
+            dl,
+        );
+        for (const message of result.messages) this.dungeonTurnStore.addMessage(message);
+        if (!result.ok) return;
+
+        // Shedinja's door out is the ONE thing a keeper sells that ends the
+        // run. Set the reason and nothing else, exactly as the Escape Orb's
+        // handler does — the engine's own branch commits any shop debt,
+        // halts the loop and closes the store (`visitBazaarStall`), and two
+        // callers doing that would be two owners of a run's last step.
+        if (result.escaped) this.dungeonTurnStore.setEndReason('escape');
     }
 
     /**
@@ -4537,6 +4871,7 @@ export class DungeonScene extends BaseScene {
      */
     private buildDojoFloor(mapName: string): void {
         this.secretRoom = undefined;
+        this.clearBazaarStalls();
         const bout = this.run.dojoBout();
         const headCount = this.run.sparring()?.seats.length ?? (bout ? dojoHeadCount(bout) : 2);
         this.dojoArena = buildDojoArena(this.run.runSeed(), headCount, this.run.dojoArenaRules());
@@ -6339,12 +6674,12 @@ export class DungeonScene extends BaseScene {
 
         this.player?.destroy();
 
-        // The secret-room detour keeps the floor NUMBER (the treasure room
-        // sits between floor N and floor N+1, it is not floor N+1), so the
-        // store is not advanced for it and the exit staircase then makes
-        // the ordinary N → N+1 step the run was owed. Latched before the
-        // build, which consumes `secretRoomPending`.
-        const toSecretRoom = this.secretRoomPending;
+        // A detour keeps the floor NUMBER (the treasure room, the bazaar and
+        // a sealed chamber all sit between floor N and floor N+1; none of
+        // them IS floor N+1), so the store is not advanced for it and the
+        // exit staircase then makes the ordinary N → N+1 step the run was
+        // owed. Latched before the build, which consumes `detourPending`.
+        const toSecretRoom = this.detourPending !== undefined;
         // Pit: the next floor may cross into a new 5-floor segment — the
         // run re-skins (tileset + spawn table) via pitAdvanceTo
         const nextFloor = this.dungeonTurnStore.floorNumber() + (toSecretRoom ? 0 : 1);
@@ -6516,6 +6851,7 @@ export class DungeonScene extends BaseScene {
 
         // Fixed arena replaces PIGO generation for this floor
         this.secretRoom = undefined;
+        this.clearBazaarStalls();
         this.bossArena = buildBossArena(def.boss.count ?? 1);
         if (this.dungeonRenderer) this.dungeonRenderer.destroy();
         this.dungeonRenderer = new SimpleDungeonRenderer(
