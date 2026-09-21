@@ -2999,10 +2999,9 @@
                 "berry": "You fished up a {{item}}! It goes in the bag.",
                 "berryFull": "You fished up a {{item}}, but the bag is full — it drifts back into the pond.",
                 "furniture": {
-                    "driftwoodShelf": "You haul up a driftwood shelf. Whiscash sets it aside for your home… whenever you have one.",
-                    "lilyLamp": "You haul up a lily-pad lamp, still faintly glowing. Set aside for the home pond.",
-                    "pebbleTable": "You haul up a pebble table, river-smooth. Set aside for the home pond."
+                    "hauled": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and it goes in your bag."
                 },
+                "furnitureOwed": "You haul up a {{item}} — but your bag and storeroom are both full. Whiscash keeps hold of it for you.",
                 "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
                 "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)"
             },
@@ -3026,7 +3025,7 @@
             "prize": {
                 "skinReed": "Reed-wrapped rod skin",
                 "skinGilded": "Gilded rod skin",
-                "aquarium": "Aquarium (placeholder)"
+                "aquarium": "Aquarium"
             },
             "ui": {
                 "active": "Fishing",
@@ -3063,6 +3062,8 @@
                 "prizesHelp": "Bought with pond tickets — one per catch you land.",
                 "owned": "Owned",
                 "bought": "Whiscash wraps it in wet leaves. Yours.",
+                "boughtFurniture": "Whiscash wraps it in wet leaves — it is in your bag, ready to place at home.",
+                "boughtOwed": "Yours — but your bag and storeroom are both full. Whiscash holds it until you have room.",
                 "cannotAfford": "Not enough tickets yet.",
                 "cast": "Cast your line",
                 "leave": "Leave",
