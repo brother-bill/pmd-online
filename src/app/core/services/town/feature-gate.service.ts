@@ -1,14 +1,13 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { ProgressService } from '../progress/progress.service';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import type { GateSnapshot } from '../../../shared/lib/progression/gate';
+import { buildGateSnapshot } from '../progression/gate-snapshot';
 import {
     TOWN_FEATURES,
     isFeatureRemembered,
 } from '../../../shared/config/town-features';
 import type { TownFeatureDef, TownFeatureId } from '../../../shared/config/town-features';
-import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 
 /** One Charter-page row: the feature def plus its evaluated state. */
 export interface TownFeatureState {
@@ -84,41 +83,20 @@ export class FeatureGateService {
         return states;
     }
 
+    /**
+     * One snapshot builder for every consumer of the gate grammar
+     * (`progression/gate-snapshot.ts`). It used to be inlined here; the
+     * dungeon web needs the identical mapping — beats without the `spine.`
+     * prefix, clears as counts, rank as a tier — and two copies of it would
+     * be two answers to "does `act1.guild-induction` hold".
+     */
     private async buildSnapshot(): Promise<GateSnapshot> {
         await this.progress.whenLoaded();
         const profile = await this.save.getProfile();
-
-        // The story record stores beats/choices under a 'spine.' storage
-        // prefix (StoryStateService); gates use the service-level ids.
-        const stripSpine = (key: string) =>
-            key.startsWith('spine.') ? key.slice('spine.'.length) : key;
-        const beats = new Set(
-            Object.entries(profile.story?.beats ?? {})
-                .filter(([, done]) => done === true)
-                .map(([key]) => stripSpine(key)),
-        );
-        const choices = Object.fromEntries(
-            Object.entries(profile.story?.choices ?? {}).map(([key, option]) => [
-                stripSpine(key),
-                option,
-            ]),
-        );
-
-        // Clear COUNTS aren't persisted yet (doc 21 M-E) — cleared = 1.
-        const clearedCounts: Record<string, number> = {};
-        for (const dungeon of DUNGEON_REGISTRY) {
-            if (this.progress.isCleared(dungeon.id)) clearedCounts[dungeon.id] = 1;
-        }
-
-        return {
-            beats,
-            choices,
-            clearedCounts,
-            rankTier: rankForRp(profile.rankPoints).tier,
-            // Not tracked yet — the revisit economy / regions tickets fill these
-            tokens: {},
-            keys: new Set(),
-            regions: new Set(),
-        };
+        return buildGateSnapshot({
+            profile,
+            clearedIds: this.progress.clearedIds(),
+            arrivedRegionIds: this.progress.arrivedRegionIds(),
+        });
     }
 }

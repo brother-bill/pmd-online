@@ -121,7 +121,7 @@ and the scene now queues them from the table rather than a literal list.
 | Sealed chambers / keys | done | G9, 2026-09-21: a visible padlocked second staircase (`Locked_Stairs.None`) on `BALANCE.sealedChamberChance` of floors, opened by the Key item, chamber behind it from the secret-room builder at its own footprint. `sealed-chamber.spec.ts`. See §1.3.3 |
 | Mystery Part / Secret Slab | **missing** | still enum only, and deliberately: both are EoS story keys to a place this game's story does not have. A sealed chamber here holds a deposit box |
 | Treasure chests / deposit boxes | done | G9, 2026-09-21: eight boxes in three tiers as a new item CATEGORY (`deposit-box.config.ts`; the `chest` furniture prop is untouched), carried out and opened at Xatu's new counter in the square (`appraisal-dialog/`). `deposit-box.spec.ts`. See §1.3.4 |
-| Job/outlaw missions on floors, Escape Orb, rescue replay seed | done / done / partial | `tile-interaction-handler.ts:133-190`; no rescue code format yet |
+| Job/outlaw missions on floors, Escape Orb, rescue replay seed | done / done / done | `tile-interaction-handler.ts:133-190`; rescue codes land the replay seed end to end (`shared/lib/rescue-code/`, doc 16 tier 3) |
 
 #### 1.3.1 What the 2026-09-14 terrain pass did and did not do
 
@@ -306,7 +306,7 @@ a transaction, and the consumed box IS its record.
 | Egg moves, relearn NPC, link moves | missing | `isLinked` is a stub (`pmd-move-adapter.ts:19,194`) |
 | Ally tactics | done (7, per ally) | `ally-tactics.ts`; gates in `enemy-ai.ts`, orders in `dungeon-turn.store.ts` |
 | Leader switch mid-dungeon | done | `leader-switch.ts` + `dungeon.scene.ts` `leaderSwitchHost()` |
-| Wonder Mail / rescue codes | missing | doc 16 tier 3 |
+| Wonder Mail / rescue codes | done (our own format) | 2026-09-21: `shared/lib/rescue-code/` (20 glyphs, CRC-16, 11-bit dex) over `GENERATOR_VERSION` + `floor-purity.spec.ts`; offline SOS → all-clear loop in `rescue-code.service.ts`. Mission-type taxonomy for the board is still the unbuilt half of doc 16 §SOS |
 
 ### 1.6 Combat
 
