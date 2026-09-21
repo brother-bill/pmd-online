@@ -494,7 +494,139 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
                 : logLine('dungeon.log.status.disable.applied-unnamed', { name: n }),
         expireMsg: msg('dungeon.log.status.disable.expired'),
     },
+
+    // ─── The exotic eight (doc 30 §1.1, G4d) ───
+    // The half of doc 30's "not in StatusType" list this ticket built. Unlike
+    // G4c these had no dex volatile waiting to be whitelisted, so each row
+    // below names a producer as well as a state — and the four whose producer
+    // is an item or an ability say so, because "which move casts this" has no
+    // answer for them and a reader will look for one.
+    napping: {
+        label: 'Napping',
+        glyph: '😴',
+        icon: 'Cycle_DarkBlue.None',
+        // Major, and it supersedes nothing: Rest is cast on a healthy-enough
+        // body by choice, so the one-major rule refusing it on a burned
+        // Pokémon is the same "cure that first" the rest of the table has.
+        major: true,
+        duration: [BALANCE.nappingTurns, BALANCE.nappingTurns],
+        immuneTypes: [],
+        // A boss that naps heals to full — capped hard for the same reason
+        // sleep is, and for one more: the nap's payout does not scale down.
+        bossMaxTurns: 1,
+        applyMsg: msg('dungeon.log.status.napping.applied'),
+        // The waking line IS the reward (see `wakeFromNap`), so there is
+        // nothing generic to say here.
+        expireMsg: () => null,
+    },
+    nightmare: {
+        label: 'Nightmare',
+        glyph: '🌑',
+        icon: 'Skull_Blue.None',
+        // Major: it is a sleep, and the shipped description agrees —
+        // "incapable of action". `apply` lets it REPLACE an ordinary sleep
+        // rather than bouncing off it, which is the one exception to the
+        // one-major rule in this table and the reason Bad Dreams can work.
+        major: true,
+        duration: [BALANCE.nightmareTurns, BALANCE.nightmareTurns],
+        immuneTypes: [],
+        bossMaxTurns: 1,
+        applyMsg: msg('dungeon.log.status.nightmare.applied'),
+        expireMsg: msg('dungeon.log.status.nightmare.expired'),
+    },
+    blinker: {
+        label: 'Blinker',
+        glyph: '🙈',
+        icon: 'Question_Blue.None',
+        major: false,
+        duration: [BALANCE.blinkerTurns, BALANCE.blinkerTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.blinker.applied'),
+        expireMsg: msg('dungeon.log.status.blinker.expired'),
+    },
+    terrified: {
+        label: 'Terrified',
+        glyph: '😱',
+        icon: 'Exclaim_Red.None',
+        major: false,
+        duration: [BALANCE.terrifiedTurns, BALANCE.terrifiedTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.terrified.applied'),
+        expireMsg: msg('dungeon.log.status.terrified.expired'),
+    },
+    muzzled: {
+        label: 'Muzzled',
+        glyph: '🤐',
+        icon: 'Question_Green.None',
+        major: false,
+        duration: [BALANCE.muzzledTurns, BALANCE.muzzledTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.muzzled.applied'),
+        expireMsg: msg('dungeon.log.status.muzzled.expired'),
+    },
+    exposed: {
+        label: 'Exposed',
+        glyph: '👁️',
+        icon: 'Exclaim_Yellow.None',
+        major: false,
+        // Untimed by EoS's rule, like Torment: being SEEN is not something
+        // that wears off — the Ghost leaves the floor or it stays exposed.
+        // That also puts it on the Wonder Tile's "needs an item" side, which
+        // is the right side: a tile that un-saw you would be a strange tile.
+        duration: null,
+        // Only a Ghost has anything to lose, and `apply` refuses everyone
+        // else outright rather than laying an inert badge on a Machop.
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.exposed.applied'),
+        expireMsg: msg('dungeon.log.status.exposed.expired'),
+    },
+    invisible: {
+        label: 'Invisible',
+        glyph: '🫥',
+        icon: 'Cycle_Blue.None',
+        major: false,
+        // The team's own orb, like Protect's — never an affliction, so the
+        // AI's "is it already statused" read and a Wonder Tile both leave it.
+        beneficial: true,
+        duration: [BALANCE.invisibleTurns, BALANCE.invisibleTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.invisible.applied'),
+        expireMsg: msg('dungeon.log.status.invisible.expired'),
+    },
+    magnetRise: {
+        label: 'Magnet Rise',
+        glyph: '🧲',
+        icon: 'Shield_Yellow.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.magnetRiseTurns, BALANCE.magnetRiseTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.magnetRise.applied'),
+        expireMsg: msg('dungeon.log.status.magnetRise.expired'),
+    },
 };
+
+/**
+ * The sleep family (doc 30 §1.1): every state that means "this Pokémon is
+ * asleep", rather than just the one called Sleep.
+ *
+ * Derived nowhere and enumerated here on purpose — there is no field in
+ * `STATUS_META` that means "asleep", and inventing one (`asleep: true`) would
+ * be a flag with three users. The three users are what this list is for: Bad
+ * Dreams' aura, the AI's "is this one a free hit", and the wake-on-damage
+ * roll, all of which mean the family and not the single state.
+ */
+export const SLEEP_STATUSES: readonly StatusType[] = ['sleep', 'napping', 'nightmare'];
+
+/** Is this Pokémon asleep by any of the three names? */
+export function isAsleep(entity: DungeonEntity): boolean {
+    return SLEEP_STATUSES.some(type => hasStatus(entity, type));
+}
 
 /**
  * Damage-over-time cadence: deal `damage` every `everyTurns` world ticks.
@@ -505,6 +637,19 @@ const DOT_TABLE: Partial<Record<StatusType, { damage: number; everyTurns: number
     poison: BALANCE.statusDot.poison,
     badPoison: BALANCE.statusDot.badPoison,
     burn: BALANCE.statusDot.burn,
+    // Nightmare bleeds like the poisons do — a flat beat on a cadence — so
+    // it belongs in the table rather than in `tickSourcedState`: nothing
+    // about it depends on where a second body is standing.
+    nightmare: {
+        damage: BALANCE.nightmareDamage,
+        everyTurns: BALANCE.nightmareEveryTurns,
+    },
+};
+
+/** The `dungeon.log.*` line a DoT beat prints, by state. */
+const DOT_HURT_KEY: Partial<Record<StatusType, string>> = {
+    burn: 'dungeon.log.status.burn.hurt',
+    nightmare: 'dungeon.log.status.nightmare.hurt',
 };
 
 /**
@@ -675,6 +820,77 @@ export function isRooted(entity: DungeonEntity): boolean {
 }
 
 /**
+ * Terrified (doc 30 §1.1, G4d): too frightened to attack.
+ *
+ * The exact inverse of `tauntBlocksMove` — Taunt allows only damaging moves,
+ * Terrified allows only status ones — and it folds into the SAME
+ * `canEntityUseMove` gate for the same reason, so the AI's scoring, the
+ * menu's greying and the player's cast all get it with no branch of their own.
+ *
+ * Unlike Taunt, the regular attack IS blocked: a swing is the attack this
+ * state is named for, and a Terrified Pokémon that could still hit things
+ * with spacebar would be a badge with nothing behind it. That one is refused
+ * in the combat resolver, which is the only place the regular attack exists.
+ */
+export function terrifiedBlocksMove(entity: DungeonEntity, category?: string): boolean {
+    return category !== 'Status' && hasStatus(entity, 'terrified');
+}
+
+/**
+ * Blinker (doc 30 §1.1, G4d): the holder can see one tile around itself and
+ * no map at all. Read by `TurnEngine.visibleArea`, which is already the ONE
+ * thing the mask, the minimap's memory and the Z-target list all ask — so
+ * "you cannot target what you cannot see" holds for a blinded leader without
+ * a second radius check anywhere (see visible-tiles.ts).
+ */
+export function isBlinded(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'blinker');
+}
+
+/**
+ * Muzzled (doc 30 §1.1, G4d): the holder cannot EAT. Not "cannot use items"
+ * — an orb, a seed that is not food and a held band all still work; the belly
+ * keeps falling on its own clock and the bag's answer to it is shut.
+ */
+export function isMuzzled(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'muzzled');
+}
+
+/**
+ * Invisible (doc 30 §1.1, G4d): enemy AI cannot pick this one as a target.
+ *
+ * Deliberately NOT a targeting rule for moves: an invisible Pokémon standing
+ * in a Surf is still standing in a Surf, and a foe that already has it in
+ * range keeps hitting it. What this shuts is the SEARCH — `EnemyAI.findTarget`
+ * walks past it — which is what "invisible" means on a grid where everything
+ * else is decided by where the bodies are.
+ */
+export function isInvisibleToEnemies(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'invisible');
+}
+
+/**
+ * Exposed (doc 30 §1.1, G4d): a Ghost that has been seen stops walking
+ * through walls. The shipped Foresight description is the whole rule — "it
+ * also afflicts a targeted GHOST-TYPE Pokémon with an Exposed status" — so
+ * this is asked only where wall-walking is decided, and nothing else about
+ * being a Ghost changes.
+ */
+export function isExposed(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'exposed');
+}
+
+/**
+ * Magnet Rise (doc 30 §1.1, G4d): "levitates and can't be hit by Ground-type
+ * moves", in the shipped description's own words. Type immunity rather than
+ * a miss: the move resolves, finds nothing to land on and says so, which is
+ * the same shape the damage calc's own 0× effectiveness already prints.
+ */
+export function floatsOverGround(entity: DungeonEntity, moveType?: string): boolean {
+    return moveType === 'Ground' && hasStatus(entity, 'magnetRise');
+}
+
+/**
  * PMD status condition engine (design doc 07). Pure logic — no Phaser.
  * All randomness flows through the injected rng so tests (and later the
  * M2 seeded-RNG determinism work) can pin outcomes.
@@ -717,6 +933,12 @@ export class StatusEngine {
         // have read the target's `lastMoveUsed` (combat-resolver
         // `applyVolatile`), and a nameless lock would sit there inert.
         if (type === 'disable' && !data?.moveName) return refuse();
+        // Exposed only means something to a Ghost — the shipped Foresight
+        // description says so in as many words, and on anyone else it would
+        // be a badge, a log line and no rule. An immunity by TYPE would have
+        // said the opposite of what it means (the immune list is a blocklist,
+        // and this is the one state with an allow-list of exactly one type).
+        if (type === 'exposed' && !entity.stats.types.includes('Ghost')) return refuse();
         if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return refuse();
         if (entity.isBoss && meta.bossBlocked) return refuse();
         if (this.isItemImmune(entity, type)) return refuse();
@@ -727,9 +949,31 @@ export class StatusEngine {
 
         entity.statuses ??= [];
         if (hasStatus(entity, type)) return refuse();
-        if (meta.major && entity.statuses.some(s => STATUS_META[s.type].major)) {
+        // Nightmare is the one major that lands ON a sleeper: a bad dream is
+        // something that happens to somebody already asleep, and both of its
+        // producers (the move, and Bad Dreams' aura) aim at exactly that. It
+        // REPLACES the sleep rather than stacking, so the sleeper is never
+        // carrying two majors and `canAct` never has to choose between two
+        // "is asleep" lines. Nothing else in the table supersedes anything.
+        //
+        // The removal is deferred past the one-major check rather than done
+        // before it, so a refusal never costs the victim the sleep it already
+        // had. (Today that is belt-and-braces — the only majors it displaces
+        // are majors, so a Pokémon that has one cannot also have a burn — but
+        // "take the state off, then refuse" is a shape that goes wrong the
+        // first time somebody makes one of the sleeps minor.)
+        const superseded = type === 'nightmare'
+            ? SLEEP_STATUSES.filter(s => s !== 'nightmare' && hasStatus(entity, s))
+            : [];
+        if (
+            meta.major &&
+            entity.statuses.some(
+                s => STATUS_META[s.type].major && !superseded.includes(s.type),
+            )
+        ) {
             return refuse();
         }
+        for (const slept of superseded) this.remove(entity, slept);
 
         // Early Bird (sleep/yawn halved) and Natural Cure (nothing outlasts
         // five turns, including the untimed ones) act on the ROLLED number,
@@ -839,9 +1083,7 @@ export class StatusEngine {
                     // hurt X! (−0 HP)" would read as a bug, not as a knob.
                     if (dealt > 0) {
                         addMessage?.(
-                            status.type === 'burn'
-                                ? 'dungeon.log.status.burn.hurt'
-                                : 'dungeon.log.status.poison.hurt',
+                            DOT_HURT_KEY[status.type] ?? 'dungeon.log.status.poison.hurt',
                             { name: entity.speciesName, amount: dealt },
                         );
                     }
@@ -907,9 +1149,14 @@ export class StatusEngine {
             this.remove(entity, type);
             const msg = STATUS_META[type].expireMsg(entity.speciesName);
             if (msg) addMessage?.(msg);
-            if (type === 'yawn' && !hasStatus(entity, 'sleep')) {
+            if (type === 'yawn' && !isAsleep(entity)) {
                 this.apply(entity, 'sleep', addMessage);
             }
+            // The nap's whole payout, and the only place it is ever paid:
+            // reaching zero is what earns it, so a nap cut short by a hit, a
+            // Wonder Tile or a Heal Seed leaves with nothing (those go
+            // through `remove`, never through here).
+            if (type === 'napping') this.wakeFromNap(entity, addMessage);
             if (type === 'perishSong') {
                 addMessage?.('dungeon.log.status.perishSong.countdown', {
                     name: entity.speciesName,
@@ -923,6 +1170,30 @@ export class StatusEngine {
         }
 
         return { damage };
+    }
+
+    /**
+     * Napping's payout (G4d), in the shipped Rest description's own words:
+     * "later awakens with all HP restored and status problems healed."
+     *
+     * Both halves, and in that order. The cure is of the AFFLICTIONS only —
+     * a Reflect the sleeper put up before lying down is not a "status
+     * problem", the same reading Natural Cure and Hydration already use.
+     *
+     * HP is written here rather than returned as negative damage for the
+     * same reason Ingrain's regen is: `tick` answers in damage, and every
+     * caller drops a negative one on the floor.
+     */
+    private wakeFromNap(entity: DungeonEntity, addMessage: AddMessage | undefined): void {
+        const healed = entity.stats.maxHp - entity.stats.hp;
+        entity.stats.hp = entity.stats.maxHp;
+        for (const status of [...(entity.statuses ?? [])]) {
+            if (!STATUS_META[status.type].beneficial) this.remove(entity, status.type);
+        }
+        addMessage?.('dungeon.log.status.napping.expired', {
+            name: entity.speciesName,
+            amount: healed,
+        });
     }
 
     /**
@@ -1089,6 +1360,19 @@ export class StatusEngine {
             addMessage?.('dungeon.log.status.sleep.blocked', { name: entity.speciesName });
             return false;
         }
+        // The other two sleeps (G4d). Separate lines rather than one "is
+        // asleep" branch over SLEEP_STATUSES, because the player needs to
+        // know WHICH one it is: a nap ends in a full heal and a nightmare
+        // ends in HP gone, and "X is fast asleep" for all three would hide
+        // the only fact worth acting on.
+        if (hasStatus(entity, 'napping')) {
+            addMessage?.('dungeon.log.status.napping.blocked', { name: entity.speciesName });
+            return false;
+        }
+        if (hasStatus(entity, 'nightmare')) {
+            addMessage?.('dungeon.log.status.nightmare.blocked', { name: entity.speciesName });
+            return false;
+        }
         if (hasStatus(entity, 'freeze')) {
             addMessage?.('dungeon.log.status.freeze.blocked', { name: entity.speciesName });
             return false;
@@ -1133,6 +1417,21 @@ export class StatusEngine {
             addMessage?.('dungeon.log.status.sleep.expired', { name: entity.speciesName });
             changed = true;
         }
+        // A nap is broken by a hit on the SAME roll an ordinary sleep is —
+        // rolled separately so the two never both draw on one hit, since a
+        // Pokémon can only ever be in one of them (both are major and
+        // `napping` does not supersede). Waking this way pays nothing: the
+        // full heal is `wakeFromNap`'s and only the clock reaching zero
+        // reaches it. That is the whole risk in casting Rest.
+        if (hasStatus(entity, 'napping') && this.rng() < BALANCE.wakeOnHitChance) {
+            this.remove(entity, 'napping');
+            addMessage?.('dungeon.log.status.napping.disturbed', { name: entity.speciesName });
+            changed = true;
+        }
+        // Nightmare is deliberately NOT here. A nightmare is slept through —
+        // that is what makes it worse than the sleep it replaces, and it is
+        // what the shipped description's "incapable of action" means for the
+        // four turns it runs.
         if (hasStatus(entity, 'freeze') && moveType === 'Fire') {
             this.remove(entity, 'freeze');
             addMessage?.('dungeon.log.status.freeze.expired', { name: entity.speciesName });
@@ -1263,6 +1562,20 @@ export function mapDexStatus(id: string): StatusType | null {
             return 'torment';
         case 'disable':
             return 'disable';
+        // The G4d three that ride a dex volatile (doc 30 §1.1). Like G4c's
+        // Ingrain and Torment before them these needed no table and no name
+        // anywhere: mapping the volatile here is what makes Nightmare,
+        // Foresight, Odor Sleuth and Magnet Rise learnable, castable, scored
+        // by the AI and applied by the generic status path, in one line each.
+        // The other five exotics have no volatile to map — their producers
+        // are items and abilities, which is why this switch does not grow
+        // five more cases and `move-support.ts` gains no five more names.
+        case 'nightmare':
+            return 'nightmare';
+        case 'foresight':
+            return 'exposed';
+        case 'magnetrise':
+            return 'magnetRise';
         default:
             return null;
     }

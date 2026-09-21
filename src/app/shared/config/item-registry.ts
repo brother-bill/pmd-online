@@ -26,7 +26,15 @@ export type RoomEffect =
     | 'sleep-foes'
     | 'team-speed'
     /** All-Protect Orb: the whole team gets the Protect state for its duration. */
-    | 'team-protect';
+    | 'team-protect'
+    /**
+     * Invisify Orb (doc 30 §1.1, G4d): the whole team drops out of every
+     * enemy's target SEARCH for a while. Team-wide rather than user-only,
+     * like `team-protect` and for the same reason — a leader nobody can see
+     * standing beside a partner everybody can is not an invisibility, it is
+     * a way to get your partner killed.
+     */
+    | 'team-invisible';
 
 /**
  * The combat stats an item may move on the PMD stage scale (0–20, neutral
@@ -578,6 +586,20 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // to one dangerous foe rather than to a room. Thrown, it confuses
         // whoever it hits — eaten, it confuses YOU, which is PMD's own joke
         // and the reason the Info pane says so plainly.
+        // The Blinker Seed and its answer (doc 30 §1.1, G4d). Both are canon
+        // Explorers of Sky seeds and both ride the existing `apply-status` /
+        // `cure-status` kinds, so the pair is two registry rows and nothing
+        // else — including thrown, which is the way you use the blinding one
+        // on somebody other than yourself.
+        //
+        // Both textures are SHARED with an older seed, which the registry
+        // already does in three places (Seed_Yellow is the Reviver and the
+        // Golden, Seed_DarkBlue the Sleep and the Doom): the dump ships seeds
+        // in seven colours and all seven were spoken for. Dark for the one
+        // that blinds, blue for the one that cures, matching the Sleep and
+        // Heal Seeds they sit beside.
+        def({ id: 'blinker_seed', name: 'Blinker Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 80, sellPrice: 25, effect: { kind: 'apply-status', status: 'blinker' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
+        def({ id: 'eyedrop_seed', name: 'Eyedrop Seed', category: 'seed', texture: 'Seed_Blue.None', buyPrice: 100, sellPrice: 30, effect: { kind: 'cure-status', statuses: ['blinker'] }, throwable: { applyEffectOnHit: true }, shopWeight: 4, floorLoot: true, stackable: true }),
         def({ id: 'totter_seed', name: 'Totter Seed', category: 'seed', texture: 'Herb_Red.None', buyPrice: 90, sellPrice: 25, effect: { kind: 'apply-status', status: 'confusion' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
         // Violent Seed: the eater's own Attack and Sp. Attack go up together,
         // so it helps a mixed attacker and a boss fight rather than a build.
@@ -637,6 +659,10 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // All-Protect Orb: the only orb in the game aimed at the TEAM's
         // defence rather than at the foes. Everyone who is with you gets the
         // Protect state — the same one the move grants, expiring the same way.
+        // Invisify Orb (doc 30 §1.1, G4d). Priced with the All-Protect Orb:
+        // both buy the whole team a few turns of not being hit, one by
+        // refusing the damage and one by never being aimed at.
+        def({ id: 'invisify_orb', name: 'Invisify Orb', category: 'orb', texture: 'Orb_Tan.None', buyPrice: 380, sellPrice: 115, effect: { kind: 'room-effect', effect: 'team-invisible' }, shopWeight: 2, floorLoot: true, particle: 'Vacuum_Wave' }),
         def({ id: 'all_protect_orb', name: 'All-Protect Orb', category: 'orb', texture: 'Orb_LightBlue.None', buyPrice: 400, sellPrice: 120, effect: { kind: 'room-effect', effect: 'team-protect' }, shopWeight: 2, floorLoot: true, particle: 'Protect_Blue' }),
 
         // ─── held items (passive; hooks in scene/status-engine/recruit rolls) ───
@@ -948,6 +974,7 @@ const ROOM_EFFECT_TEXT: Record<RoomEffect, string> = {
     'sleep-foes': 'Puts every foe in the room to sleep — until something wakes them.',
     'team-speed': "Boosts the whole team's travel speed.",
     'team-protect': 'Shields the whole team from harm for a short while.',
+    'team-invisible': 'Hides the whole team — enemies stop picking you out to chase.',
 };
 
 const STAGE_LABELS: Record<StageStat, string> = {

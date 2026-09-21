@@ -2749,7 +2749,8 @@
         },
         "dungeon": {
             "status": {
-                "unaffected": "¡No afecta a {{name}}!"
+                "unaffected": "¡No afecta a {{name}}!",
+                "blinker-map": "No puedes ver el mapa: estás cegado."
             },
             "item": {
                 "orb-no-effect": "¡El orbe se consumió, pero no tuvo ningún efecto!",
@@ -2757,7 +2758,8 @@
                 "no-effect": "No pasó nada.",
                 "speed-boost": "¡{{name}} comió la {{item}}! ¡Se volvió más veloz!",
                 "speed-already": "¡{{name}} ya se mueve rápido!",
-                "team-protect": "¡Un escudo envolvió a todo el equipo!"
+                "team-protect": "¡Un escudo envolvió a todo el equipo!",
+                "team-invisible": "¡Todo el equipo se desvaneció!"
             },
             "defeat": {
                 "title": "Te han derrotado…",
@@ -3138,7 +3140,8 @@
                 "strike-again": "{{name}}'s {{ability}} let it strike again!",
                 "pickup": "{{name}} picked up a {{item}}!",
                 "bad-dreams": "{{name}} is tormented by {{source}}'s {{ability}}!",
-                "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!"
+                "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!",
+                "terrified": "¡{{ability}} de {{name}} le jugó una mala pasada: está aterrorizado!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -3425,6 +3428,45 @@
                     "applied": "{{name}}'s {{move}} was disabled!",
                     "applied-unnamed": "{{name}} had a move disabled!",
                     "expired": "{{name}}'s disabled move is usable again."
+                },
+                "napping": {
+                    "applied": "¡{{name}} se echó una siesta!",
+                    "blocked": "{{name}} duerme profundamente.",
+                    "expired": "¡{{name}} despertó como nuevo! (+{{amount}} PS, y sin ningún mal)",
+                    "disturbed": "¡{{name}} despertó de golpe — la siesta no le sirvió de nada!"
+                },
+                "nightmare": {
+                    "applied": "¡{{name}} cayó en una pesadilla!",
+                    "blocked": "¡{{name}} está atrapado en una pesadilla!",
+                    "expired": "{{name}} se libró de la pesadilla.",
+                    "hurt": "¡La pesadilla hirió a {{name}}! (−{{amount}} PS)"
+                },
+                "blinker": {
+                    "applied": "¡{{name}} quedó cegado!",
+                    "expired": "¡{{name}} vuelve a ver!"
+                },
+                "terrified": {
+                    "applied": "¡{{name}} quedó aterrorizado!",
+                    "expired": "{{name}} recuperó el valor.",
+                    "blocked": "¡{{name}} está demasiado aterrorizado para atacar!"
+                },
+                "muzzled": {
+                    "applied": "¡{{name}} no puede probar bocado!",
+                    "expired": "{{name}} recuperó el apetito.",
+                    "blocked": "¡{{name}} está amordazado y no puede comer {{item}}!"
+                },
+                "exposed": {
+                    "applied": "¡{{name}} quedó al descubierto! ¡Ya no puede atravesar muros!",
+                    "expired": "{{name}} se desvaneció de nuevo."
+                },
+                "invisible": {
+                    "applied": "¡{{name}} se volvió invisible!",
+                    "expired": "{{name}} volvió a hacerse visible."
+                },
+                "magnetRise": {
+                    "applied": "¡{{name}} levitó por electromagnetismo!",
+                    "expired": "{{name}} volvió a posarse en el suelo.",
+                    "floated": "¡Pasó inofensivamente por debajo de {{name}}!"
                 }
             },
             "move": {
