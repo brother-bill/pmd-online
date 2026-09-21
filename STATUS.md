@@ -2,12 +2,24 @@
 
 Multiplayer Pokemon Mystery Dungeon game built with Angular 21 + Phaser 3.
 
-**Last updated: 2026-07-05.** The 12-document design plan (`docs/design/`, M0–M9)
-is **fully implemented**, plus the post-plan backlog and the roadmap-audit fix
-campaign (below). Verified state: 152 unit tests across 28 files (pmd-online),
-35 pmd-module tests (api-time), 18 Playwright e2e collected (hub suite runs
-DOM-only; canvas suites gate on the CDN), `pnpm validate:content` green
-(6 boss-sprite substitute warnings), lint clean, production build passing.
+**Last updated: 2026-09-21** (docs passthrough — see
+[`docs/audit/2026-09-21-docs-passthrough.md`](docs/audit/2026-09-21-docs-passthrough.md)).
+
+The original 12-document design plan (`docs/design/`, M0–M9) is **fully
+implemented**, plus the post-plan backlog and the roadmap-audit fix campaign
+(below). `docs/design/` is now **38 documents**, not 12: docs 12–17 grew out
+of the plan, 19–28 are the town-feature set, 29–35 and 38 are later passes,
+and 39 is an unapproved design proposal. Read each document's **provenance
+line** (added 2026-09-21) before building from it — "written by a fleet job
+as a proposal" is not a decision, and doc 18 is the cautionary tale.
+
+**Size as of 2026-09-21** (file counts, verified by listing the tree):
+373 unit spec files under `src/`, 53 Playwright specs under `e2e/`,
+104 dungeons (`dungeon-registry.spec.ts` pins the length), 26 story quests,
+~110 item defs, 2 committed golden fixtures. **Pass/fail is CI's answer, not
+this file's** — earlier revisions of this line quoted a test count from the
+day they were written ("152 unit tests across 28 files") and it was wrong
+within a week. Check the last CI run.
 
 ---
 
@@ -27,15 +39,23 @@ DOM-only; canvas suites gate on the CDN), `pnpm validate:content` green
 | Assets | Cloudflare R2 (`assets.tahatime.com`) | Tilesets, sprites, portraits, particles, items — **dev and prod both use this CDN** (see Asset serving) |
 
 **Key directories:**
-- `docs/design/` — the 12 design docs; each cites its milestone and definition of done
-- `src/app/core/scenes/` — Phaser scenes (main-menu, quiz, hub-world, dungeon)
+- `docs/design/` — the 38 design docs; each cites its milestone, its
+  definition of done and (since 2026-09-21) its provenance
+- `src/app/core/scenes/` — Phaser scenes: `boot`, `preloader`, `main-menu`,
+  `personality-quiz`, `hub-world`, `dungeon`, plus the outdoor maps added
+  later — `district` (doc 32, the shared `DistrictScene`), `plot`/`base`
+  (doc 22/33) and `club` (doc 35)
 - `src/app/shared/lib/dungeon/turn-system/` — turn engine, combat, status, AI, items
 - `src/app/shared/lib/dungeon/progression/` — XP, level-up, recruitment, rank, evolution
 - `src/app/shared/lib/multiplayer/` — pure floor-host protocol (reducer + validator + hash)
-- `src/app/shared/config/` — dungeon registry (104), items, shops, story quests (25), balance
+- `src/app/shared/config/` — dungeon registry (104), items (~110), shops, story
+  quests (26), regions, raids, balance, and the generated tables
+  (`dungeon-spawn-tables.generated.ts`, `fishing-pools.generated.ts`)
 - `src/app/core/services/` — save, sync, auth, rescue, party/floor-sync, dungeon-run, test-api
 - `src/testing/goldens/` — committed JSON golden fixtures (`pnpm test:goldens:update`)
-- `e2e/tests/` — 9 Playwright suites driven through `window.__pmdTestApi`
+- `e2e/` — 53 Playwright specs driven through `window.__pmdTestApi`. They run
+  from `e2e/` (from the app root, playwright discovers the vitest `*.spec.ts`
+  instead) and gate the deploy in CI; **fleet jobs do not run them**
 - `../api-time/src/app-modules/pmd/` — save/board/rescue endpoints (separate submodule)
 
 ---

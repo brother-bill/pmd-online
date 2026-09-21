@@ -137,8 +137,12 @@ export interface MinigameDef<S, M> {
    cap); an AI that runs past the budget returns the best move found so far,
    never blocks a frame.
 
-The registry is `shared/config/minigame-registry.ts`:
-`MINIGAMES: Record<MinigameId, MinigameDef<unknown, unknown>>`, and the yard's
+The registry is ~~`shared/config/minigame-registry.ts`~~ — it shipped as
+**`shared/lib/minigames/yard-games.ts`**, `YARD_GAMES: Record<string,
+YardGame>` (+ `YARD_GAME_IDS`), beside the game implementations rather than in
+`config/`. `MINIGAMES` / `MinigameId` do not exist; the per-game contract type
+is `MinigameDef` in `shared/lib/minigames/minigame-def.ts`, which does. And
+the yard's
 tables, the home's table furniture and the dojo's sparring lobby (doc 25) all
 look games up there.
 
@@ -164,9 +168,9 @@ the event vocabulary.
 |---|---|---|
 | seq minting, `resumeFrom`, host election (lowest peerId) | **lift** into `SeqTable<S,M>` | `shared/lib/multiplayer/seq-table.ts` |
 | stale-seq drop, gap detection, snapshot request | **lift** | same |
-| 5 s hash cadence (`floor-sync.service.ts:236`), mismatch → snapshot | **copy the rule**, generic over `def.hash` | `TableSyncService` |
+| 5 s hash cadence (`floor-sync.service.ts:236`), mismatch → snapshot | **copy the rule**, generic over `def.hash` | `TableSessionService` (the proposal called it `TableSyncService`) |
 | `FloorSimState` peers/rounds/enemies | **not used** — a table has seats, not rounds | — |
-| `MAX_PEERS`, presence sweep strikes (`protocol.ts:229-240`) | **copy** the constants, not the code | `table-protocol.ts` |
+| `MAX_PEERS`, presence sweep strikes (`protocol.ts:229-240`) | **copy** the constants, not the code | shipped in `seq-table.ts` itself (`TABLE_LEAVE_GRACE_MS`); no separate `table-protocol.ts` was created |
 
 Floor sync itself is *not* refactored onto `SeqTable` in this milestone —
 `combat-replay.golden.spec.ts` and `floor-sim.spec.ts` guard it, and a table
@@ -188,6 +192,17 @@ Six Trystero actions on the existing party room, registered in
 | `tblIntent` | peer → host | `{ tableId, seat, move: M, sentAt }` |
 | `tblEvent` | host → all | `{ tableId, seq, body: TableEventBody<M> }` |
 | `tblSnap` | host → one | `{ tableId, seq, seats, spectators, status, state: S }` (targeted, as `snap` is) |
+
+> **As shipped (corrected 2026-09-21).** The six actions minted in
+> `PartySessionService` are `tblIntent`, `tblEvent`, `tblHello`, `tblBye`,
+> `tblSnapReq` and `tblSnap` (`party-session.service.ts:559-564`). The
+> proposal's `tblOpen` / `tblJoin` / `tblLeave` were folded into
+> `tblHello` / `tblBye`: the opener's table description and a joiner's seat
+> request are both a hello, and a resign and a departure are both a bye.
+> Everything else in this section — payload shapes, the opener-hosts rule,
+> seats by join order, `def.legal()` as the sole validator — is what shipped.
+> Every `tblOpen` / `tblJoin` / `tblLeave` mention below is a proposal name,
+> not a grep target.
 
 `TableEventBody` is small and closed:
 
@@ -231,11 +246,15 @@ scopes" idiom floors use with the `floor` field.
   seats (§4's persona picker).
 - **Resign / timeout / leave.** `tblLeave` from a seated peer is a resign;
   leaving the scene (presence location changes away from `'yard'` / `'plot'`)
-  is a resign after `BALANCE.yardLeaveGraceMs` (default 20 s) so a phone
+  is a resign after `TABLE_LEAVE_GRACE_MS` (`seq-table.ts:125`, 20 s — it
+  shipped as a module constant next to the host rules it paces, not as a
+  `BALANCE` knob; there is no `BALANCE.yardLeaveGraceMs`) so a phone
   backgrounding for a moment does not forfeit. Timeouts exist only when a
   clock was enabled (§8).
-- **Desync.** Host broadcasts `stateHash` every `BALANCE.yardHashEvery`
-  events (default 4); a mismatch requests `tblSnap`. A seq gap requests
+- **Desync.** Host broadcasts `stateHash` every `TABLE_HASH_INTERVAL` moves
+  (`seq-table.ts:118`, **8** — a module constant, not `BALANCE.yardHashEvery`,
+  which does not exist; the proposal's default of 4 was doubled); a mismatch
+  requests `tblSnap`. A seq gap requests
   `tblSnap`. Both are the floor rules verbatim.
 - **Host-side sanity.** Since `legal()` is pure and both sides hold the
   state, a modified client cannot make an illegal move stick — the host
@@ -250,7 +269,9 @@ scopes" idiom floors use with the `floor` field.
 A table is a `TableProp` — a sprite in the yard scene at a fixed point, with a
 `propId`, a `gameId`, and an interact radius (`STATION_RADIUS`, 56 px, as every
 hub station). The yard ships with **one prop per launch game** plus a spare
-"any game" table, all listed in `shared/config/yard-props.ts`. Interact opens
+"any game" table. (`shared/config/yard-props.ts` was never created — the
+station ids `yard` / `yard-chess` / `yard-gummi` / `yard-memory` live with the
+hub's other stations, and `yard-chess-sets.ts` holds the piece art.) Interact opens
 `TableDialogComponent` (§6) for that prop: if a `tblOpen` for the prop is
 already live in the party, you join it; otherwise you open it and host.
 
@@ -602,7 +623,7 @@ way it will read `hub-chatter.ts`).
 ## Definition of done
 
 - [ ] `MinigameDef` contract + `MINIGAMES` registry; three launch games implemented as pure modules with `hash()`
-- [ ] `SeqTable` + `TableSyncService` + six `tbl*` actions in `PartySessionService`; host migration, snapshot, hash cadence
+- [ ] `SeqTable` + `TableSessionService` (the proposal called it `TableSyncService`) + six `tbl*` actions in `PartySessionService`; host migration, snapshot, hash cadence
 - [ ] `TableProp` in the yard scene; `PresenceLocation` `'yard'`; home furniture `table:` hook consumed (doc 22)
 - [ ] `TableDialogComponent` with lobby + game states, `BoardGridComponent`, all three input worlds
 - [ ] Five personas with six line families each, keyed in en/es/ja; validator reads `yard-personas.ts`
