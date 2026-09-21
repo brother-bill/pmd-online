@@ -98,6 +98,18 @@ export const PIER_DECK: { slice: MapRect; deck: MapRect } = {
 };
 
 /**
+ * The frame name the plank slice is cut under, on the map's own texture.
+ *
+ * Named here rather than inline in the scene so `district.scene.spec.ts` can
+ * re-enter the Landing over a warm texture and assert what the painting draws
+ * the second time — the cut and the map draw are one round trip, and the bug
+ * they had only exists across two visits.
+ */
+export function pierPlankFrame(belowTextureKey: string): string {
+    return `${belowTextureKey}-pier-plank`;
+}
+
+/**
  * What floats on the sea (doc 30 §3.2, A6 — moved here by doc 32 §6 H3).
  *
  * `Sea_Cradle.None` is the shimmer ring that used to sit on the square's
