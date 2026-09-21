@@ -41,12 +41,22 @@ import { getDefaultMoveset } from '../../../shared/lib/dungeon/turn-system/entit
 import { ProgressService } from '../progress/progress.service';
 import { PartySessionService } from '../party/party-session.service';
 import { SaveService } from '../save/save.service';
-import { ItemGrantService } from '../grant/item-grant.service';
+import { ItemGrantService, type GrantResult } from '../grant/item-grant.service';
 import { StoryStateService } from '../story/story-state.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 
 /** Overlay-facing phase: machine phases plus idle and cancellable preparation. */
 export type FishingUiPhase = 'idle' | 'starting' | FishingPhase;
+
+/**
+ * What came of a prize-wall purchase.
+ *
+ * `owed` is not a failure: the tickets are spent, the prize is recorded, and
+ * the piece is waiting in the grant ledger because the bag and the storeroom
+ * were both full. It is a distinct answer from `bought` only so the wall can
+ * say where the thing actually is.
+ */
+export type FishingPurchase = 'refused' | 'bought' | 'owed';
 
 /**
  * What the overlay puts on the catch card — a PRESENTATION projection of the
@@ -535,9 +545,16 @@ export class FishingService {
                     // keyed on the prize, so a tab that dies in the gap has
                     // the piece re-offered by the next pond visit
                     // (`reconcileFurniture`) rather than losing it.
-                    await this.grantFurniture(junk.id, junk.furnitureId);
+                    const placed = await this.grantFurniture(junk.id, junk.furnitureId);
+                    const item = this.furnitureName(junk.furnitureId);
+                    // No make-room panel mid-cast (the overlay owns the
+                    // screen), so a full bag AND a full storeroom means the
+                    // piece is owed rather than held — and the log says so
+                    // instead of claiming a bag it did not reach.
                     this.pushMessage(
-                        this.t(junk.nameKey, { item: this.furnitureName(junk.furnitureId) }),
+                        placed === 'bag' || placed === 'storage' || placed === 'already-granted'
+                            ? this.t(junk.nameKey, { item })
+                            : this.t('story.fishing.junk.furnitureOwed', { item }),
                     );
                 } else {
                     // A duplicate piece: Whiscash trades it for pearl money.
@@ -608,20 +625,32 @@ export class FishingService {
 
     // ─── Prizes ───
 
-    async buyPrize(prizeId: string): Promise<boolean> {
+    async buyPrize(prizeId: string): Promise<FishingPurchase> {
         const prize = FISHING_PRIZES.find(p => p.id === prizeId);
-        if (!prize) return false;
+        if (!prize) return 'refused';
         const bought = await this.records.mutateFishing(rec => {
             const result = buyPrize(rec, prize.id, prize.costTickets);
             return { rec: result.rec, result: result.bought };
         });
+        if (!bought) return 'refused';
         // A furniture prize is an OBJECT, not a line in a record: the piece
         // goes to the bag (or the storeroom) the moment it is paid for, which
         // is what the home editor's palette reads.
-        if (bought && prize.kind === 'furniture') {
-            await this.grantFurniture(prize.id, prize.furnitureId, { interactive: true });
+        //
+        // Non-interactive on purpose. The make-room panel offers "leave it
+        // behind", which settles the grant for good — and a player who left
+        // a 100-ticket aquarium behind from inside the shop that just sold it
+        // to them would be back to owning a prize with no object, the exact
+        // bug this lane closes. With no room the piece stays OWED, and the
+        // drain at hub entry offers it where declining is a considered
+        // choice rather than a click to clear a dialog.
+        if (prize.kind === 'furniture') {
+            const placed = await this.grantFurniture(prize.id, prize.furnitureId);
+            if (placed !== 'bag' && placed !== 'storage' && placed !== 'already-granted') {
+                return 'owed';
+            }
         }
-        return bought;
+        return 'bought';
     }
 
     /**
@@ -657,9 +686,9 @@ export class FishingService {
         prizeId: string,
         furnitureId: string | undefined,
         opts: { interactive?: boolean } = {},
-    ): Promise<void> {
-        if (!furnitureId || !getFurnitureDef(furnitureId)) return;
-        await this.grants.grant({
+    ): Promise<GrantResult | null> {
+        if (!furnitureId || !getFurnitureDef(furnitureId)) return null;
+        return this.grants.grant({
             id: fishingPrizeGrantId(prizeId),
             itemId: furnitureId,
             source: 'fishing',

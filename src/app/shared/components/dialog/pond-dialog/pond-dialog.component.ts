@@ -443,19 +443,21 @@ export class PondDialogComponent {
     }
 
     protected async buy(prizeId: string): Promise<void> {
-        const bought = await this.fishing.buyPrize(prizeId);
+        const outcome = await this.fishing.buyPrize(prizeId);
         // A furniture prize says where it WENT: it is an item now, and a
         // player who just spent a hundred tickets should not have to go
         // looking through the bag to find out whether they own an object or
-        // a line in a record.
+        // a line in a record. `owed` is the full-bag case, said out loud.
         const kind = FISHING_PRIZES.find(prize => prize.id === prizeId)?.kind;
         this.notice.set(
             this.t(
-                !bought
+                outcome === 'refused'
                     ? 'story.fishing.ui.cannotAfford'
-                    : kind === 'furniture'
-                      ? 'story.fishing.ui.boughtFurniture'
-                      : 'story.fishing.ui.bought',
+                    : outcome === 'owed'
+                      ? 'story.fishing.ui.boughtOwed'
+                      : kind === 'furniture'
+                        ? 'story.fishing.ui.boughtFurniture'
+                        : 'story.fishing.ui.bought',
             ),
         );
         await this.refresh();

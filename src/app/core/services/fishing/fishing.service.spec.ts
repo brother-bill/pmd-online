@@ -236,22 +236,34 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         expect(earnMoney).toHaveBeenCalledWith(BALANCE.fishPearlMoney);
     });
 
+    it('a piece with nowhere to go is owed out loud, not claimed as bagged', async () => {
+        // No make-room panel mid-cast, so the honest line is "Whiscash keeps
+        // hold of it" — the grant stays owed and the next drain offers it.
+        grant.mockResolvedValueOnce('pending' as never);
+        const piece = FISHING_JUNK.find(j => j.kind === 'furniture')!;
+        await seams.resolveJunk({ kind: 'junk', junk: piece, berryItemId: null });
+        expect(service.messages()).toContain('story.fishing.junk.furnitureOwed');
+        expect(service.messages()).not.toContain(piece.nameKey);
+        // Still recorded as owned: the piece is owed, not lost.
+        expect(savedRecord?.prizesOwned).toEqual([piece.id]);
+    });
+
     it('buying the aquarium hands over the aquarium', async () => {
         fishingRecord = { ...emptyFishingRecord(), tickets: 999 };
-        expect(await service.buyPrize('aquarium')).toBe(true);
+        expect(await service.buyPrize('aquarium')).toBe('bought');
         expect(savedRecord?.prizesOwned).toEqual(['aquarium']);
         const [request] = grant.mock.calls[0] as unknown as [{ id: string; itemId: string }];
         expect(request.itemId).toBe('aquarium');
         expect(request.id).toBe('fishing:prize:aquarium');
         // A rod skin is a declared cosmetic — nothing to deliver.
         grant.mockClear();
-        expect(await service.buyPrize('skin-reed')).toBe(true);
+        expect(await service.buyPrize('skin-reed')).toBe('bought');
         expect(grant).not.toHaveBeenCalled();
     });
 
     it('a prize you cannot afford hands over nothing', async () => {
         fishingRecord = { ...emptyFishingRecord(), tickets: 0 };
-        expect(await service.buyPrize('aquarium')).toBe(false);
+        expect(await service.buyPrize('aquarium')).toBe('refused');
         expect(grant).not.toHaveBeenCalled();
     });
 
