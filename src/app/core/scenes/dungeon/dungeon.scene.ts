@@ -113,6 +113,8 @@ import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-sta
 import { emitMoveVfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import { assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
+import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import { recallParty } from '../../services/party/remembered-party';
 import {
     BOSS_BATTLE_BGM,
     BOSS_CUTSCENE_BGM,
@@ -1404,9 +1406,14 @@ export class DungeonScene extends BaseScene {
 
     /** Start arbitration only once arena tiles, spawns and local vitals exist. */
     private startMultiplayerFloor(): void {
+        // One-shot, consumed on the FIRST floor this run builds: it describes
+        // the arrival (we followed a party that was already underground), not
+        // the run. Every floor after this one is entered with the party.
+        const joiningInProgress = this.run.consumeJoiningInProgress();
         this.floorSync.startFloor(
             this.dungeonTurnStore.floorNumber(),
             this.run.sparring() ?? undefined,
+            { joiningInProgress },
         );
         // Round lockstep roster: every expected party member is seeded
         // at their deterministic spawn tile BEFORE anyone can act, so a
@@ -1436,6 +1443,9 @@ export class DungeonScene extends BaseScene {
         });
         this.floorSync.onMatchEnded = result => void this.showSparResult(result);
         this.floorSync.onMatchRestarted = () => this.restartSparGame();
+        // Cold join (doc 10 §2): the host handed us the floor the party is
+        // actually standing on, not the one the seed alone would build.
+        this.floorSync.onFloorAdopted = state => this.adoptSharedFloor(state);
     }
 
     private leaveSparArena(): void {
@@ -1919,6 +1929,10 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter.stats.xp = this.leaderEntry.xp;
         }
         this.playerAdapter.heldItem = this.leaderEntry?.heldItem ?? null;
+        // Stickiness rides in from the roster entry (doc 30 §1.4), so a
+        // stuck scarf is still stuck after a floor rebuild and after a
+        // parked run is resumed.
+        this.playerAdapter.heldItemSticky = this.leaderEntry?.heldItemSticky === true;
         this.applyHeldBonuses(this.playerAdapter);
         let carriedPlayerPp: number[] | undefined;
         if (this.carryOver) {
@@ -3153,12 +3167,22 @@ export class DungeonScene extends BaseScene {
         // Held-item equips persist to the roster docs (doc 06 §3.5), so
         // they survive floor rebuilds and the trip home
         this.onBus(AppEvents.ITEM_GIVEN, data => {
+            // An equip always arrives CLEAN: the engine refuses to swap a
+            // stuck item out, so the only item that can land here is one the
+            // bag was free to spend (doc 30 §1.4). Writing the flag off
+            // explicitly keeps the roster entry and the live entity agreeing
+            // about a slot that just changed hands.
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
-                    this.leaderEntry = { ...this.leaderEntry, heldItem: data.itemKey };
+                    this.leaderEntry = {
+                        ...this.leaderEntry,
+                        heldItem: data.itemKey,
+                        heldItemSticky: false,
+                    };
                     void this.saveService.updateRosterEntry(this.leaderEntry.id, {
                         heldItem: data.itemKey,
+                        heldItemSticky: false,
                     });
                 }
                 return;
@@ -3166,6 +3190,36 @@ export class DungeonScene extends BaseScene {
             if (this.allyRoster.has(data.targetId)) {
                 void this.saveService.updateRosterEntry(data.targetId, {
                     heldItem: data.itemKey,
+                    heldItemSticky: false,
+                });
+            }
+        });
+
+        // A held item got stuck (Sticky Trap) or came unstuck (Cleanse Orb):
+        // persisted the same instant, for the same reason as the equip above
+        // — it is what makes stickiness survive a reload and a collapse
+        // without any run-end path having to carry it (doc 30 §1.4).
+        //
+        // Gated on `isDojo` (doc 25 §5), unlike the equip: the arena lays its
+        // own traps (`BALANCE.dojoArenaTrapChance`), so without this a bout
+        // could glue a scarf onto a real roster Pokémon with no player action
+        // at all — a permanent cost out of the mode that promised to cost
+        // nothing. The bout's copies stay stuck for the rest of the fight;
+        // the roster never hears about it.
+        this.onBus(AppEvents.HELD_ITEM_STICKY, data => {
+            if (this.run.isDojo()) return;
+            if (data.targetId === 'player') {
+                if (this.leaderEntry) {
+                    this.leaderEntry = { ...this.leaderEntry, heldItemSticky: data.sticky };
+                    void this.saveService.updateRosterEntry(this.leaderEntry.id, {
+                        heldItemSticky: data.sticky,
+                    });
+                }
+                return;
+            }
+            if (this.allyRoster.has(data.targetId)) {
+                void this.saveService.updateRosterEntry(data.targetId, {
+                    heldItemSticky: data.sticky,
                 });
             }
         });
@@ -4613,6 +4667,7 @@ export class DungeonScene extends BaseScene {
         ally.isShiny = entry.shiny === true;
         ally.megaForme = mega?.forme;
         ally.heldItem = entry.heldItem ?? null;
+        ally.heldItemSticky = entry.heldItemSticky === true;
         this.applyHeldBonuses(ally);
         if (!this.entityGrid.add(ally)) {
             ally.destroy();
@@ -4930,6 +4985,119 @@ export class DungeonScene extends BaseScene {
     }
 
     /** A teammate's KO was ordered first — mirror the removal (doc 10 §2). */
+    /**
+     * Cold join (doc 10 §2): we built this floor from the shared run seed a
+     * moment ago and the host has just handed us what the party actually
+     * sees. The reducer half is already applied — this settles the half that
+     * lives in the SCENE, in the order a late arrival needs it:
+     *
+     * - items the party already took stop existing (the seed would otherwise
+     *   respawn every one of them under our feet — the same respawn a
+     *   quicksave resume suppresses with `markLooted`),
+     * - enemies the party already killed are removed rather than left for us
+     *   to fight alone,
+     * - reinforcements poured in before we arrived (a robbed shop's wave)
+     *   are spawned,
+     * - we step off any tile a teammate is standing on, because our spawn
+     *   ring was computed from a party roster the others no longer share —
+     *   our peer id changed when the page reloaded,
+     * - and we tell the host where we are, since it has never heard from us.
+     *
+     * Enemy POSITIONS and HP are deliberately not touched here: every one of
+     * them is already in the adopted state, and `reconcileReplicatedEnemies`
+     * is the one place that snaps a local copy to it.
+     */
+    private adoptSharedFloor(state: FloorSimState): void {
+        if (state.claimedItems.length > 0) {
+            this.dungeonState.markLooted([...state.claimedItems]);
+            this.itemManager?.clear();
+            this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        }
+        for (const enemyId of state.defeatedEnemies) {
+            const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
+            if (!enemy) continue;
+            enemy.stats.hp = 0;
+            this.turnEngine?.removeEntity(enemy);
+        }
+        this.enemies = (this.turnEngine?.getAllEnemies() ?? []) as EnemyEntity[];
+        for (const spawn of state.reinforcements) {
+            if (state.defeatedEnemies.includes(spawn.enemyId)) continue;
+            if (this.enemies.some(e => e.id === spawn.enemyId)) continue;
+            void this.spawnReplicatedReinforcement({
+                enemyId: spawn.enemyId,
+                species: spawn.species,
+                level: spawn.level,
+                at: { ...spawn.at },
+                shiny: spawn.shiny === true,
+            });
+        }
+        this.takeRememberedSpot(state);
+        this.stepOffOccupiedSpawn(state);
+        const pos = this.playerAdapter?.position;
+        if (pos) this.floorSync.reportMove({ x: pos.x, y: pos.y }, this.roomIndexAt(pos));
+        this.dungeonTurnStore.addMessage('You caught up with your team!');
+    }
+
+    /**
+     * "Try to put you back where you were" (owner, 2026-09-21).
+     *
+     * An AIM, not a promise, and it is checked three ways before it is
+     * honoured: the remembered floor has to be the floor we actually landed
+     * on (the party may have descended while we were away), the tile has to
+     * still be walkable, and nobody may be standing on it. Anything else and
+     * we keep the shared spawn — being a room away is a far smaller problem
+     * than being inside a wall.
+     */
+    private takeRememberedSpot(state: FloorSimState): void {
+        const spot = recallParty()?.spot;
+        if (!spot || spot.floor !== state.floor) return;
+        const tile = this.dungeonRenderer.getDataManager().getTileAt(spot.x, spot.y);
+        if (!tile || tile.type === 0) return;
+        if (Object.values(state.peers).some(p => p.pos.x === spot.x && p.pos.y === spot.y)) return;
+        const occupant = this.entityGrid?.getAt({ x: spot.x, y: spot.y });
+        if (occupant && occupant !== this.playerAdapter) return;
+        this.rollbackPlayerTo({ x: spot.x, y: spot.y });
+    }
+
+    /**
+     * Take a free tile if a teammate already holds ours (cold join).
+     *
+     * `assignSpawnTiles` is deterministic given the same party, and after a
+     * reload it is NOT the same party: our peer id is new, so our rank in
+     * the ring moved and the tile it gave us may be one a teammate has been
+     * standing on for ten rounds. Stepping aside here beats letting the host
+     * reject our first move — that rollback would snap us onto the tile we
+     * were trying to leave.
+     *
+     * The search is the spawn ring's own BFS, so it stays inside the room we
+     * arrived in instead of wandering.
+     */
+    private stepOffOccupiedSpawn(state: FloorSimState): void {
+        const adapter = this.playerAdapter;
+        if (!adapter || !this.entityGrid) return;
+        const taken = new Set(
+            Object.values(state.peers)
+                .filter(p => p.peerId !== this.session.selfId)
+                .map(p => `${p.pos.x},${p.pos.y}`),
+        );
+        const here = { ...adapter.position };
+        const occupied = (x: number, y: number) => {
+            if (taken.has(`${x},${y}`)) return true;
+            const entity = this.entityGrid?.getAt({ x, y });
+            return !!entity && entity !== adapter;
+        };
+        if (!occupied(here.x, here.y)) return;
+        const data = this.dungeonRenderer.getDataManager();
+        // Two ranks: rank 0 is the tile we are on, rank 1 the first free ring
+        // tile — exactly the "somebody else has my spawn" case this handles.
+        const free = assignSpawnTiles(['a', 'b'], here, (x, y) => {
+            const tile = data.getTileAt(x, y);
+            return !!tile && tile.type !== 0 && !occupied(x, y);
+        }).get('b');
+        if (!free || (free.x === here.x && free.y === here.y)) return;
+        this.rollbackPlayerTo(free);
+    }
+
     private removeReplicatedEnemy(enemyId: string): void {
         const engine = this.turnEngine;
         const enemy = engine?.getAllEnemies().find(e => e.id === enemyId);

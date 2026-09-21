@@ -27,3 +27,9 @@
 @if (uiOverlayReady$ | async) {
     <app-emote-wheel></app-emote-wheel>
 }
+<!-- Reload → rejoin (doc 10 §2). Screen space and outside the overlay: it
+     reports on the SESSION, which outlives whichever scene is up, and it has
+     to be readable while the hub is still fading in. -->
+@if (uiOverlayReady$ | async) {
+    <app-party-rejoin-banner></app-party-rejoin-banner>
+}

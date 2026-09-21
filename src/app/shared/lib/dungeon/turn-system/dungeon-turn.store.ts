@@ -31,6 +31,21 @@ export interface InventoryItem {
 }
 
 /**
+ * The bag slots a Sticky Trap may glue down, by INDEX: clean and non-empty,
+ * so a second trap can't "miss" by re-sticking what is already stuck.
+ *
+ * A free function rather than a store method because the trap's roll spans
+ * two inventories now (doc 30 §1.4) — the bag AND the stepper's held item —
+ * and the store methods below both need the same answer without one of them
+ * calling the other through `this`.
+ */
+function stickableSlotIndices(inventory: readonly InventoryItem[]): number[] {
+    return inventory.flatMap((slot, index) =>
+        !slot.sticky && slot.count > 0 ? [index] : [],
+    );
+}
+
+/**
  * A ware carried off Kecleon's carpet but not yet paid for (doc 30 §1.3).
  * It IS in the bag — that is how you carry it to the counter — but it is not
  * yours: stepping off the carpet with one opens the pay-up sheet, and
@@ -499,16 +514,45 @@ export const DungeonTurnStore = signalStore(
             return { ...slot, count: take };
         },
         /**
-         * Sticky Trap (doc 30 §1.2): glue one random pile to the bag, and
-         * report what it ruined — null when there was nothing left to ruin.
-         * Picks among CLEAN piles, so a second trap can't "miss" by
-         * re-sticking what is already stuck.
+         * The bag slots a Sticky Trap is allowed to glue down, by INDEX:
+         * clean and non-empty, so a second trap can't "miss" by re-sticking
+         * what is already stuck.
+         *
+         * Exposed rather than kept inside `makeRandomItemSticky` because the
+         * trap's roll is no longer bag-only (doc 30 §1.4): the stepper's HELD
+         * item is a candidate too, and the two have to share ONE seeded draw
+         * or the stream advances differently depending on what the party was
+         * carrying. The caller counts these, adds the held weight, draws
+         * once, and comes back to `makeInventorySlotSticky` only if the roll
+         * landed in the bag.
+         */
+        stickableSlots(): number[] {
+            return stickableSlotIndices(store.inventory());
+        },
+        /**
+         * Glue ONE slot down and report what it ruined (null for an index
+         * that is out of range or already stuck).
          *
          * One SLOT, not every pile of that item (doc 30 §1.4): with a stack
          * of 99 Oran Berries and an overflow stack of 21, the trap takes one
          * of them. A stuck pile that shares an item with a clean one stays
          * its own slot, so the split can push the bag one slot over its cap
          * — deliberate: the trap is supposed to cost you room.
+         */
+        makeInventorySlotSticky(index: number): string | null {
+            const slot = store.inventory()[index];
+            if (!slot || slot.sticky || slot.count <= 0) return null;
+            patchState(store, s => ({
+                inventory: s.inventory.map((i, idx) =>
+                    idx === index ? { ...i, sticky: true } : i,
+                ),
+            }));
+            return slot.itemKey;
+        },
+        /**
+         * Glue one random BAG pile down — the debug hook's Sticky Trap
+         * (`__pmdTestApi.stickRandomItem`), and the shape the real trap had
+         * before held items joined its roll.
          *
          * `randInt`, not `Math.random` — every gameplay roll rides the
          * seeded stream (doc 10 §2), and the trap rolls are drained at one
@@ -517,18 +561,16 @@ export const DungeonTurnStore = signalStore(
          * someone stepped on one.
          */
         makeRandomItemSticky(): string | null {
-            const clean = store
-                .inventory()
-                .map((slot, index) => ({ slot, index }))
-                .filter(e => !e.slot.sticky && e.slot.count > 0);
-            if (clean.length === 0) return null;
-            const pick = clean[randInt(clean.length)];
+            const inventory = store.inventory();
+            const slots = stickableSlotIndices(inventory);
+            if (slots.length === 0) return null;
+            const index = slots[randInt(slots.length)];
             patchState(store, s => ({
                 inventory: s.inventory.map((i, idx) =>
-                    idx === pick.index ? { ...i, sticky: true } : i,
+                    idx === index ? { ...i, sticky: true } : i,
                 ),
             }));
-            return pick.slot.itemKey;
+            return inventory[index].itemKey;
         },
         /**
          * Cleanse Orb: unstick the whole bag and re-merge what the split
