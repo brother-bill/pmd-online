@@ -478,6 +478,12 @@ describe('parse gate — runStart', () => {
 describe('parse gate — whereabouts (reload → rejoin)', () => {
     it('passes the hub answer and the dungeon answer', () => {
         expect(parseWhereabouts({ location: 'hub' })).toEqual({ location: 'hub' });
+        // The Stadium since 2026-09-21: it broadcasts `location: 'club'` like
+        // any other world scene, so a peer answering from the dance floor has
+        // to get through this gate. It used to be refused here — correctly, at
+        // the time, because no peer could be standing in a room that had no
+        // presence tag.
+        expect(parseWhereabouts({ location: 'club' })).toEqual({ location: 'club' });
         const underground = {
             location: 'dungeon',
             run: { dungeonId: 'tiny-woods', runSeed: 7, floor: 3 },
@@ -499,7 +505,9 @@ describe('parse gate — whereabouts (reload → rejoin)', () => {
             expect(parseWhereabouts(raw)).toBeNull();
         }
         expect(parseWhereabouts({ location: 'atlantis' })).toBeNull();
-        expect(parseWhereabouts({ location: 'club' })).toBeNull();
+        // A scene key is not a presence tag, and the gate reads the registry's
+        // tags — `MainMenu` has none, so it never becomes a place.
+        expect(parseWhereabouts({ location: 'MainMenu' })).toBeNull();
     });
 });
 

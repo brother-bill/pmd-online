@@ -1227,6 +1227,28 @@ export class HubWorldScene extends DistrictScene {
     private static readonly GHOST_TELEPORT_DIST = 160;
 
     /**
+     * The square answers `__pmdTestApi.worldGhosts()` from its OWN map.
+     *
+     * It does not use `DistrictScene`'s ghost layer — it overrides
+     * `syncPresence` outright, because the square renders its mirrors from an
+     * interpolation buffer rather than a direct lerp (`hubGhosts.snaps`). The
+     * inherited `debugGhosts` would therefore report an empty square, which
+     * reads as "nobody is here" to a harness rather than "wrong hook". One
+     * question, one answer, for every shared room.
+     */
+    override debugGhosts(): unknown[] {
+        return [...this.hubGhosts.entries()].map(([peerId, ghost]) => ({
+            peerId,
+            x: ghost.sprite.x,
+            y: ghost.sprite.y,
+            depth: ghost.sprite.depth,
+            direction: ghost.direction,
+            walking: ghost.walking,
+            species: ghost.species,
+        }));
+    }
+
+    /**
      * Hub presence (doc 10 §2): broadcast our pixel position and mirror party
      * members as walking ghosts.
      *
