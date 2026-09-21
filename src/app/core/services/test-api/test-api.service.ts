@@ -59,6 +59,7 @@ import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
 import { PartySessionService } from '../party/party-session.service';
+import { PartyRejoinService } from '../party/party-rejoin.service';
 import { EmoteService } from '../emote/emote.service';
 import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
@@ -168,6 +169,7 @@ export class TestApiService {
     private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly session = inject(PartySessionService);
+    private readonly rejoin = inject(PartyRejoinService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
@@ -1333,6 +1335,19 @@ export class TestApiService {
 
             /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
             isFloorHost: () => this.floorSync.isHosting(),
+
+            /**
+             * Party session + reload→rejoin state (doc 10 §2). What
+             * `mp-two-clients.mjs --reload` asks a refreshed client to prove:
+             * that it is back in the SAME room, without anybody re-reading
+             * the code out, and that it knows whether it got there.
+             */
+            partyState: () => ({
+                code: this.session.shareCode(),
+                selfId: this.session.selfId,
+                peers: this.session.peers().length,
+                rejoin: { status: this.rejoin.status(), code: this.rejoin.code() },
+            }),
 
             /** Round-lockstep view (doc 10 §3) — MP turn-order asserts. */
             roundState: () => ({

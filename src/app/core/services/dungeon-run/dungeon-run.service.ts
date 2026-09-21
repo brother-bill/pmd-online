@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import type { DojoStartPayload } from '../../../shared/lib/multiplayer/protocol';
+import type { DojoStartPayload, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo.config';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -18,9 +18,11 @@ import {
     pitDungeonLevel,
     pitEnemyLevel,
     pitSegmentDef,
+    PIT_ID,
 } from '../../../shared/config/pit-config';
 import {
     RAID_DUNGEON_LEVEL,
+    RAID_ID,
     raidBossLevel,
     raidDungeonDef,
     raidEnemyLevel,
@@ -211,6 +213,36 @@ export class DungeonRunService {
         return this._raidWeekKey();
     }
 
+    /**
+     * This run, described so a party member can build the identical one —
+     * the answer to a rejoiner's "where are you?" (doc 10 §2).
+     *
+     * Shaped as a `RunStartPayload` on purpose: a follower already knows how
+     * to obey one (`followPartyRun`), and a second wire shape for the same
+     * fact is how two copies drift apart (the note on `RunStartPayload`).
+     *
+     * `null` for anything a peer must not be dragged into:
+     * - no run at all (we're in town — the hub answer),
+     * - a DOJO bout or a SPAR: both are authored, seated matches. A bout is
+     *   a solo ladder fight and a spar's seats were agreed in the lobby, so
+     *   neither has a seat for someone who just walked in.
+     *
+     * Missions are deliberately omitted: the starter's mission list was
+     * already shared at `runStart` and re-sending ours would hand a late
+     * joiner objectives the floor has, in some cases, already resolved.
+     */
+    describeForParty(floor: number): RunStartPayload | null {
+        if (this.isDojo()) return null;
+        const def = this._dungeon();
+        if (!def) return null;
+        const dungeonId = this.isPit() ? PIT_ID : this.isRaid() ? RAID_ID : def.id;
+        const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed() };
+        if (floor > 1) payload.floor = floor;
+        const weekKey = this._raidWeekKey();
+        if (weekKey !== null) payload.raidWeekKey = weekKey;
+        return payload;
+    }
+
     /** Enter the Pit (endless mode): floor 1 wears the first registry dungeon. */
     startPitRun(runSeed?: number): void {
         this._dungeon.set(pitSegmentDef(1));
@@ -256,6 +288,7 @@ export class DungeonRunService {
         this._dojoBoutId.set(null);
         this._sparring.set(null);
         this._resume = null;
+        this._joiningInProgress = false;
     }
 
     /** Arm a quicksave resume before changing to the dungeon scene. */
@@ -278,6 +311,32 @@ export class DungeonRunService {
         const floor = this._joinFloor;
         this._joinFloor = null;
         return floor;
+    }
+
+    /**
+     * Did this run start UNDER WAY? (doc 10 §2 cold join.)
+     *
+     * A live `runStart` means the party is setting off now and every client
+     * builds floor 1 together — there is nothing to catch up to. Following a
+     * whereabouts ANSWER means the opposite: the party has been fighting on
+     * that floor, enemies have moved and items have been taken, and the only
+     * honest source for that floor is the host's snapshot rather than the
+     * run seed (#462). The two cases are indistinguishable from the payload,
+     * so the difference is carried rather than guessed.
+     *
+     * One-shot, like `consumeJoinFloor`: it describes the arrival, not the
+     * run, and every floor after the first is entered with the party.
+     */
+    private _joiningInProgress = false;
+
+    setJoiningInProgress(): void {
+        this._joiningInProgress = true;
+    }
+
+    consumeJoiningInProgress(): boolean {
+        const joining = this._joiningInProgress;
+        this._joiningInProgress = false;
+        return joining;
     }
 
     /**

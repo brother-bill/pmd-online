@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SparArenaEntryService } from '../../services/party/spar-arena-entry.service';
+import { PartyRejoinService } from '../../services/party/party-rejoin.service';
 import type { OnDestroy, OnInit } from '@angular/core';
 import { ChangeDetectionStrategy, Component, effect, inject, isDevMode } from '@angular/core';
 import { BootScene } from '../../scenes';
@@ -21,6 +22,7 @@ import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/d
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
 import { EmoteWheelComponent } from '../../../shared/components/overlays/emote-wheel/emote-wheel.component';
+import { PartyRejoinBannerComponent } from '../../../shared/components/overlays/party-rejoin/party-rejoin-banner.component';
 import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser-gamepad';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
@@ -37,6 +39,7 @@ import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
         DungeonMoveWheelComponent,
         ChatWidgetComponent,
         EmoteWheelComponent,
+        PartyRejoinBannerComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -88,6 +91,11 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
 
     constructor() {
         inject(SparArenaEntryService);
+        // Built here, not lazily by whoever asks first: its OTHER job is
+        // answering a teammate's "where is the party?", and that question can
+        // land at any moment — including before this client has ever opened
+        // the banner it also drives.
+        inject(PartyRejoinService);
         // Touch devices: match the game's internal aspect to the VIEWPORT so
         // FIT fills the screen edge-to-edge in landscape (no letterbox bands
         // — the camera just shows more world horizontally). The DOM HUD keeps

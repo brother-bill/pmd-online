@@ -83,4 +83,74 @@ describe('party follow sync (doc 10 §2)', () => {
         expect(service.consumeSharedMissions()).toEqual(missions);
         expect(service.consumeSharedMissions()).toBeNull();
     });
+
+    it('joining in progress consumes once — it describes the arrival, not the run', () => {
+        service.setJoiningInProgress();
+        expect(service.consumeJoiningInProgress()).toBe(true);
+        // Every floor after the first is entered WITH the party, so there is
+        // nothing to cold-join into.
+        expect(service.consumeJoiningInProgress()).toBe(false);
+    });
+});
+
+/**
+ * "Where are you?" (owner, 2026-09-21). A rejoining teammate gets the run
+ * described back as a `RunStartPayload` because that is the shape
+ * `followPartyRun` already obeys — a second wire shape for one fact is how
+ * two copies drift apart.
+ */
+describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
+    let service: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(DungeonRunService);
+    });
+
+    it('answers nothing at all when we are not in a run', () => {
+        expect(service.describeForParty(0)).toBeNull();
+    });
+
+    it('carries the dungeon, the seed and the floor we are actually on', () => {
+        service.startRun(getDungeonByIndex(1)!, 4242);
+        expect(service.describeForParty(3)).toEqual({
+            dungeonId: 'tiny-woods',
+            runSeed: 4242,
+            floor: 3,
+        });
+    });
+
+    it('omits floor 1, which is where a follower lands anyway', () => {
+        service.startRun(getDungeonByIndex(1)!, 4242);
+        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242 });
+    });
+
+    it('names the pit and the raid by their own ids, not the skin they wear', () => {
+        service.startPitRun(11);
+        service.pitAdvanceTo(12);
+        expect(service.describeForParty(12)).toEqual({
+            dungeonId: 'the-pit',
+            runSeed: 11,
+            floor: 12,
+        });
+    });
+
+    it('stamps the raid week, so a follower whose clock disagrees can sit out', () => {
+        const raid = { sourceDungeonId: 'tiny-woods', boss: 'Mew', dexNo: 151 };
+        expect(service.startRaidRun({ weekKey: '2026-W38', raid } as never, 9)).toBe(true);
+        expect(service.describeForParty(2)).toMatchObject({
+            dungeonId: 'weekly-raid',
+            runSeed: 9,
+            floor: 2,
+            raidWeekKey: '2026-W38',
+        });
+    });
+
+    it('never invites a stranger into a dojo bout or a spar', () => {
+        // Both are authored, SEATED matches: a bout is a solo ladder fight
+        // and a spar's seats were agreed in the lobby, so neither has a seat
+        // for someone who just walked in.
+        service.startSparring({ seed: 7, ruleset: { mode: '1v1' } as never, seats: ['aaa'] });
+        expect(service.describeForParty(1)).toBeNull();
+    });
 });
