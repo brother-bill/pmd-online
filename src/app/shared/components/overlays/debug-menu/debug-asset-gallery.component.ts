@@ -26,6 +26,7 @@ import type {
     GalleryRow,
     GalleryVerdict,
 } from '../../../lib/gallery/asset-gallery';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /** Tab captions. Debug-only copy stays English, like the rest of F3. */
 const KIND_LABELS: Record<GalleryKind, string> = {
@@ -80,6 +81,7 @@ const KIND_LABELS: Record<GalleryKind, string> = {
         PmdCursorListDirective,
         PmdCursorRailComponent,
         PmdCursorRowDirective,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <app-pmd-dialog-frame
@@ -135,7 +137,7 @@ const KIND_LABELS: Record<GalleryKind, string> = {
                             [attr.tabindex]="slot.active ? 0 : -1"
                             (focus)="list.pointTo(slot.index)"
                             (click)="play(row)">
-                            <span class="key">{{ row.key }}</span>
+                            <span class="key" appAutoScrollLine>{{ row.key }}</span>
                             <span class="geom">{{ row.geometry }}</span>
                             <!-- The ledger's shelf + recommended source
                                  (doc 31 §7). Only this tab has one, and it
@@ -368,12 +370,14 @@ const KIND_LABELS: Record<GalleryKind, string> = {
                 background: rgba(122, 58, 58, 0.35);
             }
 
+            /* One line, panned rather than ellipsed (appAutoScrollLine
+               owns the overflow). An asset key is a long slash-separated
+               path whose TAIL is the identifying part, so an ellipsis here
+               cut off exactly the half worth reading. */
             .key {
                 flex: 1 1 auto;
                 min-width: 0;
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 color: #8fb8ff;
             }
 

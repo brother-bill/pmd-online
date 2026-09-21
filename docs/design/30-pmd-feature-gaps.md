@@ -49,11 +49,27 @@ Encore, Dusclops gets Curse.
 
 **What G4b deliberately did not do.**
 
-- **Allies still do not tick statuses.** `processSharedWorldPhase` ticks the
-  leader and the enemies, never the party — so an ally's poison has never
-  ticked either, and an enemy's Leech Seed on your partner is inert for the
-  same pre-existing reason. Fixing it is a one-line loop and a balance
-  change to every DoT in the game at once, which is not G4b's to make.
+- ~~**Allies still do not tick statuses.**~~ **Done 2026-09-21.** The gap
+  was real for the reason G4b named: `processSharedWorldPhase` ticked the
+  leader and the enemies and nothing ticked the party, so an ally's poison
+  never hurt it, an enemy's Leech Seed on your partner drained nothing, and
+  a timed status on an ally never ran out. Sleep/paralysis/confusion only
+  looked right because those gate the ACTION, which the ally phase already
+  asked about. `TurnEngine.tickAllyStatuses` now walks the party through the
+  same `StatusEngine.tick` and the same `StatusTickEnv` the leader and the
+  enemies use — in `processPersonalWorldPhase`, NOT the shared one: an ally
+  belongs to the body it follows, so it ages when its owner acts (doc 10
+  §3), and ticking it on the floor's round clock would age a free-roamer's
+  partner off a teammate's fight across the map. A faint goes through the
+  existing `defeatEntity` pipeline (Reviver Seed prompt, faint animation,
+  removal, annihilation check) rather than a second death path. Owner-
+  authoritative in MP by construction — `getAllAllies()` drops `isRemotePeer`
+  mirrors, so exactly one client rolls a given ally's poison and presence
+  carries the resulting HP to everyone else. The balance change G4b did not
+  want to make unilaterally is behind `BALANCE.allyStatusTickScale`, which
+  ships at `1` (PMD parity) and is applied INSIDE the tick, so the log line,
+  the HP that leaves the ally and the HP a Leech Seed hands its seeder are
+  one number. `ally-status-tick.spec.ts`.
 - **Rivalry is still `kind: 'none'`.** Entities carry a gender now, but the
   damage path has no gender term to thread it into (@smogon/calc defaults
   both sides genderless, and our explicit PMD modifiers don't ask).
