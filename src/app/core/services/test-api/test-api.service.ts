@@ -1771,8 +1771,22 @@ export class TestApiService {
                 })),
             /** Slots in use vs. the rank's slot cap. */
             runBagSlots: () => ({ used: this.store.inventorySlots(), cap: this.store.bagCap() }),
-            /** Spring a Sticky Trap by hand (G1 wires the real trap). */
+            /** Spring a Sticky Trap by hand, bag side (G1 wires the real trap). */
             stickRandomItem: () => this.store.makeRandomItemSticky(),
+            /**
+             * The party's held items and whether each is stuck (doc 30 §1.4) —
+             * the held half of `runBagStacks`, so a probe can watch a Sticky
+             * Trap glue a scarf on and a Cleanse Orb take it off again.
+             */
+            heldItems: () =>
+                [this.store.playerEntity(), ...this.store.allyEntities()]
+                    .filter((e): e is NonNullable<typeof e> => !!e)
+                    .map(e => ({
+                        id: e.id,
+                        speciesName: e.speciesName,
+                        heldItem: e.heldItem ?? null,
+                        sticky: e.heldItemSticky === true,
+                    })),
 
             // ─── run-state quicksave (doc 05 §4) ───
             getRunState: (dungeonId?: string) => this.db.getRunState(dungeonId),

@@ -957,7 +957,15 @@ export class SaveService {
         patch: Partial<
             Pick<
                 PmdRosterEntry,
-                'level' | 'xp' | 'moves' | 'pp' | 'heldItem' | 'partySlot' | 'iq' | 'statBoosts'
+                | 'level'
+                | 'xp'
+                | 'moves'
+                | 'pp'
+                | 'heldItem'
+                | 'heldItemSticky'
+                | 'partySlot'
+                | 'iq'
+                | 'statBoosts'
             >
         >,
     ): Promise<void> {

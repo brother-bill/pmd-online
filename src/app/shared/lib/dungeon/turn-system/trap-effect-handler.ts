@@ -1,5 +1,6 @@
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { BALANCE } from '../../../config/balance.config';
+import { EventBus, AppEvents } from '../../../events';
 import { TrapType, TRAP_DEFS, trapDisplayName } from '../../../config/trap-table';
 import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
 import { pick, randInt } from '../rng';
@@ -135,29 +136,72 @@ export class TrapEffectHandler {
     }
 
     /**
-     * Sticky Trap: one bag STACK is glued down.
+     * Sticky Trap: one STACK in the bag, or the stepper's own HELD item, is
+     * glued down.
      *
      * The flag this sets is G5's (doc 30 §1.4), and G5 has landed, so the
-     * trap now has teeth: the stuck stack refuses to be used, thrown, given,
+     * trap has teeth: the stuck stack refuses to be used, thrown, given,
      * dropped, sold or deposited, it is marked as stuck in the bag, storage
      * and shop lists, it survives a save and a run collapse — and a Cleanse
      * Orb is the only way out of it.
      *
      * It sticks a SLOT, not every pile of that item: with 99 Oran Berries
      * and a 21 overflow stack, you lose one of the two.
+     *
+     * ## Whose item, and the one draw
+     *
+     * Same rule the Trip Trap learned on 2026-09-20: only the LEADER carries
+     * the bag, so only the leader can lose a bag item to this. Everything
+     * else risks what it is HOLDING — which is the EoS behaviour the wiki
+     * describes ("held items never become sticky, although bag items do" is
+     * about the bag's own copies of held items, not about a scarf already
+     * tied on) and the half doc 30 §1.4 listed as missing. An enemy's held
+     * item is explicitly out of scope, so a wild that steps on one is simply
+     * unlucky about nothing.
+     *
+     * The roll is UNIFORM over candidate slots and is drawn exactly ONCE:
+     * every clean bag slot counts as one, the stepper's clean held item as
+     * `BALANCE.stickyTrapHeldItemWeight`. Bag slots are numbered first, so
+     * with the held weight at 0 the draw is bit-for-bit what it was before
+     * held items joined — a Sticky Trap costs the seeded stream one `randInt`
+     * whatever it lands on, which is what keeps a party in sync (doc 10 §2).
      */
     sticky(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
-        if (!entity.isPlayer) {
+        if (!entity.isPlayer && !entity.isAlly) {
             context.addMessage(`Nothing happened to ${entity.speciesName}.`);
             return {};
         }
-        const stuck = this.store.makeRandomItemSticky();
-        if (!stuck) {
-            context.addMessage('Nothing in the bag to stick!');
+        const bagSlots = entity.isPlayer ? this.store.stickableSlots() : [];
+        const heldWeight =
+            entity.heldItem && !entity.heldItemSticky
+                ? Math.max(0, Math.floor(BALANCE.stickyTrapHeldItemWeight))
+                : 0;
+        const total = bagSlots.length + heldWeight;
+        if (total === 0) {
+            context.addMessage(
+                entity.isPlayer
+                    ? 'Nothing in the bag to stick!'
+                    : `Nothing happened to ${entity.speciesName}.`,
+            );
             return {};
         }
-        const name = ITEM_CONFIGS[stuck]?.name ?? stuck;
-        context.addMessage(`The ${name} became sticky!`);
+        const roll = randInt(total);
+        if (roll < bagSlots.length) {
+            const stuck = this.store.makeInventorySlotSticky(bagSlots[roll]);
+            if (stuck) {
+                context.addMessage(`The ${ITEM_CONFIGS[stuck]?.name ?? stuck} became sticky!`);
+            }
+            return {};
+        }
+        const held = entity.heldItem as string;
+        entity.heldItemSticky = true;
+        // The scene writes the flag straight to the holder's roster entry,
+        // the way it already does for an equip (doc 06 §3.5) — a run that
+        // ends in a collapse still comes home with the item stuck on.
+        EventBus.emit(AppEvents.HELD_ITEM_STICKY, { targetId: entity.id, sticky: true });
+        context.addMessage(
+            `The ${ITEM_CONFIGS[held]?.name ?? held} stuck to ${entity.speciesName}!`,
+        );
         return {};
     }
 
@@ -257,10 +301,16 @@ export class TrapEffectHandler {
         return {};
     }
 
-    /** Shake an ally's or a mob's held item loose; null when it holds none. */
+    /**
+     * Shake an ally's or a mob's held item loose; null when it holds none —
+     * or when what it holds is STUCK (doc 30 §1.4). A Sticky Trap that could
+     * be undone by tripping over the next one would be no trap at all, and
+     * `dropRandomItem` already skips stuck piles on the bag side, so this is
+     * the same rule on the other inventory.
+     */
     private dropHeldItem(entity: DungeonEntity): string | null {
         const held = entity.heldItem;
-        if (!held) return null;
+        if (!held || entity.heldItemSticky) return null;
         entity.heldItem = null;
         return held;
     }
