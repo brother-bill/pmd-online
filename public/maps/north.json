@@ -1694,16 +1694,6 @@
      "visible": true
     },
     {
-     "id": 166,
-     "name": "Mission_Board",
-     "x": 88,
-     "y": 544,
-     "width": 40,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 167,
      "name": "Shop",
      "x": 240,
