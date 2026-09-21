@@ -41,9 +41,11 @@ import { ProgressService } from '../../../../core/services/progress/progress.ser
 import { TranslationService } from '@singularity/ngx-utils';
 import { AppEvents, EventBus } from '../../../events';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /**
  * One posting on the board, whichever tab pinned it up.
@@ -106,26 +108,33 @@ interface BoardRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
+        PmdTabStripComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <app-pmd-dialog-frame label="Bulletin board" scroll="none">
             <h2 class="title" pmdDialogHeader>Bulletin Board</h2>
-            <div class="tabs" role="tablist" pmdDialogHeader>
-                @for (t of tabs; track t.key) {
-                <button
-                    type="button"
-                    role="tab"
-                    class="tab"
-                    [attr.aria-selected]="tab() === t.key"
-                    [class.active]="tab() === t.key"
-                    (click)="switchTab(t.key)">
-                    {{ t.label }}
-                </button>
-                }
-            </div>
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
+                class="tabs"
+                pmdDialogHeader
+                [tabs]="tabs"
+                [selected]="tab()"
+                (selectedChange)="switchTab($event)"
+                ariaLabel="Bulletin board sections" />
+            <!-- One panel per tab, so the strip's aria-controls points at
+                 something and a shoulder press can land focus back in the
+                 list. It is a flex COLUMN that takes the body's leftover
+                 height, because that height is what the list measures its
+                 window against (see .pane below). -->
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(tab())"
+                [attr.aria-labelledby]="strip.tabId(tab())">
             <!-- The pinned notes are PROSE and stay prose: they are not
                  choosable, they wrap, and they sit outside the list so the
                  window never has to measure one of them. They yield their
@@ -172,8 +181,8 @@ interface BoardRow {
                     @for (slot of list.window(); track slot.item.id) { @let row = slot.item;
                     <li class="mission" [appPmdCursorRow]="slot">
                         <span class="lines">
-                            <span class="mission-title">{{ row.title }}</span>
-                            <span class="mission-detail">
+                            <span class="mission-title" appAutoScrollLine>{{ row.title }}</span>
+                            <span class="mission-detail" appAutoScrollLine>
                                 {{ row.detail }}
                                 <!-- The item a posting pays is rolled per posting
                                      (board-rewards.ts) — it is half of what makes
@@ -205,6 +214,7 @@ interface BoardRow {
                 </ul>
                 <app-pmd-cursor-rail [list]="list" />
             </div>
+            </div>
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
@@ -234,25 +244,19 @@ interface BoardRow {
             }
 
             .tabs {
-                display: flex;
-                gap: 4px;
+                display: block;
                 margin-bottom: 8px;
             }
 
-            .tab {
-                flex: 1;
-                background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px 4px 0 0;
-                color: inherit;
-                font: inherit;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                padding: 6px;
-                cursor: pointer;
-            }
-
-            .tab.active {
-                background: rgba(255, 255, 255, 0.25);
+            /* Carries the frame body's leftover height through to the
+               list, unchanged: the notes and the pane were direct flex
+               children of the body before this wrapper existed, and the
+               measured window depends on their flex rules surviving it. */
+            .tab-panel {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 auto;
+                min-height: 0;
             }
 
             /* The pinned notes YIELD to the list. They are the one part of
@@ -365,16 +369,17 @@ interface BoardRow {
                 min-width: 0;
             }
 
-            /* One line each, ellipsed. A wrapped line is a taller row, and
-               one taller row desynchronises the measured window from the rows
-               it measured. Both state their box rather than leaving 'normal'
+            /* One line each. A wrapped line is a taller row, and one taller
+               row desynchronises the measured window from the rows it
+               measured. Both state their box rather than leaving 'normal'
                to a font size the pane zoom varies: a posting carries ★ 🎁 🆘
-               ⛺ 📜, none of which Pokemon-MD has. */
+               ⛺ 📜, none of which Pokemon-MD has.
+               NOT ellipsed — a mission brief is the thing being read, and
+               half of one is worse than none. appAutoScrollLine pans it
+               and owns the overflow of both lines. */
             .mission-title,
             .mission-detail {
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 line-height: 1;
             }
 

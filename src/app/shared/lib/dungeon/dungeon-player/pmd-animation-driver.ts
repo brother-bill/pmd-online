@@ -397,7 +397,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (this.hasPlayableAnimation(animName, direction)) return animName;
 
         const fallback = this.firstPlayableAnim(animName, direction);
-        this.requestUpgrade(animName, fallback);
+        this.requestUpgrade(animName, fallback, direction);
         return fallback ?? animName;
     }
 
@@ -416,8 +416,20 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * a narrowed set that turns out to be wrong should show up while
      * someone is playing, not in a bug report. Never throws: a failed
      * upgrade leaves the fallback on screen.
+     *
+     * `playing` is what the caller will show meanwhile, and `undefined`
+     * there is the one case worth a second request: the sprite has NOTHING
+     * — no Idle, no Walk, nothing in the set that loaded — so it is blank
+     * rather than merely wrong, and waiting for the name the manifest does
+     * not have would keep it blank forever. Then the fallback CHAIN is
+     * asked for instead, restricted to names this variant really has, and
+     * `showWhenBlank` puts the first of them on screen when it lands.
      */
-    private requestUpgrade(animName: string, playing: string | undefined): void {
+    private requestUpgrade(
+        animName: string,
+        playing: string | undefined,
+        direction: Direction8,
+    ): void {
         if (this.upgradesRequested.has(animName)) return;
         this.upgradesRequested.add(animName);
 
@@ -428,7 +440,17 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const loaded = this.manager.getRequestedAnimationNames().join(', ') || 'none';
         const shown = playing ? `"${playing}"` : 'its last frame';
 
-        if (inManifest) void this.manager.loadAnimations([animName]).catch(() => undefined);
+        const request = inManifest
+            ? [animName]
+            : playing
+              ? []
+              : FALLBACK_ANIMS.filter(name => this.manager.hasAnimationInManifest(name));
+        if (request.length > 0) {
+            void this.manager
+                .loadAnimations(request)
+                .then(() => this.showWhenBlank(direction))
+                .catch(() => undefined);
+        }
 
         if (!isDevMode()) return;
         console.warn(
@@ -436,6 +458,23 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
                 ? `[PMD] ${species}: "${animName}" is not loaded (loaded: ${loaded}) — showing ${shown}, loading it on demand`
                 : `[PMD] ${species}: no "${animName}" animation in this variant's manifest (loaded: ${loaded}) — showing ${shown}`,
         );
+    }
+
+    /**
+     * An on-demand load has landed — show it if the sprite is still empty.
+     *
+     * The play call that triggered the upgrade has long since returned, so
+     * nothing else will ask again: a sprite that had nothing to fall back
+     * on stays blank until something re-plays it, and a standing NPC is
+     * played exactly once. Re-running `setIdle` re-resolves through
+     * `resolveLoadedAnim`, which now finds what just arrived. A sprite that
+     * IS playing something is left alone — interrupting a walk or an attack
+     * to idle would be a worse bug than the one this fixes.
+     */
+    private showWhenBlank(direction: Direction8): void {
+        if (!this.spritesAlive()) return;
+        if (this.sprite.anims.currentAnim) return;
+        this.setIdle(direction);
     }
 
     private resolvePlayableDirection(animName: string, direction: Direction8): Direction8 {

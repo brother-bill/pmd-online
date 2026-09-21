@@ -236,6 +236,8 @@ export class PeerGhostLayer {
     ): Promise<void> {
         try {
             const spriteInfo = getPMDSpriteInfo(species);
+            // A ghost WALKS (`render` plays it), so unlike a district's station
+            // keepers it pays for the Walk atlas on purpose.
             const manager = await this.loader.loadPokemon(this.scene, spriteInfo.spriteId, species, {
                 animations: this.opts.animations ?? HUB_NPC_ANIMATIONS,
             });

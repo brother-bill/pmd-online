@@ -19,6 +19,7 @@ import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { ALL_OFFSETS, deltaToDir, dirToDelta, DIRECTION_OFFSETS, manhattan } from '../grid-util';
 import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
+import { visibleTiles, type VisibleArea } from '../visibility';
 import { isEnemy } from './entity-queries';
 import type {
     ConfusionRedirect,
@@ -83,7 +84,7 @@ import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.serv
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { BALANCE } from '../../../config/balance.config';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../config/sprite-animation-sets';
-import { getItemDef } from '../../../config/item-registry';
+import { SEALED_KEY_ITEM_ID, getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
 import { hitsAllySide, WEATHER_SETTING_MOVES } from './move-support';
@@ -224,6 +225,19 @@ export class TurnEngine implements TurnEngineContext {
      */
     onHiddenStairs?: () => Promise<boolean>;
     /**
+     * The leader stepped onto a SEALED staircase holding a Key (doc 30
+     * §1.3.3): resolve true to spend the Key and take the chamber detour.
+     * Unset = declined, same inert-extra-staircase fallback as above.
+     */
+    onSealedStairs?: () => Promise<boolean>;
+    /**
+     * The leader stepped up to a Secret Bazaar counter (doc 30 §1.3.2). The
+     * scene opens the keeper's sheet and applies whatever was bought; the
+     * engine only awaits it, exactly as it awaits the checkout sheet.
+     * Unset = the keepers are scenery.
+     */
+    onBazaarStall?: (kind: string) => Promise<void>;
+    /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
      * host-ordered enemyActed/enemyHpSet events are replayed instead. A
@@ -240,6 +254,13 @@ export class TurnEngine implements TurnEngineContext {
     onRoundCompleted?: () => void;
     /** MP: the local session peer id — maps replicated hits to "my player". */
     localPeerId?: () => string;
+    /**
+     * MP: how many human teams share this enemy's EXP award (the shared
+     * floor's participation ledger). Only BALANCE.multiplayerXpShare ===
+     * 'split' reads it; on the default 'full' every participant's team is
+     * paid in full and the count never divides anything. Unset (solo) = 1.
+     */
+    xpParticipantCount?: (enemyId: string) => number;
     /**
      * MP spectator-down (doc 10 §5): true while at least one teammate is
      * still standing — our faint DOWNS us (hp 0, engine keeps running, we
@@ -864,7 +885,19 @@ export class TurnEngine implements TurnEngineContext {
                     await this.resolveShopCheckout();
                 }
 
-                if (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs())) {
+                if (
+                    tileResult.type === 'bazaar-stall' &&
+                    tileResult.stallKind &&
+                    (await this.visitBazaarStall(tileResult.stallKind))
+                ) {
+                    break;
+                }
+
+                if (
+                    (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs())) ||
+                    (tileResult.type === 'sealed-stairs' &&
+                        (await this.offerSealedStairs(tileResult.at)))
+                ) {
                     this.running = false;
                     this.store.syncEntities(this.snapshotEntities());
                     break;
@@ -1176,6 +1209,16 @@ export class TurnEngine implements TurnEngineContext {
             }
             return;
         }
+        // …and a STUCK held item can't be swapped out to make room for it
+        // (doc 30 §1.4). Refused before the bag is touched, so a refused
+        // give costs the player nothing but the message.
+        if (target.heldItemSticky && target.heldItem) {
+            const stuck = getItemDef(target.heldItem)?.name ?? target.heldItem;
+            this.addMessage(
+                `The ${stuck} is stuck to ${target.speciesName}! It won't come off.`,
+            );
+            return;
+        }
 
         const returned = target.heldItem ?? null;
         this.store.removeFromInventory(itemKey, 1);
@@ -1386,8 +1429,73 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
+        await this.tickAllyStatuses();
+
         this.applyNaturalRegen();
         return true;
+    }
+
+    /**
+     * The rest of the party's statuses, on the SAME beat and through the same
+     * `StatusEngine.tick` the leader and the enemies use (doc 30 §1.1). Until
+     * 2026-09-21 nothing ticked them at all: an ally's poison never hurt it,
+     * an enemy's Leech Seed on your partner drained nothing, and a status
+     * with a timer on an ally simply never ran out. Sleep, paralysis and
+     * confusion looked like they worked because those gate the ACTION, which
+     * the ally phase already asks about — the world-phase half was missing.
+     *
+     * Personal clock, not the shared one (doc 10 §3): an ally belongs to the
+     * body it follows, so it ages when its owner acts. Ticking the party on
+     * the floor's round clock would age a free-roamer's partner off a
+     * teammate's fight on the other side of the map.
+     *
+     * Owner-authoritative in MP by construction: `getAllAllies()` drops
+     * `isRemotePeer` mirrors, so a peer's partner is ticked on exactly one
+     * client — the one that owns it — and what peers see is the HP that
+     * client's presence carries. Nobody rolls the same poison twice.
+     */
+    private async tickAllyStatuses(): Promise<void> {
+        const party = this.getAllAllies();
+        if (party.length === 0) return;
+        let moved = false;
+        for (const ally of party) {
+            // Re-checked inside the loop: an earlier ally's Aftermath, or the
+            // seeder half of a drain, can move HP while we are walking it.
+            if (ally.stats.hp <= 0) continue;
+            const { damage } = this.statusEngine.tick(ally, m => this.addMessage(m), this);
+            if (damage <= 0) continue;
+
+            moved = true;
+            ally.stats.hp -= damage;
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: ally.id,
+                damage,
+                remainingHp: Math.max(0, ally.stats.hp),
+            });
+
+            if (ally.stats.hp <= 0) {
+                ally.stats.hp = 0;
+                this.addMessage(`${ally.speciesName} fainted!`);
+                // The ONE ally-defeat pipeline — the Reviver Seed prompt, the
+                // faint animation, removal, the annihilation check. A second
+                // death path here is how a revived partner ends up removed
+                // from the board anyway.
+                await this.defeatEntity(ally);
+            }
+        }
+        // Only when a bar actually moved — the HUD reads this snapshot every
+        // turn already, and an untouched party has nothing new to say.
+        if (moved) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * Per-body multiplier on status-tick damage (`StatusTickEnv`). The leader
+     * and the enemies are parity always; the party the player does not steer
+     * is what `BALANCE.allyStatusTickScale` softens.
+     */
+    tickDamageScale(entity: DungeonEntity): number {
+        if (!entity.isAlly || entity.isPlayer) return 1;
+        return BALANCE.allyStatusTickScale;
     }
 
     /**
@@ -1615,8 +1723,18 @@ export class TurnEngine implements TurnEngineContext {
                         await this.resolveShopCheckout();
                     }
                     if (
+                        tileResult.type === 'bazaar-stall' &&
+                        tileResult.stallKind &&
+                        (await this.visitBazaarStall(tileResult.stallKind))
+                    ) {
+                        return;
+                    }
+                    if (
                         tileResult.haltTurnLoop ||
-                        (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs()))
+                        (tileResult.type === 'hidden-stairs' &&
+                            (await this.offerHiddenStairs())) ||
+                        (tileResult.type === 'sealed-stairs' &&
+                            (await this.offerSealedStairs(tileResult.at)))
                     ) {
                         this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
@@ -2118,6 +2236,7 @@ export class TurnEngine implements TurnEngineContext {
             megaForme: this.playerAdapter.megaForme,
             statuses: (this.playerAdapter.statuses ?? []).map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
+            heldItemSticky: this.playerAdapter.heldItemSticky === true,
         });
 
         // Enemies
@@ -2161,6 +2280,7 @@ export class TurnEngine implements TurnEngineContext {
                 megaForme: ally.megaForme,
                 statuses: (ally.statuses ?? []).map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
+                heldItemSticky: ally.heldItemSticky === true,
             });
         }
 
@@ -2223,7 +2343,11 @@ export class TurnEngine implements TurnEngineContext {
         // Mission clients are solid (2026-07-15): characters never share a
         // tile, so rescues trigger from an ADJACENT tile instead of by
         // walking over the client (tile-interaction-handler)
-        if (this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasMissionClient) return false;
+        const tile = this.dungeonState.getTileStateAt(pos.x, pos.y);
+        if (tile?.hasMissionClient) return false;
+        // A Secret Bazaar keeper is solid for the same reason (doc 30
+        // §1.3.2) — you are served across the counter, never from behind it.
+        if (tile?.hasBazaarStall) return false;
 
         // Check if another entity occupies the tile
         const occupant = this.entityGrid.getAt(pos);
@@ -3407,15 +3531,50 @@ export class TurnEngine implements TurnEngineContext {
         if (!occupant) {
             this.entityGrid.add(adapter);
         } else if (occupant !== adapter) {
-            // Something claimed our tile while we were down — stand up on
-            // a free tile instead of inside another body
-            const pos = this.findRandomWalkableTile(adapter);
+            // Somebody walked onto our tile while we lay there — which is
+            // the whole point of a dead player not reserving one — so stand
+            // up on the NEAREST free tile instead of inside their body.
+            const pos = this.findNearestFreeTile(adapter, adapter.position);
             if (pos) {
                 adapter.warpTo(pos);
                 this.entityGrid.add(adapter);
             }
         }
         this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * Closest standable, unoccupied tile to `from` (the tile itself counts).
+     *
+     * Deliberately a deterministic ring walk and NOT `findRandomWalkableTile`:
+     * a revive happens on ONE client while the rest of the party plays on, and
+     * every `randInt` it drew would advance that client's seeded gameplay
+     * stream past everyone else's (rng.ts — one draw per call, determinism).
+     * Expanding chebyshev rings in a fixed scan order, so two clients asked
+     * the same question of the same board also get the same answer.
+     */
+    private findNearestFreeTile(
+        entity: DungeonEntity,
+        from: GridPosition,
+        maxRadius = 8,
+    ): GridPosition | null {
+        const free = (pos: GridPosition) =>
+            this.isWalkableFor(entity, pos) &&
+            // Warping INTO a wall strands non-ghosts watching a ghost
+            // arrive; keep revives on open tiles for everyone.
+            this.isWalkable(pos) &&
+            !this.getEntityAt(pos);
+        if (free(from)) return { ...from };
+        for (let radius = 1; radius <= maxRadius; radius++) {
+            for (let dx = -radius; dx <= radius; dx++) {
+                for (let dy = -radius; dy <= radius; dy++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+                    const pos = { x: from.x + dx, y: from.y + dy };
+                    if (free(pos)) return pos;
+                }
+            }
+        }
+        return null;
     }
 
     /** A new spar game restores the local fighter; peers restore their own copies. */
@@ -3586,11 +3745,18 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * How long a grid step should take this round (grid-walk.ts).
      *
-     * The leader is integrated per frame and the followers tween, so the only
-     * way the party lands together is for the tween to be handed the leader's
-     * own remaining step. When he is not stepping — he swung, used an item,
-     * or an MP world tick is driving the round — there is nothing to match,
-     * and a walk is one orthogonal tile at the shared pace.
+     * NOT the length of a follower's walk tween. That is the whole of
+     * grid-walk.ts's header: a follower covers its OWN distance at the shared
+     * pace, and sizing its tween from the leader's remaining step instead
+     * (2026-09-20, reverted the same day) gave a speed that changed every
+     * round — shake, blur, and rounds that stopped converting presses on a
+     * slow box. Anything that starts reading this for a WALK is reintroducing
+     * that; `grid-walk.spec.ts` feeds an absurd 337 here so it fails loudly.
+     *
+     * What is left is the round-length question for callers that have no
+     * distance of their own. When the leader is not stepping — he swung, used
+     * an item, or an MP world tick is driving the round — there is nothing to
+     * match, and a step is one orthogonal tile at the shared pace.
      */
     stepDurationMs(): number {
         const running = this.isRunning();
@@ -3618,8 +3784,51 @@ export class TurnEngine implements TurnEngineContext {
     /** Rooms already fully revealed this floor (avoid per-step rescans). */
     private revealedRooms = new Set<number>();
 
+    /**
+     * What the leader can see from `pos` on a dark floor (doc 30 §1.3), or
+     * null on a floor with no darkness to apply. Built here rather than
+     * passed in: the engine already holds the two things the state needs —
+     * the store's floor flags and the tile data's room indices.
+     */
+    visibleArea(pos?: GridPosition): VisibleArea | null {
+        // Optional calls, like `isMpPuppet?.()` beside them: the engine is
+        // built over a duck-typed store in a dozen specs, and a floor flag
+        // that did not exist yesterday must read as "no darkness" there
+        // rather than throw into the walk loop.
+        const darkness = this.store.floorDarkness?.() ?? 'none';
+        if (darkness === 'none' || this.store.floorLit?.()) return null;
+        const terrain = this.store.terrainData();
+        if (!terrain) return null;
+        return visibleTiles(
+            {
+                darkness,
+                width: terrain.length,
+                height: terrain[0]?.length ?? 0,
+                roomIndexAt: (x, y) => this.dataManager.getTileAt(x, y)?.roomIndex ?? 0xff,
+            },
+            pos ?? this.playerAdapter.position,
+        );
+    }
+
     private markTilesAroundPlayer(pos?: GridPosition): void {
         pos = pos ?? this.playerAdapter.position;
+
+        // A dark floor remembers exactly what it SHOWED you: the minimap is
+        // fed the same set the mask erases, so "the map knows a room you
+        // walked past in the dark" cannot happen (doc 30 §1.3).
+        const area = this.visibleArea(pos);
+        if (area && !area.unlimited) {
+            this.store.markExplored(
+                [...area.tiles].map(key => {
+                    const [x, y] = key.split(',').map(Number);
+                    return { x, y };
+                }),
+            );
+            this.revealAdjacentHiddenStairs(pos);
+            this.syncMinimapPois();
+            return;
+        }
+
         const explored: { x: number; y: number }[] = [];
         for (let dx = -5; dx <= 5; dx++) {
             for (let dy = -5; dy <= 5; dy++) {
@@ -3713,6 +3922,54 @@ export class TurnEngine implements TurnEngineContext {
         // staircase you said no to is not a floor you left.
         commitShopTheft(this.store, m => this.addMessage(m));
         EventBus.emit(AppEvents.HIDDEN_STAIRS_TAKEN, { floor: this.store.floorNumber() });
+        return true;
+    }
+
+    /**
+     * Step up to a Secret Bazaar counter (doc 30 §1.3.2). Returns true when
+     * the run is over, which is Shedinja's whole trade.
+     *
+     * The HP sync and the escape handling are HERE and not in the scene
+     * because they are not the bazaar's: a paid heal moves HP and every
+     * other HP change in this engine is followed by `syncEntities`, and
+     * ending a run by walking out with unpaid wares is theft, which the
+     * Escape Orb's own branch already spells out. One rule, one place.
+     */
+    private async visitBazaarStall(kind: string): Promise<boolean> {
+        await this.onBazaarStall?.(kind);
+        this.store.syncEntities(this.snapshotEntities());
+        if (this.store.endReason() !== 'escape') return false;
+        commitShopTheft(this.store, m => this.addMessage(m));
+        this.stop();
+        return true;
+    }
+
+    /**
+     * Ask whether to spend the Key on this sealed staircase (doc 30 §1.3.3).
+     *
+     * The Key leaves the bag HERE and only here, on acceptance — the tile
+     * handler has already proved there is one, and taking it on the step
+     * would charge a player for walking over a door and saying no. The order
+     * inside matters for the same reason the hidden staircase's does: the
+     * lock turns, then the theft is committed, then the floor is left.
+     */
+    private async offerSealedStairs(at?: GridPosition): Promise<boolean> {
+        if (!this.onSealedStairs) return false;
+        if (!(await this.onSealedStairs())) {
+            this.addMessage('You left the sealed staircase alone.');
+            return false;
+        }
+        if (this.store.removeFromInventory(SEALED_KEY_ITEM_ID, 1) <= 0) {
+            // Something spent the last Key between the step and the answer
+            // (a full-bag swap, a Sticky trap conversion). Refusing here is
+            // the only honest outcome — the alternative is a free chamber.
+            this.addMessage('The Key is gone. The lock does not move.');
+            return false;
+        }
+        if (at) this.dungeonState.unsealStairsAt(at.x, at.y);
+        this.addMessage('The Key turned, and the seal broke with a crack!');
+        commitShopTheft(this.store, m => this.addMessage(m));
+        EventBus.emit(AppEvents.SEALED_STAIRS_TAKEN, { floor: this.store.floorNumber() });
         return true;
     }
 
@@ -4134,6 +4391,14 @@ export class TurnEngine implements TurnEngineContext {
         if (this.tryReviverIntercept(this.playerAdapter)) return true;
 
         this.playerAdapter.stats.hp = 0;
+        // Death leaves the board (owner report 2026-09-21). The combat
+        // defeat pipeline already takes the body off the grid, but the
+        // upkeep deaths — starvation, DoT, weather, a trap — reach here
+        // without going through it, and a corpse left in the index reserves
+        // its tile: a teammate walking over it could not have their MIRROR
+        // placed here, so their ghost and the entity enemies swing at drift
+        // apart. `remove` is idempotent, so doing it for every path is safe.
+        this.entityGrid.remove(this.playerAdapter);
         if (this.mpSpectatorDown?.()) {
             // Teammates still standing: we go DOWN, not out. The engine
             // keeps running (the player-phase idles while hp is 0) so
@@ -4155,11 +4420,50 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * XP on kill, PMD share rule: killer 100%, other party members 50%
+     * XP on OUR kill, PMD share rule: killer 100%, other party members 50%
      * (doc 03 §5). Level-ups recompute stats and learn level-up moves.
      */
     private async awardExperience(killer: DungeonEntity, defeated: DungeonEntity): Promise<void> {
         if (defeated.isPlayer || defeated.isAlly) return;
+        await this.grantPartyExperience(
+            { speciesName: defeated.speciesName, level: defeated.stats.level },
+            killer.id,
+            this.xpParticipantCount?.(defeated.id) ?? 1,
+        );
+    }
+
+    /**
+     * XP on a TEAMMATE's kill (owner report 2026-09-21: "it should be shared
+     * among party members … unless the player wasn't involved in the combat
+     * at all"). The host froze the roster of everyone who was in combat
+     * range of that enemy while it lived and fanned it out with the ordered
+     * `enemyDefeated`; a client that finds itself on the list pays its own
+     * team here, through the same path its own kills use — so the moves,
+     * the stat gains, the level-up line and the fanfare are the real ones.
+     *
+     * Our LEADER takes the killer's share: the kill was their fight too,
+     * and they are the only body on this client that was ever in it. Their
+     * allies take the classic 50%, exactly as on a local kill.
+     */
+    async awardSharedExperience(
+        defeated: { speciesName: string; level: number },
+        participants = 1,
+    ): Promise<void> {
+        if (!this.running) return;
+        await this.grantPartyExperience(defeated, null, participants);
+    }
+
+    /**
+     * The one XP payout. `killerId` names the local body that landed the
+     * blow, or null when the kill landed on a teammate's client and the
+     * leader stands in for them. `participants` is how many human teams the
+     * award is shared between — read only by BALANCE.multiplayerXpShare.
+     */
+    private async grantPartyExperience(
+        defeated: { speciesName: string; level: number },
+        killerId: string | null,
+        participants = 1,
+    ): Promise<void> {
         // Dojo bouts award nothing (dojo-config): the party on the mat is a
         // set of level-capped copies that are thrown away at the door, so
         // levelling them would be a lie told with a real level-up jingle.
@@ -4169,14 +4473,24 @@ export class TurnEngine implements TurnEngineContext {
         const bst = species
             ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0)
             : 300;
+        const shares =
+            BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;
         const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
         for (const member of party) {
+            // A body that is down earns nothing, including from a fight it
+            // was in before it fell — the fainted-player rule is the older
+            // one and it stays (the roster keeps their name; this is what
+            // declines to spend it).
             if (member.stats.hp <= 0) continue;
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
             // Scaled per recipient: each member's own level damps/boosts the yield.
-            const total = xpYield(bst, defeated.stats.level, member.stats.level);
+            const total = xpYield(bst, defeated.level, member.stats.level);
             // Exp. Go-Getter (×1.5) / Exp. Elite (×2) IQ skills boost the yield.
-            const gained = Math.round(shareXp(total, member.id === killer.id) * iqXpMultiplier(member));
+            const isKillersShare = killerId === null ? member.isPlayer === true : member.id === killerId;
+            const gained = Math.max(
+                1,
+                Math.round((shareXp(total, isKillersShare) * iqXpMultiplier(member)) / shares),
+            );
 
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the

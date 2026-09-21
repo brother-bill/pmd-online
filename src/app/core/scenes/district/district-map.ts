@@ -224,6 +224,63 @@ export function objectsFrom(layer?: TiledObjectLayerLike | null): DistrictObject
     return out;
 }
 
+/**
+ * The four ways a player can be walking when they come through a door — the
+ * direction they head INTO the map, not the edge they came from.
+ */
+export type Facing = 'N' | 'S' | 'E' | 'W';
+
+/**
+ * How far from a map edge a marker still counts as being ON it.
+ *
+ * The walk-up radius is the game's own "you are at this thing" distance, so a
+ * marker within one of an edge is that edge's door. It separates the shipped
+ * ones by a wide margin either way: the district gates sit 12–24px out, and the
+ * nearest thing that must NOT resolve (`entrance_center`, the crossroads point
+ * five maps carry) is 140px out at its closest. See
+ * `BALANCE.walkUpPromptRadiusPx`, which this deliberately tracks.
+ */
+const EDGE_SLACK_PX = 56;
+
+/**
+ * Which way a player walks when they enter here — or null when this marker is
+ * not an edge door at all (doc 32 §6; `station-reach.ts`'s lane oracle).
+ *
+ * A Stations point carries no direction and an Exits rect carries no direction,
+ * which is why the reach harness could only ever ask "reachable from
+ * somewhere". But the direction does not need authoring: it is a fact about the
+ * geometry. A marker hard against the west edge is the west gate, and everyone
+ * who comes through it is walking east. Deriving it beats adding a Tiled
+ * property, which would mean re-cutting eleven maps to carry a number that
+ * could then contradict where the marker actually is.
+ *
+ * Two kinds of marker correctly get null, and neither is a gap:
+ *
+ * - **Interior doors.** `entrance_post_office` is a door into a BUILDING, and
+ *   `entrance_center` is a crossroads. Neither is a way into the map, so
+ *   neither has an inward direction to give.
+ * - **Terrain maps whose playable area stops short of the canvas.** The seven
+ *   base terrains put their exits on a full-width trigger band inside a
+ *   scenery border (forest's is 80px in) and drop the player at a `spawn` in
+ *   the middle of the map rather than at an edge. There is no lane to walk
+ *   there, so there is nothing for a null to hide.
+ *
+ * Ties cannot happen on a real map — a marker equidistant from two edges is in
+ * a corner and is not a door — and the first-listed wins if they ever do.
+ */
+export function edgeFacing(point: MapPoint, mapW: number, mapH: number): Facing | null {
+    const gaps: [Facing, number][] = [
+        // Hard against the west edge → you walk east, and so on round.
+        ['E', point.x],
+        ['W', mapW - point.x],
+        ['S', point.y],
+        ['N', mapH - point.y],
+    ];
+    let best: [Facing, number] = gaps[0];
+    for (const gap of gaps) if (gap[1] < best[1]) best = gap;
+    return best[1] <= EDGE_SLACK_PX ? best[0] : null;
+}
+
 /** Exit trigger rects by name from an "Exits" object layer. */
 export function exitRectsFrom(layer?: TiledObjectLayerLike | null): Map<string, MapRect> {
     const out = new Map<string, MapRect>();

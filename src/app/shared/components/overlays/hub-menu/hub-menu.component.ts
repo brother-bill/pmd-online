@@ -26,6 +26,7 @@ import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /** One browsable entry — a bag item or a leader move (doc 29 §7b). */
 interface MenuEntry {
@@ -89,7 +90,10 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
     selector: 'app-hub-menu',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
+    imports: [
+        PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
+    ],
     template: `
         @if (menuState() !== 'closed') {
         <div class="ground-menu-backdrop" (click)="closeMenu()"></div>
@@ -163,7 +167,7 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
                             [attr.tabindex]="slot.active ? 0 : -1"
                             (pointerenter)="hoverRow($event, list, slot.index)"
                             (click)="activate(entry)">
-                            <span class="item-name">{{ entry.label }}</span>
+                            <span class="item-name" appAutoScrollLine>{{ entry.label }}</span>
                             @if (entry.aside) {
                             <span class="item-count">{{ entry.aside }}</span>
                             }
@@ -242,11 +246,13 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
                 line-height: 1;
             }
 
+            /* One line, panned rather than ellipsed (appAutoScrollLine,
+               which owns the overflow): a hub station's name is the only
+               thing distinguishing one menu row from the next, and the row
+               may not grow a second line without breaking the window. */
             .item-name {
                 min-width: 0;
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
 
             /* The rail sits inside the panel's own padding, not the list's. */

@@ -36,6 +36,28 @@ import type { EventMap, TypedEventEmitter } from '../../../shared/events/event-t
  */
 const SETTING_TEAM_TALK = 'teamTalk';
 const SETTING_MUTES = 'chatMutedNameHashes';
+/**
+ * How long an incoming line waits for its sender's PRESENCE before it is
+ * given up on, and how many of them may wait at once (per sender).
+ *
+ * Chat and presence are two Trystero actions on one room, and nothing orders
+ * them: the first thing a joiner says routinely overtakes the presence packet
+ * that names them. `receive` below needs the name (mutes are by team name),
+ * so it used to drop those lines — permanently, even though the presence that
+ * would have made them renderable landed a fraction of a second later. That
+ * is the "I say hi the moment I join and he never sees it, while everything
+ * he sends reaches me" report (owner, 2026-09-21), and it is one-sided for a
+ * structural reason: the peer already in the room answers `onPeerJoin` with
+ * presence, so the JOINER knows them before their first line arrives, and the
+ * joiner's own presence is still in flight the other way.
+ *
+ * The window is generous next to `PRESENCE_INTERVAL_MS` (3s) so a single lost
+ * heartbeat still resolves, and the queue is small because the send throttle
+ * caps a peer at one line per second — anything beyond this is not a greeting
+ * race, it is a peer talking at a client that never learned who they are.
+ */
+const PENDING_PRESENCE_MS = 10_000;
+const PENDING_PER_PEER = 8;
 // TODO(T0): move to pmdTownRecords.quickChatUnlocked once the town-records
 // collection lands — profile.settings is the documented interim home.
 const SETTING_UNLOCKED = 'quickChatUnlocked';
@@ -69,6 +91,20 @@ export class ChatService {
     );
     private readonly throttle = new ChatSendThrottle();
     private seq = 0;
+    /**
+     * Lines waiting for their sender's presence — see PENDING_PRESENCE_MS.
+     *
+     * Each carries the share code it was said under. That is not belt and
+     * braces: the log-clear effect below cannot do this job, because an
+     * effect runs a tick AFTER the signal it watches changes, and a line
+     * parked inside that tick would be wiped by a party change it arrived
+     * before. Stamping the code answers "does this still belong here?"
+     * at the moment it is asked instead.
+     */
+    private readonly pending = new Map<
+        string,
+        { payload: ChatPayload; at: number; code: string | null }[]
+    >();
 
     private readonly _entries = signal<readonly ChatEntry[]>([]);
     readonly entries = this._entries.asReadonly();
@@ -137,6 +173,23 @@ export class ChatService {
             this.log.clear();
             this._entries.set([]);
             this._unread.set(0);
+        });
+
+        // Presence landing is what makes a parked line renderable (see
+        // PENDING_PRESENCE_MS). Reading `peers()` here is the subscription:
+        // every presence packet re-runs this, and it is a no-op — not even a
+        // map iteration — while nothing is waiting.
+        effect(() => {
+            const peers = this.session.peers();
+            if (this.pending.size === 0) return;
+            for (const peer of peers) this.flushPending(peer.peerId);
+            // A sender who never resolved (they left before their presence
+            // landed, or they were never really there) would otherwise hold
+            // their queue for the life of the party.
+            const cutoff = Date.now() - PENDING_PRESENCE_MS;
+            for (const [peerId, queue] of this.pending) {
+                if ((queue[queue.length - 1]?.at ?? 0) < cutoff) this.pending.delete(peerId);
+            }
         });
     }
 
@@ -279,13 +332,50 @@ export class ChatService {
         if (!this.chatEnabled) return;
         const peer = this.session.peers().find(p => p.peerId === fromPeerId);
         // Presence hasn't landed yet — no name means no mute check is
-        // possible, so the safe move is to drop rather than render
-        if (!peer) return;
+        // possible, so this cannot render YET. Park it (see
+        // PENDING_PRESENCE_MS): dropping it was a permanent loss for a race
+        // that resolves itself in well under a second.
+        if (!peer) {
+            const queue = this.pending.get(fromPeerId) ?? [];
+            queue.push({ payload, at: Date.now(), code: this.session.shareCode() });
+            // Oldest out first: a flood is a peer we may never identify, and
+            // the newest line is the one still worth showing if we do.
+            this.pending.set(fromPeerId, queue.slice(-PENDING_PER_PEER));
+            return;
+        }
         const entry = this.log.addRemote(payload, fromPeerId, {
             name: peer.name,
             badge: peer.badge,
         });
         if (entry) this.onEntryAdded(entry, fromPeerId);
+    }
+
+    /**
+     * Deliver whatever was parked for a peer whose presence has now landed.
+     *
+     * Order is preserved (the queue is arrival order, and `ChatLog.insert`
+     * re-sorts by the wire's own (ts, peerId, seq) anyway), and the log's
+     * (peerId, seq) de-duplication makes a double flush harmless — which is
+     * what lets the effect above run on every presence packet without
+     * tracking which peers it has already drained.
+     */
+    private flushPending(fromPeerId: string): void {
+        const queue = this.pending.get(fromPeerId);
+        if (!queue) return;
+        const peer = this.session.peers().find(p => p.peerId === fromPeerId);
+        if (!peer) return;
+        this.pending.delete(fromPeerId);
+        const cutoff = Date.now() - PENDING_PRESENCE_MS;
+        const code = this.session.shareCode();
+        for (const { payload, at, code: saidUnder } of queue) {
+            // Too old to read as live, or said in a party this is no longer.
+            if (at < cutoff || saidUnder !== code) continue;
+            const entry = this.log.addRemote(payload, fromPeerId, {
+                name: peer.name,
+                badge: peer.badge,
+            });
+            if (entry) this.onEntryAdded(entry, fromPeerId);
+        }
     }
 
     private onEntryAdded(entry: ChatEntry, speakerId: string): void {

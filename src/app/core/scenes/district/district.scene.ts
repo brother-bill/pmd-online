@@ -21,7 +21,7 @@ import { StoryStateService } from '../../services/story/story-state.service';
 import { ChatService } from '../../services/chat/chat.service';
 import { HubChatterService } from '../../services/story/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
@@ -802,13 +802,15 @@ export abstract class DistrictScene extends BaseScene {
         if (!station.npcId) return;
         if (forgotten && (station.forgottenAs ?? 'hidden') === 'hidden') return;
         try {
-            // Counter NPCs only idle — skip the ~30 combat/cutscene atlases a
-            // full variant load would fetch per species.
+            // Counter NPCs only idle — one atlas group, not the ~35 a full
+            // variant load would fetch and not the Walk they never play.
+            // A species whose dump has no Idle gets Walk INSTEAD
+            // (`ANIMATION_FALLBACKS`), so it is one group either way.
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 station.npcId,
                 station.npcName ?? station.key,
-                { animations: HUB_NPC_ANIMATIONS, shiny: station.shiny },
+                { animations: HUB_STATION_ANIMATIONS, shiny: station.shiny },
             );
             if (!manager || !this.scene.isActive()) return;
             // The manager is cached per SPECIES, so a variant switch is

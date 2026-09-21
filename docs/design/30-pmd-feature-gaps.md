@@ -49,11 +49,27 @@ Encore, Dusclops gets Curse.
 
 **What G4b deliberately did not do.**
 
-- **Allies still do not tick statuses.** `processSharedWorldPhase` ticks the
-  leader and the enemies, never the party — so an ally's poison has never
-  ticked either, and an enemy's Leech Seed on your partner is inert for the
-  same pre-existing reason. Fixing it is a one-line loop and a balance
-  change to every DoT in the game at once, which is not G4b's to make.
+- ~~**Allies still do not tick statuses.**~~ **Done 2026-09-21.** The gap
+  was real for the reason G4b named: `processSharedWorldPhase` ticked the
+  leader and the enemies and nothing ticked the party, so an ally's poison
+  never hurt it, an enemy's Leech Seed on your partner drained nothing, and
+  a timed status on an ally never ran out. Sleep/paralysis/confusion only
+  looked right because those gate the ACTION, which the ally phase already
+  asked about. `TurnEngine.tickAllyStatuses` now walks the party through the
+  same `StatusEngine.tick` and the same `StatusTickEnv` the leader and the
+  enemies use — in `processPersonalWorldPhase`, NOT the shared one: an ally
+  belongs to the body it follows, so it ages when its owner acts (doc 10
+  §3), and ticking it on the floor's round clock would age a free-roamer's
+  partner off a teammate's fight across the map. A faint goes through the
+  existing `defeatEntity` pipeline (Reviver Seed prompt, faint animation,
+  removal, annihilation check) rather than a second death path. Owner-
+  authoritative in MP by construction — `getAllAllies()` drops `isRemotePeer`
+  mirrors, so exactly one client rolls a given ally's poison and presence
+  carries the resulting HP to everyone else. The balance change G4b did not
+  want to make unilaterally is behind `BALANCE.allyStatusTickScale`, which
+  ships at `1` (PMD parity) and is applied INSIDE the tick, so the log line,
+  the HP that leaves the ally and the HP a Leech Seed hands its seeder are
+  one number. `ally-status-tick.spec.ts`.
 - **Rivalry is still `kind: 'none'`.** Entities carry a gender now, but the
   damage path has no gender term to thread it into (@smogon/calc defaults
   both sides genderless, and our explicit PMD modifiers don't ask).
@@ -79,7 +95,7 @@ replaced read "5 of ~25, one invented"._
 | Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts` `trapIdentityAt`; the pool is now DL-weighted by repetition, so the hash stays the only roll |
 | Trap-Seer reveal draws the sprite | done | `TRAP_REVEALED` → `dungeon.scene.ts` `drawTrap` |
 | Enemies trigger traps | done | `tile-interaction-handler.ts` `checkTrapTile` runs for every stepper; airborne skip ground traps, Trap Avoider/Seer reveal instead |
-| Sticky items | done | the trap sets `InventoryItem.sticky` on ONE bag slot (seeded `randInt`); G5 owns what the flag means and enforces it — see §1.4 |
+| Sticky items | done | ONE seeded `randInt` over "candidate slots": every clean bag slot, plus the stepper's own clean held item at `BALANCE.stickyTrapHeldItemWeight` (1 = just another slot; 0 = bag-only). Only the leader carries the bag, so an ally risks its held item and nothing else, and an enemy's held item is out of scope. G5 + G5b own what the flags MEAN — see §1.4 |
 
 All 30 `Trap_*.None.png` tiles are on the CDN under `objects/` (the Trigger
 trap borrows `Tile_Signal.None`, the one name the dump has no `Trap_` for),
@@ -96,13 +112,15 @@ and the scene now queues them from the table rather than a literal list.
 | Monster Houses | done | generated, armed, sprung, MP-safe (`monster-house.spec.ts`) |
 | Monster House presentation | done | ambush BGM + white flash + HUD banner + the wave falls in from above — see §1.7.1 |
 | Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts` |
-| Hidden stairs, secret room | done | G2, 2026-09-14: seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`). The Secret BAZAAR is still missing — see §1.3.1 |
+| Hidden stairs, secret room | done | G2, 2026-09-14: seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`) |
+| Secret Bazaar | done | G9, 2026-09-21: the hidden-stairs roll now leads to the bazaar OR the room on a seeded coin flip (`BALANCE.secretBazaarChance`, `hiddenStairsDestination`). Five EoS keepers as data (`secret-bazaar.config.ts`), the hall as a builder beside the room's (`secret-bazaar-builder.ts`), the rules as pure logic (`lib/dungeon/secret-bazaar.ts`), the counter as G3's dialog with new copy (`secret-bazaar-dialog/`, importing `COUNTER_STYLES`). `secret-bazaar.spec.ts`. See §1.3.2 |
 | Secondary terrain (water/lava/chasm) generated | done | G2, 2026-09-14: `f_secondary_terrain_generation: true`, density by DL, kind by theme (`secondary-terrain.config.ts`); chasm added to `terrain-traversal.ts` |
-| Darkness / visibility radius | missing | everything drawn; fog-of-war only on the minimap |
+| Darkness / visibility radius | built, OFF | 2026-09-21: `shared/lib/dungeon/visibility/` — one pure `visibleTiles` (EoS: 2-tile hall radius on a `dark` floor, the room you stand in lit whole), a render-texture mask over the field, the minimap remembering only what it showed, Z-targeting gated on it, Luminous Orb lifting it. Per-dungeon `DungeonDef.darkness`, and **every one of the 104 rows ships undarkened** (§5 parks the call with the owner) — `docs/handoffs/2026-09-21-darkness-floors.md` proposes which 22 to turn on |
 | Floor turn limit + wind | done | G6, 2026-09-14: `BALANCE.floorTurnLimit` 1000 (EoS), `pitFloorTurnLimit` 500, **0 = no clock** for boss arenas and dojo mats; three warnings at 250/150/50 turns left (`balance.config.ts` `floorWindWarnings`, keys `story.dungeon.wind.*`), log + HUD banner (`dungeon-floor-banner.component.ts`); the eject ends the run through the EXISTING collapse (`setEndReason('defeat')`), host-authoritative in MP (`windEjected`); `floor-turn-limit.spec.ts` |
 | Reinforcements every 55 turns | done | `balance.config.ts:246` |
-| Sealed chambers / keys, Mystery Part / Secret Slab | missing | enum only |
-| Treasure chests / deposit boxes | missing | chest is home furniture only |
+| Sealed chambers / keys | done | G9, 2026-09-21: a visible padlocked second staircase (`Locked_Stairs.None`) on `BALANCE.sealedChamberChance` of floors, opened by the Key item, chamber behind it from the secret-room builder at its own footprint. `sealed-chamber.spec.ts`. See §1.3.3 |
+| Mystery Part / Secret Slab | **missing** | still enum only, and deliberately: both are EoS story keys to a place this game's story does not have. A sealed chamber here holds a deposit box |
+| Treasure chests / deposit boxes | done | G9, 2026-09-21: eight boxes in three tiers as a new item CATEGORY (`deposit-box.config.ts`; the `chest` furniture prop is untouched), carried out and opened at Xatu's new counter in the square (`appraisal-dialog/`). `deposit-box.spec.ts`. See §1.3.4 |
 | Job/outlaw missions on floors, Escape Orb, rescue replay seed | done / done / partial | `tile-interaction-handler.ts:133-190`; no rescue code format yet |
 
 #### 1.3.1 What the 2026-09-14 terrain pass did and did not do
@@ -122,11 +140,9 @@ its exit makes the ordinary N → N+1 step.
 
 **Deliberately not done.**
 
-- **The Secret Bazaar.** EoS hidden stairs lead to a bazaar OR a secret room;
-  this ships the room. The bazaar is four features — stall NPCs, a price model
-  per service, an in-dungeon shop dialog, a second money sink to balance —
-  and none of them exist yet. It is pure addition on top of this, and it wants
-  the in-dungeon Kecleon work (§2 item 3) first, which it would share.
+- ~~**The Secret Bazaar.**~~ **Done (G9, 2026-09-21)** — §1.3.2. The four
+  features it was waiting on turned out to be three: G3's counter dialog was
+  the fourth, and it was reused rather than rewritten.
 - **Falling into a chasm.** Out of scope by the brief. A chasm is a wall you
   can see the bottom of.
 - **Weather/terrain interaction** (rain filling chasms, lava cooling) — not
@@ -135,16 +151,150 @@ its exit makes the ordinary N → N+1 step.
   N. Nothing is lost but the room; worth a latch in the run state if secret
   rooms ever become common.
 
+#### 1.3.2 The Secret Bazaar (G9, 2026-09-21)
+
+EoS hidden stairs lead to one of two places; G2 shipped the room and §1.3.1
+listed the bazaar as four features. Three of them are new and the fourth was
+already written:
+
+- **the stall cast, as data** — `config/secret-bazaar.config.ts`. Five rows:
+  Kirlia (heal the team), Mime Jr. (fill the Belly), Shedinja (leave the
+  dungeon keeping everything), Ursaring (a short seeded shelf), Swalot (feed
+  him an item and see what comes up). Each row carries its species and its
+  place along the counter as a SHARE of the counter's span, so the row
+  re-spaces itself if the hall is ever widened rather than stranding five
+  hand-placed coordinates.
+- **a price model per service** — the three fixed prices are
+  `BALANCE.secretBazaarPrices`, marked up by depth with
+  `dungeonShopDepthMarkup`: the same knob Kecleon's stall uses, on purpose, so
+  the two money sinks scale together instead of diverging by a rounding rule.
+  Ursaring's shelf IS Kecleon's `dungeonShopStock` at a shorter count — a
+  trader in a dungeon is a stall, and G3 already decided what one of those
+  stocks.
+- **a money SOURCE** — not in the brief, and it turned out to be load-bearing.
+  EoS's bazaar is free; ours charges Poké, and a party that walks in broke
+  could otherwise look at five counters it cannot use. So Swalot buys as well
+  as trades, at Kecleon's own sell share. Flagged for the owner.
+- **the dialog** — G3's, unchanged. `secret-bazaar-dialog/` is a title, a line
+  in the keeper's voice, priced rows and a way out, which is exactly what the
+  in-dungeon counter already was: it imports `COUNTER_STYLES` from
+  `kecleon-counter-dialog.component.ts` rather than growing a second copy of
+  it. One component serves all five keepers.
+
+**The hall.** `secret-room/secret-bazaar-builder.ts`, beside the treasure
+room's and the same shape out (`SecretRoom`), so the scene's detour machinery
+did not have to learn a third thing. The keepers stand in a row TWO tiles off
+the aisle rather than one: they hail you from chebyshev 1, and a row beside
+the walk would have opened all five counters on the way to the stairs whether
+you wanted them or not. At two, crossing the hall is quiet and stepping UP to
+a keeper is what starts a conversation.
+
+**A keeper is solid**, held in tile state exactly as a mission client is
+(`TileState.hasBazaarStall`), and refused by `TurnEngine.canMoveTo` in the
+same line. The LEADER's own walk needed one more thing —
+`PlayerEntityAdapter.wireEntityGrid` takes a `solidTile` predicate now,
+because a keeper is a sprite and not a grid entity, and without it the player
+would have walked through Ursaring while every AI on the floor went round
+him. Deliberately NOT extended to mission clients, who spawn in corridors and
+could wall off the stairs.
+
+**MP.** Authority bucket 1 (doc 10 §2.1), like the Kecleon shop: the
+destination roll, the keeper row, the prices and Ursaring's shelf are all
+hashes of the floor seed, so every peer walks into one bazaar with nothing
+replicated. A PURCHASE resolves on the buyer's own client, and that is not a
+weaker guarantee than the shop's — the shop's host authority exists for the
+theft WAVE (entities), and nothing in a bazaar spawns anything. What is
+replicated is one number: the stair vote's destination code
+(`DETOUR_WIRE_CODE`), because a peer who learns only "someone took stairs
+that were not the exit" builds the wrong room.
+
+**Deliberately not done.** No bazaar on a floor a party is not on together
+(the stair vote already handles that); no repeat visit — the exit staircase is
+the only way out, as it is for the treasure room; and Shedinja's escape is the
+ordinary `escape` end reason, so it banks loot and rank exactly as an Escape
+Orb does rather than inventing a second exit.
+
+#### 1.3.3 Sealed chambers and their keys (G9, 2026-09-21)
+
+The row the audit called "enum only". Now:
+
+- **generation** — `floorHasSealedStairs(floorSeed)` on
+  `BALANCE.sealedChamberChance` of floors, and `sealedStairsIndex` picks the
+  tile out of the floor's own walkable candidates. Both are hashes of the
+  floor seed rather than gameplay draws, for the reason
+  `kecleon-shop.config.ts` gives: a client that rebuilds the floor mid-run
+  has not drawn the same number of rolls and must still lock the same
+  staircase. Never on a boss floor, a dojo mat or a detour floor, and never
+  on a tile something else already owns (an item, a trap, the carpet, a
+  Monster House room).
+- **a second kind of secret.** `TileState.hasStairs.sealed` is orthogonal to
+  `hidden`, and they are opposite: a hidden staircase is invisible and free,
+  a sealed one is in plain sight and costs a Key. `Locked_Stairs.None` is the
+  one staircase with its own art rather than a tint, because a padlock says
+  "Key" and a colour cannot.
+- **the Key** — item id `key`, `Key_Brown.None`, in `FLOOR_LOOT_POOL` at the
+  lowest weight the pool allows and `shopWeight: 0`. Its own item CATEGORY:
+  `throwable` would have dropped keys in handfuls of three
+  (`rollItemCount`) and `held` would have offered one to a team member as
+  equipment.
+- **interaction** — stepping on the seal without a Key is a line in the log
+  and a spent step, like walking into any locked door. With one it OFFERS the
+  detour, and the Key leaves the bag only on a yes: charging a player for
+  walking over a door and saying no would be a shakedown, which is the same
+  rule the hidden staircase's offer follows. If the Key vanished between the
+  step and the answer (a Sticky trap, a full-bag swap) the seal stays shut
+  rather than opening free.
+- **the chamber** — `buildSecretRoom` at `sealedChamberShape()`. The builder
+  took a `SecretRoomShape` parameter rather than gaining a second copy of
+  itself, and returns a `treasure` tile the caller names an item on — the
+  next tile its Fisher-Yates prefix would have dealt, so no extra draw and no
+  tile holding two items.
+
+#### 1.3.4 Deposit boxes (G9, 2026-09-21)
+
+"Chest is home furniture only" — and the furniture prop is still exactly
+that. A deposit box is a new item category (`box`), eight rows in
+`config/deposit-box.config.ts` across three tiers, on the eight real
+`item/Box_*.None` sprites the CDN carries.
+
+**The split is the feature.** The find is in the dungeon, the payoff is a
+walk home: a box cannot be opened where you stand, and a run that ends in a
+faint loses it with everything else. Xatu opens it at his new counter in the
+square (`appraisal-dialog/`, station key `appraisal`) for nothing and keeps
+nothing, which is what his EoS counter does.
+
+**What "a random exclusive item" is here.** EoS boxes hold species-locked
+held items, a category this game does not have. Rather than invent one, a box
+holds one of the things you otherwise cannot find on a floor at all:
+`VAULT_KEY_ITEM_IDS` minus its floor-loot rows for tier 1 (Max Reviver Seed,
+the four vitamins, the ribbons, the bow, the band), evolution items for tier
+2, mega stones for tier 3. Derived from the registry's own flags, so a stone
+added later joins the top pool by existing.
+
+**Rarity was measured, not guessed.** All eight boxes in `FLOOR_LOOT_POOL`
+would be 3.4% of every item tile — a box every second floor — so only the
+three TIER-1 boxes are floor loot. Tiers 2 and 3 come out of sealed chambers
+and nowhere else (`chamberTreasure`, weighted 2/3/2 toward them), which is
+what a Key buys. Depth is deliberately not a term in that weighting: making
+the reward depend on WHERE the Key was spent would push players to carry keys
+down instead of using them.
+
+**The appraisal writes in the safe order**: `canAddToBag` first (a full bag
+refuses the appraisal rather than eating the box), then the box out, then the
+prize in. Deliberately not `ItemGrantService` — a grant is an exactly-once
+debt keyed on the event that owes it, and an appraisal has no such key: it is
+a transaction, and the consumed box IS its record.
+
 ### 1.4 Items
 
 | Category | Status | Evidence |
 |---|---|---|
 | Food, gummis (+IQ), berries, seeds, drinks, orbs (8), held items, TMs (10), throwables with arc | done, with behaviour | `item-registry.ts`; `item-use-handler.ts` |
 | Wands / Wonder Orbs family | missing | no category |
-| Boxes, keys | missing | doc 06 §2 defers keys |
+| Boxes, keys | done | G9, 2026-09-21: two new item categories (`key`, `box`) — §1.3.3 and §1.3.4. Doc 06 §2's deferral is spent |
 | **Stacking** | done (G5, 2026-09-14) | `shared/lib/items/item-stacking.ts` — 99/stack (`BALANCE.itemStackCap`), overflow opens a slot, non-stackables one per slot; the home bag's cap counts stacks |
-| **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships. The Sticky Trap (§1.2) is the producer and is wired: `makeRandomItemSticky()` sticks one SLOT off the seeded stream. A stuck Kecleon ware can't be put back either — it stays owed (`kecleon-shop.ts`) |
-| Sticky HELD items | still missing | `pokemon.ts:87` `heldItem.sticky` is still hard-coded false at :272 — a stuck item in the BAG is done, a stuck item on a Pokémon is not |
+| **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships. The Sticky Trap (§1.2) is the producer and is wired: the trap sticks one SLOT off the seeded stream (`stickableSlots()` + `makeInventorySlotSticky()`). A stuck Kecleon ware can't be put back either — it stays owed (`kecleon-shop.ts`) |
+| Sticky HELD items | done (G5b, 2026-09-21) | `DungeonEntity.heldItemSticky` + `PmdRosterEntry.heldItemSticky` (`pmdRoster` v7, identity migration; `PmdRosterEntrySchema` declares it so sync cannot strip it). Producer: the Sticky Trap's roll (§1.2). Refused by: the in-dungeon give/swap (`turn-engine.giveHeldItem`), the give-target menu, the Trip Trap's `dropHeldItem`, and the team dialog — where the refusal speaks that dialog's own new idiom since #203: the row menu's Take goes soft-disabled with `story.register.menu.take_refused` under it, exactly as the leader's two impossible actions do, and `take()`/`give()` keep their own guards (`story.bag.sticky.heldBlocked`) for the give panel's swap-back. Cure: the Cleanse Orb, which now sweeps the team as well as the bag. Persisted the instant it changes (`HELD_ITEM_STICKY` → `dungeon.scene`), which is what makes it survive a reload, a collapse and a cloud round-trip without a run-quicksave field. **Not** fixed: `types/pokemon.ts` `createDefaultPokemonData` — that legacy `DungeonPokemon` shape has zero callers and is not the live model |
 
 ### 1.5 Character systems
 
@@ -169,7 +319,7 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 
 | Surface | Status | Evidence |
 |---|---|---|
-| Move VFX | partial | 71 authored `particleKey`s; the rest infer `Move_Name` against the 665-sheet manifest. A miss no longer renders nothing — it renders the move's TYPE burst (`type-particle-fallback.ts`, G7). Measured by `pnpm run audit:move-vfx`: **69 authored / 219 inferred / 177 fallback / 0 invisible** of the 465 EoS moves, i.e. 38% are still an approximation and the override table is where they get fixed |
+| Move VFX | partial | 221 hand-authored `particleKey` rows; the rest infer `Move_Name` against the 665-sheet manifest. A miss no longer renders nothing — it renders the move's TYPE burst (`type-particle-fallback.ts`, G7). Measured by `pnpm run audit:move-vfx`: **219 authored / 213 inferred / 33 fallback / 0 invisible** of the 465 EoS moves (G7 left 69 / 219 / 177; the 2026-09-21 pass started from 76 / 213 / 176), i.e. 7% are still an approximation — §1.7.2 says which, and why each one stayed |
 | Hit feedback, damage numbers, SFX by effectiveness | done | `dungeon.scene.ts:2313-2330` |
 | Status icons | done | A2: `icon/` badges + arrows + aggro markers (see §1.1) |
 | Floor-entry title card, impact feedback, Monster House ambush BGM | done (G7, 2026-09-14; shake removed 2026-09-17; the wave drops in 2026-09-20) | `screen-flash.ts` (explosion/ambush flashes, reduced-motion veto), `BattleSfxService` (super-effective and critical cues), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM`, `monster-house-drop.ts` — full account in §1.7.1 |
@@ -281,6 +431,71 @@ whole sentence, and an `aria-label` on a live region is read *instead of*
 its contents by several screen readers — labelled, the ambush would announce
 itself as "Floor warning".
 
+#### 1.7.2 Working the type burst down: 176 fallbacks → 33 (2026-09-21)
+
+Four moves in ten used to play a burst chosen by TYPE rather than art drawn
+for the move: 68 different Normal moves all showing `Hit_Neutral`, every
+unauthored Psychic one the same pink wave. The pass that fixed most of it
+added no renderer code and no new knob — 143 rows of one line each in
+`pmd-move-overrides.ts`, taken worst-type-first off
+`pnpm run audit:move-vfx --list`.
+
+| | G7 (2026-09-14) | before the pass | after |
+|---|---|---|---|
+| authored | 69 | 76 | **219** |
+| inferred | 219 | 213 | 213 |
+| fallback | 177 | 176 | **33** |
+| invisible | 0 | 0 | 0 |
+
+Every row names a sheet on one of three grounds, so that none of them is a
+guess about art nobody has looked at:
+
+1. **The dump HAS this move's art** and the `Move_Name` inference only
+   missed on punctuation or an older spelling — `Vice_Grip` for Vise Grip,
+   `Wake_Up_Slap`, `X_Scissor`, `U_Turn_Hit`, `Twin_Needle`,
+   `Bonemarang.Flip`, `Roar_Of_Time`, `Crab_Hammer_PMDO`, `Lock_On`,
+   `Soft_Boiled`.
+2. **Same family** — fangs for the fang moves, `Absorb` for every drain,
+   `Spores_RSE_*` for the powders, `Bullet_Punch` for punches,
+   `Close_Combat` for kicks, `Blast_Burn` for Overheat as for Heat Wave.
+3. **The sheet's meaning IS the move's** — `Leer` for Glare, `Mean_Look`
+   for Block, `Switcheroo` for Trick, `Foresight_Glass` for Odor Sleuth,
+   `Screen_RSE_Blue`/`_Yellow` for Reflect/Light Screen, `Confuse_Ray` for
+   Teeter Dance, and a `Stat_<Colour>_Ring` for a stat move, colour-coded
+   the way the `icon/` arrows already are (§3.1: Atk red, Def blue, SpA
+   purple, SpD green, Acc/Eva white). A ring has no direction, so unlike a
+   `Stat_*_Line` it cannot read as the wrong way round.
+
+A key carries a `.Suffix` where the bare name would prefix-match a VARIANT
+instead of a companion layer: `resolveAllParticleKeys` plays every sheet
+whose name starts with the key, which is right for `Soft_Boiled` + its egg
+or `Grudge`'s three, and wrong for `Mean_Look` + `Mean_Look_RSE` (two
+versions of one effect, drawn on top of each other) or `Curse` +
+`Curse_Nail`. Those two are authored as `Mean_Look.None` and `Curse.None`.
+
+**What is deliberately still on the burst** — a guess that reads as the
+wrong move is worse than an honest type burst:
+
+- **The four Electric ones** (Thunder Punch, Thunder Shock, Volt Tackle,
+  Zap Cannon) are not on a burst at all: the type table gives them the
+  `Lightning` BEAM (§3.3, A5), and `beamFallbackKey` only fires while the
+  move's own particle key resolves to nothing. Authoring a sheet for them
+  would switch that bolt off, so the audit counts them as fallback while
+  the game draws them a bolt. `pmd-beam-moves.spec.ts` holds the line —
+  `PMD_MOVE_OVERRIDES['thunderpunch']` must stay undefined.
+- **18 Normal abstractions** whose visual genuinely is a neutral hit, or
+  which have no candidate at all: Bide, Endeavor, Facade, Flail,
+  Frustration, Return, Secret Power, Slam, Stomp, Rapid Spin, Splash,
+  Baton Pass, Camouflage, Conversion, Conversion 2, Nature Power, Recycle,
+  Spit Up.
+- **Eleven others** where the dump's nearest sheet belongs to a different
+  element, or is a single static frame: Confusion, Extrasensory, Psybeam
+  (which already casts `Beam_Pink`), Psywave, Bounce, Doom Desire, Dragon
+  Breath, Dragon Rage, Mud Sport, Night Shade, Silver Wind.
+
+Re-measure with `pnpm run audit:move-vfx`; it fails if an authored key
+stops naming a real sheet, which is the one way this table can rot.
+
 ## 2. Priority — by "feels like PMD" restored per hour
 
 1. ~~Status visuals~~ **Done (A2, 2026-09-14)** — badges, application flash,
@@ -298,7 +513,10 @@ itself as "Floor warning".
    nothing replicated but the host's verdict. Quicksave carries it (run-state
    schema v6) — resting at turn 990 no longer buys a fresh thousand.
 6. ~~Hidden stairs / secret bazaar.~~ **Done (G2, 2026-09-14)** as hidden
-   stairs + secret ROOM; the bazaar itself is still open (§1.3.1).
+   stairs + secret ROOM, and **(G9, 2026-09-21)** as the bazaar behind the
+   same roll (§1.3.2) — plus the two rows beside it in the audit that were
+   the same machinery: sealed chambers with keys (§1.3.3) and deposit boxes
+   (§1.3.4). Three destinations, one detour latch.
 7. ~~Secondary terrain generation on.~~ **Done (G2, 2026-09-14.)** The
    traversal system has something to act on in every dungeon now (§1.3.1).
 8. ~~Ally tactics menu + mid-dungeon leader switch.~~ **Done (G8, 2026-09-14.)**
@@ -308,12 +526,16 @@ itself as "Floor warning".
    Bag pressure is on: 99 per stack, a slot per held item, and a stuck pile
    you cannot spend your way out of — and the Sticky **Trap** that sets the
    flag landed in the same pass (item 2), so the state has a producer and
-   teeth on the same day.
+   teeth on the same day. **G5b (2026-09-21)** finished the other half: a
+   held item can be stuck ON a Pokémon now, and the Cleanse Orb frees both.
 10. ~~**Move-VFX fallback** (type burst) so no swing is ever invisible.~~
-    **Done (G7, 2026-09-14.)** Still open: **beams** for the moves that are
-    beams (the renderer landed in #76; nothing routes moves to it yet), and
-    working the 177 fallback moves down by authoring real `particleKey`s —
-    `pnpm run audit:move-vfx --list` prints the queue, worst type first.
+    **Done (G7, 2026-09-14.)** ~~Still open: **beams** for the moves that are
+    beams (the renderer landed in #76; nothing routes moves to it yet)~~ —
+    done (A5, 2026-09-14, §3.3) — ~~and working the 177 fallback moves down
+    by authoring real `particleKey`s~~ — 176 → **33** on 2026-09-21 (§1.7.2).
+    `pnpm run audit:move-vfx --list` still prints what is left, worst type
+    first; every remaining row has a reason in §1.7.2 rather than a queue
+    position.
 
 Cheap polish: ~~screen shake on crits and Monster Houses, floor-entry card,
 ambush BGM~~ (G7), ~~draw Trap-Seer reveals~~ (G1), i18n the combat log.
@@ -516,7 +738,7 @@ Asset track (A1 is the seam every other asset ticket needs):
 
 Gap track (pure code, can run now):
 
-- ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; Grudge and sticky-item ENFORCEMENT (G5) are what is left.
+- ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; sticky-item ENFORCEMENT landed with G5 (bag) and G5b (held), so Grudge is what is left.
 - **G2** hidden stairs on + secondary terrain generation on (with the dojo's
   water-placement guard rails).
 - ~~**G3** in-dungeon Kecleon shop: consume `f_in_kecleon_shop`, shopkeeper
@@ -534,10 +756,32 @@ Gap track (pure code, can run now):
   predates Leech Seed — see §1.1), decoys do not replicate to peers, Rivalry
   stays unmodelled, and the move menu does not grey a Taunted move.
 - **G5** stacking cap 99, non-stackable enforcement, sticky items + Cleanse Orb.
+- ~~**G5b** sticky HELD items: the trap can glue a worn item on, nothing takes
+  it off, the Cleanse Orb frees it, and it survives the save.~~ Done
+  2026-09-21 — see §1.4. Enemies' held items stay out of scope.
 - **G6** floor turn limit with the three wind warnings and the eject.
 - **G7** VFX fallback burst by type, screen shake, floor-entry card, Monster
   House ambush BGM.
 - **G8** ally tactics menu (~6) + mid-dungeon leader switch.
 
-Parked with the owner: Wonder Mail codes (doc 16 tier 3), darkness radius,
-link moves, wands, chests/keys, egg moves/relearner.
+- **G9** the Secret Bazaar, sealed chambers + keys, deposit boxes. Done
+  2026-09-21 — §1.3.2–§1.3.4. What it does NOT do, deliberately: a bazaar
+  cannot be revisited (its exit staircase is the only way out, as the
+  treasure room's is), the Mystery Part / Secret Slab stay enum-only because
+  they are keys to a story beat this game does not have, and nothing raises
+  the rate a box turns up at — so the Collector IQ skill is still inert, for
+  a narrower reason than before (§1.5).
+
+Parked with the owner: Wonder Mail codes (doc 16 tier 3), link moves, wands,
+egg moves/relearner.
+
+**Chests/keys came off this list on 2026-09-21** (G9) with the EoS defaults
+behind `balance.config.ts` knobs, per the brief's "do not park on it" rule —
+the choices made on the owner's behalf are in that PR's "Questions for the
+owner".
+
+Darkness left it the same day, in the only way a parked mechanic can without
+an answer: it is built, it is switched off in the registry, and the decision
+the owner was holding — which floors are dark — is now a one-line edit per
+dungeon with a proposal attached (`docs/handoffs/2026-09-21-darkness-floors.md`,
+`__pmdTestApi.setFloorDarkness()` to see it first).

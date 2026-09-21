@@ -9,7 +9,9 @@ import {
     engagedPeers,
     floorStateHash,
     initialFloorState,
+    isDowned,
     isSparring,
+    participantsFor,
     peersInDanger,
     roundComplete,
     roundLaggards,
@@ -35,6 +37,7 @@ import type {
     PeerVfxHit,
 } from '../../../shared/lib/multiplayer/protocol';
 import {
+    DEFEAT_REASSERT_INTERVAL_MS,
     FLOOR_SWEEP_INTERVAL_MS,
     ROUND_TIMER_MS,
     SPAR_SWEEP_STRIKES_FORFEIT,
@@ -83,6 +86,8 @@ export class FloorSyncService {
     private sparArrivals = new Set<string>();
     private state: FloorSimState | null = null;
     private host: FloorHost | null = null;
+    /** We arrived on a floor the party was already playing — see `canAdoptSnapshot`. */
+    private coldJoin = false;
     /** Ordered work waits for scene simulation, not just reducer application. */
     private pendingWork: (() => void)[] = [];
     private pendingEffects = 0;
@@ -105,6 +110,12 @@ export class FloorSyncService {
     onDesync?: (reason: string) => void;
     /** Close an already-open input prompt while ordered replay is pending. */
     onReplayPending?: () => void;
+    /**
+     * A cold join took the host's whole floor (see `adoptSnapshot`). The
+     * scene reconciles what the reducer does not own — looted tiles, already
+     * defeated enemies — and re-announces our position.
+     */
+    onFloorAdopted?: (state: FloorSimState) => void;
 
     /** Presence/drift repair must not overwrite a historical round mid-replay. */
     isCatchingUp(): boolean {
@@ -206,6 +217,16 @@ export class FloorSyncService {
             page.floor !== this.state.floor || page.requestId !== recovery.requestId ||
             page.afterSeq !== recovery.afterSeq) return;
         if (page.events === null) {
+            // The journal is a BOUNDED suffix, so a client that joined a
+            // floor already in progress asks for a history that was thrown
+            // away rounds ago. That is not a desync — it is a cold join, and
+            // the snapshot is the answer to it (see `adoptSnapshot`).
+            if (this.canAdoptSnapshot()) {
+                this.clearRecovery();
+                this.onRecoveryChanged?.(false);
+                this.session.requestSnapshot(this.state.floor);
+                return;
+            }
             this.failDesync('Host event history is no longer available');
             return;
         }
@@ -246,6 +267,71 @@ export class FloorSyncService {
         this.drainWork();
     }
 
+    /**
+     * May the host's snapshot REPLACE our floor outright, instead of being
+     * caught up to event by event?
+     *
+     * Two things have to hold, and neither is inferable from the other:
+     *
+     * - we JOINED a run already in progress (`joiningInProgress` — the scene
+     *   knows this, because following a whereabouts answer is a different
+     *   act from following a live `runStart`), and
+     * - we have applied nothing on this floor yet, so there is no local
+     *   history for a replacement to destroy.
+     *
+     * Everywhere else the rule from `onSnapshot` still stands, and it is the
+     * stronger default: a snapshot is a position, not a recording, so a
+     * client that is merely BEHIND replays the journal (`recoverHistory`) or
+     * it silently skips the effects those events carried — a world tick, an
+     * item landing on a teammate. Being at seq 0 does NOT by itself mean
+     * there is nothing to replay; a client that entered the floor with the
+     * party sits at seq 0 until the first action, and the first thing it
+     * misses is a tick it owes.
+     *
+     * Replaying is not an option for the cold joiner either way. A floor the
+     * party has been on for a while is hundreds of ordered events, and
+     * replaying them means running hundreds of world ticks before the player
+     * can move — when the state those events produce is sitting right there
+     * in the snapshot.
+     *
+     * Getting the floor from the run SEED alone would not do instead:
+     * enemies have moved, items have been taken, and the two clients can
+     * already disagree about enemy positions (#462). The snapshot is what the
+     * party actually sees.
+     */
+    private canAdoptSnapshot(): boolean {
+        return (
+            this.coldJoin && this.state !== null && this.state.seq === 0 && !this.host &&
+            !this._desync()
+        );
+    }
+
+    /**
+     * Take the host's floor as our own (cold join). The scene is told so it
+     * can settle the parts of the floor that live outside the reducer —
+     * looted tiles, enemies the party has already killed — and re-announce
+     * where we are standing, since the host has never heard from us.
+     */
+    private adoptSnapshot(snapshot: FloorSimState): void {
+        if (!this.state) return;
+        mplog('resync', `cold join — adopted host floor at seq=${snapshot.seq}`);
+        // One arrival, one adoption: from here on this client is an ordinary
+        // member of the floor and catches up the way everybody else does.
+        this.coldJoin = false;
+        this.clearRecovery();
+        this.journal.clear();
+        this.latestSeenSeq = Math.max(this.latestSeenSeq, snapshot.seq);
+        // Verbatim, deliberately: keeping our own locally seeded roster entry
+        // would make our state hash disagree with the host's from the first
+        // comparison, and the repair for THAT is another snapshot.
+        this.state = snapshot;
+        this.pendingSpends = [];
+        this.lastActions.clear();
+        this.armRoundTimer();
+        this.onFloorAdopted?.(snapshot);
+        this.refreshRoundSignals();
+    }
+
     private roundTimer: ReturnType<typeof setTimeout> | null = null;
     private hashTimer: ReturnType<typeof setInterval> | null = null;
     private sweepTimer: ReturnType<typeof setInterval> | null = null;
@@ -262,6 +348,8 @@ export class FloorSyncService {
     private pendingSpends: number[] = [];
     /** Optimistic pickups awaiting an itemClaimed confirmation, by "x,y". */
     private readonly pendingClaims = new Map<string, { itemKey: string; count: number }>();
+    /** Our own KO awaiting the host's ordered echo — see reassertSelfFaint. */
+    private faintReport: { by?: string; sentAt: number } | null = null;
 
     private readonly _round = signal(0);
     private readonly _myTurn = signal(true);
@@ -313,8 +401,13 @@ export class FloorSyncService {
     onSwapped?: (at: GridPos) => void;
     /** Fallen-player callback: a teammate spent a Reviver Seed on us (§5). */
     onRevived?: (byPeerId: string) => void;
-    /** A teammate's KO was ordered first — remove the enemy from our sim. */
-    onEnemyDefeated?: (enemyId: string, byPeerId: string) => void;
+    /**
+     * A teammate's KO was ordered first — remove the enemy from our sim,
+     * and take our cut of the EXP if we were in that fight. `participants`
+     * is the host's frozen roster (see `enemyDefeated`); we are in it when
+     * we were ever inside combat range of that enemy while it lived.
+     */
+    onEnemyDefeated?: (enemyId: string, byPeerId: string, participants: readonly string[]) => void;
     /**
      * A teammate committed one STEP onto this tile (ordered, per-step — the
      * reliable stream, as opposed to sampled presence). Tile triggers that
@@ -444,6 +537,21 @@ export class FloorSyncService {
         return match.fainted.includes(peerId) || match.forfeited.includes(peerId);
     }
 
+    /**
+     * Has the HOST ordered this player down (owner report 2026-09-21)? The
+     * shared answer, not presence: the scene drops a downed teammate's grid
+     * mirror off this, so every client frees the tile on the same event
+     * rather than whenever its own 100ms presence sample happens to land.
+     */
+    isDownedShared(peerId: string): boolean {
+        return this.state !== null && isDowned(this.state, peerId);
+    }
+
+    /** Are WE the one who is down? */
+    isSelfDowned(): boolean {
+        return this.isDownedShared(this.session.selfId);
+    }
+
     /** Reducer view of live enemy state — the puppet drift back-stop reads it. */
     enemyStates(): Record<string, { pos: GridPos; dir: string; hp: number }> {
         return this.state?.enemies ?? {};
@@ -466,6 +574,22 @@ export class FloorSyncService {
         return this.state?.defeatedEnemies.includes(enemyId) ?? false;
     }
 
+    /**
+     * Who this enemy's EXP is owed to. Once the host has ordered the kill
+     * this is its frozen roster; while the enemy lives it is our own
+     * running ledger of who we have seen in range of it — which is what
+     * the killer's client divides by under BALANCE.multiplayerXpShare
+     * 'split' (it swings before the host answers).
+     */
+    defeatParticipants(enemyId: string): string[] {
+        return this.state ? participantsFor(this.state, enemyId) : [];
+    }
+
+    /** Are WE owed a cut of this enemy's EXP? */
+    isXpParticipant(enemyId: string): boolean {
+        return this.defeatParticipants(enemyId).includes(this.session.selfId);
+    }
+
     /** Our own position in the SHARED state — the self-drift check reads it. */
     selfSharedPos(): GridPos | null {
         const pos = this.state?.peers[this.session.selfId]?.pos;
@@ -484,8 +608,10 @@ export class FloorSyncService {
     startFloor(
         floor: number,
         sparring?: { ruleset: DojoRuleset; seats: string[]; bettingPoolId?: string },
+        options?: { joiningInProgress?: boolean },
     ): void {
         this.stopFloor();
+        this.coldJoin = options?.joiningInProgress === true;
         this.bettingPoolId = sparring?.bettingPoolId;
         if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
         const hostId = this.electFloorHost(floor);
@@ -512,7 +638,25 @@ export class FloorSyncService {
             this.latestSeenSeq = Math.max(this.latestSeenSeq, event.seq);
             // The journal will supply these, including anything arriving while
             // a page's scene effects are still running. No unbounded live buffer.
-            if (this.recovery) return;
+            if (this.recovery) {
+                // …unless the host we are waiting on has just been REPLACED.
+                // A dead host never answers, so the in-flight request would
+                // run out its timeout into a desync while the new host's
+                // journal — followers retain the same bounded suffix — could
+                // have served it all along. Re-point at whoever took over.
+                if (
+                    event.body.kind === 'hostChanged' &&
+                    event.body.hostId === fromPeerId &&
+                    fromPeerId !== this.recovery.hostId &&
+                    this.isHostSender(fromPeerId)
+                ) {
+                    mplog('resync', `recovery host ${sid(this.recovery.hostId)} replaced by ${sid(fromPeerId)}`);
+                    this.clearRecovery();
+                    this.onRecoveryChanged?.(false);
+                    this.enqueue(() => this.applyIncoming(event, fromPeerId));
+                }
+                return;
+            }
             this.enqueue(() => this.applyIncoming(event, fromPeerId));
         };
         this.session.onFloorHistoryRequest = (request, fromPeerId) => {
@@ -540,6 +684,10 @@ export class FloorSyncService {
                 // Reducer snapshots omit personal HP/status/PP and the event
                 // history. They cannot replace world ticks or combat effects.
                 if (snapshot.seq > this.state.seq) {
+                    if (this.canAdoptSnapshot()) {
+                        this.adoptSnapshot(snapshot);
+                        return;
+                    }
                     this.recoverHistory(snapshot.seq, fromPeerId);
                     return;
                 }
@@ -554,6 +702,14 @@ export class FloorSyncService {
                 this.refreshRoundSignals();
             });
         };
+
+        // Cold join (doc 10 §2): we are building a floor the party has been
+        // fighting on for a while. Ask the host for it straight away rather
+        // than waiting out the 5s hash or the party's next action —
+        // `canAdoptSnapshot` decides what may be done with the answer.
+        if (this.coldJoin && hostId !== this.session.selfId) {
+            this.session.requestSnapshot(floor);
+        }
 
         // Periodic desync fingerprint from the host (doc 10 §4)
         this.hashTimer = setInterval(() => this.broadcastOrCheckHash(), 5000);
@@ -599,6 +755,7 @@ export class FloorSyncService {
         this.bettingPoolId = undefined;
         this.sparArrivals.clear();
         this.floorGeneration++;
+        this.coldJoin = false;
         this.clearRecovery();
         this.journal.clear();
         this.latestSeenSeq = 0;
@@ -614,9 +771,11 @@ export class FloorSyncService {
         this.selfVitals = undefined;
         this.onDesync = undefined;
         this.onReplayPending = undefined;
+        this.onFloorAdopted = undefined;
         this.state = null;
         this.host = null;
         this.pendingClaims.clear();
+        this.faintReport = null;
         this.lastActions.clear();
         this.sweepStrikes.clear();
         this.pendingSpends = [];
@@ -722,12 +881,47 @@ export class FloorSyncService {
     // ─── sparring reports (doc 25 §5) ───
 
     /**
-     * We went down. The host confirms it against its own presence view
-     * before ordering `peerFainted` — see FloorHost.faintPeer.
+     * We went down — on ANY floor (owner report 2026-09-21), not just in an
+     * arena. Our body leaves the shared board and our seat leaves the round
+     * roster, so teammates can walk over where we fell and the round stops
+     * waiting for an action we can never commit.
+     *
+     * The host confirms it against its own presence view before ordering
+     * `peerFainted` (see FloorHost.faintPeer) — and our HP reaches presence
+     * on a ~100ms sample that is NOT ordered against this intent, so the
+     * first report can legitimately arrive before the evidence for it.
+     * That's what `reassertSelfFaint` is for.
      */
     reportSelfFainted(byPeerId?: string): void {
-        if (!this.isSparringFloor()) return;
+        if (!this.state) return;
+        this.faintReport = { by: byPeerId, sentAt: Date.now() };
         this.submitIntent({ kind: 'faint', by: byPeerId });
+    }
+
+    /**
+     * Upstream back-stop for our own KO, the twin of the scene's
+     * `reassertPendingDefeats` (doc 10 §4) and for the same reason: the
+     * intent channel is fire-and-forget, so a `faint` is lost outright when
+     * the receiver isn't host yet (join race), during a host migration, or
+     * when the host's presence view of our HP hasn't caught up. A lost one
+     * is unrecoverable on its own — we would sit dead in the round roster
+     * and hold the floor open. `faintPeer` is idempotent host-side, so the
+     * replay costs nothing once the ordered event lands.
+     *
+     * Driven by the scene's presence tick, which is also what publishes the
+     * HP the host is waiting to see.
+     */
+    reassertSelfFaint(): void {
+        const report = this.faintReport;
+        if (!report || !this.state) return;
+        if (this.isSelfDowned()) {
+            this.faintReport = null;
+            return;
+        }
+        const now = Date.now();
+        if (now - report.sentAt < DEFEAT_REASSERT_INTERVAL_MS) return;
+        report.sentAt = now;
+        this.submitIntent({ kind: 'faint', by: report.by });
     }
 
     /** Give up the current game. Never refused. */
@@ -774,8 +968,8 @@ export class FloorSyncService {
     }
 
     /** Our sim resolved an enemy KO — the host orders it for everyone. */
-    reportEnemyDefeated(enemyId: string): void {
-        this.submitIntent({ kind: 'defeatEnemy', enemyId });
+    reportEnemyDefeated(enemyId: string, byPlayer = true): void {
+        this.submitIntent({ kind: 'defeatEnemy', enemyId, byPlayer });
     }
 
     /** Our hit dealt damage — the host applies it and broadcasts the new HP. */
@@ -992,6 +1186,40 @@ export class FloorSyncService {
             return;
         }
 
+        // ─── host migration re-anchor (doc 10 §4) ───
+        //
+        // A migrated host resumes numbering from ITS OWN last applied seq
+        // (`migrateHostIfNeeded`), and a surviving peer can legitimately be
+        // ahead of it: the old host's last broadcast reached one client and
+        // not the other before it vanished, and nobody can serve those
+        // events any more.
+        //
+        // Left alone that is permanent. Every event the new host issues
+        // arrives at or below our seq, gets dropped as a duplicate, and the
+        // two clients never compare at the same seq again — so the periodic
+        // state hash cannot see the split either. That is the shape the
+        // fleet has already hit: a lost `defeatEnemy` the hash structurally
+        // cannot notice.
+        //
+        // The new host's `hostChanged` is therefore the ONE event allowed to
+        // move our seq backwards. Only the COUNTER moves — the world we
+        // already applied stays applied, which is the honest trade for
+        // events whose author is gone. Gated the way every other
+        // host-authored payload is (F3): our own election has to agree this
+        // sender is the host, and the event has to name them as it.
+        if (
+            event.body.kind === 'hostChanged' &&
+            event.seq <= this.state.seq &&
+            event.body.hostId === fromPeerId &&
+            fromPeerId !== undefined &&
+            this.isHostSender(fromPeerId)
+        ) {
+            mplog('host', `re-anchor seq ${this.state.seq} → ${event.seq - 1} for ${sid(fromPeerId)}`);
+            this.state = { ...this.state, seq: event.seq - 1 };
+            this.journal.clear();
+            this.latestSeenSeq = event.seq;
+        }
+
         // Live duplicates and replayed echoes must never fire effects twice.
         if (event.seq <= this.state.seq) return;
         if (event.seq !== this.state.seq + 1) {
@@ -1085,8 +1313,10 @@ export class FloorSyncService {
             ));
         }
 
-        // ─── sparring (doc 25 §5) ───
+        // ─── a player went down (doc 10 §5, doc 25 §5) ───
         if (event.body.kind === 'peerFainted') {
+            // Our own KO is ordered — stop re-asserting it
+            if (event.body.peerId === this.session.selfId) this.faintReport = null;
             this.onPeerFainted?.(event.body.peerId, event.body.by);
         }
         if (event.body.kind === 'peerForfeited') {
@@ -1117,8 +1347,16 @@ export class FloorSyncService {
         }
 
         // Enemy lifecycle (doc 10 §2): the author already applied it locally
+        // — including its own EXP, which is why the killer is skipped here.
+        // The roster is read back off the reducer rather than the event body
+        // so both halves of the fan-out (this, and the snapshot back-stop
+        // below) quote the same frozen list.
         if (event.body.kind === 'enemyDefeated' && event.body.byPeerId !== this.session.selfId) {
-            this.onEnemyDefeated?.(event.body.enemyId, event.body.byPeerId);
+            this.onEnemyDefeated?.(
+                event.body.enemyId,
+                event.body.byPeerId,
+                this.defeatParticipants(event.body.enemyId),
+            );
         }
         // The floor's clock ran out (doc 30 §1.3). The host already settled
         // its own collapse before broadcasting; the rest follow here.
