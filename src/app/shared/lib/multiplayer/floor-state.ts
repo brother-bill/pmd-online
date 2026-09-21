@@ -58,6 +58,19 @@ export interface FloorSimState {
     claimedItems: string[];
     /** Enemy lifecycle (doc 10 §2): first-kill arbitration, ordered by the host. */
     defeatedEnemies: string[];
+    /**
+     * Peers who are DOWN on this floor — host-ordered by `peerFainted`,
+     * cleared by `peerRevived` (owner reports 2026-09-21).
+     *
+     * A defeated player leaves the board and leaves the round: their tile is
+     * free for anyone to walk through (`peerAt` skips them, so the host stops
+     * rejecting teammates' steps as 'occupied') and `engagedPeers` no longer
+     * waits on an action they can never commit. They stay in `peers` — still
+     * on the floor, still watching, still chatting, still revivable — which
+     * is exactly the difference between leaving the ROUND and leaving the
+     * SESSION. Missing on older snapshots reads as nobody down.
+     */
+    downed?: string[];
     reinforcements: EnemyReinforcement[];
     /** Enemy live sync (host-ordered) — snapshots carry it so late joiners
      *  and migrated hosts resume from replicated positions/HP. Missing on
@@ -85,9 +98,36 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
         freeMoves: 0,
         claimedItems: [],
         defeatedEnemies: [],
+        downed: [],
         reinforcements: [],
         enemies: {},
     };
+}
+
+/** Is this peer out of play on this floor (defeated, awaiting a revive)? */
+export function isDowned(state: FloorSimState, peerId: string): boolean {
+    return state.downed?.includes(peerId) ?? false;
+}
+
+/** Peers still standing — the roster every round rule is written against. */
+export function livePeers(state: FloorSimState): FloorPeerState[] {
+    return Object.values(state.peers).filter(p => !isDowned(state, p.peerId));
+}
+
+/**
+ * Who is standing on this tile, if anyone. THE occupancy question for the
+ * shared board — a downed player reserves nothing, so a teammate can walk
+ * straight through where they fell instead of having the step rejected and
+ * their sprite snapped back (owner report 2026-09-21).
+ */
+export function peerAt(
+    state: FloorSimState,
+    at: GridPos,
+    except?: string,
+): FloorPeerState | undefined {
+    return livePeers(state).find(
+        p => p.peerId !== except && p.pos.x === at.x && p.pos.y === at.y,
+    );
 }
 
 /**
@@ -173,7 +213,10 @@ export function peersInDanger(state: FloorSimState): Set<string> {
         e => e.pos.x >= 0 && e.hp !== 0,
     );
     if (enemies.length === 0) return inDanger;
-    for (const peer of Object.values(state.peers)) {
+    // A fallen player is in no danger — nothing can target them and they
+    // cannot act, so standing next to the enemy that felled them must not
+    // put them back in the round's gate.
+    for (const peer of livePeers(state)) {
         const near = enemies.some(
             e =>
                 chebyshev(e.pos, peer.pos) <=
@@ -253,6 +296,10 @@ function eliminated(state: FloorSimState): Set<string> {
  * on one screen and not the other. A seat list cannot drift. Spectators
  * (party peers with no seat) and eliminated fighters never gate; once the
  * game has a result nobody does, so the arena goes back to free movement.
+ *
+ * EITHER MODE: a DOWNED peer never gates (owner report 2026-09-21). They
+ * cannot commit an action, so a round that waits for one waits forever —
+ * that is the soft lock, and it ends the floor for everybody still standing.
  */
 export function engagedPeers(state: FloorSimState): Set<string> {
     if (isSparring(state)) {
@@ -261,13 +308,13 @@ export function engagedPeers(state: FloorSimState): Set<string> {
         const out = eliminated(state);
         for (const peerId of Object.keys(state.peers)) {
             if (state.teams?.[peerId] === undefined) continue; // spectator
-            if (out.has(peerId)) continue;
+            if (out.has(peerId) || isDowned(state, peerId)) continue;
             engaged.add(peerId);
         }
         return engaged;
     }
     const engaged = peersInDanger(state);
-    for (const peer of Object.values(state.peers)) {
+    for (const peer of livePeers(state)) {
         if (peer.spent > 0) engaged.add(peer.peerId);
     }
     return engaged;
@@ -300,7 +347,9 @@ export function stepSpendsAction(state: FloorSimState, peerId: string): boolean 
  * after the room is cleared" bug was the old everyone-always-gates rule).
  */
 export function roundComplete(state: FloorSimState): boolean {
-    const peers = Object.values(state.peers);
+    // Downed peers neither gate the round nor count toward the free-roam
+    // tick quota — a corpse never takes the step the world is waiting for.
+    const peers = livePeers(state);
     if (peers.length === 0) return false;
     const engaged = engagedPeers(state);
     if (engaged.size > 0) {
@@ -314,13 +363,18 @@ export function roundComplete(state: FloorSimState): boolean {
 /** Peer ids the round is actually waiting on (round HUD + timeouts). */
 export function roundLaggards(state: FloorSimState): string[] {
     const engaged = engagedPeers(state);
-    return Object.values(state.peers)
+    return livePeers(state)
         .filter(p => engaged.has(p.peerId) && p.spent < p.allowance)
         .map(p => p.peerId);
 }
 
 function itemKeyAt(at: GridPos): string {
     return `${at.x},${at.y}`;
+}
+
+/** The downed list without this peer (revive, departure). */
+function withoutDowned(state: FloorSimState, peerId: string): string[] {
+    return (state.downed ?? []).filter(id => id !== peerId);
 }
 
 export function isItemClaimed(state: FloorSimState, at: GridPos): boolean {
@@ -399,7 +453,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         case 'peerLeftFloor': {
             const peers = { ...next.peers };
             delete peers[body.peerId];
-            return { ...next, peers };
+            return { ...next, peers, downed: withoutDowned(next, body.peerId) };
         }
 
         case 'enemyDefeated': {
@@ -478,10 +532,27 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             };
 
         case 'peerFainted': {
+            // Death leaves the BOARD and the ROUND on every floor, arena or
+            // co-op — `downed` is what both of those read. The match ledger
+            // below is the sparring half of the same fact.
+            const downed = isDowned(next, body.peerId)
+                ? next.downed ?? []
+                : [...(next.downed ?? []), body.peerId];
             const match = next.match;
-            if (!match || match.fainted.includes(body.peerId)) return next;
-            return { ...next, match: { ...match, fainted: [...match.fainted, body.peerId] } };
+            if (!match || match.fainted.includes(body.peerId)) return { ...next, downed };
+            return {
+                ...next,
+                downed,
+                match: { ...match, fainted: [...match.fainted, body.peerId] },
+            };
         }
+
+        case 'peerRevived':
+            // Back on their feet: back on the board and back in the round
+            // roster (doc 10 §5). Their own client stands the body up and
+            // reports the tile it landed on — see reviveDownedPlayer.
+            if (!isDowned(next, body.peerId)) return next;
+            return { ...next, downed: withoutDowned(next, body.peerId) };
 
         case 'peerForfeited': {
             const match = next.match;
@@ -518,6 +589,9 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             if (!match || body.game <= match.game) return next;
             return {
                 ...next,
+                // Every seat stands back up for the next game (the engine's
+                // resetSparCombatant re-adds the local body to the grid)
+                downed: (next.downed ?? []).filter(id => !match.seats.includes(id)),
                 peers: Object.fromEntries(Object.entries(next.peers).map(([id, peer]) => [
                     id,
                     match.seats.includes(id) ? { ...peer, spent: 0, allowance: 1 } : peer,
@@ -580,6 +654,14 @@ export function floorStateHash(state: FloorSimState): number {
         for (let i = 0; i < key.length; i++) mix(key.charCodeAt(i));
     }
     for (const id of [...state.defeatedEnemies].sort()) {
+        for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+    }
+    // Who is down has to agree — it decides both occupancy and the round
+    // gate. Mixed only when SOMEBODY is down, for the same reason the
+    // sparring block below is conditional: a floor where nobody has fallen
+    // hashes exactly the bytes it always did, so a party on a mixed build
+    // still agrees right up until the first death.
+    for (const id of [...(state.downed ?? [])].sort()) {
         for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
     }
     for (const r of [...state.reinforcements].sort((a, b) =>
