@@ -185,7 +185,7 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 
 | Surface | Status | Evidence |
 |---|---|---|
-| Move VFX | partial | 71 authored `particleKey`s; the rest infer `Move_Name` against the 665-sheet manifest. A miss no longer renders nothing — it renders the move's TYPE burst (`type-particle-fallback.ts`, G7). Measured by `pnpm run audit:move-vfx`: **69 authored / 219 inferred / 177 fallback / 0 invisible** of the 465 EoS moves, i.e. 38% are still an approximation and the override table is where they get fixed |
+| Move VFX | partial | 221 hand-authored `particleKey` rows; the rest infer `Move_Name` against the 665-sheet manifest. A miss no longer renders nothing — it renders the move's TYPE burst (`type-particle-fallback.ts`, G7). Measured by `pnpm run audit:move-vfx`: **219 authored / 213 inferred / 33 fallback / 0 invisible** of the 465 EoS moves (G7 left 69 / 219 / 177; the 2026-09-21 pass started from 76 / 213 / 176), i.e. 7% are still an approximation — §1.7.2 says which, and why each one stayed |
 | Hit feedback, damage numbers, SFX by effectiveness | done | `dungeon.scene.ts:2313-2330` |
 | Status icons | done | A2: `icon/` badges + arrows + aggro markers (see §1.1) |
 | Floor-entry title card, impact feedback, Monster House ambush BGM | done (G7, 2026-09-14; shake removed 2026-09-17; the wave drops in 2026-09-20) | `screen-flash.ts` (explosion/ambush flashes, reduced-motion veto), `BattleSfxService` (super-effective and critical cues), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM`, `monster-house-drop.ts` — full account in §1.7.1 |
@@ -297,6 +297,71 @@ whole sentence, and an `aria-label` on a live region is read *instead of*
 its contents by several screen readers — labelled, the ambush would announce
 itself as "Floor warning".
 
+#### 1.7.2 Working the type burst down: 176 fallbacks → 33 (2026-09-21)
+
+Four moves in ten used to play a burst chosen by TYPE rather than art drawn
+for the move: 68 different Normal moves all showing `Hit_Neutral`, every
+unauthored Psychic one the same pink wave. The pass that fixed most of it
+added no renderer code and no new knob — 143 rows of one line each in
+`pmd-move-overrides.ts`, taken worst-type-first off
+`pnpm run audit:move-vfx --list`.
+
+| | G7 (2026-09-14) | before the pass | after |
+|---|---|---|---|
+| authored | 69 | 76 | **219** |
+| inferred | 219 | 213 | 213 |
+| fallback | 177 | 176 | **33** |
+| invisible | 0 | 0 | 0 |
+
+Every row names a sheet on one of three grounds, so that none of them is a
+guess about art nobody has looked at:
+
+1. **The dump HAS this move's art** and the `Move_Name` inference only
+   missed on punctuation or an older spelling — `Vice_Grip` for Vise Grip,
+   `Wake_Up_Slap`, `X_Scissor`, `U_Turn_Hit`, `Twin_Needle`,
+   `Bonemarang.Flip`, `Roar_Of_Time`, `Crab_Hammer_PMDO`, `Lock_On`,
+   `Soft_Boiled`.
+2. **Same family** — fangs for the fang moves, `Absorb` for every drain,
+   `Spores_RSE_*` for the powders, `Bullet_Punch` for punches,
+   `Close_Combat` for kicks, `Blast_Burn` for Overheat as for Heat Wave.
+3. **The sheet's meaning IS the move's** — `Leer` for Glare, `Mean_Look`
+   for Block, `Switcheroo` for Trick, `Foresight_Glass` for Odor Sleuth,
+   `Screen_RSE_Blue`/`_Yellow` for Reflect/Light Screen, `Confuse_Ray` for
+   Teeter Dance, and a `Stat_<Colour>_Ring` for a stat move, colour-coded
+   the way the `icon/` arrows already are (§3.1: Atk red, Def blue, SpA
+   purple, SpD green, Acc/Eva white). A ring has no direction, so unlike a
+   `Stat_*_Line` it cannot read as the wrong way round.
+
+A key carries a `.Suffix` where the bare name would prefix-match a VARIANT
+instead of a companion layer: `resolveAllParticleKeys` plays every sheet
+whose name starts with the key, which is right for `Soft_Boiled` + its egg
+or `Grudge`'s three, and wrong for `Mean_Look` + `Mean_Look_RSE` (two
+versions of one effect, drawn on top of each other) or `Curse` +
+`Curse_Nail`. Those two are authored as `Mean_Look.None` and `Curse.None`.
+
+**What is deliberately still on the burst** — a guess that reads as the
+wrong move is worse than an honest type burst:
+
+- **The four Electric ones** (Thunder Punch, Thunder Shock, Volt Tackle,
+  Zap Cannon) are not on a burst at all: the type table gives them the
+  `Lightning` BEAM (§3.3, A5), and `beamFallbackKey` only fires while the
+  move's own particle key resolves to nothing. Authoring a sheet for them
+  would switch that bolt off, so the audit counts them as fallback while
+  the game draws them a bolt. `pmd-beam-moves.spec.ts` holds the line —
+  `PMD_MOVE_OVERRIDES['thunderpunch']` must stay undefined.
+- **18 Normal abstractions** whose visual genuinely is a neutral hit, or
+  which have no candidate at all: Bide, Endeavor, Facade, Flail,
+  Frustration, Return, Secret Power, Slam, Stomp, Rapid Spin, Splash,
+  Baton Pass, Camouflage, Conversion, Conversion 2, Nature Power, Recycle,
+  Spit Up.
+- **Eleven others** where the dump's nearest sheet belongs to a different
+  element, or is a single static frame: Confusion, Extrasensory, Psybeam
+  (which already casts `Beam_Pink`), Psywave, Bounce, Doom Desire, Dragon
+  Breath, Dragon Rage, Mud Sport, Night Shade, Silver Wind.
+
+Re-measure with `pnpm run audit:move-vfx`; it fails if an authored key
+stops naming a real sheet, which is the one way this table can rot.
+
 ## 2. Priority — by "feels like PMD" restored per hour
 
 1. ~~Status visuals~~ **Done (A2, 2026-09-14)** — badges, application flash,
@@ -327,10 +392,13 @@ itself as "Floor warning".
    teeth on the same day. **G5b (2026-09-21)** finished the other half: a
    held item can be stuck ON a Pokémon now, and the Cleanse Orb frees both.
 10. ~~**Move-VFX fallback** (type burst) so no swing is ever invisible.~~
-    **Done (G7, 2026-09-14.)** Still open: **beams** for the moves that are
-    beams (the renderer landed in #76; nothing routes moves to it yet), and
-    working the 177 fallback moves down by authoring real `particleKey`s —
-    `pnpm run audit:move-vfx --list` prints the queue, worst type first.
+    **Done (G7, 2026-09-14.)** ~~Still open: **beams** for the moves that are
+    beams (the renderer landed in #76; nothing routes moves to it yet)~~ —
+    done (A5, 2026-09-14, §3.3) — ~~and working the 177 fallback moves down
+    by authoring real `particleKey`s~~ — 176 → **33** on 2026-09-21 (§1.7.2).
+    `pnpm run audit:move-vfx --list` still prints what is left, worst type
+    first; every remaining row has a reason in §1.7.2 rather than a queue
+    position.
 
 Cheap polish: ~~screen shake on crits and Monster Houses, floor-entry card,
 ambush BGM~~ (G7), ~~draw Trap-Seer reveals~~ (G1), i18n the combat log.
