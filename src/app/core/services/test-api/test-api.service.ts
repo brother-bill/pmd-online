@@ -58,6 +58,7 @@ import { CasinoDialogComponent } from '../../../shared/components/dialog/casino-
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
+import { PartySessionService } from '../party/party-session.service';
 import { EmoteService } from '../emote/emote.service';
 import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
@@ -166,6 +167,7 @@ export class TestApiService {
     private readonly garden = inject(GardenService);
     private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
+    private readonly session = inject(PartySessionService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
@@ -1348,6 +1350,50 @@ export class TestApiService {
                 return [...scene.waitMarkers.entries()]
                     .filter(([, marker]) => marker.visible)
                     .map(([key]) => key);
+            },
+
+            /**
+             * Party presence exactly as it arrived from each peer (doc 10
+             * §2): the raw owner-authoritative slice, `st`/`stg` included.
+             *
+             * This is what "is his burn on my wire?" has to be answered with
+             * — separate from `peerStatusBadges` below, which answers "is it
+             * on my SCREEN?". Two clients disagreeing about a teammate is one
+             * of those two, never both, and a probe that cannot tell them
+             * apart cannot say which half to fix.
+             */
+            partyPeers: () =>
+                this.session.peers().map(p => ({
+                    peerId: p.peerId,
+                    name: p.name,
+                    species: p.species,
+                    location: p.location ?? null,
+                    floor: p.floor,
+                    hp: p.hp,
+                    maxHp: p.maxHp,
+                    st: p.st ?? '',
+                    stg: p.stg ?? '',
+                })),
+
+            /**
+             * The status badge ROW the dungeon scene is drawing over each
+             * teammate's ghost, by peer id — the same `StatusBadgeRig` the
+             * leader uses, so this and `sceneSprites('icon')` are two views
+             * of one thing. Empty outside a dungeon or with no ghosts.
+             */
+            peerStatusBadges: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    ghostStatusRigs?: Map<
+                        string,
+                        { row: string[]; statStageRow: string[] }
+                    >;
+                } | null;
+                if (!scene?.ghostStatusRigs) return [];
+                return [...scene.ghostStatusRigs.entries()].map(([peerId, rig]) => ({
+                    peerId,
+                    statuses: [...rig.row],
+                    statStages: [...rig.statStageRow],
+                }));
             },
 
             /**

@@ -586,6 +586,32 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         expect(widget).toMatch(/env\(safe-area-inset/);
     });
 
+    it('magnifies the screen-space move wheel from --ui-magnification too', () => {
+        // The other overlay sibling, and the same bug from the other end
+        // (owner 2026-09-21: "very tiny on my screen"). It never used the
+        // inert --ui-font-scale hook — it used `vmin` clamps, which track the
+        // viewport but stop dead at their caps, so a 2560x1440 monitor got a
+        // 620px compass with 19px move names. It now reads the model's own
+        // number on ONE length, `em` for the rest, exactly as the chat widget
+        // does.
+        const wheel = read(
+            'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component.ts',
+        );
+        expect(wheel).toMatch(/font-size:\s*calc\(14px \* var\(--ui-magnification, 3\)\)/);
+        // No second floor under it: MIN_UI_MAGNIFICATION is the only one, and
+        // it already holds the worst case at 14 x 1.3 = 18.2px.
+        expect(MIN_UI_MAGNIFICATION * 14).toBeGreaterThan(12);
+        // The two idioms that cannot work out here: the inert design-space
+        // hook, and a viewport clamp that caps (which is what "tiny on a big
+        // monitor" looked like in CSS).
+        expect(wheel).not.toMatch(/font-size:[^;\n]*--ui-font-scale/);
+        expect(wheel).not.toMatch(/font-size:[^;\n]*vmin/);
+        // ...and not a pane's `zoom` either — it would multiply the
+        // safe-area gutter, which is a physical device length.
+        expect(wheel).not.toMatch(/^\s*zoom:/m);
+        expect(wheel).toMatch(/env\(safe-area-inset/);
+    });
+
     it('leaves no second magnification chain behind', () => {
         // --ui-dialog-zoom was the old restatement of --ui-magnification, set
         // from a second floor. Nothing should read or write it again; the

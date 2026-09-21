@@ -812,6 +812,9 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         if (!enemyId || !species || level === null || !at || bad(shiny)) return null;
         return { enemyId, species, level, at, shiny: shiny ?? undefined };
     });
+    // Who is down (2026-09-21): a resyncing peer has to learn it from the
+    // snapshot, or its first rebuilt round would gate on a corpse again.
+    const downed = optional(raw['downed'], v => list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)));
     const freeMoves = optional(raw['freeMoves'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
     const enemies = optional(raw['enemies'], v => map(v, MAX_ENEMY_IDS, enemyState));
     const teams = optional(raw['teams'], v => map(v, MAX_SEATS, entry => id(entry)));
@@ -819,7 +822,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
 
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!claimedItems || !defeatedEnemies || !reinforcements) return null;
-    if (bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
+    if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
     // `match` is only ever set alongside `teams` (FloorSimState) — a snapshot
     // claiming a match on a co-op floor is not a floor this build can reduce.
     if (match !== undefined && teams === undefined) return null;
@@ -834,6 +837,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         defeatedEnemies,
         reinforcements,
     };
+    if (downed !== undefined) state.downed = downed;
     if (freeMoves !== undefined) state.freeMoves = freeMoves;
     if (enemies !== undefined) state.enemies = enemies;
     if (teams !== undefined) state.teams = teams;

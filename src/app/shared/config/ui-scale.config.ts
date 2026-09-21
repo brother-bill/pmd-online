@@ -61,8 +61,16 @@
  * authored in `calc(100vw / var(--pmd-game-aspect))` and
  * `env(safe-area-inset-*)`, a physical device length that must never be
  * scaled. `em` off one magnified font size leaves both in real screen px.
- * `app-dungeon-move-wheel` is still the unconverted case: it sizes itself
- * with `vmin` clamps, which track the viewport but not the preference.
+ *
+ * `app-dungeon-move-wheel` (2026-09-21) is the second one converted, for the
+ * same reason and by the same recipe: it sized itself with `vmin` clamps,
+ * which track the viewport but not the preference and — worse on a big
+ * monitor — stop tracking anything at all at their caps, so a 2560x1440
+ * screen got a 620px compass with 19px labels. It now takes the whole screen
+ * box and magnifies ONE font size (`14px x --ui-magnification`, the ground
+ * menu's move row, which lists the same move names), with everything else in
+ * `em`. Its one unmagnified length is the backdrop gutter, because that is
+ * where the `env(safe-area-inset-*)` lives.
  *
  * ## The floor
  *

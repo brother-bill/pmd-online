@@ -44,7 +44,12 @@ export type { AbilityHitHooks, AbilityAbsorb, FloorWeatherSet } from './ability-
 export { EntityGrid } from './entity-grid';
 export { PlayerEntityAdapter } from './player-entity-adapter';
 export { EnemyEntity } from './enemy-entity';
-export { RemotePeerEntity, applyPeerPresenceToMirror } from './remote-peer-entity';
+export {
+    RemotePeerEntity,
+    applyPeerPresenceToMirror,
+    peerPresenceStatStages,
+    peerPresenceStatuses,
+} from './remote-peer-entity';
 export type { PeerMirrorPresence } from './remote-peer-entity';
 export { EnemyAI } from './enemy-ai';
 export { EnemySpawner, captureEnemyCarry } from './enemy-spawner';
