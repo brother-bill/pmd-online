@@ -19,8 +19,15 @@ const en = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
 const translations = {
     instant(key: string, params?: Record<string, unknown>) {
         let value: unknown = en;
-        for (const part of key.split('.')) value = (value as Record<string, unknown>)[part];
-        return String(value).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params?.[name] ?? ''));
+        for (const part of key.split('.')) {
+            value = typeof value === 'object' && value !== null
+                ? (value as Record<string, unknown>)[part]
+                : undefined;
+        }
+        // ngx-translate hands back the key it could not resolve; the log
+        // relies on that (doc 30 §1.7), so the fake has to do it too.
+        if (typeof value !== 'string') return key;
+        return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params?.[name] ?? ''));
     },
 };
 

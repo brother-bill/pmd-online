@@ -14,6 +14,7 @@ import {
 } from '../../../../../testing/phaser-scene.fake';
 import { TrapType } from '../../../config/trap-table';
 import { CombatResolver } from '../turn-system/combat-resolver';
+import type { LogLine } from '../turn-system/log-line';
 import { EnemyEntity } from '../turn-system/enemy-entity';
 import { StatusEngine } from '../turn-system/status-engine';
 import { TrapEffectHandler } from '../turn-system/trap-effect-handler';
@@ -23,6 +24,7 @@ import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-typ
 import type { IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import { SheetLoaderService } from '../sheets/sheet-loader.service';
 import { provideBadgeSheets } from './badge-sheets';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * What makes a badge appear (design doc 30 §3.1, A2).
@@ -85,7 +87,7 @@ describe('stat-stage arrows come from the resolver (doc 30 §3.1)', () => {
         const showStatStageChange = vi.fn();
         const raikou = makeEntity({ id: 'e', speciesName: 'Raikou', showStatStageChange });
         raikou.stats.statStages.atk = 0;
-        const messages: string[] = [];
+        const messages: LogLine[] = [];
 
         CombatResolver.applyStatStageDeltas(raikou, { atk: -2 }, messages);
 
@@ -294,7 +296,7 @@ describe('the persistent stat-stage badge follows the real numbers', () => {
         const handler = new TrapEffectHandler({} as never, new StatusEngine(() => 0.5));
         const messages: string[] = [];
         const context = {
-            addMessage: (message: string) => void messages.push(message),
+            addMessage: pushLog(messages),
         } as unknown as TurnEngineContext;
 
         CombatResolver.applyStatStageDeltas(enemy, { def: -2, speed: -1 }, []);

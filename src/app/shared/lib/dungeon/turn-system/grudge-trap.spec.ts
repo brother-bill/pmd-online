@@ -15,6 +15,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity } from './entity-types';
 import type { PPTracker } from './pp-tracker';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * The Grudge Trap (doc 30 §1.2) — the last canon trap, and the only one
@@ -60,7 +61,7 @@ function makeEngine(options: { enemies?: DungeonEntity[]; allies?: DungeonEntity
     const messages: string[] = [];
     const store = {
         inventory: () => [],
-        addMessage: (m: string) => void messages.push(m),
+        addMessage: pushLog(messages),
         setEndReason: vi.fn(),
         endDungeon: vi.fn(),
         syncEntities: vi.fn(),

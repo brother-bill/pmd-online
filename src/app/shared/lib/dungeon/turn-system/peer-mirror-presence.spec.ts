@@ -15,6 +15,7 @@ import { TrapEffectHandler } from './trap-effect-handler';
 import { TrapType } from './tile-interaction-handler';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { areHostile, isEnemy } from './entity-queries';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * The host's enemy AI swings at a teammate's MIRROR, so the mirror has to be
@@ -124,7 +125,7 @@ describe('Trip trap keeps the item (doc 06)', () => {
         const handler = new TrapEffectHandler(store as never, statusEngine as never);
         const messages: string[] = [];
         const context = {
-            addMessage: (m: string) => void messages.push(m),
+            addMessage: pushLog(messages),
         } as unknown as TurnEngineContext;
         const entity = { speciesName: 'Pikachu', isPlayer: true } as unknown as DungeonEntity;
         return { handler, context, entity, messages };

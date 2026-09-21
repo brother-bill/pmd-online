@@ -9,6 +9,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
 import { AppEvents, EventBus } from '../../../events';
+import { logLine } from './log-line';
 
 function present(results: CombatResult[]): void {
     const engine = new TurnEngine(
@@ -42,7 +43,7 @@ describe('battle feedback', () => {
         const emit = vi.spyOn(EventBus, 'emit');
         const result = hit({
             isCritical: true,
-            messages: ["It's super effective!"],
+            messages: [logLine('dungeon.log.combat.super-effective')],
             animationType: 'projectile',
             attackerPosition: { x: 1, y: 1 },
         });

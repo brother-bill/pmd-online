@@ -11,6 +11,7 @@ import { ItemUseHandler } from './item-use-handler';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * Luminous Orb (doc 06 §2, doc 30 §1.3) — the lamp half of the darkness
@@ -52,7 +53,7 @@ function makeEntity(): DungeonEntity {
 
 function makeContext(messages: string[]): TurnEngineContext {
     return {
-        addMessage: (m: string) => void messages.push(m),
+        addMessage: pushLog(messages),
         getAllEnemies: () => [],
     } as unknown as TurnEngineContext;
 }

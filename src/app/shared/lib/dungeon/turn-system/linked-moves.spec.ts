@@ -16,6 +16,7 @@ import type { PPTracker } from './pp-tracker';
 import type { EntityAction } from './entity-types';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
+import { logText } from '../../../../../testing/log-text';
 
 /**
  * Linked moves in the turn engine (doc 30 §1.6).
@@ -186,7 +187,7 @@ describe('a linked chain spends one turn and every move in it', () => {
         // The chain still REACHES the empty slot — that is the turn the
         // player spent — but the engine refuses the cast and says so.
         expect(h.ppOf('Thunder Shock')).toBe(0);
-        const said = h.store.addMessage.mock.calls.map(call => String(call[0]));
+        const said = h.store.addMessage.mock.calls.map(call => logText(call[0], call[1]));
         expect(said.some(line => line.includes('Thunder Shock has no PP left'))).toBe(true);
     });
 
@@ -195,7 +196,7 @@ describe('a linked chain spends one turn and every move in it', () => {
         await h.cast({ type: 'attack', moveName: 'Ember' });
 
         const announced = h.store.addMessage.mock.calls
-            .map(call => String(call[0]))
+            .map(call => logText(call[0], call[1]))
             .filter(line => line.includes('linked'));
         expect(announced).toHaveLength(1);
         expect(announced[0]).toContain('Ember → Thunder Shock');

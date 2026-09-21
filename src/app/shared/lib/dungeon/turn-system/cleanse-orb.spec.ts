@@ -12,6 +12,7 @@ import { DungeonTurnStore } from './dungeon-turn.store';
 import { getItemDef } from '../../../config/item-registry';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * Cleanse Orb (doc 30 §1.4) — the only answer to a Sticky Trap, driven
@@ -33,7 +34,7 @@ function makeEntity(): DungeonEntity {
 
 function makeContext(messages: string[]): TurnEngineContext {
     return {
-        addMessage: (m: string) => void messages.push(m),
+        addMessage: pushLog(messages),
         getAllEnemies: () => [],
     } as unknown as TurnEngineContext;
 }

@@ -5,6 +5,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { BALANCE } from '../../../config/balance.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { translateLine } from '../../../lib/dungeon/turn-system/log-line';
+import type { TurnMessage } from '../../../lib/dungeon/turn-system/entity-types';
 
 /** Frozen final-turn evidence, using the shared dialog keyboard/gamepad bridge. */
 @Component({
@@ -35,7 +37,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                             <ol class="log-lines" [attr.aria-label]="t('story.dungeon.defeat.log')"
                                 [attr.start]="page() * pageSize + 1" aria-live="polite">
                                 @for (line of pageLines(); track $index) {
-                                    <li>{{ t('story.dungeon.defeat.turn', { turn: line.turn }) }} {{ line.text }}</li>
+                                    <li>{{ t('story.dungeon.defeat.turn', { turn: line.turn }) }} {{ logText(line) }}</li>
                                 }
                             </ol>
                             <div class="pages">
@@ -100,5 +102,10 @@ export class DungeonDefeatDialogComponent {
 
     protected t(key: string, params?: Record<string, unknown>): string {
         return String(this.trans.instant(key, params));
+    }
+
+    /** A frozen log line, translated at render (doc 30 §1.7). */
+    protected logText(line: TurnMessage): string {
+        return translateLine(line, (key, params) => this.t(key, params));
     }
 }

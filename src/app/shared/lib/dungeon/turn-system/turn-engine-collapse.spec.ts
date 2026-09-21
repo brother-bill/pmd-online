@@ -12,6 +12,7 @@ import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * Leader-down state machine (doc 03 §4, doc 11 §2 test target), revised
@@ -31,7 +32,7 @@ function makeStore(inventoryItems: { itemKey: string; count: number }[] = []) {
                 .map(i => (i.itemKey === itemKey ? { ...i, count: i.count - count } : i))
                 .filter(i => i.count > 0);
         }),
-        addMessage: (msg: string) => void messages.push(msg),
+        addMessage: pushLog(messages),
         setEndReason: vi.fn(),
         endDungeon: vi.fn(),
         syncEntities: vi.fn(),

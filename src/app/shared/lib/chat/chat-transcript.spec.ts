@@ -18,8 +18,8 @@ const chat = (seq: number, text = 'Hello'): ChatEntry => ({
 describe('shared chat/combat transcript', () => {
     it('keeps local arrival order and stable identities as chat display text changes', () => {
         const log = new ChatTranscript();
-        const first = { text: 'First attack', turn: 1 };
-        const second = { text: 'Second attack', turn: 2 };
+        const first = { key: 'dungeon.log.combat.critical', turn: 1 };
+        const second = { key: 'dungeon.log.combat.failed', turn: 2 };
         log.update([], [first]);
         log.update([chat(1)], [first]);
         const lines = log.update([chat(1)], [first, second]);
@@ -31,7 +31,7 @@ describe('shared chat/combat transcript', () => {
 
     it('clears only the source that reset, including messages hidden by chat settings', () => {
         const log = new ChatTranscript();
-        const message = { text: 'Old floor', turn: 1 };
+        const message = { key: 'dungeon.log.floor.reinforcement', turn: 1 };
         log.update([chat(1)], [message]);
         expect(log.update([chat(1)], [])).toEqual([expect.objectContaining({ kind: 'chat' })]);
         expect(log.update([], [message])).toEqual([expect.objectContaining({ kind: 'dungeon' })]);
@@ -41,7 +41,7 @@ describe('shared chat/combat transcript', () => {
     it('bounds history without replaying evicted entries on the next update', () => {
         const log = new ChatTranscript();
         const messages = Array.from({ length: BALANCE.chatLogCap + 1 }, (_, turn) => ({
-            text: `Turn ${turn}`,
+            key: 'dungeon.log.combat.critical',
             turn,
         }));
         const lines = log.update([], messages);

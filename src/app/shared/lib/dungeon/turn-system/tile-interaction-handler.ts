@@ -80,7 +80,7 @@ export class TileInteractionHandler {
             this.dungeonState.isMonsterHouseAt(pos.x, pos.y)
         ) {
             this.dungeonState.springMonsterHouse();
-            context.addMessage('It’s a monster house!');
+            context.addMessage('dungeon.log.tile.monster-house');
             EventBus.emit(AppEvents.MONSTER_HOUSE_TRIGGERED, { x: pos.x, y: pos.y });
         }
 
@@ -140,9 +140,7 @@ export class TileInteractionHandler {
                 // `?.` on the store's own method, like the shop ledger reads
                 // above: spec harnesses hand this handler partial stubs.
                 if ((this.store.looseCount?.(SEALED_KEY_ITEM_ID) ?? 0) <= 0) {
-                    context.addMessage(
-                        'The staircase is sealed tight. A Key would turn that lock.',
-                    );
+                    context.addMessage('dungeon.log.tile.stairs-sealed');
                     return { type: 'none' };
                 }
                 return { type: 'sealed-stairs', at: { x: pos.x, y: pos.y } };
@@ -150,9 +148,9 @@ export class TileInteractionHandler {
             // Down the stairs with unpaid goods IS the theft (no sheet — the
             // shop is behind you). Committed BEFORE the floor advances, so
             // the ledger is settled while the floor it belongs to still exists.
-            commitShopTheft(this.store, m => context.addMessage(m));
+            commitShopTheft(this.store, (key, params) => context.addMessage(key, params));
             const floor = this.store.floorNumber() + 1;
-            context.addMessage('You found stairs! Moving to the next floor...');
+            context.addMessage('dungeon.log.tile.stairs-found');
             // The departure column (doc 30 §3.3) goes out BEFORE the advance:
             // the floor the party is leaving is the one it has to play on,
             // and FLOOR_ADVANCED tears that floor down.
@@ -176,7 +174,7 @@ export class TileInteractionHandler {
             if (itemKey === POKE_MONEY_ITEM_ID) {
                 this.dungeonState.pickUpItem(pos.x, pos.y);
                 this.store.earnRunMoney(count);
-                context.addMessage(`Picked up ${count} Poké!`);
+                context.addMessage('dungeon.log.tile.poke-picked-up', { amount: count });
                 EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
                 return { type: 'item', itemKey };
             }
@@ -186,7 +184,7 @@ export class TileInteractionHandler {
                 return { type: 'full-bag', itemKey, itemCount: count };
             }
             this.dungeonState.pickUpItem(pos.x, pos.y);
-            context.addMessage(`You picked up a ${itemName}!`);
+            context.addMessage('dungeon.log.tile.item-picked-up', { item: itemName });
             EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
             return { type: 'item', itemKey };
         }
@@ -215,12 +213,12 @@ export class TileInteractionHandler {
     ): TileInteractionResult {
         const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
         if (!this.store.addToInventory(itemKey, count)) {
-            context.addMessage('Kecleon: “Your bag is full, friend! Make some room first.”');
+            context.addMessage('dungeon.log.shop.bag-full');
             return { type: 'none' };
         }
         this.dungeonState.pickUpItem(pos.x, pos.y);
         this.store.holdForPurchase({ itemKey, count, price, from: { x: pos.x, y: pos.y } });
-        context.addMessage(`You picked up the ${itemName}. Kecleon wants ${price} Poké for it.`);
+        context.addMessage('dungeon.log.shop.held-for-purchase', { item: itemName, amount: price });
         // Same claim path as floor loot (doc 10 §2): first pickup wins, and a
         // rejected claim rolls the hold back with the item (scene handler).
         EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
@@ -260,9 +258,10 @@ export class TileInteractionHandler {
 
         if (def?.ground && isAirborne(entity.stats?.types, [entity.stats?.ability])) {
             this.revealUntriggered(pos);
-            context.addMessage(
-                `${entity.speciesName} floated over a ${trapDisplayName(trap.trapType)}!`,
-            );
+            context.addMessage('dungeon.log.trap.floated-over', {
+                name: entity.speciesName,
+                trap: trapDisplayName(trap.trapType),
+            });
             return { type: 'none' };
         }
 
@@ -270,7 +269,7 @@ export class TileInteractionHandler {
         // reveal it (so it stays visible) without setting it off.
         if (iqTrapSeer(entity) || iqTrapAvoider(entity)) {
             this.revealUntriggered(pos);
-            context.addMessage(`${entity.speciesName} sensed a hidden trap and avoided it!`);
+            context.addMessage('dungeon.log.trap.sensed', { name: entity.speciesName });
             return { type: 'none' };
         }
 
@@ -280,10 +279,13 @@ export class TileInteractionHandler {
         // Trap Buster IQ: a chance to smash the trap before it fires. The
         // roll is gated behind the skill so non-holders draw no RNG.
         if (iqTrapBuster(entity) && chance(TRAP_BUSTER_CHANCE)) {
-            context.addMessage(`${entity.speciesName} smashed the ${trapDisplayName(trapType)}!`);
+            context.addMessage('dungeon.log.trap.smashed', {
+                name: entity.speciesName,
+                trap: trapDisplayName(trapType),
+            });
             return { type: 'none' };
         }
-        context.addMessage(`Oh no! It's a ${trapDisplayName(trapType)}!`);
+        context.addMessage('dungeon.log.trap.sprung', { trap: trapDisplayName(trapType) });
         EventBus.emit(AppEvents.TRAP_TRIGGERED, { x: pos.x, y: pos.y, trapType });
         return { type: 'trap', trapType };
     }
@@ -363,8 +365,12 @@ export class TileInteractionHandler {
                 adjacentNow.add(client.missionId);
 
                 if (client.kind === 'rescue') {
-                    context.addMessage(`${client.species}: "Thanks, homie!"`);
-                    context.addMessage(`${client.species} was whisked to safety!`);
+                    context.addMessage('dungeon.log.mission.rescue-thanks', {
+                        name: client.species,
+                    });
+                    context.addMessage('dungeon.log.mission.rescue-away', {
+                        name: client.species,
+                    });
                     this.dungeonState.clearMissionClient(cx, cy);
                     EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
                         missionId: client.missionId,
@@ -380,7 +386,9 @@ export class TileInteractionHandler {
                     .some(i => i.itemKey === wanted && i.count > 0);
                 if (hasItem) {
                     this.store.removeFromInventory(wanted, 1);
-                    context.addMessage(`${client.species}: "Thanks, homie! Just what I needed!"`);
+                    context.addMessage('dungeon.log.mission.deliver-thanks', {
+                        name: client.species,
+                    });
                     this.dungeonState.clearMissionClient(cx, cy);
                     EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
                         missionId: client.missionId,
@@ -389,9 +397,10 @@ export class TileInteractionHandler {
                     });
                 } else if (!this.promptedClients.has(client.missionId)) {
                     this.promptedClients.add(client.missionId);
-                    context.addMessage(
-                        `${client.species}: "Do you have my ${wanted}? I'll wait right here."`,
-                    );
+                    context.addMessage('dungeon.log.mission.deliver-ask', {
+                        name: client.species,
+                        item: wanted,
+                    });
                     EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
                         missionId: client.missionId,
                         kind: 'deliver',

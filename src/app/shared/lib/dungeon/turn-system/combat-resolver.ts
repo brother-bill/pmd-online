@@ -12,6 +12,7 @@ import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
+import { logLine, type AddMessage, type LogLine } from './log-line';
 import {
     hasAfflictingStatus,
     hasStatus,
@@ -134,7 +135,8 @@ function moveVfx(
 export interface CombatResult {
     hit: boolean;
     damage: number;
-    messages: string[];
+    /** i18n log lines (doc 30 §1.7), never finished sentences. */
+    messages: LogLine[];
     targetDefeated: boolean;
     targetId?: string;
     particleKey?: string;
@@ -159,6 +161,72 @@ export interface CombatResult {
     /** PMD stat-stage deltas applied to the TARGET (post-clamp), by key. */
     boostDeltas?: Record<string, number>;
     healed?: number;
+}
+
+/**
+ * The log lines combat repeats dozens of times, in one place each (doc 30
+ * §1.7). Every one of them is a `dungeon.log.*` key and its params — the
+ * sentence itself lives in the language packs, not here.
+ */
+const usedMove = (attacker: DungeonEntity, move: string): LogLine =>
+    logLine('dungeon.log.combat.used-move', {
+        level: attacker.stats.level,
+        name: attacker.speciesName,
+        move,
+    });
+
+const usedMoveOn = (attacker: DungeonEntity, move: string, target: DungeonEntity): LogLine =>
+    logLine('dungeon.log.combat.used-move-on', {
+        level: attacker.stats.level,
+        name: attacker.speciesName,
+        move,
+        targetLevel: target.stats.level,
+        target: target.speciesName,
+    });
+
+const fainted = (entity: DungeonEntity): LogLine =>
+    logLine('dungeon.log.combat.fainted', { name: entity.speciesName });
+
+const tookDamage = (target: DungeonEntity, damage: number): LogLine =>
+    logLine('dungeon.log.combat.took-damage', {
+        name: target.speciesName,
+        damage,
+        hp: Math.max(0, target.stats.hp),
+        maxHp: target.stats.maxHp,
+    });
+
+const recovered = (target: DungeonEntity, amount: number): LogLine =>
+    logLine('dungeon.log.combat.recovered', { name: target.speciesName, amount });
+
+const superEffective = (target: DungeonEntity): LogLine =>
+    logLine('dungeon.log.combat.super-effective', { target: target.speciesName });
+
+const notVeryEffective = (target: DungeonEntity): LogLine =>
+    logLine('dungeon.log.combat.not-very-effective', { target: target.speciesName });
+
+const noEffect = (target: DungeonEntity): LogLine =>
+    logLine('dungeon.log.combat.no-effect', { target: target.speciesName });
+
+/**
+ * A stat's display name, as a NESTED log line so it translates with the
+ * sentence around it. Both stage scales feed in here: the mainline dex keys
+ * (`spa`/`spd`/`spe`) and the PMD stage keys the replication path carries
+ * (`spAtk`/`spDef`/`speed`), which is why the map holds both spellings.
+ */
+function statLabel(stat: string): LogLine {
+    const slug: Record<string, string> = {
+        atk: 'atk',
+        def: 'def',
+        spa: 'spAtk',
+        spd: 'spDef',
+        spe: 'speed',
+        spAtk: 'spAtk',
+        spDef: 'spDef',
+        speed: 'speed',
+        accuracy: 'accuracy',
+        evasion: 'evasion',
+    };
+    return logLine(`dungeon.log.stat.name.${slug[stat] ?? stat}`);
 }
 
 /**
@@ -218,7 +286,7 @@ export class CombatResolver {
                 return results;
             };
         }
-        if (landed > 0) context.addMessage(`Hit ${landed} times!`);
+        if (landed > 0) context.addMessage('dungeon.log.combat.multihit', { count: landed });
     }
 
     /** Resolve one strike, with normal moves retaining one result per target. */
@@ -271,7 +339,9 @@ export class CombatResolver {
                     moveName,
                     direction: action.direction ?? attacker.direction,
                 };
-                const chargeMsg = `${attacker.speciesName} began charging power!`;
+                const chargeMsg = logLine('dungeon.log.combat.charging', {
+                    name: attacker.speciesName,
+                });
                 context.addMessage(chargeMsg);
                 return [
                     {
@@ -296,9 +366,7 @@ export class CombatResolver {
         // the engine flips the floor weather via checkWeatherMove on every
         // execution path (local, host, puppet-replicated, MP-mirrored).
         if (WEATHER_SETTING_MOVES[moveName]) {
-            context.addMessage(
-                `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}!`,
-            );
+            context.addMessage(usedMove(attacker, moveName));
             return [
                 {
                     hit: true,
@@ -346,9 +414,7 @@ export class CombatResolver {
         // Self-targeting moves (Recover, Swords Dance…) never enter range
         // resolution — findTargetsInRange excludes the attacker itself.
         if (moveData && (moveData.range === 'self' || moveData.target === 'self')) {
-            context.addMessage(
-                `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}!`,
-            );
+            context.addMessage(usedMove(attacker, moveName));
             return [this.resolveStatusEffect(attacker, attacker, moveName, moveData, context)];
         }
 
@@ -371,8 +437,15 @@ export class CombatResolver {
         if (targets.length === 0) {
             context.addMessage(
                 isRegularAttack
-                    ? `Lv${attacker.stats.level} ${attacker.speciesName} attacked! But nothing happened.`
-                    : `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}! But it hit nothing.`,
+                    ? logLine('dungeon.log.combat.attacked-nothing', {
+                          level: attacker.stats.level,
+                          name: attacker.speciesName,
+                      })
+                    : logLine('dungeon.log.combat.used-move-nothing', {
+                          level: attacker.stats.level,
+                          name: attacker.speciesName,
+                          move: moveName,
+                      }),
             );
             return [
                 {
@@ -392,17 +465,23 @@ export class CombatResolver {
         for (const target of targets) {
             const dist = chebyshev(attacker.position, target.position);
             if (isRegularAttack) {
-                context.addMessage(
-                    `Lv${attacker.stats.level} ${attacker.speciesName} attacked Lv${target.stats.level} ${target.speciesName}!`,
-                );
+                context.addMessage('dungeon.log.combat.attacked', {
+                    level: attacker.stats.level,
+                    name: attacker.speciesName,
+                    targetLevel: target.stats.level,
+                    target: target.speciesName,
+                });
             } else if (dist > 1) {
-                context.addMessage(
-                    `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName} on Lv${target.stats.level} ${target.speciesName} from ${dist} tiles away!`,
-                );
+                context.addMessage('dungeon.log.combat.used-move-on-ranged', {
+                    level: attacker.stats.level,
+                    name: attacker.speciesName,
+                    move: moveName,
+                    targetLevel: target.stats.level,
+                    target: target.speciesName,
+                    distance: dist,
+                });
             } else {
-                context.addMessage(
-                    `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName} on Lv${target.stats.level} ${target.speciesName}!`,
-                );
+                context.addMessage(usedMoveOn(attacker, moveName, target));
             }
         }
 
@@ -436,8 +515,8 @@ export class CombatResolver {
             EventBus.emit(AppEvents.SCREEN_FLASH, { preset: 'explosion' });
             context.recordFatalDamage?.(attacker, { source: attacker.speciesName, move: moveName, damage: attacker.stats.hp });
             attacker.stats.hp = 0;
-            context.addMessage(`${attacker.speciesName} blew itself up!`);
-            context.addMessage(`${attacker.speciesName} fainted!`);
+            context.addMessage('dungeon.log.combat.blew-up', { name: attacker.speciesName });
+            context.addMessage(fainted(attacker));
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                 entityId: attacker.id,
                 damage: attacker.stats.maxHp,
@@ -495,23 +574,27 @@ export class CombatResolver {
         };
         if (!target) return base;
 
-        const messages: string[] = [];
+        const messages: LogLine[] = [];
         if (hit.miss) {
-            messages.push(`${attacker.speciesName}'s ${moveName} missed ${target.speciesName}!`);
+            messages.push(
+                logLine('dungeon.log.combat.missed', {
+                    name: attacker.speciesName,
+                    move: moveName,
+                    target: target.speciesName,
+                }),
+            );
             for (const msg of messages) context.addMessage(msg);
             return { ...base, messages };
         }
 
-        context.addMessage(
-            `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName} on Lv${target.stats.level} ${target.speciesName}!`,
-        );
+        context.addMessage(usedMoveOn(attacker, moveName, target));
 
         if ((hit.eff ?? 1) > 1) {
-            messages.push(`It's super effective against ${target.speciesName}!`);
+            messages.push(superEffective(target));
         } else if ((hit.eff ?? 1) < 1 && (hit.eff ?? 1) > 0) {
-            messages.push(`It's not very effective against ${target.speciesName}...`);
+            messages.push(notVeryEffective(target));
         }
-        if (hit.crit) messages.push('A critical hit!');
+        if (hit.crit) messages.push(logLine('dungeon.log.combat.critical'));
 
         let targetDefeated = false;
         if (hit.damage > 0) {
@@ -523,9 +606,7 @@ export class CombatResolver {
                     [move.category === 'Physical' ? 'physical' : 'special']: hit.damage,
                 };
             }
-            messages.push(
-                `${target.speciesName} took ${hit.damage} damage! (${Math.max(0, target.stats.hp)}/${target.stats.maxHp} HP)`,
-            );
+            messages.push(tookDamage(target, hit.damage));
             if (real) {
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: target.id,
@@ -545,7 +626,7 @@ export class CombatResolver {
                 } else if (real) {
                     target.stats.hp = 0;
                     targetDefeated = true;
-                    messages.push(`${target.speciesName} fainted!`);
+                    messages.push(fainted(target));
                     EventBus.emit(AppEvents.ENTITY_DEFEATED, {
                         entityId: target.id,
                         defeatedBy: attacker.id,
@@ -565,7 +646,7 @@ export class CombatResolver {
             if (hit.boosts) this.applyStatStageDeltas(target, hit.boosts, messages);
             if (hit.heal && hit.heal > 0) {
                 target.stats.hp = Math.min(target.stats.maxHp, target.stats.hp + hit.heal);
-                messages.push(`${target.speciesName} recovered ${hit.heal} HP!`);
+                messages.push(recovered(target, hit.heal));
             }
         }
 
@@ -593,11 +674,9 @@ export class CombatResolver {
         moveData: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult {
-        context.addMessage(
-            `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}!`,
-        );
+        context.addMessage(usedMove(attacker, moveName));
 
-        const messages: string[] = [];
+        const messages: LogLine[] = [];
         const statusApplied: string[] = [];
         // Protect decays on consecutive use; every other state just fails
         // when it is already up (StatusEngine.apply refuses a duplicate).
@@ -605,7 +684,7 @@ export class CombatResolver {
         if (guarded && context.applyStatusToEntity?.(attacker, state)) {
             statusApplied.push(state);
         } else {
-            const failed = '...but it failed!';
+            const failed = logLine('dungeon.log.combat.failed');
             context.addMessage(failed);
             messages.push(failed);
         }
@@ -645,7 +724,7 @@ export class CombatResolver {
         moveData: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult {
-        context.addMessage(`Lv${attacker.stats.level} ${attacker.speciesName} used Curse!`);
+        context.addMessage(usedMove(attacker, 'Curse'));
         const base: CombatResult = {
             hit: true,
             damage: 0,
@@ -656,7 +735,7 @@ export class CombatResolver {
         };
 
         if (!attacker.stats.types.includes('Ghost')) {
-            const messages: string[] = [];
+            const messages: LogLine[] = [];
             const boostDeltas = this.applyStatStages(
                 attacker,
                 NON_GHOST_CURSE_BOOSTS,
@@ -677,10 +756,13 @@ export class CombatResolver {
             attacker.stats.hp - 1,
             Math.max(1, Math.floor(attacker.stats.maxHp * BALANCE.curseUserHpFraction)),
         );
-        const messages: string[] = [];
+        const messages: LogLine[] = [];
         if (cost > 0) {
             attacker.stats.hp -= cost;
-            const paid = `${attacker.speciesName} cut its own HP to lay the curse! (−${cost} HP)`;
+            const paid = logLine('dungeon.log.combat.curse-cost', {
+                name: attacker.speciesName,
+                amount: cost,
+            });
             context.addMessage(paid);
             messages.push(paid);
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
@@ -695,8 +777,8 @@ export class CombatResolver {
         if (target && context.applyStatusToEntity?.(target, 'curse', attacker)) {
             statusApplied.push('curse');
         } else if (!target) {
-            context.addMessage('...but it failed!');
-            messages.push('...but it failed!');
+            context.addMessage('dungeon.log.combat.failed');
+            messages.push(logLine('dungeon.log.combat.failed'));
         }
 
         return {
@@ -723,17 +805,15 @@ export class CombatResolver {
         moveData: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult {
-        context.addMessage(
-            `Lv${attacker.stats.level} ${attacker.speciesName} used ${DECOY_MOVE}!`,
-        );
-        const messages: string[] = [];
+        context.addMessage(usedMove(attacker, DECOY_MOVE));
+        const messages: LogLine[] = [];
         const decoy = context.spawnDecoy?.(attacker) ?? null;
         if (decoy) {
-            const msg = `${attacker.speciesName} put up a decoy!`;
+            const msg = logLine('dungeon.log.combat.decoy', { name: attacker.speciesName });
             context.addMessage(msg);
             messages.push(msg);
         } else {
-            const failed = '...but it failed!';
+            const failed = logLine('dungeon.log.combat.failed');
             context.addMessage(failed);
             messages.push(failed);
         }
@@ -773,9 +853,11 @@ export class CombatResolver {
         moveData: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult[] {
-        context.addMessage(
-            `Lv${attacker.stats.level} ${attacker.speciesName} used ${PERISH_SONG_MOVE}!`,
-        );
+        context.addMessage('dungeon.log.combat.used-move', {
+            level: attacker.stats.level,
+            name: attacker.speciesName,
+            move: PERISH_SONG_MOVE,
+        });
         const hearers = (context.getAllCombatants?.() ?? []).filter(
             e => e.id !== attacker.id && e.stats.hp > 0 && areHostile(attacker, e),
         );
@@ -798,7 +880,7 @@ export class CombatResolver {
             });
         }
         if (results.length === 0) {
-            const failed = '...but it failed!';
+            const failed = logLine('dungeon.log.combat.failed');
             context.addMessage(failed);
             return [{ ...base, messages: [failed] }];
         }
@@ -846,7 +928,7 @@ export class CombatResolver {
     private static stepTravelSpeed(
         target: DungeonEntity,
         direction: -1 | 1,
-        messages: string[],
+        messages: LogLine[],
     ): number {
         const level = target.stats.travelSpeed ?? 1;
         const next =
@@ -859,20 +941,26 @@ export class CombatResolver {
                   : Math.min(4, level + 1);
         if (next === level) {
             messages.push(
-                direction < 0
-                    ? `${target.speciesName} can't get any slower!`
-                    : `${target.speciesName} can't get any faster!`,
+                logLine(
+                    direction < 0
+                        ? 'dungeon.log.combat.speed-floor'
+                        : 'dungeon.log.combat.speed-ceiling',
+                    { name: target.speciesName },
+                ),
             );
             return 0;
         }
         target.stats.travelSpeed = next;
         if (next > level) void target.playSpeedUpAnim?.();
         messages.push(
-            next === 0.5
-                ? `${target.speciesName} slowed down! It can only act every other turn!`
-                : next < level
-                  ? `${target.speciesName} slowed down!`
-                  : `${target.speciesName} sped up!`,
+            logLine(
+                next === 0.5
+                    ? 'dungeon.log.combat.speed-halved'
+                    : next < level
+                      ? 'dungeon.log.combat.speed-down'
+                      : 'dungeon.log.combat.speed-up',
+                { name: target.speciesName },
+            ),
         );
         return next < level ? -1 : 1;
     }
@@ -881,7 +969,7 @@ export class CombatResolver {
     static applyStatStageDeltas(
         target: DungeonEntity,
         deltas: Record<string, number>,
-        messages: string[],
+        messages: LogLine[],
     ): void {
         const applied: Record<string, number> = {};
         for (const [key, delta] of Object.entries(deltas)) {
@@ -900,9 +988,10 @@ export class CombatResolver {
             target.stats.statStages[stageKey] = newStage;
             if (newStage !== oldStage) applied[stageKey] = newStage - oldStage;
             messages.push(
-                delta > 0
-                    ? `${target.speciesName}'s ${key} rose!`
-                    : `${target.speciesName}'s ${key} fell!`,
+                logLine(delta > 0 ? 'dungeon.log.stat.rose' : 'dungeon.log.stat.fell', {
+                    name: target.speciesName,
+                    stat: statLabel(key),
+                }),
             );
         }
         // A replicated change is still a change the player should SEE — the
@@ -981,7 +1070,10 @@ export class CombatResolver {
                     (guard.isPlayer || guard.isAlly) === targetIsTeam &&
                     iqBodyguard(guard)
                 ) {
-                    context.addMessage(`${guard.speciesName} shielded ${target.speciesName}!`);
+                    context.addMessage('dungeon.log.combat.shielded', {
+                        name: guard.speciesName,
+                        target: target.speciesName,
+                    });
                     return guard;
                 }
             }
@@ -999,7 +1091,7 @@ export class CombatResolver {
         /** Linked-move accuracy tax (doc 30 §1.6); absent = an ordinary cast. */
         accuracyScale = 1,
     ): CombatResult {
-        const messages: string[] = [];
+        const messages: LogLine[] = [];
 
         // Roll for accuracy
         let move;
@@ -1017,8 +1109,8 @@ export class CombatResolver {
         // through here as well, and the secondaries never get reached.
         if (target.id !== attacker.id && isMoveProof(target)) {
             const blocked = move?.category === 'Status'
-                ? statusUnaffectedMessage(target, context.translate)
-                : `${target.speciesName} protected itself!`;
+                ? statusUnaffectedMessage(target)
+                : logLine('dungeon.log.combat.protected', { name: target.speciesName });
             context.addMessage(blocked);
             return {
                 hit: false,
@@ -1039,8 +1131,15 @@ export class CombatResolver {
         const moveAccuracy = (move?.accuracy ?? 100) * accuracyScale;
         if (!this.checkAccuracy(moveAccuracy, attacker, target)) {
             const missMsg = typeless
-                ? `${attacker.speciesName}'s attack missed ${target.speciesName}!`
-                : `${attacker.speciesName}'s ${moveName} missed ${target.speciesName}!`;
+                ? logLine('dungeon.log.combat.missed-attack', {
+                      name: attacker.speciesName,
+                      target: target.speciesName,
+                  })
+                : logLine('dungeon.log.combat.missed', {
+                      name: attacker.speciesName,
+                      move: moveName,
+                      target: target.speciesName,
+                  });
             context.addMessage(missMsg);
             // Practice Swinger IQ: a whiff pumps the holder's offenses briefly.
             applyPracticeSwingerOnMiss(attacker);
@@ -1071,7 +1170,9 @@ export class CombatResolver {
             iqIntimidator(target) &&
             chance(INTIMIDATOR_CHANCE)
         ) {
-            const blockMsg = `${target.speciesName} intercepted the attack!`;
+            const blockMsg = logLine('dungeon.log.combat.intercepted', {
+                name: target.speciesName,
+            });
             context.addMessage(blockMsg);
             return {
                 hit: false,
@@ -1211,11 +1312,23 @@ export class CombatResolver {
                 target.stats.hp += healed;
                 messages.push(
                     healed > 0
-                        ? `${target.speciesName}'s ${ability} absorbed the attack and restored ${healed} HP!`
-                        : `${target.speciesName}'s ${ability} absorbed the attack!`,
+                        ? logLine('dungeon.log.ability.absorbed-heal', {
+                              name: target.speciesName,
+                              ability: ability ?? '',
+                              amount: healed,
+                          })
+                        : logLine('dungeon.log.ability.absorbed', {
+                              name: target.speciesName,
+                              ability: ability ?? '',
+                          }),
                 );
             } else {
-                messages.push(`${target.speciesName}'s ${ability} absorbed the attack!`);
+                messages.push(
+                    logLine('dungeon.log.ability.absorbed', {
+                        name: target.speciesName,
+                        ability: ability ?? '',
+                    }),
+                );
             }
             const boostDeltas =
                 absorb.boostSpaStages > 0
@@ -1241,11 +1354,11 @@ export class CombatResolver {
 
         // Generate effectiveness messages
         if (damageResult.typeEffectiveness > 1) {
-            messages.push(`It's super effective against ${target.speciesName}!`);
+            messages.push(superEffective(target));
         } else if (damageResult.typeEffectiveness > 0 && damageResult.typeEffectiveness < 1) {
-            messages.push(`It's not very effective against ${target.speciesName}...`);
+            messages.push(notVeryEffective(target));
         } else if (damageResult.typeEffectiveness === 0) {
-            messages.push(`It doesn't affect ${target.speciesName}...`);
+            messages.push(noEffect(target));
             for (const msg of messages) context.addMessage(msg);
             return {
                 hit: true,
@@ -1259,14 +1372,15 @@ export class CombatResolver {
         }
 
         if (damageResult.isCritical) {
-            messages.push('A critical hit!');
+            messages.push(logLine('dungeon.log.combat.critical'));
         }
 
         if (screenScalar !== 1) {
             messages.push(
-                `${target.speciesName}'s ${
-                    move?.category === 'Physical' ? 'Reflect' : 'Light Screen'
-                } softened the blow!`,
+                logLine('dungeon.log.combat.screen-softened', {
+                    name: target.speciesName,
+                    screen: move?.category === 'Physical' ? 'Reflect' : 'Light Screen',
+                }),
             );
         }
 
@@ -1300,14 +1414,17 @@ export class CombatResolver {
                 [move.category === 'Physical' ? 'physical' : 'special']: finalDamage,
             };
         }
-        messages.push(
-            `${target.speciesName} took ${finalDamage} damage! (${target.stats.hp}/${target.stats.maxHp} HP)`,
-        );
+        messages.push(tookDamage(target, finalDamage));
         if (sturdyGuard) {
-            messages.push(`${target.speciesName} endured the hit with ${target.stats.ability}!`);
+            messages.push(
+                logLine('dungeon.log.ability.endured', {
+                    name: target.speciesName,
+                    ability: target.stats.ability ?? '',
+                }),
+            );
         }
         if (mercyGuard) {
-            messages.push(`${target.speciesName} held on with sheer grit!`);
+            messages.push(logLine('dungeon.log.combat.grit', { name: target.speciesName }));
         }
 
         context.addDamageTrace?.({
@@ -1339,7 +1456,7 @@ export class CombatResolver {
             : (getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0);
         if (xpPerDamage > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
             target.stats.xp = (target.stats.xp ?? 0) + finalDamage * xpPerDamage;
-            messages.push(`${target.speciesName}'s Joy Ribbon turned the pain into experience!`);
+            messages.push(logLine('dungeon.log.item.joy-ribbon', { name: target.speciesName }));
         }
 
         // Check for defeat — Reviver Seed intercepts player-side faints first
@@ -1353,7 +1470,7 @@ export class CombatResolver {
         } else if (target.stats.hp <= 0) {
             target.stats.hp = 0;
             targetDefeated = true;
-            messages.push(`${target.speciesName} fainted!`);
+            messages.push(fainted(target));
 
             EventBus.emit(AppEvents.ENTITY_DEFEATED, {
                 entityId: target.id,
@@ -1377,7 +1494,10 @@ export class CombatResolver {
             );
             if (drained > 0) {
                 attacker.stats.hp += drained;
-                context.addMessage(`${attacker.speciesName} drained ${drained} HP!`);
+                context.addMessage('dungeon.log.combat.drained', {
+                    name: attacker.speciesName,
+                    amount: drained,
+                });
             }
         }
         if (dexMove?.recoil && finalDamage > 0 && attacker.stats.hp > 0) {
@@ -1387,7 +1507,7 @@ export class CombatResolver {
             );
             context.recordFatalDamage?.(attacker, { source: 'Recoil', move: moveName, damage: recoil });
             attacker.stats.hp = Math.max(0, attacker.stats.hp - recoil);
-            context.addMessage(`${attacker.speciesName} is damaged by recoil!`);
+            context.addMessage('dungeon.log.combat.recoil', { name: attacker.speciesName });
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                 entityId: attacker.id,
                 damage: recoil,
@@ -1395,7 +1515,7 @@ export class CombatResolver {
                 visualDelayMs: 0,
             });
             if (attacker.stats.hp <= 0) {
-                context.addMessage(`${attacker.speciesName} fainted!`);
+                context.addMessage(fainted(attacker));
                 EventBus.emit(AppEvents.ENTITY_DEFEATED, {
                     entityId: attacker.id,
                     defeatedBy: attacker.id,
@@ -1457,7 +1577,8 @@ export class CombatResolver {
                         });
                     }
                 },
-                addMessage: (m: string) => context.addMessage(m),
+                addMessage: ((key, params) =>
+                    context.addMessage(key, params)) as AddMessage,
             };
             // Hit-and-Runner IQ: a chance the attacker slips away before the
             // foe reacts, skipping BOTH the contact abilities and Counter. The
@@ -1507,7 +1628,7 @@ export class CombatResolver {
         move: PMDMove,
         context: TurnEngineContext,
     ): CombatResult {
-        const messages: string[] = [];
+        const messages: LogLine[] = [];
 
         const gen = pmdGenerations.get(9);
         const moveData = gen.moves.get(moveName);
@@ -1552,14 +1673,14 @@ export class CombatResolver {
             if (healAmount > 0) {
                 target.stats.hp += healAmount;
                 healed = healAmount;
-                messages.push(`${target.speciesName} recovered ${healAmount} HP!`);
+                messages.push(recovered(target, healAmount));
             } else {
-                messages.push(`${target.speciesName}'s HP is already full!`);
+                messages.push(logLine('dungeon.log.combat.hp-full', { name: target.speciesName }));
             }
         }
 
         if (!attempted) {
-            messages.push(`${moveName} doesn't have an effect yet.`);
+            messages.push(logLine('dungeon.log.combat.move-inert', { move: moveName }));
         }
 
         for (const msg of messages) {
@@ -1604,13 +1725,13 @@ export class CombatResolver {
         attacker: DungeonEntity,
         target: DungeonEntity,
         status: StatusType,
-        onFail: (msg: string) => void,
+        onFail: (msg: LogLine) => void,
         context: TurnEngineContext,
     ): boolean {
         if (status === 'encore' || status === 'disable') {
             const named = target.stats.lastMoveUsed;
             if (!named) {
-                onFail(statusUnaffectedMessage(target, context.translate));
+                onFail(statusUnaffectedMessage(target));
                 return false;
             }
             return (
@@ -1639,7 +1760,7 @@ export class CombatResolver {
         const secondaries = moveData?.secondaries ?? [];
         if (secondaries.length === 0) return applied;
 
-        const messages: string[] = [];
+        const messages: LogLine[] = [];
         for (const secondary of secondaries) {
             const chance = (secondary.chance ?? 100) / 100;
             if (gameplayRng() >= chance) continue;
@@ -1684,18 +1805,9 @@ export class CombatResolver {
     private static applyStatStages(
         target: DungeonEntity,
         boosts: Partial<Record<string, number | undefined>>,
-        messages: string[],
+        messages: LogLine[],
         source?: DungeonEntity,
     ): Record<string, number> {
-        const STAT_NAMES: Record<string, string> = {
-            atk: 'Attack',
-            def: 'Defense',
-            spa: 'Sp. Atk',
-            spd: 'Sp. Def',
-            spe: 'Speed',
-            accuracy: 'accuracy',
-            evasion: 'evasion',
-        };
         const STAGE_KEY_MAP: Record<string, keyof DungeonEntity['stats']['statStages']> = {
             atk: 'atk',
             def: 'def',
@@ -1720,7 +1832,10 @@ export class CombatResolver {
                 abilityBlocksStatDrop(target, stageKey)
             ) {
                 messages.push(
-                    `${target.speciesName}'s ${target.stats.ability} prevents stat loss!`,
+                    logLine('dungeon.log.ability.prevents-stat-loss', {
+                        name: target.speciesName,
+                        ability: target.stats.ability ?? '',
+                    }),
                 );
                 continue;
             }
@@ -1742,7 +1857,7 @@ export class CombatResolver {
             // Defense, Sp. Atk, Sp. Def, accuracy and evasiveness, so a
             // String Shot still costs the holder movement.
             if (change < 0 && mistBlocksStatDrop(target, source)) {
-                messages.push(`${target.speciesName} is protected by Mist!`);
+                messages.push(logLine('dungeon.log.combat.mist', { name: target.speciesName }));
                 continue;
             }
 
@@ -1752,18 +1867,20 @@ export class CombatResolver {
             target.stats.statStages[stageKey] = newStage;
             if (newStage !== oldStage) applied[stageKey] = newStage - oldStage;
 
-            const statName = STAT_NAMES[stat] ?? stat;
+            const statName = statLabel(stat);
             if (newStage !== oldStage) {
                 messages.push(
-                    change > 0
-                        ? `${target.speciesName}'s ${statName} rose!`
-                        : `${target.speciesName}'s ${statName} fell!`,
+                    logLine(change > 0 ? 'dungeon.log.stat.rose' : 'dungeon.log.stat.fell', {
+                        name: target.speciesName,
+                        stat: statName,
+                    }),
                 );
             } else {
                 messages.push(
-                    change > 0
-                        ? `${target.speciesName}'s ${statName} won't go higher!`
-                        : `${target.speciesName}'s ${statName} won't go lower!`,
+                    logLine(
+                        change > 0 ? 'dungeon.log.stat.capped' : 'dungeon.log.stat.floored',
+                        { name: target.speciesName, stat: statName },
+                    ),
                 );
             }
         }
@@ -1794,9 +1911,7 @@ export class CombatResolver {
             targetDefeated: false,
             attackerPosition: { ...attacker.position },
         };
-        context.addMessage(
-            `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}!`,
-        );
+        context.addMessage(usedMove(attacker, moveName));
         const stored = isPhysical
             ? attacker.stats.lastDamageTaken?.physical
             : attacker.stats.lastDamageTaken?.special;
@@ -1808,24 +1923,24 @@ export class CombatResolver {
             y: attacker.position.y + delta.y,
         });
         if (!stored || !target) {
-            context.addMessage('...but it failed!');
+            context.addMessage('dungeon.log.combat.failed');
             return base;
         }
         // Counter bypasses resolveSingleTarget entirely, so Protect has to be
         // asked here too — payback is still damage from a move.
         if (isMoveProof(target)) {
-            context.addMessage(`${target.speciesName} protected itself!`);
+            context.addMessage('dungeon.log.combat.protected', { name: target.speciesName });
             return { ...base, targetId: target.id };
         }
         const immuneType = isPhysical ? 'Ghost' : 'Dark';
         if (target.stats.types.includes(immuneType)) {
-            context.addMessage(`It doesn't affect ${target.speciesName}...`);
+            context.addMessage(noEffect(target));
             return { ...base, hit: true, targetId: target.id };
         }
         const damage = stored * 2;
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage });
         target.stats.hp -= damage;
-        const msg = `${target.speciesName} took ${damage} damage! (${Math.max(0, target.stats.hp)}/${target.stats.maxHp} HP)`;
+        const msg = tookDamage(target, damage);
         context.addMessage(msg);
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
@@ -1843,7 +1958,7 @@ export class CombatResolver {
         } else if (target.stats.hp <= 0) {
             target.stats.hp = 0;
             targetDefeated = true;
-            context.addMessage(`${target.speciesName} fainted!`);
+            context.addMessage(fainted(target));
             EventBus.emit(AppEvents.ENTITY_DEFEATED, {
                 entityId: target.id,
                 defeatedBy: attacker.id,
