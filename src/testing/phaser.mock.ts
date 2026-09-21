@@ -126,6 +126,28 @@ export const PHASER_EVENTS = {
 } as const;
 
 /**
+ * The gamepad plugin, as a class with a prototype to patch.
+ *
+ * Defined at module scope, so every `phaserModuleMock()` call in a worker
+ * hands out the SAME class — which is the truth being modelled: a worker has
+ * one Phaser. `patch-phaser-gamepad.ts` is bundled into a chunk every spec
+ * file shares (`isolate: false`), so its `import Phaser from 'phaser'` binds
+ * once, to whichever mock was live when the first file to touch that chunk
+ * loaded it. A per-file `vi.mock` carrying a gamepad surface therefore only
+ * reaches the subject when its file happens to be that first one; any other
+ * file in the worker leaves the subject reading a phaser with no
+ * `Input.Gamepad` at all. Shipping the surface here removes the race instead
+ * of letting each spec file bet on winning it.
+ */
+class GamepadPlugin {}
+
+/** The `Phaser.Input` surface the gamepad patch reaches for. */
+export const PHASER_INPUT = {
+    Events: { UPDATE: 'update' },
+    Gamepad: { GamepadPlugin },
+} as const;
+
+/**
  * The stub module returned from `vi.mock('phaser', …)`.
  *
  * Carries both the named and `default` shapes because production code uses
@@ -137,6 +159,7 @@ export function phaserModuleMock(extra: Record<string, unknown> = {}): Record<st
     const phaser = {
         Scene: TestScene,
         Events: { EventEmitter: TestEventEmitter },
+        Input: PHASER_INPUT,
         ...PHASER_EVENTS,
         ...extra,
     };
