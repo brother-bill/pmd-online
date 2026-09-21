@@ -19,6 +19,7 @@ import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-en
 import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { ProgressService } from '../progress/progress.service';
+import { ProgressionService } from '../progression/progression.service';
 import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
@@ -167,6 +168,7 @@ export class TestApiService {
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly progress = inject(ProgressService);
+    private readonly progression = inject(ProgressionService);
     private readonly storyState = inject(StoryStateService);
     private readonly run = inject(DungeonRunService);
     private readonly db = inject(DatabaseService);
@@ -338,6 +340,13 @@ export class TestApiService {
             },
             /** This floor's staircases, incl. the hidden one and whether it's been seen. */
             stairs: () => this.store.minimapStairs(),
+            /**
+             * The traps this floor has already given up — exactly the set the
+             * minimap draws a cross on (doc 30 §1.2). A probe can assert that
+             * an untripped trap is absent from it, which is the half of the
+             * rule a screenshot cannot show.
+             */
+            seenTraps: () => this.store.minimapTraps(),
             /**
              * The floor's own clock (doc 30 §1.3): turns spent on this floor
              * and the limit in force (0 = none — a boss arena or a dojo mat).
@@ -766,7 +775,7 @@ export class TestApiService {
             markCleared: async (dungeonId: string) => {
                 const def = getDungeonById(dungeonId);
                 if (!def) return false;
-                await this.progress.markCleared(def.index, def.id);
+                await this.progression.recordClear(def);
                 return true;
             },
             /**
@@ -785,13 +794,17 @@ export class TestApiService {
              */
             resetStory: (scope?: string) => this.storyState.resetStory(scope),
             /** Dungeon-unlock reset: back to dungeon 1, nothing cleared. */
-            resetProgress: () => this.progress.reset(),
+            resetProgress: async () => {
+                await this.progress.reset();
+                await this.progression.refresh();
+            },
             /** Unlock-chain shortcut: mark dungeons 1..n cleared (unlocks n+1). */
             clearDungeonsThrough: async (n: number) => {
                 for (let i = 1; i <= n; i++) {
                     const def = getDungeonByIndex(i);
                     if (def) await this.progress.markCleared(i, def.id);
                 }
+                await this.progression.refresh();
             },
             /** All roster members back to the starting level. */
             resetLevels: async (level = 5) => {
@@ -1384,8 +1397,52 @@ export class TestApiService {
                 });
             },
 
+            /**
+             * Party ghosts in whatever SHARED ROOM is live — a district, the
+             * plot, or the Stadium (`PeerGhostLayer.snapshot`). `hubGhosts`
+             * above answers for the square and nothing else, which left every
+             * other shared room unaskable by the two-client harness; that is a
+             * good part of how the club came to ship with no ghosts in it at
+             * all (owner 2026-09-21).
+             *
+             *   __pmdTestApi.worldGhosts()
+             *   // [{ peerId, x, y, depth, direction, walking, species }]
+             */
+            worldGhosts: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugGhosts?: () => unknown[];
+                };
+                return scene?.debugGhosts?.() ?? [];
+            },
+
             /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
             isFloorHost: () => this.floorSync.isHosting(),
+
+            /**
+             * What THIS client believes is lying on the floor, and which
+             * tiles the party agrees are already spent (doc 10 §2).
+             *
+             * Floor items are per-client — every peer keeps its own copy and
+             * the claim ledger is the only shared fact about them — so an
+             * item-duplication bug is invisible from one browser. A two-
+             * client probe reads this on both and compares: an item one
+             * client still offers after the other banked it is the bug
+             * (`scripts/mp-two-clients.mjs --dupe-probe`).
+             */
+            floorItems: () => ({
+                items: (this.turnEngine?.floorItems() ?? [])
+                    .map(i => ({ x: i.x, y: i.y, itemKey: i.itemKey, count: i.count }))
+                    .sort((a, b) => a.x - b.x || a.y - b.y),
+                claimed: [...this.floorSync.claimedTiles()].sort(),
+            }),
+
+            /**
+             * Remote-teammate mirrors as TILES (doc 10 §2). `dungeonGhosts`
+             * is the sprite; this is the grid marker that actually blocks a
+             * step and stops a thrown item, and it is deliberately absent
+             * from `dungeonState().allies` — see `TurnEngine.peerMirrors`.
+             */
+            peerMirrors: () => this.turnEngine?.peerMirrors() ?? [],
 
             /**
              * Party session + reload→rejoin state (doc 10 §2). What
@@ -1405,6 +1462,10 @@ export class TestApiService {
                 round: this.floorSync.round(),
                 myTurn: this.floorSync.myTurn(),
                 peers: this.floorSync.roundPeers(),
+                /** Ordered-stream position — two clients only compare here. */
+                seq: this.floorSync.appliedSeq(),
+                /** An ordered event is still mid-replay in the scene. */
+                replaying: this.floorSync.isReplayPending(),
             }),
 
             /** Visible '…' wait markers ('self' | peerId) — round HUD asserts. */
@@ -1513,6 +1574,22 @@ export class TestApiService {
             },
 
             /**
+             * Pass the turn through the same action path the ground menu's
+             * "Wait" submits.
+             *
+             * A two-client probe cannot walk without it: round lockstep holds
+             * the mover until every engaged peer has acted, and the AFK
+             * backstop that covers an idle one is a full minute
+             * (`ROUND_TIMER_MS`). The client that is not walking spends its
+             * action here instead, so a probe costs steps rather than
+             * minutes — and, unlike sleeping, it never encodes a wall-clock
+             * assumption about how fast the other client is.
+             */
+            waitTurn: () => {
+                this.actionService.submitAction({ type: 'wait' });
+            },
+
+            /**
              * Throw a bag item in a direction through the real action path
              * (same intent the ground menu's Throw submits) — MP probes use
              * it to land supportive berries on teammates.
@@ -1520,6 +1597,21 @@ export class TestApiService {
             /** Put an item straight into the RUN inventory (dungeon bag). */
             addToRunInventory: (itemKey: string, count = 1) =>
                 this.store.addToInventory(itemKey, count),
+
+            /**
+             * Lay an item near the leader, replicating NOTHING — the stand-in
+             * for a seeded spawn both clients already agree on. See
+             * `TurnEngine.debugPlaceFloorItem`.
+             */
+            placeFloorItem: (itemKey: string, dx = 0, dy = 0, count = 1) =>
+                this.turnEngine?.debugPlaceFloorItem(itemKey, dx, dy, count) ?? null,
+            /** Take what is on a tile (leader-relative), through the real
+             *  pickup + multiplayer claim. */
+            takeFloorItem: (dx = 0, dy = 0) =>
+                this.turnEngine?.debugTakeFloorItem(dx, dy) ?? null,
+            /** Put a bag item on the floor through the real scatter + drop. */
+            dropFloorItem: (itemKey: string) =>
+                this.turnEngine?.debugDropFloorItem(itemKey) ?? false,
 
             /**
              * Rolling log of PLAY_PARTICLE / PLAY_BEAM payloads this client

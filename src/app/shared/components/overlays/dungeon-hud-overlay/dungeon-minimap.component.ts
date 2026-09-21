@@ -9,7 +9,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { MinimapStair } from '../../../lib/dungeon/turn-system';
+import type { MinimapStair, MinimapTrap } from '../../../lib/dungeon/turn-system';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import type { MinimapReveal } from '../../../config/item-registry';
 import { minimapRevealsFor } from '../../../config/item-registry';
@@ -26,7 +26,8 @@ const BLINK_MS = 450;
  * Floor minimap, PMD-style glass overlay (2026-07-18 redesign):
  * transparent background — only explored WALLS draw, as white outlines.
  * Marker language: blue dot = floor item, hollow cyan square = stairs,
- * red dot = enemy, yellow dot = ally, blinking white dot = you.
+ * orange cross = a trap you have found, red dot = enemy, yellow dot = ally,
+ * blinking white dot = you.
  * Rooms reveal whole (turn-engine marks the full room + wall ring on entry).
  *
  * WHAT YOU ARE ALLOWED TO SEE IS ONE PREDICATE (doc 06 §3.7). Every marker
@@ -126,13 +127,16 @@ export class DungeonMinimapComponent implements OnDestroy {
             const terrainData = this.store.terrainData();
             const stairs = this.store.minimapStairs();
             const items = this.store.minimapItems();
+            const traps = this.store.minimapTraps();
             const blink = this.blinkOn();
             const reveals = this.reveals();
 
             const canvas = this.canvasRef()?.nativeElement;
             if (!canvas) return;
 
-            this.render(canvas, entities, exploredTiles, terrainData, stairs, items, blink, reveals);
+            this.render(
+                canvas, entities, exploredTiles, terrainData, stairs, items, traps, blink, reveals,
+            );
         });
     }
 
@@ -151,6 +155,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         terrainData: number[][] | null,
         stairs: MinimapStair[],
         items: { x: number; y: number }[],
+        traps: MinimapTrap[],
         blink: boolean,
         reveals: readonly MinimapReveal[],
     ): void {
@@ -247,6 +252,40 @@ export class DungeonMinimapComponent implements OnDestroy {
                 PIXELS_PER_TILE - 2,
                 PIXELS_PER_TILE - 2,
             );
+        }
+
+        // Traps you have already found: an orange CROSS, kept for the rest
+        // of the floor (doc 30 §1.2). The engine only lists revealed ones,
+        // so there is nothing here that could leak a hidden trap.
+        //
+        // Deliberately NOT routed through `shows()`, exactly like the stairs
+        // and for a stated reason rather than an oversight: the owner's
+        // ruling is that nothing reveals traps you have not met, and X-Ray
+        // Specs are named in it — that was a different pair of glasses in
+        // the original games and this game does not have it. So the gate is
+        // `exploredSet` alone, and adding a 'traps' reveal family to the
+        // registry would not be enough to switch it on.
+        //
+        // A cross rather than a fourth dot colour: 1.4.1 again — the marker
+        // families here differ in SHAPE (dot / hollow square / cross), so
+        // the map still reads with the colours stripped out.
+        // Sized to match the dots' visual weight: a 6px tile gives the item
+        // dot a 5.4px diameter, so the cross spans ~4.6px rather than the
+        // ~3px a conservative arm would leave — at this scale a smaller one
+        // anti-aliases into an orange smudge.
+        ctx.strokeStyle = '#ff8a3d';
+        ctx.lineWidth = 1.5;
+        const armPx = PIXELS_PER_TILE * 0.38;
+        for (const trap of traps) {
+            if (!exploredSet.has(`${trap.x},${trap.y}`)) continue;
+            const cx = trap.x * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+            const cy = trap.y * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+            ctx.beginPath();
+            ctx.moveTo(cx - armPx, cy - armPx);
+            ctx.lineTo(cx + armPx, cy + armPx);
+            ctx.moveTo(cx + armPx, cy - armPx);
+            ctx.lineTo(cx - armPx, cy + armPx);
+            ctx.stroke();
         }
 
         // Entities: red = enemy (explored only), yellow = ally

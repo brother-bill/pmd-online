@@ -5,17 +5,25 @@ import { getPMDSpecies } from '../../pokemon-data';
 
 /**
  * G4b's other half, the same shape as `defensive-moves-offered.spec.ts`: the
- * blocklist in `move-support.ts` didn't just leave these six unmodelled, it
+ * blocklist in `move-support.ts` didn't just leave these moves unmodelled, it
  * HID them — `filterImplementedMoves` stripped them out of every learnset, so
  * a Bulbasaur spawned without Leech Seed and a Gengar without Curse. These
  * are the guards that they are offered again, species by species.
+ *
+ * G4c adds four more on the same terms (Ingrain, Torment, Disable, Perish
+ * Song), so they are in the same list rather than in a second copy of this
+ * file — the rule being guarded is "a state that lands is a move that is
+ * offered", and it does not care which ticket built the state.
  *
  * Presence, not shape: the #66 dedupe walk lives in
  * `spawn-moveset-distinct.spec.ts`.
  */
 
-/** The six moves G4b unhides, and the state each one lands. */
-const UTILITY_MOVES = ['Leech Seed', 'Curse', 'Taunt', 'Encore', 'Attract', 'Substitute'];
+/** The moves G4b and G4c unhide, and the state each one lands. */
+const UTILITY_MOVES = [
+    'Leech Seed', 'Curse', 'Taunt', 'Encore', 'Attract', 'Substitute',
+    'Ingrain', 'Torment', 'Disable', 'Perish Song',
+];
 
 /** Species×level pairs where the EoS table hands out `moveName`. */
 function pairsTeaching(moveName: string): { species: string; level: number }[] {
@@ -40,6 +48,10 @@ describe('the utility moves are offered by learnsets again (doc 30 §1.1)', () =
         { species: 'Clefairy', level: 4, move: 'Encore' },
         { species: 'Beautifly', level: 31, move: 'Attract' },
         { species: 'Mr. Mime', level: 29, move: 'Substitute' },
+        { species: 'Roselia', level: 34, move: 'Ingrain' },
+        { species: 'Chimchar', level: 25, move: 'Torment' },
+        { species: 'Venonat', level: 1, move: 'Disable' },
+        { species: 'Lapras', level: 27, move: 'Perish Song' },
     ];
 
     for (const { species, level, move } of ANCHORS) {

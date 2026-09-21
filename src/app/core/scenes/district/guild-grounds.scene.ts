@@ -12,6 +12,7 @@ import {
 import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
 import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import type { DistrictStationDef } from './district-stations';
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { NorthStationKey } from './guild-grounds-stations';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import { TableProp } from '../hub-world/table-prop';
@@ -124,7 +125,14 @@ export class GuildGroundsScene extends DistrictScene {
     }
 
     protected override districtStations(): readonly DistrictStationDef[] {
-        return NORTH_STATIONS;
+        // Both movepool flags off (doc 30 §1.5) and Electivire's counter
+        // stands down entirely — no keeper drawn, no walk-up prompt, no dead
+        // dialog. Filtered HERE rather than in the registry because the
+        // registry is what `district-station-reach.spec.ts` walks: a station
+        // a flag happens to hide today still has to be one a player could
+        // reach tomorrow.
+        if (BALANCE.moveRelearnerEnabled || BALANCE.eggMovesEnabled) return NORTH_STATIONS;
+        return NORTH_STATIONS.filter(station => station.key !== 'relearner');
     }
 
     /**
@@ -359,6 +367,17 @@ export class GuildGroundsScene extends DistrictScene {
             case 'megashop':
                 this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'megas' });
                 return;
+            // Electivire's counter (doc 30 §1.5). Lazily imported like the
+            // scene transitions below: it drags the dex learnset reader in
+            // with it, and a player who never relearns a move should never
+            // pay for that bundle.
+            case 'relearner': {
+                const { MoveRelearnerDialogComponent } = await import(
+                    '../../../shared/components/dialog/move-relearner-dialog/move-relearner-dialog.component'
+                );
+                this.openSimpleDialog(MoveRelearnerDialogComponent);
+                return;
+            }
             case 'quiz':
                 this.openQuizTent();
                 return;

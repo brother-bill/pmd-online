@@ -232,6 +232,20 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     hail: { particleKey: 'Hail' },
     snowscape: { particleKey: 'Hail' },
 
+    // ─── Descriptions the EoS import gets wrong for this engine ───
+    // The shipped EoS text for Disable reads "Afflicts the target with a
+    // Paralysis status" — a transcription of the Explorers entry, where
+    // Disable was re-pointed at an existing condition. Implementing THAT
+    // would have given Thunder Wave a second name and added no state, so
+    // Disable here is the mainline lock the dex volatile already describes
+    // (doc 30 §1.1, G4c) and the description says what it does. This is the
+    // one place a PMD description is overridden rather than transcribed.
+    disable: {
+        particleKey: 'X_RSE', // an X over the sealed move
+        pmdDescription:
+            'Seals the last move the target used. That one move cannot be chosen again until the seal wears off; everything else, and the regular attack, still work.',
+    },
+
     // ─── Typeless moves ───
     struggle: {
         isTypeless: true,
@@ -286,7 +300,6 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     glare: { particleKey: 'Leer' }, // Leer IS the glare
     lockon: { particleKey: 'Lock_On' }, // its own art, hyphen aside
     mindreader: { particleKey: 'Lock_On' }, // the same sure-hit effect
-    disable: { particleKey: 'X_RSE' }, // an X over the sealed move
     imprison: { particleKey: 'X_RSE' }, // ditto, both ways round
     block: { particleKey: 'Mean_Look.None' }, // the no-escape stare (one of its two versions)
     whirlwind: { particleKey: 'Gust_Wind' }, // blown away

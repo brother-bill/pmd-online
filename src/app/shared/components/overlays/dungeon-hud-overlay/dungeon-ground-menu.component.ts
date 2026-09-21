@@ -28,6 +28,8 @@ import {
 } from '../../../lib/dungeon/turn-system';
 import type { AllyTactic, InventoryItem, LogLine } from '../../../lib/dungeon/turn-system';
 import { megaEligibility } from '../../../lib/pokemon-data';
+import { canLinkAt } from '../../../lib/dungeon/progression';
+import { BALANCE } from '../../../config/balance.config';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -53,7 +55,9 @@ type MenuState =
     /** One ally: Tactics / Switch to them (doc 30 §1.5). */
     | 'party-member'
     /** The seven orders, as a single-select listbox. */
-    | 'tactics';
+    | 'tactics'
+    /** One row per GAP between move slots: chain it, or break it (doc 30 §1.6). */
+    | 'link-moves';
 
 /**
  * Gamepad actions for the ground menu, registered on LibGamepadService.
@@ -216,10 +220,20 @@ const PAD_ACTIONS = {
             <button
                 class="menu-item move-item"
                 [class.selected]="selectedIndex() === i"
+                [attr.aria-label]="moveAriaLabel(i)"
                 (mouseenter)="selectIndex(i)"
                 (click)="selectMove(slot.name)"
                 [disabled]="slot.currentPp <= 0 || slot.sealed">
                 <span class="move-name">
+                    <!-- The chain bracket, EoS-style: a glyph on every slot a
+                         link passes through, so a three-link reads as one
+                         block rather than three unrelated rows. Marker AND
+                         word (the aria-label above), never colour alone
+                         (WCAG 1.4.1) — the same call the sticky-item mark
+                         below makes. -->
+                    @if (linkGlyph(i); as glyph) {
+                    <span class="link-mark" aria-hidden="true">{{ glyph }}</span>
+                    }
                     {{ slot.name }}{{ slot.sealed ? ' (sealed)' : '' }}
                     @if (slot.hitsAllies) {
                     <span class="ally-warn" [class.armed]="(slot.alliesInBlast ?? 0) > 0">
@@ -230,6 +244,29 @@ const PAD_ACTIONS = {
                 <span class="move-pp" [class.empty]="slot.currentPp <= 0">
                     {{ slot.currentPp }}/{{ slot.maxPp }}
                 </span>
+            </button>
+            } @if (canArrangeLinks()) {
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === moveSlots().length"
+                (mouseenter)="selectIndex(moveSlots().length)"
+                (click)="openLinkMoves()">
+                {{ t('story.moves.link.open') }}
+            </button>
+            } } @case ('link-moves') {
+            <div class="menu-title">{{ t('story.moves.link.title') }}</div>
+            @for (gap of linkGaps(); track gap.index; let i = $index) {
+            <button
+                class="menu-item item-entry"
+                [class.selected]="selectedIndex() === i"
+                [class.refused]="!gap.linked && !gap.canLink"
+                [attr.aria-pressed]="gap.linked"
+                [attr.aria-disabled]="!gap.linked && !gap.canLink ? 'true' : null"
+                [attr.aria-label]="gap.aria"
+                (mouseenter)="selectIndex(i)"
+                (click)="toggleLink(i)">
+                <span class="item-name">{{ gap.label }}</span>
+                <span class="item-count">{{ gap.state }}</span>
             </button>
             } } @case ('items') {
             <div class="menu-title">Items</div>
@@ -347,6 +384,17 @@ const PAD_ACTIONS = {
                 font-weight: bold;
             }
 
+            /* The chain bracket down the left of a linked run (doc 30 §1.6).
+               Gold like every other "this is arranged, not incidental" mark
+               in the HUD, and fixed-width so the move names below it still
+               line up with the unlinked ones above. */
+            .link-mark {
+                display: inline-block;
+                width: 1em;
+                margin-right: 2px;
+                color: var(--pmd-gold);
+            }
+
             .move-pp {
                 opacity: 0.7;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -454,7 +502,11 @@ export class DungeonGroundMenuComponent {
         const idx = this.selectedIndex();
         if (state === 'moves') {
             const slot = this.moveSlots()[idx];
-            return slot ? describeMove(slot.name) : '';
+            if (!slot) return this.canArrangeLinks() ? this.t('story.moves.link.hint') : '';
+            return describeMove(slot.name);
+        }
+        if (state === 'link-moves') {
+            return this.t('story.moves.link.hint');
         }
         if (state === 'items' || state === 'throw') {
             const item = this.inventoryItems()[idx];
@@ -731,6 +783,91 @@ export class DungeonGroundMenuComponent {
 
     protected openMoves(): void {
         this.pushMenu('moves');
+    }
+
+    // ─── Move linking (doc 30 §1.6) ───
+
+    /**
+     * Is there anything to arrange? Two slots at minimum, and the feature
+     * flag on — with `linkedMovesEnabled` off the row is simply not there,
+     * rather than being a button that does nothing.
+     */
+    protected readonly canArrangeLinks = computed(
+        () => BALANCE.linkedMovesEnabled && this.moveSlots().length > 1,
+    );
+
+    /**
+     * One row per GAP between move slots. `canLink` is the same predicate
+     * the engine re-checks (`canLinkAt`), so a gap the cap refuses is greyed
+     * here for the reason it would be refused there — and greyed with
+     * `aria-disabled`, never the disabled attribute, so a screen reader
+     * still reads the row and the info line still says why (doc 29 §3.2).
+     */
+    protected readonly linkGaps = computed(() => {
+        const slots = this.moveSlots();
+        const moves = slots.map(slot => slot.name);
+        const links = slots.slice(0, -1).map(slot => slot.linkedToNext === true);
+        return links.map((linked, index) => ({
+            index,
+            linked,
+            canLink: canLinkAt(moves, links, index),
+            label: `${moves[index]} + ${moves[index + 1]}`,
+            state: this.t(linked ? 'story.moves.link.linked' : 'story.moves.link.unlinked'),
+            aria: this.t(
+                linked ? 'story.moves.link.aria.break' : 'story.moves.link.aria.chain',
+                { first: moves[index], second: moves[index + 1] },
+            ),
+        }));
+    });
+
+    /**
+     * The bracket glyph for move slot `i`: the top of a chain, a middle, or
+     * its foot. Empty string for a slot no link passes through, which the
+     * template's `@if` reads as "draw nothing".
+     */
+    protected linkGlyph(index: number): string {
+        if (!BALANCE.linkedMovesEnabled) return '';
+        const slots = this.moveSlots();
+        const into = slots[index]?.linkedToNext === true;
+        const from = index > 0 && slots[index - 1]?.linkedToNext === true;
+        if (from && into) return '├';
+        if (from) return '└';
+        if (into) return '┌';
+        return '';
+    }
+
+    /** "Ember, 10 of 20 PP, part of a linked chain" — the glyph, in words. */
+    protected moveAriaLabel(index: number): string {
+        const slot = this.moveSlots()[index];
+        if (!slot) return '';
+        const parts = [slot.name, `${slot.currentPp} of ${slot.maxPp} PP`];
+        if (slot.sealed) parts.push(this.t('story.moves.link.aria.sealed'));
+        if (this.linkGlyph(index)) parts.push(this.t('story.moves.link.aria.in-chain'));
+        return parts.join(', ');
+    }
+
+    protected openLinkMoves(): void {
+        this.pushMenu('link-moves');
+    }
+
+    /**
+     * Ask the engine to flip a gap. It re-validates and owns the flags, so
+     * the page stays open and re-renders off the next entity sync —
+     * arranging links is not a turn, and a player linking three moves should
+     * not have to re-open the menu twice to do it.
+     */
+    protected toggleLink(index: number): void {
+        const gap = this.linkGaps()[index];
+        if (!gap) return;
+        if (!gap.linked && !gap.canLink) {
+            this.store.addMessage(
+                this.t('story.moves.link.too-long', { max: BALANCE.maxLinkedMoves }),
+            );
+            this.playSound('menuCancel');
+            return;
+        }
+        EventBus.emit(AppEvents.TOGGLE_MOVE_LINK, { index: gap.index });
+        this.playSound('menuConfirm');
     }
 
     protected openItems(): void {
@@ -1046,9 +1183,14 @@ export class DungeonGroundMenuComponent {
                 const slots = this.moveSlots();
                 if (slots[idx] && slots[idx].currentPp > 0) {
                     this.selectMove(slots[idx].name);
+                } else if (idx === slots.length && this.canArrangeLinks()) {
+                    this.openLinkMoves();
                 }
                 break;
             }
+            case 'link-moves':
+                this.toggleLink(idx);
+                break;
             case 'items':
                 this.selectItem(idx);
                 break;
@@ -1087,7 +1229,9 @@ export class DungeonGroundMenuComponent {
             case 'main':
                 return (this.canRest() ? 7 : 6) + (this.canMega() ? 1 : 0);
             case 'moves':
-                return this.moveSlots().length;
+                return this.moveSlots().length + (this.canArrangeLinks() ? 1 : 0);
+            case 'link-moves':
+                return this.linkGaps().length;
             case 'items':
             case 'throw':
                 return this.inventoryItems().length;

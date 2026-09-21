@@ -37,6 +37,7 @@ export enum TrapType {
     Random = 'Random',
     Sticky = 'Sticky',
     Trigger = 'Trigger',
+    Grudge = 'Grudge',
     /** Not a trap: a permanent, always-visible tile (see `kind`). */
     WonderTile = 'Wonder Tile',
 }
@@ -249,6 +250,20 @@ export const TRAP_TABLE: Record<TrapType, TrapDef> = {
         kind: 'trap',
         ground: true,
         weight: { early: 1, mid: 3, late: 5 },
+    },
+    [TrapType.Grudge]: {
+        type: TrapType.Grudge,
+        label: 'Grudge',
+        // The dump does ship a Trap_Grudge — this row was never blocked on
+        // art, only on somewhere to keep the flag (doc 30 §1.2).
+        texture: 'Trap_Grudge.None',
+        kind: 'trap',
+        // A spite laid on the floor's occupants, not a plate underfoot:
+        // a floater is cursed along with everyone else.
+        ground: false,
+        // The nastiest thing a trap can do to a strong party is make every
+        // kill cost a move, so it belongs on the deep-floor end of the curve.
+        weight: { early: 1, mid: 4, late: 7 },
     },
     [TrapType.WonderTile]: {
         type: TrapType.WonderTile,

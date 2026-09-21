@@ -97,6 +97,19 @@ export interface MinimapStair {
     hidden: boolean;
 }
 
+/**
+ * A trap the floor has already given up (doc 30 §1.2). Only REVEALED hazards
+ * reach this list — the engine filters, so the minimap cannot accidentally
+ * draw a hidden one, and `trapType` rides along for the test API rather than
+ * for the canvas (every trap marker is drawn identically; the map says
+ * "something bites here", not which thing).
+ */
+export interface MinimapTrap {
+    x: number;
+    y: number;
+    trapType: string;
+}
+
 export interface DungeonTurnState {
     turnNumber: number;
     phase: TurnPhase;
@@ -118,6 +131,8 @@ export interface DungeonTurnState {
      *  reaches this list once the player has actually seen it. */
     minimapStairs: MinimapStair[];
     minimapItems: { x: number; y: number }[];
+    /** Revealed traps, remembered for the rest of the floor (doc 30 §1.2). */
+    minimapTraps: MinimapTrap[];
     terrainData: number[][] | null;
     /**
      * This floor's visibility level (doc 30 §1.3), set by the scene on every
@@ -216,6 +231,7 @@ const initialState: DungeonTurnState = {
     exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
+    minimapTraps: [] as MinimapTrap[],
     terrainData: null,
     floorDarkness: 'none' as DarknessLevel,
     floorLit: false,
@@ -312,6 +328,7 @@ export const DungeonTurnStore = signalStore(
                 exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
+    minimapTraps: [] as MinimapTrap[],
                 terrainData: null,
                 floorDarkness: 'none' as DarknessLevel,
                 floorLit: false,
@@ -419,8 +436,16 @@ export const DungeonTurnStore = signalStore(
         setMoveWheelOpen(open: boolean) {
             patchState(store, { moveWheelOpen: open });
         },
-        setMinimapPois(stairs: MinimapStair[], items: { x: number; y: number }[]) {
-            patchState(store, { minimapStairs: stairs, minimapItems: items });
+        setMinimapPois(
+            stairs: MinimapStair[],
+            items: { x: number; y: number }[],
+            traps: MinimapTrap[] = [],
+        ) {
+            patchState(store, {
+                minimapStairs: stairs,
+                minimapItems: items,
+                minimapTraps: traps,
+            });
         },
         setGroundMenuOpen(open: boolean) {
             patchState(store, { groundMenuOpen: open });
@@ -788,6 +813,13 @@ export const DungeonTurnStore = signalStore(
                 // (and a lit floor's light does not travel down the stairs).
                 floorDarkness: 'none' as DarknessLevel,
                 floorLit: false,
+                // Minimap POIs are DERIVED from the floor's own state and
+                // rebuilt on the first step of the new one. Clearing them
+                // here is what makes "a revealed trap shows until the floor
+                // changes" a promise rather than an accident of timing.
+                minimapStairs: [] as MinimapStair[],
+                minimapItems: [] as { x: number; y: number }[],
+                minimapTraps: [] as MinimapTrap[],
                 unpaidItems: [],
                 shopHostile: false,
                 onShopCarpet: false,

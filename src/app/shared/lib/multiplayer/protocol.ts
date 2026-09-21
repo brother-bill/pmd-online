@@ -137,6 +137,17 @@ export type FloorIntent =
      *  sender's live actions-per-round allowance (travel speed, 1..2). */
     | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number; swap?: boolean }
     | { kind: 'attack'; direction: string; moveName: string; spd?: number; vfx?: PeerVfxHit[] }
+    /**
+     * I walked onto a floor item and took it. SNATCH arbitration (owner
+     * ruling 2026-09-21): the first claim the host resolves wins, whoever
+     * sent it — the host's own pickups are claims against the same ledger.
+     *
+     * Re-sendable by design. Peer→host intents have no ack, so a lost claim
+     * would otherwise leave a peer holding an item the host still believes
+     * is on the floor; `FloorSyncService` re-asserts an unconfirmed claim
+     * until the ordered `itemClaimed` comes back, and the host answers a
+     * repeat with the SAME verdict (see `FloorHost.validate`).
+     */
     | { kind: 'claimItem'; at: GridPos; itemKey: string }
     | { kind: 'reviveTeammate'; targetPeerId: string }
     /** My thrown item struck a teammate — the owner applies its real effect. */
@@ -201,7 +212,7 @@ export type FloorIntent =
      * stack existed on the dropper's client only: teammates saw an empty
      * tile and could never pick it up.
      */
-    | { kind: 'dropItem'; at: GridPos; itemKey: string }
+    | { kind: 'dropItem'; at: GridPos; itemKey: string; count?: number }
     /**
      * I walked out of the floor's Kecleon shop with unpaid wares (doc 30
      * §1.3). Costs no action — it is a consequence of a step already spent —
@@ -229,7 +240,17 @@ export type FloorEventBody =
     | { kind: 'peerWaited'; peerId: string; spd?: number }
     /** Everyone spent their allowance — run ONE world tick, start round+1. */
     | { kind: 'roundAdvanced'; round: number }
-    | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string }
+    /**
+     * The host resolved a claim: `peerId` got the item, everyone else
+     * removes it from their floor. Broadcast for EVERY claim the host
+     * settles — including its own, and including a repeat claim that lost
+     * — so the ruling reaches the loser instead of only the winner.
+     *
+     * `instanceId` names WHICH item on that tile was won (see
+     * `FloorItemInstance`): a claim that arrives after the tile has been
+     * re-stocked by a drop must not retire the new stack.
+     */
+    | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string; instanceId: string }
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
     | { kind: 'peerItemApplied'; targetPeerId: string; byPeerId: string; itemKey: string }
     /** A teammate's attack hit another teammate — the TARGET's client
@@ -318,9 +339,20 @@ export type FloorEventBody =
       }
     /** A peer threw an item — replay the flight from their tile (visual). */
     | { kind: 'peerThrew'; peerId: string; direction: string; itemKey: string }
-    /** A peer's item hit the floor — everyone else materializes it there.
-     *  Clears any claim on that tile so the fresh drop is pickable. */
-    | { kind: 'itemDropped'; byPeerId: string; at: GridPos; itemKey: string }
+    /**
+     * A peer's item hit the floor — everyone else materializes it there.
+     * The drop enters the claim ledger as a NEW instance, so it can be
+     * snatched like any other item and the claim that retired whatever was
+     * on that tile before cannot block it.
+     */
+    | {
+          kind: 'itemDropped';
+          byPeerId: string;
+          at: GridPos;
+          itemKey: string;
+          count?: number;
+          instanceId: string;
+      }
     /**
      * A move intent lost host arbitration (tile already taken, or the
      * sender was out of allowance). Shared state is untouched — the event
@@ -330,6 +362,20 @@ export type FloorEventBody =
      * position forever and drifted from every other screen.
      */
     | { kind: 'moveRejected'; peerId: string; at: GridPos; reason: 'occupied' | 'allowance' }
+    /**
+     * A pickup intent lost host arbitration: that floor item was claimed by
+     * somebody else first. The twin of `moveRejected`, and for the same
+     * reason — a refusal has to be an EVENT, not silence. Shared state is
+     * untouched (the winning `itemClaimed` already retired the tile); the
+     * event exists so the losing CLAIMANT rolls its optimistic pickup back.
+     *
+     * Silence worked only for a host refusing its own claim, which it could
+     * see synchronously. A non-host's rejected claim produced nothing at all
+     * on the wire, so that client kept the item it had already put in its
+     * bag — which is how a thrown gift could be picked up twice, once by the
+     * friend it was for and once by the thrower (owner report 2026-09-21).
+     */
+    | { kind: 'itemClaimRejected'; peerId: string; at: GridPos; itemKey: string }
     /** Somebody robbed the floor's shop: every client turns its Kecleons
      *  hostile, and the host pours the wave in via enemyReinforced. */
     | { kind: 'shopTurnedHostile'; byPeerId: string }
@@ -416,6 +462,17 @@ export const SWEEP_STRIKES_OTHER_FLOOR = 2;
  * self-heals within a turn or two instead of never.
  */
 export const DEFEAT_REASSERT_INTERVAL_MS = 2_000;
+
+/**
+ * Same back-stop for an item CLAIM. A lost `claimItem` is the quiet version
+ * of the lost-`defeatEnemy` split-brain: the claimer walks away with the
+ * item while every other client still shows it on the tile, and no floor
+ * hash can see the difference because the host never learned the claim
+ * happened. So an unconfirmed claim is re-sent until the host's ordered
+ * `itemClaimed` comes back — which is also why the host answers a repeat
+ * with the standing verdict rather than silence (`FloorHost.validate`).
+ */
+export const CLAIM_REASSERT_INTERVAL_MS = DEFEAT_REASSERT_INTERVAL_MS;
 
 /**
  * Sweep strikes before a missing SPARRING seat forfeits (doc 25 §6). Same

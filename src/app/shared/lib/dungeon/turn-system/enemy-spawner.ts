@@ -326,7 +326,7 @@ export class EnemySpawner {
             // The tile was reserved before the async sprite load — if
             // anything took it meanwhile, drop this spawn rather than
             // stacking two mons on one tile.
-            if (!entityGrid.add(enemy)) {
+            if (!entityGrid.claim(enemy)) {
                 enemy.destroy();
                 continue;
             }
@@ -386,7 +386,7 @@ export class EnemySpawner {
             enemy.isShiny = entry.shiny;
             enemy.isPassive = entry.isPassive === true;
             enemy.direction = entry.direction as typeof enemy.direction;
-            if (!entityGrid.add(enemy)) {
+            if (!entityGrid.claim(enemy)) {
                 enemy.destroy();
                 continue;
             }
@@ -465,7 +465,7 @@ export class EnemySpawner {
                 moves,
             );
             enemy.isShiny = shiny;
-            if (!entityGrid.add(enemy)) {
+            if (!entityGrid.claim(enemy)) {
                 enemy.destroy();
                 continue;
             }

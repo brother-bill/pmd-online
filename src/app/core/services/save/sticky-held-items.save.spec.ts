@@ -43,7 +43,13 @@ describe('sticky held items — persistence (doc 30 §1.4)', () => {
 
     describe('the local schema', () => {
         it('declares heldItemSticky at v7 without requiring it', () => {
-            expect(pmdRosterSchema.version).toBe(7);
+            // v7 is the version that ADDED the flag, and the schema has moved
+            // past it since (v8 = `moveLinks`). What has to hold is that the
+            // v7 step still exists to carry a v6 save across this field — not
+            // that v7 is still the head, which pinning `version` asserted by
+            // accident and would break every later, unrelated addition.
+            expect(pmdRosterSchema.version).toBeGreaterThanOrEqual(7);
+            expect(typeof pmdRosterMigrations[7]).toBe('function');
             expect(pmdRosterSchema.properties.heldItemSticky).toEqual({ type: 'boolean' });
             expect(pmdRosterSchema.required).not.toContain('heldItemSticky');
         });

@@ -59,6 +59,18 @@ export interface PmdProfile {
     partnerRosterId?: string | null;
     settings?: Record<string, string | number | boolean>;
     /**
+     * A home deed whose loan has left the vault but whose tier may not have
+     * reached `pmdHome` yet (profile schema v5). Written in the same patch
+     * as the debit — same document, one atomic write — so a process killed
+     * between the two halves of a purchase leaves proof the money moved.
+     * `SaveService.recoverDeedPurchase()` reads it against the home and
+     * refunds or clears; see `shared/lib/home/deed-recovery.ts`.
+     *
+     * Typed loosely because the stored field is free-form and a settled
+     * purchase clears it to `{}`; `readDeedReceipt` is the only reader.
+     */
+    deedPurchase?: Record<string, unknown>;
+    /**
      * DEAD (profile schema v4). A second, spend-only ticket ledger that used
      * `BALANCE.dojoTicketCapPerDay` as a SPEND cap while the dojo record used
      * the same constant as an EARN cap — two counters, one number, neither
@@ -83,6 +95,14 @@ export interface PmdRosterEntry {
     moves: string[];
     /** Remaining PP parallel to `moves`; absent = fully rested. */
     pp?: number[];
+    /**
+     * Move links (doc 30 §1.6): one flag per GAP in `moves` — `moveLinks[i]`
+     * true means slot i chains into slot i+1, so casting slot i spends both
+     * on one turn. Absent = nothing linked. Never trusted raw: every reader
+     * goes through `normalizeMoveLinks`, which trims it to the moveset it
+     * actually has and cuts any chain past `BALANCE.maxLinkedMoves`.
+     */
+    moveLinks?: boolean[];
     heldItem?: string | null;
     /**
      * The held item is STUCK (Sticky Trap, doc 30 §1.4; schema v7). It can't
@@ -242,8 +262,17 @@ export interface PmdMissionDoc {
 
 export interface PmdProgress {
     id: string;
+    /**
+     * Doc 21 §3.4: a permissive upper bound over `unlockedIds`, kept only
+     * because api-time's rescue sanity check reads it from the synced blob.
+     * Never the unlock rule — ask `ProgressService.isUnlocked(dungeonId)`.
+     */
     highestUnlockedIndex: number;
     clearedIds: string[];
+    /** Doc 21 §3.5: every dungeon this save may enter. Absent = pre-web save. */
+    unlockedIds?: string[];
+    /** Doc 21 §2.2: every region arrived at. Absent = pre-web save. */
+    arrivedRegionIds?: string[];
     /** dungeonId → ISO timestamp of the first clear (doc 08 §1 silhouette reveal). */
     firstClearedAt?: Record<string, string>;
     updatedAt: string;
@@ -306,6 +335,13 @@ export interface PmdRunState {
     rescueJobId?: number | null;
     /** SOS thank-you item (v4): deducted at post, refunded on expiry/cancel. */
     rescueRewardItem?: string | null;
+    /**
+     * The shareable SOS code this run was frozen with (v9, doc 16 tier 3).
+     * Present = the SOS went out as a CODE (no board reachable), so the run
+     * waits for an A-OK code rather than for a job row to flip, and the hub
+     * can show the code again. Absent = a board SOS, or no SOS at all.
+     */
+    rescueCode?: string | null;
     /** 'pit' runs resume from pitParty copies, not the roster. */
     mode?: 'story' | 'pit';
     pitParty?: PmdPitPartyMember[];
@@ -505,29 +541,35 @@ export class DatabaseService {
                 },
                 pmdProgress: {
                     schema: pmdProgressSchema,
-                    // v1 added optional firstClearedAt
-                    migrationStrategies: { 1: (d: unknown) => d },
+                    // v1 added optional firstClearedAt; v2 added optional
+                    // unlockedIds + arrivedRegionIds (doc 21 §3.5) — both
+                    // backfilled lazily on first read by ProgressService, so
+                    // both steps are the identity transform.
+                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
                 },
                 pmdProfile: {
                     schema: pmdProfileSchema,
                     // v1 added optional settings; v2 added optional bankMoney (absent = 0);
                     // v3 added optional story/heroRosterId/partnerRosterId (backfilled
                     // lazily by StoryStateService.cast()); v4 added optional
-                    // activityTickets (absent = nothing spent today) — all optional,
-                    // so every step is the identity transform.
+                    // activityTickets (absent = nothing spent today); v5 added
+                    // optional deedPurchase (absent = no deed loan in flight, which
+                    // is what every save that predates the receipt means) — all
+                    // optional, so every step is the identity transform.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
+                        5: (d: unknown) => d,
                     },
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
-                    // v1 pp … v7 heldItemSticky — every step optional and
-                    // every strategy the identity; see `pmdRosterMigrations`
-                    // for which version added what and why none of them
-                    // reshape a stored Pokémon.
+                    // v1 pp … v8 moveLinks — every step optional and every
+                    // strategy the identity; see `pmdRosterMigrations` for
+                    // which version added what and why none of them reshape
+                    // a stored Pokémon.
                     migrationStrategies: pmdRosterMigrations,
                 },
                 pmdTownRecords: {
@@ -589,7 +631,11 @@ export class DatabaseService {
                     // v5 added optional raidWeekKey (weekly raid staleness);
                     // v6 added optional turnsOnFloor (floor turn limit, G6);
                     // v7 added optional shopHostile (keep retaliation on resume);
-                    // v8 added optional shopTheftValue (keep the run-end rank penalty)
+                    // v8 added optional shopTheftValue (keep the run-end rank penalty);
+                    // v9 added optional rescueCode (an SOS posted as a shareable
+                    // code rather than to the board — absent means the run was
+                    // frozen before codes existed, i.e. a board SOS, which is
+                    // exactly what those saves are)
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
@@ -599,6 +645,7 @@ export class DatabaseService {
                         6: (d: unknown) => d,
                         7: (d: unknown) => d,
                         8: (d: unknown) => d,
+                        9: (d: unknown) => d,
                     },
                 },
             });
@@ -681,7 +728,42 @@ export class DatabaseService {
         return updated;
     }
 
-    /** Debug reset (F3 menu): back to dungeon 1, nothing cleared. */
+    /**
+     * Persist a freshly evaluated web (doc 21 §2). `ProgressService` owns the
+     * union — this writes what it is handed, which is always a superset of
+     * what was there (§3.5's no-relocking rule).
+     */
+    async saveUnlocks(patch: {
+        unlockedIds: string[];
+        arrivedRegionIds: string[];
+        highestUnlockedIndex: number;
+    }): Promise<PmdProgress> {
+        const current = await this.getProgress();
+        const updated: PmdProgress = {
+            ...current,
+            unlockedIds: patch.unlockedIds,
+            arrivedRegionIds: patch.arrivedRegionIds,
+            // Monotone by construction, and belt-and-braces here: api-time
+            // compares rescue jobs against this and a bound that fell would
+            // start refusing claims the player had already earned.
+            highestUnlockedIndex: Math.max(
+                current.highestUnlockedIndex,
+                patch.highestUnlockedIndex,
+            ),
+            updatedAt: new Date().toISOString(),
+        };
+        await this.database!.pmdProgress.upsert(updated);
+        return updated;
+    }
+
+    /**
+     * Debug reset (F3 menu): back to dungeon 1, nothing cleared.
+     *
+     * `unlockedIds`/`arrivedRegionIds` are left ABSENT rather than emptied,
+     * so the reset save looks exactly like a pre-web one and takes the same
+     * backfill path a real v1 save does — an empty array would mean "this
+     * save has a web, and it is shut", which is a state no player can be in.
+     */
     async resetProgress(): Promise<PmdProgress> {
         const fresh: PmdProgress = {
             id: 'main',

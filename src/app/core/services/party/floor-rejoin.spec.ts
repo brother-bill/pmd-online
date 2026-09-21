@@ -146,7 +146,15 @@ describe('FloorSyncService — rejoin, catch-up and host migration', () => {
             seq,
             round: 7,
             peers: { [LOW]: { peerId: LOW, pos: { x: 9, y: 9 }, roomIndex: 2, spent: 0, allowance: 1 } },
-            claimedItems: ['3,4', '11,2'],
+            // The claim ledger as a joiner must read it (snatch ruling,
+            // 2026-09-21): one tile the party emptied, one the party
+            // dropped onto and nobody has taken yet. A cold joiner has to
+            // act on BOTH — the seed alone would respawn the first and
+            // never know about the second.
+            items: {
+                '3,4': { id: 'i-1', itemKey: 'oran_berry', count: 1, by: LOW },
+                '11,2': { id: 'i-2', itemKey: 'apple_red', count: 2 },
+            },
             defeatedEnemies: ['enemy-1', 'enemy-2'],
             enemies: { 'enemy-9': { pos: { x: 12, y: 3 }, dir: 'left', hp: 6 } },
         };
@@ -213,15 +221,27 @@ describe('FloorSyncService — rejoin, catch-up and host migration', () => {
             followFloor(LOW, { joiningInProgress: true });
             const adopted = vi.fn();
             const tick = vi.fn();
+            const itemsSynced = vi.fn();
             sync.onFloorAdopted = adopted;
+            sync.onFloorItemsSynced = itemsSynced;
             sync.onRoundAdvanced = tick;
 
             session.onSnapshot!(partyFloor(412), LOW);
 
             expect(adopted).toHaveBeenCalledOnce();
             const state = adopted.mock.calls[0][0] as FloorSimState;
-            expect(state.claimedItems).toEqual(['3,4', '11,2']);
+            expect(state.items['3,4']).toMatchObject({ itemKey: 'oran_berry', by: LOW });
             expect(state.defeatedEnemies).toEqual(['enemy-1', 'enemy-2']);
+            // The adoption hands the ledger on, so the joiner's own floor
+            // loses what was taken and gains what was dropped. Without this
+            // the seed would respawn the claimed tile under its feet.
+            expect(itemsSynced).toHaveBeenCalledOnce();
+            expect(itemsSynced.mock.calls[0][0]).toEqual(
+                expect.arrayContaining([
+                    { at: { x: 3, y: 4 }, item: { id: 'i-1', itemKey: 'oran_berry', count: 1, by: LOW } },
+                    { at: { x: 11, y: 2 }, item: { id: 'i-2', itemKey: 'apple_red', count: 2 } },
+                ]),
+            );
             expect(sync.enemyStates()['enemy-9']).toEqual({ pos: { x: 12, y: 3 }, dir: 'left', hp: 6 });
             expect(sync.isEnemyDefeatedShared('enemy-1')).toBe(true);
             expect(sync.round()).toBe(7);

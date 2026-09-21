@@ -299,6 +299,11 @@ describe('StatusEngine', () => {
                 'taunt',
                 'encore',
                 'infatuation',
+                // G4c: the two timed ones. Perish Song being curable here is
+                // the point of the tile — a countdown to a faint with no
+                // other answer on the floor would be a coin flip, not a run.
+                'perishSong',
+                'disable',
             ]);
         });
 
@@ -319,6 +324,12 @@ describe('StatusEngine', () => {
                 'mist',
                 // untimed and SOURCED: it belongs to whoever planted it
                 'leechSeed',
+                // G4c. Ingrain is a boon the holder rooted ITSELF for, and
+                // Torment is untimed by EoS's own rule ("persists as long as
+                // the target remains on the floor"), which puts it on the
+                // needs-an-item side with the poisons.
+                'ingrain',
+                'torment',
             ]);
         });
 

@@ -10,6 +10,7 @@ import { ITEM_REGISTRY, describeItem, getItemDef } from '../../shared/config/ite
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
 import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../../shared/config/raid-config';
 import { RANK_TIERS } from '../../shared/config/rank.config';
+import { REGIONS, THREADS } from '../../shared/config/regions.config';
 import { STORY_QUESTS } from '../../shared/config/story-quests';
 import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
 import { TOWN_FEATURES } from '../../shared/config/town-features';
@@ -179,9 +180,8 @@ export const STATUS_TABLE: WikiTable = {
  * `STATUS_META` label, which is exactly what happens when one gets built.
  */
 export const UNMODELLED_STATUSES: readonly string[] = [
-    'Blinker', 'Cross-Eyed', 'Disable', 'Exposed', 'Ingrain', 'Invisible',
-    'Magnet Rise', 'Muzzled', 'Napping', 'Nightmare', 'Perish Song',
-    'Terrified', 'Torment', 'Transformed',
+    'Blinker', 'Cross-Eyed', 'Exposed', 'Invisible', 'Magnet Rise', 'Muzzled',
+    'Napping', 'Nightmare', 'Terrified', 'Transformed',
 ];
 
 // ─── Traps ───
@@ -215,6 +215,9 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Random]: 'Fires a different trap’s effect at random.',
     [TrapType.Sticky]: 'Glues one pile in the bag shut — or the item the stepper is holding. A stuck pile cannot be used, thrown, given, dropped or sold, and a stuck held item cannot be taken off at all; a Cleanse Orb is the only way out.',
     [TrapType.Trigger]: 'Rings the floor rather than doing anything itself — everything nearby knows where you are.',
+    [TrapType.Grudge]: BALANCE.grudgeTrapRelativeToStepper
+        ? 'Turns whoever sprang it against the other side: every Pokémon opposing the stepper bears a grudge, and knocking one out empties the PP of the move that did it.'
+        : 'Nothing happens to the stepper. Every enemy on the floor bears a grudge instead, and knocking one out empties the PP of the move that did it — so a Grudge Trap is paid for later, one move at a time. The regular attack has no PP, so it is always free.',
     [TrapType.WonderTile]: 'Not a trap at all. A permanent, always-visible tile that wipes stat changes and shakes off conditions.',
 };
 
@@ -227,6 +230,17 @@ export const WONDER_TILE_TABLE: WikiTable = {
         ['Cured', WONDER_TILE.cured.map(type => STATUS_META[type].label).join(', ')],
         ['Left on you', WONDER_TILE.kept.map(type => STATUS_META[type].label).join(', ')],
     ],
+};
+
+/**
+ * How many hazards and how many always-on tiles the registry holds. Read
+ * rather than written, because the prose beside the table used to say
+ * "Twenty traps and one tile" — a sentence that was correct on the day it
+ * was typed and would have been a lie the moment the Grudge row landed.
+ */
+export const TRAP_COUNTS = {
+    traps: TRAP_DEFS.filter(def => def.kind === 'trap').length,
+    tiles: TRAP_DEFS.filter(def => def.kind === 'tile').length,
 };
 
 export const TRAP_TABLE_WIKI: WikiTable = {
@@ -486,6 +500,44 @@ export const DUNGEON_SCALE_TABLE: WikiTable = {
     }),
 };
 
+// ─── Regions (doc 21 §2.2) ───
+
+/**
+ * English names for the region ids, the same way `TOWN_FEATURE_NAMES` does
+ * it: keyed, so adding a region to `regions.config.ts` without naming it
+ * here fails loudly in `wiki.content.spec.ts` rather than printing a slug.
+ *
+ * The config itself carries an i18n key rather than a string — this page is
+ * an English reference, separate from the translated in-game text, so it
+ * keeps its own copy rather than reaching into a locale bundle.
+ */
+const REGION_NAMES: Record<string, string> = {
+    'the-hometown-wilds': 'Hometown Wilds',
+    'the-sealed-coast': 'The Sealed Coast',
+    'the-spine-of-the-sky': 'The Spine of the Sky',
+    'the-riven-hours': 'The Riven Hours',
+    'the-northern-reach': 'The Northern Reach',
+    'the-lantern-marches': 'The Lantern Marches',
+    'the-riftfall-isles': 'The Riftfall Isles',
+    'the-sunless-span': 'The Sunless Span',
+    'the-hollow-crown': 'The Hollow Crown',
+    'the-worlds-edge': 'The World’s Edge',
+};
+
+/** The lateral routes, same rule: keyed, so an unnamed one fails loudly. */
+const THREAD_NAMES: Record<string, string> = {
+    'the-crater-dare': 'The Crater Dare',
+    'the-ruin-scholars': 'The Ruin Scholars',
+    'the-lake-guardians': 'The Lake Guardians',
+    'the-tidal-errand': 'The Tidal Errand',
+    'the-swords-of-justice': 'The Swords of Justice',
+    'the-island-trials': 'The Island Trials',
+    'the-ultra-verge': 'The Ultra Verge',
+    'the-tower-of-two-fists': 'The Tower of Two Fists',
+    'the-treasures-of-ruin': 'The Treasures of Ruin',
+    'the-loyal-three': 'The Loyal Three',
+};
+
 // ─── Town features ───
 
 /** Friendly names for the story beats the town gates read; anything else stays vague. */
@@ -494,11 +546,30 @@ const BEAT_NAMES: Record<string, string> = {
     'act1.guild-induction': 'joining the guild',
 };
 
-function gateText(gate: { kind: string; of?: readonly unknown[]; beat?: string; dungeonId?: string; tier?: number }): string {
+function gateText(gate: {
+    kind: string;
+    of?: readonly unknown[];
+    beat?: string;
+    dungeonId?: string;
+    tier?: number;
+    regionId?: string;
+    count?: number;
+    times?: number;
+}): string {
     switch (gate.kind) {
         case 'beat': return BEAT_NAMES[gate.beat ?? ''] ?? 'a story moment';
-        case 'cleared': return `clearing ${DUNGEON_REGISTRY.find(d => d.id === gate.dungeonId)?.displayName ?? gate.dungeonId}`;
+        case 'cleared': {
+            const name = DUNGEON_REGISTRY.find(d => d.id === gate.dungeonId)?.displayName ?? gate.dungeonId;
+            return (gate.times ?? 1) > 1 ? `clearing ${name} ${gate.times} times` : `clearing ${name}`;
+        }
         case 'rank': return `reaching ${RANK_TIERS.find(t => t.tier === gate.tier)?.name ?? `rank ${gate.tier}`} rank`;
+        // The two kinds the dungeon web added (doc 21 §2.2 / §2.4b). An
+        // unshipped one still reads as English rather than as its kind name:
+        // the table is generated from the real gates, and half of them name
+        // a mechanism that is written down and not built yet.
+        case 'region': return `travelling to ${REGION_NAMES[gate.regionId ?? ''] ?? gate.regionId}`;
+        case 'token': return `${gate.count} gang tokens`;
+        case 'key': return 'a key item';
         case 'all': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' and ');
         case 'any': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' or ');
         default: return gate.kind;
@@ -513,6 +584,21 @@ const TOWN_FEATURE_NAMES: Record<string, string> = {
     dojo: 'The dojo',
     plot: 'Your own plot',
     post: 'The Trade Post',
+};
+
+export const REGION_TABLE: WikiTable = {
+    caption: 'The regions of the map, what it takes to reach each, and the lateral routes inside it (read from the game data)',
+    headings: ['Region', 'Dungeons', 'How you get there', 'Ways sideways'],
+    rows: REGIONS.map(region => [
+        REGION_NAMES[region.id] ?? region.id,
+        String(region.dungeons[1] - region.dungeons[0] + 1),
+        region.travel.kind === 'all' && region.travel.of.length === 0
+            ? 'Where you start'
+            : gateText(region.travel),
+        THREADS.filter(t => t.regionId === region.id)
+            .map(t => `${THREAD_NAMES[t.id] ?? t.id} (${t.dungeonIds.length})`)
+            .join(', ') || '—',
+    ]),
 };
 
 export const TOWN_FEATURE_TABLE: WikiTable = {
@@ -538,6 +624,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Build a rescue team, take on expeditions, and return to a town with more to do as you progress.',
         sources: [
             'src/app/shared/config/dungeon-registry.ts',
+            'src/app/shared/config/regions.config.ts',
             'src/app/shared/config/town-features.ts',
             'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
             'src/app/core/services/dungeon-run/dungeon-run.service.ts',
@@ -554,8 +641,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `There are ${DUNGEON_REGISTRY.length} main-quest dungeons, each ending in a boss floor, and they run in National Dex order of their bosses rather than in order of difficulty of the place. Dungeon #1 is Tiny Woods and its boss is a pair of Bidoof; the last is level 100.`,
                 `Expeditions get longer as you go. A dungeon has ${MIN_DUNGEON_FLOORS} regular floors to begin with and gains five more every five dungeons, up to a ceiling of ${MAX_DUNGEON_FLOORS}. Enemy levels ramp across those floors from the dungeon’s own level to four above it, and the boss waits five above that.`,
                 'The band shown beside a dungeon on the map (Normal, Bronze, Silver and so on) is decoration that tracks the dungeon number. It is not your team rank, and clearing a Gold-band dungeon does not make you Gold.',
-            ], table: DUNGEON_SCALE_TABLE,
-            note: 'Unlocking is still a single chain: you open dungeon N by clearing dungeon N−1. The design that replaces it with regions and story gates — so that several doors are open at once, and a dungeon you cannot beat is never the end of the road — is written up but not built. Nothing in the game reads a region today.' },
+            ], table: DUNGEON_SCALE_TABLE },
+            { title: 'Where the doors are', paragraphs: [
+                `The ${DUNGEON_REGISTRY.length} dungeons are grouped into ${REGIONS.length} regions, and a region is a place you travel to. Arriving opens its dungeons as a cluster rather than a line, so you are usually choosing between several rather than continuing to the only one.`,
+                `Inside a region there are also lateral routes — ${THREADS.length} of them, named side arcs with their own way in. The main road never asks you to finish one, which is what makes them optional rather than homework.`,
+            ], table: REGION_TABLE,
+            note: `Unlocking is no longer a chain. The ${REGIONS.length} regions above are places you travel to, and arriving opens a region's dungeons as a cluster rather than a line, so several doors are open at once and the one you cannot beat is not the end of the road. A handful of dungeons open on what happened instead — Sky Tower waits for any two of Kyogre, Groudon and Deoxys, in either order. Every region also has a slow route through team rank, so being stuck is never a dead end. What is still tied to the dungeon number is the DIFFICULTY: levels and floor counts are computed from it, and the tier bands beside a region are a label until that is authored too.` },
             { title: 'Other ways to spend a run', bullets: [
                 `The Pit is an endless descent. Everyone enters as a level-${PIT_ENTRY_LEVEL} copy of their Pokémon and levels normally inside, but nothing about the party persists afterwards; the bag does. The scenery changes every ${PIT_SEGMENT_FLOORS} floors and a boss arena lands every ${PIT_BOSS_INTERVAL}.`,
                 `The weekly raid is a ${RAID_FLOORS}-floor, level-${RAID_DUNGEON_LEVEL}-and-above wall holding a shiny legendary, and one member of the winning team may take it home — whoever has not already claimed that week. A veteran can re-run it purely to carry somebody to their own copy.`,
@@ -617,7 +708,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'traps', title: 'Traps & tiles',
-        summary: 'Twenty traps and one tile that is a gift. The table is generated from the trap registry, so it is never behind the game.',
+        summary: TRAP_COUNTS.tiles === 1
+            ? `${TRAP_COUNTS.traps} traps, and one tile that is a gift rather than a hazard. The count and the table are both read from the trap registry, so neither can fall behind the game.`
+            : `${TRAP_COUNTS.traps} traps, and ${TRAP_COUNTS.tiles} tiles that are gifts rather than hazards. The count and the table are both read from the trap registry, so neither can fall behind the game.`,
         sources: [
             'src/app/shared/config/trap-table.ts',
             'src/app/shared/lib/dungeon/turn-system/trap-effect-handler.ts',
@@ -632,8 +725,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Ground traps need a foot on the plate, so Flying types and Pokémon with Levitate float over them. Gas, falling and summoning traps catch everyone.',
                 'Trap Seer stops a hidden trap from firing and reveals it instead. Trap Buster gives you a chance to destroy one outright. Trap Avoider keeps allies off them.',
                 'Enemies trigger traps too, which is occasionally worth arranging.',
+                'A trap you have found stays on the minimap as an orange cross for the rest of the floor. Only ones that have actually been found are marked — no item and no skill puts an unmet trap on the map.',
             ], table: TRAP_TABLE_WIKI,
-            note: 'The Grudge Trap is the one canon trap with no row here. Everything it needs now exists, so it is a missing table entry rather than a missing mechanic.' },
+            note: BALANCE.grudgeTrapRelativeToStepper
+                ? 'Every canon trap now has a row. The Grudge Trap curses whichever side did not step on it, so an enemy that springs one puts the grudge on your team.'
+                : 'Every canon trap now has a row. The Grudge Trap curses the enemies whoever springs it — a wild Pokémon that steps on one curses its own kind, because the alternative would make an enemy tripping a hazard a favour to you.' },
             { title: 'The Wonder Tile', paragraphs: [
                 'The Wonder Tile is the exception to everything above: permanent, always drawn, never used up, and worth walking onto. It wipes every stat change — yours included, so it is not free — and shakes off the conditions a tile is allowed to cure.',
                 'Which conditions those are is decided by a rule rather than a list. A guard you put on yourself is never stripped, because a tile that removed your own Reflect would be a hazard wearing a boon’s sprite. An affliction with no timer — the poisons, burn, a Leech Seed — is the kind that needs an item or the end of the floor, and the tile leaves it. Everything with a turn counter of its own is ended early.',
@@ -725,7 +821,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Every move has its own PP. The regular attack is free and always available.',
                 'With no PP anywhere, you Struggle, as in the main series.',
                 'A Seal Trap shuts your moves for a while, leaving you the regular attack. The move menu shows those as sealed.',
-                'Taunt refuses status moves, and Encore locks you into repeating one move. Both are refusals the engine prints, not options greyed out in the menu — the menu has only one “sealed” marker and it means the trap.',
+                'Taunt refuses status moves, Torment refuses whatever you used last, Disable seals one named move, and Encore locks you into repeating one. All four are refusals the engine prints, not options greyed out in the menu — the menu has only one “sealed” marker and it means the trap.',
                 'Charging moves take a turn to wind up and recharging moves cost you the turn after. Both are modelled.',
             ] },
         ],
@@ -754,9 +850,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Curse is two different moves wearing one name, as it is in the main series. A Ghost pays a quarter of its own HP to lay a timed bleed on the Pokémon in front; everybody else gets the Attack and Defense up, Speed down trade.',
                 'Substitute puts a body on the floor — what these games call a Decoy. It stands on its own tile with its own HP and foes attack it.',
             ], note: 'A Decoy is spawned by whoever cast it and is not replicated to other players: in multiplayer your teammates see nothing standing there, though everything the decoy does on your own screen is real.' },
+            { title: 'Conditions that take a move away, and one that takes the floor away', paragraphs: [
+                'Three conditions shut moves rather than turns. Taunt refuses every status move. Torment refuses whichever move you used last, so nothing can be cast twice running — use something else and the tormented move frees up behind you; it lasts as long as you stay on the floor. Disable seals one named move, the one its target had just used, for a few turns. All three leave the regular attack alone: they take your options, never your turn.',
+                `Ingrain is the opposite trade. It roots the user where it stands — it cannot walk, and nothing can displace it either: a Warp Trap, a Gust Trap, a Warp Orb and a Warp Seed all fail against roots. In exchange it draws ${BALANCE.ingrainHeal} HP back out of the floor every ${BALANCE.ingrainEveryTurns} turns for ${BALANCE.ingrainTurns} turns. Only the Pokémon casting it is ever rooted, so it is a choice and never something done to you.`,
+                `Perish Song is the one condition that is a countdown to a faint rather than a cost. Everything hostile to the singer, anywhere on the floor, starts at ${BALANCE.perishSongTurns} and loses one every turn; at zero it faints outright, whatever its HP. Nothing resists it and no type is immune. The stairs and a Wonder Tile are the two ways out.`,
+            ], note: 'In multiplayer each player counts down their own leader\'s Perish Song and the host counts down the enemies\', so the song a wild Pokémon sings reaches your whole team on every screen at once.' },
             { title: 'Conditions from the original games that are not here', paragraphs: [
                 `The engine models ${Object.keys(STATUS_META).length} states. The Explorers of Sky set is larger, and these are the ones with no equivalent: ${UNMODELLED_STATUSES.join(', ')}.`,
-                'Every move that would inflict one of them is blocked rather than broken — see the moves section. Torment and Disable are the two that look closest to something that already works (Taunt and Encore), which is exactly why the list of conditions the engine recognises is a deliberate whitelist rather than a pass-through.',
+                'Every move that would inflict one of them is blocked rather than broken — see the moves section. The list of conditions the engine recognises stays a deliberate whitelist rather than a pass-through: several of the names above have a condition in the move data that looks exactly like one that works here, and reading them straight through would offer the move and then do the wrong thing.',
             ], note: 'Nothing above is scheduled. When one lands, the moves that cause it become learnable again in the same change and it drops out of this list.' },
         ],
     },
@@ -846,8 +947,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ? `Without the zoom pair the dungeon camera is pinned at ×${BALANCE.dungeonZoom.base} for the whole run. The wheel and the pinch are not ignored — they answer, out loud, naming the item that would let them work. Only the dungeon camera is gated: the town, the districts and the club are unchanged.`
                     : `The dungeon camera currently zooms for everybody, so the zoom pair grants something already free.`,
             ], table: SPECS_TABLE,
-            difference: 'X-Ray Specs deliberately do not show the stairs, and they do not show traps. Hiding the staircase is a rule this game has (a hidden staircase is only on the map once you have actually been next to it), and an item that handed it to you would make that rule unobservable. Traps were a separate pair of glasses in the original games, and that pair is not in this one.',
-            note: `Swapping the leader's held item mid-floor moves the camera on its own, and this is deliberate rather than a glitch: if you are zoomed out at ×3 wearing the zoom pair and you give yourself something else — or hand the lead to a teammate who is not wearing them — the view snaps back to ×${BALANCE.dungeonZoom.base} within a frame. A pulled-out view that outlived the item would be the gate leaking. No item reveals traps on the map at all.` },
+            difference: 'X-Ray Specs deliberately do not show the stairs, and they do not show traps. Hiding the staircase is a rule this game has (a hidden staircase is only on the map once you have actually been next to it), and an item that handed it to you would make that rule unobservable. Traps were a separate pair of glasses in the original games, and that pair is not in this one — the minimap marks the traps you have already met, and no item widens that.',
+            note: `Swapping the leader's held item mid-floor moves the camera on its own, and this is deliberate rather than a glitch: if you are zoomed out at ×3 wearing the zoom pair and you give yourself something else — or hand the lead to a teammate who is not wearing them — the view snaps back to ×${BALANCE.dungeonZoom.base} within a frame. A pulled-out view that outlived the item would be the gate leaking. No item reveals an unmet trap on the map at all.` },
             { title: 'Stones and evolution items', paragraphs: [
                 `${ITEM_COUNTS.stones} Mega stones are in the game. A stone is held, not used: equip it on the species it belongs to and that Pokémon walks into the dungeon already Mega Evolved, for the whole run, reversibly.`,
             ], table: STONE_TABLE,
@@ -883,7 +984,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The killer takes full experience and every other party member takes half. Levelling uses one curve for every species — total experience is level cubed — so nothing gains levels faster than anything else by being a different species.',
                 'The generation-9 data ships no experience yields, so a Pokémon’s worth is approximated from its base stat total, and a catch-up factor means an under-levelled recruit climbs quickly while an over-levelled one gains a trickle. That factor is the main-series one.',
                 'Level-ups can teach a move. When all four slots are full you are asked which to forget. Only moves the engine can actually perform are ever offered.',
-            ], note: 'There is no move relearner, no egg moves, and no move linking. A move you forget is gone, and the moves your Pokémon would have learned earlier cannot be recovered.' },
+                'A move you forget is not gone. Electivire keeps a counter on the Guild Grounds and will give back any level-up move the Pokémon has already reached the level for, for a fee. He also sells egg moves — the ones a line hatches knowing and can never learn otherwise — at a higher price, to Silver-rank teams and up.',
+                'Moves can be linked in the ground menu: two or three adjacent slots chained together fire in sequence on a single turn, each paying its own PP, and every move in the chain is slightly less accurate for it. A chain that knocks its user out stops there.',
+            ], difference: 'Explorers of Sky has no egg moves at all, and its relearner is free. Egg moves here are read from the main-series egg learnset of the line’s first form, and both counters charge — the walk to the relearner is four seconds in this game, and a free one would make every move choice reversible for nothing.' },
             { title: 'Evolution', paragraphs: [
                 'Evolution happens at the Luminous Spring in town and never inside a dungeon. A member that meets its conditions is listed there with a preview of what it becomes.',
                 'Four kinds of condition are recognised, taken from the original games rather than from the main series: a level; an IQ threshold, which means Gummis; a specific item, which is consumed; or the catch-all Luminous Ribbon, which stands in for trade and friendship evolutions. Gender and known-move conditions are read too, so Burmy becomes Wormadam or Mothim as it should.',
@@ -940,7 +1043,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'The ladder', paragraphs: [
                 'Rank points come from jobs, story quests, player rescues and, in small amounts, from clearing a dungeon for the first time. They only ever go up, and rank is recalculated in town rather than mid-expedition, so your bag cannot change size underground.',
-                'The badges are placeholders — an emoji each — until a real set of rank badge sprites is drawn.',
+                'Every badge is drawn from one place in the game data, and every screen that shows one — the hub menu, the guild register, your party, the visit directory, the chat log, the rank-up ceremony — reads it from there and announces the tier by name. The art is the missing piece: the asset CDN carries no rank badge sprites, so each tier still draws as an emoji until a set is made.',
             ], table: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
                 'A new board is generated every day at midnight UTC, from the date alone, which means every player in the world sees the same jobs. You can play the board offline; the same list is produced on your own device from the same rule.',
@@ -1057,7 +1160,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The game uses your best unlocked rod. The Good Rod requires the pond plus ${BALANCE.fishGoodRodCatches} catches or rank tier ${BALANCE.fishGoodRodRankTier}. The Super Rod requires ${BALANCE.fishSuperRodCatches} catches and the completed lost-lines story beat.`,
                 'Rods change rarity weights. Legendary catches additionally require the Super Rod and the associated keeper dungeon clear; a tiny rarity weight alone does not unlock them.',
                 `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, improving to 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod. These are fishing odds, not dungeon shiny odds.`,
-            ], note: 'Some fishing furniture, rod-skin, and aquarium rewards are currently recorded as ownership or journal entries rather than fully realized placeable visuals. Do not assume every prize becomes a usable home object.' },
+            ], note: 'Every furniture prize the pond awards — the aquarium from the prize wall, and the pieces you haul up as junk — is handed to you as a real item you can place at home; if your bag and storeroom are both full it is owed to you and offered again. Rod skins and pond emotes are cosmetics and never become objects.' },
         ],
     },
     {
@@ -1126,16 +1229,17 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${UNMODELLED_STATUSES.length} status conditions from the original games have no equivalent state here.`,
                 `${ABILITY_COUNTS.inert} abilities are described but do nothing.`,
                 `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
-                'The Grudge Trap is the one canon trap with no entry.',
-                'Nothing reveals traps on the minimap. That was a separate pair of glasses in the original games and this one does not have it — the X-Ray pair shows items and Pokémon only.',
+                'No item or skill reveals an unmet trap on the minimap. Traps you have already found are marked, and stay marked for the floor; the trap-spotting glasses of the original games are not in this one, and the X-Ray pair shows items and Pokémon only.',
                 'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',
                 'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
-                'Move linking, egg moves and a move relearner do not exist.',
+                'Move linking arranges adjacent slots only, the way the original games draw it, and caps a chain at three moves rather than a full moveset.',
                 'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',
                 'The dungeon log is translated, but the names inside it are not: a Pokémon, a move, an item or a trap is named in English whatever language the sentence around it is in.',
             ] },
             { title: 'Around the game', bullets: [
-                'Dungeon unlocking is still a single chain, one dungeon at a time. Regions, story gates on dungeons and lateral routes are designed and not built; the same declarative gate the design calls for is real and in use, but for town places, your home and story steps rather than for dungeons.',
+                `Dungeon unlocking is a web now — ${REGIONS.length} regions, ${THREADS.length} lateral routes, and gates on the same declarative predicate the town places use. What has not moved with it is difficulty: a dungeon's level and its floor count are still computed from its number in the list, so a region's tier band is a label rather than a promise, and the back half is still long.`,
+                'The story anchors above Act 1 are declared and inert. Where a door is meant to open because of an Act 2 or Act 3 beat, it currently opens on the clears or the rank that beat would have followed; the beat is already written into the table and takes over when the act is.',
+                'Revisits pay nothing yet. There are no gang tokens, so the one door the design opens with three of them takes its other route instead. (The Keys that open a sealed staircase are a different thing entirely: they are spent in the dungeon that drops them and no door in the web reads one.)',
                 'The weekly raid does not scale to the party. It is a flat endgame wall offered from your first clear.',
                 'Rescue codes and Wonder Mail passwords do not exist; rescues go through the online board.',
                 'Rank badges are emoji placeholders.',

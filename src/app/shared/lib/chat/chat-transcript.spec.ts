@@ -6,6 +6,7 @@ const chat = (seq: number, text = 'Hello'): ChatEntry => ({
     peerId: 'peer',
     name: 'Team',
     badge: '',
+    rankTier: 0,
     kind: 't',
     phraseId: '',
     text,

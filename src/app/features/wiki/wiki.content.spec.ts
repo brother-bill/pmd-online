@@ -2,15 +2,17 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     ABILITY_COUNTS, ABILITY_TABLE, ACCURACY_STAGES, BLOCKED_MOVES, FOOD_TABLE,
-    HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, MOVE_SUPPORT, RANK_TABLE, SEED_ORB_TABLE,
-    SPECS_TABLE, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TRAP_TABLE_WIKI,
-    TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE, XRAY_ITEMS,
-    ZOOM_ITEMS,
+    HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, MOVE_SUPPORT, RANK_TABLE,
+    REGION_TABLE, SEED_ORB_TABLE, SPECS_TABLE, STATUS_TABLE, STONE_TABLE,
+    THROWABLE_TM_TABLE, TRAP_TABLE_WIKI, TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS,
+    WONDER_TILE_TABLE, XRAY_ITEMS, ZOOM_ITEMS,
 } from './wiki.content';
 import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
 import { BALANCE } from '../../shared/config/balance.config';
 import { ITEM_REGISTRY, canZoomDungeon, minimapRevealsFor } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
+import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
+import { REGIONS, THREADS } from '../../shared/config/regions.config';
 import { TOWN_FEATURES } from '../../shared/config/town-features';
 import { TRAP_DEFS } from '../../shared/config/trap-table';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -93,6 +95,28 @@ describe('player wiki reference integrity', () => {
  * of these red on the day it lands, which is the only reliable reminder.
  */
 describe('player wiki derived tables', () => {
+    /**
+     * The wiki carries its own English names for the region and route ids
+     * (the config holds i18n keys, and this page is not translated). A
+     * region added to `regions.config.ts` without a name here would print
+     * its slug, so the table's own row text is the assertion.
+     */
+    it('names every region and every lateral route the web declares', () => {
+        expect(REGION_TABLE.rows).toHaveLength(REGIONS.length);
+        for (const row of REGION_TABLE.rows) {
+            expect(row[0]).not.toMatch(/^the-/);
+            // "How you get there" is English, never a bare gate kind.
+            expect(row[2], row[0]).not.toMatch(/^(region|token|key|beat|cleared|rank)$/);
+            expect(row[3], row[0]).not.toMatch(/\bthe-[a-z-]+\b/);
+        }
+        // Every route is listed against exactly one region.
+        const listed = REGION_TABLE.rows.flatMap(row => row[3] === '—' ? [] : row[3].split(', '));
+        expect(listed).toHaveLength(THREADS.length);
+        // …and every dungeon count adds up to the registry.
+        const total = REGION_TABLE.rows.reduce((sum, row) => sum + Number(row[1]), 0);
+        expect(total).toBe(DUNGEON_REGISTRY.length);
+    });
+
     it('describes exactly the traps the trap table can lay', () => {
         const documented = Object.keys(WIKI_CURATED.trapEffects).sort();
         const shipped = TRAP_DEFS.map(def => def.type).sort();

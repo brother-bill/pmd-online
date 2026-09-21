@@ -44,6 +44,31 @@ plan: reuse the PMD rank badge sprites from the CDN if present (asset audit,
 doc 06 §5) else commission a 10-icon set; UI renders them from
 `rank.config.ts` metadata either way.
 
+**The audit ran on 2026-09-21 and the fork resolved to COMMISSION.** There is
+no rank badge art on `assets.tahatime.com`: all five manifested categories
+were read key by key — `icon/` 109, `objects/` 93, `bg/` 25, `beam/` 15,
+`particle/` 665 — and none is a rank, badge, medal, emblem, crest, crown,
+trophy or insignia; the one match, `objects/Trap_Seal.None`, is the
+move-sealing trap. `item/` and `ui/` have no manifest to read (R2 does not
+enumerate), so plausible names were probed by HEAD and all 404. The dumps
+this CDN is cut from (PMDODump `RawAsset/Icon`, `RawAsset/Object`) do not
+carry Explorers' rank badges. Re-run the audit rather than re-reading this
+paragraph: `pnpm run audit:rank-badges`.
+
+So the metadata half shipped and the art half did not. `RankTier.badge` is
+`{ glyph, sheet, frame }`, every tier is `sheet: null`, and **every** surface
+draws it through one component (`<app-rank-badge>`): hub menu, guild
+register, party sidebar, party dialog, home-visit directory, chat log,
+rank-up ceremony. A badge standing alone is a `role="img"` named for its tier
+("Bronze Rank"); beside text that already names the tier it is decorative.
+Commissioning the set is a data change to `RANK_TIERS[].badge` and nothing
+else — `rank-badge.spec.ts` holds the new keys against the shipped `icon/`
+manifest the moment they appear.
+
+Open for the owner: 10 icons or 6. The ladder is ten tiers (Normal →
+Guildmaster) and the spec covers all ten; Explorers of Sky's own badge art
+stops earlier, so a 6-icon set would need a rule for the top four.
+
 ## Rank-up moment
 
 Rank-ups are evaluated when RP is awarded **in the hub** (mission turn-in,
@@ -55,6 +80,8 @@ expansion all happen in one place and bag size can't change during a run.
 - [ ] `rank.config.ts` + pure `rank-engine.ts` (RP → tier, next-tier progress)
 - [ ] RP awards wired to mission turn-in, story quests, first clears
 - [ ] Bag/storage caps read from rank everywhere (inventory store, storage UI, shop buy checks)
-- [ ] Rank-up ceremony dialog + badge display on team card and HUD
+- [x] Rank-up ceremony dialog + badge display on team card and HUD
+      (2026-09-21: one definition, seven surfaces, tier announced by name —
+      emoji until the commissioned art lands, see §Badges)
 - [ ] Persistence: RP in profile doc (RxDB) + snapshot sync (doc 09)
 - [ ] Unit tests: tier thresholds, RP award table, cap lookups

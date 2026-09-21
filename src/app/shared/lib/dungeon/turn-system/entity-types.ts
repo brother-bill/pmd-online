@@ -20,7 +20,10 @@ export interface GridPosition {
  * means the afflictions only, and asking it of the whole array would make a
  * Reflect read as a debuff to the AI and the HUD. The third is the UTILITY
  * half (G4b): afflictions again, but ones that need to remember WHO did them
- * (or WHAT was locked), which is what `EntityStatus.data` carries.
+ * (or WHAT was locked), which is what `EntityStatus.data` carries. The fourth
+ * (G4c) is the four the DEX could already describe — their volatiles were
+ * mapped by nothing, so `move-support.ts` hid their moves; see `mapDexStatus`
+ * for why that switch stays a whitelist now that they are in it.
  */
 export type StatusType =
     | 'sleep'
@@ -55,7 +58,15 @@ export type StatusType =
     /** Encore: forced to repeat `data.moveName` until it expires. */
     | 'encore'
     /** Infatuation: an opposite-gender foe skips half its turns (`sourceId`). */
-    | 'infatuation';
+    | 'infatuation'
+    /** Ingrain: rooted to the tile — cannot walk or be warped, regains HP. */
+    | 'ingrain'
+    /** Perish Song: a countdown every hearer shares; at zero, it faints. */
+    | 'perishSong'
+    /** Torment: whatever the holder last cast is refused — never twice running. */
+    | 'torment'
+    /** Disable: one named move (`data.moveName`) sealed for a few turns. */
+    | 'disable';
 
 export interface EntityStatus {
     type: StatusType;
@@ -77,7 +88,12 @@ export interface EntityStatus {
          * ability-inflicted version, which has no constrictor to walk away.
          */
         sourceId?: string;
-        /** Encore: the move the holder is locked into repeating. */
+        /**
+         * The move this state names: the one Encore locks the holder INTO,
+         * and the one Disable locks it OUT of. One field rather than two
+         * because the two states can never disagree about which move they
+         * mean — each carries its own, in its own row of `statuses`.
+         */
         moveName?: string;
     };
 }
@@ -141,6 +157,19 @@ export interface EntityAction {
      * teammates included.
      */
     confused?: boolean;
+    /**
+     * Multiplier on this cast's move accuracy, before the stage/IQ math
+     * (doc 30 §1.6). Set only by a LINKED chain, which taxes every move in
+     * it (`BALANCE.linkedMoveAccuracyScale`); absent means 1, and that is
+     * every other cast in the game.
+     *
+     * Deliberately a scale on the move's own accuracy rather than a stage
+     * change or a second roll: an accuracy of 0 means "sure hit" in PMD and
+     * scaling leaves a 0 at 0 — linking Aerial Ace does not make it
+     * missable, which is Sky's behaviour and also the only reading that
+     * draws no extra number from the seeded RNG stream.
+     */
+    accuracyScale?: number;
 }
 
 /**
@@ -172,6 +201,15 @@ export interface EntityStats {
     level: number;
     /** Total accumulated experience; lazily seeded from level (doc 03 §5). */
     xp?: number;
+    /**
+     * The member's REAL roster level, present only while the Summit's Boon
+     * raised them for a raid (doc 18 §4). `level` above is the boon'd one —
+     * the number they actually fight at — and this is what the HUD needs to
+     * say so out loud, because a level that silently reads 55 for a level-20
+     * team is the mechanic hiding itself. Absent everywhere else, including
+     * for a veteran the boon did not raise.
+     */
+    raidBoonFrom?: number;
     /** IQ points (doc 16), plumbed from the roster for IQ-skill effects. */
     iq?: number;
     /**
@@ -218,6 +256,20 @@ export interface EntityStats {
      * stairs. `canEntityUseMove` is the one gate that reads it.
      */
     sealedMoves?: string[];
+    /**
+     * Grudge (doc 30 §1.2, the Grudge Trap): the holder's death takes the
+     * move that killed it with it — the KO'ing move is drained to 0 PP.
+     *
+     * A plain flag on `stats` rather than a `StatusType`, for the same two
+     * reasons `sealedMoves` is: stats already cross the MP wire and survive
+     * a quicksave, so the spite replicates and resumes with no schema to
+     * teach, and it is cleared with the rest of the floor state on the
+     * stairs. It is also not an affliction anything can act on — nothing
+     * cures it, no AI scores against it, and it does nothing at all until
+     * the holder falls — so a `STATUS_META` row would buy a HUD badge for a
+     * state with no turn counter and no counterplay.
+     */
+    grudge?: boolean;
     /**
      * Protect-family consecutive-use decay (EoS): the first use always works,
      * each immediate repeat is halved (BALANCE.protect*). `lastTurn` is the
@@ -402,6 +454,18 @@ export interface TurnEngineContext {
     spawnDecoy?(owner: DungeonEntity): DungeonEntity | null;
     /** All living hostile entities (orb room effects). */
     getAllEnemies?(): DungeonEntity[];
+    /**
+     * Everyone still standing on the floor, both sides, leader included —
+     * the `floor` RANGE, which `RangeResolver` deliberately cannot answer
+     * (it enumerates tiles, and the floor is not a tile list). Perish Song
+     * is the one move that needs it, and it needs both sides because who
+     * counts as "the enemies on the floor" depends on who sang.
+     *
+     * Decoys and remote-peer mirrors are out: a decoy is not a combatant
+     * (see `EntityGrid.getAllEnemies`), and a peer's leader is its own
+     * client's to tick (doc 10 §2).
+     */
+    getAllCombatants?(): DungeonEntity[];
     /** Living local allies, remote-peer mirrors excluded (team orb effects). */
     getAllAllies?(): DungeonEntity[];
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
@@ -460,6 +524,17 @@ export interface MoveSlotSnapshot {
     alliesInBlast?: number;
     /** Shut by a Seal Trap — the menu greys it out, the engine refuses it. */
     sealed?: boolean;
+    /**
+     * Move linking (doc 30 §1.6): this slot chains into the NEXT one, so
+     * casting it spends both on one turn. Player-only today — the engine
+     * carries link flags for the leader, and nobody else has a menu to
+     * arrange them in.
+     *
+     * Published on the snapshot so every chooser can draw the chain without
+     * reaching into the engine: the ground menu's bracket, and the move
+     * wheel's (#471 owns the wheel's rendering — this is the state it reads).
+     */
+    linkedToNext?: boolean;
 }
 
 export interface DungeonEntitySnapshot {

@@ -7,6 +7,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { firstValueFrom } from 'rxjs';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getDungeonById } from '../../../config/dungeon-registry';
@@ -14,6 +15,7 @@ import { getItemDef } from '../../../config/item-registry';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../core/services/database/database.service';
 import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
+import { rankBadgeView } from '../../../config/rank.config';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../story-text-dialog/story-text-dialog.component';
@@ -35,9 +37,15 @@ import {
     rescueJobToMission,
 } from '../../../../core/services/rescue/rescue.service';
 import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
+import { RescueCodeDialogComponent } from '../rescue-code-dialog/rescue-code-dialog.component';
+import type {
+    RescueCodeDialogData,
+    RescueCodeDialogResult,
+} from '../rescue-code-dialog/rescue-code-dialog.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AppEvents, EventBus } from '../../../events';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -581,12 +589,38 @@ export class BulletinBoardDialogComponent {
                         run: () => this.reviewExpeditions(),
                     };
                 });
-            default:
-                // Signed out, the rescue board has nothing to show and the
+            default: {
+                // Codes come FIRST and are there signed out, because signed
+                // out is exactly when they are the only rescue there is
+                // (doc 16 tier 3).
+                const codes: BoardRow[] = [
+                    {
+                        id: 'rescue-codes',
+                        title: '📨 Rescue codes',
+                        // Signed out this row IS the rescue tab, so it also
+                        // carries the reason the live board below it is
+                        // empty — that sentence used to be the tab's empty
+                        // message, which a non-empty list no longer shows.
+                        detail:
+                            (this.myCode()
+                                ? 'Read out your own SOS code, or type in a friend’s'
+                                : 'Type in a code a friend gave you — no account needed') +
+                            (this.signedIn()
+                                ? ''
+                                : '. Sign in from the main menu to see live rescue jobs'),
+                        bonus: '',
+                        action: 'Open',
+                        actionAria: 'Open rescue codes',
+                        claim: false,
+                        disabled: false,
+                        run: () => this.openRescueCodes(),
+                    },
+                ];
+                // Signed out, the live board has nothing to show and the
                 // reason is the empty message — not a separate branch that
                 // would have taken the list out of the DOM under a viewChild.
-                if (!this.signedIn()) return [];
-                return this.rescueJobs().map(job => ({
+                if (!this.signedIn()) return codes;
+                return codes.concat(this.rescueJobs().map(job => ({
                     id: String(job.id),
                     title: `🆘 ${job.teamName} (${job.leaderSpecies})`,
                     detail:
@@ -598,9 +632,53 @@ export class BulletinBoardDialogComponent {
                     claim: true,
                     disabled: false,
                     run: () => this.claimRescue(job),
-                }));
+                })));
+            }
         }
     });
+
+    /** My own frozen run's SOS code, when it went out as a code. */
+    protected readonly myCode = computed(
+        () =>
+            this.runStates().find(s => s.status === 'awaiting-rescue' && s.rescueCode)
+                ?.rescueCode ?? null,
+    );
+
+    /**
+     * The code window: hand mine out, or take one in. Opened from the
+     * rescue tab because that is where a player looks for a rescue — the
+     * fact that this half needs no server is not a reason to file it
+     * somewhere else.
+     */
+    protected async openRescueCodes(): Promise<void> {
+        const code = this.myCode();
+        const ref = this.dialogService.open<RescueCodeDialogComponent, RescueCodeDialogData>(
+            RescueCodeDialogComponent,
+            {
+                data: code
+                    ? {
+                          show: {
+                              code,
+                              title: 'Your team’s SOS code',
+                              body: 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do.',
+                          },
+                      }
+                    : {},
+            },
+        );
+        const result = (await firstValueFrom(ref.closed)) as unknown as RescueCodeDialogResult;
+        if (result?.action === 'accepted') {
+            this.notice.set(
+                `Rescue taken on! Enter ${result.dungeonName} — the floors will match theirs exactly.`,
+            );
+        } else if (result?.action === 'revived') {
+            this.notice.set(
+                `Your team is safe — resume the expedition in ${result.dungeonName} from the Expeditions tab.`,
+            );
+        }
+        await this.refresh();
+        void this.db.listRunStates().then(states => this.runStates.set(states));
+    }
 
     protected readonly listLabel = computed(
         () => `${this.tabs.find(t => t.key === this.tab())?.label ?? 'Board'} postings`,
@@ -654,6 +732,7 @@ export class BulletinBoardDialogComponent {
 
     private readonly storyState = inject(StoryStateService);
     private readonly progress = inject(ProgressService);
+    private readonly progression = inject(ProgressionService);
     private readonly trans = inject(TranslationService);
 
     /** A1-8 wrongness posting text (null = no note this open). */
@@ -749,16 +828,22 @@ export class BulletinBoardDialogComponent {
      */
     private async loadRescues(): Promise<void> {
         if (!this.auth.isSignedIn()) return;
-        const [jobs, mine, progress] = await Promise.all([
+        const [jobs, mine] = await Promise.all([
             this.rescueService.listOpen(),
             this.rescueService.listMine(),
-            this.db.getProgress(),
+            // Doc 21 §3.4's one client line: the filter asks whether THIS
+            // dungeon is open, not whether its index is under a bound. Under
+            // a web the bound is meaningless — you can have dungeon 40 open
+            // without 20 — and `isUnlocked(id)` is both stricter and correct.
+            // (api-time keeps its `dungeonIndex > highestUnlocked` check; the
+            // bound is maintained as `max(index over unlockedIds)`, so it
+            // degrades from a rule into a permissive sanity check and needs
+            // no server change.)
+            this.progression.refresh(),
         ]);
         const myJobIds = new Set(mine.map(j => j.id));
         this.rescueJobs.set(
-            jobs.filter(
-                j => !myJobIds.has(j.id) && j.dungeonIndex <= progress.highestUnlockedIndex,
-            ),
+            jobs.filter(j => !myJobIds.has(j.id) && this.progress.isUnlocked(j.dungeonId)),
         );
     }
 
@@ -938,7 +1023,16 @@ export class BulletinBoardDialogComponent {
                     data: {
                         lines: [
                             'Congratulations! Your team ranked up!',
-                            `${tier.badge} You are now a ${tier.name} Rank rescue team!`,
+                            // The badge is an ELEMENT on this line, not a
+                            // character in it: it is drawn from the one
+                            // definition (doc 04 §Badges), so the day art
+                            // lands the ceremony shows the art. The sentence
+                            // still names the tier, which is what a screen
+                            // reader gets.
+                            {
+                                text: `You are now a ${tier.name} Rank rescue team!`,
+                                badge: rankBadgeView(tier.tier),
+                            },
                             tier.rewardMoney > 0
                                 ? `Tier reward: ${tier.rewardMoney} Poké! Bag expanded to ${tier.bagSlots} slots.`
                                 : `Bag expanded to ${tier.bagSlots} slots.`,

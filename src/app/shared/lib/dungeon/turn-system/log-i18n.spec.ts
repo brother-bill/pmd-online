@@ -39,10 +39,16 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
  * The first argument of every `addMessage(…)` / `messages.push(…)` call in a
  * file, as written. Brace-matched rather than regexed: the calls span lines,
  * nest object literals, and quote apostrophes.
+ *
+ * The `?.` is part of the pattern, not an optional nicety: the engine's
+ * status sink is `addMessage?:` and every call to it is `addMessage?.(…)`.
+ * A scanner that only matched `addMessage(` walked straight past Perish
+ * Song's countdown on the merge from main (2026-09-21) — the calls it can
+ * least afford to miss are exactly the optional ones.
  */
 function loggedArguments(source: string): { line: number; text: string }[] {
     const found: { line: number; text: string }[] = [];
-    const callRe = /(?:addMessage|messages\.push)\(/g;
+    const callRe = /(?:addMessage|messages\.push)(?:\?\.)?\(/g;
     let match: RegExpExecArray | null;
     while ((match = callRe.exec(source))) {
         const start = match.index + match[0].length;
