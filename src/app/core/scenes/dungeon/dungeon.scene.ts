@@ -1919,6 +1919,10 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter.stats.xp = this.leaderEntry.xp;
         }
         this.playerAdapter.heldItem = this.leaderEntry?.heldItem ?? null;
+        // Stickiness rides in from the roster entry (doc 30 §1.4), so a
+        // stuck scarf is still stuck after a floor rebuild and after a
+        // parked run is resumed.
+        this.playerAdapter.heldItemSticky = this.leaderEntry?.heldItemSticky === true;
         this.applyHeldBonuses(this.playerAdapter);
         let carriedPlayerPp: number[] | undefined;
         if (this.carryOver) {
@@ -3153,12 +3157,22 @@ export class DungeonScene extends BaseScene {
         // Held-item equips persist to the roster docs (doc 06 §3.5), so
         // they survive floor rebuilds and the trip home
         this.onBus(AppEvents.ITEM_GIVEN, data => {
+            // An equip always arrives CLEAN: the engine refuses to swap a
+            // stuck item out, so the only item that can land here is one the
+            // bag was free to spend (doc 30 §1.4). Writing the flag off
+            // explicitly keeps the roster entry and the live entity agreeing
+            // about a slot that just changed hands.
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
-                    this.leaderEntry = { ...this.leaderEntry, heldItem: data.itemKey };
+                    this.leaderEntry = {
+                        ...this.leaderEntry,
+                        heldItem: data.itemKey,
+                        heldItemSticky: false,
+                    };
                     void this.saveService.updateRosterEntry(this.leaderEntry.id, {
                         heldItem: data.itemKey,
+                        heldItemSticky: false,
                     });
                 }
                 return;
@@ -3166,6 +3180,36 @@ export class DungeonScene extends BaseScene {
             if (this.allyRoster.has(data.targetId)) {
                 void this.saveService.updateRosterEntry(data.targetId, {
                     heldItem: data.itemKey,
+                    heldItemSticky: false,
+                });
+            }
+        });
+
+        // A held item got stuck (Sticky Trap) or came unstuck (Cleanse Orb):
+        // persisted the same instant, for the same reason as the equip above
+        // — it is what makes stickiness survive a reload and a collapse
+        // without any run-end path having to carry it (doc 30 §1.4).
+        //
+        // Gated on `isDojo` (doc 25 §5), unlike the equip: the arena lays its
+        // own traps (`BALANCE.dojoArenaTrapChance`), so without this a bout
+        // could glue a scarf onto a real roster Pokémon with no player action
+        // at all — a permanent cost out of the mode that promised to cost
+        // nothing. The bout's copies stay stuck for the rest of the fight;
+        // the roster never hears about it.
+        this.onBus(AppEvents.HELD_ITEM_STICKY, data => {
+            if (this.run.isDojo()) return;
+            if (data.targetId === 'player') {
+                if (this.leaderEntry) {
+                    this.leaderEntry = { ...this.leaderEntry, heldItemSticky: data.sticky };
+                    void this.saveService.updateRosterEntry(this.leaderEntry.id, {
+                        heldItemSticky: data.sticky,
+                    });
+                }
+                return;
+            }
+            if (this.allyRoster.has(data.targetId)) {
+                void this.saveService.updateRosterEntry(data.targetId, {
+                    heldItemSticky: data.sticky,
                 });
             }
         });
@@ -4613,6 +4657,7 @@ export class DungeonScene extends BaseScene {
         ally.isShiny = entry.shiny === true;
         ally.megaForme = mega?.forme;
         ally.heldItem = entry.heldItem ?? null;
+        ally.heldItemSticky = entry.heldItemSticky === true;
         this.applyHeldBonuses(ally);
         if (!this.entityGrid.add(ally)) {
             ally.destroy();

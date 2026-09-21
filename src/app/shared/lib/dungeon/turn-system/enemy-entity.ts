@@ -37,6 +37,8 @@ export class EnemyEntity implements DungeonEntity {
     moves: string[];
     statuses?: EntityStatus[];
     heldItem?: string | null;
+    /** An ALLY's held item is stuck (doc 30 §1.4); wilds never set it. */
+    heldItemSticky?: boolean;
     /** Boss-floor entities: boss damage scalar + status caps (docs 01/03/07). */
     isBoss = false;
     /** Weekly raid boss: steeper damage scalar plus a low-HP enrage phase. */

@@ -744,6 +744,24 @@ export const BALANCE = {
     /** Mud Trap: stages knocked off the one stat it picks. */
     trapMudStages: 1,
     /**
+     * Sticky Trap: how many bag slots' worth of chance the stepper's HELD
+     * item is worth in the one roll that decides what gets glued down
+     * (doc 30 §1.4).
+     *
+     * The roll is uniform over "candidate slots": every clean bag slot is
+     * one, and the holder's own clean held item is this many. 1 — the EoS
+     * default — makes the held slot just another slot, so a leader with a
+     * fat bag rarely loses the scarf and an ally carrying one thing always
+     * does. Raise it to punish held items specifically; **0 turns held
+     * stickying off entirely** and restores the bag-only behaviour that
+     * shipped with G5.
+     *
+     * Only the LEADER has a bag, so for an ally this is the whole roll:
+     * weight 0 means an ally stepping on a Sticky Trap loses nothing, which
+     * is what it did before.
+     */
+    stickyTrapHeldItemWeight: 1,
+    /**
      * Wonder Tile: how many status conditions one tile may shake off at
      * once. EoS wipes the lot, and so do we — the knob exists so a future
      * "one at a time" ruling is a number here rather than a rewrite of

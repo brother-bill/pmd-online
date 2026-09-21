@@ -3412,6 +3412,7 @@
             "sticky": {
                 "marker": "Stuck",
                 "blocked": "The {{item}} is stuck to your bag! It won't come loose.",
+                "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off — find a Cleanse Orb.",
                 "cantDeposit": "Kangaskhan: “That one is stuck fast to your bag, dear! Find a Cleanse Orb.”"
             }
         },

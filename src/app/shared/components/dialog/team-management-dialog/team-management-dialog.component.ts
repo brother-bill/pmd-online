@@ -524,7 +524,16 @@ const PAD = {
                                 @if (member.shiny) {✨ } {{ member.species }}
                                 <small>Lv {{ member.level }}</small>
                                 @if (member.heldItem; as held) {
-                                <small class="held">holds {{ itemName(held) }}</small>
+                                <!-- Stuck items carry the 🔒 + the word, never
+                                     colour alone (WCAG 1.4.1) — the same
+                                     marker the dungeon bag uses. -->
+                                <small class="held" [class.stuck]="isHeldStuck(member)"
+                                    >holds {{ itemName(held) }}@if (isHeldStuck(member)) {
+                                    <span class="sticky-mark"
+                                        >🔒 {{ t('story.bag.sticky.marker') }}</span
+                                    >
+                                    }</small
+                                >
                                 }
                                 <app-registered-seal
                                     class="seal"
@@ -594,12 +603,23 @@ const PAD = {
                     <!-- 6 · Take / Give -->
                     <span class="cell act" ngGridCell>
                         @if (member.heldItem; as held) {
+                        <!-- A stuck item keeps its button focusable and says
+                             why on activation: aria-disabled, never the
+                             disabled attribute. A dead control explains
+                             nothing, and the refusal names the Cleanse Orb. -->
                         <button
                             type="button"
                             class="pmd-button action"
                             ngGridCellWidget
+                            [attr.aria-disabled]="isHeldStuck(member) ? 'true' : null"
                             [attr.aria-label]="
-                                'Take ' + itemName(held) + ' from ' + member.species
+                                isHeldStuck(member)
+                                    ? itemName(held) +
+                                      ' is stuck to ' +
+                                      member.species +
+                                      ', ' +
+                                      t('story.bag.sticky.marker')
+                                    : 'Take ' + itemName(held) + ' from ' + member.species
                             "
                             (click)="take(member)">
                             Take
@@ -1061,6 +1081,18 @@ const PAD = {
             .held {
                 color: var(--pmd-gold-bright);
                 margin-left: 6px;
+            }
+
+            /* Stuck (Sticky Trap): dimmed like every other item the player
+               cannot spend, with the lock glyph and the word carrying the
+               meaning so colour is never the only cue. */
+            .held.stuck {
+                opacity: 0.75;
+            }
+
+            .sticky-mark {
+                margin-left: 4px;
+                letter-spacing: 0.04em;
             }
 
             /* The two sub-panels. They replace the list rather than growing
@@ -1900,10 +1932,35 @@ export class TeamManagementDialogComponent {
         return getItemDef(itemId)?.name ?? itemId;
     }
 
+    /**
+     * A Sticky Trap glued this member's held item on (doc 30 §1.4). Every
+     * way OUT of a held item asks this first: it cannot be taken back,
+     * swapped for something else, or otherwise routed into the bag where
+     * the bag's own sticky rules would no longer apply to it.
+     */
+    protected isHeldStuck(member: PmdRosterEntry): boolean {
+        return member.heldItemSticky === true && !!member.heldItem;
+    }
+
+    /** Why a held item refused to come off, by name. One key, three sites. */
+    private stuckHeldRefusal(member: PmdRosterEntry): string {
+        return this.t('story.bag.sticky.heldBlocked', {
+            item: this.itemName(member.heldItem ?? ''),
+            pokemon: member.species,
+        });
+    }
+
     /** Give a held item from the bag (swapping any current one back in). */
     protected async give(itemId: string): Promise<void> {
         const member = this.panelMember();
         if (!member) return;
+        // Refused BEFORE the bag is touched: a swap is a removal of what is
+        // already held, and a stuck item does not come off (doc 30 §1.4).
+        if (this.isHeldStuck(member)) {
+            this.notice.set(this.stuckHeldRefusal(member));
+            this.closePanel();
+            return;
+        }
         const taken = await this.save.removeFromBag(itemId, 1);
         if (!taken) {
             this.notice.set('That item is no longer in the bag.');
@@ -1966,6 +2023,13 @@ export class TeamManagementDialogComponent {
 
     protected async take(member: PmdRosterEntry): Promise<void> {
         if (!member.heldItem) return;
+        // Stuck items don't come off (doc 30 §1.4). Refused by NAME rather
+        // than by a dead button, so the answer to "why can't I take this?"
+        // is on screen instead of being something the player has to infer.
+        if (this.isHeldStuck(member)) {
+            this.notice.set(this.stuckHeldRefusal(member));
+            return;
+        }
         // Cap-checked (2026-09-12) rather than cap-bypassing: refusing is
         // honest and recoverable — the item stays held — where silently
         // overfilling the bag was neither. Not a ledger grant: unequipping

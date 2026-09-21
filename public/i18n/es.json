@@ -2527,6 +2527,7 @@
             "sticky": {
                 "marker": "Pegado",
                 "blocked": "¡La {{item}} está pegada a tu bolsa! No se despega.",
+                "heldBlocked": "¡La {{item}} está pegada a {{pokemon}}! No se despega: busca un Orbe Limpieza.",
                 "cantDeposit": "Kangaskhan: «¡Ese está bien pegado a tu bolsa, cielo! Busca un Orbe Limpieza.»"
             }
         },
