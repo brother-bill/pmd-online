@@ -1,11 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    ABILITY_COUNTS, ABILITY_TABLE, ACCURACY_STAGES, BLOCKED_MOVES, FOOD_TABLE,
-    HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, MOVE_SUPPORT, RANK_TABLE,
-    REGION_TABLE, SEED_ORB_TABLE, SPECS_TABLE, STATUS_TABLE, STONE_TABLE,
-    THROWABLE_TM_TABLE, TRAP_TABLE_WIKI, TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS,
-    WONDER_TILE_TABLE, XRAY_ITEMS, ZOOM_ITEMS,
+    ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, ACCURACY_STAGES,
+    BLOCKED_MOVES, FOOD_TABLE, HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE,
+    MOVE_SUPPORT, RANK_TABLE, REGION_TABLE, SEED_ORB_TABLE,
+    SPECS_TABLE, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TRAP_TABLE_WIKI,
+    TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE, XRAY_ITEMS,
+    ZOOM_ITEMS,
 } from './wiki.content';
 import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
 import { BALANCE } from '../../shared/config/balance.config';
@@ -184,15 +185,58 @@ describe('player wiki derived tables', () => {
         expect(stated).toHaveLength(inert.length);
     });
 
-    it('names only real IQ skills as inert', () => {
+    it('names only real IQ skills as inert or already covered, and never both', () => {
         expect(IQ_TABLE.rows).toHaveLength(IQ_SKILLS.length);
         const known = new Set(IQ_SKILLS.map(skill => skill.name));
-        for (const name of Object.keys(WIKI_CURATED.iqSkillsInert)) {
+        const inert = Object.keys(WIKI_CURATED.iqSkillsInert);
+        const covered = Object.keys(WIKI_CURATED.iqSkillsAlreadyCovered);
+        for (const name of [...inert, ...covered]) {
             expect(known.has(name), `${name} is not an IQ skill`).toBe(true);
         }
+        // The two states are exclusive: "nothing to act on" and "the ally AI
+        // already does it" cannot both be true of the same skill.
+        for (const name of covered) {
+            expect(inert, `${name} is listed twice`).not.toContain(name);
+        }
         expect(IQ_COUNTS.total).toBe(IQ_SKILLS.length);
-        expect(IQ_COUNTS.inert).toBe(Object.keys(WIKI_CURATED.iqSkillsInert).length);
+        expect(IQ_COUNTS.inert).toBe(inert.length);
+        expect(IQ_COUNTS.alreadyCovered).toBe(covered.length);
         expect(IQ_COUNTS.inert).toBeLessThan(IQ_COUNTS.total);
+        // No-Charger is wired (charge moves exist) — it must not drift back
+        // onto either curated list without this going red first.
+        expect(inert).not.toContain('No-Charger');
+        expect(covered).not.toContain('No-Charger');
+    });
+
+    it('says "none are" rather than "0 are" when the gap closes', () => {
+        // The count is now zero and the sentence still has to read like
+        // English — but it is DERIVED, so the day an inert ability is added
+        // the page goes back to naming the number on its own.
+        const sentence = abilityGapSentence();
+        expect(sentence).not.toMatch(/\b0 abilities\b/);
+        expect(sentence).toContain(String(ABILITY_COUNTS.declined));
+        if (ABILITY_COUNTS.inert === 0) {
+            expect(sentence).toMatch(/Every one of them/);
+        } else {
+            expect(sentence).toContain(String(ABILITY_COUNTS.inert));
+        }
+    });
+
+    it('prints a reason for every ability that does nothing on purpose', () => {
+        const declined = Object.values(PMD_ABILITY_EFFECTS).filter(
+            e => e.mechanic.kind === 'declined',
+        );
+        expect(ABILITY_COUNTS.declined).toBe(declined.length);
+        expect(ABILITY_DECLINED.rows).toHaveLength(declined.length);
+        // A reason is the whole value of the row — an empty or throwaway one
+        // would make this indistinguishable from the inert list it replaced.
+        for (const [name, reason] of ABILITY_DECLINED.rows) {
+            expect(reason.length, name).toBeGreaterThan(30);
+        }
+        // Declined and inert are different states and must not be conflated:
+        // nothing declined may be counted as a gap.
+        const stated = ABILITY_TABLE.rows.filter(row => row[1] === 'Does nothing, on purpose');
+        expect(stated).toHaveLength(declined.length);
     });
 
     it('builds the item catalogue from the registry and covers everything but furniture', () => {

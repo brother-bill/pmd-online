@@ -468,6 +468,21 @@ export interface TurnEngineContext {
     getAllCombatants?(): DungeonEntity[];
     /** Living local allies, remote-peer mirrors excluded (team orb effects). */
     getAllAllies?(): DungeonEntity[];
+    /**
+     * The team LEADER. Deliberately separate from `getAllAllies`, which
+     * excludes them: anything that asks "who else is on my side of the floor"
+     * (Plus/Minus's pairing, Damp's presence check) means the whole party,
+     * leader included, and would otherwise be subtly asymmetric — the leader
+     * would see the ally and never the other way round.
+     */
+    getTeamLeader?(): DungeonEntity | undefined;
+    /**
+     * Pressure: charge `entity` `amount` further PP of `moveName`, beyond the
+     * one its cast already cost. The PP tracker lives on the turn engine and
+     * the resolver has never owned it; a hook keeps it that way. Spending
+     * past empty is a no-op, not a negative.
+     */
+    spendExtraPp?(entity: DungeonEntity, moveName: string, amount: number): void;
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
     warpEntity?(entity: DungeonEntity): boolean;
     /** Consume a Reviver Seed to cancel a player-side faint (doc 06 §3.4). */

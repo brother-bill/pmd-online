@@ -4,7 +4,13 @@ import { getItemDef } from '../../../config/item-registry';
 import { gameplayRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 import { isAdjacent } from '../grid-util';
-import { abilityBlocksStatus, abilityEndTurnCureChance } from './ability-engine';
+import {
+    abilityBlocksStatus,
+    abilityBoostsSpeedOnCringe,
+    abilityCuresInWeather,
+    abilityEndTurnCureChance,
+    abilityStatusDuration,
+} from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
 import type { DungeonEntity, EntityStatus, GridPosition, StatusType } from './entity-types';
@@ -44,6 +50,12 @@ export interface StatusTickEnv {
      * its seeder are all the same scaled number.
      */
     tickDamageScale?(entity: DungeonEntity): number;
+    /**
+     * The floor's sky, for Hydration. Optional like the rest: without it the
+     * ability simply doesn't fire, which is the same "hold, don't guess"
+     * behaviour the sourced states already have when `env` is absent.
+     */
+    getWeather?(): string | null;
 }
 
 /**
@@ -719,7 +731,15 @@ export class StatusEngine {
             return refuse();
         }
 
+        // Early Bird (sleep/yawn halved) and Natural Cure (nothing outlasts
+        // five turns, including the untimed ones) act on the ROLLED number,
+        // never on the draw: the roll above is consumed identically whether
+        // or not the holder has one, so the seeded stream is unperturbed.
+        // Beneficial states are the holder's own doing and are left alone —
+        // a Natural Cure that expired its owner's Reflect early would be a
+        // penalty wearing a cure's name.
         let turnsLeft = meta.duration ? this.rollDuration(meta.duration) : -1;
+        if (!meta.beneficial) turnsLeft = abilityStatusDuration(entity, type, turnsLeft);
         if (entity.isBoss && turnsLeft > 0) {
             // Boss caps (doc 03 §1): reduced (halved) durations, per-status cap
             turnsLeft = Math.max(1, Math.ceil(turnsLeft / 2));
@@ -731,6 +751,21 @@ export class StatusEngine {
         entity.statuses.push({ type, turnsLeft, data: stored });
         addMessage?.(meta.applyMsg(entity.speciesName, stored));
         entity.updateStatusIndicator?.(entity.statuses);
+
+        // Steadfast: a cringe that lands on the holder leaves it faster than
+        // it found it. Applied on the way IN rather than when the cringe is
+        // consumed, so the speed is already up for the turn the flinch costs.
+        if (type === 'cringe' && abilityBoostsSpeedOnCringe(entity)) {
+            const before = entity.stats.travelSpeed ?? 1;
+            const after = Math.min(4, before + BALANCE.abilities.speedLevelsPerBoost);
+            if (after !== before) {
+                entity.stats.travelSpeed = after;
+                addMessage?.('dungeon.log.ability.movement-speed-up', {
+                    name: entity.speciesName,
+                    ability: entity.stats.ability ?? '',
+                });
+            }
+        }
         return true;
     }
 
@@ -753,6 +788,24 @@ export class StatusEngine {
     ): { damage: number } {
         const statuses = entity.statuses;
         if (!statuses || statuses.length === 0) return { damage: 0 };
+
+        // Hydration: while its weather holds, the holder's AFFLICTIONS wash
+        // off every turn — no roll at all, so it draws nothing from the
+        // seeded stream. Its own beneficial states are left standing, for
+        // the same reason Natural Cure leaves them: a Reflect is not a
+        // "status problem" to be cured of.
+        if (abilityCuresInWeather(entity, env?.getWeather?.())) {
+            const washed = statuses.filter(s => !STATUS_META[s.type].beneficial);
+            if (washed.length > 0) {
+                for (const s of washed) this.remove(entity, s.type);
+                entity.updateStatusIndicator?.(entity.statuses ?? []);
+                addMessage?.('dungeon.log.ability.hydration', {
+                    name: entity.speciesName,
+                    ability: entity.stats.ability ?? '',
+                });
+                return { damage: 0 };
+            }
+        }
 
         // Shed Skin ability: end-of-turn chance to clear ALL status conditions.
         // Owner-local roll on the seeded stream (this.rng) — netcode-safe: each

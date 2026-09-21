@@ -17,6 +17,7 @@ import { TOWN_FEATURES } from '../../shared/config/town-features';
 import { STATUS_META, wonderTileCureLists } from '../../shared/lib/dungeon/turn-system/status-engine';
 import { isMoveImplemented } from '../../shared/lib/dungeon/turn-system/move-support';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
+import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
@@ -277,9 +278,24 @@ function abilityState(name: string, kind: string): string {
     if (ABILITY_HANDLED_ELSEWHERE[name]) return 'Works — outside the battle engine';
     switch (kind) {
         case 'none': return 'Described only — no effect yet';
+        case 'declined': return 'Does nothing, on purpose';
         case 'smogonDamage': return 'Works — through the damage calculator';
         default: return 'Works — this game’s own engine applies it';
     }
+}
+
+/**
+ * The third column. A declined ability says WHY in its own data, and that
+ * sentence is worth more to a reader than repeating a description of
+ * something that will never happen — so it replaces it, the same way the
+ * handled-elsewhere note replaces Levitate's.
+ */
+function abilityDetail(effect: PMDAbilityEffect): string {
+    if (ABILITY_HANDLED_ELSEWHERE[effect.name]) return ABILITY_HANDLED_ELSEWHERE[effect.name];
+    if (effect.mechanic.kind === 'declined') {
+        return `${effect.pmdDesc} — deliberately not modelled: ${effect.mechanic.reason}`;
+    }
+    return effect.pmdDesc;
 }
 
 export const ABILITY_TABLE: WikiTable = {
@@ -291,15 +307,46 @@ export const ABILITY_TABLE: WikiTable = {
         .map(effect => [
             effect.name,
             abilityState(effect.name, effect.mechanic.kind),
-            ABILITY_HANDLED_ELSEWHERE[effect.name] ?? effect.pmdDesc,
+            abilityDetail(effect),
         ]),
 };
 
 export const ABILITY_COUNTS = {
     total: Object.keys(PMD_ABILITY_EFFECTS).length,
+    /**
+     * Described and not built — the honest gap. Distinct from `declined`,
+     * which is "we looked at this and decided not to", and from the
+     * handled-elsewhere row, which works but not in the battle engine.
+     */
     inert: Object.values(PMD_ABILITY_EFFECTS).filter(
         e => e.mechanic.kind === 'none' && !ABILITY_HANDLED_ELSEWHERE[e.name],
     ).length,
+    /** Deliberately not modelled, each with its reason printed in the table. */
+    declined: Object.values(PMD_ABILITY_EFFECTS).filter(e => e.mechanic.kind === 'declined')
+        .length,
+};
+
+/**
+ * How the abilities section opens about its gaps — a sentence rather than a
+ * number, because the number is now zero and "0 abilities are described but
+ * do nothing" is a worse way of saying "none are". It still READS the count,
+ * so the day one is added the page says so on its own.
+ */
+export function abilityGapSentence(): string {
+    const declined = `${ABILITY_COUNTS.declined} do nothing on purpose, and the table gives the reason for each`;
+    return ABILITY_COUNTS.inert === 0
+        ? `Every one of them now does something, or says why it does not: ${declined}.`
+        : `Of those, ${ABILITY_COUNTS.inert} are described and not yet built, and a further ${declined}.`;
+}
+
+/** The declined abilities and their reasons, for the prose below the table. */
+export const ABILITY_DECLINED: WikiTable = {
+    caption: 'Abilities this game deliberately does not model, and why (read from the game data)',
+    headings: ['Ability', 'Why it does nothing'],
+    rows: Object.values(PMD_ABILITY_EFFECTS)
+        .filter(e => e.mechanic.kind === 'declined')
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(e => [e.name, e.mechanic.kind === 'declined' ? e.mechanic.reason : '']),
 };
 
 // ─── IQ skills ───
@@ -314,14 +361,29 @@ export const ABILITY_COUNTS = {
 const IQ_SKILLS_INERT: Record<string, string> = {
     Escapist: 'The original FAQ says it has no real effect. It has none here either.',
     Collector: 'Deposit boxes exist now, but nothing raises the rate they turn up at — the floor tables treat a box like any other rare drop.',
-    'No-Charger': 'Charge-up moves exist, but this shortcut is not wired to them.',
     'Item Master': 'Allies never decide to use an item on their own, so there is nothing to improve.',
     'Item Catcher': 'Nothing in this game throws items at your team.',
-    'Course Checker': 'The ally AI already refuses to fire a move that cannot reach, so this adds nothing.',
-    'Exclusive Move-User': 'The ally AI already prefers a real move over the regular attack.',
-    'Status Checker': 'The ally AI already skips a status move aimed at an already-afflicted target.',
     'Nature Gifter': 'Seeds and berries still affect only the Pokémon that eats them.',
 };
+
+/**
+ * Skills that unlock and change nothing because nothing was MISSING — the
+ * ally AI already behaves this way for everyone. Split out of the inert map
+ * on 2026-09-21: counting them as gaps overstated what is unbuilt, and the
+ * difference matters to a player deciding whether a Gummi was wasted. The
+ * spec checks these names are real skills, exactly as it does the inert ones.
+ */
+const IQ_SKILLS_ALREADY_COVERED: Record<string, string> = {
+    'Course Checker': 'Nothing to add: the ally AI already refuses to fire a move that cannot reach.',
+    'Exclusive Move-User': 'Nothing to add: the ally AI already prefers a real move over the regular attack.',
+    'Status Checker': 'Nothing to add: the ally AI already skips a status move aimed at an already-afflicted target.',
+};
+
+function iqState(name: string): string {
+    if (IQ_SKILLS_INERT[name]) return 'Unlocks, but does nothing';
+    if (IQ_SKILLS_ALREADY_COVERED[name]) return 'Works — it was already how allies behave';
+    return 'Works';
+}
 
 export const IQ_TABLE: WikiTable = {
     caption: 'Every IQ skill, the IQ that unlocks it, and whether it does anything (read from the game data)',
@@ -330,14 +392,15 @@ export const IQ_TABLE: WikiTable = {
         skill.name,
         String(skill.iqvReq),
         skill.groups.length === 10 ? 'All groups' : skill.groups.split('').join(', '),
-        IQ_SKILLS_INERT[skill.name] ? 'Unlocks, but does nothing' : 'Works',
-        IQ_SKILLS_INERT[skill.name] ?? skill.effect,
+        iqState(skill.name),
+        IQ_SKILLS_INERT[skill.name] ?? IQ_SKILLS_ALREADY_COVERED[skill.name] ?? skill.effect,
     ]),
 };
 
 export const IQ_COUNTS = {
     total: IQ_SKILLS.length,
     inert: Object.keys(IQ_SKILLS_INERT).length,
+    alreadyCovered: Object.keys(IQ_SKILLS_ALREADY_COVERED).length,
 };
 
 // ─── Items ───
@@ -872,12 +935,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Three ways an ability can reach the game', paragraphs: [
-                `${ABILITY_COUNTS.total} abilities carry a Mystery Dungeon description transcribed from Explorers of Sky, and that description — not the main-series one — is what the game shows you. Of those, ${ABILITY_COUNTS.inert} currently do nothing but describe themselves.`,
+                `${ABILITY_COUNTS.total} abilities carry a Mystery Dungeon description transcribed from Explorers of Sky, and that description — not the main-series one — is what the game shows you. ${abilityGapSentence()}`,
                 'An ability that works does so by one of two routes. Some are handed straight to the damage calculator by name, which is how Thick Fat, Filter, Huge Power, Hustle, Download, Tinted Lens and the rest arrive. The others are implemented here, because the calculator never sees live HP, live status or the floor: the contact effects, the type absorbers, the immunities, the weather setters, Sturdy, Shed Skin, Speed Boost and the pinch quartet.',
+                'A few sit in between. Rivalry, Scrappy and the Plus/Minus pair are damage effects the calculator cannot work out for itself — it is handed a species and a level, so it has no gender, no live type chart of ours, and no idea whether a second Pokémon is standing on the floor — so their multipliers are applied here by hand instead.',
                 'An ability that is not in the table at all — mostly later-generation ones — still reaches the calculator by name, so it can affect damage even though no Mystery Dungeon description exists for it. What it will not do is anything outside damage.',
             ], table: ABILITY_TABLE,
-            difference: 'Several abilities were rewritten by the original Mystery Dungeon games and the table keeps those versions. Intimidate is a flat ×0.8 to incoming physical damage for as long as you hold it, not a one-time drop when you enter; Arena Trap, Shadow Tag and Magnet Pull immobilise an attacker for a few turns rather than preventing switching, because there is no switching to prevent. Anticipation’s own in-game description reads, in full, “Effectively useless.”',
-            note: `The ${ABILITY_COUNTS.inert} inert abilities are listed above with their state. They unlock nothing and cost nothing; they simply do not fire. Rivalry is a special case — its effect is a damage multiplier the calculator could apply, and Pokémon here do carry a gender for Infatuation’s sake, but the damage path has no gender term to thread it through.` },
+            difference: 'Several abilities were rewritten by the original Mystery Dungeon games and the table keeps those versions. Intimidate is a flat ×0.8 to incoming physical damage for as long as you hold it, not a one-time drop when you enter; Arena Trap, Shadow Tag and Magnet Pull immobilise an attacker for a few turns rather than preventing switching, because there is no switching to prevent. Truant’s “Paused” is the same one skipped turn Hyper Beam leaves behind. Anticipation’s own in-game description reads, in full, “Effectively useless.”',
+            note: `Nothing here is silently missing. An ability marked “does nothing, on purpose” was looked at and turned down for a stated reason, and the reason is beside it in the table — three of them because the original game itself describes them as useless, two because nothing in this game can be Terrified, and the rest because the piece they would need does not exist here.` },
+            { title: 'The abilities that do nothing on purpose', paragraphs: [
+                `These ${ABILITY_COUNTS.declined} are not a to-do list. Each was considered and declined, and the reason is the useful part: it tells you what this game is built out of. Two of them want a Terrified condition that does not exist, because nothing in this game runs away. Three want the Pokémon’s live typing or its live ability to change what a hit is worth — and the damage calculation starts from the species, so a Pokémon that changed type mid-floor would go on taking damage as the species it was born as. One wants to put a wild Pokémon on the floor in the middle of a damage roll, which is the one moment the game cannot stop and load a sprite. And three describe themselves, in the original game’s own words, as useless.`,
+            ], table: ABILITY_DECLINED },
         ],
     },
     {
@@ -1027,8 +1094,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Every IQ skill', paragraphs: [
                 `There are ${IQ_COUNTS.total} skills. ${IQ_COUNTS.total - IQ_COUNTS.inert} of them do something; ${IQ_COUNTS.inert} unlock and then sit there. Which ones a given Pokémon can ever unlock depends on its IQ group, shown in the table — a skill your Pokémon’s group does not include will never appear no matter how many Gummis it eats.`,
                 'Skills marked for an ally act on the ally AI and do nothing for whoever is leading; skills marked for the leader are the other way round.',
+                `A separate ${IQ_COUNTS.alreadyCovered} — Course Checker, Exclusive Move-User and Status Checker — are listed as working even though unlocking them changes nothing you can see. That is because the ally AI already behaves that way for every ally: it will not fire a move that cannot reach, it prefers a real move to the regular attack, and it does not waste a status move on a target that already has one. Nothing was missing, so there was nothing to switch on.`,
             ], table: IQ_TABLE,
-            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behaviour the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on, or no hook into the one they describe: nothing raises the rate a deposit box turns up at, nothing throws items at your team, and seeds still affect only the Pokémon that eats them.` },
+            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behaviour the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on, or no hook into the one they describe: nothing raises the rate a deposit box turns up at, nothing throws items at your team, allies never decide to use an item on their own, and seeds still affect only the Pokémon that eats them. No-Charger used to be on this list; two-turn charge moves exist now, so it works — a charge move fires the turn you pick it and costs a second PP for the saved turn.` },
         ],
     },
     {
@@ -1227,7 +1295,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'In a dungeon', bullets: [
                 `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld rather than performed, including every one-hit knockout move. They are listed by reason in the moves section.`,
                 `${UNMODELLED_STATUSES.length} status conditions from the original games have no equivalent state here.`,
-                `${ABILITY_COUNTS.inert} abilities are described but do nothing.`,
+                `${ABILITY_COUNTS.declined} abilities do nothing on purpose — two want a Terrified condition this game does not have, three want a Pokémon’s live typing or ability to change what a hit is worth, one wants to spawn a Pokémon mid-attack, and three are described as useless by the original game itself. The abilities section names each and why.${ABILITY_COUNTS.inert > 0 ? ` A further ${ABILITY_COUNTS.inert} are described and simply not built yet.` : ''}`,
                 `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
                 'No item or skill reveals an unmet trap on the minimap. Traps you have already found are marked, and stay marked for the floor; the trap-spotting glasses of the original games are not in this one, and the X-Ray pair shows items and Pokémon only.',
                 'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',
@@ -1320,6 +1388,7 @@ export const WIKI_CURATED = {
     abilityHandledElsewhere: ABILITY_HANDLED_ELSEWHERE,
     townFeatureNames: TOWN_FEATURE_NAMES,
     iqSkillsInert: IQ_SKILLS_INERT,
+    iqSkillsAlreadyCovered: IQ_SKILLS_ALREADY_COVERED,
     unmodelledStatuses: UNMODELLED_STATUSES,
     blockedReasonOrder: BLOCKED_REASON_ORDER,
 };

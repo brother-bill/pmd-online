@@ -3130,7 +3130,21 @@
                 "prevents-stat-loss": "{{name}}'s {{ability}} prevents stat loss!",
                 "shed-status": "{{name}} shed its status with {{ability}}!",
                 "speed-boost": "{{name}}'s Speed Boost raised its movement speed!",
-                "aftermath": "{{name}}'s Aftermath exploded!"
+                "aftermath": "{{name}}'s Aftermath exploded!",
+                "blocked-move": "{{name}}'s {{ability}} blocked the {{move}}!",
+                "shrugged": "{{name}}'s {{ability}} shrugged the attack off!",
+                "prevents-explosions": "{{name}}'s {{ability}} prevents explosions!",
+                "anger-point": "{{name}}'s {{ability}} maxed out its Attack and Sp. Atk!",
+                "shield-dust": "{{name}}'s {{ability}} shielded it from the after-effect!",
+                "movement-speed-up": "{{name}}'s {{ability}} raised its movement speed!",
+                "hydration": "{{name}}'s {{ability}} washed its troubles away!",
+                "suction-cups": "{{name}}'s {{ability}} kept it rooted to the spot!",
+                "sticky-hold": "{{name}} tripped, but its {{ability}} held on!",
+                "unburden": "{{name}}'s {{ability}} quickened its step!",
+                "strike-again": "{{name}}'s {{ability}} let it strike again!",
+                "pickup": "{{name}} picked up a {{item}}!",
+                "bad-dreams": "{{name}} is tormented by {{source}}'s {{ability}}!",
+                "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",

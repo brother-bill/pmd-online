@@ -154,6 +154,32 @@ export interface PMDDamageContext {
      * Tackle's power/accuracy but none of its Normal typing.
      */
     typeless?: boolean;
+    /**
+     * Rivalry's gender term, threaded INTO @smogon/calc rather than applied
+     * on top of it. The calc does implement Rivalry, and a Pokemon built
+     * without a gender silently inherits its species' default one — so a
+     * holder was already collecting a multiplier off two invented genders,
+     * and adding our own would have doubled it. Supplying the real gender
+     * makes the calc's rule correct and keeps it the single application.
+     *
+     * `null` is a real answer (Magnemite, the legendary birds) and switches
+     * the ability off in both directions, exactly like Infatuation; omitting
+     * the field entirely leaves the calc's species default, which is only
+     * right for a caller that has no entity to ask.
+     *
+     * Sourced from turn-system/gender.ts, which derives rather than rolls, so
+     * asking costs no seeded draw.
+     */
+    attackerGender?: 'M' | 'F' | null;
+    defenderGender?: 'M' | 'F' | null;
+    /**
+     * Plus / Minus: ×1.5 on the attacker's SPECIAL damage while the other
+     * half of the pair is alive on the floor. That is a question about the
+     * board, which the calc has no way to ask, so the caller resolves it
+     * (ability-engine's `abilityPairSpecialScalar`) and passes the answer.
+     * 1 — the default — is exactly no change.
+     */
+    pairSpecialScalar?: number;
 }
 
 /** Result of a PMD damage calculation */

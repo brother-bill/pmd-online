@@ -17,7 +17,7 @@ import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../kecleon-shop';
 import { dungeonBuyPrice, dungeonSellPrice } from '../../../config/kecleon-shop.config';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { ALL_OFFSETS, deltaToDir, dirToDelta, DIRECTION_OFFSETS, manhattan } from '../grid-util';
+import { ALL_OFFSETS, chebyshev, deltaToDir, dirToDelta, DIRECTION_OFFSETS, manhattan } from '../grid-util';
 import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
 import { visibleTiles, type VisibleArea } from '../visibility';
 import { isEnemy } from './entity-queries';
@@ -47,7 +47,15 @@ import {
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../rng';
 import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../pokemon-data';
-import { abilitySpeedBoostInterval } from './ability-engine';
+import {
+    abilityDoubleStrikes,
+    abilityPicksUpOnFloorEntry,
+    abilityRegenIntervalScalar,
+    abilityResistsWarp,
+    abilitySleepAura,
+    abilitySpeedBoostInterval,
+    abilitySuppressesExplosions,
+} from './ability-engine';
 import {
     applyLevelUps,
     chainForMove,
@@ -764,6 +772,8 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage(msg);
         }
 
+        this.applyFloorEntryPickup();
+
         // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
         // never feeds the belly; runs AFTER a resume so saved belly survives
         this.store.setMaxBelly(Math.round(100 * iqBellyCapMultiplier(this.playerAdapter)));
@@ -965,6 +975,19 @@ export class TurnEngine implements TurnEngineContext {
                     if (strikeChance > 0 && chance(strikeChance)) {
                         this.addMessage('dungeon.log.iq.extra-strike', {
                             name: this.playerAdapter.speciesName,
+                        });
+                        await this.executeAttackStrike(playerAction, false);
+                    } else if (abilityDoubleStrikes(this.playerAdapter, this.getWeather())) {
+                        // Chlorophyll / Swift Swim: "it will use the same
+                        // attack a second time. No extra PP is consumed." —
+                        // the same free repeat Extra Striker already models,
+                        // so it rides the same call. Deterministic (weather,
+                        // not a roll) and checked only when the IQ roll did
+                        // not already fire, so the two never stack into three
+                        // swings in one turn.
+                        this.addMessage('dungeon.log.ability.strike-again', {
+                            name: this.playerAdapter.speciesName,
+                            ability: this.playerAdapter.stats.ability ?? '',
                         });
                         await this.executeAttackStrike(playerAction, false);
                     }
@@ -1548,6 +1571,12 @@ export class TurnEngine implements TurnEngineContext {
      * round tick (or the solo turn). Returns false when the run ended under it.
      */
     private async processSharedWorldPhase(): Promise<boolean> {
+        // Bad Dreams, before the status tick that may wake its victims: a
+        // Pokémon that is asleep NOW is the one the ability torments, and
+        // sweeping after the tick would spare whoever woke this turn.
+        // Host-only for the same reason the enemy tick below is.
+        if (!this.isPuppet()) this.applySleepAuras();
+
         // Puppets don't tick enemy statuses — enemy HP is host-authoritative
         // (enemyHpSet) and a local DoT tick would drift it between clamps
         if (!this.isPuppet()) {
@@ -2144,10 +2173,20 @@ export class TurnEngine implements TurnEngineContext {
                 (member.isPlayer && this.playerAttackedThisTurn);
             if (paused) continue;
 
-            // Quick Healer IQ skill halves the regen interval (recovery doubled).
-            const regenEvery = iqQuickHealer(member)
-                ? Math.max(1, Math.ceil(BALANCE.naturalRegenEveryTurns / 2))
-                : BALANCE.naturalRegenEveryTurns;
+            // Quick Healer IQ halves the regen interval (recovery doubled);
+            // Rain Dish scales it again while its weather holds. Both are
+            // interval SCALARS on the same number, so a Ludicolo with Quick
+            // Healer in the rain heals four times as often rather than
+            // twice — which is what both descriptions promise separately.
+            const regenEvery = Math.max(
+                1,
+                Math.ceil(
+                    (iqQuickHealer(member)
+                        ? BALANCE.naturalRegenEveryTurns / 2
+                        : BALANCE.naturalRegenEveryTurns) *
+                        abilityRegenIntervalScalar(member, weather),
+                ),
+            );
             const progress = (this.regenCounters.get(member.id) ?? 0) + 1;
             if (progress >= regenEvery) {
                 this.regenCounters.delete(member.id);
@@ -3364,6 +3403,17 @@ export class TurnEngine implements TurnEngineContext {
      */
     private applyAftermath(defeated: DungeonEntity): void {
         if (getPMDAbilityMechanic(defeated.stats.ability)?.kind !== 'faintExplode') return;
+        // Damp: "explosions cannot occur while this Pokémon is on the floor",
+        // and Aftermath is an explosion. Same guard the Self-Destruct moves
+        // get in the resolver, asked of the same floor roster.
+        const damp = abilitySuppressesExplosions(this.everyoneOnFloor());
+        if (damp) {
+            this.addMessage('dungeon.log.ability.prevents-explosions', {
+                name: damp.speciesName,
+                ability: damp.stats.ability ?? '',
+            });
+            return;
+        }
         const dmg = Math.max(1, Math.round(defeated.stats.maxHp * 0.25));
         let hit = false;
         for (const [dx, dy] of NEIGHBOR_OFFSETS) {
@@ -3387,6 +3437,119 @@ export class TurnEngine implements TurnEngineContext {
         return this.enemies.filter(e => e.stats.hp > 0);
     }
 
+    /** The team leader — see `TurnEngineContext.getTeamLeader` for why. */
+    getTeamLeader(): DungeonEntity | undefined {
+        return this.playerAdapter;
+    }
+
+    /**
+     * Pickup: "when this Pokémon enters a floor, provided it is not holding
+     * any item, it will pick up an item." It takes one that is already ON the
+     * floor — the nearest unlooted tile — rather than conjuring one, which is
+     * both closer to what the ability is (a scavenger, not a vending machine)
+     * and the only version that cannot inflate a run's loot.
+     *
+     * ALLIES only. The leader is excluded on purpose: the leader's pockets
+     * are the Treasure Bag, so "pick it up" for them is the ordinary walk-over
+     * pickup with its bag-full rules and its mission credit, and a silent
+     * floor-entry grab would route around both.
+     *
+     * Deterministic (nearest tile, ties broken by the scan order the state
+     * already returns) so it draws nothing from the seeded stream, and local:
+     * a puppet's own allies are its own to equip.
+     */
+    private applyFloorEntryPickup(): void {
+        for (const ally of this.entityGrid.getAllAllies()) {
+            if (ally.isRemotePeer || ally.heldItem || !abilityPicksUpOnFloorEntry(ally)) continue;
+            const nearest = this.dungeonState
+                .getItemLocations()
+                .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
+            if (!nearest) continue;
+            this.dungeonState.pickUpItem(nearest.x, nearest.y);
+            ally.heldItem = nearest.itemKey;
+            EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: [nearest] });
+            const name = getItemDef(nearest.itemKey)?.name ?? nearest.itemKey;
+            this.addMessage('dungeon.log.ability.pickup', {
+                name: ally.speciesName,
+                item: name,
+            });
+        }
+    }
+
+    /** Everybody on the floor, both sides (Damp's presence check, Bad Dreams). */
+    private everyoneOnFloor(): DungeonEntity[] {
+        return [this.playerAdapter, ...this.getAllAllies(), ...this.getAllEnemies()];
+    }
+
+    /**
+     * Pressure: the attacker pays extra PP for having struck the holder.
+     * Spending past empty is a no-op — `deductPP` refuses at 0 — so a move
+     * cast on its last point simply costs what was left.
+     */
+    spendExtraPp(entity: DungeonEntity, moveName: string, amount: number): void {
+        for (let i = 0; i < amount; i++) {
+            if (!this.ppTracker.deductPP(entity.id, moveName)) break;
+        }
+    }
+
+    /**
+     * Bad Dreams: every sleeper within reach of a holder bleeds each world
+     * tick. Run over the WHOLE floor rather than the party, because the
+     * holder is as likely to be the Darkrai you are fighting as the one you
+     * recruited — and it deliberately hurts anyone asleep, the holder's own
+     * side included, which is what the PMD text says ("Pokémon in the
+     * vicinity", not "foes").
+     *
+     * Deterministic (no RNG, a flat number, a fixed radius), so it costs the
+     * seeded stream nothing. Host-authoritative for enemies by construction:
+     * this runs in the world phase, which a puppet does not drive.
+     */
+    private applySleepAuras(): void {
+        const floor = this.everyoneOnFloor().filter(e => e.stats.hp > 0);
+        const holders = floor
+            .map(holder => ({ holder, aura: abilitySleepAura(holder) }))
+            .filter((h): h is { holder: DungeonEntity; aura: { damage: number; radius: number } } =>
+                h.aura !== undefined,
+            );
+        if (holders.length === 0) return;
+
+        for (const { holder, aura } of holders) {
+            for (const victim of floor) {
+                if (
+                    victim.id === holder.id ||
+                    victim.stats.hp <= 0 ||
+                    victim.isRemotePeer ||
+                    !hasStatus(victim, 'sleep') ||
+                    chebyshev(holder.position, victim.position) > aura.radius
+                ) {
+                    continue;
+                }
+                this.recordFatalDamage(victim, {
+                    source: holder.speciesName,
+                    move: 'Bad Dreams',
+                    damage: aura.damage,
+                });
+                victim.stats.hp = Math.max(0, victim.stats.hp - aura.damage);
+                this.addMessage('dungeon.log.ability.bad-dreams', {
+                    name: victim.speciesName,
+                    source: holder.speciesName,
+                    ability: holder.stats.ability ?? '',
+                });
+                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                    entityId: victim.id,
+                    damage: aura.damage,
+                    remainingHp: victim.stats.hp,
+                });
+                if (victim.stats.hp <= 0) {
+                    EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                        entityId: victim.id,
+                        defeatedBy: holder.id,
+                    });
+                }
+            }
+        }
+    }
+
     /** Living local allies — remote-peer mirrors are owner-authoritative. */
     getAllAllies(): DungeonEntity[] {
         return this.entityGrid
@@ -3406,6 +3569,11 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     warpEntity(entity: DungeonEntity): boolean {
+        // Suction Cups nullifies warp effects — here as well as at the trap
+        // tile, so a Warp Seed or a Warp Orb reads the same as a Warp Trap.
+        // Returning false is the existing "it did not move" answer, which
+        // every caller already prints honestly.
+        if (abilityResistsWarp(entity)) return false;
         // Ingrain anchors against every displacement this game has — Warp
         // Trap, Gust Trap, Warp Orb, Warp Seed, the warp-foes orb — because
         // all of them come through here. Returning false is already the

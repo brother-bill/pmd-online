@@ -42,12 +42,16 @@ const POISON = BALANCE.statusDot.poison;
 
 function makeEngine(opts: { inventory?: { itemKey: string; count: number }[] } = {}) {
     const messages: string[] = [];
+    // Mutable so a test can put a sky over the floor mid-run; the ally tick
+    // hands the engine itself to StatusEngine as the tick env, so anything
+    // the env can ask (the weather, for Hydration) has to be reachable here.
+    let weather: string | null = null;
     const store = {
         belly: () => 100,
         depleteBelly: () => undefined,
         tickWeather: () => null,
         turnNumber: () => 1,
-        currentWeather: () => null,
+        currentWeather: () => weather,
         inventory: () => opts.inventory ?? [],
         removeFromInventory: vi.fn(),
         allyTacticFor: () => 'normal' as const,
@@ -97,6 +101,7 @@ function makeEngine(opts: { inventory?: { itemKey: string; count: number }[] } =
         personalPhase: () => internals.processWorldPhase('personal'),
         /** The floor's clock — enemies, weather, reinforcements. */
         sharedPhase: () => internals.processWorldPhase('shared'),
+        setWeather: (sky: string | null) => void (weather = sky),
     };
 }
 
@@ -410,5 +415,44 @@ describe('BALANCE.allyStatusTickScale', () => {
 
         expect(enemy.stats.hp).toBe(enemyStart - POISON.damage);
         expect(leaderStart - playerAdapter.stats.hp).toBe(POISON.damage);
+    });
+});
+
+/**
+ * The ally tick is a REAL tick, not a poison-only special case.
+ *
+ * This is the seam where two 2026-09-21 branches meet: allies started
+ * ticking here, and the abilities batch gave `StatusTickEnv` a
+ * `getWeather()` so Hydration could wash a status off. The tick hands
+ * `TurnEngine` itself in as the env, so an ally gets everything the leader
+ * does — but "by construction" is exactly the kind of claim that quietly
+ * stops being true, hence the test.
+ */
+describe('ally status ticks — an ally gets the whole engine, not a subset', () => {
+    it('lets an ally’s Hydration wash its status off in the rain', async () => {
+        const { grid, personalPhase, setWeather } = makeEngine();
+        const ally = makeAlly();
+        ally.stats.ability = 'Hydration';
+        grid.add(ally);
+        ally.statuses = [{ type: 'paralysis', turnsLeft: 5 }];
+
+        // Dry: the status is the ally's problem for as long as its timer says.
+        await personalPhase();
+        expect(hasStatus(ally, 'paralysis')).toBe(true);
+
+        setWeather('rain');
+        await personalPhase();
+        expect(hasStatus(ally, 'paralysis')).toBe(false);
+    });
+
+    it('does not wash anything off a partner without the ability', async () => {
+        const { grid, personalPhase, setWeather } = makeEngine();
+        const ally = makeAlly();
+        grid.add(ally);
+        ally.statuses = [{ type: 'paralysis', turnsLeft: 5 }];
+
+        setWeather('rain');
+        await personalPhase();
+        expect(hasStatus(ally, 'paralysis')).toBe(true);
     });
 });

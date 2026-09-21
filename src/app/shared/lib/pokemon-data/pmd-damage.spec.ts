@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePMDDamage, pmdWeatherScalar } from './pmd-damage';
+import { BALANCE } from '../../config/balance.config';
 
 /**
  * PMD pinch abilities (doc 16 / PMD rule): below 25% HP, Torrent doubles
@@ -270,5 +271,145 @@ describe('pmdWeatherScalar', () => {
         expect(pmdWeatherScalar('cloudy', 'Normal')).toBe(1);
         expect(pmdWeatherScalar('cloudy', 'Electric')).toBe(0.75);
         expect(pmdWeatherScalar('cloudy', 'Water')).toBe(0.75);
+    });
+});
+
+/**
+ * The three abilities that ARE damage effects but which @smogon/calc cannot
+ * work out for itself, so pmd-damage applies them by hand (doc 16). Each is
+ * pinned against the same roll without the ability, so the assertion is about
+ * the modifier and not about the base numbers.
+ */
+describe('explicit ability modifiers the calculator cannot reach', () => {
+    const base = {
+        attackerLevel: 20,
+        defenderLevel: 20,
+        isCritical: false,
+        isTeamMember: true,
+    } as const;
+
+    it('Rivalry hits its own gender harder and the other softer', () => {
+        const plain = calculatePMDDamage('Nidoran-M', 'Rattata', 'Tackle', {
+            ...base,
+            attackerAbility: 'Run Away',
+        });
+        const same = calculatePMDDamage('Nidoran-M', 'Rattata', 'Tackle', {
+            ...base,
+            attackerAbility: 'Rivalry',
+            attackerGender: 'M',
+            defenderGender: 'M',
+        });
+        const opposite = calculatePMDDamage('Nidoran-M', 'Rattata', 'Tackle', {
+            ...base,
+            attackerAbility: 'Rivalry',
+            attackerGender: 'M',
+            defenderGender: 'F',
+        });
+        expect(same.damage[1]).toBeGreaterThan(plain.damage[1]);
+        expect(opposite.damage[1]).toBeLessThan(plain.damage[1]);
+    });
+
+    it('Rivalry switches off when either side is genderless', () => {
+        // `null` — a Magnemite, a legendary bird — is a real answer and not a
+        // missing one, and it turns the ability off in both directions. This
+        // is why the entity's gender has to reach the calculator: left to the
+        // species default, a genderless Pokémon would have been handed an
+        // invented 'M' and fought as though Rivalry applied.
+        for (const genders of [
+            { attackerGender: 'M', defenderGender: null },
+            { attackerGender: null, defenderGender: 'F' },
+            { attackerGender: null, defenderGender: null },
+        ] as const) {
+            const plain = calculatePMDDamage('Nidoran-M', 'Magnemite', 'Tackle', {
+                ...base,
+                attackerAbility: 'Run Away',
+                ...genders,
+            });
+            const withAbility = calculatePMDDamage('Nidoran-M', 'Magnemite', 'Tackle', {
+                ...base,
+                attackerAbility: 'Rivalry',
+                ...genders,
+            });
+            expect(withAbility.damage).toEqual(plain.damage);
+        }
+    });
+
+    it('Rivalry is applied exactly once, at the calculator’s stated size', () => {
+        // The trap this pins. @smogon/calc really does implement Rivalry, and
+        // a Pokemon built WITHOUT a gender inherits its species' default one —
+        // so before the genders were threaded in, a holder was already
+        // collecting ×1.25 off two invented genders, and an explicit modifier
+        // of ours on top would have squared it. Held against an ability the
+        // calc has no damage rule for at all, so both runs take the identical
+        // path through it, the gap is the mainline multiplier and nothing more.
+        const inert = calculatePMDDamage('Nidoran-M', 'Rattata', 'Tackle', {
+            ...base,
+            attackerAbility: 'Run Away',
+            attackerGender: 'M',
+            defenderGender: 'M',
+        });
+        const same = calculatePMDDamage('Nidoran-M', 'Rattata', 'Tackle', {
+            ...base,
+            attackerAbility: 'Rivalry',
+            attackerGender: 'M',
+            defenderGender: 'M',
+        });
+        expect(same.damage[1]).toBe(
+            Math.floor(inert.damage[1] * BALANCE.abilities.rivalrySameGenderScalar),
+        );
+    });
+
+    it('Scrappy lets Normal reach a Ghost without flattening its other type', () => {
+        // Gengar is Ghost/Poison. Without Scrappy a Normal move is a declared
+        // immunity, which @smogon/calc returns as a flat 0 and the roll floor
+        // turns into 1 — so "1 damage" is the shape of the immunity here.
+        const blocked = calculatePMDDamage('Rattata', 'Gengar', 'Tackle', { ...base });
+        const scrappy = calculatePMDDamage('Rattata', 'Gengar', 'Tackle', {
+            ...base,
+            attackerAbility: 'Scrappy',
+        });
+        expect(blocked.damage[1]).toBe(1);
+        expect(scrappy.damage[1]).toBeGreaterThan(1);
+        // The Ghost slot is neutralised, not the whole type line: Normal on
+        // the remaining Poison is a plain 1×, so this reads as neutral.
+        expect(scrappy.typeEffectiveness).toBe(1);
+    });
+
+    it('Scrappy leaves everything that is not a Ghost immunity alone', () => {
+        const plain = calculatePMDDamage('Rattata', 'Zubat', 'Tackle', { ...base });
+        const scrappy = calculatePMDDamage('Rattata', 'Zubat', 'Tackle', {
+            ...base,
+            attackerAbility: 'Scrappy',
+        });
+        expect(scrappy.damage).toEqual(plain.damage);
+        // And it is typed on the MOVE: a Scrappy Water Gun still cannot
+        // touch a Ghost, because the ability only names Normal and Fighting.
+        const waterOnGhost = calculatePMDDamage('Psyduck', 'Gengar', 'Water Gun', {
+            ...base,
+            attackerAbility: 'Scrappy',
+        });
+        const plainWater = calculatePMDDamage('Psyduck', 'Gengar', 'Water Gun', { ...base });
+        expect(waterOnGhost.damage).toEqual(plainWater.damage);
+    });
+
+    it('the Plus/Minus scalar lifts special damage only', () => {
+        const special = (scalar?: number) =>
+            calculatePMDDamage('Plusle', 'Rattata', 'Thunder Shock', {
+                ...base,
+                attackerAbility: 'Plus',
+                pairSpecialScalar: scalar,
+            }).damage[1];
+        expect(special(1.5)).toBeGreaterThan(special());
+        // A physical swing is untouched — it is a Sp. Atk boost, not a
+        // damage one, and the ability's own text says so.
+        const physical = (scalar?: number) =>
+            calculatePMDDamage('Plusle', 'Rattata', 'Tackle', {
+                ...base,
+                attackerAbility: 'Plus',
+                pairSpecialScalar: scalar,
+            }).damage;
+        expect(physical(1.5)).toEqual(physical());
+        // Absent (the partner is not on the floor) must be exactly ×1.
+        expect(special(1)).toBe(special());
     });
 });

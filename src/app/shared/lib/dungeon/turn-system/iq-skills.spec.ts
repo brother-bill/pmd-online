@@ -1,5 +1,7 @@
 import {
     active,
+    iqNoCharger,
+    NO_CHARGER_EXTRA_PP,
     applyIqStatSkills,
     iqBlocksStatus,
     iqSureHit,
@@ -386,5 +388,29 @@ describe('iq-skills — wired effects', () => {
         } as unknown as EntityStats;
         applyIqStatSkills(s2);
         expect(s2.traversal).toEqual({ walls: false, water: false, lava: false });
+    });
+});
+
+/**
+ * No-Charger (CF, IQ 570) was on the wiki's inert list with the note "no
+ * 2-turn charge-move system". Charge moves shipped; the note went stale and
+ * the skill stayed switched off. `ability-behaviour.spec.ts` covers what it
+ * does to a cast — this pins who has it.
+ */
+describe('No-Charger (doc 30 §1.5 — the note that went stale)', () => {
+    const holder = (iq: number, iqGroup: string) =>
+        ({ stats: { iq, iqGroup } }) as unknown as DungeonEntity;
+
+    it('unlocks for its own groups at its own threshold and nowhere else', () => {
+        expect(iqNoCharger(holder(570, 'C'))).toBe(true);
+        expect(iqNoCharger(holder(570, 'F'))).toBe(true);
+        expect(iqNoCharger(holder(569, 'C'))).toBe(false);
+        expect(iqNoCharger(holder(999, 'A'))).toBe(false);
+        // A wild enemy carries no IQ at all and must never pick it up.
+        expect(iqNoCharger({ stats: {} } as unknown as DungeonEntity)).toBe(false);
+    });
+
+    it('charges a second PP, which is the other half of its description', () => {
+        expect(NO_CHARGER_EXTRA_PP).toBe(1);
     });
 });
