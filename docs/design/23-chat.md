@@ -778,16 +778,16 @@ landed, else behind a `BALANCE.chatEnabled` flag defaulting to `true` in dev
 and gated on the Charter once T0 merges (say so in the PR).
 
 **Touches (narrow, so it serialises only where it must):**
-`apps/pmd-online/src/app/core/services/party/party-session.service.ts`,
-`apps/pmd-online/src/app/core/services/chat/**`,
-`apps/pmd-online/src/app/shared/components/overlays/chat/**`,
-`apps/pmd-online/src/app/shared/lib/chat/**`,
-`apps/pmd-online/src/app/shared/lib/canvas-text/speech-bubble.ts`,
-`apps/pmd-online/src/app/core/components/phaser-game/phaser-game.component.html`,
-`apps/pmd-online/src/app/core/scenes/hub-world/hub-world.scene.ts`,
-`apps/pmd-online/src/app/core/scenes/dungeon/dungeon.scene.ts`,
-`apps/pmd-online/src/app/shared/config/balance.config.ts`,
-`apps/pmd-online/src/app/shared/config/rank.config.ts`,
+`src/app/core/services/party/party-session.service.ts`,
+`src/app/core/services/chat/**`,
+`src/app/shared/components/overlays/chat/**`,
+`src/app/shared/lib/chat/**`,
+`src/app/shared/lib/canvas-text/speech-bubble.ts`,
+`src/app/core/components/phaser-game/phaser-game.component.html`,
+`src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`src/app/core/scenes/dungeon/dungeon.scene.ts`,
+`src/app/shared/config/balance.config.ts`,
+`src/app/shared/config/rank.config.ts`,
 `apps/pmd-online/public/i18n/**`.
 
 **Acceptance criteria:**
@@ -813,16 +813,16 @@ the emote rides the bubble/event path T1 built and adds one character to
 its wire format.
 
 **Touches:**
-`apps/pmd-online/src/app/shared/config/emote-registry.ts` (new),
-`apps/pmd-online/src/app/shared/lib/emote/**` (new),
-`apps/pmd-online/src/app/shared/components/overlays/emote-wheel/**` (new),
-`apps/pmd-online/src/app/core/services/emote/**` (new),
-`apps/pmd-online/src/app/shared/lib/chat/{chat-protocol,chat-log}.ts`,
-`apps/pmd-online/src/app/core/services/chat/chat.service.ts`,
-`apps/pmd-online/src/app/shared/events/event-types.ts`,
-`apps/pmd-online/src/app/core/scenes/{hub-world,dungeon}/*.scene.ts`,
-`apps/pmd-online/src/app/shared/config/{balance,shop,fishing}.config.ts`,
-`apps/pmd-online/src/app/shared/components/dialog/kecleon-shop-dialog/**`,
+`src/app/shared/config/emote-registry.ts` (new),
+`src/app/shared/lib/emote/**` (new),
+`src/app/shared/components/overlays/emote-wheel/**` (new),
+`src/app/core/services/emote/**` (new),
+`src/app/shared/lib/chat/{chat-protocol,chat-log}.ts`,
+`src/app/core/services/chat/chat.service.ts`,
+`src/app/shared/events/event-types.ts`,
+`src/app/core/scenes/{hub-world,dungeon}/*.scene.ts`,
+`src/app/shared/config/{balance,shop,fishing}.config.ts`,
+`src/app/shared/components/dialog/kecleon-shop-dialog/**`,
 `apps/pmd-online/public/i18n/**`.
 
 **Acceptance criteria:**

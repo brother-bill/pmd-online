@@ -79,7 +79,11 @@ swap) and nothing calls `physics.world.setBounds`, so the world bound is the
 game size, not the map: the player stops at **x = 0** on the left and walks
 past the map on the right and bottom. The camera is bounded to the background
 image (`hub-world.scene.ts:1545`). Collision is object-layer only
-(`createColliders`, `:1442`, reads `obstacles`); the west edge is open ground
+(reads the `obstacles` layer; **renamed since — the hub was rebased onto the
+shared district helpers, so this is `collidersFrom()` in
+`core/scenes/district/district-map.ts` plus `buildColliders()` in
+`district-plumbing.ts`, not a `createColliders` method on the hub scene**);
+the west edge is open ground
 except for two rectangles beside the Luminous Spring station at (60, 340).
 
 So the left edge is *already* the one place the map stops you cleanly. The
@@ -90,8 +94,11 @@ road west begins there.
 A new Tiled object layer **`Exits`** on `pokemon-square-final.json`, with one
 rectangle object named `plot` spanning the walkable strip at x ∈ [0, 12] for
 the road's height (authored around y ∈ [380, 440] — below the spring, above
-the storage path). Reading it follows `applyStationAnchors`
-(`hub-world.scene.ts:1158`): `map.getObjectLayer('Exits')`, rects by name.
+the storage path). Reading it follows the shared anchor pass — **shipped as
+`anchorPointsFrom()` / `exitRectsFrom()` in
+`core/scenes/district/district-map.ts` (`district-map.ts:451` reads the
+`Exits` layer for every district), not `applyStationAnchors` on the hub
+scene**: object layer by name, rects by name.
 **Hardcoded fallback** when the layer is absent, exactly as stations fall back
 today: `{ x: 0, y: 380, w: 12, h: 60 }`.
 
@@ -128,7 +135,9 @@ deliberately *smaller*:
   unused today; the hub plays `HUB_BGM`, `music-registry.ts:14`).
 - Presence: `updateLocalStatus({ location: 'plot' })`. `PresenceLocation`
   (`party-session.service.ts:16`) gains `'plot'` per doc 19 §8; the hub's
-  `peersInHub()` (`:417`) filters on `'hub'` so hub ghosts already vanish for
+  peer filter — **shipped as the generic `peersIn(location)`
+  (`party-session.service.ts:1000`), not `peersInHub()`** — filters on
+  `'hub'` so hub ghosts already vanish for
   a peer on the plot, and the plot scene's own ghost pass filters on
   `location === 'plot' && homeOwner === <this owner>` (§6.1). The party
   sidebar names the location ("at the plots").
@@ -435,8 +444,10 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
   the virtual pad is hidden while the editor is open so the deck does not
   fight the drag.
 - The editor sets a third term on the plot scene's `isUiCaptured` closure
-  (`editorOpen()`), exactly as `hubMenu.open()` was added, so the walker is
-  frozen without a CDK dialog needing to exist.
+  (**shipped as `this.editor.open()` in `plot.scene.ts:566-567`, not a local
+  `editorOpen()`**), exactly as the hub adds `chat.inputCaptured()` and
+  `gallery.open()` (`hub-world.scene.ts:325-326`), so the walker is frozen
+  without a CDK dialog needing to exist.
 
 ---
 
@@ -750,12 +761,12 @@ interior set with the `?debug` label; `home.config.ts` with the five tier
 gates registered on the Charter page; Persian's `square.plot` scene at the
 bank (`story.home.persian.tier0.*`, three locales); `pmdHome` collection
 (schema only, tier + visibility written).
-**Touches:** `apps/pmd-online/src/app/core/scenes/plot/**`,
-`apps/pmd-online/src/app/core/scenes/hub-world/hub-world.scene.ts`,
-`apps/pmd-online/src/app/shared/enums/scenes.ts`,
-`apps/pmd-online/src/app/shared/config/home.config.ts`,
-`apps/pmd-online/src/app/core/services/database/**`,
-`apps/pmd-online/src/app/core/services/party/party-session.service.ts`,
+**Touches:** `src/app/core/scenes/plot/**`,
+`src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`src/app/shared/enums/scenes.ts`,
+`src/app/shared/config/home.config.ts`,
+`src/app/core/services/database/**`,
+`src/app/core/services/party/party-session.service.ts`,
 `apps/pmd-online/public/i18n/**`.
 **Acceptance:** walking left off the hub reaches the plot and back with no
 dialog on the path; a save without `square.plot` sees the sign and the
@@ -776,14 +787,14 @@ wall-edge, surface slots, tier caps, door-path BFS) + cursor + palette + undo
 + autosave; inventory truth (place/pick-up moves items); keyboard, pad, touch
 per §5.5; tier 1–4 deeds purchasable from Persian; residents (§7) with lines.
 **Depends on:** T2a.
-**Touches:** `apps/pmd-online/src/app/core/scenes/plot/**`,
-`apps/pmd-online/src/app/shared/config/furniture-registry.ts`,
-`apps/pmd-online/src/app/shared/config/item-registry.ts`,
-`apps/pmd-online/src/app/shared/config/shop.config.ts`,
-`apps/pmd-online/src/app/shared/config/balance.config.ts`,
-`apps/pmd-online/src/app/shared/components/dialog/kecleon-shop-dialog/**`,
-`apps/pmd-online/src/app/shared/components/dialog/home-editor/**`,
-`apps/pmd-online/src/app/core/services/save/**`, `apps/pmd-online/public/i18n/**`.
+**Touches:** `src/app/core/scenes/plot/**`,
+`src/app/shared/config/furniture-registry.ts`,
+`src/app/shared/config/item-registry.ts`,
+`src/app/shared/config/shop.config.ts`,
+`src/app/shared/config/balance.config.ts`,
+`src/app/shared/components/dialog/kecleon-shop-dialog/**`,
+`src/app/shared/components/dialog/home-editor/**`,
+`src/app/core/services/save/**`, `apps/pmd-online/public/i18n/**`.
 **Acceptance:** every validator rule has a spec; placing then picking up
 leaves the bag byte-identical; a door-sealing placement is refused with an
 announced reason; the editor completes a full place/rotate/undo/done cycle by
@@ -804,10 +815,10 @@ entity registered in `mikro-orm.config.ts` `entities`; `PmdHomeSchema` in
 `libs/pmd-contracts` (built `dist/` committed); the four routes with
 `@Public()` on the reads and a named throttler on the PUT; 404-not-403.
 **Depends on:** T2b, doc 21 M-A, the contracts `home?` field.
-**Touches (client):** `apps/pmd-online/src/app/core/scenes/plot/**`,
-`apps/pmd-online/src/app/core/services/party/**`,
-`apps/pmd-online/src/app/core/services/home/**`,
-`apps/pmd-online/src/app/shared/components/dialog/home-directory/**`.
+**Touches (client):** `src/app/core/scenes/plot/**`,
+`src/app/core/services/party/**`,
+`src/app/core/services/home/**`,
+`src/app/shared/components/dialog/home-directory/**`.
 **Touches (server):** `apps/api-time/src/app-modules/pmd/**`,
 `apps/api-time/src/entities/pmd/**`, `libs/pmd-contracts/**`.
 **Acceptance:** two-peer sim proves the snapshot is targeted and a visitor
