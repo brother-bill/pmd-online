@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     ABILITY_COUNTS, ABILITY_TABLE, ACCURACY_STAGES, BLOCKED_MOVES, FOOD_TABLE,
-    HELD_TABLE, IQ_COUNTS, IQ_TABLE, MOVE_SUPPORT, RANK_TABLE, SEED_ORB_TABLE,
-    REGION_TABLE, SPECS_TABLE, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
-    TRAP_TABLE_WIKI, TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    XRAY_ITEMS, ZOOM_ITEMS,
+    HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, MOVE_SUPPORT, RANK_TABLE,
+    REGION_TABLE, SEED_ORB_TABLE, SPECS_TABLE, STATUS_TABLE, STONE_TABLE,
+    THROWABLE_TM_TABLE, TRAP_TABLE_WIKI, TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS,
+    WONDER_TILE_TABLE, XRAY_ITEMS, ZOOM_ITEMS,
 } from './wiki.content';
 import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
 import { BALANCE } from '../../shared/config/balance.config';
@@ -197,7 +197,11 @@ describe('player wiki derived tables', () => {
 
     it('builds the item catalogue from the registry and covers everything but furniture', () => {
         const names = new Set(Object.values(ITEM_REGISTRY).map(item => item.name));
-        const catalogue = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE];
+        const catalogue = [
+            FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
+            // doc 30 §1.3.3–§1.3.4: the Key and the eight deposit boxes.
+            KEY_BOX_TABLE,
+        ];
         const listed = catalogue.flatMap(table => table.rows.map(row => row[0]));
         for (const name of listed) expect(names.has(name), name).toBe(true);
         expect(new Set(listed).size, 'an item is listed in two catalogue tables').toBe(listed.length);

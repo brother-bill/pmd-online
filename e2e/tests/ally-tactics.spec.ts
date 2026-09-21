@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
+import type { Tile } from '../helpers/dungeon-turn';
 
 /**
  * Ally tactics through the real chain (doc 30 §1.5): the ground menu's
@@ -93,11 +95,6 @@ async function dungeonAssetsReachable(page: Page): Promise<boolean> {
     });
 }
 
-interface Tile {
-    x: number;
-    y: number;
-}
-
 /**
  * How far the leader walks off before the hold is read. Four puts it well
  * outside the follow rule (`isEffectivelyAdjacent`), so a partner that is
@@ -118,58 +115,8 @@ const FOLLOW_TURNS = 8;
  */
 const RUN_SEED = 20260802;
 
-/**
- * Presses allowed per turn. A tap that lands mid-round is dropped BY DESIGN
- * (turn-pacing-probe's header) — so a step the floor has already agreed to
- * is retried rather than failed, and the loop stays bounded by turns taken.
- */
-const PRESS_ATTEMPTS = 6;
-
 function chebyshev(a: Tile, b: Tile): number {
     return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-}
-
-async function leaderTile(page: Page): Promise<Tile> {
-    return page.evaluate(() => {
-        const p = (window as any).__pmdTestApi.dungeonState().player;
-        return { x: p.position.x, y: p.position.y };
-    });
-}
-
-/**
- * Spend ONE turn on `act`, and say whether it landed.
- *
- * Two things are going on, and neither is a stopwatch.
- *
- * The phase wait is not politeness: the engine only takes input in `player`
- * (`DungeonTurnStore.isPlayerTurn`). And even then a tap that arrives while
- * the round is still resolving is dropped — that is the documented input
- * behaviour, not a bug (turn-pacing-probe's header), so an action the floor
- * has already agreed to is REPRESSED rather than failed. The per-attempt
- * bound is a retry budget; what the caller counts is turns taken.
- */
-async function takeTurn(page: Page, act: () => Promise<void>): Promise<boolean> {
-    const before = await page.evaluate(
-        () => (window as any).__pmdTestApi.dungeonState().turnNumber,
-    );
-    for (let attempt = 0; attempt < PRESS_ATTEMPTS; attempt++) {
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
-            undefined,
-            { timeout: 15_000 },
-        );
-        await act();
-        const landed = await page
-            .waitForFunction(
-                (t: number) => (window as any).__pmdTestApi.dungeonState().turnNumber > t,
-                before,
-                { timeout: 3_000 },
-            )
-            .then(() => true)
-            .catch(() => false);
-        if (landed) return true;
-    }
-    return false;
 }
 
 /**
@@ -333,12 +280,17 @@ test.describe('ally tactics move the ally, not just a flag', () => {
             await expect(tinyWoods).toBeVisible({ timeout: 1000 });
         }).toPass({ timeout: 30_000 });
         await tinyWoods.click();
-        // Pin the seed BEFORE entering (turn-pacing-probe's idiom): the
-        // layout, the spawns and the wildlife all come off it, so the walk
-        // below meets the same floor every run instead of a fresh
+        // Pin the seed the party panel's "Enter!" is about to start the run
+        // with: the layout, the spawns and the wildlife all come off it, so
+        // the walk below meets the same floor every run instead of a fresh
         // `Math.random()` one.
+        //
+        // This used to be a `startRun(id, seed)` call, which pinned nothing —
+        // `launchRun` starts the run AGAIN on the click below with a seed of
+        // its own, and overwrote it every time (see
+        // `DungeonRunService.pinNextRunSeed`).
         await page.evaluate(
-            (seed: number) => (window as any).__pmdTestApi.startRun('tiny-woods', seed),
+            (seed: number) => (window as any).__pmdTestApi.pinNextRunSeed(seed),
             RUN_SEED,
         );
         await page.getByRole('button', { name: /enter!/i }).click();

@@ -21,10 +21,15 @@
  * ── The three rules this table is written to ───────────────────────────────
  *
  * 1. **Every door is openable with shipped content.** Acts 2–3 are not
- *    written (doc 21 M-J), clear COUNTS are not persisted (M-E) and tokens
- *    and key items do not exist yet (M-E). A gate that needed one of those
- *    would be a door with no key — so where doc 21's worked examples name
- *    one, it appears inside an `any` whose other branch is reachable today.
+ *    written (doc 21 M-J), clear COUNTS are not persisted (M-E), and neither
+ *    gang tokens nor progression key items exist (M-E). A gate that needed
+ *    one of those would be a door with no key — so where doc 21's worked
+ *    examples name one, it appears inside an `any` whose other branch is
+ *    reachable today.
+ *
+ *    Not to be confused with the dungeon Keys #220 shipped: those open a
+ *    sealed staircase, are spent on the floor that dropped them, and never
+ *    reach `GateSnapshot.keys`. `{ kind: 'key' }` is still an empty set here.
  *    `regions.config.spec.ts` proves it by playing the whole web out from a
  *    fresh save and asserting all 104 open.
  * 2. **Every gated thing keeps a slow path** (doc 21 §4.1): each region's

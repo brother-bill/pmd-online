@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
+import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
@@ -67,6 +69,7 @@ export interface DojoBoutChoice {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
+        PmdTabStripComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
@@ -79,21 +82,20 @@ export interface DojoBoutChoice {
             [label]="t('story.dojo.title')"
             [scroll]="tab() === 'mazes' ? 'none' : 'body'">
             <h2 class="title" pmdDialogHeader>{{ t('story.dojo.title') }}</h2>
-            <div class="tabs" role="tablist" pmdDialogHeader>
-                @for (entry of tabs; track entry) {
-                <button
-                    type="button"
-                    role="tab"
-                    class="tab"
-                    [attr.aria-selected]="tab() === entry"
-                    [class.active]="tab() === entry"
-                    (click)="tab.set(entry)">
-                    {{ tabLabel(entry) }}
-                </button>
-                }
-            </div>
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
+                class="tabs"
+                pmdDialogHeader
+                [tabs]="tabs"
+                [selected]="tab()"
+                (selectedChange)="tab.set($event)"
+                [ariaLabel]="t('story.dojo.title')" />
 
-            <div class="tab-panel">
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(tab())"
+                [attr.aria-labelledby]="strip.tabId(tab())">
                 @if (tab() === 'mazes') {
                 <p class="lede">{{ t('story.dojo.mazes.lede') }}</p>
                 <!-- Level sync is stated HERE as well as in the pre-bout
@@ -221,27 +223,8 @@ export interface DojoBoutChoice {
             }
 
             .tabs {
-                display: flex;
-                gap: 6px;
+                display: block;
                 margin-bottom: 8px;
-            }
-
-            .tab {
-                background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 6px 10px;
-                cursor: pointer;
-            }
-
-            .tab.active {
-                border-color: var(--pmd-gold-bright);
-                color: var(--pmd-gold-bright);
-                /* Not colour alone: the selected tab is also the raised one */
-                background: rgba(255, 213, 79, 0.18);
             }
 
             /* A floor rather than a fixed height: the ladder states its own
@@ -418,7 +401,10 @@ export class DojoDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly records = inject(TownRecordsService);
 
-    protected readonly tabs: DojoTab[] = ['mazes', 'spar', 'belts'];
+    /** Labels resolved once: the strip prints strings, not keys. */
+    protected readonly tabs: readonly PmdTab<DojoTab>[] = (
+        ['mazes', 'spar', 'belts'] as const
+    ).map(key => ({ key, label: this.tabLabel(key) }));
     protected readonly tab = signal<DojoTab>('mazes');
     protected readonly bouts = DOJO_BOUTS;
     protected readonly belts = DOJO_BELTS;

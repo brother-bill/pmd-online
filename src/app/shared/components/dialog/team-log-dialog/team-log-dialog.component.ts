@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { FeatureGateService } from '../../../../core/services/town/feature-gate.service';
 import type { TownFeatureState } from '../../../../core/services/town/feature-gate.service';
 import { HubChatterService } from '../../../../core/services/story/hub-chatter.service';
@@ -57,27 +58,26 @@ import type { FlowerSpecies } from '../../../config/flower-genetics';
     selector: 'app-team-log-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent, PmdTabStripComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.square.log.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ t('story.square.log.title') }}</h2>
-            <div class="tabs" role="tablist" pmdDialogHeader>
-                @for (tabDef of tabs; track tabDef.key) {
-                <button
-                    type="button"
-                    role="tab"
-                    class="tab"
-                    [attr.aria-selected]="tab() === tabDef.key"
-                    [class.active]="tab() === tabDef.key"
-                    (click)="tab.set(tabDef.key)">
-                    {{ t(tabDef.labelKey) }}
-                </button>
-                }
-            </div>
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
+                class="tabs"
+                pmdDialogHeader
+                [tabs]="tabs"
+                [selected]="tab()"
+                (selectedChange)="tab.set($event)"
+                [ariaLabel]="t('story.square.log.title')" />
             <!-- A floor, not a fixed height: the body owns the scroll (see
                  the component docblock — neither tab is a chooser), and the
                  floor is what keeps a tab switch from collapsing the frame. -->
-            <div class="tab-panel">
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(tab())"
+                [attr.aria-labelledby]="strip.tabId(tab())">
                 @if (tab() === 'charter') {
                 <ul class="features" role="list">
                     @for (row of rows(); track row.def.id) {
@@ -205,25 +205,8 @@ import type { FlowerSpecies } from '../../../config/flower-genetics';
             }
 
             .tabs {
-                display: flex;
-                gap: 4px;
+                display: block;
                 margin-bottom: 8px;
-            }
-
-            .tab {
-                flex: 1;
-                background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px 4px 0 0;
-                color: inherit;
-                font: inherit;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                padding: 6px;
-                cursor: pointer;
-            }
-
-            .tab.active {
-                background: rgba(255, 255, 255, 0.25);
             }
 
             /* A floor rather than a fixed height with a scroller of its
@@ -394,10 +377,15 @@ export class TeamLogDialogComponent {
      */
     protected readonly overheard = this.chatter.overheard;
 
+    /**
+     * Labels resolved once, at construction: the strip prints strings, not
+     * keys, and a dialog is built fresh every time it is opened — which is
+     * also when a language change would take.
+     */
     protected readonly tabs = [
-        { key: 'charter' as const, labelKey: 'story.square.log.tab.charter' },
-        { key: 'garden' as const, labelKey: 'story.square.log.tab.garden' },
-        { key: 'town' as const, labelKey: 'story.square.log.tab.town' },
+        { key: 'charter' as const, label: this.t('story.square.log.tab.charter') },
+        { key: 'garden' as const, label: this.t('story.square.log.tab.garden') },
+        { key: 'town' as const, label: this.t('story.square.log.tab.town') },
     ];
     protected readonly tab = signal<'charter' | 'garden' | 'town'>('charter');
 

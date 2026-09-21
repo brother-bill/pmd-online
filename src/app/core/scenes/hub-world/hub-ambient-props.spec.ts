@@ -146,7 +146,8 @@ describe('hub ambient props (doc 30 §3.2, A6)', () => {
         // playtest sent back to the gate end of the square. H4 re-homed the
         // beds those moves left beside nothing and that correction brought two
         // of them back — which is what the distance rule below judges.
-        expect(stations).toHaveLength(11); // Meowth now runs the casino in the Play Yard.
+        // Twelve since doc 30 §1.3.4 stood Xatu in the south-east plaza.
+        expect(stations).toHaveLength(12); // Meowth now runs the casino in the Play Yard.
         expect(stations.map(s => s.key)).toContain('gate');
         // An exemption that names a station which no longer exists is an
         // exemption that silently stopped applying to anything.

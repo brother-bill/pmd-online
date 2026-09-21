@@ -54,6 +54,12 @@ export function buildGateSnapshot(input: GateSnapshotInput): GateSnapshot {
         clearedCounts,
         rankTier: rankForRp(input.profile.rankPoints).tier,
         // Not tracked yet — doc 21 M-E's revisit economy fills these.
+        //
+        // `keys` stays empty on purpose now that #220 ships a thing called a
+        // Key. That one opens a sealed staircase and is spent on the floor
+        // that dropped it; it is a bag item, not a progression key item, and
+        // feeding it here would make a door in the web open and shut again
+        // as the player used it — which is the one thing doc 21 §3.5 forbids.
         tokens: {},
         keys: new Set(),
         regions: new Set(input.arrivedRegionIds ?? []),

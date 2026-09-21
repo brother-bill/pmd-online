@@ -6,6 +6,7 @@ import { randInt } from '../rng';
 import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
 import { DEFAULT_ALLY_TACTIC, type AllyTactic } from './ally-tactics';
 import { chebyshev } from '../grid-util';
+import type { DarknessLevel } from '../../../config/dungeon-registry';
 import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
 import { addStacked, slotsUsed, stackCapFor } from '../../items/item-stacking';
 
@@ -28,6 +29,21 @@ export interface InventoryItem {
      * or two halves of the same clean pile stop merging.
      */
     sticky?: boolean;
+}
+
+/**
+ * The bag slots a Sticky Trap may glue down, by INDEX: clean and non-empty,
+ * so a second trap can't "miss" by re-sticking what is already stuck.
+ *
+ * A free function rather than a store method because the trap's roll spans
+ * two inventories now (doc 30 §1.4) — the bag AND the stepper's held item —
+ * and the store methods below both need the same answer without one of them
+ * calling the other through `this`.
+ */
+function stickableSlotIndices(inventory: readonly InventoryItem[]): number[] {
+    return inventory.flatMap((slot, index) =>
+        !slot.sticky && slot.count > 0 ? [index] : [],
+    );
 }
 
 /**
@@ -102,6 +118,19 @@ export interface DungeonTurnState {
     minimapStairs: MinimapStair[];
     minimapItems: { x: number; y: number }[];
     terrainData: number[][] | null;
+    /**
+     * This floor's visibility level (doc 30 §1.3), set by the scene on every
+     * floor build from `darknessForFloor`. The store holds it because three
+     * unrelated things have to agree about it — the mask over the field, the
+     * engine's exploration marking and the Z-target list — and only one of
+     * them has the registry in reach.
+     */
+    floorDarkness: DarknessLevel;
+    /**
+     * A Luminous Orb has lit this floor for the rest of it. Floor-scoped, and
+     * meaningless on a floor whose `floorDarkness` is `none`.
+     */
+    floorLit: boolean;
     /** Dev-only damage tuning traces (doc 01 tuning workflow). */
     damageTraces: DamageTrace[];
     damageTraceEnabled: boolean;
@@ -187,6 +216,8 @@ const initialState: DungeonTurnState = {
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
     terrainData: null,
+    floorDarkness: 'none' as DarknessLevel,
+    floorLit: false,
     damageTraces: [],
     damageTraceEnabled: false,
     bagCap: 16,
@@ -281,6 +312,8 @@ export const DungeonTurnStore = signalStore(
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
                 terrainData: null,
+                floorDarkness: 'none' as DarknessLevel,
+                floorLit: false,
                 damageTraces: [],
                 missionObjectives: [],
                 runMoney: 0,
@@ -499,16 +532,45 @@ export const DungeonTurnStore = signalStore(
             return { ...slot, count: take };
         },
         /**
-         * Sticky Trap (doc 30 §1.2): glue one random pile to the bag, and
-         * report what it ruined — null when there was nothing left to ruin.
-         * Picks among CLEAN piles, so a second trap can't "miss" by
-         * re-sticking what is already stuck.
+         * The bag slots a Sticky Trap is allowed to glue down, by INDEX:
+         * clean and non-empty, so a second trap can't "miss" by re-sticking
+         * what is already stuck.
+         *
+         * Exposed rather than kept inside `makeRandomItemSticky` because the
+         * trap's roll is no longer bag-only (doc 30 §1.4): the stepper's HELD
+         * item is a candidate too, and the two have to share ONE seeded draw
+         * or the stream advances differently depending on what the party was
+         * carrying. The caller counts these, adds the held weight, draws
+         * once, and comes back to `makeInventorySlotSticky` only if the roll
+         * landed in the bag.
+         */
+        stickableSlots(): number[] {
+            return stickableSlotIndices(store.inventory());
+        },
+        /**
+         * Glue ONE slot down and report what it ruined (null for an index
+         * that is out of range or already stuck).
          *
          * One SLOT, not every pile of that item (doc 30 §1.4): with a stack
          * of 99 Oran Berries and an overflow stack of 21, the trap takes one
          * of them. A stuck pile that shares an item with a clean one stays
          * its own slot, so the split can push the bag one slot over its cap
          * — deliberate: the trap is supposed to cost you room.
+         */
+        makeInventorySlotSticky(index: number): string | null {
+            const slot = store.inventory()[index];
+            if (!slot || slot.sticky || slot.count <= 0) return null;
+            patchState(store, s => ({
+                inventory: s.inventory.map((i, idx) =>
+                    idx === index ? { ...i, sticky: true } : i,
+                ),
+            }));
+            return slot.itemKey;
+        },
+        /**
+         * Glue one random BAG pile down — the debug hook's Sticky Trap
+         * (`__pmdTestApi.stickRandomItem`), and the shape the real trap had
+         * before held items joined its roll.
          *
          * `randInt`, not `Math.random` — every gameplay roll rides the
          * seeded stream (doc 10 §2), and the trap rolls are drained at one
@@ -517,18 +579,16 @@ export const DungeonTurnStore = signalStore(
          * someone stepped on one.
          */
         makeRandomItemSticky(): string | null {
-            const clean = store
-                .inventory()
-                .map((slot, index) => ({ slot, index }))
-                .filter(e => !e.slot.sticky && e.slot.count > 0);
-            if (clean.length === 0) return null;
-            const pick = clean[randInt(clean.length)];
+            const inventory = store.inventory();
+            const slots = stickableSlotIndices(inventory);
+            if (slots.length === 0) return null;
+            const index = slots[randInt(slots.length)];
             patchState(store, s => ({
                 inventory: s.inventory.map((i, idx) =>
-                    idx === pick.index ? { ...i, sticky: true } : i,
+                    idx === index ? { ...i, sticky: true } : i,
                 ),
             }));
-            return pick.slot.itemKey;
+            return inventory[index].itemKey;
         },
         /**
          * Cleanse Orb: unstick the whole bag and re-merge what the split
@@ -718,6 +778,10 @@ export const DungeonTurnStore = signalStore(
                 statusEffects: [],
                 weather: null,
                 exploredTiles: [],
+                // Darkness is re-declared by the scene on every floor build
+                // (and a lit floor's light does not travel down the stairs).
+                floorDarkness: 'none' as DarknessLevel,
+                floorLit: false,
                 unpaidItems: [],
                 shopHostile: false,
                 onShopCarpet: false,
@@ -770,6 +834,20 @@ export const DungeonTurnStore = signalStore(
         },
         setTerrainData(terrain: number[][]) {
             patchState(store, { terrainData: terrain });
+        },
+        /** Declare this floor's darkness (doc 30 §1.3) — scene, per build. */
+        setFloorDarkness(level: DarknessLevel) {
+            patchState(store, { floorDarkness: level, floorLit: false });
+        },
+        /**
+         * Luminous Orb: the floor is lit for the rest of it. Returns false
+         * when there was no darkness to burn off, so the caller can say so
+         * instead of claiming an effect the player cannot see.
+         */
+        lightFloor(): boolean {
+            if (store.floorDarkness() === 'none' || store.floorLit()) return false;
+            patchState(store, { floorLit: true });
+            return true;
         },
         endDungeon() {
             // Combat messages are synchronous; capture only after the final faint line.
