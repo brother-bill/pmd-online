@@ -113,6 +113,7 @@ import { emitMoveVfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx'
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import { assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import { participantsFor } from '../../../shared/lib/multiplayer/floor-state';
 import { recallParty } from '../../services/party/remembered-party';
 import {
     BOSS_BATTLE_BGM,
@@ -357,7 +358,15 @@ export class DungeonScene extends BaseScene {
      * `enemyDefeated` echo — id → last time we reported it (see
      * reassertPendingDefeats).
      */
-    private pendingDefeatReports = new Map<string, number>();
+    private pendingDefeatReports = new Map<string, { lastSentAt: number; byPlayer: boolean }>();
+    /**
+     * Enemies whose EXP this client has already banked — our own kills
+     * (paid by the engine's local award) and teammates' kills we took a cut
+     * of. A defeat reaches us twice on purpose: once as the ordered event,
+     * again in any host snapshot that lists it, and the second one must not
+     * pay us a second time.
+     */
+    private creditedDefeats = new Set<string>();
 
     /** Same-floor party ghosts (doc 10 §2 presence), keyed by peer id. */
     private ghostSprites = new Map<
@@ -1090,14 +1099,16 @@ export class DungeonScene extends BaseScene {
             return;
         }
         const now = Date.now();
-        for (const [enemyId, lastSentAt] of [...this.pendingDefeatReports]) {
+        for (const [enemyId, report] of [...this.pendingDefeatReports]) {
             if (this.floorSync.isEnemyDefeatedShared(enemyId)) {
                 this.pendingDefeatReports.delete(enemyId);
                 continue;
             }
-            if (now - lastSentAt < DEFEAT_REASSERT_INTERVAL_MS) continue;
-            this.pendingDefeatReports.set(enemyId, now);
-            this.floorSync.reportEnemyDefeated(enemyId);
+            if (now - report.lastSentAt < DEFEAT_REASSERT_INTERVAL_MS) continue;
+            // Replayed verbatim, `byPlayer` included: a retry that forgot
+            // the team earned this kill would pay the party nothing.
+            this.pendingDefeatReports.set(enemyId, { ...report, lastSentAt: now });
+            this.floorSync.reportEnemyDefeated(enemyId, report.byPlayer);
         }
     }
 
@@ -2504,7 +2515,17 @@ export class DungeonScene extends BaseScene {
                     { ...enemy.position },
                     enemy.isShiny === true,
                 );
-            this.floorSync.onEnemyDefeated = enemyId => this.removeReplicatedEnemy(enemyId);
+            // A teammate's kill: bank our share BEFORE the body leaves the
+            // sim — the award reads the species and level off our own copy
+            // of the enemy, which is the one thing in this that never
+            // crossed the wire.
+            this.floorSync.onEnemyDefeated = (enemyId, _byPeerId, participants) => {
+                this.creditSharedDefeat(enemyId, participants);
+                this.removeReplicatedEnemy(enemyId);
+            };
+            // Only BALANCE.multiplayerXpShare 'split' reads this.
+            this.turnEngine.xpParticipantCount = enemyId =>
+                Math.max(1, this.floorSync.defeatParticipants(enemyId).length);
             // Floor turn limit (doc 30 §1.3): the counter is the shared floor
             // clock, so every client reaches the limit on the same round —
             // but only the host ORDERS the eject, and the rest settle their
@@ -2646,6 +2667,7 @@ export class DungeonScene extends BaseScene {
             this.lastEnemyHpSync.clear();
             this.enemyDriftStrikes.clear();
             this.pendingDefeatReports.clear(); // enemy ids don't outlive a floor
+            this.creditedDefeats.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
             this.session.onStairsVote = (payload, fromPeerId) => {
@@ -3676,14 +3698,26 @@ export class DungeonScene extends BaseScene {
             // Enemy lifecycle sync (doc 10 §2): our sim's KO is first-claim
             // arbitrated by the host so the enemy dies on every screen
             if (this.session.isActive() && isReplicatedEnemyId(data.entityId)) {
+                // Our own kill already paid us through the engine's local
+                // award — the ordered echo and any later snapshot must not
+                // pay for it twice.
+                this.creditedDefeats.add(data.entityId);
+                // Did the TEAM earn this one? A trap, a Destiny Bond, one
+                // enemy's Explosion taking another with it — none of those
+                // pay a solo player either, and the party's EXP fan-out
+                // hangs off this flag, so it must not pay one here.
+                const byPlayer = this.wasPlayerKill(data.defeatedBy);
                 // Remember it until the host's ordered `enemyDefeated` event
                 // comes back — intents are fire-and-forget, and a lost one
                 // used to leave the enemy dead here and alive everywhere else
                 // forever (see reassertPendingDefeats).
                 if (!this.floorSync.isHosting()) {
-                    this.pendingDefeatReports.set(data.entityId, Date.now());
+                    this.pendingDefeatReports.set(data.entityId, {
+                        lastSentAt: Date.now(),
+                        byPlayer,
+                    });
                 }
-                this.floorSync.reportEnemyDefeated(data.entityId);
+                this.floorSync.reportEnemyDefeated(data.entityId, byPlayer);
             }
             if (data.entityId.startsWith('escort-')) {
                 this.dungeonTurnStore.addMessage(
@@ -5023,6 +5057,12 @@ export class DungeonScene extends BaseScene {
         for (const enemyId of state.defeatedEnemies) {
             const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
             if (!enemy) continue;
+            // Upstream has no acks (doc 10 §4): a defeat event that never
+            // reached us would otherwise cost us the EXP of a fight we were
+            // in, permanently. The snapshot carries the frozen roster, so
+            // the kills we slept through still pay here — exactly once,
+            // `creditedDefeats` sees to that.
+            this.creditSharedDefeat(enemyId, participantsFor(state, enemyId));
             enemy.stats.hp = 0;
             this.turnEngine?.removeEntity(enemy);
         }
@@ -5103,6 +5143,48 @@ export class DungeonScene extends BaseScene {
         }).get('b');
         if (!free || (free.x === here.x && free.y === here.y)) return;
         this.rollbackPlayerTo(free);
+    }
+
+    /**
+     * Did one of OUR bodies land this kill — the leader, or an ally?
+     *
+     * The same question `defeatEntity` asks before it pays a local award
+     * (`killer.isPlayer || killer.isAlly`), asked from the defeat EVENT so
+     * the party's fan-out can ask it too. Everything else — a trap, a
+     * Destiny Bond, an enemy's Explosion catching its neighbour — earns the
+     * team nothing here exactly as it earns a solo player nothing.
+     */
+    private wasPlayerKill(defeatedBy: string): boolean {
+        if (!defeatedBy) return false;
+        if (defeatedBy === this.playerAdapter?.id) return true;
+        return this.entityGrid?.getAllAllies().some(ally => ally.id === defeatedBy) === true;
+    }
+
+    /**
+     * EXP fan-out (owner report 2026-09-21). A teammate landed the kill; if
+     * the host's frozen roster says we were in that fight, our team is paid
+     * for it here, on our own client, through the engine's normal award —
+     * so a level-up gained on a teammate's kill learns its moves, gains its
+     * stats, prints its line and plays its fanfare like any other.
+     *
+     * Three things make it safe to call from more than one place, which it
+     * is (the ordered event, and the snapshot back-stop for a client that
+     * missed it):
+     *  - `creditedDefeats` makes it exactly-once per enemy per floor,
+     *  - a kill we are not in the roster of pays nothing at all,
+     *  - and it needs our own live copy of the enemy for the species/level,
+     *    so it has to run before that copy is removed.
+     */
+    private creditSharedDefeat(enemyId: string, participants: readonly string[]): void {
+        if (!participants.includes(this.session.selfId)) return;
+        if (this.creditedDefeats.has(enemyId)) return;
+        const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
+        if (!enemy) return;
+        this.creditedDefeats.add(enemyId);
+        void this.turnEngine?.awardSharedExperience(
+            { speciesName: enemy.speciesName, level: enemy.stats.level },
+            participants.length,
+        );
     }
 
     private removeReplicatedEnemy(enemyId: string): void {
