@@ -28,6 +28,7 @@
  *   node scripts/mp-two-clients.mjs                 # headed, pair, then leave both open
  *   node scripts/mp-two-clients.mjs --watch         # + desync watcher
  *   node scripts/mp-two-clients.mjs --dungeon       # + both enter a dungeon together
+ *   node scripts/mp-two-clients.mjs --dungeon --items   # + the floor-item scenario
  *   node scripts/mp-two-clients.mjs --headless --watch --seconds 90
  *
  * Flags:
@@ -35,11 +36,14 @@
  *   --headless      no windows (CI / quick capture)
  *   --watch         poll both clients and report only DISAGREEMENTS
  *   --dungeon       after pairing, take both into Tiny Woods
+ *   --items         run the floor-item scenario (implies --dungeon)
  *   --seconds <n>   exit after n seconds (default: stay open until Ctrl-C)
  *   --quiet         suppress the [MPSync] stream, keep desync reports
  *
- * This is a DEBUG harness, not a spec: it asserts nothing and fails nothing.
- * It exists so a human (or an agent) can watch two clients disagree.
+ * This is a DEBUG harness, not a spec — with ONE exception. `--items` is a
+ * SCENARIO: it drives a sequence and prints ✓/✗ per step, and exits non-zero
+ * if any step failed, because "does the host see the item" is a yes/no
+ * question with a right answer and no human worth making watch for it.
  */
 
 import { createRequire } from 'node:module';
@@ -98,7 +102,8 @@ const opt = (n, d) => {
 const URL = opt('url', 'http://localhost:4201');
 const HEADLESS = flag('headless');
 const WATCH = flag('watch');
-const DUNGEON = flag('dungeon');
+const ITEMS = flag('items');
+const DUNGEON = flag('dungeon') || ITEMS;
 const QUIET = flag('quiet');
 const SECONDS = Number(opt('seconds', '0'));
 
@@ -155,6 +160,149 @@ async function openPartyDialog(page) {
     await page.evaluate(() => window.__pmdTestApi.openHubStation('party'));
     const partyTab = page.getByRole('tab', { name: /party/i });
     if (await partyTab.count()) await partyTab.first().click().catch(() => {});
+}
+
+/**
+ * The floor-item scenario (owner report 2026-09-21, ticket #462).
+ *
+ * "Multiplayer - items not sharing, dropping items not synced… Player who
+ * is not host is able to pick up items host snatches even though host
+ * can't… I think snatching should be the way it works."
+ *
+ * The ruling is SNATCH: the first player to claim a floor item gets it and
+ * everyone else sees it vanish, no matter who is host. The old bug was that
+ * the rule ran in exactly ONE direction, so every step below is run from
+ * both sides — that symmetry IS the test:
+ *
+ *   1. host picks first  → the guest loses the item and cannot take it
+ *   2. guest picks first → the HOST loses the item and cannot take it
+ *   3. host drops        → the guest sees it on that tile
+ *   4. guest drops       → the host sees it on that tile
+ *   5. drop, then snatch → the dropped item is claimable like any other,
+ *                          and vanishes for the client that lost the race
+ *
+ * Items are laid down with `placeFloorItem`, which replicates NOTHING: it
+ * stands in for the seeded spawn both clients already agree on, so what is
+ * under test is the claim, not the placement. Pickups go through
+ * `takeFloorItem`, which is the real tile handler — same `ITEM_PICKED_UP`,
+ * same claim intent as walking onto the tile.
+ */
+async function runItemScenario(host, guest) {
+    const failures = [];
+    const check = (label, ok, detail = '') => {
+        console.log(`  ${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+        if (!ok) failures.push(label);
+    };
+
+    // The leader's TILE — `playerPos()` is world pixels, which is not what
+    // a tile-keyed item ledger is addressed by.
+    const pos = c =>
+        c.page.evaluate(() => window.__pmdTestApi.dungeonState().player?.position ?? null);
+    const floorItems = c => c.page.evaluate(() => window.__pmdTestApi.floorItems());
+    /** Lay `itemKey` on an ABSOLUTE tile (the api takes leader-relative). */
+    const placeAt = async (c, itemKey, at) => {
+        const me = await pos(c);
+        return c.page.evaluate(
+            ([k, dx, dy]) => window.__pmdTestApi.placeFloorItem(k, dx, dy),
+            [itemKey, at.x - me.x, at.y - me.y],
+        );
+    };
+    /** Take from an ABSOLUTE tile, through the real pickup + claim. */
+    const takeAt = async (c, at) => {
+        const me = await pos(c);
+        return c.page.evaluate(
+            ([dx, dy]) => window.__pmdTestApi.takeFloorItem(dx, dy),
+            [at.x - me.x, at.y - me.y],
+        );
+    };
+    const hasItemAt = async (c, at) =>
+        (await floorItems(c)).some(i => i.x === at.x && i.y === at.y);
+    const messages = c =>
+        c.page.evaluate(() => (window.__pmdTestApi.dungeonState().messages ?? []).join(' | '));
+
+    /**
+     * Claims and drops cross the wire as intents and come back as ordered
+     * events, so nothing here is synchronous. Poll rather than sleep: a
+     * fixed wait is either a flake or a tax, and this harness runs on a box
+     * whose spare CPU is not a constant.
+     */
+    const settles = async (fn, timeout = 8_000) => {
+        const deadline = Date.now() + timeout;
+        for (;;) {
+            if (await fn()) return true;
+            if (Date.now() > deadline) return false;
+            await new Promise(r => setTimeout(r, 200));
+        }
+    };
+
+    console.log('\n  ── floor items: snatch arbitration ──\n');
+
+    // ── 1 & 2: one item, one tile, the race run from each side ──────────
+    for (const [first, second] of [[host, guest], [guest, host]]) {
+        const label = first === host ? 'host picks first' : 'peer picks first';
+        // A tile both clients agree about: the FIRST client's own feet.
+        const at = await pos(first);
+        await placeAt(first, 'oran_berry', at);
+        await placeAt(second, 'oran_berry', at);
+        check(
+            `${label}: both clients start with an item on ${at.x},${at.y}`,
+            (await hasItemAt(first, at)) && (await hasItemAt(second, at)),
+        );
+
+        const taken = await takeAt(first, at);
+        check(`${label}: the first client gets it`, taken === 'oran_berry', String(taken));
+
+        // THE regression. Before the ledger a claim's verdict reached only
+        // the winner, so the other client kept the item — and could take it.
+        check(
+            `${label}: it vanishes for the other client`,
+            await settles(async () => !(await hasItemAt(second, at))),
+        );
+        const second_take = await takeAt(second, at);
+        check(`${label}: the other client cannot take it`, second_take === null,
+            String(second_take));
+    }
+
+    // ── 3, 4 & 5: a drop, from each side, then a race for the drop ──────
+    for (const dropper of [host, guest]) {
+        const other = dropper === host ? guest : host;
+        const label = dropper === host ? 'host drops' : 'peer drops';
+        await dropper.page.evaluate(() => window.__pmdTestApi.addToRunInventory('apple_red', 1));
+        const before = new Set((await floorItems(other)).map(i => `${i.x},${i.y}`));
+        check(
+            `${label}: the drop goes through locally`,
+            (await dropper.page.evaluate(() => window.__pmdTestApi.dropFloorItem('apple_red'))) === true,
+        );
+
+        // "it's not appearing for other players to see. Player host doesn't
+        // see it." Both halves of that, one loop.
+        let at = null;
+        const appeared = await settles(async () => {
+            const fresh = (await floorItems(other)).filter(
+                i => i.itemKey === 'apple_red' && !before.has(`${i.x},${i.y}`),
+            );
+            at = fresh[0] ?? null;
+            return at !== null;
+        });
+        check(`${label}: the other client materializes it`, appeared,
+            at ? `${at.x},${at.y}` : 'never appeared');
+        if (!appeared) continue;
+
+        // A dropped item is a REAL item: snatchable like any other, by
+        // whoever claims it first — here, the client that did not drop it.
+        const grabbed = await takeAt(other, at);
+        check(`${label}: the other client can snatch the drop`, grabbed === 'apple_red',
+            String(grabbed));
+        check(
+            `${label}: the snatched drop vanishes for the dropper`,
+            await settles(async () => !(await hasItemAt(dropper, at))),
+        );
+        check(`${label}: the dropper cannot take it back`, (await takeAt(dropper, at)) === null);
+    }
+
+    note(`host log: ${await messages(host)}`);
+    note(`guest log: ${await messages(guest)}`);
+    return failures;
 }
 
 async function main() {
@@ -255,6 +403,22 @@ async function main() {
         const hostA = await a.page.evaluate(() => window.__pmdTestApi.isFloorHost());
         const hostB = await b.page.evaluate(() => window.__pmdTestApi.isFloorHost());
         note(`floor host — A:${hostA} B:${hostB}`);
+
+        if (ITEMS) {
+            const host = hostA ? a : b;
+            const guest = hostA ? b : a;
+            const failures = await runItemScenario(host, guest);
+            if (failures.length) {
+                console.log(`\n  ${failures.length} item step(s) FAILED\n`);
+                await browser.close();
+                process.exit(1);
+            }
+            console.log('\n  all item steps passed\n');
+            if (!WATCH && SECONDS === 0) {
+                await browser.close();
+                return;
+            }
+        }
     }
 
     // ── the desync watcher ─────────────────────────────────────────────────

@@ -3408,6 +3408,68 @@ export class TurnEngine implements TurnEngineContext {
         return swapped;
     }
 
+    /** Probe/debug: the floor items still on this client's board. */
+    debugFloorItems(): { x: number; y: number; itemKey: string; count: number }[] {
+        return this.dungeonState
+            .getItemLocations()
+            .map(i => ({ x: i.x, y: i.y, itemKey: i.itemKey, count: i.count }))
+            .sort((a, b) => a.y - b.y || a.x - b.x);
+    }
+
+    /**
+     * Probe/debug: lay a floor item near the leader and report the tile.
+     * `placeTrap`'s item twin, and deliberately SILENT — it emits no
+     * `ITEM_DROPPED`, so in a party it replicates nothing. That is what the
+     * two-client harness needs to stand in for the seeded spawn: both
+     * clients place the same item on the same tile, exactly as generation
+     * would have, and the claim race that follows is the thing under test.
+     */
+    debugPlaceFloorItem(itemKey: string, dx = 0, dy = 0, count = 1): GridPosition | null {
+        if (!getItemDef(itemKey)) return null;
+        const pos = this.playerAdapter.position;
+        const at = { x: pos.x + dx, y: pos.y + dy };
+        if (dx !== 0 || dy !== 0) {
+            if (!this.isWalkable(at)) return null;
+        }
+        this.dungeonState.setItemAt(at.x, at.y, itemKey, count);
+        return at;
+    }
+
+    /**
+     * Probe/debug: take what is on a tile through the REAL tile handler —
+     * same pickup, same `ITEM_PICKED_UP`, same multiplayer claim as walking
+     * onto it. `dx`/`dy` are relative to the leader and default to its own
+     * tile. Returns the item taken, or null if there was nothing to take.
+     *
+     * The tile is an argument (rather than always the leader's feet) for the
+     * two-client item scenario: two players cannot stand on the same square,
+     * so racing them for one item any other way means steering both of them
+     * across the floor — which measures the pathfinder, not the claim.
+     */
+    debugTakeFloorItem(dx = 0, dy = 0): string | null {
+        const pos = this.playerAdapter.position;
+        const at = { x: pos.x + dx, y: pos.y + dy };
+        // Items only. `checkTile` also resolves stairs and traps, and this
+        // is addressed at a tile the leader is not standing on — springing
+        // something across the room is not what any caller asked for.
+        const item = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+        if (!item || item.pickedUp) return null;
+        const result = this.tileHandler.checkTile(this.playerAdapter, at, this);
+        return result.type === 'item' ? result.itemKey ?? null : null;
+    }
+
+    /**
+     * Probe/debug: put a bag item on the floor through the REAL scatter path
+     * (the one the Trip trap uses) — so it walks outward for a free tile,
+     * emits `ITEM_DROPPED`, and replicates to the party like any other drop.
+     */
+    debugDropFloorItem(itemKey: string): boolean {
+        if (this.store.looseCount(itemKey) < 1) return false;
+        this.store.removeFromInventory(itemKey, 1);
+        this.scatterItem(itemKey, this.playerAdapter.position);
+        return true;
+    }
+
     /** Probe/debug: throw NOW through the real handler (skips the prompt). */
     async debugThrowItem(itemKey: string, direction?: Direction8): Promise<boolean> {
         if (direction) this.playerAdapter.direction = direction;

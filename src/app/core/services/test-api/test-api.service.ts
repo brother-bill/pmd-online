@@ -1456,6 +1456,29 @@ export class TestApiService {
                 this.store.addToInventory(itemKey, count),
 
             /**
+             * Floor items THIS client can still see, sorted so two clients'
+             * answers can be compared directly. The multiplayer item probes
+             * live or die on this: "who sees what on which tile" is the
+             * whole of the 2026-09-21 snatch report, and presence/enemy
+             * views never carried it.
+             */
+            floorItems: () => this.turnEngine?.debugFloorItems() ?? [],
+            /**
+             * Lay an item near the leader, replicating NOTHING — the stand-in
+             * for a seeded spawn both clients already agree on. See
+             * `TurnEngine.debugPlaceFloorItem`.
+             */
+            placeFloorItem: (itemKey: string, dx = 0, dy = 0, count = 1) =>
+                this.turnEngine?.debugPlaceFloorItem(itemKey, dx, dy, count) ?? null,
+            /** Take what is on a tile (leader-relative), through the real
+             *  pickup + multiplayer claim. */
+            takeFloorItem: (dx = 0, dy = 0) =>
+                this.turnEngine?.debugTakeFloorItem(dx, dy) ?? null,
+            /** Put a bag item on the floor through the real scatter + drop. */
+            dropFloorItem: (itemKey: string) =>
+                this.turnEngine?.debugDropFloorItem(itemKey) ?? false,
+
+            /**
              * Rolling log of PLAY_PARTICLE / PLAY_BEAM payloads this client
              * received (tagged `event: 'particle' | 'beam'`) — MP VFX-parity
              * probes assert an OBSERVER really renders a teammate's move
