@@ -3407,15 +3407,50 @@ export class TurnEngine implements TurnEngineContext {
         if (!occupant) {
             this.entityGrid.add(adapter);
         } else if (occupant !== adapter) {
-            // Something claimed our tile while we were down — stand up on
-            // a free tile instead of inside another body
-            const pos = this.findRandomWalkableTile(adapter);
+            // Somebody walked onto our tile while we lay there — which is
+            // the whole point of a dead player not reserving one — so stand
+            // up on the NEAREST free tile instead of inside their body.
+            const pos = this.findNearestFreeTile(adapter, adapter.position);
             if (pos) {
                 adapter.warpTo(pos);
                 this.entityGrid.add(adapter);
             }
         }
         this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * Closest standable, unoccupied tile to `from` (the tile itself counts).
+     *
+     * Deliberately a deterministic ring walk and NOT `findRandomWalkableTile`:
+     * a revive happens on ONE client while the rest of the party plays on, and
+     * every `randInt` it drew would advance that client's seeded gameplay
+     * stream past everyone else's (rng.ts — one draw per call, determinism).
+     * Expanding chebyshev rings in a fixed scan order, so two clients asked
+     * the same question of the same board also get the same answer.
+     */
+    private findNearestFreeTile(
+        entity: DungeonEntity,
+        from: GridPosition,
+        maxRadius = 8,
+    ): GridPosition | null {
+        const free = (pos: GridPosition) =>
+            this.isWalkableFor(entity, pos) &&
+            // Warping INTO a wall strands non-ghosts watching a ghost
+            // arrive; keep revives on open tiles for everyone.
+            this.isWalkable(pos) &&
+            !this.getEntityAt(pos);
+        if (free(from)) return { ...from };
+        for (let radius = 1; radius <= maxRadius; radius++) {
+            for (let dx = -radius; dx <= radius; dx++) {
+                for (let dy = -radius; dy <= radius; dy++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+                    const pos = { x: from.x + dx, y: from.y + dy };
+                    if (free(pos)) return pos;
+                }
+            }
+        }
+        return null;
     }
 
     /** A new spar game restores the local fighter; peers restore their own copies. */
@@ -4134,6 +4169,14 @@ export class TurnEngine implements TurnEngineContext {
         if (this.tryReviverIntercept(this.playerAdapter)) return true;
 
         this.playerAdapter.stats.hp = 0;
+        // Death leaves the board (owner report 2026-09-21). The combat
+        // defeat pipeline already takes the body off the grid, but the
+        // upkeep deaths — starvation, DoT, weather, a trap — reach here
+        // without going through it, and a corpse left in the index reserves
+        // its tile: a teammate walking over it could not have their MIRROR
+        // placed here, so their ghost and the entity enemies swing at drift
+        // apart. `remove` is idempotent, so doing it for every path is safe.
+        this.entityGrid.remove(this.playerAdapter);
         if (this.mpSpectatorDown?.()) {
             // Teammates still standing: we go DOWN, not out. The engine
             // keeps running (the player-phase idles while hp is 0) so
