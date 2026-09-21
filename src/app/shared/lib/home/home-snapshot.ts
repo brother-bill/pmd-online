@@ -6,6 +6,7 @@ import { sanitizeHouseId } from '../../config/house-registry';
 import type { HouseId } from '../../config/house-registry';
 import { sanitizeSwatchRef } from '../../config/swatch-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
+import { RANK_TIERS } from '../../config/rank.config';
 import { sanitizeFlowerState } from './garden';
 import { EXTERIOR_ID } from './placement';
 import type { PlacedItem, RoomLayout } from './placement';
@@ -66,8 +67,13 @@ export interface HomeSnapshot {
     /** Player-card fields, denormalised so the directory needs no join. */
     teamName: string;
     leaderSpecies: string;
-    /** Rank badge glyph (doc 19 §4 player card). */
+    /**
+     * Rank badge glyph (doc 19 §4 player card) — the text/fallback form,
+     * kept beside `rankTier` for cards published by older builds.
+     */
     badge: string;
+    /** Rank tier 1..10; 0 on a card published before the field existed. */
+    rankTier: number;
     visibility: HomeVisibility;
     updatedAt: string;
 }
@@ -247,7 +253,11 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
         residents,
         teamName: str(raw['teamName'], MAX_NAME_LENGTH, 'Rescue Team'),
         leaderSpecies: str(raw['leaderSpecies'], MAX_NAME_LENGTH, 'Unknown'),
-        badge: str(raw['badge'], 4, '⚪'),
+        badge: str(raw['badge'], 4, RANK_TIERS[0].badge.glyph),
+        // Not clamped to a default tier: 0 means "this card never said", and
+        // `rankBadgeView` reads the tier back out of the glyph instead of
+        // announcing a rank the team may not hold.
+        rankTier: Math.max(0, Math.min(RANK_TIERS.length, int(raw['rankTier'], 0))),
         visibility: normalizeVisibility(raw['visibility']),
         updatedAt: str(raw['updatedAt'], 32),
     };

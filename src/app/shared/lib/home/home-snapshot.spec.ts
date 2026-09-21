@@ -54,6 +54,7 @@ function validSnapshot(): HomeSnapshot {
         teamName: 'Team Test',
         leaderSpecies: 'Pikachu',
         badge: '🥉',
+        rankTier: 2,
         visibility: 'public',
         updatedAt: '2026-09-09T00:00:00.000Z',
     };
@@ -252,6 +253,11 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
             // neither of which is a path, a URL or a texture key.
             'house',
             'leaderSpecies',
+            // The rank the card shows, as a NUMBER now as well as a glyph
+            // (doc 04 §Badges): the tier is what names the badge for a
+            // screen reader. Same class of data as `badge` — a label off
+            // the ladder, nothing a save could be written from.
+            'rankTier',
             'residents',
             'rooms',
             'teamName',
