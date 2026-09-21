@@ -375,18 +375,28 @@ export const BALANCE = {
      * How fast ANY grid entity's sprite crosses a tile — leader, ally, enemy.
      *
      * The leader integrates this per frame (`DungeonPlayer.updateMovement`);
-     * everyone else tweens, and asks the engine how long the round's step is
-     * so the two arrive together (`TurnEngine.stepDurationMs`). At a 24px
-     * tile that is 250ms orthogonally and 354ms on a diagonal.
+     * everyone else tweens its OWN distance at this same pace. At a 24px tile
+     * that is 250ms orthogonally and 354ms on a diagonal, for all of them.
      *
-     * Before 2026-09-20 the followers used a FIXED 200ms tween instead, so
-     * an ally crossed its tile 20% early (43% on a diagonal) and then stood
-     * still for the rest of the round — the tile-to-tile hitch that made the
-     * party look choppy next to a leader moving at a constant speed.
+     * Two things this replaced, both in grid-walk.ts with measurements. A
+     * FIXED 200ms tween (before 2026-09-20) crossed a tile 20% early, 43% on
+     * a diagonal, and the ally then stood still for the rest of the round —
+     * the tile-to-tile hitch. Sizing the tween from the leader's REMAINING
+     * step (that day) landed on time at a speed that changed every round,
+     * which reads as shake and, under `pixelArt: true`, as blur.
      */
     dungeonWalkSpeedPxPerSec: 96,
     /** Run button (B / SPACE) multiplier on the walk speed above. */
     dungeonRunSpeedMultiplier: 4,
+    /**
+     * The most a DRIFTED follower may outrun the pace above while closing the
+     * gap — not a speed anything walks at, a ceiling on catching up.
+     *
+     * Drift past what this buys in one step is resynced instantly rather than
+     * sprinted; `maxCatchUpStepPx` in grid-walk.ts is where that is decided
+     * and why. At 2 the reach is ~2.8 tiles.
+     */
+    followerCatchUpSpeedMultiplier: 2,
 
     // ─── Combat feel (combat-resolver) ───
     /** Base crit chance before IQ bonuses. */
