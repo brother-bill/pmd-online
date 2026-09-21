@@ -19,6 +19,7 @@ import {
 } from '../../../../core/services/home/home-residents.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PanelNotATabStopDirective } from '../panel-not-a-tab-stop.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
@@ -95,6 +96,7 @@ type ResidentSide = 'here' | 'waiting';
         TabList,
         Tab,
         TabPanel,
+        PanelNotATabStopDirective,
         TabContent,
     ],
     template: `
@@ -136,19 +138,15 @@ type ResidentSide = 'here' | 'waiting';
             </div>
 
             @for (tab of sides; track tab) {
-            <!-- (focus) on the PANEL, not on anything in it: @angular/aria
-                 gives a visible tabpanel tabindex="0", and the app's one
-                 focus ring is inset on :focus — so landing on the panel
-                 painted a gold border around the whole grid and told the
-                 player the grid was "selected" (owner, 2026-09-20). A
-                 tabpanel whose content is focusable does not need to hold
-                 focus, so it hands it straight on to the roving cursor. -->
+            <!-- Not a tab stop: the panel's content is the grid's own roving
+                 cursor, so Tab from the strip lands on the cell, once. See
+                 appPanelNotATabStop for why the library says otherwise. -->
             <div
                 class="pane"
                 ngTabPanel
+                appPanelNotATabStop
                 [value]="tab"
-                [preserveContent]="false"
-                (focus)="onPaneFocus($event)">
+                [preserveContent]="false">
                 <ng-template ngTabContent>
                     <ul
                         class="grid"
@@ -693,20 +691,6 @@ export class HomeResidentsDialogComponent {
         this.side.set(value);
         this.panelEntry.set(null);
         this.cursor.set(0);
-    }
-
-    /**
-     * The tabpanel hands focus straight on. `@angular/aria` gives a visible
-     * panel `tabindex="0"`, and the app's single focus ring is INSET on
-     * `:focus`, so a panel that keeps focus paints a gold border around the
-     * whole grid — which reads as "the grid is selected" rather than "the
-     * cursor is here" (owner, 2026-09-20). Only when the panel itself is the
-     * target: a focus event bubbling up from a cell must be left alone.
-     */
-    protected onPaneFocus(event: FocusEvent): void {
-        if (event.target !== event.currentTarget) return;
-        if (this.panelEntry()) this.focusPanel();
-        else this.grid()?.focusCursor();
     }
 
     /**
