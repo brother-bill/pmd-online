@@ -1,7 +1,12 @@
 import type { Scene } from 'phaser';
 import { tileToWorld } from '../../../config/dungeon.config';
 import { deltaToDir } from '../grid-util';
-import { clampStepDurationMs, defaultStepDurationMs, walkDurationMs } from '../grid-walk';
+import {
+    clampStepDurationMs,
+    defaultStepDurationMs,
+    maxCatchUpStepPx,
+    walkDurationMs,
+} from '../grid-walk';
 import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import { EnemyAI } from './enemy-ai';
 import { getPMDMove } from '../../pokemon-data';
@@ -195,6 +200,25 @@ export class EnemyEntity implements DungeonEntity {
         // distance-proportional step is what made followers arrive early and
         // freeze, the stutter this replaced (grid-walk.ts has the measurements).
         const stepPx = Math.hypot(targetWorldX - this.sprite.x, targetWorldY - this.sprite.y);
+
+        // Drifted further than a slide can honestly cover: resync instead.
+        //
+        // Duration is bounded by a diagonal because the round will not wait,
+        // so past a point closing the gap means a speed that is no longer
+        // walking — a 5-tile drift would cross 120px in 354ms, 3.5x the
+        // leader, the varying-speed artifact this method was rewritten to
+        // remove, just on the recovery path. `maxCatchUpStepPx` is where that
+        // point is and why; the snap is the same resync `warpTo` does, and a
+        // position that arrived discontinuously is honestly rendered as one.
+        // No real step is anywhere near the bound, so normal walking never
+        // takes this branch.
+        if (stepPx > maxCatchUpStepPx()) {
+            this.sprite.setPosition(targetWorldX, targetWorldY);
+            this.shadow.setPosition(targetWorldX, targetWorldY);
+            this.animationDriver.setIdle(this.direction);
+            return;
+        }
+
         const duration = clampStepDurationMs(
             stepPx > 0 ? walkDurationMs(stepPx, fast) : defaultStepDurationMs(fast),
             fast,
