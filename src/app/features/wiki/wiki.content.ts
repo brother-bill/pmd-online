@@ -600,7 +600,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Wild enemies never use a move above a base power ceiling set by the dungeon’s level: ${BALANCE.enemyMoveBpCapByDL.slice(0, 3).map(row => `${row.bpCap} up to level ${row.maxDL}`).join(', ')}, uncapped after that. It is why an early Zubat cannot open with something enormous.`,
                 'You can give each ally standing orders — seven of them, the same set the original games use — and you can hand leadership to an ally in the middle of a floor.',
                 'A move that hits everything in its range hits your own team too. The menu warns you before you fire one next to a partner.',
-            ], note: 'Allies do not tick status conditions at all. An ally’s poison never hurts it, an enemy’s Leech Seed on your partner drains nothing, and a burn on your partner still weakens its physical damage but never burns away. This is long-standing and known; fixing it changes the balance of every damage-over-time effect at once.' },
+                'Your allies carry their status conditions the way everything else does: a poisoned partner loses HP on the same beat you would, a seed on it drains into whoever planted it, a bind squeezes until its binder walks off, and everything with a timer runs out. An ally can faint to one, and you are asked before a Reviver Seed is spent on it.',
+            ], note: 'An ally ages on ITS OWNER’S clock, not the floor’s: in a party your partner ticks when you act, so a teammate’s fight on the far side of the map never burns your partner’s poison down. Until 2026-09-21 allies did not tick at all.' },
         ],
     },
     {
@@ -1109,7 +1110,6 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Grudge Trap is the one canon trap with no entry.',
                 'Nothing reveals traps on the minimap. That was a separate pair of glasses in the original games and this one does not have it — the X-Ray pair shows items and Pokémon only.',
                 'The Secret Bazaar, sealed chambers and their keys, deposit boxes, and the darkness that shrinks your sight on some floors are all absent.',
-                'Allies do not tick status conditions, so an ally’s poison never hurts it and a seed on your partner drains nothing.',
                 'Held items never become sticky, although bag items do.',
                 'Move linking, egg moves and a move relearner do not exist.',
                 'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',

@@ -106,7 +106,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `home-visit-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One button a card; the Directory's two lists became one with the live peers pinned first |
 | `bulletin-board-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One control a row; the five tabs share one list, the action column moved beside the text to make the cards uniform, and the pinned notes stay prose OUTSIDE the list |
 | `trade-post-dialog` | `.tab-panel` | chooser ×3 of 5 tabs | **cursor lists — shipped, §7b.** Stall / Vault / Imports window; the Market is a sortable data table with its OWN keyset pager and Parcels has two-control rows (§7a's grid case) — both keep the body scroll |
-| `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **Aria grid + measured window — shipped, §6b** |
+| `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **Aria grid + measured window — shipped, §6b.** Two columns since 2026-09-21: the row's five actions became a menu anchored to it (§7c) |
 | `storage-dialog` | `.rows.bag` + `.rows.vault` | chooser ×2 | **icon grid — shipped, §6c** (was two cursor lists, §7b). One `appPmdIconGrid` per tab; the locked bin is still the vault grid's tail rather than a third rail, now a flag on a cell |
 | `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | **cursor list + a kept scrollbar — shipped, §7b.** The chooser windows; the details pane beside it is prose and keeps scrolling (§8) |
 | `home-editor` palette | `.rows` | chooser ×2 | **cursor list — shipped, §7b.** Palette and swatches both; `arrowsOut="pass"` because there is no dialog walk to decline Left/Right to |
@@ -990,7 +990,11 @@ One rule, and it is about the ROW, not about the list:
 | exactly one control | `appPmdCursorList` + `appPmdCursorRow` | the directive (`data-pmd-arrow-owner`) |
 | two or more controls | `@angular/aria` `ngGrid` + `appPmdGridWindow` | the Aria grid (`role="grid"`) |
 | a row of ICON cells (the same grid case, N controls) | `@angular/aria` `ngGrid` + `appPmdIconGrid` (§6c) | the Aria grid (`role="grid"`) |
+| MANY actions, or any at phone width (§7c) | the row is one control; the actions are a `app-pmd-row-menu` | the menu (`data-pmd-arrow-owner`) |
 | nothing interactive (a transcript, prose) | neither — it keeps its scrollbar (§8) | nobody |
+
+The fourth row is not a fifth roving model — it is a way of MOVING a row
+from the second row of this table to the first. See §7c.
 
 **There is no third roving model, and adding one is the failure mode this
 table exists to prevent.** The table's last two rows are ONE model with two
@@ -1017,6 +1021,86 @@ The remaining migrations in §7 pick their side from the table: `kecleon-shop`
 `pokemon-selector` and the `home-editor` palette are grid candidates wherever
 their rows carry more than one control, and `hub-menu` / `rescue-reward` stay
 cursor lists. **Those are a follow-up ticket, not this one.**
+
+---
+
+## §7c A row's actions belong in a menu once there are more than two
+
+_Added 2026-09-21, from the register._
+
+> "On mobile, the team register dialog is completely unusable. It's a bad
+> experience on desktop too having 5 buttons per row. Should just be a menu
+> that opens with all 5 options for a pokemon. Maybe we can reduce the
+> height a little too for the rows since the buttons are gone."
+
+§7a's table says which pattern a row of N controls takes. It does not say
+that N should be five, and at the register it was: Info / Lead / Join-Rest /
+Take-Give / Feed, on every one of up to fifty rows. The grid made all of
+them *reachable* — one tab stop, arrows in two dimensions — and reachable is
+not the same as usable. At 390x844 the five buttons wrapped or shrank under
+the 24px target floor (2.5.8), and on a desktop they took the width the
+roster line wanted.
+
+**The move.** The row becomes ONE control with the row's whole summary as
+its accessible name; activating it (click, tap, Enter, Space, pad A) opens
+`app-pmd-row-menu` anchored to it. `COLUMN_COUNT` went 7 → 2 — the checkbox
+and the row — which also retired the leader's `colSpan="2"` placeholder,
+because with the actions in a menu there is nothing left for a row to be
+short of.
+
+**Why the menu is a CDK overlay and not a positioned div.** Two clips and a
+stack, and a `position: absolute` panel loses all three:
+
+1. The list windows its rows (`overflow: hidden`, §6.1) and the frame body
+   clips as well, so a panel anchored inside a row is cut off at the row.
+2. **The dialog is in the browser TOP LAYER.** `@angular/cdk` 21 renders
+   every overlay as `popover="manual"` unless `OVERLAY_DEFAULT_CONFIG` says
+   otherwise, and this app never provides it — so `cdk-dialog-container` is
+   a popover, and no z-index reaches above one. The only thing that does is
+   a LATER popover, which is what a second CDK overlay is.
+3. Escape then lands where it should on its own: CDK's keyboard dispatcher
+   delivers to the topmost overlay only, so Escape closes the menu and
+   cannot reach the dialog underneath it.
+
+`createLibOverlay` (ngx-ui) is the app's one floating-panel primitive and
+gives all three plus flip/push positioning, outside-pointer dismissal and
+focus restore to the trigger. The panel element stays in the owning
+component's template and is lifted by a `DomPortal`, so its bindings keep
+working while it is up.
+
+**The pad needs a seam that the keyboard does not.** A key event carries a
+target, so a widget claims the arrows in the DOM (`data-pmd-arrow-owner`)
+and `DialogService`'s capture-phase walk stands down — §7a's first seam,
+unchanged. A gamepad button carries nothing: it arrives as a named action on
+an observable every subscriber sees, and the portaled panel is not inside
+the dialog's pane any more. So `DialogService.claimInput()` is new. While a
+panel holds the claim, B closes the PANEL rather than the dialog, and the
+walk, the A button and the forwarded d-pad scope to the panel's own items.
+It is a stack, so a menu over a menu releases in order.
+
+**And the rows get shorter, which is the point the owner made last.** The
+actions leaving is what paid for it: the move list is one of the things the
+menu's Info opens, so the row went from three text lines beside a 36px
+portrait to two beside a 32px one. 58px → 48px, measured against the same
+list box on the built app:
+
+| viewport | rows visible before | after |
+|---|---|---|
+| 1920x1080 | 2 | 3 |
+| 1440x900 | 3 | 4 |
+| 390x844 (portrait phone, at the 1.3 floor) | 6 | 8 |
+
+**Sizing a panel that is portaled out of the pane.** It never sees
+`.pmd-dialog-pane`'s `zoom: var(--ui-magnification)`, so it is authored the
+way every screen-space sibling is (`shared/config/ui-scale.config.ts`): ONE
+magnified font size (`calc(13px * var(--ui-magnification, 3))`, which is
+what a 13px dialog length renders at inside a pane), every other length in
+`em` off it, and an explicit `line-height` — out here `normal` is
+re-resolved and re-rounded per used size.
+
+**When to reach for this.** Three or more actions on a row, or two that do
+not both fit at 390px. Two that fit stay inline: a menu costs a gesture, and
+Withdraw on a storage row is not worth one.
 
 ---
 

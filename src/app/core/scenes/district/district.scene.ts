@@ -23,7 +23,10 @@ import { ChatService } from '../../services/chat/chat.service';
 import { HubChatterService } from '../../services/story/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import {
+    HUB_NPC_ANIMATIONS,
+    HUB_STATION_ANIMATIONS,
+} from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
@@ -816,13 +819,15 @@ export abstract class DistrictScene extends BaseScene {
         if (!station.npcId) return;
         if (forgotten && (station.forgottenAs ?? 'hidden') === 'hidden') return;
         try {
-            // Counter NPCs only idle — skip the ~30 combat/cutscene atlases a
-            // full variant load would fetch per species.
+            // Counter NPCs only idle — one atlas group, not the ~35 a full
+            // variant load would fetch and not the Walk they never play.
+            // A species whose dump has no Idle gets Walk INSTEAD
+            // (`ANIMATION_FALLBACKS`), so it is one group either way.
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 station.npcId,
                 station.npcName ?? station.key,
-                { animations: HUB_NPC_ANIMATIONS, shiny: station.shiny },
+                { animations: HUB_STATION_ANIMATIONS, shiny: station.shiny },
             );
             if (!manager || !this.scene.isActive()) return;
             // The manager is cached per SPECIES, so a variant switch is
@@ -1196,6 +1201,8 @@ export abstract class DistrictScene extends BaseScene {
     ): Promise<void> {
         try {
             const spriteInfo = getPMDSpriteInfo(species);
+            // A ghost WALKS (`updateGhosts` plays it), so unlike the keepers
+            // above it pays for the Walk atlas on purpose.
             const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species, {
                 animations: HUB_NPC_ANIMATIONS,
             });

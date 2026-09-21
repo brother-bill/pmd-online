@@ -12,13 +12,14 @@ import {
 } from './district-map';
 import { mountDistrictMap } from './district-descriptor';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
-import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
+import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS, pierPlankFrame } from './landing-stations';
 import { HUB_DESCRIPTOR, SQUARE_ROADS } from '../hub-world/square-stations';
 import {
     ACTOR_TIE_BREAK,
     DISTRICT_DEPTHS,
     SHADOW_DEPTH_GAP,
     WALKER_FEET_DY,
+    addPaintingFrame,
     districtActorDepth,
     districtPropDepth,
     fadeCameraToBlack,
@@ -84,6 +85,8 @@ interface FakeShape {
     h?: number;
     r?: number;
     texture?: string;
+    /** The frame `add.image` actually resolved — what this object DRAWS. */
+    frame?: FakeFrame;
     depth: number;
     originX?: number;
     originY?: number;
@@ -92,6 +95,76 @@ interface FakeShape {
     body?: FakeBody;
     setOrigin(x: number, y: number): FakeShape;
     setDepth(depth: number): FakeShape;
+}
+
+/**
+ * Phaser's texture frames, faithful in the one respect the Landing's
+ * re-entry bug turned on (`phaser/src/textures/Texture.js`):
+ *
+ * - `add()` moves `firstFrame` off `'__BASE'` the FIRST time a custom frame
+ *   lands on a texture, and never moves it again;
+ * - `get(undefined)` — which is what `add.image(x, y, key)` with no frame
+ *   resolves through — returns `frames[firstFrame]`, not the base frame.
+ *
+ * A texture outlives the scene that loaded it, so the second visit to a map
+ * draws over whatever frames the first visit cut. That is the whole bug, and
+ * it cannot be seen in a single-visit test.
+ */
+interface FakeFrame {
+    name: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+interface FakeTexture {
+    key: string;
+    firstFrame: string;
+    has(name: string): boolean;
+    add(name: string, source: number, x: number, y: number, w: number, h: number): void;
+    get(name?: string): FakeFrame;
+}
+
+interface FakeTextures {
+    /** `TextureManager.addImage`: one source, plus a `__BASE` frame over it. */
+    addImage(key: string, w: number, h: number): FakeTexture;
+    exists(key: string): boolean;
+    /** Phaser hands back the `__MISSING` texture for a key it does not hold. */
+    get(key: string): FakeTexture;
+}
+
+function fakeTexture(key: string, w: number, h: number): FakeTexture {
+    const frames = new Map<string, FakeFrame>();
+    const texture: FakeTexture = {
+        key,
+        firstFrame: '__BASE',
+        has: name => frames.has(name),
+        add(name, _source, x, y, width, height) {
+            if (frames.has(name)) return;
+            frames.set(name, { name, x, y, w: width, h: height });
+            if (texture.firstFrame === '__BASE' && name !== '__BASE') {
+                texture.firstFrame = name;
+            }
+        },
+        get: name => frames.get(name || texture.firstFrame) ?? frames.get(texture.firstFrame)!,
+    };
+    texture.add('__BASE', 0, 0, 0, w, h);
+    return texture;
+}
+
+function fakeTextures(): FakeTextures {
+    const byKey = new Map<string, FakeTexture>();
+    const missing = fakeTexture('__MISSING', 32, 32);
+    return {
+        addImage(key, w, h) {
+            const texture = fakeTexture(key, w, h);
+            byKey.set(key, texture);
+            return texture;
+        },
+        exists: key => byKey.has(key),
+        get: key => byKey.get(key) ?? missing,
+    };
 }
 
 interface FakeScene {
@@ -104,12 +177,21 @@ interface FakeScene {
     readonly tileLayers: string[];
     /** The world bounds the mount set. */
     bounds: { x: number; y: number; w: number; h: number } | null;
+    /** The game-wide texture manager — it OUTLIVES this scene's visits. */
+    readonly textures: FakeTextures;
+    /**
+     * What Phaser's `cleanupScene()` does to the display list on the way out.
+     * The scene instance is reused (`remove: false`), so a second `create`
+     * runs on the same object with an empty display list and warm caches.
+     */
+    shutdown(): void;
 }
 
-function fakeScene(opts: { tileset?: boolean } = {}): FakeScene {
+function fakeScene(opts: { tileset?: boolean; textures?: FakeTextures } = {}): FakeScene {
     const shapes: FakeShape[] = [];
     const grouped: FakeShape[] = [];
     const tileLayers: string[] = [];
+    const textures = opts.textures ?? fakeTextures();
     const state = { bounds: null as FakeScene['bounds'] };
 
     const shape = (partial: Omit<FakeShape, 'setOrigin' | 'setDepth' | 'isStatic'>): FakeShape => {
@@ -143,9 +225,26 @@ function fakeScene(opts: { tileset?: boolean } = {}): FakeScene {
         get bounds() {
             return state.bounds;
         },
+        textures,
+        shutdown() {
+            shapes.length = 0;
+            grouped.length = 0;
+            tileLayers.length = 0;
+        },
         add: {
-            image: (x: number, y: number, texture: string) =>
-                shape({ kind: 'image', x, y, texture, depth: 0 }),
+            image: (x: number, y: number, texture: string, frame?: string) =>
+                shape({
+                    kind: 'image',
+                    x,
+                    y,
+                    texture,
+                    // Resolved the way Phaser resolves it, including the
+                    // frameless case — which is the one that broke.
+                    frame: textures.exists(texture)
+                        ? textures.get(texture).get(frame)
+                        : undefined,
+                    depth: 0,
+                }),
             rectangle: (x: number, y: number, w: number, h: number) =>
                 shape({ kind: 'rect', x, y, w, h, depth: 0 }),
             circle: (x: number, y: number, r: number) =>
@@ -576,6 +675,132 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         // twice — the listeners came off with the first one.
         raced.finishFadeOut();
         expect(raced.pending()).toBe(0);
+    });
+});
+
+/**
+ * A map is still painted on the SECOND visit (owner, 2026-09-21).
+ *
+ * "In the hub world, south room The Landing where we can fish: if I enter the
+ * room, leave, then re-enter the room, most of the room becomes black (nothing
+ * renders other than flowers and Pokémon)."
+ *
+ * The scene instance is reused (`remove: false`) and so is the texture, so the
+ * second visit is a different code path from the first: no loader round trip,
+ * and a painting that the first visit has already CUT A FRAME OUT OF. Phaser
+ * moves a texture's `firstFrame` off `'__BASE'` the moment that happens, and
+ * `add.image(0, 0, key)` with no frame follows `firstFrame` — so the Landing's
+ * 504×720 map was drawn as the 56×8 plank strip `createPierDeck` had borrowed
+ * from it. Everything with a texture of its own (the sea) or an explicit frame
+ * (the deck boards, the flower beds, every Pokémon) was unaffected, which is
+ * what made it read as "the background is just black".
+ *
+ * Both halves of the guard are asserted below: the cut leaves `firstFrame`
+ * alone (`addPaintingFrame`), and the map draw names its frame (`BASE_FRAME`).
+ */
+describe('a painted map survives re-entry', () => {
+    const PAINTINGS = [
+        // The Landing: cuts a plank out of its own painting, and is the map
+        // that went black.
+        {
+            name: 'the Landing',
+            descriptor: SOUTH_DESCRIPTOR,
+            json: SOUTH,
+            from: 'hub',
+            cut: true,
+        },
+        // The Guild Grounds: same plumbing, same round trip, but nothing ever
+        // cuts a frame out of `north.png` — which is why it survives today and
+        // the Landing did not.
+        {
+            name: 'the Guild Grounds',
+            descriptor: NORTH_DESCRIPTOR,
+            json: NORTH,
+            from: 'hub',
+            cut: false,
+        },
+    ];
+
+    it.each(PAINTINGS)('$name draws its whole painting on both visits', entry => {
+        const key = `${entry.descriptor.key}-below`;
+        // The painting IS the map (doc 32 §2), so the loaded texture is the
+        // map's own size — the Landing 504×576, the Guild Grounds 912×696.
+        const { widthPx: width, heightPx: height } = readDistrictMap(
+            entry.json as unknown as TiledMapJson,
+        );
+        const textures = fakeTextures();
+        textures.addImage(key, width, height);
+        // ONE scene instance for both visits, and one texture manager: that is
+        // what `remove: false` plus a warm cache actually leaves behind.
+        const scene = fakeScene({ textures });
+        const json = entry.json as unknown as TiledMapJson;
+        const painting = () => scene.shapes.find(shape => shape.texture === key);
+
+        // ── visit 1 ──
+        mountDistrictMap(scene as never, entry.descriptor, json, { from: entry.from });
+        expect(painting()?.frame).toMatchObject({ x: 0, y: 0, w: width, h: height });
+        // …and the tail of `onDistrictCreate`, which is where the Landing
+        // borrows its planks — after the painting is on screen, which is why
+        // the first visit always looked right.
+        if (entry.cut) {
+            addPaintingFrame(textures.get(key) as never, pierPlankFrame(key), PIER_DECK.slice);
+            expect(textures.get(key).has(pierPlankFrame(key))).toBe(true);
+        }
+        // Cutting a slice out of a painting must not redefine the painting.
+        expect(textures.get(key).firstFrame).toBe('__BASE');
+
+        // ── leave: the display list goes, the texture stays ──
+        scene.shutdown();
+        expect(painting()).toBeUndefined();
+
+        // ── visit 2: no loader round trip — `queueDistrictAssets` skips a
+        // texture that already `exists`, so this is the whole difference ──
+        expect(textures.exists(key)).toBe(true);
+        mountDistrictMap(scene as never, entry.descriptor, json, { from: entry.from });
+
+        const second = painting();
+        expect(second).toBeDefined();
+        expect(second!.texture).not.toBe('__MISSING');
+        expect(second!.frame).toMatchObject({ x: 0, y: 0, w: width, h: height });
+        expect(second!.depth).toBe(DISTRICT_DEPTHS.below);
+    });
+
+    it('a slice cut WITHOUT the helper still cannot blank the map', () => {
+        // The other half of the guard, on its own. `mountDistrictMap` names
+        // the frame it draws, so even a raw `texture.add` — which is how this
+        // bug was written, and what a future map may reach for — leaves the
+        // painting whole.
+        const key = `${SOUTH_DESCRIPTOR.key}-below`;
+        const textures = fakeTextures();
+        const painting = textures.addImage(key, 504, 576);
+        painting.add('a-raw-cut', 0, 224, 432, 56, 8);
+        expect(painting.firstFrame).toBe('a-raw-cut'); // Phaser's own behaviour
+
+        const scene = fakeScene({ textures });
+        mountDistrictMap(scene as never, SOUTH_DESCRIPTOR, SOUTH as unknown as TiledMapJson);
+
+        expect(scene.shapes.find(shape => shape.texture === key)?.frame).toMatchObject({
+            name: '__BASE',
+            w: 504,
+            h: 576,
+        });
+    });
+
+    it('a cut frame is still cut, and is still the slice it names', () => {
+        // The deck boards are drawn from the frame BY NAME, so pinning
+        // `firstFrame` back must not cost the pier its planks.
+        const key = `${SOUTH_DESCRIPTOR.key}-below`;
+        const textures = fakeTextures();
+        const texture = textures.get(key);
+        expect(texture.key).toBe('__MISSING'); // Phaser's own unloaded answer
+
+        const painting = textures.addImage(key, 504, 576);
+        addPaintingFrame(painting as never, pierPlankFrame(key), PIER_DECK.slice);
+        // Twice, the way a re-entry calls it: the second cut is a no-op.
+        addPaintingFrame(painting as never, pierPlankFrame(key), PIER_DECK.slice);
+
+        expect(painting.get(pierPlankFrame(key))).toMatchObject(PIER_DECK.slice);
+        expect(painting.get()).toMatchObject({ name: '__BASE', w: 504, h: 576 });
     });
 });
 

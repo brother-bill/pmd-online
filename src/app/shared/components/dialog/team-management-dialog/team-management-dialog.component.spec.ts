@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -106,6 +107,34 @@ function cellsOf(row: HTMLElement): HTMLElement[] {
     return [...row.querySelectorAll<HTMLElement>('[role="gridcell"]')];
 }
 
+/**
+ * What the grid actually focuses in a cell: its widget when it has one.
+ * Both of this dialog's columns delegate now — the checkbox and the row
+ * button — so a test that focused the cell itself would be steering a node
+ * the grid's roving tabindex has parked at -1.
+ */
+function target(cell: HTMLElement): HTMLElement {
+    return cell.querySelector<HTMLElement>('[ngGridCellWidget]') ?? cell;
+}
+
+/** The row's one control: press it and its action menu opens. */
+function rowButton(row: HTMLElement): HTMLElement {
+    return row.querySelector<HTMLElement>('.row-open')!;
+}
+
+/** The open action menu — portaled OUT of the dialog, so search the document. */
+function menu(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('.pmd-row-menu:not([hidden])');
+}
+
+function menuItems(): HTMLElement[] {
+    return [...(menu()?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+}
+
+function menuLabels(): string[] {
+    return menuItems().map(item => item.querySelector('.item-label')!.textContent!.trim());
+}
+
 /** Everything a Tab press would visit inside the dialog, in DOM order. */
 function tabbables(): HTMLElement[] {
     const selector =
@@ -128,37 +157,54 @@ interface DialogInternals {
 
 describe('team & guild register — the roster is a grid', () => {
     let dialog: DialogInternals;
+    let save: SaveStub;
     const registryFailure = signal<{ key: string; status: number } | null>(null);
+
+    /** The save calls the five row actions make, recorded rather than stubbed blind. */
+    interface SaveStub {
+        setLeader: ReturnType<typeof vi.fn>;
+        moveToParty: ReturnType<typeof vi.fn>;
+        moveToStorage: ReturnType<typeof vi.fn>;
+        feedGummi: ReturnType<typeof vi.fn>;
+        [key: string]: unknown;
+    }
 
     beforeEach(async () => {
         registryFailure.set(null);
         const entries = roster();
+        save = {
+            getProfile: () =>
+                Promise.resolve({
+                    heroRosterId: 'mon-0001',
+                    partnerRosterId: 'mon-0002',
+                    rankPoints: 0,
+                }),
+            getRosterCount: () => Promise.resolve(entries.length),
+            queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
+                Promise.resolve(applyRosterQuery(entries, query)),
+            getBag: () => Promise.resolve([]),
+            setLeader: vi.fn(() => Promise.resolve()),
+            moveToParty: vi.fn(() => Promise.resolve(true)),
+            moveToStorage: vi.fn(() => Promise.resolve()),
+            feedableGummis: () =>
+                Promise.resolve([{ itemId: 'gummi-blue', name: 'Blue Gummi' }]),
+            feedGummi: vi.fn(() => Promise.resolve(2)),
+        };
         TestBed.configureTestingModule({
             providers: [
                 { provide: DialogRef, useValue: { close: () => undefined } },
                 { provide: TranslationService, useValue: transStub },
-                {
-                    provide: SaveService,
-                    useValue: {
-                        getProfile: () =>
-                            Promise.resolve({
-                                heroRosterId: 'mon-0001',
-                                partnerRosterId: 'mon-0002',
-                                rankPoints: 0,
-                            }),
-                        getRosterCount: () => Promise.resolve(entries.length),
-                        queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
-                            Promise.resolve(applyRosterQuery(entries, query)),
-                        getBag: () => Promise.resolve([]),
-                    },
-                },
+                { provide: SaveService, useValue: save },
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
                 {
                     provide: RegistryService,
                     useValue: { pendingPrizes: () => Promise.resolve([]), failure: registryFailure },
                 },
                 { provide: PmdAuthService, useValue: { signedIn: () => false } },
-                { provide: PartySessionService, useValue: { isActive: () => false } },
+                {
+                    provide: PartySessionService,
+                    useValue: { isActive: () => false, updateLocalStatus: () => undefined },
+                },
                 {
                     provide: PortraitLoaderService,
                     useValue: {
@@ -202,9 +248,19 @@ describe('team & guild register — the roster is a grid', () => {
     it('is ONE tab stop, however many rows are on the page', async () => {
         expect(rows().length).toBe(12);
         expect(list().querySelectorAll('[tabindex="0"]').length).toBe(1);
-        // Twelve rows × seven columns is what the old markup charged for the
-        // same page — every control was natively tabbable.
-        expect(list().querySelectorAll('button, input').length).toBeGreaterThan(12);
+        // Two controls a row now — the Set-free checkbox and the row itself
+        // — where the old markup charged six, all of them natively tabbable.
+        expect(list().querySelectorAll('button, input').length).toBe(22);
+    });
+
+    it('carries NO inline action buttons on a row (owner, 2026-09-21)', async () => {
+        // The five per-row `.pmd-button.action`s are what made the dialog
+        // unusable on a phone. The row's only button is the row.
+        expect(list().querySelectorAll('.pmd-button.action').length).toBe(0);
+        expect(list().querySelectorAll('.row-open').length).toBe(12);
+        for (const row of rows()) {
+            expect(row.querySelectorAll('button').length).toBe(1);
+        }
     });
 
     it('tabs from a row to the FOOTER in one press', async () => {
@@ -230,20 +286,20 @@ describe('team & guild register — the roster is a grid', () => {
         tick();
         // Out of the checkbox and onto the next control in the row — the
         // exact move that used to stop dead.
-        expect(document.activeElement).toBe(cells[1]);
+        expect(document.activeElement).toBe(target(cells[1]));
 
-        press(cells[1], 'ArrowLeft');
+        press(document.activeElement!, 'ArrowLeft');
         tick();
         expect(document.activeElement).toBe(box);
     });
 
     it('walks up and down BETWEEN rows', async () => {
-        const first = cellsOf(rows()[0])[1];
+        const first = target(cellsOf(rows()[0])[1]);
         first.focus();
         tick();
         press(first, 'ArrowDown');
         tick();
-        expect(document.activeElement).toBe(cellsOf(rows()[1])[1]);
+        expect(document.activeElement).toBe(target(cellsOf(rows()[1])[1]));
         press(document.activeElement!, 'ArrowUp');
         tick();
         expect(document.activeElement).toBe(first);
@@ -288,18 +344,18 @@ describe('team & guild register — the roster is a grid', () => {
         await turnPageDown();
         expect(counter()).toBe('Page 2 / 3');
         // …and lands on the new page's FIRST row, in the column it left.
-        expect(document.activeElement).toBe(cellsOf(rows()[0])[1]);
+        expect(document.activeElement).toBe(target(cellsOf(rows()[0])[1]));
     });
 
     it('backs into the previous page at its LAST row', async () => {
         await window(4);
         await turnPageDown();
-        const top = cellsOf(rows()[0])[1];
+        const top = target(cellsOf(rows()[0])[1]);
         top.focus();
         press(top, 'ArrowUp');
         await settle();
         expect(counter()).toBe('Page 1 / 3');
-        expect(document.activeElement).toBe(cellsOf(rows()[3])[1]);
+        expect(document.activeElement).toBe(target(cellsOf(rows()[3])[1]));
     });
 
     it('hands the arrow back to the dialog walk when there is no page to turn', async () => {
@@ -309,12 +365,12 @@ describe('team & guild register — the roster is a grid', () => {
         await window(12);
         expect(counter()).toBe('Page 1 / 1');
 
-        const last = cellsOf(rows()[11])[1];
+        const last = target(cellsOf(rows()[11])[1]);
         last.focus();
         press(last, 'ArrowDown');
         expect(walk).toHaveBeenCalledWith(1);
 
-        const first = cellsOf(rows()[0])[1];
+        const first = target(cellsOf(rows()[0])[1]);
         first.focus();
         press(first, 'ArrowUp');
         expect(walk).toHaveBeenCalledWith(-1);
@@ -326,61 +382,230 @@ describe('team & guild register — the roster is a grid', () => {
         // `role="grid"` is what ARROW_OWNER_SELECTOR matches. Without it the
         // capture-phase walk consumes the arrows before the grid sees them.
         expect(list().getAttribute('role')).toBe('grid');
-        const cell = cellsOf(rows()[0])[1];
+        const cell = target(cellsOf(rows()[0])[1]);
         cell.focus();
         // The pad path IS the key path: LibGamepadService's d-pad reaches
         // here as `forwardToArrowOwner` re-dispatching a real keydown on the
         // focused element, which is exactly what this line does.
         press(cell, 'ArrowDown');
         tick();
-        expect(document.activeElement).toBe(cellsOf(rows()[1])[1]);
+        expect(document.activeElement).toBe(target(cellsOf(rows()[1])[1]));
     });
 
-    // ─── the rows are uniform because the expanders left them ───
+    it('gives every row the same TWO columns, so a column walk cannot fall through', async () => {
+        // Seven, five of them action buttons, is what this used to be — and
+        // the leader's missing party action needed a colSpan=2 placeholder
+        // to keep the count even. With the actions in a menu there is
+        // nothing left to be short of, leader included.
+        expect(list().getAttribute('aria-colcount')).toBe('2');
+        for (const row of rows()) {
+            const spans = cellsOf(row).map(c => Number(c.getAttribute('colspan') ?? 1));
+            expect(spans.reduce((a, b) => a + b, 0)).toBe(2);
+        }
+    });
 
-    it('opens Info as a sub-panel instead of growing the row', async () => {
-        const info = cellsOf(rows()[2])[2].querySelector<HTMLElement>('button')!;
-        info.focus();
-        info.click();
+    // ─── the row is a button, and its actions are a menu ───
+
+    it('names the whole row on its one button, seal and held item included', async () => {
+        const hero = rows().find(r => r.dataset['memberId'] === 'mon-0001')!;
+        const label = rowButton(hero).getAttribute('aria-label')!;
+        expect(label).toContain('Bulbasaur');
+        expect(label).toContain('level 10');
+        expect(label).toContain('leader');
+        expect(label).toContain('Open actions menu');
+        expect(rowButton(hero).getAttribute('aria-haspopup')).toBe('menu');
+        expect(rowButton(hero).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('opens a menu of the five actions, anchored to the row that was pressed', async () => {
+        expect(menu()).toBeNull();
+        await openMenu(rows()[0]);
+
+        expect(menu()).not.toBeNull();
+        expect(menu()!.getAttribute('role')).toBe('menu');
+        expect(menuLabels()).toEqual([
+            'Info',
+            'Make leader',
+            'Join the party',
+            'Give a held item',
+            'Feed a Gummi',
+        ]);
+        // Named after the row it belongs to — "Menu" over a fifty-row list
+        // says nothing about WHICH row.
+        const heading = document.getElementById(menu()!.getAttribute('aria-labelledby')!)!;
+        expect(heading.textContent).toContain('Poliwag');
+        expect(rowButton(rows()[0]).getAttribute('aria-expanded')).toBe('true');
+        // …and it is up in the browser TOP LAYER, where it can be above a
+        // dialog that is itself a popover (z-index cannot get there).
+        expect(menu()!.closest('.cdk-overlay-container')).not.toBeNull();
+        expect(pane().contains(menu())).toBe(false);
+    });
+
+    it('focuses the first item on open and walks the rest with the arrows', async () => {
+        await openMenu(rows()[0]);
+        expect(document.activeElement).toBe(menuItems()[0]);
+        expect(menuItems()[0].getAttribute('tabindex')).toBe('0');
+
+        press(document.activeElement!, 'ArrowDown');
+        tick();
+        expect(document.activeElement).toBe(menuItems()[1]);
+
+        press(document.activeElement!, 'ArrowUp');
+        tick();
+        expect(document.activeElement).toBe(menuItems()[0]);
+
+        // Wraps, so a pad with no Tab can always reach the last item.
+        press(document.activeElement!, 'ArrowUp');
+        tick();
+        expect(document.activeElement).toBe(menuItems()[4]);
+    });
+
+    it('Escape closes the menu and puts focus back on the row, not on the dialog', async () => {
+        const row = rows()[0];
+        await openMenu(row);
+        press(document.activeElement!, 'Escape');
         await settle();
 
+        expect(menu()).toBeNull();
+        expect(document.activeElement).toBe(rowButton(rows()[0]));
+        expect(rowButton(rows()[0]).getAttribute('aria-expanded')).toBe('false');
+        // The dialog is still there: the menu consumed the key rather than
+        // letting CDK's dispatcher close the overlay underneath it.
+        expect(pane().querySelector('.roster-list')).not.toBeNull();
+        expect(row.isConnected).toBe(true);
+    });
+
+    it('runs Info, Lead, Join, Give and Feed on the row the menu was opened from', async () => {
+        // Newest-first, so row 0 is mon-0012 — resting, holding nothing.
+        const resting = () => rows()[0];
+        expect(resting().dataset['memberId']).toBe('mon-0012');
+
+        await chooseFromMenu(resting(), 'Make leader');
+        expect(save.setLeader).toHaveBeenCalledWith('mon-0012');
+
+        await chooseFromMenu(resting(), 'Join the party');
+        expect(save.moveToParty).toHaveBeenCalledWith('mon-0012');
+
+        await chooseFromMenu(resting(), 'Feed a Gummi');
+        expect(save.feedGummi).toHaveBeenCalledWith('mon-0012', 'gummi-blue');
+
+        await chooseFromMenu(resting(), 'Give a held item');
+        expect(dialog.panel()).toBe('give');
+        pane().querySelector<HTMLElement>('.panel .back')!.click();
+        await settle();
+
+        await chooseFromMenu(resting(), 'Info');
         expect(dialog.panel()).toBe('details');
         expect(pane().querySelector('.roster-list')).toBeNull();
         expect(pane().querySelector('.panel-title')!.textContent).toContain('details');
     });
 
-    it('returns from a sub-panel to the control it was opened from', async () => {
-        const info = cellsOf(rows()[2])[2].querySelector<HTMLElement>('button')!;
-        info.focus();
-        info.click();
-        await settle();
+    it('returns from a sub-panel to the row the menu was opened from', async () => {
+        await chooseFromMenu(rows()[2], 'Info');
+        expect(dialog.panel()).toBe('details');
 
         pane().querySelector<HTMLElement>('.panel .back')!.click();
         await settle();
 
         expect(dialog.panel()).toBe('list');
-        const returned = document.activeElement as HTMLElement;
-        expect(cellsOf(rows()[2])[2].contains(returned)).toBe(true);
-        expect(returned.textContent?.trim()).toBe('Info');
+        expect(document.activeElement).toBe(rowButton(rows()[2]));
     });
 
-    it('gives every row the same seven columns, so a column walk cannot fall through', async () => {
-        // The leader has no party action at all; its placeholder spans both
-        // party columns rather than leaving the row short.
-        for (const row of rows()) {
-            const spans = cellsOf(row).map(c => Number(c.getAttribute('colspan') ?? 1));
-            expect(spans.reduce((a, b) => a + b, 0)).toBe(7);
-        }
+    it('refuses the leader its two impossible actions without hiding them', async () => {
+        // aria-disabled, never the disabled attribute: the item keeps its
+        // place, keeps focus, and the hint under it says why (doc 29 §3.2).
+        const leader = rows().find(r => r.dataset['memberId'] === 'mon-0001')!;
+        await openMenu(leader);
+
+        expect(menuLabels().length).toBe(5);
+        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([
+            null,
+            'true',
+            'true',
+            null,
+            null,
+        ]);
+        expect(menuItems()[1].querySelector('.item-hint')!.textContent).toContain(
+            'Already leading',
+        );
+        expect(menuItems().some(i => i.hasAttribute('disabled'))).toBe(false);
+
+        // A refused item does nothing and leaves the menu open to choose again.
+        menuItems()[1].click();
+        await settle();
+        expect(save.setLeader).not.toHaveBeenCalled();
+        expect(menu()).not.toBeNull();
+    });
+
+    it('opens, walks, chooses and closes from a controller alone', async () => {
+        // A real `setVirtualButton`, not a hand-rolled event: the pad path
+        // through DialogService is the thing under test, and a synthesised
+        // action event would skip exactly the layer that can be wrong.
+        const pad = TestBed.inject(LibGamepadService);
+        const pressPad = async (button: number) => {
+            pad.setVirtualButton(button, true);
+            pad.setVirtualButton(button, false);
+            await settle();
+        };
+
+        rowButton(rows()[0]).focus();
+        await pressPad(LibGamepadButton.A);
+        expect(menu()).not.toBeNull();
+        expect(document.activeElement).toBe(menuItems()[0]);
+
+        // D-pad down reaches the menu because it declares itself an arrow
+        // owner AND has claimed the pad — the claim is what scopes the walk
+        // to a panel that is no longer inside the dialog's pane.
+        await pressPad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(menuItems()[1]);
+
+        // B closes the MENU. Without the claim it would close the dialog.
+        await pressPad(LibGamepadButton.B);
+        expect(menu()).toBeNull();
+        expect(pane().querySelector('.roster-list')).not.toBeNull();
+        expect(document.activeElement).toBe(rowButton(rows()[0]));
+
+        // …and A on the row, then down + A, takes the action.
+        await pressPad(LibGamepadButton.A);
+        await pressPad(LibGamepadButton.DPAD_DOWN);
+        await pressPad(LibGamepadButton.A);
+        expect(menu()).toBeNull();
+        expect(save.setLeader).toHaveBeenCalledWith('mon-0012');
+    });
+
+    it('declares the menu an arrow owner, so the dialog walk hands the keys over', async () => {
+        // `data-pmd-arrow-owner` is what ARROW_OWNER_SELECTOR matches. Without
+        // it, DialogService's capture-phase walk eats ArrowDown and moves
+        // focus out of the menu entirely.
+        await openMenu(rows()[0]);
+        expect(menu()!.hasAttribute('data-pmd-arrow-owner')).toBe(true);
     });
 
     // ─── helpers that need the DOM above ───
+
+    /** Activate a row the way a click, Enter, Space or the pad's A does. */
+    async function openMenu(row: HTMLElement): Promise<void> {
+        const button = rowButton(row);
+        button.focus();
+        button.click();
+        await settle();
+    }
+
+    /** Open a row's menu and take one of its actions by label. */
+    async function chooseFromMenu(row: HTMLElement, label: string): Promise<void> {
+        await openMenu(row);
+        const index = menuLabels().indexOf(label);
+        expect(index, `no "${label}" in [${menuLabels().join(', ')}]`).toBeGreaterThanOrEqual(0);
+        menuItems()[index].click();
+        await settle();
+    }
 
     function counter(): string {
         return pane().querySelector('app-pmd-cursor-rail .counter')!.textContent!.trim();
     }
 
     async function turnPageDown(): Promise<void> {
-        const last = cellsOf(rows()[rows().length - 1])[1];
+        const last = target(cellsOf(rows()[rows().length - 1])[1]);
         last.focus();
         press(last, 'ArrowDown');
         await settle();
