@@ -36,9 +36,31 @@ export function rescueMissionId(jobId: number): string {
     return `${RESCUE_MISSION_PREFIX}${jobId}`;
 }
 
-/** Inverse of rescueMissionId; null for non-rescue missions. */
+/**
+ * A rescue taken off a CODE rather than the board (doc 16 tier 3). The code
+ * itself is the mission id, which is what makes the offline path need no
+ * schema of its own: the seed, the dungeon and the floor are all in those
+ * twenty letters, so anything holding the mission can re-derive the run
+ * without a server, a job row or a field on PmdMissionDoc.
+ */
+export const RESCUE_CODE_MISSION_PREFIX = 'player-rescue-code-';
+
+export function rescueCodeMissionId(code: string): string {
+    return `${RESCUE_CODE_MISSION_PREFIX}${code}`;
+}
+
+/** The code carried by a mission id, or null if it isn't a code rescue. */
+export function rescueCodeFrom(missionId: string): string | null {
+    if (!missionId.startsWith(RESCUE_CODE_MISSION_PREFIX)) return null;
+    return missionId.slice(RESCUE_CODE_MISSION_PREFIX.length) || null;
+}
+
+/** Inverse of rescueMissionId; null for non-rescue and code-rescue missions. */
 export function rescueJobIdFrom(missionId: string): number | null {
     if (!missionId.startsWith(RESCUE_MISSION_PREFIX)) return null;
+    // A code rescue shares the prefix and has no job id — say so explicitly
+    // rather than leaning on `Number('code-…')` being NaN.
+    if (missionId.startsWith(RESCUE_CODE_MISSION_PREFIX)) return null;
     const id = Number(missionId.slice(RESCUE_MISSION_PREFIX.length));
     return Number.isInteger(id) ? id : null;
 }
@@ -48,8 +70,18 @@ export function rescueJobIdFrom(missionId: string): number | null {
  * fallen-team marker is a 'rescue' client on the collapse floor, reached by
  * running the same dungeon with the job's seed.
  */
-/** Rescuer reward item by mission difficulty (doc 05 §4 "30 RP + a reward item"). */
-const RESCUE_REWARD_ITEMS = ['reviver_seed', 'max_elixir', 'protein', 'joy_seed', 'joy_seed'] as const;
+/**
+ * Rescuer reward item by mission difficulty (doc 05 §4 "30 RP + a reward
+ * item"). Exported because a CODE rescue (rescue-code.service.ts) pays the
+ * same ladder — an offline rescue is worth what a board one is worth.
+ */
+export const RESCUE_REWARD_ITEMS = [
+    'reviver_seed',
+    'max_elixir',
+    'protein',
+    'joy_seed',
+    'joy_seed',
+] as const;
 
 export function rescueJobToMission(job: RescueJob): Mission {
     const difficulty = Math.min(5, Math.max(1, Math.ceil(job.dungeonIndex / 21)));

@@ -7,6 +7,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { firstValueFrom } from 'rxjs';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getDungeonById } from '../../../config/dungeon-registry';
@@ -35,6 +36,11 @@ import {
     rescueJobToMission,
 } from '../../../../core/services/rescue/rescue.service';
 import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
+import { RescueCodeDialogComponent } from '../rescue-code-dialog/rescue-code-dialog.component';
+import type {
+    RescueCodeDialogData,
+    RescueCodeDialogResult,
+} from '../rescue-code-dialog/rescue-code-dialog.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -582,12 +588,38 @@ export class BulletinBoardDialogComponent {
                         run: () => this.reviewExpeditions(),
                     };
                 });
-            default:
-                // Signed out, the rescue board has nothing to show and the
+            default: {
+                // Codes come FIRST and are there signed out, because signed
+                // out is exactly when they are the only rescue there is
+                // (doc 16 tier 3).
+                const codes: BoardRow[] = [
+                    {
+                        id: 'rescue-codes',
+                        title: '📨 Rescue codes',
+                        // Signed out this row IS the rescue tab, so it also
+                        // carries the reason the live board below it is
+                        // empty — that sentence used to be the tab's empty
+                        // message, which a non-empty list no longer shows.
+                        detail:
+                            (this.myCode()
+                                ? 'Read out your own SOS code, or type in a friend’s'
+                                : 'Type in a code a friend gave you — no account needed') +
+                            (this.signedIn()
+                                ? ''
+                                : '. Sign in from the main menu to see live rescue jobs'),
+                        bonus: '',
+                        action: 'Open',
+                        actionAria: 'Open rescue codes',
+                        claim: false,
+                        disabled: false,
+                        run: () => this.openRescueCodes(),
+                    },
+                ];
+                // Signed out, the live board has nothing to show and the
                 // reason is the empty message — not a separate branch that
                 // would have taken the list out of the DOM under a viewChild.
-                if (!this.signedIn()) return [];
-                return this.rescueJobs().map(job => ({
+                if (!this.signedIn()) return codes;
+                return codes.concat(this.rescueJobs().map(job => ({
                     id: String(job.id),
                     title: `🆘 ${job.teamName} (${job.leaderSpecies})`,
                     detail:
@@ -599,9 +631,53 @@ export class BulletinBoardDialogComponent {
                     claim: true,
                     disabled: false,
                     run: () => this.claimRescue(job),
-                }));
+                })));
+            }
         }
     });
+
+    /** My own frozen run's SOS code, when it went out as a code. */
+    protected readonly myCode = computed(
+        () =>
+            this.runStates().find(s => s.status === 'awaiting-rescue' && s.rescueCode)
+                ?.rescueCode ?? null,
+    );
+
+    /**
+     * The code window: hand mine out, or take one in. Opened from the
+     * rescue tab because that is where a player looks for a rescue — the
+     * fact that this half needs no server is not a reason to file it
+     * somewhere else.
+     */
+    protected async openRescueCodes(): Promise<void> {
+        const code = this.myCode();
+        const ref = this.dialogService.open<RescueCodeDialogComponent, RescueCodeDialogData>(
+            RescueCodeDialogComponent,
+            {
+                data: code
+                    ? {
+                          show: {
+                              code,
+                              title: 'Your team’s SOS code',
+                              body: 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do.',
+                          },
+                      }
+                    : {},
+            },
+        );
+        const result = (await firstValueFrom(ref.closed)) as unknown as RescueCodeDialogResult;
+        if (result?.action === 'accepted') {
+            this.notice.set(
+                `Rescue taken on! Enter ${result.dungeonName} — the floors will match theirs exactly.`,
+            );
+        } else if (result?.action === 'revived') {
+            this.notice.set(
+                `Your team is safe — resume the expedition in ${result.dungeonName} from the Expeditions tab.`,
+            );
+        }
+        await this.refresh();
+        void this.db.listRunStates().then(states => this.runStates.set(states));
+    }
 
     protected readonly listLabel = computed(
         () => `${this.tabs.find(t => t.key === this.tab())?.label ?? 'Board'} postings`,

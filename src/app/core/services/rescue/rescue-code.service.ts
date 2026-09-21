@@ -1,0 +1,322 @@
+import { Injectable, inject } from '@angular/core';
+import type { Mission } from '@singularity/pmd-contracts';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import { getPMDSpecies, pmdGenerations } from '../../../shared/lib/pokemon-data';
+import {
+    decodeRescueCode,
+    encodeRescueCode,
+    formatRescueCode,
+    normalizeRescueCode,
+    seedFor,
+} from '../../../shared/lib/rescue-code/rescue-code';
+import type {
+    DecodedRescueCode,
+    RescueCodeError,
+    RescueCodeKind,
+} from '../../../shared/lib/rescue-code/rescue-code';
+import { DatabaseService } from '../database/database.service';
+import type { PmdRunState } from '../database/database.service';
+import { SaveService } from '../save/save.service';
+import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueCodeMissionId } from './rescue.service';
+
+/**
+ * The offline half of the rescue board (doc 16 tier 3, doc 05 §4).
+ *
+ * The board needs a server, an account and two players online at once. A
+ * CODE needs none of them: the fallen team reads twenty letters off the
+ * screen, and whoever types them in generates the identical dungeon from
+ * the identical seed and walks in. That is the whole trick, and it works
+ * because the generator is pure and versioned — see
+ * `dungeon-generator/generator-version.ts`.
+ *
+ * ## Where a rescue's money comes from
+ *
+ * A code rescue accepts as an ordinary MISSION (`player-rescue` kind, id
+ * `player-rescue-code-<CODE>`), so it settles through the same claim path
+ * every other mission does: RP and the rescuer's reward item are paid by
+ * the bulletin board when the run ends. What it cannot pay is the fallen
+ * player's THANK-YOU item — that one is held server-side against the job
+ * row (`rescueRewardItem`), so it settles through the board when both
+ * players are next online. A code rescue is worth doing offline; the
+ * thank-you catches up.
+ *
+ * ## Why the code is the mission id
+ *
+ * Because it makes every other part of the offline path derivable. The
+ * seed the run must start from, the dungeon, the floor, who to look for:
+ * all of it is in the id, so `HubWorldScene` can start the right run
+ * without a network call and without a new column on the mission doc.
+ */
+
+/** A code read successfully, with the world resolved around it. */
+export interface RescueCodeReading {
+    ok: true;
+    code: DecodedRescueCode;
+    dungeon: DungeonDef;
+    /** Species name for the dex number in the code, when we know it. */
+    speciesName: string | null;
+    /** The run seed a run started from this code must use. */
+    seed: number;
+    /** The 20 bare symbols — the code's identity (and its mission id). */
+    normalized: string;
+    /** `H7K2M-…` — the form to show the player. */
+    pretty: string;
+}
+
+export interface RescueCodeRejection {
+    ok: false;
+    error: RescueCodeError | 'unknown-dungeon';
+    message: string;
+}
+
+export type RescueCodeResultOf = RescueCodeReading | RescueCodeRejection;
+
+/** What accepting an SOS code did, in the words the dialog shows. */
+export type AcceptSosOutcome =
+    | 'accepted'
+    | 'wrong-kind'
+    | 'own-run'
+    | 'locked'
+    | 'duplicate'
+    | 'full'
+    | 'expedition';
+
+/** What redeeming an A-OK code did. */
+export type RedeemAokOutcome = 'revived' | 'wrong-kind' | 'no-match';
+
+/** One A-OK code this player owes a friend (localStorage, not the save). */
+export interface RescueCodeOutboxEntry {
+    /** The A-OK code to send back. */
+    code: string;
+    dungeonId: string;
+    floor: number;
+    /** Leader of the team that was rescued, when the SOS said. */
+    rescued: string | null;
+}
+
+const OUTBOX_KEY = 'pmd.rescueCode.outbox';
+/** Plenty for a play session; the oldest fall off the end. */
+const OUTBOX_MAX = 12;
+
+/** Lazy dex-number → species-name index (derived data, built once). */
+let dexNames: Map<number, string> | null = null;
+
+function speciesNameForDex(dex: number): string | null {
+    if (dex <= 0) return null;
+    if (!dexNames) {
+        dexNames = new Map();
+        // Base formes only: a code carries a dex NUMBER, and every forme of
+        // a species shares one. First entry wins, and `forme` is what tells
+        // Deoxys from Deoxys-Attack.
+        for (const species of pmdGenerations.get(9).species) {
+            if (species.forme) continue;
+            if (!dexNames.has(species.num)) dexNames.set(species.num, species.name);
+        }
+    }
+    return dexNames.get(dex) ?? null;
+}
+
+/** National dex number for a species name; 0 when it isn't one we know. */
+export function dexNoForSpecies(speciesName: string | null | undefined): number {
+    if (!speciesName) return 0;
+    const num = getPMDSpecies(speciesName)?.num ?? 0;
+    return num > 0 && num <= 2047 ? num : 0;
+}
+
+@Injectable({ providedIn: 'root' })
+export class RescueCodeService {
+    private readonly db = inject(DatabaseService);
+    private readonly save = inject(SaveService);
+
+    // ─── minting ────────────────────────────────────────────────────────
+
+    /**
+     * The SOS code for a frozen run — what the fallen player hands out when
+     * the board isn't there (signed out, offline, or a friend across the
+     * room who doesn't want an account).
+     */
+    sosCodeFor(
+        run: Pick<PmdRunState, 'dungeonId' | 'floorNumber' | 'runSeed'>,
+        leaderSpecies?: string | null,
+    ): string | null {
+        return this.mint('sos', run.dungeonId, run.floorNumber, run.runSeed, leaderSpecies);
+    }
+
+    /**
+     * The A-OK code a rescuer sends back: the same floor, so the fallen
+     * player's game can recognise WHICH of their runs was saved, and the
+     * rescuer's own leader so the thank-you has a name on it.
+     */
+    aokCodeFor(code: DecodedRescueCode, rescuerSpecies?: string | null): string | null {
+        return this.mint(
+            'a-ok',
+            getDungeonByIndex(code.dungeonIndex)?.id ?? '',
+            code.floor,
+            seedFor(code),
+            rescuerSpecies,
+        );
+    }
+
+    private mint(
+        kind: RescueCodeKind,
+        dungeonId: string,
+        floor: number,
+        seed: number,
+        speciesName?: string | null,
+    ): string | null {
+        const dungeon = dungeonId ? getDungeonById(dungeonId) : undefined;
+        if (!dungeon) return null;
+        return encodeRescueCode({
+            kind,
+            dungeonIndex: dungeon.index,
+            // A run frozen on the boss floor reports floor 6 of a 5-floor
+            // dungeon; the code is about a PLACE, so clamp it to one.
+            floor: Math.max(1, Math.min(dungeon.floors + 1, Math.floor(floor) || 1)),
+            seed,
+            species: dexNoForSpecies(speciesName),
+        });
+    }
+
+    // ─── reading ────────────────────────────────────────────────────────
+
+    /** Decode what the player typed and resolve the dungeon it names. */
+    read(text: string): RescueCodeResultOf {
+        const result = decodeRescueCode(text);
+        if (!result.ok) return { ok: false, error: result.error, message: result.message };
+        const dungeon = getDungeonByIndex(result.code.dungeonIndex);
+        if (!dungeon) {
+            return {
+                ok: false,
+                error: 'unknown-dungeon',
+                message: `That code is for dungeon #${result.code.dungeonIndex}, which isn't in this game.`,
+            };
+        }
+        const normalized = normalizeRescueCode(text);
+        return {
+            ok: true,
+            code: result.code,
+            dungeon,
+            speciesName: speciesNameForDex(result.code.species),
+            seed: seedFor(result.code),
+            normalized,
+            pretty: formatRescueCode(normalized),
+        };
+    }
+
+    // ─── the offline rescue itself ──────────────────────────────────────
+
+    /**
+     * Take on an SOS code. Accepts as a mission so the run, the marker and
+     * the payout all ride the paths a board rescue already uses.
+     *
+     * Refuses a code for a dungeon this save hasn't unlocked (doc 05 §4
+     * rule 2 — a rescue is not a shortcut past the unlock chain) and a code
+     * for one of THIS player's own frozen runs (somebody else has to come
+     * and get you).
+     */
+    async acceptSosCode(reading: RescueCodeReading): Promise<AcceptSosOutcome> {
+        if (reading.code.kind !== 'sos') return 'wrong-kind';
+        const [progress, states] = await Promise.all([
+            this.db.getProgress(),
+            this.db.listRunStates(),
+        ]);
+        if (reading.dungeon.index > progress.highestUnlockedIndex) return 'locked';
+        if (
+            states.some(
+                s =>
+                    s.dungeonId === reading.dungeon.id && (s.runSeed | 0) === (reading.seed | 0),
+            )
+        ) {
+            return 'own-run';
+        }
+        const accepted = await this.save.acceptMission(this.missionFor(reading));
+        return accepted === 'accepted' ? 'accepted' : accepted;
+    }
+
+    /** The mission a code rescue rides in on. */
+    missionFor(reading: RescueCodeReading): Mission {
+        const { code, dungeon, speciesName } = reading;
+        const difficulty = Math.min(5, Math.max(1, Math.ceil(dungeon.index / 21)));
+        return {
+            // The code the player typed, verbatim — the run this mission
+            // rides is re-derived from this id and nothing else.
+            id: rescueCodeMissionId(reading.normalized),
+            kind: 'player-rescue',
+            type: 'rescue',
+            dungeonId: dungeon.id,
+            // The mission contract caps a target floor at 5 and the marker
+            // has to stand on a floor that exists — same clamp the board's
+            // own rescue jobs take.
+            targetFloor: Math.min(Math.max(1, code.floor), 5),
+            client: speciesName ? `${speciesName}'s team` : 'A team far from home',
+            target: speciesName ?? 'Substitute',
+            difficulty,
+            reward: {
+                money: 0,
+                rp: RESCUE_REWARD_RP,
+                item: RESCUE_REWARD_ITEMS[difficulty - 1],
+            },
+        };
+    }
+
+    /**
+     * Redeem an A-OK code against one of my own frozen runs: the offline
+     * equivalent of the board flipping a job to 'rescued'. The run goes back
+     * to 'active', which is what arms Continue on the hub's expedition
+     * board — loot, belly and floor exactly as they were left.
+     */
+    async redeemAokCode(reading: RescueCodeReading): Promise<RedeemAokOutcome> {
+        if (reading.code.kind !== 'a-ok') return 'wrong-kind';
+        const states = await this.db.listRunStates();
+        const frozen = states.find(
+            s =>
+                s.dungeonId === reading.dungeon.id &&
+                (s.runSeed | 0) === (reading.seed | 0) &&
+                s.status === 'awaiting-rescue',
+        );
+        if (!frozen) return 'no-match';
+        const { id: _id, updatedAt: _updatedAt, ...rest } = frozen;
+        await this.db.saveRunState({ ...rest, status: 'active' });
+        return 'revived';
+    }
+
+    // ─── the outbox: A-OK codes this player owes ────────────────────────
+
+    /**
+     * Remember an A-OK code so the rescuer can read it out later — the
+     * rescue happens mid-dungeon, which is the worst possible moment to ask
+     * someone to copy twenty letters.
+     *
+     * localStorage rather than the save: it is a note to self about another
+     * player's game, it is worthless once sent, and it must not ride a
+     * cloud restore onto a second device.
+     */
+    rememberAok(entry: RescueCodeOutboxEntry): void {
+        const next = [entry, ...this.outbox().filter(e => e.code !== entry.code)];
+        this.writeOutbox(next.slice(0, OUTBOX_MAX));
+    }
+
+    outbox(): RescueCodeOutboxEntry[] {
+        try {
+            const raw = localStorage.getItem(OUTBOX_KEY);
+            const parsed: unknown = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? (parsed as RescueCodeOutboxEntry[]) : [];
+        } catch {
+            return [];
+        }
+    }
+
+    forgetAok(code: string): void {
+        this.writeOutbox(this.outbox().filter(e => e.code !== code));
+    }
+
+    private writeOutbox(entries: RescueCodeOutboxEntry[]): void {
+        try {
+            localStorage.setItem(OUTBOX_KEY, JSON.stringify(entries));
+        } catch {
+            // A full or blocked storage costs the reminder, never the rescue.
+        }
+    }
+
+}
