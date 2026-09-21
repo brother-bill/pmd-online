@@ -13,6 +13,7 @@ import {
 } from '../../../../core/services/asset.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { HomeDeedsService } from '../../../../core/services/home/home-deeds.service';
@@ -20,7 +21,7 @@ import { GardenService } from '../../../../core/services/home/garden.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../config/balance.config';
 import { WATERING_CAN_ID } from '../../../config/item-registry';
-import { DUNGEON_REGISTRY, getDungeonByIndex } from '../../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
 import { FURNITURE_REGISTRY } from '../../../config/furniture-registry';
 import { SWATCH_LIST } from '../../../config/swatch-registry';
 import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../config/home.config';
@@ -301,6 +302,7 @@ export class DebugMenuComponent {
     private readonly assets = inject(AssetService);
     private readonly save = inject(SaveService);
     private readonly progress = inject(ProgressService);
+    private readonly progression = inject(ProgressionService);
     private readonly storyState = inject(StoryStateService);
     private readonly db = inject(DatabaseService);
     private readonly deeds = inject(HomeDeedsService);
@@ -386,14 +388,25 @@ export class DebugMenuComponent {
 
     protected readonly resetProgress = async (): Promise<void> => {
         await this.progress.reset();
+        await this.progression.refresh();
     };
 
-    /** Advance the story-gating progression one dungeon without playing it. */
+    /**
+     * Advance the progression one dungeon without playing it.
+     *
+     * "Next" is the lowest-index dungeon that is OPEN and not yet cleared —
+     * not `getDungeonByIndex(highestUnlockedIndex)`, which was the chain's
+     * definition and stopped being a definition when the web landed (doc 21
+     * §3.3: `index` is an id, and `highestUnlockedIndex` is now a permissive
+     * bound that may well name a dungeon in a region you have not reached).
+     */
     protected readonly clearNextDungeon = async (): Promise<string> => {
-        const index = this.progress.highestUnlockedIndex();
-        const def = getDungeonByIndex(index);
-        if (!def) throw new Error(`No dungeon at index ${index}`);
-        await this.progress.markCleared(def.index, def.id);
+        await this.progression.refresh();
+        const def = DUNGEON_REGISTRY.find(
+            d => this.progress.isUnlocked(d.id) && !this.progress.isCleared(d.id),
+        );
+        if (!def) throw new Error('Every open dungeon is already cleared');
+        await this.progression.recordClear(def);
         return `Cleared ${def.displayName} (d${def.index})`;
     };
 
@@ -403,6 +416,7 @@ export class DebugMenuComponent {
         for (const def of DUNGEON_REGISTRY) {
             await this.progress.markCleared(def.index, def.id);
         }
+        await this.progression.refresh();
         return `Cleared all ${DUNGEON_REGISTRY.length} dungeons`;
     };
 

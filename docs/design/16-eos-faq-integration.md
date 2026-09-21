@@ -99,6 +99,16 @@ Two invariants govern all integration:
   version-tagged, wide-id (≥11-bit species) code format later.
 - **Netcode**: shareable codes require a **pure `(seed, dungeon_id, floor)` generator**
   with versioned RNG so a code reproduces byte-identical dungeons for everyone.
+- ✅ **Built 2026-09-21** (the code half; the taxonomy half is still open).
+  `shared/lib/rescue-code/` is 100 bits — format, `GENERATOR_VERSION`, kind
+  (SOS / A-OK / thank-you / mission), dungeon index, floor, 32-bit seed,
+  **11-bit** dex, reserved, CRC-16 — rendered as 20 glyphs with no `O/0/I/1`
+  in four groups of five. The purity prerequisite is `generator-version.ts`
+  plus `floor-purity.spec.ts`, which pins three floors' full fingerprints to
+  literals: floors cannot move without the version moving, so a stale code is
+  refused by name rather than building the wrong floor. The offline loop
+  (`rescue-code.service.ts`) is SOS → accept as a mission whose id IS the
+  code → all-clear code back → the frozen run thaws, with no server in it.
 
 ---
 
@@ -134,9 +144,13 @@ Two invariants govern all integration:
 - ✅ **Bulletin mission-type variety** (escort / deliver-item / defeat-outlaw on
   the board).
 
-**Tier 3 — large / opt-in (not started, unchanged):**
-- **PMD-native stat + damage system** (balance-breaking migration).
-- **Shareable Wondermail-style codes** (multiplayer social; our own encoding).
+**Tier 3 — large / opt-in:**
+- **PMD-native stat + damage system** (balance-breaking migration) — not started.
+- ✅ **Shareable Wondermail-style codes** (multiplayer social; our own encoding)
+  — done 2026-09-21, see §SOS/Wondermail above. What is still open from that
+  section is the **mission-type taxonomy** for the bulletin board (escort /
+  bodyguard / treasure / delivery / the arrest family), which shares nothing
+  with the code format and can land on its own.
 
 ## Unified dungeon format (done — the "ideal global format" + A/B blend)
 

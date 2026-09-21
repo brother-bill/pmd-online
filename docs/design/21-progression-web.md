@@ -531,9 +531,9 @@ one ticket.
 | # | Milestone | Size | What lands | Gate to ship |
 |---|---|---|---|---|
 | **M-A** | **Save-contract repair** | S | `story`, `heroRosterId`, `partnerRosterId`, `bankMoney` added to `PmdProfileSchema`; `SAVE_SCHEMA_VERSION` 1 → 2; server accepts both. Three repos + `libs/pmd-contracts` `dist/` rebuild. | **Blocking.** Round-trip test: save with beats/choices → push → restore → beats/choices intact |
-| **M-B** | **Unlock decoupling** | M | `Gate` type; `unlock` on every entry, defaulted to `{kind:'cleared', dungeonId: <previous>}` so behaviour is byte-identical; `isUnlocked(id)`; `pmdProgress` v2 + `unlockedIds` + lazy backfill; rescue filter switched to id; `highestUnlockedIndex` maintained as `max(index)` | Zero visible change. Existing goldens green. Explicit test: a v1 save keeps every door it had |
+| **M-B** | **Unlock decoupling** ✅ 2026-09-21 | M | `Gate` type; `unlock` on every entry; `isUnlocked(id)`; `pmdProgress` v2 + `unlockedIds` + lazy backfill; rescue filter switched to id; `highestUnlockedIndex` maintained as `max(index)` | Existing goldens green. Explicit test: a v1 save keeps every door it had |
 | **M-C** | **Difficulty decoupling** | M | Two commits. (1) `tier` + `levelOffset` + authored `floors`; `dungeonLevel(def)` / `floorsFor(def)` take the def; data seeded from the current formulas so output is *identical* — golden asserts `tierLevel(def) === dungeonLevel(def.index)` for all 104. (2) Separately: retune, spine floors capped ~20, shorts to 5–8; regenerate only the spawn pools whose band moved | Commit 1 is a pure refactor and reviewable as one |
-| **M-D** | **Regions & travel** | M | `RegionDef`; region-grouped dungeon select (a11y per §4.3); travel gates; one real region shipped end-to-end (the Northern Reach via the acorn boulder) | Keyboard + gamepad navigable |
+| **M-D** | **Regions & travel** ◐ 2026-09-21 | M | `RegionDef`; region-grouped dungeon select (a11y per §4.3); travel gates — all ten regions shipped as data. What is NOT here: the acorn boulder itself, because tokens are M-E, so the Northern Reach's doc-§2.4d road rides alongside two that exist today | Keyboard + gamepad navigable |
 | **M-E** | **Revisit economy** | M | Tokens, per-day-key caps, revisit boss variants, the collection UI, Refrain fragments | Caps hold across a clock change |
 | **M-F** | **Server day cycle** | S | `GET pmd/day` + `@Public()` on `board`/`raid`/`day`; `DayCycleService` mirroring `RaidScheduleService` incl. `source: 'server' \| 'local'`; `todayUtcKey()` consolidated into `pmd-contracts` (the literal `new Date().toISOString().slice(0,10)` is copy-pasted at five sites) | **Also repairs the live raid 401.** Offline test: airplane mode yields the same visitor |
 | **M-G** | **Daily visitor** | M | Rotation table (~30), visitor scenes, i18n, the four visitor kinds | Offline parity test |
@@ -547,18 +547,62 @@ M-J. M-A first because everything persists through it; M-F early because it is
 small and fixes a live bug; M-J last because it is content and wants the
 structure finished.
 
+**What actually shipped on 2026-09-21, and how it deviates.** M-B and M-D
+landed together, because M-B's "zero visible change" gate turned out to be the
+wrong shape for the work: the `unlock: {kind:'cleared', dungeonId: <previous>}`
+default it proposes is the linear chain re-typed, and a table of 104 of those
+is a refactor nobody can review for *design*. What went in is the real web —
+ten regions, ten lateral routes, the §2.4 worked examples — so the visible
+change is the one this document asks for, and the compatibility guarantee is
+carried by §3.5's grandfathering rather than by the gates being a no-op.
+
+Three places where the table deviates from this document, each because the
+mechanism it names is a later milestone, and each written as an `any` so the
+document's version is the FIRST branch and turns on for free when it lands:
+
+- §2.4c's two rubbings (`{kind:'cleared', …, times: 2}`) is one rubbing —
+  clear counts are not persisted until M-E, so `times: 2` is a door with no key.
+- §2.4d's three acorns is one of three roads to the Northern Reach; tokens are
+  M-E.
+- Story-beat anchors above Act 1 (`act2.rayquaza-summons`,
+  `act3.the-road-north`, `cipher.scholars-hired`) are declared and inert;
+  Acts 2–3 are M-J. `regions.config.spec.ts` plays the whole web out from a
+  fresh save with no beats, no tokens, no keys and rank 1, and fails if any of
+  the 104 is unreachable.
+
 ## Definition of done
 
-- [ ] `Gate` type + `unlock` / `region` / `tier` / `floors` / `role` on `DungeonDef`
-- [ ] `RegionDef` + `ThreadDef` config modules; thread manifests carry anchors (doc 14 §8)
-- [ ] `ProgressService.isUnlocked(id)`; `pmdProgress` v2 + `unlockedIds` + lazy backfill
-- [ ] **No v1 save loses access to any dungeon it could already enter** (explicit test)
-- [ ] `highestUnlockedIndex` maintained as `max(index over unlockedIds)`; api-time untouched
+_Ticked items landed 2026-09-21 (M-B + the unlock half of M-D). The table
+itself is `shared/config/regions.config.ts`; the evaluator is
+`shared/lib/progression/unlock.ts` over the existing `gate.ts`; the service is
+`core/services/progression/progression.service.ts`._
+
+- [x] `Gate` type + `unlock` / `region` / `role` on every dungeon — as a
+      placement table beside the registry rather than fields on `DungeonDef`,
+      so `dungeon-registry.ts` keeps being the dependency-free file the node
+      content scripts import and `index` stays an id (§3.3). `tier` and
+      authored `floors` are M-C and are NOT in it.
+- [x] `RegionDef` + `ThreadDef` config modules. Thread anchors (doc 14 §8) are
+      not carried yet — threads here own a dungeon cluster and a gate, not
+      per-beat anchors; that arrives with M-J.
+- [x] `ProgressService.isUnlocked(id)`; `pmdProgress` v2 + `unlockedIds` +
+      lazy backfill (and `arrivedRegionIds` alongside it, for §2.2)
+- [x] **No v1 save loses access to any dungeon it could already enter** —
+      `progress-migration.spec.ts`, over a fixture of real-shaped v1 saves
+- [x] `highestUnlockedIndex` maintained as `max(index over unlockedIds)`;
+      api-time untouched. The client rescue filter is now
+      `isUnlocked(job.dungeonId)` (§3.4)
+- [x] Region-grouped dungeon select with lateral routes, keyboard + gamepad,
+      and a locked row that states its reason in words (§4.3)
 - [ ] `dungeonLevel` / floor count take a `DungeonDef`, not an index; goldens prove the refactor commit changes no output
 - [ ] Spawn tables regenerated only for dungeons whose band moved; `validate-dungeon-registry` still green
 - [ ] `GET pmd/day` + `@Public()` on `board` / `raid` / `day`; `DayCycleService` with `source: 'server' \| 'local'`
 - [ ] `todayUtcKey()` in `pmd-contracts`, replacing five copy-pasted date literals
 - [ ] **Offline audit (§6.2) holds: every row verified in airplane mode, including "the same daily visitor appears"**
 - [ ] **SOS block arms only on a confirmed rescue post; offline collapse always resolvable locally** (§6.3)
-- [ ] No `Gate` kind reads the network (OFF-1)
+- [x] No `Gate` kind reads the network (OFF-1) — `offline-gates.spec.ts`
+      holds it structurally (the six modules the web is evaluated by may not
+      name an HTTP client, and may inject only RxDB-backed services) and
+      behaviourally (the whole web evaluated with `fetch`/`XMLHttpRequest`
+      sabotaged gives byte-identical answers)
 - [ ] WCAG 2.2 AA on the region map and both minigames (§4.3)

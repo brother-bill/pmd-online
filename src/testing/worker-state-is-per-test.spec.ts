@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppEvents } from '../app/shared/events/event-types';
 import { EventBus } from '../app/shared/events/event-bus';
 import { gameplayRng, seedGameplayRng } from '../app/shared/lib/dungeon/rng';
 import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite-load-meter';
+import { evaluateGate, emptyGateSnapshot } from '../app/shared/lib/progression/gate';
+import type { Gate } from '../app/shared/lib/progression/gate';
 
 /**
  * The guard for `worker-state.setup.ts`.
  *
- * Under `isolate: false` these four are one object per WORKER, not per spec
+ * Under `isolate: false` these five are one object per WORKER, not per spec
  * file, so "the file before me left it dirty" is a real state a spec can be
  * started in — and which file ran before is decided by the host's core count
  * and by how many spec files the repo happens to have. The setup file puts
@@ -23,6 +25,9 @@ import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite
 describe('worker-shared state is reset between tests', () => {
     const seen: string[] = [];
 
+    /** The unknown kind both tests below use. Nothing else evaluates it. */
+    const ALIEN = { kind: 'not-a-real-gate-kind' } as unknown as Gate;
+
     it('dirties every worker-shared singleton this suite guards', () => {
         seedGameplayRng(0x5eed);
         EventBus.on(AppEvents.DUNGEON_CHANGED, () => seen.push('stale listener'));
@@ -31,11 +36,26 @@ describe('worker-shared state is reset between tests', () => {
         spriteLoadMeter.record('Pikachu', 'https://example.test/pikachu.png');
         localStorage.setItem('pmd:input-bindings', '{"left":"q"}');
 
-        // All four took the write — otherwise the assertions below would
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        expect(evaluateGate(ALIEN, emptyGateSnapshot())).toBe(false);
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
+
+        // All five took the write — otherwise the assertions below would
         // pass against a subject that was never dirty in the first place.
         expect(EventBus.listenerCount(AppEvents.DUNGEON_CHANGED)).toBe(1);
         expect(spriteLoadMeter.report()?.requests).toBe(1);
         expect(localStorage.getItem('pmd:input-bindings')).not.toBeNull();
+    });
+
+    it('hands the next test a gate evaluator that has warned about nothing', () => {
+        // The ledger above would suppress this one. It is the same coupling
+        // that crossed a FILE boundary between gate.spec.ts and
+        // offline-gates.spec.ts, which is why the reset exists at all.
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        expect(evaluateGate(ALIEN, emptyGateSnapshot())).toBe(false);
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
     });
 
     it('hands the next test an unseeded gameplay RNG', () => {

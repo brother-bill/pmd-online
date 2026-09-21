@@ -10,6 +10,7 @@ import { ITEM_REGISTRY, describeItem, getItemDef } from '../../shared/config/ite
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
 import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../../shared/config/raid-config';
 import { RANK_TIERS } from '../../shared/config/rank.config';
+import { REGIONS, THREADS } from '../../shared/config/regions.config';
 import { STORY_QUESTS } from '../../shared/config/story-quests';
 import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
 import { TOWN_FEATURES } from '../../shared/config/town-features';
@@ -486,6 +487,44 @@ export const DUNGEON_SCALE_TABLE: WikiTable = {
     }),
 };
 
+// ─── Regions (doc 21 §2.2) ───
+
+/**
+ * English names for the region ids, the same way `TOWN_FEATURE_NAMES` does
+ * it: keyed, so adding a region to `regions.config.ts` without naming it
+ * here fails loudly in `wiki.content.spec.ts` rather than printing a slug.
+ *
+ * The config itself carries an i18n key rather than a string — this page is
+ * an English reference, separate from the translated in-game text, so it
+ * keeps its own copy rather than reaching into a locale bundle.
+ */
+const REGION_NAMES: Record<string, string> = {
+    'the-hometown-wilds': 'Hometown Wilds',
+    'the-sealed-coast': 'The Sealed Coast',
+    'the-spine-of-the-sky': 'The Spine of the Sky',
+    'the-riven-hours': 'The Riven Hours',
+    'the-northern-reach': 'The Northern Reach',
+    'the-lantern-marches': 'The Lantern Marches',
+    'the-riftfall-isles': 'The Riftfall Isles',
+    'the-sunless-span': 'The Sunless Span',
+    'the-hollow-crown': 'The Hollow Crown',
+    'the-worlds-edge': 'The World’s Edge',
+};
+
+/** The lateral routes, same rule: keyed, so an unnamed one fails loudly. */
+const THREAD_NAMES: Record<string, string> = {
+    'the-crater-dare': 'The Crater Dare',
+    'the-ruin-scholars': 'The Ruin Scholars',
+    'the-lake-guardians': 'The Lake Guardians',
+    'the-tidal-errand': 'The Tidal Errand',
+    'the-swords-of-justice': 'The Swords of Justice',
+    'the-island-trials': 'The Island Trials',
+    'the-ultra-verge': 'The Ultra Verge',
+    'the-tower-of-two-fists': 'The Tower of Two Fists',
+    'the-treasures-of-ruin': 'The Treasures of Ruin',
+    'the-loyal-three': 'The Loyal Three',
+};
+
 // ─── Town features ───
 
 /** Friendly names for the story beats the town gates read; anything else stays vague. */
@@ -494,11 +533,30 @@ const BEAT_NAMES: Record<string, string> = {
     'act1.guild-induction': 'joining the guild',
 };
 
-function gateText(gate: { kind: string; of?: readonly unknown[]; beat?: string; dungeonId?: string; tier?: number }): string {
+function gateText(gate: {
+    kind: string;
+    of?: readonly unknown[];
+    beat?: string;
+    dungeonId?: string;
+    tier?: number;
+    regionId?: string;
+    count?: number;
+    times?: number;
+}): string {
     switch (gate.kind) {
         case 'beat': return BEAT_NAMES[gate.beat ?? ''] ?? 'a story moment';
-        case 'cleared': return `clearing ${DUNGEON_REGISTRY.find(d => d.id === gate.dungeonId)?.displayName ?? gate.dungeonId}`;
+        case 'cleared': {
+            const name = DUNGEON_REGISTRY.find(d => d.id === gate.dungeonId)?.displayName ?? gate.dungeonId;
+            return (gate.times ?? 1) > 1 ? `clearing ${name} ${gate.times} times` : `clearing ${name}`;
+        }
         case 'rank': return `reaching ${RANK_TIERS.find(t => t.tier === gate.tier)?.name ?? `rank ${gate.tier}`} rank`;
+        // The two kinds the dungeon web added (doc 21 §2.2 / §2.4b). An
+        // unshipped one still reads as English rather than as its kind name:
+        // the table is generated from the real gates, and half of them name
+        // a mechanism that is written down and not built yet.
+        case 'region': return `travelling to ${REGION_NAMES[gate.regionId ?? ''] ?? gate.regionId}`;
+        case 'token': return `${gate.count} gang tokens`;
+        case 'key': return 'a key item';
         case 'all': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' and ');
         case 'any': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' or ');
         default: return gate.kind;
@@ -513,6 +571,21 @@ const TOWN_FEATURE_NAMES: Record<string, string> = {
     dojo: 'The dojo',
     plot: 'Your own plot',
     post: 'The Trade Post',
+};
+
+export const REGION_TABLE: WikiTable = {
+    caption: 'The regions of the map, what it takes to reach each, and the lateral routes inside it (read from the game data)',
+    headings: ['Region', 'Dungeons', 'How you get there', 'Ways sideways'],
+    rows: REGIONS.map(region => [
+        REGION_NAMES[region.id] ?? region.id,
+        String(region.dungeons[1] - region.dungeons[0] + 1),
+        region.travel.kind === 'all' && region.travel.of.length === 0
+            ? 'Where you start'
+            : gateText(region.travel),
+        THREADS.filter(t => t.regionId === region.id)
+            .map(t => `${THREAD_NAMES[t.id] ?? t.id} (${t.dungeonIds.length})`)
+            .join(', ') || '—',
+    ]),
 };
 
 export const TOWN_FEATURE_TABLE: WikiTable = {
@@ -538,6 +611,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Build a rescue team, take on expeditions, and return to a town with more to do as you progress.',
         sources: [
             'src/app/shared/config/dungeon-registry.ts',
+            'src/app/shared/config/regions.config.ts',
             'src/app/shared/config/town-features.ts',
             'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
             'src/app/core/services/dungeon-run/dungeon-run.service.ts',
@@ -554,8 +628,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `There are ${DUNGEON_REGISTRY.length} main-quest dungeons, each ending in a boss floor, and they run in National Dex order of their bosses rather than in order of difficulty of the place. Dungeon #1 is Tiny Woods and its boss is a pair of Bidoof; the last is level 100.`,
                 `Expeditions get longer as you go. A dungeon has ${MIN_DUNGEON_FLOORS} regular floors to begin with and gains five more every five dungeons, up to a ceiling of ${MAX_DUNGEON_FLOORS}. Enemy levels ramp across those floors from the dungeon’s own level to four above it, and the boss waits five above that.`,
                 'The band shown beside a dungeon on the map (Normal, Bronze, Silver and so on) is decoration that tracks the dungeon number. It is not your team rank, and clearing a Gold-band dungeon does not make you Gold.',
-            ], table: DUNGEON_SCALE_TABLE,
-            note: 'Unlocking is still a single chain: you open dungeon N by clearing dungeon N−1. The design that replaces it with regions and story gates — so that several doors are open at once, and a dungeon you cannot beat is never the end of the road — is written up but not built. Nothing in the game reads a region today.' },
+            ], table: DUNGEON_SCALE_TABLE },
+            { title: 'Where the doors are', paragraphs: [
+                `The ${DUNGEON_REGISTRY.length} dungeons are grouped into ${REGIONS.length} regions, and a region is a place you travel to. Arriving opens its dungeons as a cluster rather than a line, so you are usually choosing between several rather than continuing to the only one.`,
+                `Inside a region there are also lateral routes — ${THREADS.length} of them, named side arcs with their own way in. The main road never asks you to finish one, which is what makes them optional rather than homework.`,
+            ], table: REGION_TABLE,
+            note: `Unlocking is no longer a chain. The ${REGIONS.length} regions above are places you travel to, and arriving opens a region's dungeons as a cluster rather than a line, so several doors are open at once and the one you cannot beat is not the end of the road. A handful of dungeons open on what happened instead — Sky Tower waits for any two of Kyogre, Groudon and Deoxys, in either order. Every region also has a slow route through team rank, so being stuck is never a dead end. What is still tied to the dungeon number is the DIFFICULTY: levels and floor counts are computed from it, and the tier bands beside a region are a label until that is authored too.` },
             { title: 'Other ways to spend a run', bullets: [
                 `The Pit is an endless descent. Everyone enters as a level-${PIT_ENTRY_LEVEL} copy of their Pokémon and levels normally inside, but nothing about the party persists afterwards; the bag does. The scenery changes every ${PIT_SEGMENT_FLOORS} floors and a boss arena lands every ${PIT_BOSS_INTERVAL}.`,
                 `The weekly raid is a ${RAID_FLOORS}-floor, level-${RAID_DUNGEON_LEVEL}-and-above wall holding a shiny legendary, and one member of the winning team may take it home — whoever has not already claimed that week. A veteran can re-run it purely to carry somebody to their own copy.`,
@@ -1135,7 +1213,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The combat log is English only. Story and dialogue are translated; the dungeon log is not.',
             ] },
             { title: 'Around the game', bullets: [
-                'Dungeon unlocking is still a single chain, one dungeon at a time. Regions, story gates on dungeons and lateral routes are designed and not built; the same declarative gate the design calls for is real and in use, but for town places, your home and story steps rather than for dungeons.',
+                `Dungeon unlocking is a web now — ${REGIONS.length} regions, ${THREADS.length} lateral routes, and gates on the same declarative predicate the town places use. What has not moved with it is difficulty: a dungeon's level and its floor count are still computed from its number in the list, so a region's tier band is a label rather than a promise, and the back half is still long.`,
+                'The story anchors above Act 1 are declared and inert. Where a door is meant to open because of an Act 2 or Act 3 beat, it currently opens on the clears or the rank that beat would have followed; the beat is already written into the table and takes over when the act is.',
+                'Revisits pay nothing yet. There are no gang tokens, so the one door the design opens with three of them takes its other route instead. (The Keys that open a sealed staircase are a different thing entirely: they are spent in the dungeon that drops them and no door in the web reads one.)',
                 'The weekly raid does not scale to the party. It is a flat endgame wall offered from your first clear.',
                 'Rescue codes and Wonder Mail passwords do not exist; rescues go through the online board.',
                 'Rank badges are emoji placeholders.',

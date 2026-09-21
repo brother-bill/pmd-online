@@ -10,7 +10,109 @@
         "raid_band_claimed": "助っ人",
         "status_pit": "試練の穴 開放中",
         "status_raid": "レイド開催中",
-        "status_raid_claimed": "レイド受取済み"
+        "status_raid_claimed": "レイド受取済み",
+        "region_band": "地方",
+        "region_band_shut": "うわさ",
+        "route_band": "わき道",
+        "route_band_shut": "わき道は閉じている",
+        "group_open": "{{total}}のうち{{open}}が開放",
+        "tier_range": "ティア {{min}}–{{max}}",
+        "lock": {
+            "cleared": "まず{{dungeon}}をクリア",
+            "cleared_times": "まず{{dungeon}}を{{times}}回クリア",
+            "region": "まず{{region}}へ行こう",
+            "rank": "{{rank}}ランクに到達しよう",
+            "token": "なかまのしるしが{{count}}個必要",
+            "key": "持っていないだいじなものが必要",
+            "beat": "物語はまだそこへ導いていない",
+            "choice": "別の選択が別の道を開いた",
+            "unknown": "まだ開いていない",
+            "or_other": "{{reason}} — または別の道"
+        },
+        "region": {
+            "the-hometown-wilds": {
+                "name": "ふるさとの野",
+                "rumour": "広場から一日で行ける森と岩場。"
+            },
+            "the-sealed-coast": {
+                "name": "封じられた海岸",
+                "rumour": "灰色の浜に封じられた扉があると旅人は言う。"
+            },
+            "the-spine-of-the-sky": {
+                "name": "空の背骨",
+                "rumour": "天気がその下で起きるほど高い尾根。"
+            },
+            "the-riven-hours": {
+                "name": "裂けた刻",
+                "rumour": "時が縫い目からほどけたという場所。"
+            },
+            "the-northern-reach": {
+                "name": "北の果て",
+                "rumour": "ビッパ一家が動かすと言い続けている岩の先。"
+            },
+            "the-lantern-marches": {
+                "name": "灯りの湿原",
+                "rumour": "一晩中灯る湿地。誰が灯したかは誰も言わない。"
+            },
+            "the-riftfall-isles": {
+                "name": "裂け落ちの島々",
+                "rumour": "생まれたのではなく、来た島。"
+            },
+            "the-sunless-span": {
+                "name": "陽のない地",
+                "rumour": "絶え間ない曇り空の下、その空よりも古い土地。"
+            },
+            "the-hollow-crown": {
+                "name": "うつろな王冠",
+                "rumour": "内を向いて輪に並ぶ遺跡。"
+            },
+            "the-worlds-edge": {
+                "name": "世界の縁",
+                "rumour": "地図が地図でなくなる場所。"
+            }
+        },
+        "route": {
+            "the-crater-dare": {
+                "name": "クレーターの度胸試し",
+                "blurb": "用事ではなく度胸試し。野を大回りする道。"
+            },
+            "the-ruin-scholars": {
+                "name": "遺跡の学者たち",
+                "blurb": "点文字の拓本がレジの封印を開く。"
+            },
+            "the-lake-guardians": {
+                "name": "湖の守り神",
+                "blurb": "三つの湖、三つの問い、順番は自由。"
+            },
+            "the-tidal-errand": {
+                "name": "潮のおつかい",
+                "blurb": "海への短い頼まれごと。報酬はある。"
+            },
+            "the-swords-of-justice": {
+                "name": "正義の剣",
+                "blurb": "呼び出せはしない。出会うだけの三体。"
+            },
+            "the-island-trials": {
+                "name": "島の試練",
+                "blurb": "四体の守り神、四つの礼儀、ひとつずつ。"
+            },
+            "the-ultra-verge": {
+                "name": "ウルトラの縁",
+                "blurb": "ここに収まらぬものへの短い道。"
+            },
+            "the-tower-of-two-fists": {
+                "name": "二つの拳の塔",
+                "blurb": "弟子は一人、答えは二つ、あなたのものは一つ。"
+            },
+            "the-treasures-of-ruin": {
+                "name": "災いの宝",
+                "blurb": "封じられた四つと、とても古い四つの詫び。"
+            },
+            "the-loyal-three": {
+                "name": "忠義の三匹",
+                "blurb": "かつては彼女のために。今は自らのために。"
+            }
+        }
     },
     "story": {
         "campaign": {
@@ -2817,17 +2919,17 @@
                 "hint": "{{keys}} to hit the arrows · {{leave}} to step off the floor",
                 "keys": "Arrows or WASD",
                 "pad": "D-pad, stick or face buttons",
-                "touch": "\u30ec\u30fc\u30f3\u3092\u30bf\u30c3\u30d7",
-                "comboWord": "\u30b3\u30f3\u30dc",
-                "multiplier": "\u00d7{{mult}}",
-                "timeLeft": "\u6b8b\u308a{{sec}}\u79d2",
-                "songProgress": "\u66f2\u306e\u9032\u884c",
-                "early": "\u30cf\u30e4\u3044",
-                "late": "\u30aa\u30bd\u3044",
-                "rank": "\u30e9\u30f3\u30af",
-                "notesHit": "\u30d2\u30c3\u30c8\u6570",
-                "payoutLabel": "\u5831\u916c",
-                "counting": "\u3042\u3068{{sec}}",
+                "touch": "レーンをタップ",
+                "comboWord": "コンボ",
+                "multiplier": "×{{mult}}",
+                "timeLeft": "残り{{sec}}秒",
+                "songProgress": "曲の進行",
+                "early": "ハヤい",
+                "late": "オソい",
+                "rank": "ランク",
+                "notesHit": "ヒット数",
+                "payoutLabel": "報酬",
+                "counting": "あと{{sec}}",
                 "judge": {
                     "perfect": "Perfect",
                     "great": "Great",
@@ -2852,24 +2954,24 @@
                 "stadiumRave": "Stadium Rave"
             },
             "club": {
-                "prompt": "\u30b9\u30bf\u30fc\u3068\u30c0\u30f3\u30b9\u3059\u308b",
+                "prompt": "スターとダンスする",
                 "station": "Bellossom — The Stadium",
                 "marquee": "スタジアム",
                 "star": "Star Dancer",
                 "dj": "DJ",
-                "bar": "\u30c9\u30ea\u30fc\u30e0\u30d0\u30fc",
-                "barPrompt": "{{item}}\u3092\u6ce8\u6587\u3059\u308b\uff08{{price}}\u30dd\u30b1\uff09",
-                "leavePrompt": "\u30b9\u30bf\u30b8\u30a2\u30e0\u3092\u3067\u308b",
-                "zoomHint": "\u9577\u62bc\u3057\u3067\u81ea\u5206\u306b\u30ba\u30fc\u30e0\u3000\u30ea\u30ba\u30e0\u306b\u5408\u308f\u305b\u3066\u3069\u3046\u305e",
-                "floorHint": "\u3084\u3058\u308b\u3057\u30fbWASD\u30fb\u30b9\u30c6\u30a3\u30c3\u30af\u3067\u3042\u308b\u304f",
+                "bar": "ドリームバー",
+                "barPrompt": "{{item}}を注文する（{{price}}ポケ）",
+                "leavePrompt": "スタジアムをでる",
+                "zoomHint": "長押しで自分にズーム　リズムに合わせてどうぞ",
+                "floorHint": "やじるし・WASD・スティックであるく",
                 "drinkTitle": "{{item}}",
-                "drinkBody": "\u30c4\u30dc\u30c4\u30dc\u304c{{item}}\u306e\u30dc\u30c8\u30eb\u3092\u30ab\u30a6\u30f3\u30bf\u30fc\u306b\u3059\u3079\u3089\u305b\u305f\u3002{{price}}\u30dd\u30b1\u3060\u3088\uff1f",
-                "drinkYes": "\u6ce8\u6587\u3059\u308b",
-                "drinkNo": "\u4eca\u591c\u306f\u3084\u3081\u3066\u304a\u304f",
-                "drinkPoured": "\u304b\u3093\u3071\u3044\uff01{{item}}\u3092\u30d0\u30c3\u30b0\u306b\u3057\u307e\u3063\u305f\u3002",
-                "drinkBroke": "\u30dd\u30b1\u304c\u8db3\u308a\u306a\u3044\u3088\u3046\u3060\u3002",
-                "drinkNoRoom": "\u30d0\u30c3\u30b0\u304c\u3044\u3063\u3071\u3044\u3067\u53d7\u3051\u53d6\u308c\u306a\u3044\u3002",
-                "leaveHint": "\u3067\u3050\u3061\u307e\u3067\u3042\u308b\u3044\u3066\u3067\u308b \u00b7 [Esc]"
+                "drinkBody": "ツボツボが{{item}}のボトルをカウンターにすべらせた。{{price}}ポケだよ？",
+                "drinkYes": "注文する",
+                "drinkNo": "今夜はやめておく",
+                "drinkPoured": "かんぱい！{{item}}をバッグにしまった。",
+                "drinkBroke": "ポケが足りないようだ。",
+                "drinkNoRoom": "バッグがいっぱいで受け取れない。",
+                "leaveHint": "でぐちまであるいてでる · [Esc]"
             }
         }
     },
