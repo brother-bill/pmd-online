@@ -248,7 +248,7 @@ describe('parse gate — floor events', () => {
             { kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1 },
             { kind: 'peerWaited', peerId: 'p', spd: 1 },
             { kind: 'roundAdvanced', round: 4 },
-            { kind: 'itemClaimed', peerId: 'p', at: { x: 1, y: 2 }, itemKey: 'oran_berry' },
+            { kind: 'itemClaimed', peerId: 'p', at: { x: 1, y: 2 }, itemKey: 'oran_berry', instanceId: 'i2:7' },
             { kind: 'peerRevived', peerId: 'p', byPeerId: 'q' },
             { kind: 'peerItemApplied', targetPeerId: 'p', byPeerId: 'q', itemKey: 'reviver_seed' },
             {
@@ -286,7 +286,7 @@ describe('parse gate — floor events', () => {
             { kind: 'enemyHpSet', enemyId: 'e', hp: 0 },
             { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'p', boosts: { def: -2 } },
             { kind: 'peerThrew', peerId: 'p', direction: 'up', itemKey: 'gravelerock' },
-            { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red' },
+            { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red', count: 3, instanceId: 'i2:8' },
             { kind: 'moveRejected', peerId: 'p', at: { x: 1, y: 1 }, reason: 'occupied' },
             { kind: 'peerLeftFloor', peerId: 'p' },
             { kind: 'hostChanged', hostId: 'q' },
@@ -327,7 +327,13 @@ describe('parse gate — floor events', () => {
             parseFloorEvent({
                 seq: 2,
                 floor: 1,
-                body: { kind: 'itemDropped', byPeerId: 'p', at: { x: 1, y: 1 }, itemKey: 'x_cash' },
+                body: {
+                    kind: 'itemDropped',
+                    byPeerId: 'p',
+                    at: { x: 1, y: 1 },
+                    itemKey: 'x_cash',
+                    instanceId: 'i1:2',
+                },
             }),
         ).toBeNull();
     });
@@ -343,7 +349,10 @@ describe('parse gate — floor snapshots', () => {
             seq: 11,
             round: 4,
             freeMoves: 2,
-            claimedItems: ['5,6', '7,8'],
+            items: {
+                '5,6': { id: 'i3:4', itemKey: 'oran_berry', count: 1, by: 'bbb' },
+                '7,8': { id: 'i3:9', itemKey: 'apple_red', count: 2 },
+            },
             defeatedEnemies: ['enemy-1'],
             reinforcements: [
                 { enemyId: 'enemy-9', species: 'Caterpie', level: 7, at: { x: 2, y: 2 } },
@@ -379,7 +388,7 @@ describe('parse gate — floor snapshots', () => {
             hostId: 'aaa',
             peers: {},
             round: 0,
-            claimedItems: [],
+            items: {},
             defeatedEnemies: [],
             reinforcements: [],
         };
@@ -401,8 +410,14 @@ describe('parse gate — floor snapshots', () => {
         const state: Record<string, unknown> = { ...sampleState(), peers: null };
         expect(() => parseFloorSnapshot(state)).not.toThrow();
         expect(parseFloorSnapshot(state)).toBeNull();
-        expect(parseFloorSnapshot({ ...sampleState(), claimedItems: 'all of them' })).toBeNull();
-        expect(parseFloorSnapshot({ ...sampleState(), claimedItems: ['; DROP TABLE'] })).toBeNull();
+        expect(parseFloorSnapshot({ ...sampleState(), items: 'all of them' })).toBeNull();
+        // A ledger key that is not a tile, and an entry that is not an item.
+        expect(
+            parseFloorSnapshot({ ...sampleState(), items: { '; DROP TABLE': { id: 'i', itemKey: 'oran_berry', count: 1 } } }),
+        ).toBeNull();
+        expect(
+            parseFloorSnapshot({ ...sampleState(), items: { '5,6': { id: 'i', itemKey: 'x_cash', count: 1 } } }),
+        ).toBeNull();
         for (const raw of HOSTILE) expect(parseFloorSnapshot(raw)).toBeNull();
     });
 

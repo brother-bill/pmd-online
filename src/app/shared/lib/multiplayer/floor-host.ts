@@ -5,9 +5,9 @@ import type { FloorSimState } from './floor-state';
 import {
     applyEvent,
     clampAllowance,
+    floorItemAt,
     isDowned,
     isEnemyDefeated,
-    isItemClaimed,
     isSparring,
     peerAt,
     roundComplete,
@@ -78,6 +78,17 @@ export class FloorHost {
 
     private emit(body: FloorEventBody): FloorEvent {
         return { seq: this.nextSeq++, floor: this.floor, body };
+    }
+
+    /**
+     * A fresh floor-item instance id (see `FloorItemInstance`). Derived from
+     * the seq the next event will carry, which is the floor's one ordered
+     * host-owned counter — so ids are unique without a clock, a random draw
+     * (both banned in the deterministic sim) or a round trip, and a migrated
+     * host resuming from `resumeFrom` cannot re-issue one.
+     */
+    private mintInstanceId(): string {
+        return `i${this.floor}:${this.nextSeq}`;
     }
 
     /** Spend an action; append roundAdvanced when it was the last one owed. */
@@ -259,18 +270,49 @@ export class FloorHost {
                 ]);
             }
 
-            case 'claimItem':
-                // First claim wins; the loser's pickup is rolled back (doc 10 §2).
-                // Claims ride along a move — they don't spend an action.
-                if (isItemClaimed(state, intent.at)) return [];
+            case 'claimItem': {
+                // SNATCH (owner ruling 2026-09-21): the first claim the host
+                // resolves wins, whoever sent it — and EVERY claim produces a
+                // broadcast verdict, win or lose. That is the half that was
+                // missing. A lost claim used to return [], which reached
+                // nobody: the loser kept the item, every other client kept
+                // showing it, and only a claim the host itself had sent was
+                // ever rolled back — so the rule ran in one direction only.
+                //
+                // Claims ride along a move; they don't spend an action.
+                const existing = floorItemAt(state, intent.at);
+                if (existing?.by !== undefined) {
+                    // Taken. Re-assert the STANDING verdict rather than going
+                    // quiet: the reducer no-ops on it, the winner's client
+                    // ignores its own name, and the loser finally hears who
+                    // got there first. This is also the answer to a re-sent
+                    // claim — the winner replaying an unconfirmed claim gets
+                    // its own confirmation back, so a claim can be repeated
+                    // safely until one lands (there is no ack channel).
+                    return [
+                        this.emit({
+                            kind: 'itemClaimed',
+                            peerId: existing.by,
+                            at: intent.at,
+                            itemKey: existing.itemKey,
+                            instanceId: existing.id,
+                        }),
+                    ];
+                }
                 return [
                     this.emit({
                         kind: 'itemClaimed',
                         peerId: from,
                         at: intent.at,
-                        itemKey: intent.itemKey,
+                        itemKey: existing?.itemKey ?? intent.itemKey,
+                        // An item nobody has touched has no ledger entry yet
+                        // (the seeded spawn is identical everywhere, so it
+                        // needs none until the floor has to agree about it).
+                        // Mint its instance here, from the ordered seq.
+                        instanceId: existing?.id ?? this.mintInstanceId(),
                     }),
                 ];
+            }
 
             case 'enemyEffect':
                 // Ordered pass-through (doc 10 §2): the reporter already
@@ -337,6 +379,13 @@ export class FloorHost {
                         byPeerId: from,
                         at: intent.at,
                         itemKey: intent.itemKey,
+                        count: intent.count ?? 1,
+                        // A NEW instance, so the drop is snatchable on its own
+                        // terms and is not shadowed by the claim that retired
+                        // whatever used to lie there — which is the common
+                        // case, because the classic full-bag SWAP drops onto
+                        // the very tile it just took an item from.
+                        instanceId: this.mintInstanceId(),
                     }),
                 ];
             }

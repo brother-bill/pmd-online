@@ -385,7 +385,12 @@ export class TurnEngine implements TurnEngineContext {
         this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
         const dropName = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
         this.addMessage(`Swapped the ${dropName} for the ${itemName}!`);
-        EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey: slot.itemKey });
+        EventBus.emit(AppEvents.ITEM_DROPPED, {
+            x: pos.x,
+            y: pos.y,
+            itemKey: slot.itemKey,
+            count: slot.count,
+        });
     }
 
     /**
@@ -434,6 +439,7 @@ export class TurnEngine implements TurnEngineContext {
                 x: entry.from.x,
                 y: entry.from.y,
                 itemKey: entry.itemKey,
+                count: entry.count,
             });
         }
         if (returned.length > 0) {

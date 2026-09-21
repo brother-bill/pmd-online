@@ -2498,18 +2498,37 @@ export class DungeonScene extends BaseScene {
             // gap-free, so a Monster House can't be walked over unnoticed
             this.floorSync.onPeerStepped = (_peerId, to) =>
                 this.checkPeerMonsterHouse(to.x, to.y);
-            // A teammate's item hit the floor — materialize it here too
-            this.floorSync.onPeerItemDropped = (at, itemKey) => {
-                const existing = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
-                if (existing && !existing.pickedUp) return;
-                this.dungeonState.setItemAt(at.x, at.y, itemKey, 1);
+            // A teammate's item hit the floor — materialize it here too.
+            //
+            // The host ORDERED this drop, so it is the truth about that tile
+            // and overwrites whatever we still had there. The old version
+            // bailed out if our copy of the tile still held an item, which
+            // silently swallowed the commonest drop there is: a full-bag
+            // SWAP puts the new stack down on the very tile it just took one
+            // from, and until the claim reached us that tile still looked
+            // occupied. That is the "dropping items not synced… player host
+            // doesn't see it" half of the 2026-09-21 owner report, and it
+            // was a symptom of the claim never arriving, not of the drop.
+            this.floorSync.onPeerItemDropped = (at, itemKey, count) => {
+                this.dungeonState.setItemAt(at.x, at.y, itemKey, count);
                 EventBus.emit(AppEvents.ITEM_DROPPED, {
                     x: at.x,
                     y: at.y,
                     itemKey,
+                    count,
                     replicated: true,
                 });
             };
+            // Somebody else got there first (SNATCH, owner ruling
+            // 2026-09-21). Take the item off our floor whether or not we
+            // were racing for it — `onClaimRejected` above handles the bag
+            // and the message when we WERE, and says nothing when we were
+            // just a bystander watching a teammate pick something up.
+            this.floorSync.onItemSnatched = at => this.removeFloorItemAt(at.x, at.y);
+            // A wholesale ledger sync: our first snapshot as a mid-floor
+            // joiner, or a heal after a desync. Make our floor say what the
+            // shared one says — no more, no less.
+            this.floorSync.onFloorItemsSynced = ledger => this.reconcileFloorItems(ledger);
             this.floorSync.onEnemyReinforced = spawn =>
                 this.spawnReplicatedReinforcement(spawn);
             // Host-authoritative enemy replication (doc 10 §2 upgrade): only
@@ -3254,7 +3273,11 @@ export class DungeonScene extends BaseScene {
             this.itemManager?.clear();
             this.itemManager?.renderItems(this.dungeonState.getItemLocations());
             if (this.session.isActive() && !data.replicated) {
-                this.floorSync.reportItemDropped({ x: data.x, y: data.y }, data.itemKey);
+                this.floorSync.reportItemDropped(
+                    { x: data.x, y: data.y },
+                    data.itemKey,
+                    data.count ?? 1,
+                );
             }
         });
 
@@ -5158,6 +5181,47 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.addMessage('It’s a monster house!');
         this.beginMonsterHouseAmbush();
         if (this.floorSync.isHosting()) void this.springMonsterHouse();
+    }
+
+    /**
+     * Take a floor item off this client's board and redraw. Silent and
+     * idempotent on purpose: it is called for every claim we did not win,
+     * including plenty of tiles we never looked at, and the narration (if
+     * any) belongs to whoever lost a race for it.
+     */
+    private removeFloorItemAt(tileX: number, tileY: number): void {
+        if (!this.dungeonState.pickUpItem(tileX, tileY)) return;
+        this.itemManager?.clear();
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+    }
+
+    /**
+     * Make our floor agree with the shared item ledger (doc 10 §2, SNATCH
+     * ruling 2026-09-21).
+     *
+     * Every client generates the same items from the shared run seed, so
+     * the ledger only has to carry the DIFFERENCES: the tiles somebody has
+     * claimed, and the tiles somebody has dropped onto. Walking it is what
+     * lets a mid-floor joiner see exactly the items still unclaimed, and
+     * what heals a client whose own claim intent was lost — the one
+     * divergence the ordered event stream can never repair by itself.
+     */
+    private reconcileFloorItems(
+        ledger: { at: GridPosition; item: { itemKey: string; count: number; by?: string } }[],
+    ): void {
+        if (ledger.length === 0) return;
+        for (const { at, item } of ledger) {
+            if (item.by !== undefined) {
+                this.dungeonState.pickUpItem(at.x, at.y);
+                continue;
+            }
+            // Still free: a drop we may never have heard about. Re-lay it.
+            const existing = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+            if (existing && !existing.pickedUp && existing.itemKey === item.itemKey) continue;
+            this.dungeonState.setItemAt(at.x, at.y, item.itemKey, item.count);
+        }
+        this.itemManager?.clear();
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
     }
 
     /**

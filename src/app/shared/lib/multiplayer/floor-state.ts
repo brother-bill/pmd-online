@@ -31,6 +31,30 @@ export interface EnemyReinforcement {
     shiny?: boolean;
 }
 
+/**
+ * One item instance the floor has agreed on — the unit of SNATCH
+ * arbitration (owner ruling 2026-09-21).
+ *
+ * `id` is what makes this an INSTANCE rather than a tile: a tile can hold a
+ * succession of items (someone takes the Oran Berry, someone drops an Apple
+ * on the same square, a thrown Rock rests there), and a claim names the one
+ * it won. Without it a claim in flight when the tile was re-stocked would
+ * retire the new stack instead of the old one, and the ledger would have no
+ * way to tell two identical Oran Berries apart.
+ *
+ * Ids are minted by the HOST and never by a client, so every peer agrees on
+ * them without a round trip: `FloorHost` derives them from the event seq,
+ * which is already the one ordered, host-owned counter on the floor.
+ */
+export interface FloorItemInstance {
+    id: string;
+    itemKey: string;
+    /** Stack size — a 5-rock pile must materialize as five elsewhere. */
+    count: number;
+    /** Peer who snatched it, or undefined while it is still free. */
+    by?: string;
+}
+
 /** Live host-authoritative enemy state (position/facing/hp), by enemy id. */
 export interface EnemyLiveState {
     pos: GridPos;
@@ -54,8 +78,25 @@ export interface FloorSimState {
      * snapshots reads as 0.
      */
     freeMoves?: number;
-    /** First-claim item arbitration: "x,y" keys already claimed. */
-    claimedItems: string[];
+    /**
+     * THE floor-item ledger (owner ruling 2026-09-21 — "I think snatching
+     * should be the way it works"). Tile key "x,y" → the instance that
+     * currently owns that square, claimed or not.
+     *
+     * The host owns it and every pickup on the floor is a claim against it,
+     * the host's own walk-overs included — that symmetry is the whole fix:
+     * before this, only a PEER's pickup was arbitrated, so the host could
+     * take an item peers kept, and a peer could take one the host was then
+     * told had been snatched.
+     *
+     * Only tiles the floor has had to agree on appear here: the seeded
+     * spawn is identical on every client, so an untouched item needs no
+     * entry. An entry is minted the first time one is claimed or dropped.
+     * That also makes the ledger the exact answer a late joiner needs —
+     * which items are gone, and which have been added — on top of the floor
+     * it generates for itself from the shared run seed.
+     */
+    items: Record<string, FloorItemInstance>;
     /** Enemy lifecycle (doc 10 §2): first-kill arbitration, ordered by the host. */
     defeatedEnemies: string[];
     /**
@@ -96,7 +137,7 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
         peers: {},
         round: 0,
         freeMoves: 0,
-        claimedItems: [],
+        items: {},
         defeatedEnemies: [],
         downed: [],
         reinforcements: [],
@@ -368,7 +409,8 @@ export function roundLaggards(state: FloorSimState): string[] {
         .map(p => p.peerId);
 }
 
-function itemKeyAt(at: GridPos): string {
+/** Ledger key for a tile. The ONE place "x,y" is spelled. */
+export function tileKey(at: GridPos): string {
     return `${at.x},${at.y}`;
 }
 
@@ -377,8 +419,32 @@ function withoutDowned(state: FloorSimState, peerId: string): string[] {
     return (state.downed ?? []).filter(id => id !== peerId);
 }
 
+/** The instance the ledger says owns this tile, if the floor has one. */
+export function floorItemAt(
+    state: FloorSimState,
+    at: GridPos,
+): FloorItemInstance | undefined {
+    return state.items?.[tileKey(at)];
+}
+
+/** Has this tile's current instance already been snatched? */
 export function isItemClaimed(state: FloorSimState, at: GridPos): boolean {
-    return state.claimedItems.includes(itemKeyAt(at));
+    return floorItemAt(state, at)?.by !== undefined;
+}
+
+/**
+ * The ledger as a client has to act on it: every tile the shared floor has
+ * an opinion about, and what that opinion is. A joiner (or a client healing
+ * from a snapshot) walks this and makes its own floor match — claimed tiles
+ * lose their item, dropped-and-still-free tiles gain one.
+ */
+export function floorItemLedger(
+    state: FloorSimState,
+): { at: GridPos; item: FloorItemInstance }[] {
+    return Object.entries(state.items ?? {}).map(([key, item]) => {
+        const [x, y] = key.split(',').map(Number);
+        return { at: { x, y }, item };
+    });
 }
 
 export function isEnemyDefeated(state: FloorSimState, enemyId: string): boolean {
@@ -437,17 +503,47 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         }
 
         case 'itemClaimed': {
-            const key = itemKeyAt(body.at);
-            if (next.claimedItems.includes(key)) return next;
-            return { ...next, claimedItems: [...next.claimedItems, key] };
+            const key = tileKey(body.at);
+            const prev = next.items[key];
+            // The claim names the instance it won. If the tile has moved on
+            // since (a drop re-stocked it), this is a ruling about an item
+            // that no longer exists — record nothing, or the fresh stack
+            // would be retired by a verdict that was never about it.
+            if (prev && prev.id !== body.instanceId) return next;
+            // First claim wins, and every later one is told so rather than
+            // overwriting it — the host re-broadcasts the standing verdict
+            // to reach the loser, and that replay must be a no-op here.
+            if (prev?.by !== undefined) return next;
+            return {
+                ...next,
+                items: {
+                    ...next.items,
+                    [key]: {
+                        id: body.instanceId,
+                        itemKey: prev?.itemKey ?? body.itemKey,
+                        count: prev?.count ?? 1,
+                        by: body.peerId,
+                    },
+                },
+            };
         }
 
         case 'itemDropped': {
-            // A fresh drop makes the tile pickable again — the claim that
-            // retired the PREVIOUS item there must not block it.
-            const key = itemKeyAt(body.at);
-            if (!next.claimedItems.includes(key)) return next;
-            return { ...next, claimedItems: next.claimedItems.filter(k => k !== key) };
+            // A drop is a NEW instance on that tile — which is what makes it
+            // snatchable in its own right, and why the claim that retired
+            // whatever was there before cannot block it.
+            const key = tileKey(body.at);
+            return {
+                ...next,
+                items: {
+                    ...next.items,
+                    [key]: {
+                        id: body.instanceId,
+                        itemKey: body.itemKey,
+                        count: body.count ?? 1,
+                    },
+                },
+            };
         }
 
         case 'peerLeftFloor': {
@@ -650,8 +746,18 @@ export function floorStateHash(state: FloorSimState): number {
         mix(peer.spent);
         mix(peer.allowance);
     }
-    for (const key of [...state.claimedItems].sort()) {
+    // The item ledger has to agree, and it is the ONLY evidence a lost
+    // claim leaves: a peer walking off with an item the host never heard
+    // about is invisible to every other field here. Mixing the instance id
+    // and the winner (not just the tile) is what makes a divergent client
+    // fail the fingerprint and pull a healing snapshot.
+    for (const key of Object.keys(state.items ?? {}).sort()) {
+        const item = state.items[key];
         for (let i = 0; i < key.length; i++) mix(key.charCodeAt(i));
+        for (let i = 0; i < item.id.length; i++) mix(item.id.charCodeAt(i));
+        mix(item.count);
+        const by = item.by ?? '';
+        for (let i = 0; i < by.length; i++) mix(by.charCodeAt(i));
     }
     for (const id of [...state.defeatedEnemies].sort()) {
         for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));

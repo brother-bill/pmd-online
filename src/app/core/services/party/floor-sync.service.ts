@@ -7,6 +7,7 @@ import {
     applyEvent,
     clampAllowance,
     engagedPeers,
+    floorItemLedger,
     floorStateHash,
     initialFloorState,
     isDowned,
@@ -17,12 +18,16 @@ import {
     seedEnemies,
     startSparringMatch,
     stepSpendsAction,
+    tileKey,
     teamOf,
     upsertPeer,
     presenceSweepVerdict,
     CO_OP_TEAM,
 } from '../../../shared/lib/multiplayer/floor-state';
-import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import type {
+    FloorItemInstance,
+    FloorSimState,
+} from '../../../shared/lib/multiplayer/floor-state';
 import type { PeerVitals } from '../../../shared/lib/multiplayer/floor-host';
 import type { DojoMatchResult, DojoMatchState } from '../../../shared/lib/multiplayer/dojo-match';
 import { seriesComplete, seriesWinner } from '../../../shared/lib/multiplayer/dojo-match';
@@ -36,6 +41,7 @@ import type {
     PeerVfxHit,
 } from '../../../shared/lib/multiplayer/protocol';
 import {
+    CLAIM_REASSERT_INTERVAL_MS,
     DEFEAT_REASSERT_INTERVAL_MS,
     FLOOR_SWEEP_INTERVAL_MS,
     ROUND_TIMER_MS,
@@ -262,8 +268,20 @@ export class FloorSyncService {
      * (lost packet safety).
      */
     private pendingSpends: number[] = [];
-    /** Optimistic pickups awaiting an itemClaimed confirmation, by "x,y". */
-    private readonly pendingClaims = new Map<string, { itemKey: string; count: number }>();
+    /**
+     * Optimistic pickups awaiting an `itemClaimed` confirmation, by "x,y".
+     *
+     * `sentAt` is what makes a claim RE-SENDABLE: peer→host intents have no
+     * ack, so a dropped `claimItem` would leave us holding an item every
+     * other client still sees on the floor, with no divergence any hash
+     * could name. An unconfirmed claim is therefore re-asserted (see
+     * `reassertPendingClaims`) until the host's ordered verdict comes back —
+     * which is also why the host answers a repeat instead of going quiet.
+     */
+    private readonly pendingClaims = new Map<
+        string,
+        { at: GridPos; itemKey: string; count: number; sentAt: number }
+    >();
     /** Our own KO awaiting the host's ordered echo — see reassertSelfFaint. */
     private faintReport: { by?: string; sentAt: number } | null = null;
 
@@ -326,7 +344,25 @@ export class FloorSyncService {
      */
     onPeerStepped?: (peerId: string, to: GridPos) => void;
     /** A teammate's item hit the floor — put it on our tile state too. */
-    onPeerItemDropped?: (at: GridPos, itemKey: string) => void;
+    onPeerItemDropped?: (at: GridPos, itemKey: string, count: number) => void;
+    /**
+     * Somebody ELSE snatched the item on this tile — take it off our floor.
+     *
+     * The other half of `onClaimRejected`, and the half that was missing:
+     * rollback only ever reached a client that had ALREADY picked the item
+     * up, so a bystander (very much including the host) kept rendering an
+     * item that was gone and could walk over and take it again. Every
+     * resolved claim now reaches every client, and this is where the item
+     * stops existing on the ones that did not win it.
+     */
+    onItemSnatched?: (at: GridPos, byPeerId: string) => void;
+    /**
+     * The shared item ledger changed wholesale — a joiner's first snapshot,
+     * or a heal after a desync. The scene reconciles its own floor against
+     * it: claimed tiles lose their item, dropped ones gain it. This is what
+     * makes a mid-floor joiner see exactly the items still unclaimed.
+     */
+    onFloorItemsSynced?: (ledger: { at: GridPos; item: FloorItemInstance }[]) => void;
     /**
      * Somebody (maybe us) robbed this floor's Kecleon shop (doc 30 §1.3) —
      * every client turns its shopkeeper hostile off this ordered event, and
@@ -570,6 +606,11 @@ export class FloorSyncService {
                 }
                 mplog('resync', `applied host snapshot seq=${snapshot.seq}`);
                 this.state = snapshot;
+                // The snapshot carries the item ledger, so this is both the
+                // late joiner's first sight of which items are already gone
+                // and the heal for a client whose `claimItem` was lost —
+                // the one divergence the event stream itself cannot repair.
+                this.syncFloorItems();
                 this.refreshRoundSignals();
             });
         };
@@ -578,7 +619,12 @@ export class FloorSyncService {
         this.hashTimer = setInterval(() => this.broadcastOrCheckHash(), 5000);
         // Presence-driven floor membership (2026-07-14): peers leave the
         // round roster ONLY when presence proves they're gone
-        this.sweepTimer = setInterval(() => this.sweepDepartedPeers(), FLOOR_SWEEP_INTERVAL_MS);
+        this.sweepTimer = setInterval(() => {
+            // Runs on EVERY client, host or not — unlike the presence sweep
+            // below it, an unanswered claim is a non-host's problem.
+            this.reassertPendingClaims();
+            this.sweepDepartedPeers();
+        }, FLOOR_SWEEP_INTERVAL_MS);
         this.armRoundTimer();
         this._syncing.set(true);
         this.refreshRoundSignals();
@@ -811,11 +857,62 @@ export class FloorSyncService {
         return match ? seriesWinner(match) : null;
     }
 
-    /** Optimistic pickup: remember it (with the FULL picked-up count —
-     *  a lost race must roll back the whole stack/pile, not one unit). */
+    /**
+     * Optimistic pickup — a SNATCH claim against the host's ledger, sent by
+     * every client alike, the host included (owner ruling 2026-09-21).
+     *
+     * Remembered with the FULL picked-up count, because a lost race must
+     * roll back the whole stack/pile rather than one unit, and with the time
+     * it went out so an unanswered claim can be re-sent.
+     */
     claimItem(at: GridPos, itemKey: string, count = 1): void {
-        this.pendingClaims.set(`${at.x},${at.y}`, { itemKey, count });
+        this.pendingClaims.set(tileKey(at), {
+            at: { ...at },
+            itemKey,
+            count,
+            sentAt: Date.now(),
+        });
         this.submitIntent({ kind: 'claimItem', at, itemKey });
+    }
+
+    /**
+     * Hand the whole item ledger to the scene so it can make its own floor
+     * match the shared one. Called after any wholesale state replacement —
+     * a snapshot on join, a snapshot healing a desync.
+     */
+    private syncFloorItems(): void {
+        if (!this.state) return;
+        // Claims we were still chasing are settled by the ledger now.
+        for (const [key, pending] of [...this.pendingClaims]) {
+            const item = this.state.items[key];
+            if (item?.by === undefined) continue;
+            this.pendingClaims.delete(key);
+            if (item.by !== this.session.selfId) {
+                this.onClaimRejected?.({ ...pending.at }, pending.itemKey, pending.count);
+            }
+        }
+        this.onFloorItemsSynced?.(floorItemLedger(this.state));
+    }
+
+    /**
+     * Re-send claims the host has not ruled on yet (the lost-intent
+     * back-stop — see `CLAIM_REASSERT_INTERVAL_MS`). Runs on the same sweep
+     * tick as the other periodic duties. Safe to repeat: the host answers a
+     * claim it has already settled with the standing verdict, so a repeat
+     * either confirms us or finally tells us we lost.
+     */
+    private reassertPendingClaims(): void {
+        if (!this.state || this._desync() || this.recovery) return;
+        const now = Date.now();
+        for (const pending of this.pendingClaims.values()) {
+            if (now - pending.sentAt < CLAIM_REASSERT_INTERVAL_MS) continue;
+            pending.sentAt = now;
+            this.submitIntent({
+                kind: 'claimItem',
+                at: { ...pending.at },
+                itemKey: pending.itemKey,
+            });
+        }
     }
 
     /** One committed step: position + room + live allowance (doc 10 §3). */
@@ -855,8 +952,8 @@ export class FloorSyncService {
     }
 
     /** An item left our bag onto the floor — everyone else materializes it. */
-    reportItemDropped(at: GridPos, itemKey: string): void {
-        this.submitIntent({ kind: 'dropItem', at: { ...at }, itemKey });
+    reportItemDropped(at: GridPos, itemKey: string, count = 1): void {
+        this.submitIntent({ kind: 'dropItem', at: { ...at }, itemKey, count });
     }
 
     /**
@@ -1005,17 +1102,14 @@ export class FloorSyncService {
             `${intent.kind} from ${sid(from)} →`,
             events.length > 0 ? events.map(e => e.body.kind).join(',') : 'REJECTED/no-op',
         );
-        if (events.length > 0) {
-            this.broadcastAndApply(events);
-        } else if (intent.kind === 'claimItem' && from === this.session.selfId) {
-            // Our own optimistic claim was rejected (someone was first)
-            const key = `${intent.at.x},${intent.at.y}`;
-            const pending = this.pendingClaims.get(key);
-            if (pending) {
-                this.pendingClaims.delete(key);
-                this.onClaimRejected?.(intent.at, pending.itemKey, pending.count);
-            }
-        }
+        if (events.length > 0) this.broadcastAndApply(events);
+        // A claim used to be the one intent the host answered PRIVATELY: a
+        // rejection was handled right here, and only when the host itself
+        // had sent it. That is why snatching worked in exactly one
+        // direction. `FloorHost.validate` now settles every claim into a
+        // broadcast `itemClaimed`, winner or loser, so there is nothing
+        // left to special-case — the host hears its own verdict through
+        // `applyIncoming` like everybody else.
     }
 
     private broadcastAndApply(events: FloorEvent[]): void {
@@ -1096,15 +1190,22 @@ export class FloorSyncService {
         }
         if (event.body.kind === 'peerWaited') this.lastActions.set(event.body.peerId, 'waited');
 
+        // SNATCH, settled (owner ruling 2026-09-21). Every resolved claim
+        // reaches every client, so there are exactly three cases here and
+        // no client is left out of any of them:
+        //   - we won it: our optimistic pickup stands, stop re-asserting;
+        //   - we lost a race we had entered: roll the pickup back;
+        //   - we were never in the race: the item simply leaves our floor.
         if (event.body.kind === 'itemClaimed') {
-            const key = `${event.body.at.x},${event.body.at.y}`;
+            const key = tileKey(event.body.at);
             const pending = this.pendingClaims.get(key);
-            if (pending !== undefined) {
-                this.pendingClaims.delete(key);
-                if (event.body.peerId !== this.session.selfId) {
-                    // We picked it up optimistically but someone beat us
+            const mine = event.body.peerId === this.session.selfId;
+            this.pendingClaims.delete(key);
+            if (!mine) {
+                if (pending !== undefined) {
                     this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count);
                 }
+                this.onItemSnatched?.({ ...event.body.at }, event.body.peerId);
             }
         }
 
@@ -1221,7 +1322,11 @@ export class FloorSyncService {
         // Everyone EXCEPT the dropper materializes it (they already have it
         // on their own floor from the local trap/swap)
         if (event.body.kind === 'itemDropped' && event.body.byPeerId !== this.session.selfId) {
-            this.onPeerItemDropped?.({ ...event.body.at }, event.body.itemKey);
+            this.onPeerItemDropped?.(
+                { ...event.body.at },
+                event.body.itemKey,
+                event.body.count ?? 1,
+            );
         }
         if (event.body.kind === 'peerThrew' && event.body.peerId !== this.session.selfId) {
             this.onPeerThrew?.({

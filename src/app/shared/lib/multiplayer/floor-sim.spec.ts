@@ -4,6 +4,7 @@ import {
     engagedPeers,
     floorStateHash,
     initialFloorState,
+    floorItemAt,
     isItemClaimed,
     isSparring,
     peersInDanger,
@@ -331,17 +332,30 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         expect(state.seq).toBe(events[0].seq); // no gap for later events
     });
 
-    it('item first-claim: the second claimant is rejected and claims cost no action', () => {
+    it('item first-claim: the second claimant is told who won, and claims cost no action', () => {
         const host = new FloorHost(2);
         let state = seedState();
-        const first = host.validate(state, HOST, { kind: 'claimItem', at: { x: 2, y: 2 }, itemKey: 'apple_red' });
+        const at = { x: 2, y: 2 };
+        const first = host.validate(state, HOST, { kind: 'claimItem', at, itemKey: 'apple_red' });
         expect(first).toHaveLength(1);
         for (const event of first) state = applyEvent(state, event);
-        expect(isItemClaimed(state, { x: 2, y: 2 })).toBe(true);
+        expect(isItemClaimed(state, at)).toBe(true);
         expect(state.peers[HOST].spent).toBe(0);
-        expect(
-            host.validate(state, PEER, { kind: 'claimItem', at: { x: 2, y: 2 }, itemKey: 'apple_red' }),
-        ).toEqual([]);
+
+        // The loser gets the STANDING verdict rather than silence (owner
+        // ruling 2026-09-21). A rejected claim used to return [], which
+        // reached nobody — so the loser kept the item and every bystander
+        // kept rendering it. The event names the winner, not the sender.
+        const second = host.validate(state, PEER, { kind: 'claimItem', at, itemKey: 'apple_red' });
+        expect(second).toHaveLength(1);
+        expect(second[0].body).toMatchObject({ kind: 'itemClaimed', peerId: HOST, at });
+
+        // …and replaying it is a no-op: the ledger does not change hands.
+        const before = floorStateHash(state);
+        state = applyEvent(state, second[0]);
+        expect(floorItemAt(state, at)?.by).toBe(HOST);
+        expect(floorStateHash(state)).toBe(before);
+        expect(state.peers[PEER].spent).toBe(0);
     });
 
     it('move intents carry roomIndex into shared peer state', () => {
