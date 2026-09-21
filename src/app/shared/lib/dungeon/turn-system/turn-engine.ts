@@ -19,6 +19,7 @@ import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { ALL_OFFSETS, deltaToDir, dirToDelta, DIRECTION_OFFSETS, manhattan } from '../grid-util';
 import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
+import { visibleTiles, type VisibleArea } from '../visibility';
 import { isEnemy } from './entity-queries';
 import type {
     ConfusionRedirect,
@@ -3737,8 +3738,51 @@ export class TurnEngine implements TurnEngineContext {
     /** Rooms already fully revealed this floor (avoid per-step rescans). */
     private revealedRooms = new Set<number>();
 
+    /**
+     * What the leader can see from `pos` on a dark floor (doc 30 §1.3), or
+     * null on a floor with no darkness to apply. Built here rather than
+     * passed in: the engine already holds the two things the state needs —
+     * the store's floor flags and the tile data's room indices.
+     */
+    visibleArea(pos?: GridPosition): VisibleArea | null {
+        // Optional calls, like `isMpPuppet?.()` beside them: the engine is
+        // built over a duck-typed store in a dozen specs, and a floor flag
+        // that did not exist yesterday must read as "no darkness" there
+        // rather than throw into the walk loop.
+        const darkness = this.store.floorDarkness?.() ?? 'none';
+        if (darkness === 'none' || this.store.floorLit?.()) return null;
+        const terrain = this.store.terrainData();
+        if (!terrain) return null;
+        return visibleTiles(
+            {
+                darkness,
+                width: terrain.length,
+                height: terrain[0]?.length ?? 0,
+                roomIndexAt: (x, y) => this.dataManager.getTileAt(x, y)?.roomIndex ?? 0xff,
+            },
+            pos ?? this.playerAdapter.position,
+        );
+    }
+
     private markTilesAroundPlayer(pos?: GridPosition): void {
         pos = pos ?? this.playerAdapter.position;
+
+        // A dark floor remembers exactly what it SHOWED you: the minimap is
+        // fed the same set the mask erases, so "the map knows a room you
+        // walked past in the dark" cannot happen (doc 30 §1.3).
+        const area = this.visibleArea(pos);
+        if (area && !area.unlimited) {
+            this.store.markExplored(
+                [...area.tiles].map(key => {
+                    const [x, y] = key.split(',').map(Number);
+                    return { x, y };
+                }),
+            );
+            this.revealAdjacentHiddenStairs(pos);
+            this.syncMinimapPois();
+            return;
+        }
+
         const explored: { x: number; y: number }[] = [];
         for (let dx = -5; dx <= 5; dx++) {
             for (let dy = -5; dy <= 5; dy++) {
