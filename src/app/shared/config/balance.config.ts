@@ -225,6 +225,63 @@ export const BALANCE = {
      */
     raidBossEnrageAtHpFraction: 0.3,
     raidBossEnrageDamage: 1.4,
+    /**
+     * "The Summit's Boon" (doc 18 §4) — inside a raid ONLY, every team
+     * member is BUILT at max(real level, this). Not a stat multiplier: the
+     * level itself is raised before createEntityStats/getDefaultMoveset, so
+     * a level-20 Charmander enters as a level-55 Charmander with a level-55
+     * kit. Species and evolution stage are untouched — it is still your
+     * team, not a loaner.
+     *
+     * 55 is derived, not chosen. A guest stops taxing the party they joined
+     * exactly when their contribution reaches
+     * raidBossHpPerExtraMember / raidBossHpMultiplier = 4.0 / 8.0 = 0.5
+     * (boss HP is set by body count, so `(8 + 4n) / (1 + nc) <= 8` iff
+     * `c >= 0.5`, for every party size n). Level 54 is break-even for the
+     * reference species and 55 is the first integer that clears it, at
+     * c = 0.52. Deliberately five levels UNDER the 60–68 mob band: a boon'd
+     * player is worth about half a calibration-point (level-78) member, so
+     * raids stay a preparation check rather than becoming soloable by
+     * newcomers. **Retuning raidBossHpPerExtraMember means retuning this** —
+     * raid-boon.spec.ts asserts the relationship and goes red if it drifts.
+     */
+    raidBoonFloorLevel: 55,
+    /**
+     * Boon'd members also borrow the moveset they would know at the boon
+     * level. Load-bearing, not cosmetic (doc 18 §4): off, a level-20 team
+     * has a level-55 statline and four 40-BP moves, lands back under the 0.5
+     * break-even, and the derivation above collapses. Ship both halves or
+     * neither. Only members the boon actually RAISED borrow anything — a
+     * veteran at or above the floor keeps the four moves they chose.
+     */
+    raidBoonLendsMoveset: true,
+    /**
+     * The boon never lowers anyone — a level-80 leader fights at 80. Set > 0
+     * to also cap a raid team from above. 0 (shipped) = no cap; dragging
+     * veterans down is a different mechanic (doc 18 §3) and should be a
+     * deliberate choice.
+     */
+    raidBoonCeilingLevel: 0,
+    /**
+     * Whether a BOON'D member's run writes progression back to the roster.
+     * False (shipped): a boon'd member is a copy, exactly like a pit or dojo
+     * entrant — its level is lent, its moveset is lent, and persisting either
+     * would launder the boon into the save (and overwrite the four moves the
+     * player actually chose). The boon evaporates at the hub.
+     *
+     * This gates ONLY members the boon raised. A veteran the boon did not
+     * touch is playing their own team and their raid persists exactly as it
+     * does today.
+     *
+     * Doc 18 §8 sketches the other road — keep the XP and tame it with
+     * `raidXpUsesBoonLevel` + `raidMaxLevelsPerRun`, because a boon'd
+     * level-20 player farming level-68 mobs is the best XP/hour in the game.
+     * Half of that already falls out for free (xpYield's receiverLevel is the
+     * entity's level, which IS the boon level), but the per-run level cap
+     * does not exist yet, so flipping this to true without building it lets
+     * one raid skip a third of the main quest.
+     */
+    raidBoonWritesProgression: false,
     // ─── Marowak Dojo (dojo-config) ───
     /**
      * Tickets paid for a won bout — the dojo's currency, EARNED in the

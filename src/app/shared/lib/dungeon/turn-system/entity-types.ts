@@ -171,6 +171,15 @@ export interface EntityStats {
     level: number;
     /** Total accumulated experience; lazily seeded from level (doc 03 §5). */
     xp?: number;
+    /**
+     * The member's REAL roster level, present only while the Summit's Boon
+     * raised them for a raid (doc 18 §4). `level` above is the boon'd one —
+     * the number they actually fight at — and this is what the HUD needs to
+     * say so out loud, because a level that silently reads 55 for a level-20
+     * team is the mechanic hiding itself. Absent everywhere else, including
+     * for a veteran the boon did not raise.
+     */
+    raidBoonFrom?: number;
     /** IQ points (doc 16), plumbed from the roster for IQ-skill effects. */
     iq?: number;
     /**
