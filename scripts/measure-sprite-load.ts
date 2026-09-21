@@ -20,15 +20,19 @@
  * Run:
  *   pnpm run measure:sprite-load
  *   pnpm run measure:sprite-load -- --json
+ *   pnpm run measure:sprite-load -- --rooms
  *   pnpm run measure:sprite-load -- --dungeon mt-blaze
  *   pnpm run measure:sprite-load -- --species 0025
  *   pnpm run measure:sprite-load -- --emit-fixture
  *
- * `--emit-fixture` rewrites the two src/testing/fixtures/sprite-0025-*.json
- * files the offline spec (sprite-load-meter.spec.ts) asserts against. Re-run
- * it when the CDN art for Pikachu changes.
+ * `--rooms` is the per-ROOM waterfall: what walking into each of the four
+ * outdoor maps costs, species by species, with the standing cast measured
+ * both ways (see `roomCasts`). `--emit-fixture` rewrites the two
+ * src/testing/fixtures/sprite-0025-*.json files the offline spec
+ * (sprite-load-meter.spec.ts) asserts against. Re-run it when the CDN art
+ * for Pikachu changes.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { get as httpsGet } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,13 +41,21 @@ import { Dex } from '@pkmn/dex';
 import { Generations } from '@pkmn/data';
 
 import {
+    ANIMATION_FALLBACKS,
     CUTSCENE_WALK_ANIMATIONS,
     DUNGEON_ACTOR_ANIMATIONS,
     HUB_NPC_ANIMATIONS,
     HUB_PLAYER_ANIMATIONS,
+    HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../src/app/shared/config/sprite-animation-sets.ts';
 import { DUNGEON_SPAWN_TABLES } from '../src/app/shared/config/dungeon-spawn-tables.generated.ts';
+import { BALANCE } from '../src/app/shared/config/balance.config.ts';
+import { SQUARE_STATIONS } from '../src/app/core/scenes/hub-world/square-stations.ts';
+import { NORTH_STATIONS } from '../src/app/core/scenes/district/guild-grounds-stations.ts';
+import { SOUTH_STATIONS } from '../src/app/core/scenes/district/landing-stations.ts';
+import type { DistrictStationDef } from '../src/app/core/scenes/district/district-stations.ts';
+import { getPMDSpriteInfo } from '../src/app/shared/lib/pokemon-data/pmd-species-adapter.ts';
 
 const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(
     /\/+$/,
@@ -116,6 +128,32 @@ function fetchSize(url: string): Promise<number> {
 }
 
 /**
+ * The manifest names a set resolves to for one variant — the script's copy
+ * of `PokemonSpriteManager.scopedNames`, substitution and all. A name the
+ * variant does not have is replaced by the first `ANIMATION_FALLBACKS`
+ * entry it does, which is the whole reason a one-name set can be measured:
+ * without it `['Idle']` against an Idle-less dump would read as zero files.
+ */
+function scopedNames(
+    variant: Manifest['variants'][string],
+    animations: readonly string[] | undefined,
+): Set<string> | undefined {
+    if (!animations) return undefined;
+    const wanted = new Set<string>();
+    for (const name of animations) {
+        if (variant.animations[name]) {
+            wanted.add(name);
+            continue;
+        }
+        const substitute = (ANIMATION_FALLBACKS[name] ?? []).find(
+            alt => !!variant.animations[alt],
+        );
+        if (substitute) wanted.add(substitute);
+    }
+    return wanted;
+}
+
+/**
  * The relative URLs one manager queues for one variant, in the order
  * queueAnimationFiles queues them. `animations === undefined` is the full
  * load; a set narrows it to the names the variant actually has.
@@ -129,9 +167,10 @@ export function plannedUrls(
     if (!variant) return [];
     const rel = `sprites/${manifest.id}/${variant.metadata.path}/`;
     const urls = [`${rel}AnimData.xml`];
+    const wanted = scopedNames(variant, animations);
 
     for (const [name, anim] of Object.entries(variant.animations)) {
-        if (animations && !animations.includes(name)) continue;
+        if (wanted && !wanted.has(name)) continue;
         if (anim.files.Anim) urls.push(`${rel}${anim.files.Anim.image}`, `${rel}${anim.files.Anim.json}`);
         if (anim.files.Shadow)
             urls.push(`${rel}${anim.files.Shadow.image}`, `${rel}${anim.files.Shadow.json}`);
@@ -177,6 +216,287 @@ async function measureCast(cast: CastMember[]): Promise<{ requests: number; byte
 }
 
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`;
+
+// ─────────────────────────────────────────────────────────────────────────
+// The four outdoor rooms, species by species (`--rooms`).
+//
+// Every cast below is READ from the data the scenes read: the three station
+// tables, and the map's own NPCs object layer for the townsfolk. Nothing
+// here is a transcription of a scene file, so a keeper who moves districts
+// moves in this table too.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** One species' contribution to a room, as the meter would attribute it. */
+interface RoomRow extends CastMember {
+    requests: number;
+    bytes: number;
+}
+
+interface RoomReport {
+    requests: number;
+    bytes: number;
+    rows: RoomRow[];
+}
+
+/**
+ * Measure a room cast, charging each file to the FIRST species that asks
+ * for it — the same attribution `spriteLoadMeter` makes in the browser, so
+ * the rows sum to the room total and a species listed twice (the three
+ * Kecleon counters) costs what the second one really costs, which is
+ * nothing but its own palette variant.
+ */
+async function measureRoom(cast: CastMember[]): Promise<RoomReport> {
+    const seen = new Set<string>();
+    const rows: RoomRow[] = [];
+
+    for (const member of cast) {
+        const manifest = await fetchManifest(member.id);
+        const mine: string[] = [];
+        const charge = (rel: string) => {
+            if (seen.has(rel)) return;
+            seen.add(rel);
+            mine.push(rel);
+        };
+
+        charge(`sprites/${member.id}/manifest.json`);
+        const variants = [
+            manifest.default_variant,
+            ...(member.extraVariant ? [member.extraVariant] : []),
+        ];
+        for (const variant of variants) {
+            for (const url of plannedUrls(manifest, variant, member.animations)) charge(url);
+        }
+
+        let bytes = 0;
+        for (let i = 0; i < mine.length; i += CONCURRENCY) {
+            const sizes = await Promise.all(
+                mine.slice(i, i + CONCURRENCY).map(rel => fetchSize(`${ASSET_BASE}/${rel}`)),
+            );
+            bytes += sizes.reduce((a, b) => a + b, 0);
+        }
+        rows.push({ ...member, requests: mine.length, bytes });
+    }
+
+    return {
+        requests: seen.size,
+        bytes: rows.reduce((total, row) => total + row.bytes, 0),
+        rows,
+    };
+}
+
+interface MapObject {
+    name: string;
+    x: number;
+    y: number;
+    props: Record<string, string | number>;
+}
+
+/** Objects on one Tiled object layer of a shipped map. */
+function mapObjects(mapFile: string, layer: string): MapObject[] {
+    const json = JSON.parse(
+        readFileSync(join(HERE, '..', 'public', 'maps', mapFile), 'utf8'),
+    ) as { layers?: { name: string; objects?: Record<string, unknown>[] }[] };
+    const objects = json.layers?.find(l => l.name === layer)?.objects ?? [];
+    return objects.map(object => ({
+        name: String(object['name'] ?? ''),
+        x: Number(object['x'] ?? 0),
+        y: Number(object['y'] ?? 0),
+        props: Object.fromEntries(
+            ((object['properties'] ?? []) as { name: string; value: string | number }[]).map(
+                p => [p.name, p.value],
+            ),
+        ),
+    }));
+}
+
+/**
+ * Townsfolk a painted map actually stages — `ambientNpcPlacements`' three
+ * rules, spelled here because importing the real one drags the Phaser prop
+ * pipeline into a node script. The rules are one `if` each and both scenes
+ * pass the same options, so the risk is small and the alternative is
+ * measuring a cast twice the size of the one the game builds.
+ */
+function ambientSpecies(mapFile: string, stations: readonly DistrictStationDef[]): string[] {
+    const anchors = new Map(mapObjects(mapFile, 'Stations').map(o => [o.name, o]));
+    const points = stations.map(station => {
+        const anchor = anchors.get(station.anchor);
+        return anchor ? { x: anchor.x, y: anchor.y } : { x: station.x, y: station.y };
+    });
+
+    const placed: MapObject[] = [];
+    const species: string[] = [];
+    for (const npc of mapObjects(mapFile, 'NPCs')) {
+        const name = npc.props['species'];
+        if (typeof name !== 'string' || !name) continue;
+        if (!getPMDSpriteInfo(name).hasSprite) continue;
+        // A townsfolk inside a keeper's own footprint would be drawn over
+        // them — both scenes pass minStationDistance: 24.
+        if (points.some(point => Math.hypot(point.x - npc.x, point.y - npc.y) < 24)) continue;
+        if (
+            placed.some(
+                other =>
+                    Math.max(Math.abs(other.x - npc.x), Math.abs(other.y - npc.y)) <
+                    BALANCE.ambientNpcSpacingPx,
+            )
+        )
+            continue;
+        placed.push(npc);
+        species.push(name);
+    }
+    return species;
+}
+
+/** The keepers a station table stages, in table order. */
+function keeperCast(
+    stations: readonly DistrictStationDef[],
+    animations: readonly string[],
+): CastMember[] {
+    return stations
+        .filter(station => !!station.npcId)
+        .map(station => ({
+            id: station.npcId!.padStart(4, '0'),
+            label: `${station.npcName ?? station.key} (${station.key})`,
+            animations,
+            ...(station.npcVariant ? { extraVariant: station.npcVariant } : {}),
+        }));
+}
+
+function townsfolkCast(
+    mapFile: string,
+    stations: readonly DistrictStationDef[],
+    animations: readonly string[],
+): CastMember[] {
+    return ambientSpecies(mapFile, stations).map(species => {
+        const info = getPMDSpriteInfo(species);
+        return { id: info.spriteId, label: `${info.name} (townsfolk)`, animations };
+    });
+}
+
+/**
+ * Each room's cast under a given standing-NPC set, so BEFORE and AFTER are
+ * the same function called twice. The walker is the same in both: it has
+ * always been on its own role set and this change does not touch it.
+ *
+ * What is deliberately NOT here: the square's daily visitor (one more
+ * standing keeper, a network round-trip behind the map, species rolled per
+ * day) and peer ghosts (Idle+Walk, unchanged, and there may be none).
+ * Both would make the table depend on the day it was run.
+ */
+function roomCasts(
+    standing: readonly string[],
+    walker: readonly string[],
+): { room: string; cast: CastMember[] }[] {
+    const leaderId = spriteIdOf(LEADER_SPECIES)!;
+    const leader: CastMember = {
+        id: leaderId,
+        label: `${LEADER_SPECIES} (walker)`,
+        animations: walker,
+    };
+    const waresKeeper: CastMember = {
+        id: getPMDSpriteInfo('Kecleon').spriteId,
+        label: 'Kecleon (wares stall)',
+        animations: standing,
+    };
+
+    return [
+        { room: 'the square', cast: [...keeperCast(SQUARE_STATIONS, standing), leader] },
+        {
+            room: 'Guild Grounds',
+            cast: [
+                ...keeperCast(NORTH_STATIONS, standing),
+                ...townsfolkCast('north.json', NORTH_STATIONS, standing),
+                leader,
+            ],
+        },
+        {
+            room: 'the Landing',
+            cast: [
+                ...keeperCast(SOUTH_STATIONS, standing),
+                ...townsfolkCast('south.json', SOUTH_STATIONS, standing),
+                leader,
+            ],
+        },
+        { room: 'the West (plot yard)', cast: [waresKeeper, leader] },
+    ];
+}
+
+/** Print the per-room waterfall, before and after the standing-set change. */
+async function reportRooms(asJson: boolean): Promise<void> {
+    const leaderMoves = await levelMoveset(LEADER_SPECIES, FLOOR_LEVEL);
+    const walker = animationsForMoves(leaderMoves, HUB_PLAYER_ANIMATIONS);
+
+    const before = roomCasts(HUB_NPC_ANIMATIONS, walker);
+    const after = roomCasts(HUB_STATION_ANIMATIONS, walker);
+
+    const out: Record<string, unknown> = {};
+    for (const [index, entry] of after.entries()) {
+        const afterReport = await measureRoom(entry.cast);
+        const beforeReport = await measureRoom(before[index].cast);
+
+        if (asJson) {
+            out[entry.room] = {
+                before: { requests: beforeReport.requests, bytes: beforeReport.bytes },
+                after: {
+                    requests: afterReport.requests,
+                    bytes: afterReport.bytes,
+                    rows: afterReport.rows.map(row => ({
+                        label: row.label,
+                        id: row.id,
+                        requests: row.requests,
+                        bytes: row.bytes,
+                    })),
+                },
+            };
+            continue;
+        }
+
+        console.log(`\n${entry.room} — ${entry.cast.length} sprite loads`);
+        for (const [i, row] of afterReport.rows.entries()) {
+            const was = beforeReport.rows[i];
+            console.log(
+                `  ${row.label.padEnd(30)} ${String(was.requests).padStart(3)}→${String(row.requests).padEnd(3)} req  ` +
+                    `${kb(was.bytes).padStart(8)} → ${kb(row.bytes).padStart(8)}`,
+            );
+        }
+        console.log(
+            `  ${'TOTAL'.padEnd(30)} ${String(beforeReport.requests).padStart(3)}→${String(afterReport.requests).padEnd(3)} req  ` +
+                `${kb(beforeReport.bytes).padStart(8)} → ${kb(afterReport.bytes).padStart(8)}  ` +
+                `(−${(100 - (100 * afterReport.bytes) / beforeReport.bytes).toFixed(0)}%)`,
+        );
+    }
+    // Does a district need the square's eviction sweep of its own?
+    //
+    // The square is the ONLY way in or out of every district (each
+    // descriptor's `exits` has exactly one entry, `to: Scenes.HubWorld`),
+    // and `HubWorldScene.onLeaderResolved` sweeps on entry. So a town walk
+    // cannot reach two districts without passing through the sweep between
+    // them, and what a player ever holds is at most the square's cast plus
+    // ONE district's — not the union below.
+    const held = roomCasts(HUB_STATION_ANIMATIONS, walker);
+    const everything = await measureRoom(held.flatMap(entry => entry.cast));
+    const worstWalk = await measureRoom([
+        ...held[0].cast, // the square, held across the sweep by nothing but…
+        ...held[1].cast, // …the leader; the biggest district follows it
+    ]);
+    if (!asJson) {
+        console.log(
+            `\nall four rooms held at once: ${everything.requests} req / ${kb(everything.bytes)}` +
+                `\nsquare + the biggest district (the real ceiling, sweep and all): ` +
+                `${worstWalk.requests} req / ${kb(worstWalk.bytes)}`,
+        );
+    } else {
+        out['all four rooms held at once'] = {
+            requests: everything.requests,
+            bytes: everything.bytes,
+        };
+        out['square + biggest district'] = {
+            requests: worstWalk.requests,
+            bytes: worstWalk.bytes,
+        };
+    }
+
+    if (asJson) console.log(JSON.stringify(out, null, 2));
+}
 
 // ─────────────────────────────────────────────────────────────────────────
 // The casts. Hub = hub-world.scene.ts `stations` (npcId entries) + the local
@@ -288,10 +608,13 @@ async function main(): Promise<void> {
 
     if (argv.includes('--emit-fixture')) return emitFixture();
 
+    if (argv.includes('--rooms')) return reportRooms(asJson);
+
     if (argv.includes('--species') && speciesArg) {
         const manifest = await fetchManifest(speciesArg.padStart(4, '0'));
         const sets: [string, readonly string[] | undefined][] = [
             ['full manifest', undefined],
+            ['hub standing', HUB_STATION_ANIMATIONS],
             ['hub NPC', HUB_NPC_ANIMATIONS],
             ['cutscene walk', CUTSCENE_WALK_ANIMATIONS],
             ['hub player', HUB_PLAYER_ANIMATIONS],

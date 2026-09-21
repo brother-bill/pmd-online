@@ -2,6 +2,10 @@ import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { PokemonLoaderService } from './pokemon-loader.service';
 import type { PokemonManifest } from './pokemon-sprite-manager';
+import {
+    HUB_NPC_ANIMATIONS,
+    HUB_STATION_ANIMATIONS,
+} from '../../../config/sprite-animation-sets';
 
 /**
  * Animation-set cache keying (hub load-cost ticket): a manager that loaded
@@ -128,6 +132,46 @@ describe('PokemonLoaderService animation-set cache keys', () => {
             animations: ['Idle', 'Walk'],
         });
         expect(b).toBe(a);
+    });
+
+    /**
+     * The cache key includes the SET, so a standing-NPC narrowing only pays
+     * off if every standing caller names the same one. Three Kecleon behind
+     * one counter that asked three different ways would be three managers,
+     * three AnimData.xml fetches and no saving — the exact way this change
+     * could look done and not be.
+     */
+    it('serves every standing keeper of a species from one manager', async () => {
+        const { scene, atlas } = makeFakeScene(makeManifest(['Walk', 'Idle', 'QuickStrike']));
+
+        const shop = await service.loadPokemon(scene, '0352', 'Kecleon', {
+            animations: HUB_STATION_ANIMATIONS,
+        });
+        const queued = atlas.mock.calls.length;
+        const wares = await service.loadPokemon(scene, '0352', 'Kecleon', {
+            animations: HUB_STATION_ANIMATIONS,
+        });
+
+        expect(wares).toBe(shop);
+        expect(atlas.mock.calls.length).toBe(queued);
+    });
+
+    it('a walking body of that species is a second manager that adds Walk', async () => {
+        const { scene, atlas } = makeFakeScene(makeManifest(['Walk', 'Idle', 'QuickStrike']));
+        const keeper = await service.loadPokemon(scene, '0352', 'Kecleon', {
+            animations: HUB_STATION_ANIMATIONS,
+        });
+        const afterKeeper = atlas.mock.calls.length;
+
+        const ghost = await service.loadPokemon(scene, '0352', 'Kecleon', {
+            animations: HUB_NPC_ANIMATIONS,
+        });
+
+        expect(ghost).not.toBe(keeper);
+        // Phaser skips the Idle atlas it already holds by key, so the ghost
+        // costs the one group the keeper deliberately did not take.
+        const fresh = atlas.mock.calls.slice(afterKeeper).map(call => String(call[0]));
+        expect(fresh.some(key => key.startsWith('Walk_'))).toBe(true);
     });
 });
 
