@@ -83,7 +83,7 @@ import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.serv
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { BALANCE } from '../../../config/balance.config';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../config/sprite-animation-sets';
-import { getItemDef } from '../../../config/item-registry';
+import { SEALED_KEY_ITEM_ID, getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
 import { hitsAllySide, WEATHER_SETTING_MOVES } from './move-support';
@@ -223,6 +223,19 @@ export class TurnEngine implements TurnEngineContext {
      * rather than a run that walks into an unbuilt floor.
      */
     onHiddenStairs?: () => Promise<boolean>;
+    /**
+     * The leader stepped onto a SEALED staircase holding a Key (doc 30
+     * §1.3.3): resolve true to spend the Key and take the chamber detour.
+     * Unset = declined, same inert-extra-staircase fallback as above.
+     */
+    onSealedStairs?: () => Promise<boolean>;
+    /**
+     * The leader stepped up to a Secret Bazaar counter (doc 30 §1.3.2). The
+     * scene opens the keeper's sheet and applies whatever was bought; the
+     * engine only awaits it, exactly as it awaits the checkout sheet.
+     * Unset = the keepers are scenery.
+     */
+    onBazaarStall?: (kind: string) => Promise<void>;
     /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
@@ -864,7 +877,19 @@ export class TurnEngine implements TurnEngineContext {
                     await this.resolveShopCheckout();
                 }
 
-                if (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs())) {
+                if (
+                    tileResult.type === 'bazaar-stall' &&
+                    tileResult.stallKind &&
+                    (await this.visitBazaarStall(tileResult.stallKind))
+                ) {
+                    break;
+                }
+
+                if (
+                    (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs())) ||
+                    (tileResult.type === 'sealed-stairs' &&
+                        (await this.offerSealedStairs(tileResult.at)))
+                ) {
                     this.running = false;
                     this.store.syncEntities(this.snapshotEntities());
                     break;
@@ -1615,8 +1640,18 @@ export class TurnEngine implements TurnEngineContext {
                         await this.resolveShopCheckout();
                     }
                     if (
+                        tileResult.type === 'bazaar-stall' &&
+                        tileResult.stallKind &&
+                        (await this.visitBazaarStall(tileResult.stallKind))
+                    ) {
+                        return;
+                    }
+                    if (
                         tileResult.haltTurnLoop ||
-                        (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs()))
+                        (tileResult.type === 'hidden-stairs' &&
+                            (await this.offerHiddenStairs())) ||
+                        (tileResult.type === 'sealed-stairs' &&
+                            (await this.offerSealedStairs(tileResult.at)))
                     ) {
                         this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
@@ -2223,7 +2258,11 @@ export class TurnEngine implements TurnEngineContext {
         // Mission clients are solid (2026-07-15): characters never share a
         // tile, so rescues trigger from an ADJACENT tile instead of by
         // walking over the client (tile-interaction-handler)
-        if (this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasMissionClient) return false;
+        const tile = this.dungeonState.getTileStateAt(pos.x, pos.y);
+        if (tile?.hasMissionClient) return false;
+        // A Secret Bazaar keeper is solid for the same reason (doc 30
+        // §1.3.2) — you are served across the counter, never from behind it.
+        if (tile?.hasBazaarStall) return false;
 
         // Check if another entity occupies the tile
         const occupant = this.entityGrid.getAt(pos);
@@ -3748,6 +3787,54 @@ export class TurnEngine implements TurnEngineContext {
         // staircase you said no to is not a floor you left.
         commitShopTheft(this.store, m => this.addMessage(m));
         EventBus.emit(AppEvents.HIDDEN_STAIRS_TAKEN, { floor: this.store.floorNumber() });
+        return true;
+    }
+
+    /**
+     * Step up to a Secret Bazaar counter (doc 30 §1.3.2). Returns true when
+     * the run is over, which is Shedinja's whole trade.
+     *
+     * The HP sync and the escape handling are HERE and not in the scene
+     * because they are not the bazaar's: a paid heal moves HP and every
+     * other HP change in this engine is followed by `syncEntities`, and
+     * ending a run by walking out with unpaid wares is theft, which the
+     * Escape Orb's own branch already spells out. One rule, one place.
+     */
+    private async visitBazaarStall(kind: string): Promise<boolean> {
+        await this.onBazaarStall?.(kind);
+        this.store.syncEntities(this.snapshotEntities());
+        if (this.store.endReason() !== 'escape') return false;
+        commitShopTheft(this.store, m => this.addMessage(m));
+        this.stop();
+        return true;
+    }
+
+    /**
+     * Ask whether to spend the Key on this sealed staircase (doc 30 §1.3.3).
+     *
+     * The Key leaves the bag HERE and only here, on acceptance — the tile
+     * handler has already proved there is one, and taking it on the step
+     * would charge a player for walking over a door and saying no. The order
+     * inside matters for the same reason the hidden staircase's does: the
+     * lock turns, then the theft is committed, then the floor is left.
+     */
+    private async offerSealedStairs(at?: GridPosition): Promise<boolean> {
+        if (!this.onSealedStairs) return false;
+        if (!(await this.onSealedStairs())) {
+            this.addMessage('You left the sealed staircase alone.');
+            return false;
+        }
+        if (this.store.removeFromInventory(SEALED_KEY_ITEM_ID, 1) <= 0) {
+            // Something spent the last Key between the step and the answer
+            // (a full-bag swap, a Sticky trap conversion). Refusing here is
+            // the only honest outcome — the alternative is a free chamber.
+            this.addMessage('The Key is gone. The lock does not move.');
+            return false;
+        }
+        if (at) this.dungeonState.unsealStairsAt(at.x, at.y);
+        this.addMessage('The Key turned, and the seal broke with a crack!');
+        commitShopTheft(this.store, m => this.addMessage(m));
+        EventBus.emit(AppEvents.SEALED_STAIRS_TAKEN, { floor: this.store.floorNumber() });
         return true;
     }
 

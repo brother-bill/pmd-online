@@ -386,6 +386,14 @@ export const STONE_TABLE = itemTable('Mega stones and evolution items',
     i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Ammunition and TMs',
     i => i.category === 'throwable' || i.category === 'tm');
+/**
+ * The Key and the boxes (doc 30 §1.3.3–§1.3.4). Their own table because they
+ * are the only items in the game that are spent somewhere other than the
+ * bag — one at a door, the rest at a counter — and the catalogue spec
+ * requires every non-furniture row to be listed exactly once.
+ */
+export const KEY_BOX_TABLE = itemTable('Keys and deposit boxes',
+    i => i.category === 'key' || i.category === 'box');
 
 /** The Specs, found by the flags the engine gates on — never by id. */
 export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)

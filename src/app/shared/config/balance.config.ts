@@ -598,6 +598,58 @@ export const BALANCE = {
      */
     secretRoomItems: 8,
     /**
+     * Share of hidden-stairs detours that lead to the Secret BAZAAR rather
+     * than the treasure room (doc 30 §1.3.2).
+     *
+     * EoS rolls its hidden-stairs destination from a table and both halves
+     * are common; a coin flip is the honest reading of "one of two places"
+     * and it means a player who finds two staircases in a run has most
+     * likely seen both. Derived from the floor seed, never per-client, for
+     * the reason `hiddenStairsChance` is: a party walks into ONE room.
+     */
+    secretBazaarChance: 0.5,
+    /** Bazaar footprint — wider than the treasure room: five stalls stand in it. */
+    secretBazaarWidth: 17,
+    secretBazaarHeight: 9,
+    /** Loose items on the bazaar floor. Fewer than the room's — you came to shop. */
+    secretBazaarItems: 2,
+    /**
+     * Base prices in Poké for the four stalls that sell a SERVICE, before
+     * the depth markup (`dungeonShopDepthMarkup`, shared with Kecleon so the
+     * two money sinks scale together).
+     *
+     * EoS's bazaar is free for story reasons and priced by Kangaskhan-storage
+     * logic nowhere; a price model had to be invented, so these are set
+     * against what the same effect costs in the bag: a full-team heal is
+     * worth several Oran Berries (a 100 Poké berry), a belly refill an Apple
+     * or two, and an escape the Escape Orb's own counter price.
+     */
+    secretBazaarPrices: { heal: 350, belly: 120, escape: 500 },
+    /** Distinct wares Ursaring lays out (seeded per floor, like a stall's). */
+    secretBazaarWares: 3,
+    /**
+     * Swalot's cut: what share of the traded-away item's SELL value he keeps
+     * when picking what to hand back. Below 1 he trades down on average,
+     * which is the gamble — EoS's Swalot is a lottery, not a fair exchange.
+     */
+    secretBazaarTradeShare: 1.1,
+
+    // ─── Sealed chambers & their keys (doc 30 §1.3.3) ───
+    /**
+     * Per-floor chance a sealed staircase spawns — a visible, locked way
+     * down that only a Key opens. Rarer than the hidden staircase because a
+     * player without a Key can only look at it.
+     */
+    sealedChamberChance: 0.12,
+    /** Chamber footprint (the Key's one-floor reward detour). */
+    sealedChamberWidth: 9,
+    sealedChamberHeight: 7,
+    /**
+     * Items strewn in the chamber, NOT counting the deposit box the chamber
+     * always holds — the box is the reason to spend the Key.
+     */
+    sealedChamberItems: 3,
+    /**
      * Share of a floor's enemies placed ON its secondary terrain rather than
      * on plain ground, when the terrain can hold anyone at all (water: Water
      * dwellers and fliers; lava: Fire types; chasm: fliers). A quarter is

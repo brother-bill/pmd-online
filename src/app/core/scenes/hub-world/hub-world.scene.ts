@@ -32,6 +32,7 @@ import { StorageDialogComponent } from '../../../shared/components/dialog/storag
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
+import { AppraisalDialogComponent } from '../../../shared/components/dialog/appraisal-dialog/appraisal-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -593,6 +594,11 @@ export class HubWorldScene extends DistrictScene {
                 return;
             case 'plot':
                 await this.openTownStation('plot');
+                return;
+            // Xatu's appraisal (doc 30 §1.3.4): the counter that opens the
+            // deposit boxes an expedition carried home.
+            case 'appraisal':
+                this.openSimpleDialog(AppraisalDialogComponent);
                 return;
         }
     }
