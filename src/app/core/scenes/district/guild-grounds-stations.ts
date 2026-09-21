@@ -35,6 +35,7 @@ import { NORTH_BGM } from '../../../shared/config/music-registry';
 export type NorthStationKey =
     | 'guildhall'
     | 'megashop'
+    | 'relearner'
     | 'quiz'
     | 'dojo'
     | 'yard'
@@ -81,6 +82,33 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         npcId: '0352',
         npcName: 'Kecleon',
         cast: 'megashop',
+    },
+    // The move relearner and egg-move tutor (doc 30 §1.5), on PMDO's own
+    // `tutor` marker — the one anchor on this painting that already MEANT
+    // this, sitting unclaimed since the map was converted. Nothing was added
+    // to `north.json` for it and the obstacle fixture is untouched: the
+    // reach spec has been flooding this point from both gates since H2.
+    //
+    // It is a COUNTER, and that is the one thing about it that needs saying
+    // out loud. The painting puts a stall here, so the marker is inside the
+    // obstacle layer: the four southern octants can be stood in, the nearest
+    // ground is 9px away, and `swappable` is therefore absent — exactly the
+    // shape of the mega-stone Kecleon at `shop`, and checked by the same
+    // both-ways assertion in `district-station-reach.spec.ts`.
+    //
+    // Electivire because Explorers of Sky's relearner IS Electivire, and
+    // because the brief's rule is a keeper species nobody else on this map
+    // wears (owner 2026-09-20's duplicate-Munchlax report, #445): the
+    // Grounds already hold Kecleon, Wobbuffet, Marowak, Munchlax, Meowth,
+    // Loudred and Bellossom, and he is none of them.
+    {
+        key: 'relearner',
+        anchor: 'tutor',
+        x: 360,
+        y: 536,
+        labelKey: 'story.relearner.station',
+        npcId: '0466',
+        npcName: 'Electivire',
     },
     // Intake, by the guild tree — the first thing a new arrival walks past.
     {

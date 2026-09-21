@@ -145,12 +145,31 @@ export interface FishingJunkEntry {
     money?: number;
     /** kind 'berry': bag item ids to pick from (existing registry entries). */
     itemIds?: readonly string[];
+    /**
+     * kind 'furniture': the `FURNITURE_REGISTRY` row the pond hands over —
+     * a real, placeable piece, not a line in a record (doc 31).
+     *
+     * Deliberately a bare string rather than an import of the registry: this
+     * file is node-safe for `scripts/generate-fishing-pools.ts` (see the
+     * header), and `fishing-prizes-placeable.spec.ts` is what proves every id
+     * here resolves to a row the home editor can place.
+     */
+    furnitureId?: string;
 }
 
 /**
- * Seeded junk pulls. Furniture pieces are doc 22 placeholders recorded on
- * the fishing record (no registry items — their textures don't exist);
- * "lines" advance Whiscash's lost-lines thread toward `square.pond.lines`.
+ * Seeded junk pulls. A furniture pull hands over the `furnitureId` piece
+ * (the fishing record keeps the junk id so a duplicate can still be traded
+ * for pearl money); "lines" advance Whiscash's lost-lines thread toward
+ * `square.pond.lines`.
+ *
+ * The three pieces keep their save-stable ids from when they were
+ * placeholders with no object behind them — the record a player already has
+ * still names them — and point at registry rows that exist today rather than
+ * at art nobody has drawn. `furniture-lily-lamp` is the White Flowerpot and
+ * `furniture-pebble-table` the Sanded Stump Table: the pond's own fictions
+ * with the closest piece the catalogue actually has, so a pull is something
+ * you can put in a room the same afternoon.
  */
 export const FISHING_JUNK: readonly FishingJunkEntry[] = [
     {
@@ -177,20 +196,23 @@ export const FISHING_JUNK: readonly FishingJunkEntry[] = [
     {
         id: 'furniture-driftwood-shelf',
         kind: 'furniture',
-        nameKey: 'story.fishing.junk.furniture.driftwoodShelf',
+        nameKey: 'story.fishing.junk.furniture.hauled',
         weight: BALANCE.fishJunkWeights.furniture,
+        furnitureId: 'driftwood_table',
     },
     {
         id: 'furniture-lily-lamp',
         kind: 'furniture',
-        nameKey: 'story.fishing.junk.furniture.lilyLamp',
+        nameKey: 'story.fishing.junk.furniture.hauled',
         weight: BALANCE.fishJunkWeights.furniture,
+        furnitureId: 'flowerpot_white',
     },
     {
         id: 'furniture-pebble-table',
         kind: 'furniture',
-        nameKey: 'story.fishing.junk.furniture.pebbleTable',
+        nameKey: 'story.fishing.junk.furniture.hauled',
         weight: BALANCE.fishJunkWeights.furniture,
+        furnitureId: 'stump_table_indoors',
     },
     {
         id: 'lines',
@@ -202,15 +224,35 @@ export const FISHING_JUNK: readonly FishingJunkEntry[] = [
 
 // ─── Prizes (Rods & Prizes tab, pond tickets) ───
 
+/**
+ * What a bought prize IS, which is the same question as "where does it live
+ * once it is bought" (doc 27 §7.3 × doc 31).
+ *
+ * - `furniture` — a real `FURNITURE_REGISTRY` row, handed over as the item
+ *   the home editor places. `furnitureId` is required.
+ * - `rod-skin` — a cosmetic on the rod itself (`fishing.rodSkin`, §7.3):
+ *   a bobber colour and a cast particle, never an object. Declared, not
+ *   an oversight.
+ * - `emote` — a quick-chat row; ownership is derived from `prizesOwned`
+ *   by `EmoteService` (doc 23 §11.4).
+ *
+ * The union is exhaustive ON PURPOSE. A wall row that is none of these has
+ * nowhere to go once it is bought, which is precisely the bug
+ * `fishing-prizes-placeable.spec.ts` exists to catch.
+ */
+export type FishingPrizeKind = 'furniture' | 'rod-skin' | 'emote';
+
 export interface FishingPrizeDef {
     id: string;
+    kind: FishingPrizeKind;
     nameKey: string;
     costTickets: number;
+    /** `furniture` only: the registry row this prize hands over. */
+    furnitureId?: string;
 }
 
 /**
- * Rod skins, the aquarium placeholder, and the pond's emotes (doc 27 §7,
- * doc 23 §11.4). All cosmetic, all records-only.
+ * Rod skins, the aquarium, and the pond's emotes (doc 27 §7, doc 23 §11.4).
  *
  * The emote rows are DERIVED from `emote-registry.ts` rather than typed
  * again here: the registry's `source` is the single source of truth for
@@ -219,17 +261,74 @@ export interface FishingPrizeDef {
  * lets `EmoteService` derive ownership from this table with no new record
  * and no grant call — the ask's "hook the existing prize tables, do not
  * invent a fifth economy".
+ *
+ * The aquarium is the one row that is NOT records-only, and it was the bug:
+ * it was sold, recorded as owned, and then existed nowhere a player could
+ * reach it. It now names its registry row, and `FishingService` hands the
+ * piece over on purchase (and backfills anyone who bought one before this
+ * landed — `furnitureOwed` in `fishing-records.ts`).
  */
 export const FISHING_PRIZES: readonly FishingPrizeDef[] = [
-    { id: 'skin-reed', nameKey: 'story.fishing.prize.skinReed', costTickets: 15 },
-    { id: 'skin-gilded', nameKey: 'story.fishing.prize.skinGilded', costTickets: 40 },
-    { id: 'aquarium', nameKey: 'story.fishing.prize.aquarium', costTickets: 100 },
+    {
+        id: 'skin-reed',
+        kind: 'rod-skin',
+        nameKey: 'story.fishing.prize.skinReed',
+        costTickets: 15,
+    },
+    {
+        id: 'skin-gilded',
+        kind: 'rod-skin',
+        nameKey: 'story.fishing.prize.skinGilded',
+        costTickets: 40,
+    },
+    {
+        id: 'aquarium',
+        kind: 'furniture',
+        nameKey: 'story.fishing.prize.aquarium',
+        costTickets: 100,
+        furnitureId: 'aquarium',
+    },
     ...fishingEmotes().map(def => ({
         id: emotePrizeId(def.id),
+        kind: 'emote' as const,
         nameKey: def.nameKey,
         costTickets: def.costTickets,
     })),
 ];
+
+/**
+ * Everything the pond can write into `prizesOwned` — the wall's rows AND the
+ * junk table's furniture, which lands in the same array and is owned in the
+ * same sense.
+ *
+ * One list because the audit is one question ("is there an object behind
+ * this?") and asking it of two tables is how the junk pieces went three
+ * releases without one.
+ */
+export interface FishingOwnable {
+    id: string;
+    kind: FishingPrizeKind;
+    furnitureId?: string;
+    /** Which table it came off, for the audit's failure message. */
+    from: 'wall' | 'junk';
+}
+
+export function fishingOwnables(): readonly FishingOwnable[] {
+    return [
+        ...FISHING_PRIZES.map(prize => ({
+            id: prize.id,
+            kind: prize.kind,
+            furnitureId: prize.furnitureId,
+            from: 'wall' as const,
+        })),
+        ...FISHING_JUNK.filter(junk => junk.kind === 'furniture').map(junk => ({
+            id: junk.id,
+            kind: 'furniture' as const,
+            furnitureId: junk.furnitureId,
+            from: 'junk' as const,
+        })),
+    ];
+}
 
 // ─── Daily contest ───
 

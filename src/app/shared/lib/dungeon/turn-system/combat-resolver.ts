@@ -409,7 +409,14 @@ export class CombatResolver {
         const results: CombatResult[] = [];
         for (const target of targets) {
             results.push(
-                this.resolveSingleTarget(attacker, target, moveName, context, isRegularAttack),
+                this.resolveSingleTarget(
+                    attacker,
+                    target,
+                    moveName,
+                    context,
+                    isRegularAttack,
+                    action.accuracyScale,
+                ),
             );
         }
 
@@ -989,6 +996,8 @@ export class CombatResolver {
         context: TurnEngineContext,
         /** This is the typeless regular attack wearing Tackle's stats. */
         typeless = false,
+        /** Linked-move accuracy tax (doc 30 §1.6); absent = an ordinary cast. */
+        accuracyScale = 1,
     ): CombatResult {
         const messages: string[] = [];
 
@@ -1024,7 +1033,10 @@ export class CombatResolver {
             };
         }
 
-        const moveAccuracy = move?.accuracy ?? 100;
+        // A linked chain taxes every cast in it. Scaling the move's OWN
+        // accuracy keeps a PMD sure-hit (accuracy 0) sure — see
+        // `EntityAction.accuracyScale`.
+        const moveAccuracy = (move?.accuracy ?? 100) * accuracyScale;
         if (!this.checkAccuracy(moveAccuracy, attacker, target)) {
             const missMsg = typeless
                 ? `${attacker.speciesName}'s attack missed ${target.speciesName}!`

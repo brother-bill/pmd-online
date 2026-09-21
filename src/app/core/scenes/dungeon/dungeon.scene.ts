@@ -89,7 +89,7 @@ import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
 import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
-import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
+import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, normalizeMoveLinks, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
 import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
@@ -540,7 +540,13 @@ export class DungeonScene extends BaseScene {
         { destroy(): void; warpAway?(): void }
     >();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
-    private carryOver?: { stats: EntityStats; moves: string[]; pp?: number[] };
+    private carryOver?: {
+        stats: EntityStats;
+        moves: string[];
+        pp?: number[];
+        /** Move links (doc 30 §1.6) — a floor rebuild must not un-chain them. */
+        moveLinks?: boolean[];
+    };
     /**
      * Turns already spent on THIS floor, waiting for the engine being built
      * (doc 30 §1.3). Set by a mid-floor rebuild and by a quicksave resume —
@@ -2040,6 +2046,7 @@ export class DungeonScene extends BaseScene {
         this.playerAdapter.heldItemSticky = this.leaderEntry?.heldItemSticky === true;
         this.applyHeldBonuses(this.playerAdapter);
         let carriedPlayerPp: number[] | undefined;
+        let carriedMoveLinks: boolean[] | undefined;
         if (this.carryOver) {
             // Carry stats/XP/moves across the floor rebuild; stages reset per floor
             this.playerAdapter.stats = {
@@ -2054,6 +2061,7 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter.moves = [...this.carryOver.moves];
             this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
             carriedPlayerPp = this.carryOver.pp;
+            carriedMoveLinks = this.carryOver.moveLinks;
             this.carryOver = undefined;
         } else if (this.leaderEntry && this.leaderEntry.moves.length > 0) {
             this.playerAdapter.moves = [...this.leaderEntry.moves];
@@ -2138,6 +2146,15 @@ export class DungeonScene extends BaseScene {
         if (carriedPlayerPp && this.playerAdapter) {
             this.turnEngine.setPpRestore(this.playerAdapter.id, carriedPlayerPp);
         }
+        // Move links (doc 30 §1.6) travel the same two roads PP does: across
+        // a floor rebuild from the carry-over, and into a fresh run from the
+        // roster entry. Normalised on the way in, so a save whose moveset has
+        // since shrunk (or a `maxLinkedMoves` the owner has turned down)
+        // arrives as a legal chain rather than an index into nothing.
+        this.turnEngine.playerMoveLinks = normalizeMoveLinks(
+            this.playerAdapter.moves,
+            carriedMoveLinks ?? this.leaderEntry?.moveLinks,
+        );
         for (const [allyId, carry] of this.allyCarry) {
             if (carry.pp) this.turnEngine.setPpRestore(allyId, carry.pp);
         }
@@ -3581,6 +3598,13 @@ export class DungeonScene extends BaseScene {
             }
         });
 
+        // Move linking (doc 30 §1.6): the ground menu asks, the engine owns
+        // the flags and re-validates the ask. Arranging a chain costs no
+        // turn, so nothing is submitted to the action service here.
+        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index }) => {
+            this.turnEngine?.toggleMoveLink(index);
+        });
+
         this.onBus(AppEvents.RETURN_TO_HUB, async () => {
             if (this.run.sparring()) {
                 this.leaveSparArena();
@@ -5003,6 +5027,7 @@ export class DungeonScene extends BaseScene {
             // PPTracker, and without this snapshot every floor advance
             // silently refilled all PP (only statuses should reset)
             pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id),
+            moveLinks: this.turnEngine?.getMoveLinks(),
         };
         this.allyCarry.clear();
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
@@ -6915,11 +6940,16 @@ export class DungeonScene extends BaseScene {
         if (this.run.isDojo()) return;
         if (this.leaderEntry && this.playerAdapter && !this.raidBoonBlocksWrite(this.leaderEntry.id)) {
             const pp = this.turnEngine?.getPpSnapshot(this.playerAdapter.id);
+            // Links are edited from the ground menu mid-run (doc 30 §1.6), so
+            // they persist alongside the moves they belong to — a chain the
+            // player arranged on B2F is still arranged next time they enter.
+            const moveLinks = this.turnEngine?.getMoveLinks();
             await this.saveService.updateRosterEntry(this.leaderEntry.id, {
                 level: this.playerAdapter.stats.level,
                 xp: this.playerAdapter.stats.xp ?? 0,
                 moves: [...this.playerAdapter.moves],
                 ...(pp ? { pp } : {}),
+                ...(moveLinks ? { moveLinks } : {}),
             });
         }
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {

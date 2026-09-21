@@ -399,6 +399,11 @@ export class PondDialogComponent {
     constructor() {
         void this.refresh();
         void this.fishing.loadSettings();
+        // Anything this save owns but was never handed over (a prize bought
+        // back when the wall recorded ownership and nothing else) lands in
+        // the bag or the storeroom now — `reconcileFurniture` is idempotent,
+        // so opening the dialog twice grants nothing twice.
+        void this.fishing.reconcileFurniture();
         this.contestSpecies.set(this.fishing.contestSpeciesToday());
     }
 
@@ -423,9 +428,22 @@ export class PondDialogComponent {
     }
 
     protected async buy(prizeId: string): Promise<void> {
-        const bought = await this.fishing.buyPrize(prizeId);
+        const outcome = await this.fishing.buyPrize(prizeId);
+        // A furniture prize says where it WENT: it is an item now, and a
+        // player who just spent a hundred tickets should not have to go
+        // looking through the bag to find out whether they own an object or
+        // a line in a record. `owed` is the full-bag case, said out loud.
+        const kind = FISHING_PRIZES.find(prize => prize.id === prizeId)?.kind;
         this.notice.set(
-            this.t(bought ? 'story.fishing.ui.bought' : 'story.fishing.ui.cannotAfford'),
+            this.t(
+                outcome === 'refused'
+                    ? 'story.fishing.ui.cannotAfford'
+                    : outcome === 'owed'
+                      ? 'story.fishing.ui.boughtOwed'
+                      : kind === 'furniture'
+                        ? 'story.fishing.ui.boughtFurniture'
+                        : 'story.fishing.ui.bought',
+            ),
         );
         await this.refresh();
     }

@@ -59,6 +59,18 @@ export interface PmdProfile {
     partnerRosterId?: string | null;
     settings?: Record<string, string | number | boolean>;
     /**
+     * A home deed whose loan has left the vault but whose tier may not have
+     * reached `pmdHome` yet (profile schema v5). Written in the same patch
+     * as the debit — same document, one atomic write — so a process killed
+     * between the two halves of a purchase leaves proof the money moved.
+     * `SaveService.recoverDeedPurchase()` reads it against the home and
+     * refunds or clears; see `shared/lib/home/deed-recovery.ts`.
+     *
+     * Typed loosely because the stored field is free-form and a settled
+     * purchase clears it to `{}`; `readDeedReceipt` is the only reader.
+     */
+    deedPurchase?: Record<string, unknown>;
+    /**
      * DEAD (profile schema v4). A second, spend-only ticket ledger that used
      * `BALANCE.dojoTicketCapPerDay` as a SPEND cap while the dojo record used
      * the same constant as an EARN cap — two counters, one number, neither
@@ -83,6 +95,14 @@ export interface PmdRosterEntry {
     moves: string[];
     /** Remaining PP parallel to `moves`; absent = fully rested. */
     pp?: number[];
+    /**
+     * Move links (doc 30 §1.6): one flag per GAP in `moves` — `moveLinks[i]`
+     * true means slot i chains into slot i+1, so casting slot i spends both
+     * on one turn. Absent = nothing linked. Never trusted raw: every reader
+     * goes through `normalizeMoveLinks`, which trims it to the moveset it
+     * actually has and cuts any chain past `BALANCE.maxLinkedMoves`.
+     */
+    moveLinks?: boolean[];
     heldItem?: string | null;
     /**
      * The held item is STUCK (Sticky Trap, doc 30 §1.4; schema v7). It can't
@@ -532,21 +552,24 @@ export class DatabaseService {
                     // v1 added optional settings; v2 added optional bankMoney (absent = 0);
                     // v3 added optional story/heroRosterId/partnerRosterId (backfilled
                     // lazily by StoryStateService.cast()); v4 added optional
-                    // activityTickets (absent = nothing spent today) — all optional,
-                    // so every step is the identity transform.
+                    // activityTickets (absent = nothing spent today); v5 added
+                    // optional deedPurchase (absent = no deed loan in flight, which
+                    // is what every save that predates the receipt means) — all
+                    // optional, so every step is the identity transform.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
+                        5: (d: unknown) => d,
                     },
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
-                    // v1 pp … v7 heldItemSticky — every step optional and
-                    // every strategy the identity; see `pmdRosterMigrations`
-                    // for which version added what and why none of them
-                    // reshape a stored Pokémon.
+                    // v1 pp … v8 moveLinks — every step optional and every
+                    // strategy the identity; see `pmdRosterMigrations` for
+                    // which version added what and why none of them reshape
+                    // a stored Pokémon.
                     migrationStrategies: pmdRosterMigrations,
                 },
                 pmdTownRecords: {

@@ -2114,10 +2114,9 @@
                 "berry": "You fished up a {{item}}! It goes in the bag.",
                 "berryFull": "You fished up a {{item}}, but the bag is full — it drifts back into the pond.",
                 "furniture": {
-                    "driftwoodShelf": "You haul up a driftwood shelf. Whiscash sets it aside for your home… whenever you have one.",
-                    "lilyLamp": "You haul up a lily-pad lamp, still faintly glowing. Set aside for the home pond.",
-                    "pebbleTable": "You haul up a pebble table, river-smooth. Set aside for the home pond."
+                    "hauled": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and it goes in your bag."
                 },
+                "furnitureOwed": "You haul up a {{item}} — but your bag and storeroom are both full. Whiscash keeps hold of it for you.",
                 "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
                 "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)"
             },
@@ -2141,7 +2140,7 @@
             "prize": {
                 "skinReed": "Reed-wrapped rod skin",
                 "skinGilded": "Gilded rod skin",
-                "aquarium": "Aquarium (placeholder)"
+                "aquarium": "Aquarium"
             },
             "ui": {
                 "active": "Pescando",
@@ -2166,6 +2165,8 @@
                 "prizes": "Prizes",
                 "owned": "Owned",
                 "bought": "Whiscash wraps it in wet leaves. Yours.",
+                "boughtFurniture": "Whiscash wraps it in wet leaves — it is in your bag, ready to place at home.",
+                "boughtOwed": "Yours — but your bag and storeroom are both full. Whiscash holds it until you have room.",
                 "cannotAfford": "Not enough tickets yet.",
                 "cast": "Cast your line",
                 "leave": "Leave",
@@ -2977,6 +2978,60 @@
                 "drinkBroke": "No te llega el Poké para eso.",
                 "drinkNoRoom": "Tu mochila está demasiado llena.",
                 "leaveHint": "Ve a la puerta para salir · [Esc]"
+            }
+        },
+        "relearner": {
+            "station": "Electivire — Move Tutor",
+            "title": "Electivire's Counter",
+            "purse": "Poké: {{money}}",
+            "back": "Back",
+            "leave": "Leave",
+            "no-party": "Nobody is on your team yet.",
+            "hint": {
+                "member": "Whose moves are we talking about?",
+                "page": "What can I do for {{name}}?",
+                "relearn": "Moves it could already have learned. Pick one and it comes back.",
+                "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
+                "forget": "It already knows four. What should it forget to make room for {{move}}?"
+            },
+            "page": {
+                "relearn": "Relearn a move",
+                "egg": "Egg moves",
+                "relearn-row": "Relearn a move — {{cost}} Poké",
+                "egg-row": "Egg move — {{cost}} Poké",
+                "egg-locked": "Egg moves — Silver rank teams only"
+            },
+            "rank": {
+                "needed": "Silver"
+            },
+            "move": {
+                "row": "{{move}} — {{cost}} Poké",
+                "known": "{{move}} — already knows it",
+                "none": "Nothing here for this one."
+            },
+            "done": {
+                "learn": "{{name}} remembered {{move}}!",
+                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+            },
+            "refused": {
+                "poor": "That is more Poké than you are carrying.",
+                "stale": "Its moves changed while we talked — nothing was charged."
+            }
+        },
+        "moves": {
+            "link": {
+                "open": "Link moves ▸",
+                "title": "Link Moves",
+                "hint": "Linked moves all fire on one turn, each paying its own PP — and every one of them is a little less accurate.",
+                "linked": "Linked",
+                "unlinked": "Not linked",
+                "too-long": "A chain can hold at most {{max}} moves.",
+                "aria": {
+                    "chain": "Chain {{first}} into {{second}}",
+                    "break": "Break the chain between {{first}} and {{second}}",
+                    "in-chain": "part of a linked chain",
+                    "sealed": "sealed"
+                }
             }
         }
     },
