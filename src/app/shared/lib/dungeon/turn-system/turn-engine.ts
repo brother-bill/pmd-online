@@ -241,6 +241,13 @@ export class TurnEngine implements TurnEngineContext {
     /** MP: the local session peer id — maps replicated hits to "my player". */
     localPeerId?: () => string;
     /**
+     * MP: how many human teams share this enemy's EXP award (the shared
+     * floor's participation ledger). Only BALANCE.multiplayerXpShare ===
+     * 'split' reads it; on the default 'full' every participant's team is
+     * paid in full and the count never divides anything. Unset (solo) = 1.
+     */
+    xpParticipantCount?: (enemyId: string) => number;
+    /**
      * MP spectator-down (doc 10 §5): true while at least one teammate is
      * still standing — our faint DOWNS us (hp 0, engine keeps running, we
      * idle and watch) instead of collapsing the run. Revival: a teammate's
@@ -4275,11 +4282,50 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * XP on kill, PMD share rule: killer 100%, other party members 50%
+     * XP on OUR kill, PMD share rule: killer 100%, other party members 50%
      * (doc 03 §5). Level-ups recompute stats and learn level-up moves.
      */
     private async awardExperience(killer: DungeonEntity, defeated: DungeonEntity): Promise<void> {
         if (defeated.isPlayer || defeated.isAlly) return;
+        await this.grantPartyExperience(
+            { speciesName: defeated.speciesName, level: defeated.stats.level },
+            killer.id,
+            this.xpParticipantCount?.(defeated.id) ?? 1,
+        );
+    }
+
+    /**
+     * XP on a TEAMMATE's kill (owner report 2026-09-21: "it should be shared
+     * among party members … unless the player wasn't involved in the combat
+     * at all"). The host froze the roster of everyone who was in combat
+     * range of that enemy while it lived and fanned it out with the ordered
+     * `enemyDefeated`; a client that finds itself on the list pays its own
+     * team here, through the same path its own kills use — so the moves,
+     * the stat gains, the level-up line and the fanfare are the real ones.
+     *
+     * Our LEADER takes the killer's share: the kill was their fight too,
+     * and they are the only body on this client that was ever in it. Their
+     * allies take the classic 50%, exactly as on a local kill.
+     */
+    async awardSharedExperience(
+        defeated: { speciesName: string; level: number },
+        participants = 1,
+    ): Promise<void> {
+        if (!this.running) return;
+        await this.grantPartyExperience(defeated, null, participants);
+    }
+
+    /**
+     * The one XP payout. `killerId` names the local body that landed the
+     * blow, or null when the kill landed on a teammate's client and the
+     * leader stands in for them. `participants` is how many human teams the
+     * award is shared between — read only by BALANCE.multiplayerXpShare.
+     */
+    private async grantPartyExperience(
+        defeated: { speciesName: string; level: number },
+        killerId: string | null,
+        participants = 1,
+    ): Promise<void> {
         // Dojo bouts award nothing (dojo-config): the party on the mat is a
         // set of level-capped copies that are thrown away at the door, so
         // levelling them would be a lie told with a real level-up jingle.
@@ -4289,14 +4335,24 @@ export class TurnEngine implements TurnEngineContext {
         const bst = species
             ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0)
             : 300;
+        const shares =
+            BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;
         const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
         for (const member of party) {
+            // A body that is down earns nothing, including from a fight it
+            // was in before it fell — the fainted-player rule is the older
+            // one and it stays (the roster keeps their name; this is what
+            // declines to spend it).
             if (member.stats.hp <= 0) continue;
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
             // Scaled per recipient: each member's own level damps/boosts the yield.
-            const total = xpYield(bst, defeated.stats.level, member.stats.level);
+            const total = xpYield(bst, defeated.level, member.stats.level);
             // Exp. Go-Getter (×1.5) / Exp. Elite (×2) IQ skills boost the yield.
-            const gained = Math.round(shareXp(total, member.id === killer.id) * iqXpMultiplier(member));
+            const isKillersShare = killerId === null ? member.isPlayer === true : member.id === killerId;
+            const gained = Math.max(
+                1,
+                Math.round((shareXp(total, isKillersShare) * iqXpMultiplier(member)) / shares),
+            );
 
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the

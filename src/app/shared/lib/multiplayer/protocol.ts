@@ -260,7 +260,16 @@ export type FloorEventBody =
       }
     /** Sparring: the next game of a best-of series begins on this round. */
     | { kind: 'matchRestarted'; game: number; round: number }
-    | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string }
+    /**
+     * An enemy is dead, ordered (first claim wins). `participants` is the
+     * host's frozen EXP roster for that enemy — every peer who was ever in
+     * combat range of it while it lived, plus the killer. Each client pays
+     * its OWN leader (and that leader's allies) when it finds itself in the
+     * list; nobody else's XP crosses the wire. Optional only for a peer on
+     * an older build, whose events read as "the killer, and whoever this
+     * client noticed itself".
+     */
+    | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string; participants?: string[] }
     | {
           kind: 'enemyReinforced';
           enemyId: string;
