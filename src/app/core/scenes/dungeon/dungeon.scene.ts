@@ -52,7 +52,6 @@ import {
     EnemySpawner,
     TurnEngine,
     DungeonTurnStore,
-    DungeonPathfinder,
     EnemyEntity,
     RemotePeerEntity,
     applyPeerPresenceToMirror,
@@ -102,7 +101,7 @@ import {
 } from '../../../shared/lib/missions/run-missions';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
-import { weatherPoolFor } from '../../../shared/config/dungeon-registry';
+import { darknessForFloor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import type { RunResume } from '../../services/dungeon-run/dungeon-run.service';
@@ -138,6 +137,7 @@ import {
     WeatherOverlayLayer,
     ensureWeatherTexture,
 } from '../../../shared/lib/dungeon/weather/weather-overlay';
+import { canTarget, DarknessLayer } from '../../../shared/lib/dungeon/visibility';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -880,6 +880,18 @@ export class DungeonScene extends BaseScene {
             const weather = this.dungeonTurnStore.currentWeather();
             if (weather !== overlay.current()) void overlay.apply(weather);
             overlay.update(delta);
+        });
+
+        // Darkness (doc 30 §1.3), in the same poll and for the same reason a
+        // scene is not an injection context. `update` redraws only when the
+        // visible SET changed, so an undarkened floor pays one null check a
+        // frame and a dark one pays one render-texture pass per step.
+        this.events.on('update', () => {
+            const layer = this.darknessLayer;
+            const player = this.player;
+            if (!layer || !player) return;
+            const viewer = player.currentGridPosition;
+            layer.update(this.turnEngine?.visibleArea(viewer) ?? null, viewer);
         });
     }
 
@@ -2146,36 +2158,24 @@ export class DungeonScene extends BaseScene {
         // A1-5 first-graypatch (doc 15): d3 f3, once per profile
         await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
 
-        // Z-targeting: enemies the player can currently see. Union of three
-        // tests (2026-07-21 — the old either/or missed doorway and corner
-        // cases): adjacent enemies ALWAYS count (Bresenham clips wall
-        // corners on diagonals, and a room-mouth tile is in no room), plus
-        // room-mates, plus line-of-sight enemies within zTargetSight (the
-        // room-mouth/corridor tile the player stands on has roomIndex 0xff,
-        // so the room test alone went blind exactly on "corner" tiles).
+        // Z-targeting: enemies the player can currently see. The rule itself
+        // is `canTarget` (visibility/target-sight.ts) — the darkness mask
+        // first, then the 2026-07-21 sight union it was lifted out of. The
+        // scene's job here is only to say what a wall is and where the rooms
+        // are; that split is what made the rule assertable in a spec.
         this.player.getVisibleEnemies = () => {
             const playerPos = this.player!.currentGridPosition;
-            const playerRoom = this.roomIndexAt(playerPos);
-            const isWalkable = (pos: GridPosition) => {
-                const tile = this.dungeonRenderer?.getDataManager().getTileAt(pos.x, pos.y);
-                return !!tile && tile.type !== 0;
+            const deps = {
+                isWalkable: (pos: GridPosition) => {
+                    const tile = this.dungeonRenderer?.getDataManager().getTileAt(pos.x, pos.y);
+                    return !!tile && tile.type !== 0;
+                },
+                roomIndexAt: (pos: GridPosition) => this.roomIndexAt(pos),
+                area: this.turnEngine?.visibleArea(playerPos) ?? null,
             };
             return this.enemies
                 .filter(e => e.stats.hp > 0 && !e.isAlly)
-                .filter(e => {
-                    const cheb = Math.max(
-                        Math.abs(e.position.x - playerPos.x),
-                        Math.abs(e.position.y - playerPos.y),
-                    );
-                    if (cheb <= 1) return true;
-                    if (playerRoom !== 0xff && this.roomIndexAt(e.position) === playerRoom) {
-                        return true;
-                    }
-                    return (
-                        cheb <= BALANCE.zTargetSight &&
-                        DungeonPathfinder.hasLineOfSight(playerPos, e.position, isWalkable)
-                    );
-                })
+                .filter(e => canTarget(playerPos, e.position, deps))
                 .map(e => ({ x: e.position.x, y: e.position.y }));
         };
 
@@ -2267,6 +2267,20 @@ export class DungeonScene extends BaseScene {
             }
         }
         this.dungeonTurnStore.setTerrainData(terrainData);
+
+        // Darkness (doc 30 §1.3). Declared per floor build, from the registry
+        // — which today says `none` for all 104 (the mechanic ships OFF, doc
+        // 30 §5). Never on a boss arena, a dojo mat or a secret room: all
+        // three are single rooms you are meant to read at a glance, and a
+        // fight whose opponent is off-screen is a different fight. (A lit
+        // room is lit whole anyway, so this is belt and braces — but it is
+        // also what stops a one-room floor from mounting a mask at all.)
+        this.dungeonTurnStore.setFloorDarkness(
+            bossFloor || this.dojoArena || this.secretRoom
+                ? 'none'
+                : darknessForFloor(this.run.dungeon(), this.dungeonTurnStore.floorNumber()),
+        );
+        this.buildDarknessLayer(terrainData.length, terrainData[0]?.length ?? 0);
 
         // Lock player input until turn engine grants it
         this.player.turnLocked = true;
@@ -6612,6 +6626,25 @@ export class DungeonScene extends BaseScene {
     private weatherOverlay?: WeatherOverlayLayer;
 
     /**
+     * The floor's darkness, drawn (doc 30 §1.3). Built per floor because its
+     * render texture is sized to that floor; polled in the same update tick
+     * as the weather, and a no-op on the 104 dungeons that ship undarkened.
+     */
+    private darknessLayer?: DarknessLayer;
+
+    /**
+     * Mount (or take down) the darkness mask for the floor just built. The
+     * store already holds the level — this only decides whether there is a
+     * texture to erase holes in.
+     */
+    private buildDarknessLayer(width: number, height: number): void {
+        this.darknessLayer?.destroy();
+        this.darknessLayer = undefined;
+        if (this.dungeonTurnStore.floorDarkness() === 'none') return;
+        this.darknessLayer = new DarknessLayer({ scene: this, width, height });
+    }
+
+    /**
      * Arm the first-graypatch beat (doc 15 A1-5) when this floor is Mt.
      * Thunder B3F on a real run and the beat hasn't been seen. Purely local
      * presentation + a local beat — party members each meet their own.
@@ -7154,6 +7187,8 @@ export class DungeonScene extends BaseScene {
         this.setGraypatch(false);
         this.weatherOverlay?.destroy();
         this.weatherOverlay = undefined;
+        this.darknessLayer?.destroy();
+        this.darknessLayer = undefined;
         this.cleanupTurnSystem();
         // cleanupTurnSystem only halts the loop; leaving the scene ends the run
         this.dungeonTurnStore.endDungeon();

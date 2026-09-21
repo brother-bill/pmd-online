@@ -75,6 +75,29 @@ export type DungeonWeather =
     | 'cloudy'
     | 'fog';
 
+/**
+ * How much of the floor you can see (doc 30 §1.3 "darkness / visibility
+ * radius"). EoS's own three levels, named rather than numbered:
+ *
+ *  - `none` — everything is drawn, which is what every floor did before the
+ *    feature existed and what every floor still does today.
+ *  - `dim`  — a wider hall radius; the floor reads as gloomy, not blind.
+ *  - `dark` — EoS's canon 2 tiles in a hall; a room you stand IN is lit whole.
+ */
+export type DarknessLevel = 'none' | 'dim' | 'dark';
+
+/** A floor range that darkens, inclusive on both ends (1-based floors). */
+export interface DarknessBand {
+    readonly floors: readonly [number, number];
+    readonly level: DarknessLevel;
+}
+
+/**
+ * A dungeon's darkness: one level for the whole dungeon, or per-floor bands
+ * (EoS darkens the DEEP end of a dungeon, not its entrance).
+ */
+export type DungeonDarkness = DarknessLevel | readonly DarknessBand[];
+
 export interface DungeonDef {
     /** kebab-case slug, stable id for saves/missions. */
     id: string;
@@ -90,6 +113,14 @@ export interface DungeonDef {
     themeTags: ThemeTag[];
     /** Hand-tuned weather override; omitted → derived from themeTags. */
     weatherPool?: DungeonWeather[];
+    /**
+     * Visibility radius on this dungeon's floors (doc 30 §1.3). **Absent on
+     * every one of the 104 rows on purpose** — doc 30 §5 parks darkness with
+     * the owner, so the mechanic ships built and switched OFF, and turning a
+     * dungeon on is a one-line edit here in review.
+     * `docs/handoffs/2026-09-21-darkness-floors.md` proposes which rows.
+     */
+    darkness?: DungeonDarkness;
 }
 
 // ─── Floor count (doc 02 §3) ───
@@ -237,6 +268,29 @@ export function weatherPoolFor(dungeon: DungeonDef): DungeonWeather[] {
         }
     }
     return pool;
+}
+
+// ─── Darkness (doc 30 §1.3) ───
+
+/**
+ * This floor's visibility level. `none` unless the dungeon declares
+ * otherwise, which today is every dungeon — see `DungeonDef.darkness`.
+ *
+ * Bands are matched in order and the FIRST hit wins, so an overlapping pair
+ * is a readable override ("dark from 20 down, except 25–27") rather than an
+ * error nobody notices. A floor outside every band is lit.
+ */
+export function darknessForFloor(
+    dungeon: Pick<DungeonDef, 'darkness'> | null | undefined,
+    floor: number,
+): DarknessLevel {
+    const darkness = dungeon?.darkness;
+    if (!darkness) return 'none';
+    if (typeof darkness === 'string') return darkness;
+    for (const band of darkness) {
+        if (floor >= band.floors[0] && floor <= band.floors[1]) return band.level;
+    }
+    return 'none';
 }
 
 // ─── Lookup helpers ───

@@ -20,6 +20,7 @@ import { ProgressService } from '../progress/progress.service';
 import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import type { DarknessLevel } from '../../../shared/config/dungeon-registry';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
@@ -343,6 +344,30 @@ export class TestApiService {
              */
             setWeather: (type: WeatherType, turns = 999) => this.store.setWeather(type, turns),
             clearWeather: () => this.store.clearWeather(),
+            /**
+             * Force this floor's DARKNESS (doc 30 §1.3). The registry ships
+             * every dungeon undarkened while the mechanic is parked with the
+             * owner (doc 30 §5), so this is how you SEE it: the mask, the
+             * minimap's memory and Z-targeting all read the same store
+             * signal a registry row would have set on floor build.
+             *
+             * Takes effect on the next floor build for the mask (its render
+             * texture is sized to the floor); targeting and exploration
+             * follow immediately.
+             */
+            setFloorDarkness: (level: DarknessLevel) => this.store.setFloorDarkness(level),
+            /** What the leader can currently see — the darkness probe's read. */
+            visibility: () => {
+                const area = this.turnEngine?.visibleArea() ?? null;
+                return {
+                    darkness: this.store.floorDarkness(),
+                    lit: this.store.floorLit(),
+                    masked: !!area && !area.unlimited,
+                    radius: area?.radius ?? 0,
+                    room: area?.room ?? null,
+                    visibleTiles: area && !area.unlimited ? area.tiles.size : null,
+                };
+            },
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),

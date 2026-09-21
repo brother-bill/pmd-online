@@ -334,6 +334,37 @@ export const BALANCE = {
     fogVignetteAlpha: 0.55,
     weatherCrossfadeMs: 800,
     /**
+     * Darkness floors (doc 30 §1.3) — how far the LEADER sees in a hall, in
+     * tiles (chebyshev). `dark` is EoS's canon 2; `dim` is this repo's own
+     * middle setting, picked so a gloomy floor still shows the tile you are
+     * about to step onto plus the one past it. A room you are standing in is
+     * lit whole at every level, so these only ever bound corridor sight.
+     *
+     * Enemies are NOT affected (EoS rule): their own `corridorSight`/
+     * `roomSight` above is untouched, and allies act on the leader's sight
+     * because the party's visibility is computed once, from the leader.
+     */
+    darknessSightTiles: {
+        dim: 4,
+        dark: 2,
+    } as Record<'dim' | 'dark', number>,
+    /**
+     * How far past `darknessSightTiles` the mask fades to black, in tiles.
+     * The lit core is a CIRCLE and the tiles you may act on are the
+     * chebyshev BOX around you, so this has to cover the box's diagonal
+     * corner (√2 − 1 ≈ 0.42 of the radius) or a corner tile would be
+     * targetable while drawn black. 1 tile clears that at radius 2.
+     */
+    darknessEdgeTiles: 1,
+    /**
+     * Opacity of the darkened field. Not 1: a floor you cannot see at all is
+     * a floor you cannot screenshot a bug on, and PMD's own darkness leaves
+     * the ground faintly legible. Raising this toward 1 only ever INCREASES
+     * the contrast of the (DOM, light-on-panel) HUD text over the canvas, so
+     * WCAG 1.4.3 bounds it from below, not above.
+     */
+    darknessAlpha: 0.92,
+    /**
      * Natural regen (classic PMD): the team heals 1 HP every N turns while
      * walking. Paused by an empty belly, damaging statuses (poison/burn),
      * damaging weather the entity isn't immune to, and attack turns.
