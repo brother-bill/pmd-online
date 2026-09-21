@@ -2816,6 +2816,60 @@
                 "drinkNoRoom": "\u30d0\u30c3\u30b0\u304c\u3044\u3063\u3071\u3044\u3067\u53d7\u3051\u53d6\u308c\u306a\u3044\u3002",
                 "leaveHint": "\u3067\u3050\u3061\u307e\u3067\u3042\u308b\u3044\u3066\u3067\u308b \u00b7 [Esc]"
             }
+        },
+        "relearner": {
+            "station": "Electivire \u2014 Move Tutor",
+            "title": "Electivire's Counter",
+            "purse": "Pok\u00e9: {{money}}",
+            "back": "Back",
+            "leave": "Leave",
+            "no-party": "Nobody is on your team yet.",
+            "hint": {
+                "member": "Whose moves are we talking about?",
+                "page": "What can I do for {{name}}?",
+                "relearn": "Moves it could already have learned. Pick one and it comes back.",
+                "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
+                "forget": "It already knows four. What should it forget to make room for {{move}}?"
+            },
+            "page": {
+                "relearn": "Relearn a move",
+                "egg": "Egg moves",
+                "relearn-row": "Relearn a move \u2014 {{cost}} Pok\u00e9",
+                "egg-row": "Egg move \u2014 {{cost}} Pok\u00e9",
+                "egg-locked": "Egg moves \u2014 Silver rank teams only"
+            },
+            "rank": {
+                "needed": "Silver"
+            },
+            "move": {
+                "row": "{{move}} \u2014 {{cost}} Pok\u00e9",
+                "known": "{{move}} \u2014 already knows it",
+                "none": "Nothing here for this one."
+            },
+            "done": {
+                "learn": "{{name}} remembered {{move}}!",
+                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+            },
+            "refused": {
+                "poor": "That is more Pok\u00e9 than you are carrying.",
+                "stale": "Its moves changed while we talked \u2014 nothing was charged."
+            }
+        },
+        "moves": {
+            "link": {
+                "open": "Link moves \u25b8",
+                "title": "Link Moves",
+                "hint": "Linked moves all fire on one turn, each paying its own PP \u2014 and every one of them is a little less accurate.",
+                "linked": "Linked",
+                "unlinked": "Not linked",
+                "too-long": "A chain can hold at most {{max}} moves.",
+                "aria": {
+                    "chain": "Chain {{first}} into {{second}}",
+                    "break": "Break the chain between {{first}} and {{second}}",
+                    "in-chain": "part of a linked chain",
+                    "sealed": "sealed"
+                }
+            }
         }
     },
     "species": {

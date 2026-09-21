@@ -47,6 +47,8 @@ export const AppEvents = {
     SUSPEND_RUN: 'suspend-run',
     /** Ground menu → Party → Switch: hand the input to a party ally (doc 30 §1.5). */
     SWITCH_DUNGEON_LEADER: 'switch-dungeon-leader',
+    /** Ground menu → Moves → Link: chain a move slot into the next (doc 30 §1.6). */
+    TOGGLE_MOVE_LINK: 'toggle-move-link',
     MISSION_CLIENT_REACHED: 'mission-client-reached',
     /** A chat line landed (doc 23) — scenes float a bubble over the speaker. */
     CHAT_BUBBLE: 'chat-bubble',
@@ -221,6 +223,13 @@ export interface EventMap {
      * takes the player to press the button.
      */
     [AppEvents.SWITCH_DUNGEON_LEADER]: { allyId: string };
+    /**
+     * Flip the link between leader move slot `index` and the one after it
+     * (doc 30 §1.6). The engine owns the flags and re-validates the toggle —
+     * a chain over `BALANCE.maxLinkedMoves` comes back refused — so this
+     * carries the gap and nothing else. Arranging links costs no turn.
+     */
+    [AppEvents.TOGGLE_MOVE_LINK]: { index: number };
     /** Chat bubble over a speaker: 'self' or a peer id (doc 23 §2).
      *  Text is display-ready (filtered/translated); '' = glyph-only line.
      *

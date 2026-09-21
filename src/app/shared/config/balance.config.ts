@@ -1653,6 +1653,68 @@ export const BALANCE = {
      * so the two can never drift into granting different speeds.
      */
     itemTravelSpeedLevel: 2,
+
+    // ─── Movepool systems, 2026-09-21 (doc 30 §1.5/§1.6) ───
+    // The three systems the wiki listed as "do not exist": the move
+    // relearner, egg moves, and move linking. Each ships behind its own flag
+    // with Explorers of Sky defaults, because all three change what a party
+    // can bring into a floor and doc 30 §5 parks exactly this kind of choice
+    // with the owner. A flag OFF is invisible, never broken: the relearner's
+    // station stands down (no keeper, no prompt), the egg-move page is not
+    // offered, and a link that was already saved simply stops firing as a
+    // chain — every move in it is still an ordinary move in its own slot.
+    /**
+     * Electivire's counter on the Guild Grounds (PMDO's own `tutor` marker):
+     * swap in any level-up move the Pokémon could already have learned at or
+     * below its level. OFF removes the keeper and the walk-up prompt.
+     */
+    moveRelearnerEnabled: true,
+    /**
+     * Price per relearned move, in Poké. Explorers of Sky's relearner is
+     * free (it is a story reward there, and the cost is the walk); charging
+     * is this game's own call, because the walk is four seconds here and a
+     * free relearner makes every move choice reversible for nothing. Set it
+     * to 0 for EoS parity.
+     */
+    relearnCost: 500,
+    /**
+     * Egg moves at the same counter (doc 30 §1.5). EoS has none at all, so
+     * every number below is ours: the source is the mainline egg learnset of
+     * the Pokémon's BASE form, which is where the dex keeps them.
+     */
+    eggMovesEnabled: true,
+    /** Price per egg move — dearer than a relearn: it is a move the line
+     *  cannot otherwise reach at any level. */
+    eggMoveCost: 2000,
+    /**
+     * Rank tier that opens the egg-move page (doc 04's ladder: 3 = Silver).
+     * The relearn page has no rank gate — it only gives back what the
+     * Pokémon already had.
+     */
+    eggMoveRankTier: 3,
+    /**
+     * Move linking (doc 30 §1.6): a run of adjacent move slots fires in
+     * sequence on ONE turn, paying PP from each. OFF leaves saved links in
+     * place and simply stops chaining them.
+     */
+    linkedMovesEnabled: true,
+    /**
+     * Longest chain, in moves. EoS lets a full moveset link; two or three is
+     * what this game ships, and it is also where the accuracy tax below
+     * stops being a trade and starts being a coin flip.
+     */
+    maxLinkedMoves: 3,
+    /**
+     * EoS's linked-move accuracy penalty, as a multiplier applied to EVERY
+     * move in a chain of two or more (not just the later ones — Sky taxes
+     * the whole link). Sure-hit moves stay sure-hit: the multiplier lands on
+     * the move's accuracy, and an accuracy of 0 means "never misses" in PMD.
+     *
+     * 0.9 is the transcription of Sky's "linked moves are slightly less
+     * accurate"; the wiki never published the exact figure, so this is the
+     * knob to move if the owner has the real one.
+     */
+    linkedMoveAccuracyScale: 0.9,
 } as const;
 
 /**

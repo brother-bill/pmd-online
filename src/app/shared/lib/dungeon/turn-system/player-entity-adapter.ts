@@ -292,6 +292,28 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return true;
     }
 
+    /**
+     * Re-arm the attack animation for one MORE cast inside the same turn —
+     * the second and later moves of a linked chain (doc 30 §1.6).
+     *
+     * `waitForAction` sets the first cast's animation up when the input
+     * commits, and `executeAction` awaits whatever is armed. Without this a
+     * three-link played one swing and then resolved two moves against a
+     * standing idle sprite, because there was nothing left to await: the
+     * promise had already been consumed.
+     */
+    beginChainedAttack(moveName: string): void {
+        this.player.useMove(moveName);
+        this.animationCompletePromise = new Promise<void>(resolve => {
+            this.animationCompleteResolve = resolve;
+        });
+        this.player.onTurnActionComplete = () => {
+            this.player.onTurnActionComplete = undefined;
+            this.animationCompleteResolve?.();
+            this.animationCompleteResolve = undefined;
+        };
+    }
+
     getAttackHitDelayMs(): number {
         return this.player.getAttackHitDelayMs();
     }

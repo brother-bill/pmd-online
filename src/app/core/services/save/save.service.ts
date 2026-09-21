@@ -957,7 +957,17 @@ export class SaveService {
         patch: Partial<
             Pick<
                 PmdRosterEntry,
-                'level' | 'xp' | 'moves' | 'pp' | 'heldItem' | 'partySlot' | 'iq' | 'statBoosts'
+                | 'level'
+                | 'xp'
+                | 'moves'
+                | 'pp'
+                // Move links (doc 30 §1.6) travel with `moves`: the relearner
+                // writes both together, and so does the end of a run.
+                | 'moveLinks'
+                | 'heldItem'
+                | 'partySlot'
+                | 'iq'
+                | 'statBoosts'
             >
         >,
     ): Promise<void> {

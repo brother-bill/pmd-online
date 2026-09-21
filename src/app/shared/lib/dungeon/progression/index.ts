@@ -1,7 +1,22 @@
 export { xpYield, shareXp, xpForLevel, levelForXp } from './xp-engine';
 export { applyLevelUps } from './level-up';
 export type { LevelUpResult } from './level-up';
-export { movesLearnedAtLevel } from './move-learn';
+export {
+    movesLearnedAtLevel,
+    relearnableMoves,
+    eggMovesFor,
+    eggMoveBaseSpecies,
+} from './move-learn';
+export {
+    canLinkAt,
+    chainForMove,
+    chainFrom,
+    linkAccuracyScale,
+    linksAfterAppend,
+    normalizeMoveLinks,
+    toggleMoveLink,
+} from './move-links';
+export type { MoveLinks } from './move-links';
 export { recruitBase, recruitLevelBand, wildRecruitChance, bossRecruitChance } from './recruitment';
 export { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
 export {

@@ -2816,6 +2816,60 @@
                 "drinkNoRoom": "Tu mochila est\u00e1 demasiado llena.",
                 "leaveHint": "Ve a la puerta para salir \u00b7 [Esc]"
             }
+        },
+        "relearner": {
+            "station": "Electivire — Move Tutor",
+            "title": "Electivire's Counter",
+            "purse": "Poké: {{money}}",
+            "back": "Back",
+            "leave": "Leave",
+            "no-party": "Nobody is on your team yet.",
+            "hint": {
+                "member": "Whose moves are we talking about?",
+                "page": "What can I do for {{name}}?",
+                "relearn": "Moves it could already have learned. Pick one and it comes back.",
+                "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
+                "forget": "It already knows four. What should it forget to make room for {{move}}?"
+            },
+            "page": {
+                "relearn": "Relearn a move",
+                "egg": "Egg moves",
+                "relearn-row": "Relearn a move — {{cost}} Poké",
+                "egg-row": "Egg move — {{cost}} Poké",
+                "egg-locked": "Egg moves — Silver rank teams only"
+            },
+            "rank": {
+                "needed": "Silver"
+            },
+            "move": {
+                "row": "{{move}} — {{cost}} Poké",
+                "known": "{{move}} — already knows it",
+                "none": "Nothing here for this one."
+            },
+            "done": {
+                "learn": "{{name}} remembered {{move}}!",
+                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+            },
+            "refused": {
+                "poor": "That is more Poké than you are carrying.",
+                "stale": "Its moves changed while we talked — nothing was charged."
+            }
+        },
+        "moves": {
+            "link": {
+                "open": "Link moves ▸",
+                "title": "Link Moves",
+                "hint": "Linked moves all fire on one turn, each paying its own PP — and every one of them is a little less accurate.",
+                "linked": "Linked",
+                "unlinked": "Not linked",
+                "too-long": "A chain can hold at most {{max}} moves.",
+                "aria": {
+                    "chain": "Chain {{first}} into {{second}}",
+                    "break": "Break the chain between {{first}} and {{second}}",
+                    "in-chain": "part of a linked chain",
+                    "sealed": "sealed"
+                }
+            }
         }
     },
     "species": {

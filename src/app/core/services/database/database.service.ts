@@ -83,6 +83,14 @@ export interface PmdRosterEntry {
     moves: string[];
     /** Remaining PP parallel to `moves`; absent = fully rested. */
     pp?: number[];
+    /**
+     * Move links (doc 30 §1.6): one flag per GAP in `moves` — `moveLinks[i]`
+     * true means slot i chains into slot i+1, so casting slot i spends both
+     * on one turn. Absent = nothing linked. Never trusted raw: every reader
+     * goes through `normalizeMoveLinks`, which trims it to the moveset it
+     * actually has and cuts any chain past `BALANCE.maxLinkedMoves`.
+     */
+    moveLinks?: boolean[];
     heldItem?: string | null;
     /** 0 = leader, 1-2 = active party, -1 = storage. */
     partySlot: number;
@@ -524,6 +532,8 @@ export class DatabaseService {
                     // optional, no transform. An existing save keeps every
                     // Pokémon it had; they simply arrive unregistered, which
                     // is exactly what they are until the register says so.
+                    // v7 moveLinks (doc 30 §1.6) — optional, absent = nothing
+                    // linked, which is what every existing member is.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
@@ -531,6 +541,7 @@ export class DatabaseService {
                         4: (d: unknown) => d,
                         5: (d: unknown) => d,
                         6: (d: unknown) => d,
+                        7: (d: unknown) => d,
                     },
                 },
                 pmdTownRecords: {

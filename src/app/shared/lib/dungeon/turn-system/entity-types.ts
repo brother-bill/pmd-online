@@ -140,6 +140,19 @@ export interface EntityAction {
      * teammates included.
      */
     confused?: boolean;
+    /**
+     * Multiplier on this cast's move accuracy, before the stage/IQ math
+     * (doc 30 §1.6). Set only by a LINKED chain, which taxes every move in
+     * it (`BALANCE.linkedMoveAccuracyScale`); absent means 1, and that is
+     * every other cast in the game.
+     *
+     * Deliberately a scale on the move's own accuracy rather than a stage
+     * change or a second roll: an accuracy of 0 means "sure hit" in PMD and
+     * scaling leaves a 0 at 0 — linking Aerial Ace does not make it
+     * missable, which is Sky's behaviour and also the only reading that
+     * draws no extra number from the seeded RNG stream.
+     */
+    accuracyScale?: number;
 }
 
 /**
@@ -442,6 +455,17 @@ export interface MoveSlotSnapshot {
     alliesInBlast?: number;
     /** Shut by a Seal Trap — the menu greys it out, the engine refuses it. */
     sealed?: boolean;
+    /**
+     * Move linking (doc 30 §1.6): this slot chains into the NEXT one, so
+     * casting it spends both on one turn. Player-only today — the engine
+     * carries link flags for the leader, and nobody else has a menu to
+     * arrange them in.
+     *
+     * Published on the snapshot so every chooser can draw the chain without
+     * reaching into the engine: the ground menu's bracket, and the move
+     * wheel's (#471 owns the wheel's rendering — this is the state it reads).
+     */
+    linkedToNext?: boolean;
 }
 
 export interface DungeonEntitySnapshot {

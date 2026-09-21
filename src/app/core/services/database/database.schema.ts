@@ -69,7 +69,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 6,
+    version: 7,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -99,6 +99,18 @@ export const pmdRosterSchema = {
             type: 'array',
             items: {
                 type: 'number',
+            },
+        },
+        /**
+         * v7: move links (doc 30 §1.6) — one flag per GAP in `moves`, so
+         * `moveLinks[i]` means slot i chains into slot i+1. Stored parallel
+         * to `moves` exactly the way `pp` is; absent = nothing linked, which
+         * is every Pokémon in every save written before this landed.
+         */
+        moveLinks: {
+            type: 'array',
+            items: {
+                type: 'boolean',
             },
         },
         heldItem: {
