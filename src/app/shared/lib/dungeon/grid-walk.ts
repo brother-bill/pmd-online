@@ -20,12 +20,29 @@ import { DungeonConfig } from '../../config/dungeon.config';
  *   choppier than the player" — not the easing, which is Linear on both
  *   sides, and not the clock, which both read from the same Phaser loop.
  *
- * The fix is to give the tween the round's own length rather than a constant:
- * `TurnEngine.stepDurationMs()` reports what the leader has left of his step,
- * so a follower's tween lands with him and the party moves as one body. When
- * the leader is not stepping at all (he swung, ate a Gummi, or a world tick
- * is running the round) there is nothing to match, so the walk falls back to
- * one orthogonal tile at the shared pace.
+ * Between those two, on 2026-09-20, the tween was handed
+ * `TurnEngine.stepDurationMs()` — what the LEADER HAS LEFT of his step. That
+ * did make the party land together, and it is not what this file does now,
+ * because landing together at a speed that changes every round is its own
+ * artifact: a follower deciding 30% into the leader's step crossed a whole
+ * 24px tile in 70% of a step, about 1.43x his pace, with a different multiple
+ * each time. Constant-velocity motion reads as smooth; varying-velocity
+ * motion reads as shaky, and under `pixelArt: true` a sprite crossing a
+ * pixel-rounding boundary at a rate near the frame rate snaps between two
+ * columns, which the eye reads as blur (owner report, same day).
+ *
+ * So the answer is DISTANCE OVER A CONSTANT SPEED — the leader's own
+ * arithmetic, applied to the follower's own distance. Decisions resolve in
+ * the same tick as the leader's commit, so starting together and moving at
+ * one pace is what makes them land together; synchronising the END while
+ * letting the SPEED float was solving the wrong half. Nobody reads
+ * `stepDurationMs()` for a walk any more. When the leader is not stepping at
+ * all (he swung, ate a Gummi, or a world tick is running the round) there is
+ * no distance to have an opinion about, and the walk is one orthogonal tile
+ * at the shared pace.
+ *
+ * Do not go back to a flat duration, and do not go back to the leader's
+ * remaining time. Both are recorded above with what each one broke.
  */
 
 const TILE_PX = DungeonConfig.TILE.TILE_SIZE;
@@ -65,14 +82,55 @@ export function maxStepDurationMs(running: boolean): number {
 /**
  * Keep a measured step length inside what a single step can be.
  *
- * The ceiling is the diagonal (see above). The floor is half a tile's worth
- * of time: a follower is handed what the leader has LEFT of his step, and if
- * the round somehow resolves a few milliseconds before he lands, matching him
- * exactly would teleport the follower across its tile. Landing a frame or two
- * behind him is the better failure — that is merely the old behaviour, and it
- * is not a snap.
+ * The CEILING is the diagonal (see above), and it is the whole catch-up
+ * story. Duration comes from distance, so a drifted sprite asks for a
+ * duration proportional to a distance no real step covers; capping it here
+ * means the sprite covers that extra ground within one step — i.e. it catches
+ * up by moving FASTER than the leader, by exactly the ratio of its drift to a
+ * diagonal. That is deliberate, and `maxCatchUpStepPx` is what keeps it
+ * bounded: see there for what happens past the bound.
+ *
+ * The FLOOR is half a tile's worth of time, and it now only guards the
+ * degenerate case — a move re-issued onto the tile the sprite already stands
+ * on, where distance is ~0 and so is the duration distance would buy. There
+ * is nothing to see at that distance either way; the floor just keeps a
+ * zero-length tween off the clock that the round's await and the
+ * `MOVE_TWEEN_GRACE_MS` safety net both read.
  */
 export function clampStepDurationMs(ms: number, running: boolean): number {
     const floor = defaultStepDurationMs(running) / 2;
     return Math.max(floor, Math.min(ms, maxStepDurationMs(running)));
+}
+
+/**
+ * The furthest a follower may SLIDE back into place; past this it resyncs.
+ *
+ * A follower that is more than a step behind — a killed tween, an MP drift
+ * resync, an off-camera teleport that came back — has to move faster than the
+ * leader to close the gap, because the round will not wait for it
+ * (`maxStepDurationMs` is a bound, not a target). The question is how much
+ * faster, and the honest answer is that duration and speed cannot both be
+ * bounded for an arbitrary distance: capping the duration lets speed grow
+ * with the drift, and capping the speed lets a big drift crawl while the
+ * round waits.
+ *
+ * Round pacing wins, so speed is bounded HERE instead, at the only place it
+ * can be — the distance. Clamped to a diagonal's duration, covering this many
+ * pixels is exactly `followerCatchUpSpeedMultiplier` times the leader's pace;
+ * anything shorter is slower than that. So a follower closes a gap at up to
+ * that multiple and no more, which reads as a deliberate hustle.
+ *
+ * Beyond it there is no speed that both looks like walking and arrives in
+ * time, so the sprite does not walk: `EnemyEntity.executeMove` snaps it to its
+ * tile, the same resync `warpTo` performs. A jump is the honest rendering of a
+ * position that was already discontinuous, and it is bounded and legible in a
+ * way that a silent 3.5x sprint across the room is not.
+ *
+ * The run multiplier cancels — it scales pace and the diagonal's duration
+ * alike — so this is one distance for walking and running both. A real step
+ * is at most one diagonal, well inside the bound, so nothing on the normal
+ * path ever reaches this.
+ */
+export function maxCatchUpStepPx(): number {
+    return TILE_PX * Math.SQRT2 * BALANCE.followerCatchUpSpeedMultiplier;
 }

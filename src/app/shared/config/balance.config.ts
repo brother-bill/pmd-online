@@ -102,6 +102,28 @@ export const BALANCE = {
     /** A missing/older host must leave a visible pause, not an endless wait. */
     floorEventReplayTimeoutMs: 10000,
 
+    /**
+     * Reload → rejoin (doc 10 §2 session lifecycle).
+     *
+     * `partyRejoinTtlMs` is how long a remembered share code is worth trying.
+     * Trystero rooms are ad-hoc with no registry, so an old code does not
+     * FAIL to join — it opens an empty room of that name and sits there. The
+     * TTL keeps yesterday's code from being retried at all; the wait below is
+     * what catches a code that died an hour ago but inside the window.
+     *
+     * `partyRejoinPeerWaitMs` is how long "the room has somebody in it" gets
+     * to prove itself. A joiner's mesh is a relay round trip plus an ICE
+     * handshake — seconds, not milliseconds (the same window `CHAT_HOLD_MS`
+     * exists for) — so a short wait would report a live party as dead.
+     *
+     * `partyWhereaboutsWaitMs` bounds the follow-up question ("what are you
+     * doing?"): peers answer immediately, so anything past this is nobody
+     * being in a run, which is the hub.
+     */
+    partyRejoinTtlMs: 30 * 60 * 1000,
+    partyRejoinPeerWaitMs: 12_000,
+    partyWhereaboutsWaitMs: 6_000,
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
@@ -384,18 +406,28 @@ export const BALANCE = {
      * How fast ANY grid entity's sprite crosses a tile — leader, ally, enemy.
      *
      * The leader integrates this per frame (`DungeonPlayer.updateMovement`);
-     * everyone else tweens, and asks the engine how long the round's step is
-     * so the two arrive together (`TurnEngine.stepDurationMs`). At a 24px
-     * tile that is 250ms orthogonally and 354ms on a diagonal.
+     * everyone else tweens its OWN distance at this same pace. At a 24px tile
+     * that is 250ms orthogonally and 354ms on a diagonal, for all of them.
      *
-     * Before 2026-09-20 the followers used a FIXED 200ms tween instead, so
-     * an ally crossed its tile 20% early (43% on a diagonal) and then stood
-     * still for the rest of the round — the tile-to-tile hitch that made the
-     * party look choppy next to a leader moving at a constant speed.
+     * Two things this replaced, both in grid-walk.ts with measurements. A
+     * FIXED 200ms tween (before 2026-09-20) crossed a tile 20% early, 43% on
+     * a diagonal, and the ally then stood still for the rest of the round —
+     * the tile-to-tile hitch. Sizing the tween from the leader's REMAINING
+     * step (that day) landed on time at a speed that changed every round,
+     * which reads as shake and, under `pixelArt: true`, as blur.
      */
     dungeonWalkSpeedPxPerSec: 96,
     /** Run button (B / SPACE) multiplier on the walk speed above. */
     dungeonRunSpeedMultiplier: 4,
+    /**
+     * The most a DRIFTED follower may outrun the pace above while closing the
+     * gap — not a speed anything walks at, a ceiling on catching up.
+     *
+     * Drift past what this buys in one step is resynced instantly rather than
+     * sprinted; `maxCatchUpStepPx` in grid-walk.ts is where that is decided
+     * and why. At 2 the reach is ~2.8 tiles.
+     */
+    followerCatchUpSpeedMultiplier: 2,
 
     // ─── Combat feel (combat-resolver) ───
     /** Base crit chance before IQ bonuses. */
@@ -472,6 +504,27 @@ export const BALANCE = {
     paralysisSkipChance: 0.5,
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
+    /**
+     * Multiplier on every point of status-tick damage an ALLY takes — its
+     * poison and burn DoT, a Leech Seed's drain, a Bind's squeeze, a Curse's
+     * bleed. `1` is PMD parity and the default: until 2026-09-21 allies never
+     * ticked at all (doc 30 §1.1), so turning the loop on is already a
+     * balance change to every DoT in the game at once, and this is the knob
+     * that softens it without code.
+     *
+     * Applied INSIDE the tick (status-engine's `tickDamageScale` env hook),
+     * not to the total afterwards, so the log line, the HP that leaves the
+     * ally and the HP a Leech Seed hands its seeder are all the same number.
+     * The product is rounded to a whole HP, so a value between 0 and 1 only
+     * changes a DoT it can actually move: 0.5 halves the 2-HP curse bleed
+     * but leaves 1-HP poison at 1. `0` is the explicit off switch — no tick
+     * damage on allies at all, while durations still count down and statuses
+     * still expire on schedule.
+     *
+     * The leader and the enemies are never scaled: this is about the half of
+     * the party the player does not steer.
+     */
+    allyStatusTickScale: 1,
 
     // ─── Defensive states (status-engine, doc 30 §1.1 G4a) ───
     /**
@@ -774,6 +827,24 @@ export const BALANCE = {
     trapPokemonMaxSpawns: 3,
     /** Mud Trap: stages knocked off the one stat it picks. */
     trapMudStages: 1,
+    /**
+     * Sticky Trap: how many bag slots' worth of chance the stepper's HELD
+     * item is worth in the one roll that decides what gets glued down
+     * (doc 30 §1.4).
+     *
+     * The roll is uniform over "candidate slots": every clean bag slot is
+     * one, and the holder's own clean held item is this many. 1 — the EoS
+     * default — makes the held slot just another slot, so a leader with a
+     * fat bag rarely loses the scarf and an ally carrying one thing always
+     * does. Raise it to punish held items specifically; **0 turns held
+     * stickying off entirely** and restores the bag-only behaviour that
+     * shipped with G5.
+     *
+     * Only the LEADER has a bag, so for an ally this is the whole roll:
+     * weight 0 means an ally stepping on a Sticky Trap loses nothing, which
+     * is what it did before.
+     */
+    stickyTrapHeldItemWeight: 1,
     /**
      * Wonder Tile: how many status conditions one tile may shake off at
      * once. EoS wipes the lot, and so do we — the knob exists so a future

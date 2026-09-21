@@ -1177,6 +1177,16 @@ export class TurnEngine implements TurnEngineContext {
             }
             return;
         }
+        // …and a STUCK held item can't be swapped out to make room for it
+        // (doc 30 §1.4). Refused before the bag is touched, so a refused
+        // give costs the player nothing but the message.
+        if (target.heldItemSticky && target.heldItem) {
+            const stuck = getItemDef(target.heldItem)?.name ?? target.heldItem;
+            this.addMessage(
+                `The ${stuck} is stuck to ${target.speciesName}! It won't come off.`,
+            );
+            return;
+        }
 
         const returned = target.heldItem ?? null;
         this.store.removeFromInventory(itemKey, 1);
@@ -1387,8 +1397,73 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
+        await this.tickAllyStatuses();
+
         this.applyNaturalRegen();
         return true;
+    }
+
+    /**
+     * The rest of the party's statuses, on the SAME beat and through the same
+     * `StatusEngine.tick` the leader and the enemies use (doc 30 §1.1). Until
+     * 2026-09-21 nothing ticked them at all: an ally's poison never hurt it,
+     * an enemy's Leech Seed on your partner drained nothing, and a status
+     * with a timer on an ally simply never ran out. Sleep, paralysis and
+     * confusion looked like they worked because those gate the ACTION, which
+     * the ally phase already asks about — the world-phase half was missing.
+     *
+     * Personal clock, not the shared one (doc 10 §3): an ally belongs to the
+     * body it follows, so it ages when its owner acts. Ticking the party on
+     * the floor's round clock would age a free-roamer's partner off a
+     * teammate's fight on the other side of the map.
+     *
+     * Owner-authoritative in MP by construction: `getAllAllies()` drops
+     * `isRemotePeer` mirrors, so a peer's partner is ticked on exactly one
+     * client — the one that owns it — and what peers see is the HP that
+     * client's presence carries. Nobody rolls the same poison twice.
+     */
+    private async tickAllyStatuses(): Promise<void> {
+        const party = this.getAllAllies();
+        if (party.length === 0) return;
+        let moved = false;
+        for (const ally of party) {
+            // Re-checked inside the loop: an earlier ally's Aftermath, or the
+            // seeder half of a drain, can move HP while we are walking it.
+            if (ally.stats.hp <= 0) continue;
+            const { damage } = this.statusEngine.tick(ally, m => this.addMessage(m), this);
+            if (damage <= 0) continue;
+
+            moved = true;
+            ally.stats.hp -= damage;
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: ally.id,
+                damage,
+                remainingHp: Math.max(0, ally.stats.hp),
+            });
+
+            if (ally.stats.hp <= 0) {
+                ally.stats.hp = 0;
+                this.addMessage(`${ally.speciesName} fainted!`);
+                // The ONE ally-defeat pipeline — the Reviver Seed prompt, the
+                // faint animation, removal, the annihilation check. A second
+                // death path here is how a revived partner ends up removed
+                // from the board anyway.
+                await this.defeatEntity(ally);
+            }
+        }
+        // Only when a bar actually moved — the HUD reads this snapshot every
+        // turn already, and an untouched party has nothing new to say.
+        if (moved) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * Per-body multiplier on status-tick damage (`StatusTickEnv`). The leader
+     * and the enemies are parity always; the party the player does not steer
+     * is what `BALANCE.allyStatusTickScale` softens.
+     */
+    tickDamageScale(entity: DungeonEntity): number {
+        if (!entity.isAlly || entity.isPlayer) return 1;
+        return BALANCE.allyStatusTickScale;
     }
 
     /**
@@ -2119,6 +2194,7 @@ export class TurnEngine implements TurnEngineContext {
             megaForme: this.playerAdapter.megaForme,
             statuses: (this.playerAdapter.statuses ?? []).map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
+            heldItemSticky: this.playerAdapter.heldItemSticky === true,
         });
 
         // Enemies
@@ -2162,6 +2238,7 @@ export class TurnEngine implements TurnEngineContext {
                 megaForme: ally.megaForme,
                 statuses: (ally.statuses ?? []).map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
+                heldItemSticky: ally.heldItemSticky === true,
             });
         }
 
@@ -3622,11 +3699,18 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * How long a grid step should take this round (grid-walk.ts).
      *
-     * The leader is integrated per frame and the followers tween, so the only
-     * way the party lands together is for the tween to be handed the leader's
-     * own remaining step. When he is not stepping — he swung, used an item,
-     * or an MP world tick is driving the round — there is nothing to match,
-     * and a walk is one orthogonal tile at the shared pace.
+     * NOT the length of a follower's walk tween. That is the whole of
+     * grid-walk.ts's header: a follower covers its OWN distance at the shared
+     * pace, and sizing its tween from the leader's remaining step instead
+     * (2026-09-20, reverted the same day) gave a speed that changed every
+     * round — shake, blur, and rounds that stopped converting presses on a
+     * slow box. Anything that starts reading this for a WALK is reintroducing
+     * that; `grid-walk.spec.ts` feeds an absurd 337 here so it fails loudly.
+     *
+     * What is left is the round-length question for callers that have no
+     * distance of their own. When the leader is not stepping — he swung, used
+     * an item, or an MP world tick is driving the round — there is nothing to
+     * match, and a step is one orthogonal tile at the shared pace.
      */
     stepDurationMs(): number {
         const running = this.isRunning();

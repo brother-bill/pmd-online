@@ -31,6 +31,28 @@ export interface StatusTickEnv {
     getEntitiesById(id: string): DungeonEntity | undefined;
     /** Room id for a tile, 0xFF for a hallway (same contract as the engine). */
     getRoomIndex?(pos: GridPosition): number;
+    /**
+     * Per-body multiplier on this tick's damage; absent or `1` is parity.
+     * The board decides who is scaled, not this file — today's one caller is
+     * `BALANCE.allyStatusTickScale`, the knob that lets the owner soften a
+     * party member's DoT without touching the tables (doc 30 §1.1).
+     *
+     * It is asked here rather than applied to the returned total so that the
+     * log line, the HP the caller subtracts, and the HP a Leech Seed hands
+     * its seeder are all the same scaled number.
+     */
+    tickDamageScale?(entity: DungeonEntity): number;
+}
+
+/**
+ * A scaled tick beat, in whole HP. Parity short-circuits to the exact table
+ * value so the determinism goldens see byte-identical arithmetic; a scale of
+ * 0 is a real off switch, and anything between rounds to the nearest HP.
+ */
+function scaleTickDamage(damage: number, scale: number): number {
+    if (scale === 1 || damage <= 0) return damage;
+    if (scale <= 0) return 0;
+    return Math.max(0, Math.round(damage * scale));
 }
 
 /** Hallway marker shared with the dungeon data manager's room indices. */
@@ -638,6 +660,8 @@ export class StatusEngine {
         let damage = 0;
         const expired: StatusType[] = [];
         let lethalSource: string | undefined;
+        // Asked once per tick, not per status: one body, one multiplier.
+        const scale = env?.tickDamageScale?.(entity) ?? 1;
 
         for (const status of statuses) {
             const dot = DOT_TABLE[status.type];
@@ -645,11 +669,16 @@ export class StatusEngine {
                 status.data ??= {};
                 status.data.tickCounter = (status.data.tickCounter ?? 0) + 1;
                 if (status.data.tickCounter % dot.everyTurns === 0) {
-                    damage += dot.damage;
-                    const label = status.type === 'burn' ? 'burn' : 'poison';
-                    addMessage?.(
-                        `The ${label} hurt ${entity.speciesName}! (−${dot.damage} HP)`,
-                    );
+                    const dealt = scaleTickDamage(dot.damage, scale);
+                    damage += dealt;
+                    // A beat scaled to nothing stays silent — "the poison
+                    // hurt X! (−0 HP)" would read as a bug, not as a knob.
+                    if (dealt > 0) {
+                        const label = status.type === 'burn' ? 'burn' : 'poison';
+                        addMessage?.(
+                            `The ${label} hurt ${entity.speciesName}! (−${dealt} HP)`,
+                        );
+                    }
                 }
             }
 
@@ -657,7 +686,7 @@ export class StatusEngine {
             // this tick and whether the state should end (the seeder gone,
             // the binder walked off) — the table above can't express either,
             // because both depend on where the two bodies are standing.
-            const sourced = this.tickSourcedState(entity, status, addMessage, env);
+            const sourced = this.tickSourcedState(entity, status, addMessage, env, scale);
             damage += sourced.damage;
             if (!lethalSource && damage >= entity.stats.hp && entity.stats.hp > 0) {
                 lethalSource = STATUS_META[status.type].label;
@@ -704,17 +733,25 @@ export class StatusEngine {
      * the turn counter can't see — the seeder left the floor, the binder
      * stepped away. Nothing here moves HP onto the ticking entity; the
      * caller owns that (and its faint), exactly as it does for poison.
+     *
+     * `scale` is the body's tick multiplier (see `StatusTickEnv`), applied to
+     * each beat BEFORE it is reported — a Leech Seed hands its seeder exactly
+     * what it took, whatever the scale.
      */
     private tickSourcedState(
         entity: DungeonEntity,
         status: EntityStatus,
         addMessage: AddMessage | undefined,
         env: StatusTickEnv | undefined,
+        scale = 1,
     ): { damage: number; ended: boolean } {
         if (status.type === 'curse') {
             return {
-                damage: this.cadenceDamage(status, BALANCE.curseEveryTurns, BALANCE.curseDamage, d =>
-                    addMessage?.(`The curse is sapping ${entity.speciesName}! (−${d} HP)`),
+                damage: this.cadenceDamage(
+                    status,
+                    BALANCE.curseEveryTurns,
+                    scaleTickDamage(BALANCE.curseDamage, scale),
+                    d => addMessage?.(`The curse is sapping ${entity.speciesName}! (−${d} HP)`),
                 ),
                 ended: false,
             };
@@ -738,7 +775,7 @@ export class StatusEngine {
             const damage = this.cadenceDamage(
                 status,
                 BALANCE.leechSeedEveryTurns,
-                BALANCE.leechSeedDamage,
+                scaleTickDamage(BALANCE.leechSeedDamage, scale),
                 d => {
                     const healed = Math.min(d, seeder.stats.maxHp - seeder.stats.hp);
                     seeder.stats.hp += healed;
@@ -760,8 +797,11 @@ export class StatusEngine {
                 return { damage: 0, ended: true };
             }
             return {
-                damage: this.cadenceDamage(status, BALANCE.bindEveryTurns, BALANCE.bindDamage, d =>
-                    addMessage?.(`${entity.speciesName} is squeezed tight! (−${d} HP)`),
+                damage: this.cadenceDamage(
+                    status,
+                    BALANCE.bindEveryTurns,
+                    scaleTickDamage(BALANCE.bindDamage, scale),
+                    d => addMessage?.(`${entity.speciesName} is squeezed tight! (−${d} HP)`),
                 ),
                 ended: false,
             };
@@ -785,6 +825,9 @@ export class StatusEngine {
         status.data ??= {};
         status.data.tickCounter = (status.data.tickCounter ?? 0) + 1;
         if (status.data.tickCounter % Math.max(1, everyTurns) !== 0) return 0;
+        // The counter advances either way — a beat scaled to nothing keeps
+        // the cadence in phase, it just lands silently and drains nobody.
+        if (damage <= 0) return 0;
         onBeat(damage);
         return damage;
     }

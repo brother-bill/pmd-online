@@ -69,7 +69,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 6,
+    version: 7,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -103,6 +103,20 @@ export const pmdRosterSchema = {
         },
         heldItem: {
             type: ['string', 'null'],
+        },
+        /**
+         * v7 (doc 30 §1.4): the held item is STUCK — a Sticky Trap glued it
+         * on, and it cannot be taken back, swapped, given away or shaken
+         * loose until a Cleanse Orb frees it. Absent means clean, which is
+         * exactly what every pre-v7 Pokémon was.
+         *
+         * It lives HERE rather than in the run quicksave for the same reason
+         * the equip itself does (doc 06 §3.5): the scene writes it the
+         * moment the trap fires, so it survives a reload, a collapse and a
+         * cloud round-trip without any run-end path having to remember it.
+         */
+        heldItemSticky: {
+            type: 'boolean',
         },
         partySlot: {
             type: 'number',
@@ -175,6 +189,27 @@ export const pmdRosterSchema = {
         'isBossRecruit',
         'recruitedAt',
     ],
+};
+
+/**
+ * pmdRoster migrations, exported (like `pmdBagMigrations`) so a spec can run
+ * a real old document through the exact function the database registers,
+ * rather than a copy of it that can drift.
+ *
+ * Every step so far is the IDENTITY: v1 pp, v2 shiny, v3 iq, v4 gender,
+ * v5 statBoosts, v6 origin/vaultId/registered/registeredAt, v7
+ * `heldItemSticky` (doc 30 §1.4). All optional, none reshaping what was
+ * already stored — a saved Pokémon keeps everything it had and simply
+ * arrives with nothing stuck to it, which is what it was.
+ */
+export const pmdRosterMigrations = {
+    1: (doc: unknown) => doc,
+    2: (doc: unknown) => doc,
+    3: (doc: unknown) => doc,
+    4: (doc: unknown) => doc,
+    5: (doc: unknown) => doc,
+    6: (doc: unknown) => doc,
+    7: (doc: unknown) => doc,
 };
 
 /**

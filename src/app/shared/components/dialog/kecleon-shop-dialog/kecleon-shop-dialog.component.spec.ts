@@ -208,20 +208,23 @@ describe('KecleonShopDialogComponent', () => {
     });
 
     /**
-     * `@angular/aria` gives a visible tabpanel `tabindex="0"`, and the app's
-     * one focus ring is INSET on `:focus` — so a panel that KEEPS focus
-     * paints a gold border around the whole grid and reads as "the grid is
-     * selected". It hands focus straight on to the roving cursor instead.
+     * `@angular/aria` gives a visible tabpanel `tabindex="0"` whether or not
+     * its content is focusable; ours holds a roving grid, which is already
+     * its own single tab stop. This asserted the OLD fix — a `(focus)`
+     * handler that bounced focus off the pane — until the owner saw the
+     * bounce itself (2026-09-21, "it focuses two elements very quick"). The
+     * pane is out of the tab sequence now, so there is nothing to bounce.
      */
-    it('never keeps focus on the tabpanel — it hands it to the cursor cell', async () => {
+    it('keeps the tabpanel out of the tab sequence, leaving the grid as the tab stop', async () => {
         const el = await render();
         const pane = el.querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')!;
-        pane.focus();
-        pane.dispatchEvent(new FocusEvent('focus'));
-        await vi.waitFor(() => {
-            fixture.detectChanges();
-            expect(cells(el)[0].contains(document.activeElement)).toBe(true);
-        });
+        expect(pane.querySelector('[role="grid"]')).not.toBeNull();
+        expect(pane.getAttribute('tabindex')).toBe('-1');
+
+        // One tab stop inside the pane, and it is the roving cursor's cell.
+        const stops = [...pane.querySelectorAll<HTMLElement>('[tabindex="0"]')];
+        expect(stops).toHaveLength(1);
+        expect(cells(el)[0].contains(stops[0])).toBe(true);
     });
 
     /**

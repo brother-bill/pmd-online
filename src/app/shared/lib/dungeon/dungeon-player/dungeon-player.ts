@@ -10,6 +10,7 @@ import type { ConfusionRedirect, EntityAction } from '../turn-system/entity-type
 import { getPMDMove } from '../../pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../input/gamepad-poll';
+import { KeyTapLatch } from '../../input/key-tap-latch';
 import { DIRECTION_OFFSETS, manhattan } from '../grid-util';
 import { gridWalkSpeedPxPerSec } from '../grid-walk';
 
@@ -85,6 +86,17 @@ export class DungeonPlayer {
     /** WASD movement (alongside arrows). */
     private wasd?: { w: Phaser.Input.Keyboard.Key; a: Phaser.Input.Keyboard.Key; s: Phaser.Input.Keyboard.Key; d: Phaser.Input.Keyboard.Key };
     private spaceKey?: Phaser.Input.Keyboard.Key;
+    /**
+     * Keydown edges, banked for the frame that follows them.
+     *
+     * Every movement/attack read below polls `Key.isDown`, and Phaser
+     * resolves a keydown and its keyup the instant each DOM event fires —
+     * so a press released between two `scene.update` calls leaves nothing to
+     * poll and is silently lost (key-tap-latch.ts has the mechanism). The
+     * latch makes such a press visible for exactly one frame, which is what
+     * holding the key for that frame would have done.
+     */
+    private readonly keyTaps = new KeyTapLatch();
     private hasArrivedAtTile = false;
 
     private dataManager: DungeonDataManager; // Add this property
@@ -264,6 +276,11 @@ export class DungeonPlayer {
             // Game update subscription
             update$.pipe(
                 tap(({ time, delta }) => {
+                    // First and unconditional: this frame inherits the key
+                    // edges banked since the last one, and retires the
+                    // previous frame's whether it read them or not. A frame
+                    // that bails below must not leak a tap into the next.
+                    this.keyTaps.beginFrame();
                     if (!this.sprite?.scene || !this.shadow?.scene) return;
 
                     // Gamepad buttons: Y = rotation lock (+ target cycle),
@@ -360,12 +377,24 @@ export class DungeonPlayer {
                         }
                     }
 
+                    // SPACE has the movement keys' hole too: `JustDown` reads
+                    // `_justDown`, and `Key.onUp` clears it, so a swing
+                    // released between two frames never happened as far as
+                    // this poll is concerned (key-tap-latch.ts).
+                    //
+                    // Both halves are evaluated, never short-circuited:
+                    // `JustDown` is what CONSUMES `_justDown`, so skipping it
+                    // on a latched tap of a key that is still held would let
+                    // the same press swing again next frame.
+                    const spaceTapped = this.keyTaps.wasTapped(this.spaceKey);
+                    const spaceJustDown =
+                        !!this.spaceKey && Phaser.Input.Keyboard.JustDown(this.spaceKey);
+
                     // Attack input check — skip while rotation locked or the
                     // turn engine hasn't granted input (else the animation
                     // plays without an action ever being committed)
                     if (
-                        ((this.spaceKey && Phaser.Input.Keyboard.JustDown(this.spaceKey)) ||
-                            gamepadAttack) &&
+                        (spaceTapped || spaceJustDown || gamepadAttack) &&
                         !uiCaptured &&
                         !this.isAttacking &&
                         !this.rotationLocked &&
@@ -443,12 +472,15 @@ export class DungeonPlayer {
     /**
      * Wall-clock left in the leader's own step, or 0 when he is not stepping.
      *
-     * This is what the rest of the party matches its walk tween to
-     * (`TurnEngine.stepDurationMs`), so the whole team lands on its new tile
-     * in the same frame. Measured from the SPRITE, not from the grid, so a
-     * follower whose decision resolved a frame or two into the leader's step
-     * is handed the time that is actually left rather than a full step it
-     * would finish late.
+     * Reported for `TurnEngine.stepDurationMs`, and NOT what a follower's
+     * walk tween is sized from — that was tried on 2026-09-20 and reverted
+     * the same day, because a follower crossing a whole tile in whatever the
+     * leader had left moves at a different speed every round (grid-walk.ts
+     * has the full account). Followers cover their own distance at the shared
+     * pace instead, which is what actually lands the team together.
+     *
+     * Measured from the SPRITE rather than the grid, so this stays an honest
+     * read of the leader's progress through his step.
      */
     public remainingStepDurationMs(): number {
         if (!this.isMoving || !this.targetGridPosition || !this.sprite?.scene) return 0;
@@ -656,13 +688,16 @@ export class DungeonPlayer {
     }
 
     private readKeyboardDirection(): { dx: number; dy: number } {
+        // Held now, or tapped and released since the last frame — a press
+        // too short to survive to a poll still steps (key-tap-latch.ts).
+        const down = (key?: Phaser.Input.Keyboard.Key) => this.keyTaps.isDown(key);
         let dx = 0;
         // Arrow keys OR WASD (2026-07-15) — either drives movement
-        if (this.cursors?.left.isDown || this.wasd?.a.isDown) dx = -1;
-        if (this.cursors?.right.isDown || this.wasd?.d.isDown) dx = 1;
+        if (down(this.cursors?.left) || down(this.wasd?.a)) dx = -1;
+        if (down(this.cursors?.right) || down(this.wasd?.d)) dx = 1;
         let dy = 0;
-        if (this.cursors?.up.isDown || this.wasd?.w.isDown) dy = -1;
-        if (this.cursors?.down.isDown || this.wasd?.s.isDown) dy = 1;
+        if (down(this.cursors?.up) || down(this.wasd?.w)) dy = -1;
+        if (down(this.cursors?.down) || down(this.wasd?.s)) dy = 1;
         return { dx, dy };
     }
 
@@ -1097,6 +1132,26 @@ export class DungeonPlayer {
             key.on(event, handler);
             this.keyBindings.push({ key, event, handler });
         };
+        // Bank the keydown edge of every POLLED key, so a press that is
+        // released before the next `scene.update` still moves/swings once
+        // (key-tap-latch.ts — the whole reason this class needed a latch).
+        // Bound through `bindKey` on purpose: these detach with the rest on
+        // destroy, so a rebuilt walker cannot bank taps into the new one.
+        for (const key of [
+            this.cursors?.left,
+            this.cursors?.right,
+            this.cursors?.up,
+            this.cursors?.down,
+            this.wasd?.w,
+            this.wasd?.a,
+            this.wasd?.s,
+            this.wasd?.d,
+            this.spaceKey,
+        ]) {
+            if (!key) continue;
+            bindKey(key, 'down', () => this.keyTaps.tapped(key));
+        }
+
         const BKey = kb?.addKey('B');
         bindKey(BKey, 'down', () => {
             this.isBKeyHeld = true;
