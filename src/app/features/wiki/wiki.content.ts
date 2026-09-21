@@ -1132,7 +1132,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 'Move linking, egg moves and a move relearner do not exist.',
                 'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',
-                'The combat log is English only. Story and dialogue are translated; the dungeon log is not.',
+                'The dungeon log is translated, but the names inside it are not: a Pokémon, a move, an item or a trap is named in English whatever language the sentence around it is in.',
             ] },
             { title: 'Around the game', bullets: [
                 'Dungeon unlocking is still a single chain, one dungeon at a time. Regions, story gates on dungeons and lateral routes are designed and not built; the same declarative gate the design calls for is real and in use, but for town places, your home and story steps rather than for dungeons.',
