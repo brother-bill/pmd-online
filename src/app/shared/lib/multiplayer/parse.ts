@@ -7,6 +7,7 @@ import type { DojoMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';
 import { normalizeRuleset } from './dojo-ruleset';
 import type { EnemyLiveState, FloorPeerState, FloorSimState } from './floor-state';
+import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import type {
     FloorEvent,
     FloorEventBody,
@@ -15,6 +16,7 @@ import type {
     FloorIntent,
     GridPos,
     IntentEnvelope,
+    PartyWhereabouts,
     PeerVfxHit,
     ReplicatedHit,
     RunStartPayload,
@@ -1084,4 +1086,21 @@ export function parseHubEmote(value: unknown): { move: string } | null {
     if (!isRecord(value)) return null;
     const move = id(value['move']);
     return move === null ? null : { move };
+}
+
+/**
+ * A peer's answer to "where is the party?" (see `PartyWhereabouts`).
+ *
+ * The nested run rides the SAME gate a broadcast `runStart` goes through —
+ * it ends up in `followPartyRun`, which starts a real run off it, so there
+ * is no weaker reading of it available here just because it arrived as an
+ * answer rather than an announcement.
+ */
+export function parseWhereabouts(value: unknown): PartyWhereabouts | null {
+    if (!isRecord(value)) return null;
+    const location = oneOf(value['location'], PRESENCE_LOCATIONS);
+    if (location === null) return null;
+    const run = optional(value['run'], parseRunStart);
+    if (bad(run)) return null;
+    return run !== undefined ? { location, run } : { location };
 }
