@@ -37,6 +37,8 @@ import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/part
 import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-sheets';
+import type { StatusBadgeRig } from '../../../shared/lib/dungeon/badges/status-badge-rig';
+import { reconcilePeerStatusRigs } from '../../../shared/lib/dungeon/badges/peer-status-rigs';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
@@ -71,11 +73,9 @@ import type {
     GridPosition,
     SpawnOptions,
     SecondaryTerrainKind,
-    StatusType,
     WeatherType,
 } from '../../../shared/lib/dungeon/turn-system';
 import {
-    STATUS_META,
     isReplicatedEnemyId,
     leaderSwitchRefusalKey,
     repointPartyCarry,
@@ -380,8 +380,8 @@ export class DungeonScene extends BaseScene {
     private emoteStage?: EmoteStage;
     /** '…' markers over players who spent their round allowance ('self' | peerId). */
     private waitMarkers = new Map<string, Phaser.GameObjects.Text>();
-    /** Status glyphs floated over teammate ghosts (presence-fed). */
-    private ghostStatusMarkers = new Map<string, Phaser.GameObjects.Text>();
+    /** Status badge rows floated over teammate ghosts (presence-fed). */
+    private ghostStatusRigs = new Map<string, StatusBadgeRig>();
     private lastPresenceSync = 0;
     /** Peer stand-ins staged during the boss intro; destroyed when it ends. */
     private bossStandIns: CutsceneActor[] = [];
@@ -1577,8 +1577,8 @@ export class DungeonScene extends BaseScene {
         this.peerMirrors.clear();
         for (const marker of this.waitMarkers.values()) marker.destroy();
         this.waitMarkers.clear();
-        for (const marker of this.ghostStatusMarkers.values()) marker.destroy();
-        this.ghostStatusMarkers.clear();
+        for (const rig of this.ghostStatusRigs.values()) rig.destroy();
+        this.ghostStatusRigs.clear();
     }
 
     /**
@@ -1619,48 +1619,21 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Teammate status glyphs (doc 10 §2.1): presence carries each player's
-     * active statuses, so a burned/sleeping teammate reads the same on
-     * every screen — floats the STATUS_META glyphs over their ghost.
+     * Teammate status badges (doc 10 §2.1): presence carries each player's
+     * active statuses and stat stages, so a burned or sleeping teammate reads
+     * the same on every screen.
+     *
+     * The same `StatusBadgeRig` art the leader and every enemy use — the rule
+     * and the reasoning live in `peer-status-rigs.ts`; this is the per-frame
+     * call site.
      */
     private updateGhostStatusMarkers(): void {
-        for (const [peerId, ghost] of this.ghostSprites) {
-            const peer = this.session.peers().find(p => p.peerId === peerId);
-            const glyphs = (peer?.st ?? '')
-                .split(',')
-                .filter(Boolean)
-                .map(type => STATUS_META[type as StatusType]?.glyph ?? '')
-                .join('');
-            let marker = this.ghostStatusMarkers.get(peerId);
-            if (!glyphs || !ghost.sprite.visible) {
-                marker?.setVisible(false);
-                continue;
-            }
-            if (!marker) {
-                marker = this.add
-                    .text(ghost.sprite.x, ghost.sprite.y, glyphs, {
-                        fontFamily: '"Pokemon-MD", sans-serif',
-                        fontSize: '8px',
-                    })
-                    .setOrigin(0.5, 1)
-                    .setDepth(20)
-                    .setAlpha(0.9);
-                this.ghostStatusMarkers.set(peerId, marker);
-            }
-            if (marker.text !== glyphs) marker.setText(glyphs);
-            marker
-                .setVisible(true)
-                .setPosition(
-                    ghost.sprite.x,
-                    ghost.sprite.y - ghost.sprite.displayHeight * 0.45 - 9,
-                );
-        }
-        for (const key of [...this.ghostStatusMarkers.keys()]) {
-            if (!this.ghostSprites.has(key)) {
-                this.ghostStatusMarkers.get(key)?.destroy();
-                this.ghostStatusMarkers.delete(key);
-            }
-        }
+        reconcilePeerStatusRigs(
+            this,
+            this.ghostSprites,
+            this.session.peers(),
+            this.ghostStatusRigs,
+        );
     }
 
     private syncWaitMarker(
