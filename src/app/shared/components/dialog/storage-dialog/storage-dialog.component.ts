@@ -19,6 +19,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PanelNotATabStopDirective } from '../panel-not-a-tab-stop.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { ITEM_CONFIGS, ItemCategory } from '../../../types/dungeon-item-types';
@@ -112,6 +113,7 @@ interface StorageCell {
         TabList,
         Tab,
         TabPanel,
+        PanelNotATabStopDirective,
         TabContent,
         Grid,
         GridRow,
@@ -173,12 +175,15 @@ interface StorageCell {
             </div>
 
             @for (tab of sides; track tab) {
+            <!-- Not a tab stop: the panel's content is the grid's own roving
+                 cursor, so Tab from the strip lands on the cell, once. See
+                 appPanelNotATabStop for why the library says otherwise. -->
             <div
                 class="pane"
                 ngTabPanel
+                appPanelNotATabStop
                 [value]="tab"
-                [preserveContent]="false"
-                (focus)="onPaneFocus($event)">
+                [preserveContent]="false">
                 <ng-template ngTabContent>
                 @if (tab === 'vault') {
                 <h3 class="section">
@@ -758,22 +763,6 @@ export class StorageDialogComponent {
         this.side.set(value);
         this.panelCell.set(null);
         this.cursor.set(0);
-    }
-
-    /**
-     * The tabpanel hands focus straight on. `@angular/aria` gives a visible
-     * panel `tabindex="0"`, and the app's single focus ring is INSET on
-     * `:focus`, so a panel that keeps focus paints a gold border around the
-     * whole grid — which reads as "the grid is selected" rather than "the
-     * cursor is here" (owner, 2026-09-20: "I see a yellow border highlight
-     * around the whole grid instead of it selecting the roving index").
-     * Only when the panel itself is the target: a focus event bubbling up
-     * from a cell must be left alone.
-     */
-    protected onPaneFocus(event: FocusEvent): void {
-        if (event.target !== event.currentTarget) return;
-        if (this.panelCell()) this.focusPanel();
-        else this.grid()?.focusCursor();
     }
 
     /**

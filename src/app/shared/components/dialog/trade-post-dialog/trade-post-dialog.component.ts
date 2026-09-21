@@ -42,6 +42,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 type PostTab = 'market' | 'stall' | 'vault' | 'imports' | 'parcels';
 
@@ -137,6 +138,7 @@ function resolveItemId(text: string): string {
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <!-- Three of the five counters window their rows and nothing
@@ -299,8 +301,8 @@ function resolveItemId(text: string): string {
                         @for (slot of stallList.window(); track slot.item.id) {
                         @let listing = slot.item;
                         <li class="row" [appPmdCursorRow]="slot">
-                            <span class="good">{{ listingLabel(listing) }}</span>
-                            <span class="detail">
+                            <span class="good" appAutoScrollLine>{{ listingLabel(listing) }}</span>
+                            <span class="detail" appAutoScrollLine>
                                 {{ listing.total }}P · {{ statusLabel(listing.status) }}
                             </span>
                             <!-- aria-disabled, never [disabled]: a sold or
@@ -343,7 +345,7 @@ function resolveItemId(text: string): string {
                             class="row"
                             [appPmdCursorRow]="slot"
                             [class.selected]="listRowKey() === row.key">
-                            <span class="good">{{ pickLabel(row) }}</span>
+                            <span class="good" appAutoScrollLine>{{ pickLabel(row) }}</span>
                             <button
                                 type="button"
                                 class="pmd-button action"
@@ -427,8 +429,8 @@ function resolveItemId(text: string): string {
                         @for (slot of vaultList.window(); track slot.item.key) {
                         @let row = slot.item;
                         <li class="row" [appPmdCursorRow]="slot">
-                            <span class="good">{{ row.label }}</span>
-                            <span class="detail">{{ t('story.market.vault.ready') }}</span>
+                            <span class="good" appAutoScrollLine>{{ row.label }}</span>
+                            <span class="detail" appAutoScrollLine>{{ t('story.market.vault.ready') }}</span>
                             <button
                                 type="button"
                                 class="pmd-button action"
@@ -463,8 +465,8 @@ function resolveItemId(text: string): string {
                         @for (slot of importList.window(); track slot.item.itemId) {
                         @let offer = slot.item;
                         <li class="row" [appPmdCursorRow]="slot">
-                            <span class="good">{{ itemName(offer.itemId) }}</span>
-                            <span class="detail">
+                            <span class="good" appAutoScrollLine>{{ itemName(offer.itemId) }}</span>
+                            <span class="detail" appAutoScrollLine>
                                 {{ t('story.market.imports.price', { price: offer.price }) }} ·
                                 {{ t('story.market.imports.sellback', { price: offer.buyback }) }} ·
                                 {{
@@ -511,7 +513,7 @@ function resolveItemId(text: string): string {
                         @for (slot of sellList.window(); track slot.item.key) {
                         @let row = slot.item;
                         <li class="row" [appPmdCursorRow]="slot">
-                            <span class="good">{{ pickLabel(row) }}</span>
+                            <span class="good" appAutoScrollLine>{{ pickLabel(row) }}</span>
                             <button
                                 type="button"
                                 class="pmd-button action"
@@ -538,8 +540,8 @@ function resolveItemId(text: string): string {
                 <ul class="rows">
                     @for (view of parcels(); track view.parcel.id) {
                     <li class="row">
-                        <span class="good">{{ parcelLabel(view) }}</span>
-                        <span class="detail">
+                        <span class="good" appAutoScrollLine>{{ parcelLabel(view) }}</span>
+                        <span class="detail" appAutoScrollLine>
                             {{
                                 view.direction === 'incoming'
                                     ? t('story.market.parcels.from', { player: view.counterparty })
@@ -582,7 +584,7 @@ function resolveItemId(text: string): string {
                 <ul class="rows">
                     @for (row of vaultPicks(); track row.key) {
                     <li class="row" [class.selected]="parcelRowKey() === row.key">
-                        <span class="good">{{ pickLabel(row) }}</span>
+                        <span class="good" appAutoScrollLine>{{ pickLabel(row) }}</span>
                         <button
                             type="button"
                             class="pmd-button action"
@@ -818,15 +820,18 @@ function resolveItemId(text: string): string {
                 border-color: rgba(128, 216, 255, 0.5);
             }
 
-            /* One line each, ellipsed, and each states its box: a listing
-               label can carry any species glyph, and 'normal' is re-resolved
-               and re-rounded at every used size in a zoomed pane. */
+            /* One line each, and each states its box: a listing label can
+               carry any species glyph, and 'normal' is re-resolved and
+               re-rounded at every used size in a zoomed pane.
+               NOT ellipsed — the single line stays (a wrapped line is a
+               taller row, and one taller row desynchronises the measured
+               window from the rows it measured) but the tail of a long
+               listing pans into view instead of being promised and withheld.
+               appAutoScrollLine on each span owns the overflow. */
             .pane .good,
             .pane .detail {
                 min-width: 0;
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 line-height: 1;
             }
 

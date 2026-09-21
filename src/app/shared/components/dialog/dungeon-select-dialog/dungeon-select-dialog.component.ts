@@ -37,6 +37,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import type { Mission } from '@singularity/pmd-contracts';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 interface DungeonRow {
     kind: 'dungeon';
@@ -142,6 +143,7 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <!-- Both branches live inside @if/@else, so the confirm-actions row
@@ -163,7 +165,7 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
             <div class="gate-head">
                 <h2 class="title">Dungeon Gate</h2>
                 @if (specialStatus()) {
-                <p class="gate-status">{{ specialStatus() }}</p>
+                <p class="gate-status" appAutoScrollLine>{{ specialStatus() }}</p>
                 }
             </div>
             <!-- A list of BUTTONS with the set position on the <li>: an
@@ -191,10 +193,10 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                         (click)="choose(row)">
                         <span class="index">{{ row.def.index }}</span>
                         <span class="name">
-                            <span class="label">{{
+                            <span class="label" appAutoScrollLine>{{
                                 row.unlocked ? row.def.displayName : '???'
                             }}</span>
-                            <small class="boss" [class.hidden-boss]="!row.cleared">
+                            <small class="boss" appAutoScrollLine [class.hidden-boss]="!row.cleared">
                                 {{ row.unlocked ? bossLabel(row) : '' }}
                             </small>
                         </span>
@@ -213,12 +215,12 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                                     📋{{ row.missionCount }}
                                 </span>
                                 }
-                                <span class="band">{{ row.band }}</span>
+                                <span class="band" appAutoScrollLine>{{ row.band }}</span>
                                 @if (row.cleared) {
                                 <span class="cleared" title="Cleared">★</span>
                                 }
                             </span>
-                            <span class="level">{{
+                            <span class="level" appAutoScrollLine>{{
                                 levelRangeLabel(row.levelMin, row.levelMax, row.bossLv)
                             }}</span>
                             } @else {
@@ -226,9 +228,17 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                                  range uses when it is open (doc 21 §4.3):
                                  "Locked" alone is a state, and a reason is a
                                  next thing to do. Both are words, so neither
-                                 depends on the row being dimmed (1.4.1). -->
-                            <span class="meta-row"><span class="band">Locked</span></span>
-                            <span class="level lock-reason">{{ row.lockLabel }}</span>
+                                 depends on the row being dimmed (1.4.1).
+
+                                 The reason PANS rather than ellipses (#211):
+                                 "Clear Deep Dark Crater first" truncated to
+                                 "Clear Deep Dark…" is the exact promise an
+                                 ellipsis cannot keep, and this is the one
+                                 line a stuck player is reading the row for. -->
+                            <span class="meta-row"><span class="band" appAutoScrollLine>Locked</span></span>
+                            <span class="level lock-reason" appAutoScrollLine>{{
+                                row.lockLabel
+                            }}</span>
                             }
                         </span>
                     </button>
@@ -251,14 +261,18 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                         (click)="choose(row)">
                         <span class="index">{{ row.glyph }}</span>
                         <span class="name">
-                            <span class="label">{{ row.label }}</span>
-                            <small class="boss">{{ row.blurb }}</small>
+                            <span class="label" appAutoScrollLine>{{ row.label }}</span>
+                            <!-- A shut region's blurb is its traveller rumour
+                                 and its meta line is the reason its travel
+                                 gate gives — both are sentences, and both
+                                 pan rather than ellipse (#211). -->
+                            <small class="boss" appAutoScrollLine>{{ row.blurb }}</small>
                         </span>
                         <span class="meta">
                             <span class="meta-row"
-                                ><span class="band">{{ row.band }}</span></span
+                                ><span class="band" appAutoScrollLine>{{ row.band }}</span></span
                             >
-                            <span class="level">{{ row.level }}</span>
+                            <span class="level" appAutoScrollLine>{{ row.level }}</span>
                         </span>
                     </button>
                     } @else {
@@ -279,15 +293,15 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                         (click)="choose(row)">
                         <span class="index">{{ row.glyph }}</span>
                         <span class="name">
-                            <span class="label">{{ row.label }}</span>
-                            <small class="boss">{{ row.blurb }}</small>
+                            <span class="label" appAutoScrollLine>{{ row.label }}</span>
+                            <small class="boss" appAutoScrollLine>{{ row.blurb }}</small>
                         </span>
                         <span class="meta">
                             <span class="meta-row"
-                                ><span class="band">{{ row.band }}</span></span
+                                ><span class="band" appAutoScrollLine>{{ row.band }}</span></span
                             >
                             @if (row.level) {
-                            <span class="level">{{ row.level }}</span>
+                            <span class="level" appAutoScrollLine>{{ row.level }}</span>
                             }
                         </span>
                     </button>
@@ -395,9 +409,10 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                 margin: 0 0 8px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1;
+                /* One line, panned not ellipsed (appAutoScrollLine, which
+                   owns the overflow): this caption is how the gate says a
+                   Pit or a Raid is open right now. */
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 color: var(--pmd-gold-bright);
                 opacity: 0.85;
             }
@@ -530,16 +545,18 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                 opacity: 0.85;
             }
 
-            /* Every row line ellipses rather than wrapping: a wrapped line is
-               a taller row, and one taller row desynchronises the measured
-               window from the rows it is measuring. */
+            /* Every row line stays ONE line rather than wrapping: a wrapped
+               line is a taller row, and one taller row desynchronises the
+               measured window from the rows it is measuring. It does not
+               ellipse, though — a dungeon's name, its level range and the
+               reason a shut door gives are what the player is choosing
+               between, so each line pans (appAutoScrollLine, which owns
+               their overflow). */
             .label,
             .boss,
             .band,
             .level {
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
 
             .dungeon-row:hover:not([aria-disabled='true']) {

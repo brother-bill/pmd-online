@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angu
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogLists } from '../../cursor-list/pmd-dialog-lists';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 
 /**
@@ -77,6 +78,16 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
  * (docs/design/29-retro-lists.md). `dialog-scroll-ownership.spec.ts`
  * audits every consumer against this contract.
  *
+ * A body that owns the scroll also AUTO-scrolls it: the frame binds
+ * `appAutoScrollOverflow` to `scroll === 'body'`, so a body taller than its
+ * frame dwells, travels to the bottom, dwells, and rewinds, instead of
+ * hiding its tail behind a scrollbar nobody noticed. The binding — rather
+ * than a bare attribute — is what keeps the other two modes intact: with it
+ * false the directive writes no inline overflow at all, and the `hidden`
+ * this component's stylesheet gives `scroll="child"`/`scroll="none"` stands.
+ * A `scroll="child"` consumer that wants the same behaviour puts the
+ * directive on its own scroller; the frame cannot see inside projection.
+ *
  * Sizing stays with each dialog: style the `app-pmd-dialog-frame`
  * element (width/height/max-*) from the consuming component's own css.
  * The frame owns look, never layout size.
@@ -108,7 +119,7 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 @Component({
     selector: 'app-pmd-dialog-frame',
     standalone: true,
-    imports: [PmdCursorRailComponent],
+    imports: [PmdCursorRailComponent, AutoScrollOverflowDirective],
     providers: [PmdDialogLists],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -126,7 +137,7 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
             }
             <ng-content select="[pmdDialogHeader]" />
         </div>
-        <div class="frame-body">
+        <div class="frame-body" [appAutoScrollOverflow]="scroll() === 'body'">
             <ng-content />
         </div>
         <div class="frame-foot">
