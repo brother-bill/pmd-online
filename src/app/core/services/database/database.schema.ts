@@ -464,7 +464,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 8,
+    version: 9,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -552,6 +552,13 @@ export const pmdRunStateSchema = {
          *  is no longer the one waiting at the summit. */
         raidWeekKey: {
             type: 'string',
+        },
+        /** The SOS code this run was frozen with (v9, doc 16 tier 3) — set
+         *  when the board wasn't reachable, so the hub can show the code
+         *  again instead of asking the player to have written it down, and
+         *  so an offline SOS is told apart from a job that vanished. */
+        rescueCode: {
+            type: ['string', 'null'],
         },
         updatedAt: {
             type: 'string',

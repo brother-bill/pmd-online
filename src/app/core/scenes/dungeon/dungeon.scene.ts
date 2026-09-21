@@ -239,7 +239,10 @@ import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-d
 import { DatabaseService } from '../../services/database/database.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RegistryService } from '../../services/registry/registry.service';
-import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
+import { RescueCodeService } from '../../services/rescue/rescue-code.service';
+import { RescueCodeDialogComponent } from '../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
+import type { RescueCodeDialogData } from '../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import { TestApiService } from '../../services/test-api/test-api.service';
 import { firstValueFrom } from 'rxjs';
 import type { DialogRef } from '@angular/cdk/dialog';
@@ -309,6 +312,7 @@ export class DungeonScene extends BaseScene {
     private readonly db = inject(DatabaseService);
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
+    private readonly rescueCodes = inject(RescueCodeService);
     private readonly testApi = inject(TestApiService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
@@ -3492,7 +3496,7 @@ export class DungeonScene extends BaseScene {
             const missionDocs = await this.saveService.getMissions();
             for (const doc of missionDocs) {
                 if (!carriedIds.has(doc.id) || doc.status !== 'completed') continue;
-                if (rescueJobIdFrom(doc.id) !== null) {
+                if (rescueJobIdFrom(doc.id) !== null || rescueCodeFrom(doc.id)) {
                     results.rescuesCompleted++;
                 } else {
                     results.missionsCompleted.push(
@@ -3658,14 +3662,16 @@ export class DungeonScene extends BaseScene {
             this.markMissionObjectiveDone(data.missionId);
             // Player-rescue (doc 05 §4): tell the server the fallen team is saved
             const rescueJobId = rescueJobIdFrom(data.missionId);
-            if (rescueJobId !== null && this.ownsMission(data.missionId)) {
+            const rescueCode = rescueCodeFrom(data.missionId);
+            if ((rescueJobId !== null || rescueCode) && this.ownsMission(data.missionId)) {
                 this.dungeonTurnStore.addMessage('The fallen team is safe! Rescue complete!');
                 // The rescue column (doc 30 §3.3): yellow, on the rescuer's
                 // own tile, because that is where the fallen team is picked
                 // up from — the client sprite has already warped away above.
                 const at = this.player?.currentGridPosition;
                 if (at) emitColumn('rescue-arrival', { at });
-                void this.rescue.complete(rescueJobId);
+                if (rescueJobId !== null) void this.rescue.complete(rescueJobId);
+                if (rescueCode) this.mintAokCode(rescueCode);
             }
         });
 
@@ -5365,44 +5371,53 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Collapse choice (doc 05 §4): a signed-in player can post an SOS instead
-     * of eating the penalty. Returns true when the run froze awaiting rescue.
+     * Collapse choice (doc 05 §4): an SOS instead of eating the penalty.
+     * Returns true when the run froze awaiting rescue.
+     *
+     * Two ways out, and the offer is made either way (doc 16 tier 3). Signed
+     * in, the SOS goes to the BOARD and any player can claim it. Signed out
+     * — or online and the post failed — it goes out as a shareable CODE the
+     * player reads to a friend, who regenerates the identical dungeon from
+     * the identical seed. The code path is why this no longer refuses a
+     * signed-out player outright: an account is a way to be rescued, not the
+     * only one.
      */
     private async maybePostRescue(def: DungeonDef): Promise<boolean> {
-        if (!this.auth.isSignedIn()) return false;
-
+        const online = this.auth.isSignedIn();
         const floor = this.dungeonTurnStore.floorNumber();
         const wantsRescue = await this.dialogService.confirm({
             title: 'Send an SOS?',
             body:
                 `Your team collapsed on B${floor}F of ${def.displayName}. ` +
-                'Post a rescue job so another player can save you? ' +
+                (online
+                    ? 'Post a rescue job so another player can save you? '
+                    : 'Send out a rescue code so a friend can come and get you? ') +
                 'Abandoning applies the normal collapse penalty.',
-            confirmLabel: 'Post SOS',
+            confirmLabel: online ? 'Post SOS' : 'Get a rescue code',
             cancelLabel: 'Abandon run',
         });
         if (!wantsRescue) return false;
 
         // Optional thank-you (2026-07-21): offer ONE item from the frozen
         // run's satchel or from storage as an extra rescuer reward. Nothing
-        // is deducted until the post succeeds.
-        const offer = await this.pickRescueReward();
+        // is deducted until the post succeeds. Only on the board path — a
+        // code carries no item, and setting one aside for a rescuer the
+        // server has never heard of would just strand it.
+        const offer = online ? await this.pickRescueReward() : null;
 
-        const profile = await this.saveService.getProfile();
-        const job = await this.rescue.post({
-            dungeonId: def.id,
-            dungeonIndex: def.index,
-            floor: Math.min(floor, 6),
-            seed: String(this.run.runSeed() >>> 0),
-            teamName: profile.teamName,
-            leaderSpecies: this.leaderEntry?.species ?? 'Unknown',
-            rewardItemId: offer?.itemKey,
-        });
+        const job = online
+            ? await this.rescue.post({
+                  dungeonId: def.id,
+                  dungeonIndex: def.index,
+                  floor: Math.min(floor, 6),
+                  seed: String(this.run.runSeed() >>> 0),
+                  teamName: (await this.saveService.getProfile()).teamName,
+                  leaderSpecies: this.leaderEntry?.species ?? 'Unknown',
+                  rewardItemId: offer?.itemKey,
+              })
+            : null;
         if (!job) {
-            this.dungeonTurnStore.addMessage(
-                "The SOS couldn't be sent (offline?) — the collapse stands.",
-            );
-            return false;
+            return this.freezeWithRescueCode(def, floor, online);
         }
 
         // Deduct the offered item now that the job exists: a satchel offer
@@ -5435,6 +5450,97 @@ export class DungeonScene extends BaseScene {
             rescueJobId: job.id,
             rescueRewardItem: offer?.itemKey ?? null,
         });
+        return true;
+    }
+
+    /**
+     * A code rescue reached its marker: there is no server to tell, so the
+     * rescuer is handed an ALL-CLEAR code to send back (doc 16 tier 3).
+     *
+     * It goes to the outbox rather than into a dialog here — this fires
+     * mid-floor, which is the worst moment to ask anyone to copy twenty
+     * letters, and the run still has to be walked out of. The log line says
+     * where to find it.
+     */
+    private mintAokCode(sosCode: string): void {
+        const reading = this.rescueCodes.read(sosCode);
+        if (!reading.ok) return;
+        const aok = this.rescueCodes.aokCodeFor(reading.code, this.leaderEntry?.species);
+        if (!aok) return;
+        this.rescueCodes.rememberAok({
+            code: aok,
+            dungeonId: reading.dungeon.id,
+            floor: reading.code.floor,
+            rescued: reading.speciesName,
+        });
+        this.dungeonTurnStore.addMessage(
+            'Send them the all-clear code — it is waiting on the bulletin board.',
+        );
+    }
+
+    /**
+     * The board-free SOS (doc 16 tier 3): freeze the run and hand the player
+     * a code instead of a job row.
+     *
+     * The code says everything a rescuer needs — dungeon, floor, seed, who
+     * fell — so nothing about this run has to exist on a server for someone
+     * else to walk the identical floors. `rescueJobId` stays null and
+     * `rescueCode` holds the code, which is how the hub tells "waiting on a
+     * friend" from "the board lost my job" when it next looks (see
+     * `resolveRescueStatus`).
+     */
+    private async freezeWithRescueCode(
+        def: DungeonDef,
+        floor: number,
+        triedBoard: boolean,
+    ): Promise<boolean> {
+        const code = this.rescueCodes.sosCodeFor(
+            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed() },
+            this.leaderEntry?.species,
+        );
+        if (!code) {
+            // Not a dungeon a code can name (a bout, a borrowed skin) — the
+            // collapse stands, exactly as it did before codes existed.
+            this.dungeonTurnStore.addMessage(
+                "The SOS couldn't be sent — the collapse stands.",
+            );
+            return false;
+        }
+
+        await this.db.saveRunState({
+            dungeonId: def.id,
+            runSeed: this.run.runSeed(),
+            floorNumber: floor,
+            belly: this.dungeonTurnStore.belly(),
+            inventory: this.dungeonTurnStore
+                .inventory()
+                .map(i => ({ itemKey: i.itemKey, count: i.count })),
+            party: this.snapshotPartyVitals(),
+            turnCount: this.dungeonTurnStore.turnNumber(),
+            turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
+            shopHostile: this.dungeonTurnStore.shopHostile(),
+            shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
+            status: 'awaiting-rescue',
+            rescueJobId: null,
+            rescueRewardItem: null,
+            rescueCode: code,
+        });
+
+        const ref = this.dialogService.open<RescueCodeDialogComponent, RescueCodeDialogData>(
+            RescueCodeDialogComponent,
+            {
+                data: {
+                    show: {
+                        code,
+                        title: 'Your team’s SOS code',
+                        body: triedBoard
+                            ? "The board couldn't be reached, so your SOS went out as a code. Give it to anyone with the game — they can reach you offline, and send back an all-clear code when they do."
+                            : 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do. It is on the bulletin board any time you need it again.',
+                    },
+                },
+            },
+        );
+        await firstValueFrom(ref.closed);
         return true;
     }
 

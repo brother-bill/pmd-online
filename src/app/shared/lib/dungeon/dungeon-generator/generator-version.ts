@@ -1,0 +1,50 @@
+/**
+ * The version of the FLOOR GENERATOR as a whole (doc 16 tier 3).
+ *
+ * A rescue code (`shared/lib/rescue-code`) is a promise: "run dungeon D,
+ * floor F, seed S and you will stand on the floor I stood on." That promise
+ * is only keepable while both clients generate the same floor from the same
+ * triple, so every code carries the generator version that minted it and a
+ * client refuses — cleanly, by name — a code from a generation it can no
+ * longer reproduce. Without it the code would still decode and the rescuer
+ * would walk a floor that merely LOOKS like the right one, with the fallen
+ * team's marker somewhere that no longer exists.
+ *
+ * ## When to bump
+ *
+ * Bump this whenever a floor built from a fixed `(dungeon, floor, seed)`
+ * stops coming out byte-identical. That is a wider surface than "the
+ * generator": everything the floor fingerprint in
+ * `src/testing/floor-fingerprint.ts` covers is part of the promise —
+ *
+ * - `dungeon-mystery` (PIGO) itself, including its LCG,
+ * - `floorGenerationProps` and the BALANCE densities it reads
+ *   (item/secondary-terrain/river),
+ * - the reachability retry sequence in `generateReachableFloor`,
+ * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
+ * - what those draws are spent on: `FLOOR_LOOT_POOL`, `moneyPileChance`,
+ *   the trap pool and `trapIdentityAt`,
+ * - `EnemySpawner.selectSpawnTiles` and `maxEnemiesPerFloor`.
+ *
+ * You do not have to remember that list. `floor-purity.spec.ts` pins the
+ * fingerprint of three fixed floors to literals; change any of the above
+ * and it goes red pointing here. Re-pin the literals and bump this in the
+ * same commit — the spec asserts nothing about WHY the floor moved, only
+ * that a moved floor and a moved version travel together.
+ *
+ * Bumping invalidates every outstanding code, which is the point: a player
+ * who types a stale one is told it is from an older version of the game
+ * rather than being dropped onto the wrong floor.
+ *
+ * Dependency-free on purpose — the codec imports it, and the codec is meant
+ * to stay testable without pulling in the generator.
+ *
+ * ## History
+ *
+ * 1 — first versioned generation (2026-09-21), the one shipping with the
+ *     rescue-code format.
+ */
+export const GENERATOR_VERSION = 1;
+
+/** Widest version the 8-bit `generator` field of a code can carry. */
+export const MAX_GENERATOR_VERSION = 255;

@@ -162,6 +162,15 @@ describe('BulletinBoardDialogComponent', () => {
         expect(el.querySelector('.missions li')!.textContent).toContain('Sign in');
     });
 
+    /** …and the half that needs no account is still offered there (doc 16 tier 3). */
+    it('offers rescue codes on the rescue tab signed out', async () => {
+        const el = await render();
+        clickTab(el, 'Rescues');
+        const row = el.querySelector('.missions li')!;
+        expect(row.textContent).toContain('Rescue codes');
+        expect(row.querySelector('button')!.disabled).toBe(false);
+    });
+
     it('replaces the scrollbar with a named rail', async () => {
         const el = await render();
         const rail = el.querySelector('app-pmd-cursor-rail')!;

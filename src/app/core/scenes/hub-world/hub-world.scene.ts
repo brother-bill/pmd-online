@@ -120,7 +120,8 @@ import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../services/database/database.service';
 import type { PmdRosterEntry, PmdRunState } from '../../services/database/database.service';
-import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
+import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { dojoDoorsOpen } from '../../../shared/config/dojo.config';
@@ -181,6 +182,7 @@ export class HubWorldScene extends DistrictScene {
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
+    private readonly rescueCodes = inject(RescueCodeService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly portraitLoader = inject(PortraitLoaderService);
@@ -1982,6 +1984,12 @@ export class HubWorldScene extends DistrictScene {
     private async resolveRescueStatus(
         state: PmdRunState,
     ): Promise<'waiting' | 'rescued' | 'expired'> {
+        // An SOS that went out as a CODE (doc 16 tier 3) has no job row to
+        // ask about and no expiry to run out: it is answered by a friend
+        // typing an all-clear code back, whenever that happens. Waiting is
+        // the only honest answer, and "Give up" on the expedition board is
+        // how the player ends it.
+        if (state.rescueCode && state.rescueJobId == null) return 'waiting';
         const jobs = await this.rescue.listMine();
         const job = jobs.find(j => j.id === state.rescueJobId);
         if (job && (job.status === 'open' || job.status === 'claimed')) {
@@ -2320,6 +2328,16 @@ export class HubWorldScene extends DistrictScene {
     /** Seed of my claimed rescue job in this dungeon, if I carry its mission. */
     private async claimedRescueSeed(dungeonId: string): Promise<number | null> {
         const missions = await this.save.getMissions();
+        // A CODE rescue (doc 16 tier 3) carries its own seed in the mission
+        // id, so this resolves with no network at all — which is the whole
+        // point of the offline path: the rescuer may never have been online.
+        for (const mission of missions) {
+            if (mission.status !== 'accepted') continue;
+            const code = rescueCodeFrom(mission.id);
+            if (!code) continue;
+            const reading = this.rescueCodes.read(code);
+            if (reading.ok && reading.dungeon.id === dungeonId) return reading.seed;
+        }
         const carriesRescueHere = missions.some(
             m =>
                 m.status === 'accepted' &&

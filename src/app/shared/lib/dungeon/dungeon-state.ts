@@ -433,7 +433,12 @@ export class DungeonStateManager {
         let h = (this.trapSalt ^ 0x9e3779b9) >>> 0;
         h = Math.imul(h ^ (x + 0x7f4a7c15), 2654435761) >>> 0;
         h = Math.imul(h ^ (y + 0x165667b1), 2246822519) >>> 0;
-        h ^= h >>> 13;
+        // `>>> 0` on the fold, not just the imuls: `h ^ (h >>> 13)` is a
+        // SIGNED int32, so half of all tiles came out with a negative index
+        // and `trapPool[-n]` is undefined — a trap tile with no identity,
+        // which is never always-visible, draws nothing and springs nothing
+        // (found by the floor fingerprint, 2026-09-21).
+        h = (h ^ (h >>> 13)) >>> 0;
         return this.trapPool[h % this.trapPool.length];
     }
 

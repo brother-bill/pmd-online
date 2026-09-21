@@ -300,6 +300,13 @@ export interface PmdRunState {
     rescueJobId?: number | null;
     /** SOS thank-you item (v4): deducted at post, refunded on expiry/cancel. */
     rescueRewardItem?: string | null;
+    /**
+     * The shareable SOS code this run was frozen with (v9, doc 16 tier 3).
+     * Present = the SOS went out as a CODE (no board reachable), so the run
+     * waits for an A-OK code rather than for a job row to flip, and the hub
+     * can show the code again. Absent = a board SOS, or no SOS at all.
+     */
+    rescueCode?: string | null;
     /** 'pit' runs resume from pitParty copies, not the roster. */
     mode?: 'story' | 'pit';
     pitParty?: PmdPitPartyMember[];
@@ -592,7 +599,11 @@ export class DatabaseService {
                     // v5 added optional raidWeekKey (weekly raid staleness);
                     // v6 added optional turnsOnFloor (floor turn limit, G6);
                     // v7 added optional shopHostile (keep retaliation on resume);
-                    // v8 added optional shopTheftValue (keep the run-end rank penalty)
+                    // v8 added optional shopTheftValue (keep the run-end rank penalty);
+                    // v9 added optional rescueCode (an SOS posted as a shareable
+                    // code rather than to the board — absent means the run was
+                    // frozen before codes existed, i.e. a board SOS, which is
+                    // exactly what those saves are)
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
@@ -602,6 +613,7 @@ export class DatabaseService {
                         6: (d: unknown) => d,
                         7: (d: unknown) => d,
                         8: (d: unknown) => d,
+                        9: (d: unknown) => d,
                     },
                 },
             });
