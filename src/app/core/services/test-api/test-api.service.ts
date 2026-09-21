@@ -351,9 +351,9 @@ export class TestApiService {
              * minimap's memory and Z-targeting all read the same store
              * signal a registry row would have set on floor build.
              *
-             * Takes effect on the next floor build for the mask (its render
-             * texture is sized to the floor); targeting and exploration
-             * follow immediately.
+             * Takes effect immediately: the scene polls this signal and
+             * mounts (or takes down) the mask on the next frame, and
+             * targeting and exploration follow on the next step.
              */
             setFloorDarkness: (level: DarknessLevel) => this.store.setFloorDarkness(level),
             /** What the leader can currently see — the darkness probe's read. */

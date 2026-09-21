@@ -883,16 +883,10 @@ export class DungeonScene extends BaseScene {
         });
 
         // Darkness (doc 30 §1.3), in the same poll and for the same reason a
-        // scene is not an injection context. `update` redraws only when the
-        // visible SET changed, so an undarkened floor pays one null check a
+        // scene is not an injection context. The mask redraws only when the
+        // visible SET changed, so an undarkened floor pays two signal reads a
         // frame and a dark one pays one render-texture pass per step.
-        this.events.on('update', () => {
-            const layer = this.darknessLayer;
-            const player = this.player;
-            if (!layer || !player) return;
-            const viewer = player.currentGridPosition;
-            layer.update(this.turnEngine?.visibleArea(viewer) ?? null, viewer);
-        });
+        this.events.on('update', () => this.syncDarknessLayer());
     }
 
     /** Mirror committed player actions into the floor protocol (doc 10 §2). */
@@ -2280,7 +2274,6 @@ export class DungeonScene extends BaseScene {
                 ? 'none'
                 : darknessForFloor(this.run.dungeon(), this.dungeonTurnStore.floorNumber()),
         );
-        this.buildDarknessLayer(terrainData.length, terrainData[0]?.length ?? 0);
 
         // Lock player input until turn engine grants it
         this.player.turnLocked = true;
@@ -6637,11 +6630,44 @@ export class DungeonScene extends BaseScene {
      * store already holds the level — this only decides whether there is a
      * texture to erase holes in.
      */
-    private buildDarknessLayer(width: number, height: number): void {
-        this.darknessLayer?.destroy();
-        this.darknessLayer = undefined;
-        if (this.dungeonTurnStore.floorDarkness() === 'none') return;
-        this.darknessLayer = new DarknessLayer({ scene: this, width, height });
+    /** The floor the live mask was sized for — `${w}x${h}`, or null. */
+    private darknessBuiltFor: string | null = null;
+
+    /**
+     * Keep the mask in step with the store, per frame. Built lazily rather
+     * than on floor build so the ONE thing that decides whether a floor is
+     * dark is the store signal: a floor that becomes dark mid-run (the
+     * owner's `__pmdTestApi.setFloorDarkness`, and whatever turns it on for
+     * real later) mounts a mask without a floor rebuild, and a floor that
+     * stops being dark takes its render texture down with it.
+     */
+    private syncDarknessLayer(): void {
+        const terrain = this.dungeonTurnStore.terrainData();
+        const dark = this.dungeonTurnStore.floorDarkness() !== 'none';
+        const size = terrain ? `${terrain.length}x${terrain[0]?.length ?? 0}` : null;
+
+        if (!dark || !terrain || !size) {
+            if (this.darknessLayer) {
+                this.darknessLayer.destroy();
+                this.darknessLayer = undefined;
+                this.darknessBuiltFor = null;
+            }
+            return;
+        }
+        if (!this.darknessLayer || this.darknessBuiltFor !== size) {
+            this.darknessLayer?.destroy();
+            this.darknessLayer = new DarknessLayer({
+                scene: this,
+                width: terrain.length,
+                height: terrain[0]?.length ?? 0,
+            });
+            this.darknessBuiltFor = size;
+        }
+
+        const player = this.player;
+        if (!player) return;
+        const viewer = player.currentGridPosition;
+        this.darknessLayer.update(this.turnEngine?.visibleArea(viewer) ?? null, viewer);
     }
 
     /**
@@ -7189,6 +7215,7 @@ export class DungeonScene extends BaseScene {
         this.weatherOverlay = undefined;
         this.darknessLayer?.destroy();
         this.darknessLayer = undefined;
+        this.darknessBuiltFor = null;
         this.cleanupTurnSystem();
         // cleanupTurnSystem only halts the loop; leaving the scene ends the run
         this.dungeonTurnStore.endDungeon();

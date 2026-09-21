@@ -59,6 +59,14 @@ export interface VisibleArea {
     room: number;
     /** "x,y" keys of every visible tile (empty when `unlimited`). */
     tiles: ReadonlySet<string>;
+    /**
+     * The LIT ROOM's half of `tiles` — the room you are standing in plus its
+     * wall ring, empty in a hall. A subset of `tiles`, kept separate because
+     * the mask draws the two halves differently: the room is lit flat to its
+     * walls, the hall radius fades out. Drawing a faded edge across a lit
+     * room's floor is the artifact this exists to prevent.
+     */
+    roomTiles: ReadonlySet<string>;
 }
 
 /** Shared empty set — a lit floor allocates nothing. */
@@ -71,7 +79,7 @@ function isHall(room: number): boolean {
 
 /** The whole floor, seen. */
 function unlimited(room: number): VisibleArea {
-    return { unlimited: true, radius: 0, room, tiles: NO_TILES };
+    return { unlimited: true, radius: 0, room, tiles: NO_TILES, roomTiles: NO_TILES };
 }
 
 export function visibleTiles(state: VisibilityState, viewer: GridPosition): VisibleArea {
@@ -80,15 +88,16 @@ export function visibleTiles(state: VisibilityState, viewer: GridPosition): Visi
 
     const radius = BALANCE.darknessSightTiles[state.darkness] ?? 0;
     const tiles = new Set<string>();
+    const roomTiles = new Set<string>();
 
-    const add = (x: number, y: number) => {
-        if (x < 0 || y < 0 || x >= state.width || y >= state.height) return;
-        tiles.add(`${x},${y}`);
-    };
+    const inBounds = (x: number, y: number) =>
+        x >= 0 && y >= 0 && x < state.width && y < state.height;
 
     for (let dx = -radius; dx <= radius; dx++) {
         for (let dy = -radius; dy <= radius; dy++) {
-            add(viewer.x + dx, viewer.y + dy);
+            const x = viewer.x + dx;
+            const y = viewer.y + dy;
+            if (inBounds(x, y)) tiles.add(`${x},${y}`);
         }
     }
 
@@ -100,13 +109,19 @@ export function visibleTiles(state: VisibilityState, viewer: GridPosition): Visi
             for (let y = 0; y < state.height; y++) {
                 if (state.roomIndexAt(x, y) !== room) continue;
                 for (let dx = -1; dx <= 1; dx++) {
-                    for (let dy = -1; dy <= 1; dy++) add(x + dx, y + dy);
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const rx = x + dx;
+                        const ry = y + dy;
+                        if (!inBounds(rx, ry)) continue;
+                        roomTiles.add(`${rx},${ry}`);
+                        tiles.add(`${rx},${ry}`);
+                    }
                 }
             }
         }
     }
 
-    return { unlimited: false, radius, room, tiles };
+    return { unlimited: false, radius, room, tiles, roomTiles };
 }
 
 /** The one visibility test. Handles the lit floor, which `tiles` cannot. */

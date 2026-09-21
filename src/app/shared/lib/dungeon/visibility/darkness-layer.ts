@@ -113,21 +113,21 @@ export class DarknessLayer {
         rt.clear();
         rt.fill(0x000000, BALANCE.darknessAlpha);
 
-        // The lit room, as one rectangle per horizontal RUN of visible tiles.
+        // The lit ROOM, as one rectangle per horizontal RUN of its tiles.
         // Per-run rather than per-tile because a room plus its wall ring is
         // ~100 tiles and a run is ~10 — same picture, a tenth of the draws.
-        const solid = this.ensureSolid();
+        //
+        // `roomTiles`, not `tiles`: the hall box belongs to the soft circle
+        // below, and the room must be erased FLAT to its walls. Keying the
+        // rectangles off distance-from-the-walker instead (the first cut of
+        // this file) left the circle's fade band painted across the room's
+        // own floor — a dark crescent that followed you around a lit room.
+        const solid = area.roomTiles.size > 0 ? this.ensureSolid() : undefined;
         if (solid) {
             for (let y = 0; y < this.deps.height; y++) {
                 let runStart = -1;
                 for (let x = 0; x <= this.deps.width; x++) {
-                    const inside =
-                        x < this.deps.width &&
-                        area.tiles.has(`${x},${y}`) &&
-                        // The hall box is the soft circle's job; erasing it
-                        // as squares too would put a hard edge around the
-                        // walker on every corridor tile.
-                        needsRect(area, x, y, viewer);
+                    const inside = x < this.deps.width && area.roomTiles.has(`${x},${y}`);
                     if (inside && runStart < 0) runStart = x;
                     if (!inside && runStart >= 0) {
                         const width = (x - runStart) * tile;
@@ -239,17 +239,6 @@ export class DarknessLayer {
         this.falloff = makeEraser(scene, key);
         return this.falloff;
     }
-}
-
-/**
- * Does this visible tile need a RECTANGLE, or is the radial eraser already
- * covering it? Only the lit room's overhang needs rectangles. A tile that is
- * both is left to the circle — erasing it twice costs a draw and changes no
- * pixel.
- */
-function needsRect(area: VisibleArea, x: number, y: number, viewer: GridPosition): boolean {
-    const reach = area.radius + BALANCE.darknessEdgeTiles;
-    return Math.max(Math.abs(x - viewer.x), Math.abs(y - viewer.y)) > reach;
 }
 
 /**

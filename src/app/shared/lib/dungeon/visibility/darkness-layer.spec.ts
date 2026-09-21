@@ -239,11 +239,31 @@ describe('DarknessLayer — what it erases', () => {
 
         const rects = rt()!.erases.filter(e => e.key === 'darkness:solid');
         expect(rects.length).toBeGreaterThan(0);
-        // Runs, not tiles: the room plus its ring is ~50 tiles and this is a
+        // Runs, not tiles: the room plus its ring is 42 tiles and this is a
         // handful of rows. A per-tile mask is the thing the design forbids.
         expect(rects.length).toBeLessThan(12);
         expect(rects.every(r => r.h === TILE)).toBe(true);
         expect(rects.every(r => r.w >= TILE)).toBe(true);
+    });
+
+    it('erases the WHOLE room, walker or no walker — no crescent in the fade', () => {
+        // The bug this pins: keying the rectangles off distance from the
+        // walker left the circle's fade band painted across the room floor.
+        // The room is [4..10]x[2..7] with its ring, so every row of it is one
+        // full-width run wherever the walker stands.
+        const { layer, rt } = makeLayer();
+        for (const viewer of [
+            { x: 5, y: 3 },
+            { x: 7, y: 4 },
+            { x: 9, y: 6 },
+        ]) {
+            // The fake accumulates every op, so each pass reads its own tail.
+            const from = rt()?.erases.length ?? 0;
+            layer.update(visibleTiles(state('dark'), viewer), viewer);
+            const rects = rt()!.erases.slice(from).filter(e => e.key === 'darkness:solid');
+            expect(rects).toHaveLength(6); // rows 2..7 of the ringed room
+            expect(rects.every(r => r.w === 7 * TILE)).toBe(true);
+        }
     });
 });
 

@@ -70,6 +70,10 @@ describe('visibleTiles — the lit room', () => {
     it('lights the whole room plus its wall ring when you stand inside it', () => {
         const area = visibleTiles(floor('dark'), { x: 5, y: 3 });
         expect(area.room).toBe(0);
+        // The room half is reported separately — the mask erases it flat to
+        // its walls, and it must not be the sight box in disguise.
+        expect(area.roomTiles.size).toBe(7 * 6); // 5x4 room + its one-tile ring
+        expect([...area.roomTiles].every(k => area.tiles.has(k))).toBe(true);
         // The far corner of the room, well outside a radius-2 box.
         expect(isVisible(area, 9, 6)).toBe(true);
         // The ring: one tile of wall all the way round, so the room reads
@@ -78,6 +82,22 @@ describe('visibleTiles — the lit room', () => {
         expect(isVisible(area, 10, 7)).toBe(true);
         // Two tiles out is still dark.
         expect(isVisible(area, 11, 4)).toBe(false);
+    });
+
+    it('reports no room tiles at all from a hall', () => {
+        const area = visibleTiles(floor('dark'), { x: 15, y: 8 });
+        expect(area.roomTiles.size).toBe(0);
+    });
+
+    it('clamps the room ring to the floor', () => {
+        const cornerRoom: VisibilityState = {
+            darkness: 'dark',
+            width: 20,
+            height: 10,
+            roomIndexAt: (x, y) => (x <= 1 && y <= 1 ? 0 : HALL),
+        };
+        const area = visibleTiles(cornerRoom, { x: 0, y: 0 });
+        expect([...area.roomTiles].some(k => k.startsWith('-') || k.includes(',-'))).toBe(false);
     });
 });
 
