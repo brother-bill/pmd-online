@@ -263,7 +263,28 @@ export class FloorHost {
             case 'claimItem':
                 // First claim wins; the loser's pickup is rolled back (doc 10 §2).
                 // Claims ride along a move — they don't spend an action.
-                if (isItemClaimed(state, intent.at)) return [];
+                //
+                // The refusal is an EVENT, never silence. A floor item is a
+                // real item: picking it up writes a run inventory that run
+                // end banks into the save, so "claimed exactly once" is the
+                // only thing standing between one object and two. Returning
+                // [] told the host's own client (it sees its intents
+                // synchronously) and nobody else — so a NON-host whose claim
+                // lost kept the item it had already banked, and the party
+                // ended the run with two. That is the thrown-gift
+                // duplication the owner hit on 2026-09-21: a thrown item is
+                // created at runtime by one client, so both the thrower and
+                // the catcher hold a floor copy, and both could bank it.
+                if (isItemClaimed(state, intent.at)) {
+                    return [
+                        this.emit({
+                            kind: 'itemClaimRejected',
+                            peerId: from,
+                            at: intent.at,
+                            itemKey: intent.itemKey,
+                        }),
+                    ];
+                }
                 return [
                     this.emit({
                         kind: 'itemClaimed',

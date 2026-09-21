@@ -10,6 +10,7 @@ import {
     floorStateHash,
     initialFloorState,
     isDowned,
+    isItemClaimed,
     isSparring,
     participantsFor,
     peersInDanger,
@@ -374,6 +375,9 @@ export class FloorSyncService {
 
     /** Scene callback: another peer's optimistic claim beat ours — roll back. */
     onClaimRejected?: (at: GridPos, itemKey: string, count: number) => void;
+    /** Scene callback: a tile's item is spent (somebody else claimed it) —
+     *  take it off OUR floor so it can never be offered a second time. */
+    onPeerClaimedItem?: (at: GridPos, itemKey: string) => void;
     /** A thrown supportive item landed on a peer (everyone hears; the
      *  target owner applies the effect, others just narrate). */
     onPeerItemApplied?: (targetPeerId: string, byPeerId: string, itemKey: string) => void | Promise<void>;
@@ -944,6 +948,16 @@ export class FloorSyncService {
         return true;
     }
 
+    /**
+     * "x,y" tiles whose floor item has been claimed — the shared ledger that
+     * makes a pickup exactly-once. Exposed for `__pmdTestApi` so a two-client
+     * probe can ask BOTH clients whether they agree an item is spent, which
+     * is the only way to see an item-duplication bug from outside.
+     */
+    claimedTiles(): string[] {
+        return [...(this.state?.claimedItems ?? [])];
+    }
+
     /** Series verdict once a best-of has been taken, else null. */
     seriesWinnerTeam(): string | null {
         const match = this.state?.match;
@@ -953,6 +967,15 @@ export class FloorSyncService {
     /** Optimistic pickup: remember it (with the FULL picked-up count —
      *  a lost race must roll back the whole stack/pile, not one unit). */
     claimItem(at: GridPos, itemKey: string, count = 1): void {
+        // A tile we ALREADY know is claimed never reaches the host: we have
+        // the authoritative answer in hand, so refuse it here rather than
+        // banking the item for a round trip. (The host still refuses it on
+        // arrival — this is the fast path, not the guarantee.)
+        if (this.state && isItemClaimed(this.state, at)) {
+            mplog('intent-out', 'claimItem refused locally — tile already claimed', at);
+            this.onClaimRejected?.(at, itemKey, count);
+            return;
+        }
         this.pendingClaims.set(`${at.x},${at.y}`, { itemKey, count });
         this.submitIntent({ kind: 'claimItem', at, itemKey });
     }
@@ -1146,15 +1169,14 @@ export class FloorSyncService {
         );
         if (events.length > 0) {
             this.broadcastAndApply(events);
-        } else if (intent.kind === 'claimItem' && from === this.session.selfId) {
-            // Our own optimistic claim was rejected (someone was first)
-            const key = `${intent.at.x},${intent.at.y}`;
-            const pending = this.pendingClaims.get(key);
-            if (pending) {
-                this.pendingClaims.delete(key);
-                this.onClaimRejected?.(intent.at, pending.itemKey, pending.count);
-            }
         }
+        // A rejected claim needs NO special case here any more: the host
+        // emits `itemClaimRejected`, which broadcastAndApply also applies
+        // locally — so the host's own losing claim rolls back down the same
+        // path a remote peer's does. The old host-only branch is exactly
+        // what made the bug invisible in single-box testing (the thrower is
+        // usually the host, so the thrower's rollback worked and the
+        // catcher's did not).
     }
 
     private broadcastAndApply(events: FloorEvent[]): void {
@@ -1279,6 +1301,34 @@ export class FloorSyncService {
                     this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count);
                 }
             }
+            if (event.body.peerId !== this.session.selfId) {
+                // Somebody else took it: retire the tile HERE too, or the
+                // item keeps sitting on our floor inviting a second pickup
+                // that the host can only ever refuse. Floor spawns had this
+                // all along and it merely looked like a ghost sprite; for a
+                // THROWN item it was the duplication itself, because the
+                // thrower's floor copy is one the thrower created.
+                this.onPeerClaimedItem?.({ ...event.body.at }, event.body.itemKey);
+            }
+        }
+
+        if (event.body.kind === 'itemClaimRejected') {
+            // Our claim lost — un-bank the pickup we already applied
+            // locally. Rolled back against the PENDING record, never the
+            // event: the event says which tile, only we know how big the
+            // stack we optimistically took was. No pending record means we
+            // never banked anything, so there is nothing to take back.
+            if (event.body.peerId === this.session.selfId) {
+                const key = `${event.body.at.x},${event.body.at.y}`;
+                const pending = this.pendingClaims.get(key);
+                if (pending !== undefined) {
+                    mplog('resync', 'claim rejected — rolling back pickup at', event.body.at);
+                    this.pendingClaims.delete(key);
+                    this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count);
+                }
+            }
+            // Everyone, loser included, learns the tile is spent
+            this.onPeerClaimedItem?.({ ...event.body.at }, event.body.itemKey);
         }
 
         if (event.body.kind === 'peerRevived' && event.body.peerId === this.session.selfId) {
