@@ -23,6 +23,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     collidersFrom,
+    edgeFacing,
     exitRectsFrom,
     objectsFrom,
     type TiledMapJson,
@@ -91,14 +92,43 @@ const stations = objectsFrom(layer('Stations')).map(({ name: station, x, y }) =>
 }));
 const exits = [...exitRectsFrom(layer('Exits'))].map(([exit, rect]) => ({ name: exit, ...rect }));
 
+const mapWidth = map.width * map.tilewidth;
+const mapHeight = map.height * map.tileheight;
+
+/**
+ * The doors, each with the direction a player is walking when they come in —
+ * what `station-reach.ts`'s lane oracle needs and no layer carries.
+ *
+ * The candidates are the Stations layer's `entrance_*` / `spawn*` markers,
+ * because a door is a POINT a player stands on. The Exits rects are not in
+ * here and it is worth saying why: an exit is where you LEAVE, the arrival on
+ * the far side is the other map's own spawn marker, and the rects themselves
+ * are boundary strips that span a whole edge — `north_exit` is 912×4 at the
+ * origin, touching the west, east and north edges at once, so "which edge is
+ * it on" has no answer for it. Points do not have that problem.
+ *
+ * `edgeFacing` returns null for anything that is not on a map edge; see its
+ * doc for the two kinds of marker that correctly get one.
+ */
+const entrances = stations
+    .filter(station => /^(entrance_|spawn)/.test(station.name))
+    .map(station => ({
+        name: station.name,
+        x: station.x,
+        y: station.y,
+        into: edgeFacing(station, mapWidth, mapHeight),
+    }))
+    .filter((door): door is typeof door & { into: NonNullable<typeof door.into> } => !!door.into);
+
 const fixture = {
     source: source.url ?? source.local,
-    mapWidth: map.width * map.tilewidth,
-    mapHeight: map.height * map.tileheight,
+    mapWidth,
+    mapHeight,
     tileWidth: map.tilewidth,
     colliders,
     stations,
     exits,
+    entrances,
 };
 
 const out = join(ROOT, 'src/testing/fixtures', `${name}-obstacles.json`);
@@ -106,6 +136,7 @@ writeFileSync(out, `${JSON.stringify(fixture, null, 4)}\n`);
 console.info(
     `${name}-obstacles.json: ${colliders.length} colliders ` +
         `(${colliders.filter(c => c.kind === 'circle').length} circles), ` +
-        `${stations.length} stations, ${exits.length} exits ` +
+        `${stations.length} stations, ${exits.length} exits, ` +
+        `${entrances.length} entrances (${entrances.map(e => `${e.name}→${e.into}`).join(' ')}) ` +
         `over ${fixture.mapWidth}×${fixture.mapHeight}px → ${out}`,
 );
