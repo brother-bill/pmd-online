@@ -2150,11 +2150,16 @@
             "pill": "Chat",
             "hint": "{{key}}でチャットを開きます。",
             "hintToggle": "{{key}}でチャットを開閉できます。",
+            "hintToggleEnter": "{{key}} または Enter でチャット、{{key}} または Esc で閉じます。",
             "hintTouch": "Tap the chat bubble any time.",
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
             "openNoParty": "Open chat — you are talking to yourself",
-            "startParty": "Play Together…"
+            "startParty": "Play Together…",
+            "move": {
+                "label": "チャットパネルを移動",
+                "hint": "ドラッグしてチャットパネルを移動できます。このハンドルにフォーカスがあるときは矢印キーでも移動できます。Shift を押しながらで大きく移動し、Home で元の位置に戻ります。"
+            }
         },
         "party": {
             "sidebar": {

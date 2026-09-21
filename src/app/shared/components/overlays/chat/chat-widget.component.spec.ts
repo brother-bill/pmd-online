@@ -15,6 +15,12 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.
 import { BALANCE } from '../../../config/balance.config';
 import { MIN_UI_MAGNIFICATION } from '../../../config/ui-scale.config';
 import { Scenes } from '../../../enums/scenes';
+import {
+    CHAT_PANEL_NUDGE_FAST_MULTIPLIER,
+    CHAT_PANEL_NUDGE_PX,
+    CHAT_PANEL_POSITION_KEY,
+    readChatPanelPosition,
+} from '../../../lib/chat/chat-panel-position';
 import { ChatWidgetComponent } from './chat-widget.component';
 
 // ChatService lazy-imports the EventBus to float chat bubbles, and that
@@ -163,6 +169,8 @@ async function setup(scene: string = Scenes.HubWorld) {
         pill: () => root.querySelector<HTMLButtonElement>('.chat-pill'),
         panel: () => root.querySelector<HTMLElement>('.chat-panel'),
         input: () => root.querySelector<HTMLInputElement>('.talk-input'),
+        grip: () => root.querySelector<HTMLButtonElement>('.drag-grip'),
+        rows: () => Array.from(root.querySelectorAll<HTMLButtonElement>('.line')),
         startParty: () => root.querySelector<HTMLButtonElement>('.start-party'),
         /** The element the disabled field points `aria-describedby` at. */
         inputReason: () => {
@@ -785,7 +793,7 @@ describe('ChatWidgetComponent — the corner it lives in', () => {
             ui.store.startDungeon();
             ui.store.addMessage('Pikachu used Thunder Shock!');
             ui.detect();
-            expect(ui.panel()?.classList.contains('collapsed')).toBe(true);
+            expect(ui.panel()?.classList.contains('resting')).toBe(true);
             expect(ui.panel()?.classList.contains('idle')).toBe(false);
 
             vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
@@ -1041,5 +1049,436 @@ describe('ChatWidgetComponent — the rhythm of the transcript', () => {
         // Both touch layouts dock off their own insets and must keep doing
         // so — they restate `width: auto` for exactly that reason.
         expect([...source.matchAll(/width:\s*auto;/g)]).toHaveLength(3);
+    });
+});
+
+/**
+ * The 2026-09-21 report, in the owner's words: "The chat in the dungeon is
+ * still intrusive. The chat dialog should be much more transparent. and the
+ * chat/log dialog needs to be draggable around the screen and saves its
+ * preferred spot for the user. The default state for the chat should be its
+ * transparent view, with no search input. Pressing 'Enter' when no menu is
+ * open (in game and in angular), or pressing 'T' (existing button control),
+ * should open the chat input, and once you send the input, it should close
+ * the text input and go back to the very transparent background view."
+ *
+ * So: two states, and the resting one is not a control surface at all.
+ * These are written against the states a player is in — standing on a
+ * dungeon floor watching the log, and standing on one about to type.
+ */
+
+/** A dungeon floor with one combat line and one peer line in the log. */
+async function onAFloor() {
+    const ui = await setup(Scenes.Dungeon);
+    ui.session.join('QK7PW3');
+    ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+    // Let the party land BEFORE the line does: ChatService wipes the log
+    // on a share-code change (session log only, doc 23), and that effect
+    // runs on the next change detection — so a line sent in the same tick
+    // as the join is swept away by it.
+    ui.detect();
+    ui.store.startDungeon();
+    ui.store.addMessage('Pikachu used Thunder Shock!');
+    ui.session.onChat?.({ k: 't', p: '', t: 'on my way', ts: 1000, seq: 0 }, 'peer-a');
+    ui.detect();
+    return ui;
+}
+
+describe('ChatWidgetComponent — resting, composing, and the way between them', () => {
+    it('rests over the dungeon with history, no input, and nothing to focus', async () => {
+        const ui = await onAFloor();
+        const panel = ui.panel()!;
+
+        expect(panel.classList.contains('resting')).toBe(true);
+        // "with no search input" — the composer is not merely hidden, it is
+        // not rendered, so nothing about it can be tabbed to or clicked.
+        expect(ui.input()).toBeNull();
+        expect(ui.grip()).toBeNull();
+        expect(panel.querySelector('.input-row')).toBeNull();
+
+        // The history IS there — that is the point of the resting view.
+        expect(panel.textContent).toContain('Pikachu used Thunder Shock!');
+        expect(panel.textContent).toContain('on my way');
+
+        // Nothing in it is focusable: the log is out of the tab order and
+        // every row is disabled, so there is no focus ring to show.
+        expect(ui.root.querySelector('[role="log"]')!.getAttribute('tabindex')).toBe('-1');
+        expect(ui.rows()).not.toHaveLength(0);
+        for (const row of ui.rows()) expect(row.disabled).toBe(true);
+        // ...and a disabled row must not keep offering an action it cannot
+        // perform (4.1.2) — the resting name is the line, nothing more.
+        expect(ui.rows()[0].getAttribute('aria-label')).toBe('Team Ember: on my way');
+    });
+
+    it('turns every row back into a mute toggle once it is composing', async () => {
+        const ui = await onAFloor();
+        ui.press('t');
+        ui.detect();
+
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.root.querySelector('[role="log"]')!.getAttribute('tabindex')).toBe('0');
+        const peerRow = ui.rows().find(row => row.textContent?.includes('on my way'))!;
+        expect(peerRow.disabled).toBe(false);
+        expect(peerRow.getAttribute('aria-label')).toContain('story.chat.mute');
+        peerRow.click();
+        ui.detect();
+        expect(ui.chat.isMuted('Team Ember')).toBe(true);
+    });
+
+    it('opens the composer on Enter, from the game surface, with no menu open', async () => {
+        const ui = await onAFloor();
+        // The player is standing in the dungeon with focus on the canvas —
+        // "in game", the half that has to reach Angular through the
+        // document listener.
+        ui.canvas.tabIndex = -1;
+        ui.canvas.focus();
+
+        const reachedPhaser = vi.fn();
+        window.addEventListener('keydown', reachedPhaser);
+        try {
+            const enter = new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            });
+            ui.canvas.dispatchEvent(enter);
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(true);
+            // Taken, not shared: the walker must not also act on it.
+            expect(enter.defaultPrevented).toBe(true);
+            expect(reachedPhaser).not.toHaveBeenCalled();
+        } finally {
+            window.removeEventListener('keydown', reachedPhaser);
+        }
+
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(document.activeElement).toBe(ui.input());
+    });
+
+    it('opens the composer on Enter from the Angular side too', async () => {
+        const ui = await onAFloor();
+        // Focus on a plain non-interactive element in the overlay world —
+        // not a control, so nothing else is going to act on the key.
+        const region = document.createElement('div');
+        document.body.append(region);
+        try {
+            region.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            );
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(true);
+        } finally {
+            region.remove();
+        }
+    });
+
+    it('sends, closes the composer, and hands focus back to the game', async () => {
+        const ui = await onAFloor();
+        ui.press('t');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+
+        const input = ui.input()!;
+        input.value = 'behind you';
+        ui.press('Enter');
+        ui.detect();
+
+        expect(ui.chat.entries().map(e => e.text)).toContain('behind you');
+        // Back to resting: no field, no chrome, history still on screen.
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.input()).toBeNull();
+        expect(ui.panel()!.classList.contains('resting')).toBe(true);
+        expect(ui.panel()!.textContent).toContain('behind you');
+
+        await new Promise(resolve => setTimeout(resolve));
+        expect(document.activeElement).toBe(ui.canvas);
+    });
+
+    it('keeps the composer open when the send is refused', async () => {
+        // Throttled, filtered or empty: closing on a line that never went
+        // anywhere is how a player loses a message without being told.
+        const ui = await onAFloor();
+        ui.press('t');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+
+        const refused = vi.spyOn(ui.chat, 'sendTeamTalk').mockReturnValue(false);
+        try {
+            ui.input()!.value = 'swallowed';
+            ui.press('Enter');
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(true);
+            expect(ui.input()!.value).toBe('swallowed');
+        } finally {
+            refused.mockRestore();
+        }
+    });
+
+    it('Escape cancels back to resting without sending', async () => {
+        const ui = await onAFloor();
+        ui.press('t');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+
+        ui.input()!.value = 'never mind';
+        ui.press('Escape');
+        ui.detect();
+
+        expect(ui.chat.entries().map(e => e.text)).not.toContain('never mind');
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.panel()!.classList.contains('resting')).toBe(true);
+    });
+
+    it('leaves Enter to the hub, which opens the dungeon gate with it', async () => {
+        // The collision the owner's "when no menu is open" is doing
+        // load-bearing work around, decided once in scene-registry.ts. On a
+        // claiming scene chat must not even preventDefault, or the gate
+        // never hears the press.
+        const ui = await setup(Scenes.HubWorld);
+        const reachedPhaser = vi.fn();
+        window.addEventListener('keydown', reachedPhaser);
+        try {
+            const enter = new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            });
+            document.body.dispatchEvent(enter);
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(false);
+            expect(enter.defaultPrevented).toBe(false);
+            expect(reachedPhaser).toHaveBeenCalledTimes(1);
+        } finally {
+            window.removeEventListener('keydown', reachedPhaser);
+        }
+        // ...and it does not advertise a key it does not take.
+        expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T');
+    });
+
+    it('advertises Enter exactly where it works', async () => {
+        const ui = await onAFloor();
+        expect(
+            ui.root.querySelector('.dungeon-chat-open')?.getAttribute('aria-keyshortcuts'),
+        ).toBe('T Enter');
+    });
+
+    it('refuses Enter while any menu owns the input', async () => {
+        const ui = await onAFloor();
+        const blockers: [string, () => void, () => void][] = [
+            ['dialog', () => ui.modalOpen.set(true), () => ui.modalOpen.set(false)],
+            [
+                'ground menu',
+                () => ui.store.setGroundMenuOpen(true),
+                () => ui.store.setGroundMenuOpen(false),
+            ],
+            [
+                'move wheel',
+                () => ui.store.setMoveWheelOpen(true),
+                () => ui.store.setMoveWheelOpen(false),
+            ],
+            [
+                'emote wheel',
+                () => ui.chat.emoteWheelOpen.set(true),
+                () => ui.chat.emoteWheelOpen.set(false),
+            ],
+        ];
+        for (const [name, open, close] of blockers) {
+            open();
+            ui.detect();
+            ui.press('Enter');
+            expect(ui.chat.panelOpen(), name).toBe(false);
+            close();
+            ui.detect();
+        }
+        // With all of them shut, the same press works — so the refusals
+        // above are the menus talking and not a broken binding.
+        ui.press('Enter');
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('lets a focused control keep its own Enter', async () => {
+        // domOwnsKey (scope-phaser-keyboard.ts) is the existing answer to
+        // "whose key is this", and it is what stops Enter on a HUD button
+        // both activating the button and opening chat.
+        const ui = await onAFloor();
+        const button = document.createElement('button');
+        const activated = vi.fn();
+        button.addEventListener('click', activated);
+        document.body.append(button);
+        try {
+            button.focus();
+            ui.press('Enter');
+            expect(ui.chat.panelOpen()).toBe(false);
+        } finally {
+            button.remove();
+        }
+    });
+});
+
+describe('ChatWidgetComponent — the spot the player parked it in', () => {
+    /** A pointer event jsdom will construct, carrying a pointerId. */
+    function pointer(type: string, x: number, y: number) {
+        const event = new MouseEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            clientX: x,
+            clientY: y,
+            button: 0,
+        });
+        Object.defineProperty(event, 'pointerId', { value: 7 });
+        return event;
+    }
+
+    /** A floor with the composer up, which is where the grip lives. */
+    async function composing() {
+        const ui = await onAFloor();
+        ui.press('t');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        return ui;
+    }
+
+    it('restores the remembered spot on the next page load', async () => {
+        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
+        const ui = await onAFloor();
+
+        const panel = ui.panel()!;
+        expect(panel.classList.contains('placed')).toBe(true);
+        expect(panel.style.left).toBe('220px');
+        expect(panel.style.top).toBe('140px');
+        // Over-constraining a fixed box drops one inset (LTR: `right`), so
+        // both of the stylesheet's docking insets have to be released or
+        // the panel snaps back to the corner it was dragged out of.
+        expect(panel.style.right).toBe('auto');
+        expect(panel.style.bottom).toBe('auto');
+    });
+
+    it('docks by default, setting no inline geometry at all', async () => {
+        // The stylesheet owns the corner anchoring AND both touch docking
+        // media queries; an inline left/top would beat all of them.
+        const ui = await onAFloor();
+        const panel = ui.panel()!;
+        expect(panel.classList.contains('placed')).toBe(false);
+        expect(panel.style.left).toBe('');
+        expect(panel.style.top).toBe('');
+        expect(panel.style.right).toBe('');
+    });
+
+    it('clamps a spot from a bigger window back on-screen', async () => {
+        // Parked on a 2560x1440 monitor, reopened in this one. jsdom lays
+        // nothing out, so the panel measures 0x0 and the clamp lands on the
+        // far margin — which is exactly the guarantee being tested: on
+        // screen, not where it was written.
+        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 2400, y: 1380 }));
+        const ui = await onAFloor();
+        await ui.fixture.whenStable();
+        ui.detect();
+
+        const panel = ui.panel()!;
+        expect(parseFloat(panel.style.left)).toBeLessThanOrEqual(window.innerWidth);
+        expect(parseFloat(panel.style.top)).toBeLessThanOrEqual(window.innerHeight);
+        // A correction the player did not ask for is not written back: the
+        // spot they chose on the big screen survives for the big screen.
+        expect(readChatPanelPosition(localStorage)).toEqual({ x: 2400, y: 1380 });
+    });
+
+    it('moves with the arrow keys and remembers where it stopped', async () => {
+        // WCAG 2.2 SC 2.1.1 / 2.5.7: a drag-only affordance is a fail, so
+        // the grip is operable from the keyboard on its own terms.
+        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
+        const ui = await composing();
+        const grip = ui.grip()!;
+        expect(grip.getAttribute('aria-label')).toBe('story.chat.move.label');
+        expect(grip.getAttribute('aria-describedby')).toBeTruthy();
+        expect(
+            ui.root.querySelector(`#${grip.getAttribute('aria-describedby')}`)?.textContent,
+        ).toContain('story.chat.move.hint');
+
+        function nudge(key: string, shiftKey = false) {
+            const event = new KeyboardEvent('keydown', {
+                key,
+                shiftKey,
+                bubbles: true,
+                cancelable: true,
+            });
+            grip.dispatchEvent(event);
+            ui.detect();
+            return event;
+        }
+
+        const left = nudge('ArrowLeft');
+        expect(left.defaultPrevented).toBe(true);
+        expect(ui.panel()!.style.left).toBe(`${220 - CHAT_PANEL_NUDGE_PX}px`);
+
+        nudge('ArrowDown', true);
+        expect(ui.panel()!.style.top).toBe(
+            `${140 + CHAT_PANEL_NUDGE_PX * CHAT_PANEL_NUDGE_FAST_MULTIPLIER}px`,
+        );
+
+        // Persisted as it goes, so a reload keeps the keyboard-chosen spot.
+        expect(readChatPanelPosition(localStorage)).toEqual({
+            x: 220 - CHAT_PANEL_NUDGE_PX,
+            y: 140 + CHAT_PANEL_NUDGE_PX * CHAT_PANEL_NUDGE_FAST_MULTIPLIER,
+        });
+    });
+
+    it('gives the spot back on Home', async () => {
+        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
+        const ui = await composing();
+        ui.grip()!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }),
+        );
+        ui.detect();
+
+        expect(ui.panel()!.classList.contains('placed')).toBe(false);
+        expect(ui.panel()!.style.left).toBe('');
+        expect(localStorage.getItem(CHAT_PANEL_POSITION_KEY)).toBeNull();
+    });
+
+    it('drags with a pointer and writes the spot once, at the end', async () => {
+        const ui = await composing();
+        const grip = ui.grip()!;
+
+        grip.dispatchEvent(pointer('pointerdown', 100, 100));
+        grip.dispatchEvent(pointer('pointermove', 340, 260));
+        ui.detect();
+        // Moving is live...
+        expect(ui.panel()!.style.left).toBe('240px');
+        expect(ui.panel()!.style.top).toBe('160px');
+        // ...but nothing is stored mid-gesture (one write, not one per
+        // pointermove).
+        expect(localStorage.getItem(CHAT_PANEL_POSITION_KEY)).toBeNull();
+
+        grip.dispatchEvent(pointer('pointerup', 340, 260));
+        expect(readChatPanelPosition(localStorage)).toEqual({ x: 240, y: 160 });
+
+        // A stray move after the gesture ended must not drag the panel
+        // around behind the player's back.
+        grip.dispatchEvent(pointer('pointermove', 600, 600));
+        ui.detect();
+        expect(ui.panel()!.style.left).toBe('240px');
+    });
+
+    it('re-clamps when the window shrinks under it', async () => {
+        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 900, y: 600 }));
+        const ui = await onAFloor();
+        await ui.fixture.whenStable();
+        ui.detect();
+        expect(ui.panel()!.style.left).toBe('900px');
+
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        try {
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: 400 });
+            Object.defineProperty(window, 'innerHeight', { configurable: true, value: 300 });
+            window.dispatchEvent(new Event('resize'));
+            ui.detect();
+            expect(parseFloat(ui.panel()!.style.left)).toBeLessThanOrEqual(400);
+            expect(parseFloat(ui.panel()!.style.top)).toBeLessThanOrEqual(300);
+        } finally {
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+            Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+        }
     });
 });
