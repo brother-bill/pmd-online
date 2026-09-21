@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import type { Scene } from 'phaser';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import type { PokemonManifest } from './pokemon-sprite-manager';
+import { HUB_STATION_ANIMATIONS } from '../../../config/sprite-animation-sets';
 
 /**
  * Animation-set scoping (hub load-cost ticket): a scoped loadVariant must
@@ -13,9 +14,9 @@ import type { PokemonManifest } from './pokemon-sprite-manager';
 
 const ANIM_NAMES = ['Walk', 'Idle', 'Attack', 'Swing', 'QuickStrike'];
 
-function makeManifest(): PokemonManifest {
+function makeManifest(names: readonly string[] = ANIM_NAMES): PokemonManifest {
     const animations = Object.fromEntries(
-        ANIM_NAMES.map(name => [
+        names.map(name => [
             name,
             {
                 frame_width: 24,
@@ -31,7 +32,9 @@ function makeManifest(): PokemonManifest {
         ]),
     );
     const variant = (id: string) => ({
-        animations,
+        // Own map per variant: a spec that deletes one variant's animation
+        // must not silently delete the other's too.
+        animations: { ...animations },
         metadata: {
             id,
             name: id === '0000' ? 'Normal' : 'Purple',
@@ -210,6 +213,79 @@ describe('PokemonSpriteManager animation-set scoping', () => {
 
         expect(queuedAnimAtlases(atlas, '0001').sort()).toEqual(['Idle', 'Walk']);
         expect(atlas).toHaveBeenCalledTimes(4);
+    });
+});
+
+/**
+ * A set names what a ROLE plays; a manifest says what a SPECIES has. When
+ * the two disagree, `scopedNames` substitutes rather than dropping —
+ * otherwise `HUB_STATION_ANIMATIONS` (one name) against a dump with no
+ * `Idle` would resolve to no atlas at all, which is a sprite with no
+ * texture. The old way to be safe here was to put 'Walk' in every set that
+ * had 'Idle' in it, so every standing keeper in town fetched an
+ * eight-direction Walk atlas on the chance it was the one that needed it.
+ */
+describe('PokemonSpriteManager set substitution (ANIMATION_FALLBACKS)', () => {
+    it('loads Idle alone on a variant that has one', async () => {
+        const { scene, atlas } = makeFakeScene(makeManifest());
+        const manager = new PokemonSpriteManager(scene, '0352', {
+            animations: HUB_STATION_ANIMATIONS,
+        });
+        await manager.initialize();
+
+        expect(queuedAnimAtlases(atlas, '0000')).toEqual(['Idle']);
+        expect(atlas).toHaveBeenCalledTimes(2); // Idle's Anim + Shadow, nothing else
+    });
+
+    it('loads Walk INSTEAD on a variant with no Idle — one group either way', async () => {
+        const { scene, atlas } = makeFakeScene(makeManifest(['Walk', 'Attack']));
+        const manager = new PokemonSpriteManager(scene, '0352', {
+            animations: HUB_STATION_ANIMATIONS,
+        });
+        await manager.initialize();
+
+        expect(queuedAnimAtlases(atlas, '0000')).toEqual(['Walk']);
+        expect(atlas).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not double up when the set already carries its own fallback', async () => {
+        const { scene, atlas } = makeFakeScene(makeManifest(['Walk', 'Attack']));
+        const manager = new PokemonSpriteManager(scene, '0352', {
+            animations: ['Idle', 'Walk'],
+        });
+        await manager.initialize();
+
+        // 'Idle' resolves to 'Walk', which is already in the set: one group.
+        expect(queuedAnimAtlases(atlas, '0000')).toEqual(['Walk']);
+        expect(atlas).toHaveBeenCalledTimes(2);
+    });
+
+    it('substitutes for the switched variant, not for the one it left', async () => {
+        const manifest = makeManifest();
+        // The alt palette is an Idle-less dump; the default coat has both.
+        delete manifest.variants['0001'].animations['Idle'];
+        const { scene, atlas } = makeFakeScene(manifest);
+        const manager = new PokemonSpriteManager(scene, '0352', {
+            animations: HUB_STATION_ANIMATIONS,
+        });
+        await manager.initialize();
+        expect(queuedAnimAtlases(atlas, '0000')).toEqual(['Idle']);
+        atlas.mockClear();
+
+        await manager.switchVariant('0001');
+
+        expect(queuedAnimAtlases(atlas, '0001')).toEqual(['Walk']);
+    });
+
+    it('still drops a name with no fallback the variant has', async () => {
+        const { scene, atlas, xml } = makeFakeScene(makeManifest(['Walk', 'Idle']));
+        const manager = new PokemonSpriteManager(scene, '0352', {
+            animations: ['Hurt'],
+        });
+        await manager.initialize();
+
+        expect(atlas).not.toHaveBeenCalled();
+        expect(xml).toHaveBeenCalledTimes(1); // AnimData.xml always loads
     });
 });
 
