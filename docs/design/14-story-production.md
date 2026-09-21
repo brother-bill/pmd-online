@@ -1,5 +1,7 @@
 # 14 — Story Production: Systems, Pipelines, Feasibility
 
+_Provenance: **written by the owner** (2026-07-11, `9f54e5b`). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-07-11. Companion to [doc 13](13-story-and-narrative.md):
 doc 13 says what the story is; this doc says what it costs and what has to be
 built. Verified against code on this date — the inventory below is what is

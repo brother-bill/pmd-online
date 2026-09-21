@@ -1,5 +1,7 @@
 # 39 — Intent reliability (peer → host: seq, ack, resend)
 
+_Provenance: **written by a fleet job as a proposal**, not by the owner — PR #240, 2026-09-21, opened by the fleet runner. **Design only — nothing under `src/` changed, and the owner has not approved it.** Doc 18 is what happens when a fleet proposal is read as a work order: do not implement this without a recorded owner decision_
+
 **Status: design, not built.** Nothing under `src/` changes until the owner
 has read §6 (open questions) and §4 (migration plan). Audit date
 2026-09-21, verified against `main` @ `582e484`.

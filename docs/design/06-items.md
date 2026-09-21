@@ -1,5 +1,7 @@
 # 06 — Items
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 Today: 11 hard-coded items in `shared/types/dungeon-item-types.ts` with
 effects in `turn-system/item-use-handler.ts`. Target: a data-driven registry
 covering the classic PMD item families, all working and animating, feeding

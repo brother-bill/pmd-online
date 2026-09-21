@@ -1,5 +1,7 @@
 # 23 — Chat: bubbles over sprites, a corner log, and the moderation decision
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09. One of the six feature documents under
 [doc 19](19-town-features.md), whose §6 (text, children, moderation) is
 binding here and is not re-argued. Everything in this document lives on the

@@ -1,5 +1,7 @@
 # 05 — Missions & Story Quests
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 Three quest surfaces, one shared runtime:
 
 1. **Daily bulletin board** — procedurally generated rescue missions, reset daily (server-seeded).

@@ -1,5 +1,7 @@
 # 19 — The Square Remembers: town features, the charter, and shared social infrastructure
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11 — an owner-written PR body, no fleet-runner footer; folds in the owner's decisions of 2026-09-09). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09. Umbrella for six feature documents:
 [doc 22 — home building](22-home-building.md), [doc 23 — chat](23-chat.md),
 [doc 24 — trading and the market](24-trading-and-market.md),

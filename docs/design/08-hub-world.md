@@ -1,5 +1,7 @@
 # 08 — Hub World (Pokémon Square)
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 The hub scene exists (`core/scenes/hub-world/hub-world.scene.ts`, Tiled map
 "pokemon-square-final.json", walkable player) but is a stub that auto-warps
 to the dungeon after 2s. This doc turns it into the game's home base. All hub

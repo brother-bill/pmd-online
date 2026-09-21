@@ -1,5 +1,7 @@
 # 17 — Weather & backdrop overlays (bg/) + status icons (icon/)
 
+_Provenance: **written by the owner** (2026-07-17, `ffa468c`). Fleet jobs have since edited it in place as each part shipped._
+
 **Status: WEATHER OVERLAYS SHIPPED 2026-09-14 (A3), moved onto the shared
 sheet loader the same day (A7). Status icons (`icon/`) still unbuilt.**
 Designed 2026-07-17; the overlay half of this doc is now live and the

@@ -1,5 +1,7 @@
 # 27 — Fishing: Whiscash Pond, rods, the reel, and the log
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09. Feature document under
 [doc 19](19-town-features.md), whose §1 (OFF-1, MP-1, MP-2), §3.1 row 2 (the
 unlock), §5 (authority: player-local, bucket 2), §7 (offline face) and §8

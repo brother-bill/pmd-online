@@ -1,5 +1,7 @@
 # 11 — Testing Strategy
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 Today: 4 unit specs + 2 Playwright smoke specs. The systems in this plan are
 formula- and state-machine-heavy — exactly what cheap unit tests protect.
 Policy: **every milestone lands with its tests**; this doc defines the

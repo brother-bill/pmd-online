@@ -1,5 +1,7 @@
 # 22 — Home Building: the west road, the plot, and the house
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09. The document doc 21 §5 reserved. Binds to
 [doc 19](19-town-features.md) — the `square` thread, the `plot` feature row,
 `pmdHome`, MP-1, the offline faces and tickets T2a/T2b/T2c are decided there

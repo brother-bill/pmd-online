@@ -1,5 +1,7 @@
 # 03 — Boss Floors, Recruitment, Party & Leveling
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 ## §1 Boss floors
 
 After floor 5's stairs, the player enters a **fixed arena floor** (not PIGO-

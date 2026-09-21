@@ -1,5 +1,7 @@
 # 25 — The Marowak Dojo: solo mazes, and sparring with friends
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09. One of the six feature documents under
 [doc 19](19-town-features.md), whose §1 (the three rules), §5 (authority
 buckets), §5.1 (why P2P results are cosmetic) and §7 (offline faces) bind
