@@ -1942,7 +1942,30 @@
             "row": {
                 "sealed": "{{origin}} · sealed {{date}}",
                 "unsealed": "{{origin}} · joined {{date}}",
-                "no_action": "No party change for the leader"
+                "slot_lead": "leader",
+                "slot_party": "party member {{slot}}",
+                "slot_rest": "resting",
+                "holding": " Holding {{item}}.",
+                "actions_aria": "{{species}}, level {{level}}, {{slot}}, {{seal}}.{{held}} Open actions menu."
+            },
+            "menu": {
+                "title": "{{species}} · Lv {{level}}",
+                "info": "Info",
+                "info_hint": "Types, ability, moves, IQ",
+                "lead": "Make leader",
+                "lead_hint": "Leads the team into dungeons",
+                "lead_refused": "Already leading the team",
+                "join": "Join the party",
+                "join_hint": "Leader + up to 2 members",
+                "rest": "Send to rest",
+                "rest_hint": "Out of the party, back to storage",
+                "party_refused": "The leader is always in the party",
+                "give": "Give a held item",
+                "give_hint": "Pick one out of the bag",
+                "take": "Take the {{item}}",
+                "take_hint": "Back into the bag",
+                "feed": "Feed a Gummi",
+                "feed_hint": "Raises IQ"
             },
             "origin": {
                 "quiz": "Quiz starter",

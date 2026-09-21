@@ -12,6 +12,28 @@ import {
 } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 
+/**
+ * A panel opened from INSIDE the top dialog that owns the pad while it is
+ * showing — an anchored row menu lifted into its own CDK overlay
+ * (`PmdRowMenuComponent`).
+ *
+ * The pad needs this and the keyboard does not, and the asymmetry is real:
+ * a key event carries a target, so a widget that owns the arrows can say so
+ * in the DOM (`data-pmd-arrow-owner`) and this service's capture-phase
+ * listener stands down. A gamepad button carries nothing — it arrives as a
+ * named action on an observable, and every subscriber sees it. So the panel
+ * has to say, out of band, "I am where the pad is now": B closes ME rather
+ * than the dialog, and the focus walk and A button scope to my items rather
+ * than to a pane the panel is no longer inside (a portaled overlay is a
+ * sibling of the dialog, not a descendant of it).
+ */
+export interface DialogInputClaim {
+    /** The panel the pad's walk, its A button and its arrows are scoped to. */
+    readonly element: HTMLElement;
+    /** What B does instead of closing the dialog. */
+    readonly cancel: () => void;
+}
+
 export interface PmdDialogOptions {
     /**
      * Opt out of the canvas-follow zoom (--ui-magnification) for legacy
@@ -140,6 +162,8 @@ export class DialogService {
 
     /** Open refs, oldest → newest; the last entry is the top dialog. */
     private readonly openRefs: DialogRef<unknown>[] = [];
+    /** Panels that have taken the pad off the dialog, oldest → newest. */
+    private readonly inputClaims: DialogInputClaim[] = [];
     private readonly openCount = signal(0);
     /** When the last dialog closed — back-to-back opens are continuations. */
     private lastClosedAt = 0;
@@ -210,6 +234,14 @@ export class DialogService {
                     break;
                 }
                 case PAD_ACTIONS.CANCEL: {
+                    // A claimed panel answers B first — otherwise the one
+                    // press that should dismiss an open row menu closes the
+                    // dialog it was opened from.
+                    const claim = this.inputClaims[this.inputClaims.length - 1];
+                    if (claim) {
+                        claim.cancel();
+                        break;
+                    }
                     const top = this.openRefs[this.openRefs.length - 1];
                     if (top && !top.config.disableClose) top.close();
                     break;
@@ -285,8 +317,28 @@ export class DialogService {
         this.dialog.closeAll();
     }
 
-    /** The top dialog's container element (focus-walk scope). */
+    /**
+     * Take the pad for a panel opened from inside the top dialog, until the
+     * returned function is called. See `DialogInputClaim`.
+     *
+     * Stacked, so a menu opened over a menu releases in the order it was
+     * claimed and the one underneath is still claimed when it does.
+     */
+    claimInput(claim: DialogInputClaim): () => void {
+        this.inputClaims.push(claim);
+        return () => {
+            const index = this.inputClaims.indexOf(claim);
+            if (index >= 0) this.inputClaims.splice(index, 1);
+        };
+    }
+
+    /**
+     * Where the pad's focus walk lives right now: a claimed panel if one is
+     * up, otherwise the top dialog's container element.
+     */
     private topPane(): HTMLElement | null {
+        const claim = this.inputClaims[this.inputClaims.length - 1];
+        if (claim) return claim.element;
         const top = this.openRefs[this.openRefs.length - 1];
         const overlay = top?.overlayRef.overlayElement;
         return overlay?.querySelector<HTMLElement>('cdk-dialog-container') ?? overlay ?? null;
