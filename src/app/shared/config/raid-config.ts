@@ -1,7 +1,6 @@
 import { RAID_FLOORS } from '@singularity/pmd-contracts';
 import type { RaidWeek } from '@singularity/pmd-contracts';
 export type { RaidWeek } from '@singularity/pmd-contracts';
-import { BALANCE } from './balance.config';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import type { DungeonDef } from './dungeon-registry';
 
@@ -82,45 +81,6 @@ export function raidEnemyLevel(floor: number): number {
 /** The raid boss's level — above everything the expedition threw at you. */
 export function raidBossLevel(): number {
     return Math.min(100, RAID_DUNGEON_LEVEL + 8 + RAID_BOSS_LEVEL_BONUS);
-}
-
-// ─── The Summit's Boon (doc 18 §4) ───
-
-/**
- * The level a team member fights a raid at.
- *
- * The enemy side of a raid is a flat endgame wall — mobs 60→68, boss 78 —
- * and it stays one. What changes is the PLAYER side: inside a raid only,
- * each participant's team is CONSTRUCTED at a raised level. Not a stat
- * multiplier: the level itself is raised before `createEntityStats` /
- * `getDefaultMoveset`, so a level-20 Charmander enters as a level-55
- * Charmander with a level-55 kit. Species and evolution stage are untouched.
- *
- * Never lowers anyone — a level-80 leader fights at 80 — unless
- * `raidBoonCeilingLevel` is set above 0, which is off by design (doc 18 §8).
- *
- * A pure function of one number, which is the whole determinism story
- * (doc 18 §4): no RNG draw, no clock, no server, no new wire field. Per-
- * player stats are bucket 2 (owner-authoritative, doc 10 §2.1) and already
- * broadcast through presence, so the host's mirror of you fights with the
- * boon'd numbers for free — and two clients that somehow disagreed about the
- * floor would play a slightly uneven raid rather than a split-brain one.
- */
-export function raidBoonLevel(realLevel: number): number {
-    const floored = Math.max(realLevel, BALANCE.raidBoonFloorLevel);
-    return BALANCE.raidBoonCeilingLevel > 0
-        ? Math.min(floored, BALANCE.raidBoonCeilingLevel)
-        : floored;
-}
-
-/**
- * Did the boon actually RAISE this member? The answer gates everything that
- * treats them as a lent copy rather than themselves: the borrowed moveset,
- * the HUD marker, and the roster write-back. A veteran at or above the floor
- * is not boon'd at all and their raid is bit-identical to today's.
- */
-export function raidBoonApplies(realLevel: number): boolean {
-    return raidBoonLevel(realLevel) > realLevel;
 }
 
 // ─── Reward arbitration ───
