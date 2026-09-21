@@ -64,9 +64,17 @@ Pure lockstep across WebRTC flakiness is miserable; instead:
   validates against its state, broadcasts ordered **events**; everyone
   (including host) applies events identically. Free-roam movement outside
   locked rooms is optimistic (broadcast + host echo) since collisions there
-  are rare and correctable.
+  are rare and correctable. Intents are **per-sender sequenced and
+  acknowledged**: the host publishes "seen peer P through seq N" as an
+  ordered event, so the upstream hop is as reliable as the downstream one
+  and a lost intent is resent rather than lost forever (doc 39).
 - Host migration on disconnect: next peerId takes over from the last synced
-  event sequence number; new arrivals request a floor-state snapshot.
+  event sequence number; new arrivals request a floor-state snapshot. The
+  intent watermark migrates as **shared state**, so the new host inherits
+  dedupe from its own reduced state with no handshake — and when the
+  `hostChanged` re-anchor discards events the new host never received, the
+  watermark regresses with them on purpose, so senders re-send exactly the
+  intents whose effects were lost (doc 39 §2.6).
 
 ### §2.1 Authority buckets — the checklist for EVERY new mechanic
 
@@ -79,7 +87,7 @@ reveals) traces back to state that silently sat in the wrong bucket.
 |---|---|---|---|
 | **1. Deterministic by construction** | nobody at runtime | derived from the run/floor seed; identical everywhere by math | dungeon layout, item spawns, initial enemy roster, trap identities (hash of floor salt + tile) |
 | **2. Owner-authoritative** | exactly one client | presence broadcast (100ms in dungeon); everyone else renders it | your own position/HP/belly/inventory/statuses/stat stages (`st`/`stg` presence fields) |
-| **3. Contested / shared** | two or more parties | intent → floor-host validation → ordered seq events → pure reducer | enemy AI + combat outcomes (`enemyActed.hits`), enemy HP/effects, round & action spends, item claims, kills, revives |
+| **3. Contested / shared** | two or more parties | intent → floor-host validation → ordered seq events → pure reducer | enemy AI + combat outcomes (`enemyActed.hits`), enemy HP/effects, round & action spends, item claims, kills, revives, **intent delivery watermarks** (`intentSeen`) |
 
 Decision rules (apply in order):
 
@@ -123,6 +131,13 @@ Decision rules (apply in order):
    reducer state (200ms strikes), teammates re-clamp from presence, your
    own player re-reports then rolls back (`moveRejected`, self-drift
    check), and the 5s state hash pulls a full snapshot on any mismatch.
+7. **A bucket-3 mechanic rides the sequenced intent channel and inherits
+   its retry — it does NOT hand-roll a resend timer.** Doc 39 exists
+   because three of them did (`claimItem`, `defeatEnemy`, `faint`, each
+   with its own bespoke loop, each covering exactly one kind while every
+   other intent stayed fire-and-forget). One outbox, one interval, one
+   ack. If a new mechanic seems to need its own timer, what it actually
+   needs is an entry in doc 39 §3's idempotence table.
 
 ### §2.2 EXP is the party's (owner report 2026-09-21)
 
@@ -199,6 +214,10 @@ orbs matter in MP).
 >    laggards (`FloorHost.timeoutRound`) and never drops them — an earlier
 >    timeout-drop kicked cinematic watchers and slow loaders, which let one
 >    player free-run rounds solo. Peers reporting `inCutscene` are exempt.
+>    (Item 2 below also promises a ~2s resend of a lost action intent. That
+>    is **doc 39 design, not shipped** — today a lost action intent waits out
+>    this 60s backstop unless it is one of the four kinds with a hand-rolled
+>    re-assert. §4's "Lost intent" bullet has the detail.)
 > 3. Combat "ends" by derivation the instant the last in-range enemy dies.
 > 4. **Stairs vote is real and is 30s** (`STAIRS_VOTE_MS = 30_000` in
 >    `dungeon.scene.ts`), all-ready short-circuits, and a waiting player
@@ -210,7 +229,9 @@ orbs matter in MP).
    enemies (matches single-player phase order).
 2. On your turn: 15s soft timer (auto-basic-wait on expiry so one player
    can't freeze the room), intent → host → event broadcast → all sims apply,
-   next actor.
+   next actor. A lost action intent is **resent until acknowledged** (doc
+   39 §2.5), so the round moves on a ~2s retry rather than waiting out the
+   AFK backstop.
 3. Lock ends when no hostile enemies remain in R or all players left R →
    `combatEnd(R)` → free movement resumes.
 4. Floor advance in MP: stairs prompt "wait for party?" — any player stepping
@@ -253,10 +274,24 @@ orbs matter in MP).
   the note (needs a new `dungeon.log.*` key, doc 30 §1.7) or drop the claim.
 - Desync detection: periodic state hash (entity positions+HP) piggybacked on
   events; mismatch → resync from host snapshot + telemetry log (feeds doc 11
-  sim tests). Shipped: 5s `stateHash` event, snapshot request on mismatch,
-  history page on a seq gap (`floor-sync.service.ts`). The remaining hole is
-  the peer→host direction, which the hash structurally cannot see — doc 39
-  (design, not built) is the fix; audit F6 is the finding.
+  sim tests). **Shipped** (verified 2026-09-21): the 5s `stateHash` event,
+  a snapshot request on mismatch, and a history page on a seq gap
+  (`floor-sync.service.ts`). This is the DOWNSTREAM half and it is real.
+- **Lost intent** (doc 39 — **design, not built**): peer→host is the one
+  unreliable hop, so every
+  intent carries a per-sender seq and is resent every 2s until the host's
+  ordered watermark acknowledges it, with a bounded give-up (10 tries)
+  that requests a snapshot, tells the player, and refunds any consumable
+  whose effect never landed. Note *why* this needs its own bullet: the
+  state hash is a **downstream** detector and structurally cannot see an
+  upstream loss — a lost intent is an event that was never issued, so
+  every client agrees on the hash while only the sender's local engine
+  disagrees. The host also acknowledges intents it REFUSES, so a refusal
+  stops being indistinguishable from a dropped packet.
+  What exists TODAY instead is four narrow hand-rolled back-stops covering
+  four intent kinds (`DEFEAT_REASSERT_INTERVAL_MS`,
+  `CLAIM_REASSERT_INTERVAL_MS`, `reassertSelfFaint`, the drift reconciler);
+  every other intent is still fire-and-forget. Audit F6 is the finding.
 - Trystero signaling infra unreachable: MP button degrades gracefully to
   "multiplayer unavailable"; the game is fully playable solo offline.
 
@@ -290,7 +325,9 @@ running around them.
 
 ## Definition of done (M8)
 
-_Checked 2026-09-21 against the code. Every box below is shipped; the list
+_Checked 2026-09-21 against the code. Every box below shipped in its
+original scope; the two that doc 39 (PR #240/#242) has since ADDED a
+requirement to are marked partial, with the outstanding half named. The list
 is kept for the record rather than as a work queue._
 
 - [x] RNG audit → seeded streams everywhere (landed back in M2 —
@@ -299,8 +336,11 @@ is kept for the record rather than as a work queue._
       (`party-session.service.ts`, `share-code.ts`, `party-sidebar.component.ts`)
 - [x] Shared-seed floor sync; optimistic free-roam movement
       (`floor-sync.service.ts`, `runStart` payload)
-- [x] Host arbitration: intents/events, item first-claim, enemy turns
-      (`floor-host.ts`; the claim ledger is `floor-item-ledger`, #227)
+- [~] Host arbitration: intents/events, item first-claim, enemy turns —
+      **shipped** (`floor-host.ts`; the claim ledger is `floor-item-ledger`,
+      #227). **Outstanding:** doc 39's *sequenced, acknowledged* intents.
+      The channel works; it is not yet reliable, and that is the one box on
+      this list whose scope grew after it was met.
 - [x] ~~Room~~ combat lock/join/leave/end protocol with turn timer —
       shipped as **danger-scoped derived** combat + a 60s round timer
       (§2.1 4b, §3). The room-scoped version was never built and should not be.
@@ -309,10 +349,15 @@ is kept for the record rather than as a work queue._
       snapshot). Was still unchecked here on 2026-09-21, months after it
       landed; doc 18 §4 becoming PR #207 is what that class of staleness
       costs.
-- [x] Sim tests: two headless clients replay identical event logs to
-      identical state hashes (`floor-sim.spec.ts`, `table-sim.spec.ts`,
-      `combat-replay.golden.spec.ts`)
+- [~] Sim tests: two headless clients replay identical event logs to
+      identical state hashes — **shipped** (`floor-sim.spec.ts`,
+      `table-sim.spec.ts`, `combat-replay.golden.spec.ts`). **Outstanding:**
+      the same replay over a **LOSSY intent channel** (doc 39 §4 step 9),
+      which is exactly the scenario a reliable-transport assumption hides —
+      so the existing sims cannot fail on it.
 
-**Not done, tracked elsewhere:** reliable peer→host intents (doc 39, design
-only — audit F6); per-enemy pathing is not host-replicated (cosmetic drift);
-two-context MP e2e is untested in CI because Trystero needs public relays.
+**Not done, tracked elsewhere:** reliable peer→host intents (doc 39 — the
+design is agreed as of PR #242, but nothing is built and there is no
+implementation ticket; audit F6 is the finding); per-enemy pathing is not
+host-replicated (cosmetic drift); two-context MP e2e is untested in CI
+because Trystero needs public relays.

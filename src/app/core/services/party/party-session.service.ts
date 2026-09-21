@@ -31,6 +31,8 @@ export const JOIN_ROOM = new InjectionToken<typeof joinRoom>('trystero joinRoom'
 import { SaveService } from '../save/save.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { RAID_ID } from '../../../shared/config/raid-config';
 import { generateShareCode, normalizeShareCode } from './share-code';
 import { forgetParty, recallParty, rememberParty, touchParty } from './remembered-party';
 import type {
@@ -497,9 +499,11 @@ export class PartySessionService {
             this._peers.set(next);
         };
 
-        runStart.onMessage = payload => {
+        runStart.onMessage = (payload, context) => {
             const parsed = parseRunStart(payload);
-            if (parsed) this.onRunStart?.(parsed);
+            if (!parsed) return;
+            if (!this.mayStartRaid(parsed, context.peerId)) return;
+            this.onRunStart?.(parsed);
         };
 
         // Floor-host arbitration channels (doc 10 §2): intents up, events down.
@@ -613,7 +617,17 @@ export class PartySessionService {
         whereRequests.onMessage = (_payload, context) => this.onWhereRequest?.(context.peerId);
         whereabouts.onMessage = (payload, context) => {
             const parsed = parseWhereabouts(payload);
-            if (parsed) this.onWhereabouts?.(parsed, context.peerId);
+            if (!parsed) return;
+            // The nested run rides the SAME gate a broadcast `runStart` goes
+            // through (parseWhereabouts' own note): it ends up in the same
+            // `followPartyRun`. A refused raid costs the answer its RUN, not
+            // its location — the peer is still somewhere, we just do not
+            // follow them into a raid they are under-levelled for.
+            if (parsed.run && !this.mayStartRaid(parsed.run, context.peerId)) {
+                this.onWhereabouts?.({ location: parsed.location }, context.peerId);
+                return;
+            }
+            this.onWhereabouts?.(parsed, context.peerId);
         };
 
         const historyRequests = this.room.makeAction('floorHistReq');
@@ -971,6 +985,38 @@ export class PartySessionService {
     /** Table host → one requester: the authoritative table state. */
     sendTableSnapshot(snapshot: TableSnapshot, toPeerId: string): void {
         this.sendTableSnapAction?.(snapshot, toPeerId);
+    }
+
+    /**
+     * The raid's level floor (BALANCE.raidMinLevel), on the receiving side.
+     *
+     * The dungeon-select row gates each player on their OWN party, and a
+     * modified client can simply not run that code — so the run it announces
+     * is checked again by everyone who would follow it: a `runStart` naming
+     * the raid is obeyed only when the peer who sent it is at or above the
+     * floor. Every other run passes straight through; the raid is the one
+     * mode with an entry level.
+     *
+     * The level comes from that peer's PRESENCE, and the peer id is the
+     * TRANSPORT's (`context.peerId`), never a field of the payload — the
+     * same rule the intent and table channels have carried since doc 10 §2.
+     * A peer we have no presence for is refused rather than trusted: the
+     * number the gate reads is precisely the number they have not sent.
+     *
+     * Presence is self-reported, so this is not proof (MP-1) — a determined
+     * client can claim any level it likes. What it does stop is an
+     * under-levelled team riding in on a stock client's invite, and it makes
+     * the refusal DISCOVERABLE (#521) rather than a silent desync.
+     */
+    private mayStartRaid(payload: RunStartPayload, fromPeerId: string): boolean {
+        if (payload.dungeonId !== RAID_ID) return true;
+        const level = this._peers().get(fromPeerId)?.level ?? 0;
+        if (level >= BALANCE.raidMinLevel) return true;
+        console.warn(
+            `[Party] refused raid runStart from ${fromPeerId}: Lv${level} ` +
+                `is under the raid floor (Lv${BALANCE.raidMinLevel})`,
+        );
+        return false;
     }
 
     /** Broadcast a shared-seed run start so the party generates identical floors. */

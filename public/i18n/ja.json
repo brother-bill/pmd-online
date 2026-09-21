@@ -8,6 +8,7 @@
         "raid_blurb_claimed": "週替わりレイド ・ {{floors}}F ・ 色違い伝説 ・ 今週は受取済み",
         "raid_band": "レイド",
         "raid_band_claimed": "助っ人",
+        "raid_lock_level": "チーム全員がLv{{level}}以上",
         "status_pit": "試練の穴 開放中",
         "status_raid": "レイド開催中",
         "status_raid_claimed": "レイド受取済み",
@@ -2749,7 +2750,8 @@
         },
         "dungeon": {
             "status": {
-                "unaffected": "{{name}}には 効果がなかった！"
+                "unaffected": "{{name}}には 効果がなかった！",
+                "blinker-map": "めが みえず マップが よめない。"
             },
             "item": {
                 "orb-no-effect": "たまは なくなったが 効果がなかった！",
@@ -2757,7 +2759,8 @@
                 "no-effect": "なにも おこらなかった！",
                 "speed-boost": "{{name}}は {{item}}を たべた！ すばやくなった！",
                 "speed-already": "{{name}}は すでに すばやい！",
-                "team-protect": "チーム全体が バリアに つつまれた！"
+                "team-protect": "チーム全体が バリアに つつまれた！",
+                "team-invisible": "チーム ぜんいんの すがたが きえた！"
             },
             "defeat": {
                 "title": "倒れてしまった…",
@@ -3138,7 +3141,8 @@
                 "strike-again": "{{name}}'s {{ability}} let it strike again!",
                 "pickup": "{{name}} picked up a {{item}}!",
                 "bad-dreams": "{{name}} is tormented by {{source}}'s {{ability}}!",
-                "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!"
+                "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!",
+                "terrified": "{{name}}の {{ability}}が あだとなった！ おびえてしまった！"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -3425,6 +3429,45 @@
                     "applied": "{{name}}'s {{move}} was disabled!",
                     "applied-unnamed": "{{name}} had a move disabled!",
                     "expired": "{{name}}'s disabled move is usable again."
+                },
+                "napping": {
+                    "applied": "{{name}}は ひとねむり した！",
+                    "blocked": "{{name}}は ぐっすり ねむっている。",
+                    "expired": "{{name}}は すっきり めをさました！（HPが{{amount}}かいふく／じょうたいいじょうも かいふく）",
+                    "disturbed": "{{name}}は たたきおこされた！ ねむりの こうかは なかった！"
+                },
+                "nightmare": {
+                    "applied": "{{name}}は あくむに とらわれた！",
+                    "blocked": "{{name}}は あくむを みている！",
+                    "expired": "{{name}}は あくむから さめた。",
+                    "hurt": "あくむが {{name}}を おそった！（−{{amount}} HP）"
+                },
+                "blinker": {
+                    "applied": "{{name}}は めが みえなくなった！",
+                    "expired": "{{name}}は また みえるように なった！"
+                },
+                "terrified": {
+                    "applied": "{{name}}は おびえてしまった！",
+                    "expired": "{{name}}は おちつきを とりもどした。",
+                    "blocked": "{{name}}は おびえて こうげきできない！"
+                },
+                "muzzled": {
+                    "applied": "{{name}}は なにも たべられなくなった！",
+                    "expired": "{{name}}の しょくよくが もどった。",
+                    "blocked": "{{name}}は くちどめされていて {{item}}を たべられない！"
+                },
+                "exposed": {
+                    "applied": "{{name}}は みやぶられた！ かべを すりぬけられない！",
+                    "expired": "{{name}}は ふたたび すがたを くらませた。"
+                },
+                "invisible": {
+                    "applied": "{{name}}は すがたを けした！",
+                    "expired": "{{name}}の すがたが もどった。"
+                },
+                "magnetRise": {
+                    "applied": "{{name}}は でんじりょくで ういた！",
+                    "expired": "{{name}}は じめんに おりた。",
+                    "floated": "{{name}}の したを すりぬけた！"
                 }
             },
             "move": {
