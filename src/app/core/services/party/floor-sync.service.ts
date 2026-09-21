@@ -11,6 +11,7 @@ import {
     floorStateHash,
     initialFloorState,
     isDowned,
+    isItemClaimed,
     isSparring,
     participantsFor,
     peersInDanger,
@@ -399,6 +400,9 @@ export class FloorSyncService {
 
     /** Scene callback: another peer's optimistic claim beat ours — roll back. */
     onClaimRejected?: (at: GridPos, itemKey: string, count: number) => void;
+    /** Scene callback: a tile's item is spent (somebody else claimed it) —
+     *  take it off OUR floor so it can never be offered a second time. */
+    onPeerClaimedItem?: (at: GridPos, itemKey: string) => void;
     /** A thrown supportive item landed on a peer (everyone hears; the
      *  target owner applies the effect, others just narrate). */
     onPeerItemApplied?: (targetPeerId: string, byPeerId: string, itemKey: string) => void | Promise<void>;
@@ -997,6 +1001,23 @@ export class FloorSyncService {
         return true;
     }
 
+    /**
+     * "x,y" tiles whose floor item has been claimed — the shared ledger that
+     * makes a pickup exactly-once. Exposed for `__pmdTestApi` so a two-client
+     * probe can ask BOTH clients whether they agree an item is spent, which
+     * is the only way to see an item-duplication bug from outside.
+     */
+    claimedTiles(): string[] {
+        // Read off the ledger's CURRENT instance per tile (snatch ruling,
+        // 2026-09-21). A tile whose item was claimed and then re-stocked by
+        // a drop is free again, and has to report as free — the probe's
+        // whole job is spotting a client that still offers a spent item.
+        const items = this.state?.items ?? {};
+        return Object.keys(items)
+            .filter(key => items[key].by !== undefined)
+            .sort();
+    }
+
     /** Series verdict once a best-of has been taken, else null. */
     seriesWinnerTeam(): string | null {
         const match = this.state?.match;
@@ -1012,6 +1033,15 @@ export class FloorSyncService {
      * it went out so an unanswered claim can be re-sent.
      */
     claimItem(at: GridPos, itemKey: string, count = 1): void {
+        // A tile we ALREADY know is claimed never reaches the host: we have
+        // the authoritative answer in hand, so refuse it here rather than
+        // banking the item for a round trip. (The host still refuses it on
+        // arrival — this is the fast path, not the guarantee.)
+        if (this.state && isItemClaimed(this.state, at)) {
+            mplog('intent-out', 'claimItem refused locally — tile already claimed', at);
+            this.onClaimRejected?.(at, itemKey, count);
+            return;
+        }
         this.pendingClaims.set(tileKey(at), {
             at: { ...at },
             itemKey,
@@ -1248,14 +1278,21 @@ export class FloorSyncService {
             `${intent.kind} from ${sid(from)} →`,
             events.length > 0 ? events.map(e => e.body.kind).join(',') : 'REJECTED/no-op',
         );
-        if (events.length > 0) this.broadcastAndApply(events);
+        if (events.length > 0) {
+            this.broadcastAndApply(events);
+        }
         // A claim used to be the one intent the host answered PRIVATELY: a
         // rejection was handled right here, and only when the host itself
         // had sent it. That is why snatching worked in exactly one
-        // direction. `FloorHost.validate` now settles every claim into a
-        // broadcast `itemClaimed`, winner or loser, so there is nothing
-        // left to special-case — the host hears its own verdict through
-        // `applyIncoming` like everybody else.
+        // direction, and it is also what made the duplication invisible in
+        // single-box testing (the thrower is usually the host, so the
+        // thrower's rollback worked and the catcher's did not).
+        //
+        // `FloorHost.validate` now settles EVERY claim into a broadcast —
+        // `itemClaimed` for the winner, `itemClaimRejected` for the loser —
+        // and `broadcastAndApply` applies both locally too, so the host
+        // hears its own verdict through `applyIncoming` like everybody else
+        // and there is nothing left to special-case.
     }
 
     private broadcastAndApply(events: FloorEvent[]): void {
@@ -1387,6 +1424,34 @@ export class FloorSyncService {
                 }
                 this.onItemSnatched?.({ ...event.body.at }, event.body.peerId);
             }
+            if (event.body.peerId !== this.session.selfId) {
+                // Somebody else took it: retire the tile HERE too, or the
+                // item keeps sitting on our floor inviting a second pickup
+                // that the host can only ever refuse. Floor spawns had this
+                // all along and it merely looked like a ghost sprite; for a
+                // THROWN item it was the duplication itself, because the
+                // thrower's floor copy is one the thrower created.
+                this.onPeerClaimedItem?.({ ...event.body.at }, event.body.itemKey);
+            }
+        }
+
+        if (event.body.kind === 'itemClaimRejected') {
+            // Our claim lost — un-bank the pickup we already applied
+            // locally. Rolled back against the PENDING record, never the
+            // event: the event says which tile, only we know how big the
+            // stack we optimistically took was. No pending record means we
+            // never banked anything, so there is nothing to take back.
+            if (event.body.peerId === this.session.selfId) {
+                const key = tileKey(event.body.at);
+                const pending = this.pendingClaims.get(key);
+                if (pending !== undefined) {
+                    mplog('resync', 'claim rejected — rolling back pickup at', event.body.at);
+                    this.pendingClaims.delete(key);
+                    this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count);
+                }
+            }
+            // Everyone, loser included, learns the tile is spent
+            this.onPeerClaimedItem?.({ ...event.body.at }, event.body.itemKey);
         }
 
         if (event.body.kind === 'peerRevived' && event.body.peerId === this.session.selfId) {

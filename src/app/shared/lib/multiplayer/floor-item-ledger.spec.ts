@@ -93,9 +93,12 @@ describe('floor item ledger — claiming', () => {
 
         const late = host.validate(state, HOST, { kind: 'claimItem', at: AT, itemKey: 'oran_berry' });
         // Silence here is the whole bug: the loser has the item in its bag
-        // and every bystander still has it on their floor.
+        // and every bystander still has it on their floor. The refusal names
+        // the LOSER, so only that client rolls a pickup back, while everyone
+        // still learns the tile is spent.
         expect(late).toHaveLength(1);
-        expect(late[0].body).toMatchObject({ kind: 'itemClaimed', peerId: PEER, at: AT });
+        expect(late[0].body).toMatchObject({ kind: 'itemClaimRejected', peerId: HOST, at: AT });
+        // …and the ledger does not change hands.
         expect(floorItemAt(apply(state, late), AT)?.by).toBe(PEER);
     });
 

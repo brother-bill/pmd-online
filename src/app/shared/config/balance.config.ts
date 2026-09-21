@@ -273,6 +273,63 @@ export const BALANCE = {
      */
     raidBossEnrageAtHpFraction: 0.3,
     raidBossEnrageDamage: 1.4,
+    /**
+     * "The Summit's Boon" (doc 18 §4) — inside a raid ONLY, every team
+     * member is BUILT at max(real level, this). Not a stat multiplier: the
+     * level itself is raised before createEntityStats/getDefaultMoveset, so
+     * a level-20 Charmander enters as a level-55 Charmander with a level-55
+     * kit. Species and evolution stage are untouched — it is still your
+     * team, not a loaner.
+     *
+     * 55 is derived, not chosen. A guest stops taxing the party they joined
+     * exactly when their contribution reaches
+     * raidBossHpPerExtraMember / raidBossHpMultiplier = 4.0 / 8.0 = 0.5
+     * (boss HP is set by body count, so `(8 + 4n) / (1 + nc) <= 8` iff
+     * `c >= 0.5`, for every party size n). Level 54 is break-even for the
+     * reference species and 55 is the first integer that clears it, at
+     * c = 0.52. Deliberately five levels UNDER the 60–68 mob band: a boon'd
+     * player is worth about half a calibration-point (level-78) member, so
+     * raids stay a preparation check rather than becoming soloable by
+     * newcomers. **Retuning raidBossHpPerExtraMember means retuning this** —
+     * raid-boon.spec.ts asserts the relationship and goes red if it drifts.
+     */
+    raidBoonFloorLevel: 55,
+    /**
+     * Boon'd members also borrow the moveset they would know at the boon
+     * level. Load-bearing, not cosmetic (doc 18 §4): off, a level-20 team
+     * has a level-55 statline and four 40-BP moves, lands back under the 0.5
+     * break-even, and the derivation above collapses. Ship both halves or
+     * neither. Only members the boon actually RAISED borrow anything — a
+     * veteran at or above the floor keeps the four moves they chose.
+     */
+    raidBoonLendsMoveset: true,
+    /**
+     * The boon never lowers anyone — a level-80 leader fights at 80. Set > 0
+     * to also cap a raid team from above. 0 (shipped) = no cap; dragging
+     * veterans down is a different mechanic (doc 18 §3) and should be a
+     * deliberate choice.
+     */
+    raidBoonCeilingLevel: 0,
+    /**
+     * Whether a BOON'D member's run writes progression back to the roster.
+     * False (shipped): a boon'd member is a copy, exactly like a pit or dojo
+     * entrant — its level is lent, its moveset is lent, and persisting either
+     * would launder the boon into the save (and overwrite the four moves the
+     * player actually chose). The boon evaporates at the hub.
+     *
+     * This gates ONLY members the boon raised. A veteran the boon did not
+     * touch is playing their own team and their raid persists exactly as it
+     * does today.
+     *
+     * Doc 18 §8 sketches the other road — keep the XP and tame it with
+     * `raidXpUsesBoonLevel` + `raidMaxLevelsPerRun`, because a boon'd
+     * level-20 player farming level-68 mobs is the best XP/hour in the game.
+     * Half of that already falls out for free (xpYield's receiverLevel is the
+     * entity's level, which IS the boon level), but the per-run level cap
+     * does not exist yet, so flipping this to true without building it lets
+     * one raid skip a third of the main quest.
+     */
+    raidBoonWritesProgression: false,
     // ─── Marowak Dojo (dojo-config) ───
     /**
      * Tickets paid for a won bout — the dojo's currency, EARNED in the
@@ -637,6 +694,33 @@ export const BALANCE = {
      */
     bindDamage: 2,
     bindEveryTurns: 1,
+
+    // ─── The dex-described four (status-engine, doc 30 §1.1 G4c) ───
+    /**
+     * Ingrain, in EoS's own words: "incapable of moving but regains HP every
+     * few turns". Both halves are here — the root is the price of the regen,
+     * which is why it is TIMED rather than lasting the floor: a permanent
+     * root on a self-cast state would be a trap the player laid for itself.
+     * Only the user can ever be Ingrained (the move is `target: 'self'`), so
+     * nobody is ever rooted against their will.
+     */
+    ingrainTurns: 10,
+    ingrainHeal: 2,
+    ingrainEveryTurns: 2,
+    /**
+     * Perish Song: every hearer counts down from this and then faints, and
+     * the countdown is the whole move — no damage, no resistance, no type
+     * immunity. Short enough that the singer lives to see it land, long
+     * enough that walking out of the floor (or a Wonder Tile) is a real
+     * answer rather than a formality.
+     */
+    perishSongTurns: 4,
+    /**
+     * Disable: the target's last move is sealed for this many turns. Torment
+     * has no knob — EoS's Torment "persists as long as the target remains on
+     * the floor", so it is untimed by rule, not by tuning.
+     */
+    disableTurns: 6,
 
     // ─── Floor loot (dungeon-state, dungeon-generator) ───
     /**
@@ -1121,6 +1205,28 @@ export const BALANCE = {
     /** A decoy is a free body between you and the foe — but only one. */
     aiDecoyScoreAdjacent: 0.5,
     aiDecoyScoreDistant: 0.1,
+    /**
+     * The G4c four. Ingrain roots the user, so it is only ever worth a turn
+     * when nothing is next to it and it has HP to win back: below
+     * `aiIngrainHpFraction` of max, with the nearest foe further than a step.
+     * Anything else and the AI has rooted itself in front of a Machop.
+     */
+    aiIngrainScore: 0.4,
+    aiIngrainHpFraction: 0.5,
+    /**
+     * Perish Song kills everything that hears it — including the singer's
+     * own side and, for an enemy, its whole pack. It scores high because the
+     * payoff is total, and it is scored like the other locks: 0 against a
+     * floor where every foe is already counting down.
+     */
+    aiPerishSongScore: 0.7,
+    /**
+     * Torment and Disable are Taunt and Encore's shape: worth a turn only
+     * against a foe that has actually cast something to take away, and never
+     * worth a second one against the same foe (`aiLockScoreUnmatched`).
+     */
+    aiTormentScoreMatched: 0.4,
+    aiDisableScoreMatched: 0.4,
 
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */

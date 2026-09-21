@@ -680,6 +680,13 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             if (!peerId || !at || !reason) return null;
             return { kind: 'moveRejected', peerId, at, reason };
         }
+        case 'itemClaimRejected': {
+            const peerId = id(raw['peerId']);
+            const at = tile(raw['at']);
+            const key = itemKey(raw['itemKey']);
+            if (!peerId || !at || !key) return null;
+            return { kind: 'itemClaimRejected', peerId, at, itemKey: key };
+        }
         case 'shopTurnedHostile': {
             const byPeerId = id(raw['byPeerId']);
             if (!byPeerId) return null;

@@ -22,6 +22,9 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { HOME_VISIBILITIES } from '../../../lib/home/home-snapshot';
 import type { HomeVisibility } from '../../../lib/home/home-snapshot';
 import { HOME_TIERS } from '../../../config/home.config';
+import { rankBadgeView } from '../../../config/rank.config';
+import type { RankBadgeView } from '../../../config/rank.config';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /**
@@ -71,7 +74,8 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
 /** One card, whichever tab it came from (doc 29 §7b). */
 interface VisitRow {
     key: string;
-    badge: string;
+    /** Resolved once per row — the card is the only rank marker it has. */
+    badge: RankBadgeView | null;
     teamName: string;
     detail: string;
     /**
@@ -93,6 +97,7 @@ interface VisitRow {
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        RankBadgeComponent,
         AutoScrollOverflowDirective,
     ],
     template: `
@@ -145,7 +150,7 @@ interface VisitRow {
                                 (focus)="list.pointTo(slot.index)"
                                 (click)="pick(row.target)">
                                 <span class="card-name" appAutoScrollLine>
-                                    <span aria-hidden="true">{{ row.badge }}</span>
+                                    <app-rank-badge [rank]="row.badge" />
                                     {{ row.teamName }}
                                 </span>
                                 <span class="card-detail" appAutoScrollLine>{{ row.detail }}</span>
@@ -303,6 +308,13 @@ interface VisitRow {
                 line-height: 1;
             }
 
+            /* NOT a flex row, though the badge sits inline in it: the rule
+               above makes this a nowrap block that appAutoScrollLine pans
+               when a team name outgrows the card, and flex items SHRINK
+               instead of overflowing — which would squash the badge and the
+               name to fit and give the directive nothing to scroll. The
+               badge's own host is inline-flex, so it rides the text's
+               baseline here with the template's own whitespace for a gap. */
             .card-name {
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
@@ -426,7 +438,7 @@ export class HomeVisitDialogComponent {
                 key: peer.peerId,
                 teamName: peer.name,
                 leaderSpecies: peer.species,
-                badge: peer.badge,
+                badge: rankBadgeView(peer.rankTier ?? 0, peer.badge),
                 target: {
                     kind: 'live' as const,
                     peerId: peer.peerId,
@@ -458,7 +470,7 @@ export class HomeVisitDialogComponent {
         if (this.tab() === 'model') {
             return this.modelEntries().map(entry => ({
                 key: entry.key,
-                badge: entry.badge,
+                badge: rankBadgeView(entry.rankTier, entry.badge),
                 teamName: entry.teamName,
                 detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
                 // Never undefined on this tab: a model entry with no blurb
@@ -479,7 +491,7 @@ export class HomeVisitDialogComponent {
             })),
             ...this.accountEntries().map(entry => ({
                 key: entry.key,
-                badge: entry.badge,
+                badge: rankBadgeView(entry.rankTier, entry.badge),
                 teamName: entry.teamName,
                 detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
                 blurb: null,

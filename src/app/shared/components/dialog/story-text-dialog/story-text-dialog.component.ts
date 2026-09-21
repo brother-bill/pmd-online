@@ -19,6 +19,8 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import type { PortraitVariant } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
+import type { RankBadgeView } from '../../../config/rank.config';
 
 /** A speaking character, drawn as a PMD portrait beside the text box. */
 export interface StorySpeaker {
@@ -54,6 +56,13 @@ export interface StoryChoice {
 export interface StoryLine {
     text: string;
     speaker?: StorySpeaker;
+    /**
+     * A rank badge drawn above the line — the rank-up ceremony (doc 04
+     * §Badges), which is the one place this box shows a team's rank rather
+     * than someone's face. Decorative: the line under it always names the
+     * tier in words, so the badge would otherwise be announced twice.
+     */
+    badge?: RankBadgeView | null;
     /** Attach a choice: the line is the prompt, options render below it. */
     choice?: StoryChoice;
 }
@@ -136,7 +145,7 @@ const EMOTION_ALIASES: Record<string, string[]> = {
     selector: 'app-story-text-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent, RankBadgeComponent],
     template: `
         <!--
             Keyboard advance lives ONLY on the document HostListener below.
@@ -164,6 +173,14 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                         <span class="speaker-name">{{ name }}</span>
                     }
                 </div>
+            }
+            @if (badge(); as rank) {
+                <!-- The rank-up ceremony's badge. Sits above the line rather
+                     than inside it: the text types out, and a glyph that
+                     appears one character at a time is not a badge. -->
+                <p class="line-badge">
+                    <app-rank-badge [rank]="rank" [decorative]="true" />
+                </p>
             }
             <p class="story-line">
                 @for (part of parts(); track $index) {
@@ -271,6 +288,13 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 margin: 0;
                 line-height: 1.5;
                 min-height: 1.5em;
+            }
+
+            /* Twice the line's size: this is the ceremony, not a bullet. */
+            .line-badge {
+                margin: 0 0 0.2em;
+                font-size: 2em;
+                line-height: 1;
             }
 
             .item-text {
@@ -411,6 +435,9 @@ export class StoryTextDialogComponent {
     });
 
     protected readonly speaker = computed(() => this.currentLine().speaker ?? null);
+
+    /** This line's rank badge, when it is a rank-up line (doc 04 §Badges). */
+    protected readonly badge = computed(() => this.currentLine().badge ?? null);
 
     protected readonly currentChoice = computed(() => this.currentLine().choice ?? null);
 

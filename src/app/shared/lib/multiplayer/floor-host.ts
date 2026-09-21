@@ -280,23 +280,50 @@ export class FloorHost {
                 // showing it, and only a claim the host itself had sent was
                 // ever rolled back — so the rule ran in one direction only.
                 //
+                // The refusal being an EVENT rather than silence is also what
+                // stops an item becoming two. A floor item is a real item:
+                // picking it up writes a run inventory that run end banks into
+                // the save, so "claimed exactly once" is the only thing
+                // standing between one object and two. Returning [] told the
+                // host's own client (it sees its intents synchronously) and
+                // nobody else — so a NON-host whose claim lost kept the item
+                // it had already banked, and the party ended the run with two.
+                // That is the thrown-gift duplication (#202): a thrown item is
+                // created at runtime by one client, so both the thrower and the
+                // catcher hold a floor copy, and both could bank it.
+                //
                 // Claims ride along a move; they don't spend an action.
                 const existing = floorItemAt(state, intent.at);
                 if (existing?.by !== undefined) {
-                    // Taken. Re-assert the STANDING verdict rather than going
-                    // quiet: the reducer no-ops on it, the winner's client
-                    // ignores its own name, and the loser finally hears who
-                    // got there first. This is also the answer to a re-sent
-                    // claim — the winner replaying an unconfirmed claim gets
-                    // its own confirmation back, so a claim can be repeated
-                    // safely until one lands (there is no ack channel).
+                    // Settled already — and WHO is asking decides the answer.
+                    if (existing.by === from) {
+                        // The winner replaying a claim it never saw confirmed.
+                        // There is no ack channel, so an unanswered claim is
+                        // re-sent (`CLAIM_REASSERT_INTERVAL_MS`); answering
+                        // that repeat with a REJECTION would roll back an item
+                        // this peer rightfully won and has already banked.
+                        // Re-assert the standing verdict instead: the reducer
+                        // no-ops on it and the winner's client simply stops
+                        // re-asserting.
+                        return [
+                            this.emit({
+                                kind: 'itemClaimed',
+                                peerId: existing.by,
+                                at: intent.at,
+                                itemKey: existing.itemKey,
+                                instanceId: existing.id,
+                            }),
+                        ];
+                    }
+                    // A genuine loser. Name THEM, so the rollback is theirs
+                    // alone and every other client still learns the tile is
+                    // spent (`itemClaimRejected` retires it everywhere).
                     return [
                         this.emit({
-                            kind: 'itemClaimed',
-                            peerId: existing.by,
+                            kind: 'itemClaimRejected',
+                            peerId: from,
                             at: intent.at,
-                            itemKey: existing.itemKey,
-                            instanceId: existing.id,
+                            itemKey: intent.itemKey,
                         }),
                     ];
                 }

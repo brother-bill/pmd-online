@@ -56,6 +56,7 @@ function snapshot(overrides: Partial<HomeSnapshot> = {}): HomeSnapshot {
         teamName: 'Team Ground',
         leaderSpecies: 'Chansey',
         badge: '🥇',
+        rankTier: 4,
         visibility: 'public',
         updatedAt: '2026-09-15T00:00:00.000Z',
         ...overrides,

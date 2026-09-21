@@ -2897,6 +2897,12 @@
                 "emoji": "Un pequeño símbolo sobre tu cabeza."
             }
         },
+        "raid": {
+            "boon": {
+                "hud-tag": "Don \u00b7 desde Nv{{own}}",
+                "hud-title": "El Don de la Cumbre: tu nivel real es {{own}}. Dentro de una incursi\u00f3n, todo tu equipo sube a Nv{{fight}} y pelea con los movimientos que conocer\u00eda ah\u00ed. Nada de esta incursi\u00f3n se guarda en tu equipo."
+            }
+        },
         "rhythm": {
             "ui": {
                 "title": "The Stadium",

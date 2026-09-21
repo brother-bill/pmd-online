@@ -12,6 +12,7 @@ const entry = (over: Partial<ChatEntry>): ChatEntry => ({
     peerId: 'aaa',
     name: 'Team A',
     badge: '⚪',
+    rankTier: 1,
     kind: 'q',
     phraseId: 'social.hello',
     text: 'Hello!',

@@ -180,9 +180,8 @@ export const STATUS_TABLE: WikiTable = {
  * `STATUS_META` label, which is exactly what happens when one gets built.
  */
 export const UNMODELLED_STATUSES: readonly string[] = [
-    'Blinker', 'Cross-Eyed', 'Disable', 'Exposed', 'Ingrain', 'Invisible',
-    'Magnet Rise', 'Muzzled', 'Napping', 'Nightmare', 'Perish Song',
-    'Terrified', 'Torment', 'Transformed',
+    'Blinker', 'Cross-Eyed', 'Exposed', 'Invisible', 'Magnet Rise', 'Muzzled',
+    'Napping', 'Nightmare', 'Terrified', 'Transformed',
 ];
 
 // ─── Traps ───
@@ -803,7 +802,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Every move has its own PP. The regular attack is free and always available.',
                 'With no PP anywhere, you Struggle, as in the main series.',
                 'A Seal Trap shuts your moves for a while, leaving you the regular attack. The move menu shows those as sealed.',
-                'Taunt refuses status moves, and Encore locks you into repeating one move. Both are refusals the engine prints, not options greyed out in the menu — the menu has only one “sealed” marker and it means the trap.',
+                'Taunt refuses status moves, Torment refuses whatever you used last, Disable seals one named move, and Encore locks you into repeating one. All four are refusals the engine prints, not options greyed out in the menu — the menu has only one “sealed” marker and it means the trap.',
                 'Charging moves take a turn to wind up and recharging moves cost you the turn after. Both are modelled.',
             ] },
         ],
@@ -832,9 +831,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Curse is two different moves wearing one name, as it is in the main series. A Ghost pays a quarter of its own HP to lay a timed bleed on the Pokémon in front; everybody else gets the Attack and Defense up, Speed down trade.',
                 'Substitute puts a body on the floor — what these games call a Decoy. It stands on its own tile with its own HP and foes attack it.',
             ], note: 'A Decoy is spawned by whoever cast it and is not replicated to other players: in multiplayer your teammates see nothing standing there, though everything the decoy does on your own screen is real.' },
+            { title: 'Conditions that take a move away, and one that takes the floor away', paragraphs: [
+                'Three conditions shut moves rather than turns. Taunt refuses every status move. Torment refuses whichever move you used last, so nothing can be cast twice running — use something else and the tormented move frees up behind you; it lasts as long as you stay on the floor. Disable seals one named move, the one its target had just used, for a few turns. All three leave the regular attack alone: they take your options, never your turn.',
+                `Ingrain is the opposite trade. It roots the user where it stands — it cannot walk, and nothing can displace it either: a Warp Trap, a Gust Trap, a Warp Orb and a Warp Seed all fail against roots. In exchange it draws ${BALANCE.ingrainHeal} HP back out of the floor every ${BALANCE.ingrainEveryTurns} turns for ${BALANCE.ingrainTurns} turns. Only the Pokémon casting it is ever rooted, so it is a choice and never something done to you.`,
+                `Perish Song is the one condition that is a countdown to a faint rather than a cost. Everything hostile to the singer, anywhere on the floor, starts at ${BALANCE.perishSongTurns} and loses one every turn; at zero it faints outright, whatever its HP. Nothing resists it and no type is immune. The stairs and a Wonder Tile are the two ways out.`,
+            ], note: 'In multiplayer each player counts down their own leader\'s Perish Song and the host counts down the enemies\', so the song a wild Pokémon sings reaches your whole team on every screen at once.' },
             { title: 'Conditions from the original games that are not here', paragraphs: [
                 `The engine models ${Object.keys(STATUS_META).length} states. The Explorers of Sky set is larger, and these are the ones with no equivalent: ${UNMODELLED_STATUSES.join(', ')}.`,
-                'Every move that would inflict one of them is blocked rather than broken — see the moves section. Torment and Disable are the two that look closest to something that already works (Taunt and Encore), which is exactly why the list of conditions the engine recognises is a deliberate whitelist rather than a pass-through.',
+                'Every move that would inflict one of them is blocked rather than broken — see the moves section. The list of conditions the engine recognises stays a deliberate whitelist rather than a pass-through: several of the names above have a condition in the move data that looks exactly like one that works here, and reading them straight through would offer the move and then do the wrong thing.',
             ], note: 'Nothing above is scheduled. When one lands, the moves that cause it become learnable again in the same change and it drops out of this list.' },
         ],
     },
@@ -1018,7 +1022,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'The ladder', paragraphs: [
                 'Rank points come from jobs, story quests, player rescues and, in small amounts, from clearing a dungeon for the first time. They only ever go up, and rank is recalculated in town rather than mid-expedition, so your bag cannot change size underground.',
-                'The badges are placeholders — an emoji each — until a real set of rank badge sprites is drawn.',
+                'Every badge is drawn from one place in the game data, and every screen that shows one — the hub menu, the guild register, your party, the visit directory, the chat log, the rank-up ceremony — reads it from there and announces the tier by name. The art is the missing piece: the asset CDN carries no rank badge sprites, so each tier still draws as an emoji until a set is made.',
             ], table: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
                 'A new board is generated every day at midnight UTC, from the date alone, which means every player in the world sees the same jobs. You can play the board offline; the same list is produced on your own device from the same rule.',
