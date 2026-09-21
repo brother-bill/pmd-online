@@ -12,8 +12,11 @@ import {
     type FakePhaserScene,
     type FakeSprite,
 } from '../../../../../testing/phaser-scene.fake';
+import { TrapType } from '../../../config/trap-table';
 import { CombatResolver } from '../turn-system/combat-resolver';
 import { EnemyEntity } from '../turn-system/enemy-entity';
+import { StatusEngine } from '../turn-system/status-engine';
+import { TrapEffectHandler } from '../turn-system/trap-effect-handler';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-types';
@@ -118,6 +121,56 @@ describe('stat-stage arrows come from the resolver (doc 30 §3.1)', () => {
     });
 });
 
+function settle(): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+/**
+ * A live `EnemyEntity` with a real badge rig on a fake floor — the seam the
+ * dungeon scene uses (`provideBadgeSheets`), so the handoff that gives
+ * fourteen construction sites their loader is exercised rather than assumed.
+ */
+function enemyWithRig(): { fake: FakePhaserScene; enemy: EnemyEntity } {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [
+            {
+                provide: AssetService,
+                useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` },
+            },
+        ],
+    });
+    const fake = fakePhaserScene(makeSpriteManifest(['Idle']));
+    const loader = TestBed.inject(SheetLoaderService);
+    fake.seedJson('sheet_icon_manifest', MANIFEST);
+    loader.initFromCache(fake.scene, ['icon']);
+    // The dungeon scene's one handoff — without it every rig is inert.
+    provideBadgeSheets(fake.scene, loader);
+
+    const driver = {
+        initSprites: (x: number, y: number) => ({
+            sprite: (fake.scene.add as any).sprite(x, y, 'enemy'),
+            shadow: (fake.scene.add as any).sprite(x, y, 'enemy-shadow'),
+        }),
+        ensureAnimations: () => undefined,
+        setIdle: () => undefined,
+        hasAnimation: () => false,
+        playNamed: () => undefined,
+    } as unknown as IDungeonAnimationDriver;
+
+    const enemy = new EnemyEntity(
+        'e1',
+        'Rattata',
+        '0019',
+        { x: 1, y: 1 },
+        fake.scene,
+        driver,
+        createEntityStats('Rattata', 5),
+        ['Tackle'],
+    );
+    return { fake, enemy };
+}
+
 describe('aggro markers come from the AI memory (doc 30 §3.1)', () => {
     let fake: FakePhaserScene;
     let enemy: EnemyEntity;
@@ -126,10 +179,6 @@ describe('aggro markers come from the AI memory (doc 30 §3.1)', () => {
     /** Icon sprites the rig has mounted, newest last. */
     function markers(): FakeSprite[] {
         return fake.sprites.filter(sprite => sprite.texture?.startsWith('sheet:icon:'));
-    }
-
-    function settle(): Promise<void> {
-        return new Promise(resolve => setTimeout(resolve, 0));
     }
 
     /** A floor where the leader is visible at (5,1) unless `hidden`. */
@@ -147,43 +196,7 @@ describe('aggro markers come from the AI memory (doc 30 §3.1)', () => {
     }
 
     beforeEach(() => {
-        TestBed.resetTestingModule();
-        TestBed.configureTestingModule({
-            providers: [
-                {
-                    provide: AssetService,
-                    useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` },
-                },
-            ],
-        });
-        fake = fakePhaserScene(makeSpriteManifest(['Idle']));
-        const loader = TestBed.inject(SheetLoaderService);
-        fake.seedJson('sheet_icon_manifest', MANIFEST);
-        loader.initFromCache(fake.scene, ['icon']);
-        // The dungeon scene's one handoff — without it every rig is inert.
-        provideBadgeSheets(fake.scene, loader);
-
-        const driver = {
-            initSprites: (x: number, y: number) => ({
-                sprite: (fake.scene.add as any).sprite(x, y, 'enemy'),
-                shadow: (fake.scene.add as any).sprite(x, y, 'enemy-shadow'),
-            }),
-            ensureAnimations: () => undefined,
-            setIdle: () => undefined,
-            hasAnimation: () => false,
-            playNamed: () => undefined,
-        } as unknown as IDungeonAnimationDriver;
-
-        enemy = new EnemyEntity(
-            'e1',
-            'Rattata',
-            '0019',
-            { x: 1, y: 1 },
-            fake.scene,
-            driver,
-            createEntityStats('Rattata', 5),
-            ['Tackle'],
-        );
+        ({ fake, enemy } = enemyWithRig());
         leader = makeEntity({
             id: 'player',
             speciesName: 'Charmander',
@@ -225,5 +238,84 @@ describe('aggro markers come from the AI memory (doc 30 §3.1)', () => {
 
         // Confusion outranks the sight edges, and marks the bout, not the turn.
         expect(markers().map(m => m.texture)).toEqual(['sheet:icon:Cycle_Purple.None']);
+    });
+});
+
+/**
+ * The persistent stat-stage badge, driven by the real writers (2026-09-20).
+ *
+ * The rig's own spec proves the badge tracks the numbers. This one proves the
+ * numbers are the ones the game actually writes: the resolver's stage drop,
+ * its travel-speed step, and the Wonder Tile that puts both back. The rig
+ * POLLS the entity's live `stats` every `postupdate`, which is why each of
+ * these ticks a frame rather than expecting an announcement.
+ */
+describe('the persistent stat-stage badge follows the real numbers', () => {
+    let fake: FakePhaserScene;
+    let enemy: EnemyEntity;
+
+    /** Icon sprites still on screen — the one-shot arrows destroy themselves. */
+    function badges(): string[] {
+        return fake.sprites
+            .filter(sprite => !sprite.destroyed && sprite.texture?.startsWith('sheet:icon:'))
+            .map(sprite => sprite.texture);
+    }
+
+    /** One rendered frame, plus the sheet load it may have started. */
+    async function frame(): Promise<void> {
+        fake.fireSceneEvent('postupdate');
+        await settle();
+    }
+
+    beforeEach(() => {
+        ({ fake, enemy } = enemyWithRig());
+    });
+
+    it('is still there after the rising arrow has come and gone', async () => {
+        CombatResolver.applyStatStageDeltas(enemy, { def: -2 }, []);
+        await settle();
+
+        // The one-shot rose, faded and removed itself (the fake completes a
+        // tween inline) — which is exactly the gap the owner reported.
+        expect(badges()).toEqual([]);
+
+        await frame();
+
+        expect(badges()).toEqual(['sheet:icon:Arrow_Down_Blue.None']);
+
+        // Turns pass, nothing changes, the badge stays.
+        await frame();
+        await frame();
+
+        expect(badges()).toEqual(['sheet:icon:Arrow_Down_Blue.None']);
+    });
+
+    it('clears on the Wonder Tile, which nullifies stages and travel speed alike', async () => {
+        const handler = new TrapEffectHandler({} as never, new StatusEngine(() => 0.5));
+        const messages: string[] = [];
+        const context = {
+            addMessage: (message: string) => void messages.push(message),
+        } as unknown as TurnEngineContext;
+
+        CombatResolver.applyStatStageDeltas(enemy, { def: -2, speed: -1 }, []);
+        await frame();
+        expect(badges()).toEqual(['sheet:icon:Arrow_Down_Blue.None']);
+
+        handler.applyTrapEffect(TrapType.WonderTile, enemy, context);
+        await frame();
+
+        expect(badges()).toEqual([]);
+        expect(messages).toContain(`${enemy.speciesName}'s stat changes were nullified!`);
+        expect(enemy.stats.travelSpeed).toBe(1);
+    });
+
+    it('clears when the stage itself is handed back', async () => {
+        CombatResolver.applyStatStageDeltas(enemy, { def: -2 }, []);
+        await frame();
+
+        CombatResolver.applyStatStageDeltas(enemy, { def: 2 }, []);
+        await frame();
+
+        expect(badges()).toEqual([]);
     });
 });

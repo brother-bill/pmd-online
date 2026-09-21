@@ -80,6 +80,30 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
  * Sizing stays with each dialog: style the `app-pmd-dialog-frame`
  * element (width/height/max-*) from the consuming component's own css.
  * The frame owns look, never layout size.
+ *
+ * ## `size="full"` — the dialog that is a WORKSPACE
+ *
+ * The exception to the line above, and it is one modifier rather than a
+ * per-dialog override because "take the screen" is not a size, it is a
+ * KIND of dialog. A board game, a map, an editor canvas: surfaces whose
+ * content has a shape of its own and wants every pixel the viewport can
+ * spare. `size="full"` sets width/height to the frame's OWN caps — the
+ * same `96dvw`/`92dvh` (x `--ui-dialog-zoom-inv`) expressions max-width and
+ * max-height already carry — so a full dialog claims exactly the space the
+ * frame was always willing to give it, and adding a cap in one place still
+ * moves both.
+ *
+ * It also cuts the frame's `14px 18px` padding to `6px 8px`. On a content
+ * dialog that padding is the breathing room around a list; on a full one
+ * it is 36px of the width the consumer asked for, doubled by the pane zoom
+ * — the Play Yard's chess board was the report ("the regular dialog
+ * padding gives us not much space to work with", playtest 2026-09-20).
+ *
+ * Opt IN per state, not per dialog: `table-dialog` binds it to the board
+ * phase only, because a full-screen panel holding four menu buttons reads
+ * as broken. The input is a string union rather than a boolean for exactly
+ * that reason — `[size]="onBoard() ? 'full' : 'auto'"` says what each state
+ * is, and leaves room for a third kind without a second flag.
  */
 @Component({
     selector: 'app-pmd-dialog-frame',
@@ -90,6 +114,7 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
     host: {
         '[class.scroll-child]': "scroll() === 'child'",
         '[class.scroll-none]': "scroll() === 'none'",
+        '[class.size-full]': "size() === 'full'",
     },
     template: `
         <div class="frame-head">
@@ -155,6 +180,28 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: white;
                 image-rendering: pixelated;
+            }
+
+            /* size="full": claim the caps above instead of sizing to the
+               content. Deliberately the SAME two expressions, zoom
+               correction included — the caps are still what bounds the
+               dialog, this only stops it asking for less than them, so the
+               pair can never disagree about what "as big as allowed" is.
+
+               (width/height, not min-*: a consumer's own
+               app-pmd-dialog-frame { width: … } rule is element+attribute
+               specificity and would otherwise still win. A consumer that
+               sizes itself for its OTHER states writes that rule as
+               :not(.size-full) — table-dialog does — so the two are never
+               both trying to be true.)
+
+               The padding cut is the other half: 14px 18px is right around
+               a list and is pure loss around a board, and inside a pane at
+               zoom 3 those 18px are 54 device px per side. */
+            :host(.size-full) {
+                width: calc(96dvw * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                padding: 6px 8px;
             }
 
             /* The chrome regions. Both size to their CONTENT (flex-basis
@@ -301,6 +348,14 @@ export class PmdDialogFrameComponent {
      * windows itself (an `appPmdCursorList`).
      */
     readonly scroll = input<'body' | 'child' | 'none'>('body');
+    /**
+     * How the frame sizes itself. 'auto' (default): the consuming dialog
+     * decides, by styling the `app-pmd-dialog-frame` element. 'full': the
+     * frame takes its own viewport caps and trims its padding — for a
+     * dialog whose content is a workspace (a board, a canvas, a map)
+     * rather than a column of controls. See the class doc.
+     */
+    readonly size = input<'auto' | 'full'>('auto');
 
     /** Null when the frame is used outside a CDK dialog (home editor). */
     private readonly dialogRef = inject<DialogRef<unknown> | null>(DialogRef, {

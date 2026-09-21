@@ -68,3 +68,45 @@ describe('party sidebar i18n', () => {
         }
     });
 });
+
+/**
+ * The Specs' two HUD lines (doc 06 §3.7–§3.8), held to the same bar as the
+ * rail above.
+ *
+ * Both are the only signal a player gets for a state they cannot otherwise
+ * perceive: one says the map is showing more than you have walked, the other
+ * says why the zoom you just asked for did nothing. An English-only string in
+ * either place is a player in another language being told nothing at all —
+ * and `validate:story-keys` only WARNS on an es/ja gap, so it has to be an
+ * assertion here.
+ */
+describe('the Specs HUD lines (doc 06 §3.7–§3.8)', () => {
+    const KEYS = ['story.dungeon.specs.xray-active', 'story.dungeon.specs.zoom-locked'];
+
+    it('the minimap reads its notice from i18n, not from an inline string', () => {
+        const source = readFileSync(
+            join(
+                ROOT,
+                'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-minimap.component.ts',
+            ),
+            'utf8',
+        );
+        expect(source).toContain("'story.dungeon.specs.xray-active'");
+    });
+
+    it('the dungeon camera refuses through a KEY, not a sentence', () => {
+        const source = readFileSync(
+            join(ROOT, 'src/app/core/scenes/dungeon/dungeon.scene.ts'),
+            'utf8',
+        );
+        expect(source).toContain("showFloorBanner('story.dungeon.specs.zoom-locked')");
+    });
+
+    for (const lang of ['en', 'es', 'ja']) {
+        it(`${lang}.json carries both`, () => {
+            const tree = pack(lang);
+            const missing = KEYS.filter(key => typeof resolve(tree, key) !== 'string');
+            expect(missing).toEqual([]);
+        });
+    }
+});

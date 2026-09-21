@@ -109,6 +109,35 @@ with an Object-only build for furniture (ticket D5 makes that the default).
   glint until the day rolls. Cap per day is the number of flowers (no
   farming exploit exists because there is no sale value in blooms — see
   rewards).
+- **Legibility (2026-09-20, owner playtest)**: the mechanic above was
+  shipped and *invisible* — "not sure if I'm seeing watering mechanics for
+  plants in the yard". Three things were wrong, none of them the rules:
+  - `PlotScene` never preloaded the **particle manifest** (only the hub and
+    the dungeon did), so `resolveParticleKey` answered `null` whenever the
+    hub's async `onDistrictCreate` had not reached its `initFromCache` before
+    you left — and the drops, the splash, the glint and the room's ambience
+    all rendered nothing, silently. The plot now queues the manifest itself.
+  - **Camp-seeded beds were not flowers.** `seedYardPlacements` mints a
+    `PlacedItem` with no `state`, and `asFlower` refuses one, so the two beds
+    a camp hands you never grew, never bred, never glinted, and answered the
+    water key with "nothing here is thirsty" — on a fresh save that is every
+    flower you own. They are now stamped with `initialFlowerState`, the same
+    stamp a bought bed gets.
+  - The glint is bloom-only by design (below), which left a watered seed,
+    sprout, bud or wilt with **no cue at all**. Every watered plant now
+    carries a small damp disc (`FlowerLook.damp`, named `garden-damp` on the
+    display list); a watered bloom keeps the full `Aqua_Ring` glint on top,
+    because that one also means "breeds tonight". Two marks, two facts,
+    neither carried by colour alone.
+  - The walk-up prompt reads the same state in WORDS: `Water` /
+    `Watered` / `Water (wilting)` — the only part of the garden a screen
+    reader's route reaches.
+  - A morning where nothing drank now says so (`story.home.garden.roll.quiet`)
+    instead of rolling in silence, which read as the roll never running.
+  - F3 → **Garden** grants beds + a watering can, plants a starter garden in
+    the yard, and turns the day over (`__pmdTestApi.plantStarterGarden`).
+    Before it, a fresh save could not reach a flower at all without the deed
+    ladder, the Wares counter and the editor.
 - **Cross-pollination**: at the day roll, every bloom that was watered picks
   one watered bloom in its 8-neighbourhood; if an empty, unblocked floor
   cell is adjacent to the pair, with `BALANCE.flowerBreedChance` a new

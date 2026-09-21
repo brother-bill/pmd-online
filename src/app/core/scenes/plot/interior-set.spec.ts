@@ -147,10 +147,23 @@ function build(
         text: (x: number, y: number, label: string) => make('text', x, y, [label]) as never,
         nameOf: (def: FurnitureDef) => def.label,
         swatchSkin: options.swatchSkin,
+        // The REAL format, straight off `DungeonLoaderService.atlasKey()`.
+        // Nothing in the app registers `<tileset>-atlas`, which is what this
+        // file asked for until 2026-09-20 — see `atlasKeyCalls` below.
+        atlasKey: (tileset: string) => {
+            atlasKeyCalls.push(tileset);
+            return `dungeon:atlas:${tileset}`;
+        },
         reducedMotion: options.reducedMotion,
     });
     return { set, added };
 }
+
+/** Tilesets `skinFor` asked the scene to name a key for, this build. */
+let atlasKeyCalls: string[] = [];
+beforeEach(() => {
+    atlasKeyCalls = [];
+});
 
 describe('interior placement redraw', () => {
     it.each([true, false])('draws the committed piece at its cell, with art loaded: %s', loaded => {
@@ -185,7 +198,7 @@ function handle(overrides: Partial<AnimatedPropHandle> = {}): AnimatedPropHandle
     };
 }
 
-const ATLAS_TEXTURE = 'StormySea1-atlas';
+const ATLAS_TEXTURE = 'dungeon:atlas:StormySea1';
 const ATLAS_FRAMES = [
     `${ATLAS_TEXTURE}|tileset_0_floor_0`,
     `${ATLAS_TEXTURE}|tileset_0_wall_0`,
@@ -292,6 +305,34 @@ describe('skinFor — an animated floor (doc 31 §2.2)', () => {
         expect(images).toHaveLength(12);
         expect(images.filter(i => i.args[1] === 'tileset_0_wall_0')).toHaveLength(4);
         expect(images.filter(i => i.args[1] === 'tileset_0_floor_0')).toHaveLength(8);
+    });
+
+    it('names the atlas through the SCENE, never a format of its own', () => {
+        // The bug this test exists for: `skinFor` used to build the key as
+        // `${tileset}-atlas`, a string `DungeonLoaderService` has never
+        // registered (it keys `dungeon:atlas:<tileset>`). Every atlas swatch —
+        // two per dungeon across 104 dungeons — therefore drew the flat tan
+        // rectangle, for every player, every time. One owner of the format.
+        const { added } = build(room({ floor: ATLAS_REF, wallpaper: ATLAS_REF }), {
+            textures: [ATLAS_TEXTURE],
+            frames: ATLAS_FRAMES,
+        });
+        // Once for the floor, once for the wall — `draw`'s order.
+        expect(atlasKeyCalls).toEqual(['StormySea1', 'StormySea1']);
+        expect(added.filter(a => a.kind === 'image').map(a => a.args[0])).not.toContain(
+            'StormySea1-atlas',
+        );
+        // …once per SECTION, never once per cell: a 4×3 room is 12 cells
+        // and the answer is the same for all of them (`draw`'s comment).
+    });
+
+    it('draws flat colour when the atlas is not in the registry', () => {
+        // `loadSwatchAtlases` fetches at most two per room and a 404 is
+        // remembered, so this is the steady state for a swatch whose atlas
+        // the CDN does not have — never a throw, never an empty room.
+        const { added } = build(room({ floor: ATLAS_REF, wallpaper: ATLAS_REF }));
+        expect(added.filter(a => a.kind === 'image')).toEqual([]);
+        expect(added.filter(a => a.kind === 'rectangle').length).toBe(4 * 3 + 2);
     });
 
     it('destroys every cell sprite on refresh — no strip outlives its room', () => {

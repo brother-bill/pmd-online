@@ -47,7 +47,8 @@ import {
     ensureSheetStrip,
     sheetStripHandle,
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
-import { isSheetSwatch } from '../../../shared/config/swatch-registry';
+import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-registry';
+import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
 import {
     AMBIENCE_EMITTERS,
@@ -69,7 +70,9 @@ import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
+    cellKey,
     exteriorSize,
+    footprintCells,
     itemAt,
     roomDoor,
     slotCap,
@@ -95,6 +98,7 @@ import type { ShadowArt } from './placed-props';
 import { SHADOW_SHEET } from '../../../shared/lib/home/furniture-draw';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
+import { flowerLook, plantedFlower } from '../../../shared/lib/home/garden';
 import { GardenService, isFlowerPlacement } from '../../services/home/garden.service';
 import type { GardenRollReport, WaterRefusal } from '../../services/home/garden.service';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
@@ -218,6 +222,14 @@ export class PlotScene extends DistrictScene {
     private readonly visits = inject(HomeVisitStore);
     private readonly bindings = inject(InputBindingsService);
     private readonly sheetLoader = inject(SheetLoaderService);
+    /**
+     * Read-only here: the plot never BUILDS a dungeon, it only borrows a
+     * dungeon's atlas to skin a wallpaper or a floor (`loadSwatchAtlases`).
+     * Sharing the dungeon's loader rather than keeping a second cache is
+     * what makes re-entering the house free, and what makes a dungeon run
+     * sweeping its atlases (`unloadAllExcept`) something the house notices.
+     */
+    private readonly dungeonLoader = inject(DungeonLoaderService);
     private readonly particles = inject(ParticleLoaderService);
     private readonly records = inject(TownRecordsService);
     private readonly garden = inject(GardenService);
@@ -442,6 +454,16 @@ export class PlotScene extends DistrictScene {
         // queued: they are the base class's, and it cannot know which camp
         // this is until `resolveDescriptor` has run (`resolvesDescriptorLate`).
         this.sheetLoader.preloadManifests(this);
+        // The PARTICLE registry, for the same reason and in the same breath
+        // (2026-09-20, ticket #437). Only HubWorldScene and DungeonScene
+        // queued it, so every particle the plot asks for resolved against
+        // whatever manifest a previous scene happened to leave in the
+        // service — and `resolveParticleKey` answers `null` rather than
+        // throwing, so the room's ambience, the watering drops and the
+        // `Aqua_Ring` glint all rendered NOTHING, silently, depending on
+        // which scene you reached the plot from. Watering that plays no
+        // splash is watering that looks like a dead key.
+        this.particles.preloadManifest(this);
         this.load.image('plot-sign', this.assetService.getAssetUrl('objects/Sign.None.png'));
 
         // Furniture props with real CDN art (doc 22 §8). Every other
@@ -462,6 +484,13 @@ export class PlotScene extends DistrictScene {
 
     protected override resetVisitState(): void {
         this.sheetLoader.initFromCache(this);
+        // Hand the queued manifest to the service (the twin of the line
+        // above — `preloadManifest` only fetches it; this is what makes
+        // `resolveParticleKey` able to answer). Guarded on the cache
+        // actually holding it: `initFromCache` ASSIGNS whatever it finds,
+        // so calling it after a 404 would replace a manifest another scene
+        // loaded successfully with `undefined`.
+        if (this.cache.json.get('particle_manifest')) this.particles.initFromCache(this);
         this.restaging = false;
         this.anchors = {};
         this.structure = undefined;
@@ -597,7 +626,13 @@ export class PlotScene extends DistrictScene {
             const sprites = driver.initSprites(at.x, at.y);
             driver.ensureAnimations();
             driver.setIdle('down');
-            sprites.sprite.setDepth(10);
+            // y-sorted like every other body in the yard, not the flat 10 this
+            // carried. A constant depth cannot express "in front of": it gives
+            // the same answer from the north as from the south, so the wares
+            // keeper drew over the player who was standing below him. Missed
+            // when the rest of the scene moved onto `residentDepth`.
+            sprites.sprite.setDepth(residentDepth(at.y));
+            sprites.shadow?.setDepth(residentDepth(at.y) - 0.001);
         } catch {
             /* the keeper's sprite is flavor — the counter still opens */
         }
@@ -616,6 +651,10 @@ export class PlotScene extends DistrictScene {
         // rolled second would show yesterday for a frame. Seeded on the plot
         // and the day, so arriving twice is arriving once.
         await this.rollGardenDay(report => void this.narrateRoll(report));
+        // Three awaits back — two CDN fetches and a save read — and any of
+        // them is long enough to leave the plot in. Everything below builds
+        // scene-owned state (a timer, a watcher, the yard's sprites).
+        if (!this.scene.isActive()) return;
         // Phaser owns this timer and destroys it on scene shutdown. Watering
         // also resolves the day immediately, so a press at midnight is safe.
         this.time.addEvent({
@@ -633,6 +672,7 @@ export class PlotScene extends DistrictScene {
         if (!this.roomScene) {
             await this.seedCampFlowers();
             await this.refreshYard();
+            if (!this.scene.isActive()) return;
             this.watchYard();
             // The camp's scenery and its water last and un-awaited: the painting
             // already has frame 0 of both composited (the Landing's rule, H3), so
@@ -924,9 +964,13 @@ export class PlotScene extends DistrictScene {
                 taken,
                 freeSlots: slotCap(this.editor.tier(), true) - room.placed.length,
             });
+            // The day the beds are planted on: the pointer the roll just
+            // resolved, asked of the service when the roll has not run.
+            const day = this.gardenDay ?? (await this.garden.today());
+            const planted = seeds.map(seed => plantedFlower(seed, day));
             await this.terrains.markSeeded(this.terrain.id);
-            if (seeds.length === 0 || !this.scene.isActive()) return;
-            await this.editor.applyRooms([{ ...room, placed: [...room.placed, ...seeds] }]);
+            if (planted.length === 0 || !this.scene.isActive()) return;
+            await this.editor.applyRooms([{ ...room, placed: [...room.placed, ...planted] }]);
         } catch (error) {
             // A camp that fails to hand over its flowers is a camp with
             // flowers painted on it — never a base that would not load.
@@ -1039,7 +1083,16 @@ export class PlotScene extends DistrictScene {
         }
         if (report.tickets > 0) lines.push('story.home.garden.roll.hybrid');
         if (report.completed.length > 0) lines.push('story.home.garden.roll.set-complete');
-        if (lines.length === 0) return;
+        // A morning where nothing happened is still a morning that HAPPENED,
+        // and the day boundary is the single least visible thing in this
+        // feature: an unwatered garden rolls over in total silence, which
+        // reads as the roll not having run rather than as the roll having
+        // found nothing to do. Said only on a plot that actually has flowers
+        // — on a bare camp it would be a line about nothing, every morning.
+        if (lines.length === 0) {
+            if (this.garden.gardenState().length === 0) return;
+            lines.push('story.home.garden.roll.quiet');
+        }
         await this.sayLines(lines);
     }
 
@@ -1133,6 +1186,7 @@ export class PlotScene extends DistrictScene {
 
     /** (Re)draw the yard. Cheap: the yard is 8×4 and slot-capped by tier. */
     private async refreshYard(): Promise<void> {
+        if (!this.scene.isActive()) return;
         const pending = this.yardRoom();
         if (!pending || pending.placed.length === 0) {
             this.yardSet?.destroy();
@@ -1180,16 +1234,58 @@ export class PlotScene extends DistrictScene {
      */
     private watchYard(): void {
         this.yardWatcher?.destroy();
-        this.yardWatcher = effect(
+        this.yardWatcher = this.sceneEffect(() => {
+            // Read both sources so the effect re-runs for either.
+            this.visits.snapshot();
+            this.editor.rooms();
+            untracked(() => void this.refreshYard());
+        });
+    }
+
+    /**
+     * An Angular `effect` that cannot outlive this Phaser scene.
+     *
+     * The two are on different clocks and neither knows about the other. An
+     * effect is scheduled by a SIGNAL write and flushed by Angular on its own
+     * microtask, so one dirtied on the way out of a scene runs AFTER Phaser
+     * has shut that scene down — and a shut-down scene has had its plugins
+     * torn out from under it (`ArcadePhysics.shutdown()` sets `this.add =
+     * null`, so `buildColliders`'s `scene.physics.add.staticGroup()` throws
+     * "Cannot read properties of null"). That is exactly how leaving the
+     * house after decorating crashed: `teardownInterior` threw partway
+     * through, never reached `roomWatcher.destroy()`, and the surviving
+     * watcher redrew a room whose scene no longer existed.
+     *
+     * The guard is the file's own `this.scene.isActive()` idiom, plus the
+     * half a plain guard cannot do: an effect that finds its scene gone is
+     * wrong FOREVER, not just this once, so it retires itself rather than
+     * waiting for a teardown that has already been and gone. `injector` is
+     * the app's — nothing else would ever collect these.
+     */
+    private sceneEffect(body: () => void): EffectRef {
+        // Annotated, not inferred: the body names `ref`, and an inferred type
+        // would be circular. The closure only ever RUNS after the assignment.
+        const ref: EffectRef = effect(
             () => {
-                // Read both sources so the effect re-runs for either.
-                this.visits.snapshot();
-                this.editor.rooms();
-                untracked(() => void this.refreshYard());
+                if (!this.scene.isActive()) {
+                    ref.destroy();
+                    return;
+                }
+                body();
             },
             { injector: this.injector },
         );
+        return ref;
     }
+
+    /**
+     * The plot y-sorts the leader itself (`updateYardWalkerDepth`), against
+     * the YARD's origin rather than the map's, and has to keep the walker
+     * where a chair or an open interior put them. Two handlers writing one
+     * sprite's depth is a flicker, so the base class's map-wide sort (W8)
+     * stands down here.
+     */
+    protected override updateWalkerDepth(): void {}
 
     /**
      * Y-sort the walker against the yard (doc 31 §2.3's "hub ambient-prop
@@ -1517,8 +1613,99 @@ export class PlotScene extends DistrictScene {
             const report = await this.garden.rollForSleep();
             this.gardenDay = report.dayKey;
             this.lastRoll = report;
+            // Redraw, as `debugAdvanceGardenDay` does: a night that changed
+            // the garden and left yesterday's picture on screen is a probe
+            // (and a debug-menu click) that cannot see its own result.
+            this.refreshInterior();
+            await this.refreshYard();
         }
         return this.debugGarden();
+    }
+
+    /**
+     * Plant the `?debug` starter garden in the yard (owner request
+     * 2026-09-20) — the reachability half of "I cannot see the watering
+     * mechanic".
+     *
+     * A fresh save's route to a flower is: earn the plot beat, buy four
+     * deeds, buy beds at Wares, open the editor and place them, buy a can.
+     * That is a long way to go to find out whether watering draws anything,
+     * and the debug menu's Base-building block stopped one step short of it.
+     * This puts `BALANCE.debugStarterGarden` into the first free yard cells
+     * in reading order, which — because `flowersTouch` is the 8-neighbourhood
+     * — leaves each species' beds touching and therefore able to CROSS, not
+     * merely clone.
+     *
+     * Everything else is the real path: `initialFlowerState` is the same
+     * stamp a bought bed gets (bloomed, watered today, so they breed at the
+     * FIRST roll after this one), `applyRooms` is the editor's own write, and
+     * the slot cap is the tier's. Refuses on somebody else's plot (MP-1) and
+     * when the yard is full, out loud, rather than silently planting nothing.
+     */
+    async debugPlantGarden(): Promise<{ planted: number; reason?: string }> {
+        if (this.visits.readOnly()) return { planted: 0, reason: 'visiting' };
+        const room = this.yardRoom();
+        if (!room) return { planted: 0, reason: 'no-yard' };
+        const free = this.freeYardCells(room);
+        const day = this.gardenDay ?? (await this.garden.today());
+        if (!this.scene.isActive()) return { planted: 0, reason: 'left-the-plot' };
+
+        let slots = slotCap(this.editor.tier(), true) - room.placed.length;
+        const planted: PlacedItem[] = [];
+        let cursor = 0;
+        for (const row of BALANCE.debugStarterGarden) {
+            for (let n = 0; n < row.count; n++) {
+                if (slots <= 0 || cursor >= free.length) break;
+                const def = getFurnitureDef(row.furnitureId);
+                if (!def) break;
+                const cell = free[cursor++];
+                planted.push(plantedFlower({
+                    // Derived from the CELL, like the camp's own seeding: a
+                    // second click must not mint a second bed on top of the
+                    // first (`validatePlacement` would take it, and then the
+                    // editor could never pick either of them up).
+                    instanceId: `${def.id}-debug-${cell.x}-${cell.y}`,
+                    furnitureId: def.id,
+                    x: cell.x,
+                    y: cell.y,
+                    rot: 0,
+                    layer: def.layer,
+                }, day));
+                slots--;
+            }
+        }
+        if (planted.length === 0) return { planted: 0, reason: 'no-room' };
+        await this.editor.applyRooms([{ ...room, placed: [...room.placed, ...planted] }]);
+        if (!this.scene.isActive()) return { planted: planted.length };
+        await this.refreshYard();
+        return { planted: planted.length };
+    }
+
+    /**
+     * Yard cells nothing stands on and the terrain allows, in reading order.
+     *
+     * Reading order is what makes the beds above land in a touching run, and
+     * it is the same order `breedingCells` sorts its candidates into — so a
+     * spec that predicts where a seedling lands is reading one convention,
+     * not two.
+     */
+    private freeYardCells(room: RoomLayout): { x: number; y: number }[] {
+        const blocked = this.editor.blockedGround();
+        const taken = new Set<string>();
+        for (const item of room.placed) {
+            const def = getFurnitureDef(item.furnitureId);
+            if (!def) continue;
+            for (const cell of footprintCells(def, item)) taken.add(cellKey(cell.x, cell.y));
+        }
+        const out: { x: number; y: number }[] = [];
+        for (let y = 0; y < room.h; y++) {
+            for (let x = 0; x < room.w; x++) {
+                const key = cellKey(x, y);
+                if (blocked.has(key) || taken.has(key)) continue;
+                out.push({ x, y });
+            }
+        }
+        return out;
     }
 
     /** Advance a day for the ?debug probe without changing the real daily clock. */
@@ -1533,9 +1720,33 @@ export class PlotScene extends DistrictScene {
 
     /** "Sit", "Read" … — or the piece's name when the verb will refuse. */
     private interactionLabel(interaction: HomeInteraction): string {
-        return interaction.kind === 'verb'
-            ? this.storyText(interaction.target.verb.nameKey)
-            : this.storyText(interaction.target.def.nameKey);
+        if (interaction.kind !== 'verb') return this.storyText(interaction.target.def.nameKey);
+        const verb = interaction.target.verb;
+        return this.storyText(
+            verb.verb === 'water'
+                ? this.waterLabelKey(interaction.target.item)
+                : verb.nameKey,
+        );
+    }
+
+    /**
+     * What the prompt says over a flower — the cheapest legibility the
+     * garden has, and the only one that reaches a screen reader's route
+     * (the prompt is the one piece of garden state rendered as WORDS).
+     *
+     * Three states, because three different things happen if you press:
+     * "Water" pours, "Watered" refuses with `already-watered`, and a wilting
+     * bed is the one case where NOT pressing costs you the plant tomorrow
+     * (`flowerDeathDays`). Reading them off `flowerLook` rather than off the
+     * raw state keeps this and the on-screen mark answering out of one
+     * function — a prompt that said "Watered" over a flower drawn dry would
+     * be worse than either.
+     */
+    private waterLabelKey(item: PlacedItem): string {
+        const look = flowerLook(item, this.gardenDay);
+        if (look?.damp) return 'story.home.interact.verb.water-done';
+        if (look?.stage === 'wilted') return 'story.home.interact.verb.water-wilted';
+        return 'story.home.interact.verb.water';
     }
 
     private interact(): void {
@@ -2123,14 +2334,20 @@ export class PlotScene extends DistrictScene {
     }
 
     private teardownInterior(): void {
-        // Effects first: the ambience and the tint are drawn INTO the room,
+        // The WATCHER first, before anything that can throw. Everything below
+        // tears down Phaser objects, and on a shutdown path Phaser has already
+        // destroyed some of them — a throw in the middle used to leave this
+        // effect alive on a dead scene, which is the crash this ordering
+        // exists to prevent (see `sceneEffect`). Nothing else here can
+        // resurrect work; the watcher can.
+        this.roomWatcher?.destroy();
+        this.roomWatcher = undefined;
+        // Then effects: the ambience and the tint are drawn INTO the room,
         // and the bgm has to hand the plot's own theme back before the fade.
         this.clearRoomEffects();
         this.houseSet?.destroy();
         this.houseSet = undefined;
         this.stagedRoom = undefined;
-        this.roomWatcher?.destroy();
-        this.roomWatcher = undefined;
         this.cursorRect?.destroy();
         this.cursorRect = undefined;
         this.cursorLabel?.destroy();
@@ -2154,12 +2371,11 @@ export class PlotScene extends DistrictScene {
         // Keep the picture in step with whichever room it is drawing: an
         // editor commit at home, or an owner redecorating around a live
         // visitor (doc 22 §6.1 re-sends the snapshot on commit).
-        this.roomWatcher = effect(
-            () => {
-                this.editor.open(); // Reconcile the walker when the editor closes.
-                const next = this.viewRoom() ?? tentRoom();
-                untracked(() => {
-                    if (!next) return;
+        this.roomWatcher = this.sceneEffect(() => {
+            this.editor.open(); // Reconcile the walker when the editor closes.
+            const next = this.viewRoom() ?? tentRoom();
+            untracked(() => {
+                if (!next) return;
                     // A room SWITCH is not a commit. The editor's room
                     // buttons move between the cabin (12x8) and the yard
                     // (8x4), and everything geometric here — the origin the
@@ -2170,35 +2386,37 @@ export class PlotScene extends DistrictScene {
                     // whose cells the validator then refused with the click
                     // landing nowhere near where it was aimed: the second
                     // half of the playtest's dead clicks (2026-09-15).
-                    // Restage instead, so the geometry is the room's own.
-                    if (!this.houseSet || !this.sameShape(next)) {
-                        this.stageRoom(next);
-                        // The residents were stood on the OLD room's cells,
-                        // and a restage moved the origin out from under them.
-                        // They are part of the picture, so they move with it.
-                        void this.respawnResidents(next);
-                    } else {
-                        // Draw what we have NOW — the room must never lag a
-                        // commit behind — then, if this commit introduced a
-                        // flower whose atlas is not in yet, draw again once
-                        // it lands. The second pass re-reads the current room
-                        // rather than closing over `next`, so a burst of
-                        // commits cannot repaint a stale one.
-                        this.houseSet.refresh(next);
-                        this.refreshRoomPhysics(next);
+                // Restage instead, so the geometry is the room's own.
+                if (!this.houseSet || !this.sameShape(next)) {
+                    this.stageRoom(next);
+                    // The residents were stood on the OLD room's cells,
+                    // and a restage moved the origin out from under them.
+                    // They are part of the picture, so they move with it.
+                    void this.respawnResidents(next);
+                } else {
+                    // Draw what we have NOW — the room must never lag a
+                    // commit behind — then, if this commit introduced a
+                    // flower whose atlas is not in yet, draw again once
+                    // it lands. The second pass re-reads the current room
+                    // rather than closing over `next`, so a burst of
+                    // commits cannot repaint a stale one.
+                    this.houseSet.refresh(next);
+                    this.refreshRoomPhysics(next);
+                }
+                this.applyRoomEffects();
+                void this.loadAnimatedProps(next).then(loaded => {
+                    // A CDN fetch is long enough to walk out of the house in:
+                    // the effect's own guard was true when this started and
+                    // says nothing about now.
+                    if (!this.scene.isActive()) return;
+                    const current = this.viewRoom();
+                    if (loaded && current && this.houseSet) {
+                        this.houseSet.refresh(current);
+                        this.applyRoomEffects();
                     }
-                    this.applyRoomEffects();
-                    void this.loadAnimatedProps(next).then(loaded => {
-                        const current = this.viewRoom();
-                        if (loaded && current && this.houseSet) {
-                            this.houseSet.refresh(current);
-                            this.applyRoomEffects();
-                        }
-                    });
                 });
-            },
-            { injector: this.injector },
-        );
+            });
+        });
     }
 
     /**
@@ -2256,6 +2474,7 @@ export class PlotScene extends DistrictScene {
             animatedProp: (def: FurnitureDef) =>
                 animatedPropHandle(this, this.sheetLoader, def.baseTexture),
             swatchSkin: (ref: SheetSwatchRef) => this.swatchSkin(ref),
+            atlasKey: (tileset: string) => this.dungeonLoader.atlasKey(tileset),
             reducedMotion: this.prefersReducedMotion,
             shadow: this.shadowArt,
             gardenDay: () => this.gardenDay,
@@ -2395,6 +2614,10 @@ export class PlotScene extends DistrictScene {
                 y: 1 + (i * 5) % Math.max(1, room.h - 1),
             };
             const world = cellToWorld(this.houseOrigin, cell.x, cell.y);
+            // Asked BEFORE the loader is, not just after: the atlas fetch is
+            // inside `playLoopAt`, so a scene that died during the previous
+            // emitter's fetch would otherwise have this one built on it.
+            if (!this.scene.isActive()) return;
             const instance = await this.particles.playLoopAt(
                 this,
                 key,
@@ -2474,9 +2697,18 @@ export class PlotScene extends DistrictScene {
         let loadedAny = false;
         for (const key of keys) {
             if (this.sheetLoader.isLoaded('objects', key)) continue;
+            // Same guard, and the same reason, as `loadSwatchAtlases`'s: a
+            // scene that went away while one sheet was in flight must not
+            // queue the next into a dead loader.
+            if (!this.scene.isActive()) return loadedAny;
             loadedAny = (await ensureAnimatedProp(this, this.sheetLoader, key)) || loadedAny;
         }
-        return (await this.loadSwatchSheets(room)) || loadedAny;
+        // Both halves of the SURFACE, and both ORed in: either one landing
+        // is a reason to redraw, and `||` on an already-true flag must not
+        // short-circuit the fetch the other half still has to do.
+        const sheets = await this.loadSwatchSheets(room);
+        const atlases = await this.loadSwatchAtlases(room);
+        return sheets || atlases || loadedAny;
     }
 
     /**
@@ -2495,11 +2727,55 @@ export class PlotScene extends DistrictScene {
         for (const ref of [room.wallpaper, room.floor] as (SwatchRef | undefined)[]) {
             if (!isSheetSwatch(ref)) continue;
             if (this.sheetLoader.isLoaded('objects', ref.sheet)) continue;
+            if (!this.scene.isActive()) return loadedAny;
             const ok = await ensureSheetStrip(this, this.sheetLoader, ref.sheet, {
                 fps: ref.fps,
                 loop: true,
             });
             loadedAny = ok || loadedAny;
+        }
+        return loadedAny;
+    }
+
+    /**
+     * Fetch the dungeon atlas behind a STILL wallpaper or floor (doc 22 §5.3)
+     * — the other half of `loadSwatchSheets`, and the larger one: an atlas
+     * swatch is two rows per dungeon across 104 dungeons, so this is very
+     * nearly the whole catalogue.
+     *
+     * Nothing used to do this. `interior-set.ts` drew a swatch's still twin
+     * only when its atlas HAPPENED to be in the texture registry from a
+     * dungeon visited earlier in the session, so a decorated room was flat
+     * `0xd9b06a` tan almost always — the "swatches aren't working, I only see
+     * brown floor" report. (It was worse than intermittent: the key it asked
+     * for was not one anything registers. See `InteriorSetOptions.atlasKey`.)
+     *
+     * At most TWO per room — the wall's and the floor's, deduplicated, and
+     * only the ones this room actually names. A dungeon atlas is a real
+     * download; prefetching the catalogue would be 104 of them to draw one
+     * wall. Everything after the first is free:
+     *
+     *  - the texture is already in the registry (this visit, an earlier one,
+     *    or a dungeon run) → no request, and no redraw either;
+     *  - the loader already has it → `load()` returns without fetching;
+     *  - it 404'd once → remembered as `error`, and skipped, which is what
+     *    keeps the commit watcher from re-HEADing the CDN after every single
+     *    editor action. A missing atlas just stays flat colour.
+     */
+    private async loadSwatchAtlases(room: RoomLayout): Promise<boolean> {
+        let loadedAny = false;
+        const asked = new Set<string>();
+        for (const ref of [room.wallpaper, room.floor] as (SwatchRef | undefined)[]) {
+            const tileset = atlasSwatch(ref)?.tileset;
+            if (!tileset || asked.has(tileset)) continue;
+            asked.add(tileset);
+            if (this.textures.exists(this.dungeonLoader.atlasKey(tileset))) continue;
+            if (this.dungeonLoader.get(tileset)?.state === 'error') continue;
+            // A scene that went away while the wall's atlas was in flight must
+            // not queue the floor's into a dead loader; the callers re-read the
+            // room after the await for the same reason.
+            if (!this.scene.isActive()) return loadedAny;
+            loadedAny = !!(await this.dungeonLoader.load(this, tileset)) || loadedAny;
         }
         return loadedAny;
     }
@@ -2598,6 +2874,7 @@ export class PlotScene extends DistrictScene {
         this.dialogBusy = true;
         void firstValueFrom(ref.closed).then(async () => {
             this.dialogBusy = false;
+            if (!this.scene.isActive()) return;
             // Somebody may have moved in or out — redraw the room's people
             const room = this.viewRoom();
             if (!room) return;
@@ -2746,6 +3023,11 @@ export class PlotScene extends DistrictScene {
      */
     private startResidentWander(room: RoomLayout): void {
         this.residentTimer?.destroy();
+        this.residentTimer = undefined;
+        // Reached after `spawnResidents`' per-resident CDN fetches, so the
+        // scene may be gone; `this.time` on a dead one queues a timer nothing
+        // will ever destroy.
+        if (!this.scene.isActive()) return;
         if (this.prefersReducedMotion) return;
         this.residentTimer = this.time.addEvent({
             // The room's mood sets the cadence (doc 31 §2.2): a lively room
@@ -2869,6 +3151,13 @@ export class PlotScene extends DistrictScene {
     // ─── helpers ───
 
     protected override onShutdown(): void {
+        // Both watchers before anything else, for `teardownInterior`'s reason:
+        // a throw anywhere below must not be able to leave an Angular effect
+        // pointed at a scene Phaser has already shut down.
+        this.yardWatcher?.destroy();
+        this.yardWatcher = undefined;
+        this.roomWatcher?.destroy();
+        this.roomWatcher = undefined;
         this.editor.setInsideHouse(false);
         // The room's editor can still decorate this yard. Retain its terrain
         // mask across a room handoff; clear it when leaving the base entirely.
@@ -2881,8 +3170,6 @@ export class PlotScene extends DistrictScene {
         this.teardownInterior();
         this.sitting = undefined;
         this.yardInteraction = undefined;
-        this.yardWatcher?.destroy();
-        this.yardWatcher = undefined;
         this.yardSet?.destroy();
         this.yardSet = undefined;
         // Leaving the plot ends any visit: presence must stop claiming a

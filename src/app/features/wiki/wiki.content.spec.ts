@@ -1,9 +1,25 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { WIKI_SECTIONS, TYPE_CHART, ACCURACY_STAGES } from './wiki.content';
+import {
+    ABILITY_COUNTS, ABILITY_TABLE, ACCURACY_STAGES, BLOCKED_MOVES, FOOD_TABLE,
+    HELD_TABLE, IQ_COUNTS, IQ_TABLE, MOVE_SUPPORT, RANK_TABLE, SEED_ORB_TABLE,
+    SPECS_TABLE, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TRAP_TABLE_WIKI,
+    TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE, XRAY_ITEMS,
+    ZOOM_ITEMS,
+} from './wiki.content';
 import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
+import { BALANCE } from '../../shared/config/balance.config';
+import { ITEM_REGISTRY, canZoomDungeon, minimapRevealsFor } from '../../shared/config/item-registry';
+import { RANK_TIERS } from '../../shared/config/rank.config';
+import { TOWN_FEATURES } from '../../shared/config/town-features';
+import { TRAP_DEFS } from '../../shared/config/trap-table';
+import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
+import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
+import { STATUS_META } from '../../shared/lib/dungeon/turn-system/status-engine';
+import { isMoveImplemented } from '../../shared/lib/dungeon/turn-system/move-support';
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
+const cwd = (): string => nodeProcess?.cwd() ?? '';
 
 describe('player wiki reference integrity', () => {
     it('keeps every section addressable and every cited source present', () => {
@@ -11,26 +27,42 @@ describe('player wiki reference integrity', () => {
         expect(new Set(ids).size).toBe(ids.length);
         for (const section of WIKI_SECTIONS) {
             expect(section.id).toMatch(/^[a-z]+(?:-[a-z]+)*$/);
+            expect(section.summary.length, section.id).toBeGreaterThan(0);
             expect(section.topics.length).toBeGreaterThan(0);
             expect(section.sources.length).toBeGreaterThan(0);
             for (const source of section.sources) {
-                expect(existsSync(join(nodeProcess?.cwd() ?? '', source)), source).toBe(true);
+                expect(existsSync(join(cwd(), source)), source).toBe(true);
             }
             for (const topic of section.topics) {
-                if (topic.table) {
-                    for (const row of topic.table.rows) {
-                        expect(row.length, topic.table.caption).toBe(topic.table.headings.length);
+                // No topic is a heading with nothing under it.
+                const hasBody = !!(topic.paragraphs?.length || topic.bullets?.length
+                    || topic.table || topic.extraTable || topic.links?.length
+                    || topic.note || topic.difference);
+                expect(hasBody, `${section.id} / ${topic.title}`).toBe(true);
+                for (const table of [topic.table, topic.extraTable]) {
+                    if (!table) continue;
+                    expect(table.rows.length, table.caption).toBeGreaterThan(0);
+                    for (const row of table.rows) {
+                        expect(row.length, table.caption).toBe(table.headings.length);
+                        for (const cell of row) {
+                            expect(typeof cell, table.caption).toBe('string');
+                        }
                     }
                 }
                 for (const link of topic.links ?? []) {
                     if (link.href.startsWith('/asset-attribution/')) {
-                        expect(existsSync(join(nodeProcess?.cwd() ?? '', 'public', link.href)), link.href).toBe(true);
+                        expect(existsSync(join(cwd(), 'public', link.href)), link.href).toBe(true);
                     } else {
                         expect(new URL(link.href).protocol).toBe('https:');
                     }
                 }
             }
         }
+    });
+
+    it('carries the sections the page header links to by name', () => {
+        // wiki.component.html points at #gaps from the "how to read this" block.
+        expect(WIKI_SECTIONS.map(s => s.id)).toContain('gaps');
     });
 
     it('documents PMD factors and separates declared immunity from actual damage', () => {
@@ -49,5 +81,144 @@ describe('player wiki reference integrity', () => {
         expect(ACCURACY_STAGES.rows).toHaveLength(21);
         expect(ACCURACY_STAGES.rows[10]).toEqual(['0', '×1']);
         expect(ACCURACY_STAGES.rows[12]).toEqual(['+2', '×1.25']);
+    });
+});
+
+/**
+ * The derived half. Every table below is generated from a registry the game
+ * itself runs on, so these tests are not checking prose — they check that the
+ * few things the wiki still has to KNOW (which traps do what, which abilities
+ * and IQ skills are inert, which conditions do not exist) have not drifted
+ * away from the registry they describe. A gap that gets built should turn one
+ * of these red on the day it lands, which is the only reliable reminder.
+ */
+describe('player wiki derived tables', () => {
+    it('describes exactly the traps the trap table can lay', () => {
+        const documented = Object.keys(WIKI_CURATED.trapEffects).sort();
+        const shipped = TRAP_DEFS.map(def => def.type).sort();
+        expect(documented).toEqual(shipped);
+        expect(TRAP_TABLE_WIKI.rows).toHaveLength(TRAP_DEFS.length);
+        for (const text of Object.values(WIKI_CURATED.trapEffects)) {
+            expect(text.length).toBeGreaterThan(20);
+        }
+    });
+
+    it('partitions every status across the Wonder Tile rule', () => {
+        const cured = WONDER_TILE_TABLE.rows[0][1].split(', ').filter(Boolean);
+        const kept = WONDER_TILE_TABLE.rows[1][1].split(', ').filter(Boolean);
+        const labels = Object.values(STATUS_META).map(meta => meta.label);
+        expect([...cured, ...kept].sort()).toEqual([...labels].sort());
+    });
+
+    it('lists every status the engine models, and no condition twice', () => {
+        expect(STATUS_TABLE.rows).toHaveLength(Object.keys(STATUS_META).length);
+        const labels = new Set(Object.values(STATUS_META).map(meta => meta.label));
+        expect(STATUS_TABLE.rows.every(row => labels.has(row[0]))).toBe(true);
+        // A condition that gets BUILT must leave the "not modelled" list.
+        for (const missing of WIKI_CURATED.unmodelledStatuses) {
+            expect(labels.has(missing), `${missing} now exists — update the wiki`).toBe(false);
+        }
+        expect(new Set(WIKI_CURATED.unmodelledStatuses).size)
+            .toBe(WIKI_CURATED.unmodelledStatuses.length);
+    });
+
+    it('splits moves with the engine’s own check and explains every blocked one', () => {
+        expect(MOVE_SUPPORT.total).toBeGreaterThan(800);
+        expect(MOVE_SUPPORT.implemented).toBeLessThan(MOVE_SUPPORT.total);
+        expect(MOVE_SUPPORT.statusImplemented).toBeLessThanOrEqual(MOVE_SUPPORT.statusTotal);
+        // Every bucket the classifier can produce has a row in the table.
+        for (const reason of MOVE_SUPPORT.blocked.keys()) {
+            expect(WIKI_CURATED.blockedReasonOrder, reason).toContain(reason);
+        }
+        const listed = BLOCKED_MOVES.rows.flatMap(row => row[2].split(', '));
+        expect(listed).toHaveLength(MOVE_SUPPORT.total - MOVE_SUPPORT.implemented);
+        expect(new Set(listed).size).toBe(listed.length);
+        for (const name of listed) {
+            expect(isMoveImplemented(name), `${name} is implemented but listed as blocked`)
+                .toBe(false);
+        }
+        // Counts in the table agree with the names beside them.
+        for (const row of BLOCKED_MOVES.rows) {
+            expect(Number(row[1]), row[0]).toBe(row[2].split(', ').length);
+        }
+    });
+
+    it('marks an ability inert only while its mechanic really is none', () => {
+        expect(ABILITY_TABLE.rows).toHaveLength(Object.keys(PMD_ABILITY_EFFECTS).length);
+        for (const name of Object.keys(WIKI_CURATED.abilityHandledElsewhere)) {
+            const effect = PMD_ABILITY_EFFECTS[name];
+            expect(effect, `${name} left the ability table`).toBeDefined();
+            expect(effect.mechanic.kind, `${name} gained a mechanic — update the wiki`)
+                .toBe('none');
+        }
+        const inert = Object.values(PMD_ABILITY_EFFECTS).filter(
+            e => e.mechanic.kind === 'none' && !WIKI_CURATED.abilityHandledElsewhere[e.name],
+        );
+        expect(ABILITY_COUNTS.inert).toBe(inert.length);
+        expect(ABILITY_COUNTS.total).toBe(Object.keys(PMD_ABILITY_EFFECTS).length);
+        const stated = ABILITY_TABLE.rows.filter(row => row[1] === 'Described only — no effect yet');
+        expect(stated).toHaveLength(inert.length);
+    });
+
+    it('names only real IQ skills as inert', () => {
+        expect(IQ_TABLE.rows).toHaveLength(IQ_SKILLS.length);
+        const known = new Set(IQ_SKILLS.map(skill => skill.name));
+        for (const name of Object.keys(WIKI_CURATED.iqSkillsInert)) {
+            expect(known.has(name), `${name} is not an IQ skill`).toBe(true);
+        }
+        expect(IQ_COUNTS.total).toBe(IQ_SKILLS.length);
+        expect(IQ_COUNTS.inert).toBe(Object.keys(WIKI_CURATED.iqSkillsInert).length);
+        expect(IQ_COUNTS.inert).toBeLessThan(IQ_COUNTS.total);
+    });
+
+    it('builds the item catalogue from the registry and covers everything but furniture', () => {
+        const names = new Set(Object.values(ITEM_REGISTRY).map(item => item.name));
+        const catalogue = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE];
+        const listed = catalogue.flatMap(table => table.rows.map(row => row[0]));
+        for (const name of listed) expect(names.has(name), name).toBe(true);
+        expect(new Set(listed).size, 'an item is listed in two catalogue tables').toBe(listed.length);
+        const nonFurniture = Object.values(ITEM_REGISTRY).filter(i => i.category !== 'furniture');
+        expect(listed).toHaveLength(nonFurniture.length);
+        for (const table of catalogue) {
+            for (const row of table.rows) expect(row[1].length, row[0]).toBeGreaterThan(5);
+        }
+    });
+
+    it('finds the Specs by the flags the engine gates on, not by id', () => {
+        // Both pairs are found by `held` flags, so a rename is fine and a
+        // REMOVED flag is what should go red: the prose around SPECS_TABLE
+        // describes a gate that would no longer exist.
+        expect(XRAY_ITEMS.length).toBeGreaterThan(0);
+        expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
+        expect(SPECS_TABLE.rows).toHaveLength(XRAY_ITEMS.length + ZOOM_ITEMS.length);
+        for (const item of XRAY_ITEMS) {
+            const reveals: readonly string[] = minimapRevealsFor(item.id);
+            expect(reveals.length, item.name).toBeGreaterThan(0);
+            // Stairs and traps are deliberately not revealable — the wiki
+            // explains why, and would be wrong the moment either appears.
+            for (const kind of reveals) {
+                expect(['items', 'foes'], item.name).toContain(kind);
+            }
+        }
+        for (const item of ZOOM_ITEMS) {
+            expect(canZoomDungeon(item.id), item.name).toBe(true);
+        }
+        // The gate itself: with the switch on, an empty hand cannot zoom.
+        expect(canZoomDungeon(null)).toBe(!BALANCE.dungeonZoomRequiresSpecs);
+        // And the bounds the prose quotes are the bounds the camera uses.
+        expect(BALANCE.dungeonZoom.min).toBeLessThan(BALANCE.dungeonZoom.base);
+        expect(BALANCE.dungeonZoom.max).toBeGreaterThan(BALANCE.dungeonZoom.base);
+    });
+
+    it('gives every town feature a player-facing name', () => {
+        for (const feature of TOWN_FEATURES) {
+            expect(WIKI_CURATED.townFeatureNames[feature.id], feature.id).toBeTruthy();
+        }
+    });
+
+    it('reproduces the rank ladder row for row', () => {
+        expect(RANK_TABLE.rows).toHaveLength(RANK_TIERS.length);
+        expect(RANK_TABLE.rows.map(row => row[0])).toEqual(RANK_TIERS.map(tier => tier.name));
+        expect(RANK_TABLE.rows[0][2]).toBe(String(RANK_TIERS[0].bagSlots));
     });
 });

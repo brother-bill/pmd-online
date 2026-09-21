@@ -1,0 +1,1448 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    HostListener,
+    computed,
+    effect,
+    inject,
+    signal,
+} from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { RhythmService } from '../../../../core/services/rhythm/rhythm.service';
+import {
+    LANE_GLYPH,
+    RHYTHM,
+    RHYTHM_LANES,
+    gradeKey,
+    laneNameKey,
+    type RhythmLane,
+} from '../../../config/rhythm.config';
+import { prefersReducedMotion } from '../../../lib/motion/reduced-motion';
+import { comboMultiplier } from '../../../lib/minigames/rhythm/rhythm-scoring';
+import { laneForKey } from '../../../lib/minigames/rhythm/rhythm-input';
+
+/** One judgement, frozen for the pop animation. A new `id` restarts it. */
+interface JudgementFlash {
+    id: number;
+    text: string;
+    kind: 'hit' | 'miss';
+    judgement: string;
+    /** `early` / `late` key, or '' when the hit was dead on (or a miss). */
+    timing: string;
+}
+
+/**
+ * The note highway (doc 26 §10.5) — DOM over the club scene, the same shape as
+ * `FishingOverlayComponent`: the rules live in `RhythmService` /
+ * `RhythmMachine`, and this component only forwards input and draws.
+ *
+ * ## Why DOM and not the canvas
+ *
+ * Because the highway is the part a player has to READ, and the browser is
+ * better at text than Phaser is: real focus, real `role`s, a real live region,
+ * and font sizes that follow the app's `--ui-font-scale` instead of being
+ * baked into a texture. The club — spotlights, dancers, the star — is canvas,
+ * where it belongs.
+ *
+ * ## The third pass (owner playtest 2026-09-20): "it doesn't match"
+ *
+ * "Is the rhythm game using the phaser canvas or is it an angular dialog?
+ * because it looks odd and doesn't match the rest of the UI / games." The
+ * architecture was never the problem — fishing is the same DOM overlay and
+ * fits in fine. The problem was that this overlay wore chrome of its own
+ * invention instead of the app's, and one line of that was doing most of the
+ * damage: **it never declared a font-family**, so every word on it rendered in
+ * the browser's default serif while the menu three inches away rendered in
+ * Pokemon-MD. What it wears now, and where each piece comes from:
+ *
+ * - **The game font, pixelated.** `var(--font-family-base)` +
+ *   `image-rendering: pixelated` + `-webkit-font-smoothing: none`, the same
+ *   three lines every HUD panel and `pmd-menu-panel.scss` carry.
+ * - **The in-play surfaces are HUD panels**, not bespoke ones: the topbar,
+ *   the highway, the two towers and the legend are all
+ *   `var(--hud-panel-bg)` + `var(--hud-panel-border)` + a 4px radius +
+ *   `var(--hud-text-shadow)`, which is exactly what `dungeon-status-panel`,
+ *   `dungeon-floor-banner`, `party-sidebar` and the fishing panel are. The
+ *   0.8-black token is also *more* opaque than the purple wash it replaces,
+ *   so the notes read better over a room full of spotlights, not worse.
+ * - **The results panel is a DIALOG**, because that is what it is: the
+ *   `PmdDialogFrame` chrome — `rgba(16, 24, 48, 0.97)` fill, the
+ *   `--pmd-menu-border` 9-slice over a `#f8f8f8` fallback, an 8px radius,
+ *   `14px 18px` of padding — copied value for value. Every one of those
+ *   lengths is multiplied by `--ui-font-scale` here: the frame is SCREEN
+ *   space (`zoom: --ui-magnification`) and this is DESIGN space, so a raw
+ *   6px border would have drawn at a third of the dialog's weight. Font
+ *   sizes were already multiplied for the same reason; chrome is not
+ *   special, it was just never stated.
+ * - **Gold is the accent**, `var(--pmd-gold)`, because it is the app's —
+ *   the progress fill, the count-in ring and the payout all use it instead
+ *   of a cyan-to-pink gradient that appears nowhere else in the game.
+ *
+ * One real bug fell out of the audit: the old results panel said
+ * `border: 3px solid var(--pmd-menu-border, #6a5acd)`. `--pmd-menu-border` is
+ * a border-IMAGE value (`url(…) 8`), and substituting it into the `border`
+ * shorthand invalidates the whole declaration at computed-value time, so the
+ * panel had a border only until the CDN asset finished loading and none
+ * afterwards. Same trap the home editor's d-pad documents. The correct idiom
+ * is the frame's: a `border` shorthand with a real fallback colour, and
+ * `border-image` on its own line.
+ *
+ * ## Fitting the box, which is not always 1920x1080
+ *
+ * `--ui-box-w/h` is the design box, and it is sized to the CONTAINER rather
+ * than pinned (`ui-scale.config.ts`). On a 16:9 screen it is 1920x1080 and
+ * every length below lands on its authored value. On a portrait phone the
+ * canvas is a **390x180 strip** with the touch deck under it, so the box is
+ * ~900x415 — and the old fixed `640px` highway plus a fixed `996px` stage
+ * drew a third of the game outside the canvas, where `base-ui-overlay`'s
+ * `overflow: hidden` ate it. Measured 2026-09-20: the hit line, both
+ * receptors rows and the whole results panel were simply not on screen.
+ *
+ * So every structural length is `min()`/`clamp()`ed against the box, and the
+ * hit line is a FRACTION of the highway (0.206, the 132/640 the feel was
+ * tuned at) rather than a constant, which keeps `notePercent`'s 79% landing
+ * on it at any height. The two display numerals additionally cap at a
+ * fraction of the box height — body text never does, because it is already
+ * at the legibility floor and shrinking it is the one thing the floor exists
+ * to prevent.
+ *
+ * ## The accessibility argument (WCAG 2.2 AA)
+ *
+ * - **1.4.1 Use of Colour.** A lane is identified by its fixed position, by
+ *   the glyph drawn on its receptor AND on every note in it, and by its
+ *   accessible name. Colour is a fourth, decorative channel; removing it
+ *   entirely would lose nothing a player needs. The same rule holds for
+ *   everything the second pass added: the combo tier carries a number
+ *   (`×1.5`), not just a hue, and every tally row is labelled.
+ * - **2.3.1 Three Flashes.** Nothing here blinks. The receptor's acknowledge
+ *   is a 90ms fade on an element a fraction of a percent of the screen —
+ *   nowhere near the "large area" a general flash needs — and the combo tier
+ *   and the hit line breathe on ~1.2s cycles, under one flash a second.
+ * - **2.3.3 Animation from Interactions (AAA, honoured anyway).** The notes
+ *   themselves cannot stop moving — that IS the game — but every decorative
+ *   motion (the receptor pulse, the judgement pop, the combo breath, the
+ *   club's spotlight sweep and its RGB floor) goes still under
+ *   `prefers-reduced-motion`.
+ * - **4.1.3 Status Messages.** The live region announces the phase changes
+ *   and the final result, NOT every judgement. At 1.6 notes a second a
+ *   per-note announcement would be a denial-of-service on a screen reader,
+ *   and it would bury the one message that matters. The per-note readout is
+ *   `aria-hidden` and visual.
+ * - **2.1.2 No Keyboard Trap.** Escape always leaves, in every phase.
+ * - **2.5.8 Target Size.** The receptors are the touch path (below), and
+ *   they are `56px` design-space minimum — 24 real px at the magnification
+ *   floor, which is where a phone sits.
+ *
+ * ## Touch: the receptors ARE the buttons
+ *
+ * The virtual pad's face diamond already reaches the lanes — it writes a
+ * synthetic `Gamepad` that `laneStateFromPad` reads like hardware — but on a
+ * landscape phone that diamond is a ghost-faint cluster in the corner, and in
+ * portrait it is below the canvas entirely. Asking a player to hit ▲ by
+ * pressing a `Y` an inch away from it is not a rhythm game. So each receptor
+ * takes `pointerdown` directly and plays its own lane. That is a fourth input
+ * path alongside keyboard, pad and the deck — none of which changed — and it
+ * is deliberately `pointerdown` rather than `click`, because a rhythm press
+ * is judged on the frame it happens.
+ */
+@Component({
+    selector: 'app-rhythm-overlay',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        @if (rhythm.active()) {
+            <div
+                class="rhythm"
+                [class.reduced]="reducedMotion"
+                role="group"
+                [attr.aria-label]="t('story.rhythm.ui.title')"
+            >
+                <!-- Announced: phase changes and the result. Never per-note. -->
+                <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+
+                @if (rhythm.phase() === 'loading') {
+                    <p class="notice">{{ t('story.rhythm.ui.loading') }}</p>
+                }
+
+                @if (rhythm.phase() === 'error') {
+                    <div class="panel">
+                        <h2 class="title">{{ t('story.rhythm.ui.title') }}</h2>
+                        <p class="notice flat">{{ t('story.rhythm.ui.chartFailed') }}</p>
+                        <div class="controls">
+                            <button type="button" class="pmd-button action" (click)="rhythm.close()">
+                                {{ t('story.rhythm.ui.leave') }}
+                            </button>
+                        </div>
+                    </div>
+                }
+
+                @if (rhythm.running()) {
+                    <header class="topbar" aria-hidden="true">
+                        <p class="song">{{ songName() }}</p>
+                        <div class="progress" [attr.title]="t('story.rhythm.ui.songProgress')">
+                            <div class="progress-fill" [style.width.%]="progressPct()"></div>
+                        </div>
+                        <p class="clock">
+                            {{ t('story.rhythm.ui.timeLeft', { sec: secondsLeft() }) }}
+                        </p>
+                    </header>
+
+                    <div class="stage">
+                        <aside
+                            class="side combo-tower"
+                            [attr.data-tier]="comboTier()"
+                            aria-hidden="true"
+                        >
+                            <p class="combo-num">{{ snapshot()?.combo ?? 0 }}</p>
+                            <p class="side-label">{{ t('story.rhythm.ui.comboWord') }}</p>
+                            <p class="mult">
+                                {{ t('story.rhythm.ui.multiplier', { mult: multiplier() }) }}
+                            </p>
+                        </aside>
+
+                        <div class="highway">
+                            <!-- The receptors come FIRST so a note paints over
+                                 them: the ring is a frame the note lands in,
+                                 and a note washed out at the one moment it is
+                                 being judged is the opposite of the point.
+                                 They are also the touch path — see the class
+                                 doc — which is why they are real buttons with
+                                 real names rather than decoration. -->
+                            <!-- No role or label of its own: the four
+                                 buttons inside carry their own names, and a
+                                 second group named "The Stadium" inside the
+                                 one already named that says nothing. -->
+                            <div class="receptors">
+                                @for (lane of lanes; track lane) {
+                                    <button
+                                        type="button"
+                                        class="receptor"
+                                        [attr.data-lane]="lane"
+                                        [class.lit]="isLit(lane)"
+                                        [attr.aria-label]="t(laneName(lane))"
+                                        (pointerdown)="tap($event, lane)"
+                                        (keydown.enter)="tap($event, lane)"
+                                        (keydown.space)="tap($event, lane)"
+                                    >
+                                        <span aria-hidden="true">{{ glyph(lane) }}</span>
+                                    </button>
+                                }
+                            </div>
+                            <!-- One line across all four lanes: "now" is a
+                                 single horizontal, not four borders. -->
+                            <div class="hitline" aria-hidden="true"></div>
+
+                            @for (lane of lanes; track lane) {
+                                <div class="lane" [attr.data-lane]="lane" aria-hidden="true">
+                                    @for (note of notesIn(lane); track note.index) {
+                                        <span
+                                            class="note"
+                                            [style.top.%]="notePercent(note.progress)"
+                                            [style.transform]="noteTransform(note.progress)"
+                                            [style.opacity]="0.6 + 0.4 * note.strength"
+                                            >{{ glyph(lane) }}</span
+                                        >
+                                    }
+                                </div>
+                            }
+
+                            @for (flash of judgement(); track flash.id) {
+                                <p
+                                    class="judgement"
+                                    [attr.data-judgement]="flash.judgement"
+                                    aria-hidden="true"
+                                >
+                                    <span class="judgement-word">{{ flash.text }}</span>
+                                    @if (flash.timing) {
+                                        <span class="timing">{{ t(flash.timing) }}</span>
+                                    }
+                                </p>
+                            }
+
+                            @if (rhythm.phase() === 'leadIn') {
+                                <div class="countdown" aria-hidden="true">
+                                    <span class="countdown-num">{{ countdown() }}</span>
+                                    <span class="countdown-word">{{
+                                        t('story.rhythm.ui.getReady')
+                                    }}</span>
+                                </div>
+                            }
+                        </div>
+
+                        <aside class="side scorebox" aria-hidden="true">
+                            <p class="score-num">{{ snapshot()?.score ?? 0 }}</p>
+                            <p class="side-label">{{ t('story.rhythm.ui.finalScore') }}</p>
+                            <p class="mult">{{ hitCount() }}/{{ accountable() }}</p>
+                        </aside>
+                    </div>
+
+                    <!-- The lane legend: the glyph-to-name mapping, drawn
+                         where a player can check it without leaving the song. -->
+                    <ul class="legend" aria-hidden="true">
+                        @for (lane of lanes; track lane) {
+                            <li [attr.data-lane]="lane">
+                                <span class="legend-glyph">{{ glyph(lane) }}</span>
+                                {{ t(laneName(lane)) }}
+                            </li>
+                        }
+                    </ul>
+
+                    <p class="hint" aria-hidden="true">
+                        {{
+                            t('story.rhythm.ui.hint', {
+                                keys: inputDevice.choose(
+                                    t('story.rhythm.ui.keys'),
+                                    t('story.rhythm.ui.pad'),
+                                    t('story.rhythm.ui.touch')
+                                ),
+                                leave: inputDevice.choose('Esc', 'Ⓑ', 'Ⓑ')
+                            })
+                        }}
+                    </p>
+                }
+
+                @if (rhythm.phase() === 'results' && result(); as run) {
+                    <div class="panel results">
+                        <h2 class="title">{{ t('story.rhythm.ui.results') }}</h2>
+
+                        <div class="verdict">
+                            <p class="grade" [attr.data-grade]="run.grade">
+                                <span class="grade-letter">{{ t(grade(run.grade)) }}</span>
+                                <span class="grade-label">{{ t('story.rhythm.ui.rank') }}</span>
+                            </p>
+                            <div class="accuracy-box">
+                                <p class="accuracy">
+                                    {{ t('story.rhythm.ui.accuracy', { pct: pct(run.accuracy) }) }}
+                                </p>
+                                <div class="bar">
+                                    <div
+                                        class="bar-fill"
+                                        [style.width.%]="pct(run.accuracy)"
+                                    ></div>
+                                </div>
+                                <p class="notes-hit">
+                                    {{ t('story.rhythm.ui.notesHit') }}
+                                    {{ run.tally.perfect + run.tally.great + run.tally.good }}/{{
+                                        run.noteCount
+                                    }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <dl class="tally">
+                            @for (row of tallyRows(run.tally); track row.key) {
+                                <div [attr.data-row]="row.key">
+                                    <dt>
+                                        <span class="pip" aria-hidden="true">{{ row.pip }}</span>
+                                        {{ t(row.label) }}
+                                    </dt>
+                                    <dd>{{ row.value }}</dd>
+                                </div>
+                            }
+                        </dl>
+
+                        @if (run.fullCombo) {
+                            <p class="full-combo">{{ t('story.rhythm.ui.fullCombo') }}</p>
+                        }
+
+                        <p class="payout">
+                            <span class="payout-label">{{ t('story.rhythm.ui.payoutLabel') }}</span>
+                            <span class="payout-value">{{
+                                t('story.rhythm.ui.payout', { money: run.money })
+                            }}</span>
+                        </p>
+
+                        <div class="controls">
+                            <button
+                                type="button"
+                                class="pmd-button pmd-button--primary action"
+                                (click)="again()"
+                            >
+                                {{ t('story.rhythm.ui.again') }}
+                            </button>
+                            <button type="button" class="pmd-button action" (click)="rhythm.close()">
+                                {{ t('story.rhythm.ui.leave') }}
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                display: block;
+                pointer-events: none;
+            }
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
+            }
+
+            /* Design space: .overlay-wrapper's transform already applies
+               --ui-scale, so a raw px value IS the scaled one, and anything
+               copied from a SCREEN-space surface (the dialog frame's chrome
+               below) multiplies by --ui-font-scale to reach the same weight.
+               Never vh/vw in here — measure --ui-box-w/h instead. */
+            .rhythm {
+                /* --rh-bw/--rh-bh are the design box (--ui-box-w/h, the pair
+                   ui-scale.config.ts publishes), spelled once here because
+                   almost every length below fits itself against them. */
+                --rh-bw: var(--ui-box-w, 1920px);
+                --rh-bh: var(--ui-box-h, 1080px);
+                /* Structure, all fitted to the design box: on 16:9 these are
+                   exactly the authored 616x640 stage the feel was tuned at,
+                   and on a portrait phone's ~900x415 box they shrink instead
+                   of drawing outside the canvas. */
+                --rh-highway-w: min(616px, calc(var(--rh-bw) * 0.52));
+                /* 250px is what the chrome around it measures (36 padding +
+                   62 topbar + 57 legend + 40 hint + three 10px gaps), so the
+                   highway takes the rest and the column never overflows the
+                   box. Above ~890px of box the 640px authored height wins. */
+                --rh-highway-h: clamp(150px, calc(var(--rh-bh) - 250px), 640px);
+                --rh-side-w: clamp(104px, calc(var(--rh-bw) * 0.09), 172px);
+                /* The hit line as a FRACTION of the highway (132/640), so
+                   notePercent()'s 79% keeps landing on it at any height. */
+                --rh-hit-from-bottom: calc(var(--rh-highway-h) * 0.206);
+                --rh-receptor-h: clamp(56px, calc(var(--rh-highway-h) * 0.104), 66px);
+                /* The results ring, a var so the portrait strip can shrink it. */
+                --rh-ring: clamp(84px, calc(var(--rh-bh) * 0.126), 136px);
+
+                /* The one panel language, from styles.scss. */
+                --rh-panel-bg: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
+                --rh-panel-border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
+                --rh-radius: 4px;
+                /* #dfe4f2 on this panel over the worst case behind it (a
+                   white spotlight) is 9.4:1 — 1.4.3 with room to spare. */
+                --rh-ink-dim: #dfe4f2;
+
+                position: absolute;
+                inset: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 10px;
+                padding: 18px 16px;
+                /* The game's own type, which is the whole of why this used to
+                   read as somebody else's UI: with no font-family declared it
+                   rendered in the browser's default serif. */
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                color: #fff;
+                image-rendering: pixelated;
+                -webkit-font-smoothing: none;
+                text-shadow: var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85));
+                /* Lighter than the first pass on purpose: every surface
+                   carries its own panel now, so the room stays visible. */
+                background: radial-gradient(
+                    ellipse at 50% 46%,
+                    rgba(0, 0, 0, 0.24) 0%,
+                    rgba(0, 0, 0, 0.72) 78%
+                );
+            }
+
+            /* ---------------------------------------------------- top bar */
+            .topbar {
+                display: grid;
+                grid-template-columns: 1fr auto 1fr;
+                align-items: center;
+                gap: 20px;
+                width: min(1420px, 100%);
+                margin: 0;
+                padding: 6px 14px;
+                background: var(--rh-panel-bg);
+                border: var(--rh-panel-border);
+                border-radius: var(--rh-radius);
+            }
+            .song {
+                margin: 0;
+                color: var(--pmd-gold, #ffd76a);
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                line-height: 0.95;
+                text-align: left;
+                /* One line, always: a two-line title pushes the progress bar
+                   out of the middle of a three-column grid, and the bar being
+                   centred is what makes it readable at a glance. */
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .clock {
+                margin: 0;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 0.95;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            .progress {
+                width: min(340px, calc(var(--rh-bw) * 0.24));
+                height: calc(8px * var(--ui-font-scale, 1));
+                border: var(--rh-panel-border);
+                border-radius: 2px;
+                background: rgba(255, 255, 255, 0.15);
+                overflow: hidden;
+            }
+            .progress-fill {
+                height: 100%;
+                /* Gold, the app's accent, rather than a gradient that appears
+                   nowhere else. 8.6:1 against the track it sits in (1.4.11). */
+                background: var(--pmd-gold, #ffd76a);
+                /* No transition: the width IS the clock, and easing it would
+                   make the bar lie about where the song is. */
+            }
+
+            /* ------------------------------------------------- the columns */
+            .stage {
+                display: flex;
+                align-items: stretch;
+                justify-content: center;
+                gap: 18px;
+                max-width: 100%;
+            }
+            .side {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                width: var(--rh-side-w);
+                padding: 12px 8px;
+                background: var(--rh-panel-bg);
+                border: var(--rh-panel-border);
+                border-radius: var(--rh-radius);
+                text-align: center;
+            }
+            .side p {
+                margin: 0;
+            }
+            .side-label {
+                color: var(--rh-ink-dim);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1;
+                letter-spacing: 0.04em;
+            }
+            /* The two display numerals, and the only text on the overlay that
+               caps against the box: body text is already at the legibility
+               floor, but a 138 design-px numeral in a 415-tall box is most of
+               a phone's highway. */
+            .combo-num,
+            .score-num {
+                font-size: min(
+                    calc(46px * var(--ui-font-scale, 1)),
+                    calc(var(--rh-bh) * 0.128)
+                );
+                /* The game font's box is 0.625 of its em (UI_FONT_LINE_HEIGHT),
+                   so line-height 1 is half a line of dead space under every
+                   number on this panel — doc 26 §10.5. */
+                line-height: 0.8;
+                font-variant-numeric: tabular-nums;
+            }
+            .score-num {
+                font-size: min(
+                    calc(34px * var(--ui-font-scale, 1)),
+                    calc(var(--rh-bh) * 0.095)
+                );
+            }
+            .mult {
+                margin-top: 6px;
+                padding: 2px 8px;
+                border-radius: 2px;
+                border: 2px solid currentColor;
+                color: var(--rh-ink-dim);
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+                font-variant-numeric: tabular-nums;
+            }
+            /* The tier is carried by the NUMBER next to it (×1.25, ×1.5 …);
+               the colour and the swell are the decoration on top. One
+               property per rung, read by the tower's border and its numeral
+               — tier 0 falls back to the shared HUD border colour. */
+            .combo-tower[data-tier='1'] {
+                --rh-tier: #7fe0ff;
+            }
+            .combo-tower[data-tier='2'] {
+                --rh-tier: #9dffb0;
+            }
+            .combo-tower[data-tier='3'] {
+                --rh-tier: var(--pmd-gold, #ffd76a);
+            }
+            .combo-tower[data-tier='4'] {
+                --rh-tier: #ff9de2;
+            }
+            .combo-tower {
+                border-color: var(--rh-tier, rgba(255, 255, 255, 0.28));
+            }
+            .combo-num {
+                color: var(--rh-tier, #fff);
+            }
+            /* One breath per 1.2s — under a flash a second, and an opacity
+               swell rather than an on/off blink (2.3.1). */
+            .combo-tower[data-tier='3'] .combo-num,
+            .combo-tower[data-tier='4'] .combo-num {
+                animation: combo-breath 1200ms ease-in-out infinite;
+            }
+            @keyframes combo-breath {
+                0%,
+                100% {
+                    text-shadow: var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85));
+                }
+                50% {
+                    text-shadow:
+                        var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85)),
+                        0 0 22px currentColor;
+                }
+            }
+
+            /* ------------------------------------------------- the highway */
+            .highway {
+                position: relative;
+                display: flex;
+                gap: 8px;
+                width: var(--rh-highway-w);
+                height: var(--rh-highway-h);
+                padding: 8px;
+                box-sizing: border-box;
+                /* The one surface that takes a second coat over the shared
+                   token, and the one place where function beats matching: a
+                   HUD panel is a label you glance at, this is a thing you
+                   READ AT SPEED over six moving spotlights. The token is
+                   still underneath it — the extra layer only deepens it to
+                   ~0.9, it does not invent a different colour. */
+                background:
+                    linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0.62) 100%),
+                    var(--rh-panel-bg);
+                border: var(--rh-panel-border);
+                border-radius: var(--rh-radius);
+                overflow: hidden;
+            }
+            .lane {
+                position: relative;
+                flex: 1 1 0;
+                border-radius: 2px;
+                /* The wash is the one piece of decoration the highway keeps:
+                   it says which way the notes fall. */
+                background: linear-gradient(
+                    180deg,
+                    rgba(255, 255, 255, 0.02) 0%,
+                    rgba(255, 255, 255, 0.06) 70%,
+                    rgba(255, 255, 255, 0.12) 100%
+                );
+                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+            }
+            .hitline {
+                position: absolute;
+                left: 8px;
+                right: 8px;
+                bottom: var(--rh-hit-from-bottom);
+                height: 4px;
+                background: #fff;
+                box-shadow: 0 0 14px rgba(255, 255, 255, 0.65);
+                pointer-events: none;
+            }
+            .receptors {
+                position: absolute;
+                left: 8px;
+                right: 8px;
+                bottom: calc(var(--rh-hit-from-bottom) - var(--rh-receptor-h) / 2);
+                display: flex;
+                gap: 8px;
+            }
+            .receptor {
+                flex: 1 1 0;
+                /* 56 design px is 24 real px at the magnification floor,
+                   which is 2.5.8's minimum on the device that needs it. */
+                min-width: 56px;
+                min-height: 56px;
+                height: var(--rh-receptor-h);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 0;
+                border: 3px solid currentColor;
+                border-radius: var(--rh-radius);
+                /* Transparent, not filled: the note paints over the ring and
+                   must stay readable at the moment it is judged. */
+                background: rgba(0, 0, 0, 0.45);
+                font: inherit;
+                font-size: calc(30px * var(--ui-font-scale, 1));
+                line-height: 0.7;
+                opacity: 0.55;
+                transition: opacity 90ms linear;
+                /* The touch path. Nothing else in the overlay takes a
+                   pointer while a song is running. */
+                pointer-events: auto;
+                touch-action: manipulation;
+                cursor: pointer;
+            }
+            .receptor.lit {
+                opacity: 1;
+                background: rgba(255, 255, 255, 0.16);
+                box-shadow: 0 0 18px currentColor;
+            }
+            .note {
+                position: absolute;
+                left: 50%;
+                width: 84%;
+                display: block;
+                padding: 4px 0;
+                border-radius: var(--rh-radius);
+                background: rgba(0, 0, 0, 0.86);
+                border: 3px solid currentColor;
+                text-align: center;
+                font-size: calc(30px * var(--ui-font-scale, 1));
+                line-height: 1.05;
+                will-change: top, transform;
+            }
+            /* Colour is the FOURTH channel — position, glyph and name come
+               first. Deleting these four declarations loses nothing a player
+               needs. One property per lane, set on whatever carries the
+               data-lane and read by the note, the receptor and the legend
+               glyph inside it. */
+            [data-lane='left'] {
+                --rh-lane: #7fe0ff;
+            }
+            [data-lane='down'] {
+                --rh-lane: var(--pmd-gold, #ffd76a);
+            }
+            [data-lane='up'] {
+                --rh-lane: #ff9de2;
+            }
+            [data-lane='right'] {
+                --rh-lane: #9dffb0;
+            }
+            .note,
+            .receptor,
+            .legend-glyph {
+                color: var(--rh-lane, #fff);
+            }
+
+            /* --------------------------------------------- the judgement */
+            .judgement {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: calc(var(--rh-hit-from-bottom) + var(--rh-receptor-h));
+                margin: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 2px;
+                color: #fff;
+                text-shadow:
+                    2px 2px 0 #000,
+                    0 0 18px rgba(0, 0, 0, 0.9);
+                pointer-events: none;
+                animation: judge-pop 480ms ease-out forwards;
+            }
+            .judgement-word {
+                font-size: calc(26px * var(--ui-font-scale, 1));
+                line-height: 0.9;
+            }
+            .timing {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+                color: var(--rh-ink-dim);
+                letter-spacing: 0.08em;
+            }
+            /* Size and colour both track how good it was — and the WORD is
+               already the information, so neither is load-bearing. */
+            .judgement[data-judgement='perfect'] .judgement-word {
+                color: #ffe9a8;
+                font-size: calc(31px * var(--ui-font-scale, 1));
+            }
+            .judgement[data-judgement='great'] .judgement-word {
+                color: #9dffb0;
+            }
+            .judgement[data-judgement='good'] .judgement-word {
+                color: #7fe0ff;
+            }
+            .judgement[data-judgement='miss'] .judgement-word {
+                color: #ff8f8f;
+            }
+            @keyframes judge-pop {
+                0% {
+                    transform: translateY(10px) scale(0.82);
+                    opacity: 0;
+                }
+                22% {
+                    transform: translateY(0) scale(1.08);
+                    opacity: 1;
+                }
+                55% {
+                    transform: translateY(0) scale(1);
+                    opacity: 1;
+                }
+                100% {
+                    transform: translateY(-14px) scale(1);
+                    opacity: 0;
+                }
+            }
+
+            /* ---------------------------------------------- the count-in */
+            .countdown {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                background: rgba(0, 0, 0, 0.55);
+                pointer-events: none;
+            }
+            .countdown-num {
+                width: clamp(84px, calc(var(--rh-bh) * 0.14), 150px);
+                height: clamp(84px, calc(var(--rh-bh) * 0.14), 150px);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border: 5px solid var(--pmd-gold, #ffd76a);
+                border-radius: 50%;
+                color: var(--pmd-gold, #ffd76a);
+                font-size: min(
+                    calc(54px * var(--ui-font-scale, 1)),
+                    calc(var(--rh-bh) * 0.15)
+                );
+                line-height: 0.7;
+                font-variant-numeric: tabular-nums;
+            }
+            .countdown-word {
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            /* ------------------------------------------------ the footer */
+            .legend {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 4px 20px;
+                margin: 0;
+                padding: 5px 14px;
+                max-width: 100%;
+                list-style: none;
+                background: var(--rh-panel-bg);
+                border: var(--rh-panel-border);
+                border-radius: var(--rh-radius);
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+            .legend-glyph {
+                margin-right: 6px;
+            }
+            .hint {
+                margin: 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                text-align: center;
+                opacity: 0.85;
+            }
+            .notice {
+                margin: 0;
+                padding: 8px 14px;
+                background: var(--rh-panel-bg);
+                border: var(--rh-panel-border);
+                border-radius: var(--rh-radius);
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+            /* Inside a panel the chrome is already there. */
+            .notice.flat {
+                padding: 0 0 10px;
+                background: none;
+                border: 0;
+            }
+
+            /* ------------------------------------------------ the panels */
+            /* PmdDialogFrame's chrome, value for value — see the class doc
+               for why every length is multiplied by --ui-font-scale, and why
+               border-image gets its own declaration. */
+            .panel {
+                pointer-events: auto;
+                box-sizing: border-box;
+                margin-top: min(34px, calc(var(--rh-bh) * 0.03));
+                /* Each length caps against the box for the same reason the
+                   display numerals do: 42+42px of padding inside a 415px
+                   portrait box is a quarter of the panel spent on air. On
+                   16:9 the first term always wins, so desktop is the dialog
+                   frame's exact 14/18/6/8 x the font scale. */
+                padding: min(calc(14px * var(--ui-font-scale, 1)), calc(var(--rh-bh) * 0.039))
+                    min(calc(18px * var(--ui-font-scale, 1)), calc(var(--rh-bw) * 0.028));
+                width: min(660px, calc(var(--rh-bw) * 0.92));
+                max-height: calc(var(--rh-bh) - 60px);
+                overflow-y: auto;
+                overscroll-behavior: contain;
+                touch-action: pan-y;
+                border: min(calc(6px * var(--ui-font-scale, 1)), calc(var(--rh-bh) * 0.017))
+                    solid #f8f8f8;
+                border-image: var(--pmd-menu-border);
+                border-radius: min(
+                    calc(8px * var(--ui-font-scale, 1)),
+                    calc(var(--rh-bh) * 0.023)
+                );
+                background: var(--pmd-dialog-frame-bg, rgba(16, 24, 48, 0.97));
+                text-align: center;
+            }
+            .title {
+                margin: 0 0 10px;
+                font-size: calc(18px * var(--ui-font-scale, 1));
+                font-weight: normal;
+                /* The dialog heading's own line box (UI_FONT_LINE_HEIGHT). */
+                line-height: 0.625;
+            }
+            .verdict {
+                display: flex;
+                align-items: center;
+                gap: 18px;
+                margin-bottom: 12px;
+            }
+            .grade {
+                flex: 0 0 auto;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 0;
+                width: var(--rh-ring);
+                height: var(--rh-ring);
+                margin: 0;
+                border: 5px solid var(--pmd-gold, #ffd76a);
+                border-radius: 50%;
+                color: var(--pmd-gold, #ffd76a);
+                background: rgba(255, 215, 106, 0.08);
+            }
+            .grade-letter {
+                font-size: min(
+                    calc(44px * var(--ui-font-scale, 1)),
+                    calc(var(--rh-bh) * 0.082)
+                );
+                /* 0.625 is the font's own box, so a 132px declaration draws
+                   an 82px letter; at line-height 1 the dead space under it
+                   pushed "Rank" out of the ring (doc 26 §10.5). */
+                line-height: 0.62;
+            }
+            .grade-label {
+                color: var(--rh-ink-dim);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1;
+                letter-spacing: 0.1em;
+            }
+            /* A D is not gold. The LETTER is the grade; this is trim. */
+            .grade[data-grade='c'],
+            .grade[data-grade='d'] {
+                border-color: #b5bdd4;
+                color: #dfe4f2;
+                background: rgba(223, 228, 242, 0.06);
+            }
+            .accuracy-box {
+                flex: 1 1 auto;
+                min-width: 0;
+                text-align: left;
+            }
+            .accuracy {
+                margin: 0 0 6px;
+                font-size: calc(15px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+            .bar {
+                height: calc(8px * var(--ui-font-scale, 1));
+                border: var(--rh-panel-border);
+                border-radius: 2px;
+                background: rgba(255, 255, 255, 0.15);
+                overflow: hidden;
+            }
+            .bar-fill {
+                height: 100%;
+                background: var(--pmd-gold, #ffd76a);
+            }
+            .notes-hit {
+                margin: 6px 0 0;
+                color: var(--rh-ink-dim);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+            .tally {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 4px 18px;
+                margin: 4px 0 10px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                text-align: left;
+            }
+            .tally div {
+                display: flex;
+                justify-content: space-between;
+                gap: 14px;
+                padding: 3px 8px;
+                border-radius: 2px;
+                background: rgba(255, 255, 255, 0.07);
+            }
+            .tally dt,
+            .tally dd {
+                margin: 0;
+            }
+            .tally dd {
+                font-variant-numeric: tabular-nums;
+            }
+            .pip {
+                margin-right: 7px;
+            }
+            .tally div[data-row='perfect'] .pip {
+                color: #ffe9a8;
+            }
+            .tally div[data-row='great'] .pip {
+                color: #9dffb0;
+            }
+            .tally div[data-row='good'] .pip {
+                color: #7fe0ff;
+            }
+            .tally div[data-row='miss'] .pip {
+                color: #ff8f8f;
+            }
+            .full-combo {
+                margin: 0 0 10px;
+                padding: 5px 0;
+                border-radius: 2px;
+                background: rgba(255, 157, 226, 0.16);
+                color: #ff9de2;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+            .payout {
+                display: flex;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 16px;
+                margin: 0;
+                padding: 8px 12px;
+                border: 2px solid var(--pmd-gold, #ffd76a);
+                border-radius: 2px;
+                background: rgba(255, 215, 106, 0.1);
+            }
+            .payout-label {
+                color: var(--rh-ink-dim);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                letter-spacing: 0.08em;
+            }
+            .payout-value {
+                color: var(--pmd-gold, #ffd76a);
+                font-size: calc(17px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+            }
+            .controls {
+                display: flex;
+                gap: 12px;
+                justify-content: center;
+                margin-top: 12px;
+            }
+            /* Fishing's idiom: 56 design px is a 24px target at the floor. */
+            .action {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                padding: 8px 16px;
+                min-width: 56px;
+                min-height: 56px;
+            }
+
+            /* ------------------------------------------ the portrait strip */
+            /* The one device-class branch, and it is the same query
+               phaser-game.component.scss and touch-controls already use:
+               under it the canvas is NOT the screen, it is a ~390x180 strip
+               pinned to the top with the control deck below, so the design
+               box is ~900x415 and every design px is worth 0.43 real ones.
+               A media query on the real viewport is the only thing that can
+               see that: --ui-box-h cannot distinguish "short box" from
+               "small screen", and the two want opposite answers.
+
+               What it buys: the highway roughly doubles, because the legend
+               and the hint together are 107 design px of a 415px box. Losing
+               them costs nothing a player needs — 1.4.1 is carried by the
+               lane's POSITION, by the glyph on its receptor and on every
+               note in it, and by the receptor's accessible name; the legend
+               is a convenience that repeats all three. The hint is keyboard
+               instructions on a device with no keyboard, and the lanes it
+               would describe are directly tappable. */
+            @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+                .rhythm {
+                    --rh-highway-h: clamp(150px, calc(var(--rh-bh) - 120px), 640px);
+                    --rh-ring: 64px;
+                    padding: 10px 8px;
+                    gap: 6px;
+                }
+                .legend,
+                .hint,
+                .notes-hit {
+                    display: none;
+                }
+
+                /* …and the results panel has to fit the same strip. Every
+                   line here removes HEIGHT: a 6-row tally becomes two rows
+                   of three, the ring loses 20px, and "Notes hit 0/98" goes
+                   because the tally under it says the same thing row by
+                   row. Nothing is cut: probed on a 390x844 phone, the
+                   panel's content and its box both measure 375 design px
+                   against a 392px cap, so it never scrolls. */
+                .panel {
+                    margin-top: 6px;
+                    max-height: calc(var(--rh-bh) - 24px);
+                }
+                .title {
+                    margin-bottom: 4px;
+                }
+                .verdict {
+                    gap: 12px;
+                    margin-bottom: 8px;
+                }
+                .tally {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: 3px 8px;
+                    margin: 0 0 6px;
+                    /* Small enough that "Best combo" stays on ONE line: a
+                       wrapped row costs another ~43px, which is what put the
+                       Again/Leave buttons under the fold when this was 12px. */
+                    font-size: calc(10px * var(--ui-font-scale, 1));
+                }
+                .tally div {
+                    padding: 2px 6px;
+                    gap: 8px;
+                }
+                .payout {
+                    padding: 4px 8px;
+                }
+                .payout-value {
+                    font-size: calc(15px * var(--ui-font-scale, 1));
+                }
+                .grade-label {
+                    font-size: calc(8px * var(--ui-font-scale, 1));
+                }
+                .full-combo {
+                    margin-bottom: 6px;
+                }
+                .controls {
+                    margin-top: 8px;
+                }
+            }
+
+            /* -------------------------------------------- reduced motion */
+            /* Decorative motion only — the notes never stop, that IS the
+               game. Everything that pulses, pops or glows goes still. */
+            .rhythm.reduced .note,
+            .rhythm.reduced .receptor,
+            .rhythm.reduced .hitline,
+            .rhythm.reduced .combo-num {
+                text-shadow: none;
+                box-shadow: none;
+            }
+            .rhythm.reduced .combo-num {
+                animation: none;
+            }
+            .rhythm.reduced .judgement {
+                animation: none;
+                opacity: 1;
+            }
+            .rhythm.reduced .receptor {
+                transition: none;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .combo-num,
+                .judgement {
+                    animation: none !important;
+                }
+                .receptor {
+                    transition: none;
+                }
+            }
+        `,
+    ],
+})
+export class RhythmOverlayComponent {
+    protected readonly rhythm = inject(RhythmService);
+    protected readonly inputDevice = inject(InputDeviceService);
+    private readonly trans = inject(TranslationService);
+
+    protected readonly lanes = RHYTHM_LANES;
+    protected readonly reducedMotion = prefersReducedMotion();
+
+    protected readonly snapshot = this.rhythm.snapshot;
+    protected readonly result = this.rhythm.result;
+
+    /** Lanes lit this frame, so the receptor answers a press. */
+    private readonly litLanes = signal<ReadonlySet<RhythmLane>>(new Set());
+    private readonly litTimers = new Map<RhythmLane, ReturnType<typeof setTimeout>>();
+
+    /**
+     * The judgement currently popping, as a one-element list.
+     *
+     * A LIST because `@for`'s `track` is what restarts the CSS animation: a
+     * new `id` destroys the old element and builds a new one, so two perfects
+     * in a row each get their own pop instead of the second one landing on an
+     * element whose animation has already finished.
+     */
+    private readonly _judgement = signal<JudgementFlash[]>([]);
+    protected readonly judgement = this._judgement.asReadonly();
+    private flashId = 0;
+
+    /**
+     * What the live region says. Phase changes and the result only — see the
+     * 4.1.3 note in the class comment for why this is not the judgement.
+     */
+    private readonly _announcement = signal('');
+    protected readonly announcement = this._announcement.asReadonly();
+
+    /** How far through the song, 0..100. */
+    protected readonly progressPct = computed(() => {
+        const duration = this.rhythm.chart()?.durationMs ?? 0;
+        if (duration <= 0) return 0;
+        return Math.max(0, Math.min(100, (this.rhythm.songMs() / duration) * 100));
+    });
+
+    /** Whole seconds of song left — the answer to "how long is this?". */
+    protected readonly secondsLeft = computed(() => {
+        const duration = this.rhythm.chart()?.durationMs ?? 0;
+        return Math.max(0, Math.ceil((duration - Math.max(0, this.rhythm.songMs())) / 1000));
+    });
+
+    /** The multiplier the combo is currently earning, e.g. `1.5`. */
+    protected readonly multiplier = computed(() =>
+        comboMultiplier(this.snapshot()?.combo ?? 0, RHYTHM),
+    );
+
+    /**
+     * Which rung of the combo ladder is live, 0..n. Drives the tower's trim
+     * — the multiplier printed under it is the part that carries the meaning.
+     */
+    protected readonly comboTier = computed(() => {
+        const combo = this.snapshot()?.combo ?? 0;
+        let tier = 0;
+        RHYTHM.comboLadder.forEach((rung, index) => {
+            if (combo >= rung.at && rung.at > 0) tier = index;
+        });
+        return tier;
+    });
+
+    protected readonly hitCount = computed(() => {
+        const tally = this.snapshot()?.tally;
+        return tally ? tally.perfect + tally.great + tally.good : 0;
+    });
+
+    protected readonly accountable = computed(() => this.snapshot()?.accountable ?? 0);
+
+    constructor() {
+        effect(() => {
+            const phase = this.rhythm.phase();
+            const run = this.rhythm.result();
+            if (phase === 'leadIn') this._announcement.set(this.t('story.rhythm.ui.getReady'));
+            else if (phase === 'playing') this._announcement.set(this.t('story.rhythm.ui.go'));
+            else if (phase === 'error') this._announcement.set(this.t('story.rhythm.ui.chartFailed'));
+            else if (phase === 'results' && run) {
+                this._announcement.set(
+                    this.t('story.rhythm.ui.summary', {
+                        grade: this.t(gradeKey(run.grade)),
+                        pct: this.pct(run.accuracy),
+                        money: run.money,
+                    }),
+                );
+            } else if (phase === 'idle') {
+                this._announcement.set('');
+                this._judgement.set([]);
+            }
+        });
+
+        // One effect for BOTH answers to a judgement: the receptor flash (a
+        // pad press never reaches this component — the service polls it
+        // inside its own frame loop) and the judgement pop. The identity
+        // check is what keeps this from doing work 60 times a second for
+        // nothing: `last` is only replaced when something happened.
+        effect(() => {
+            const last = this.rhythm.snapshot()?.last ?? null;
+            if (last === this.lastSeen) return;
+            this.lastSeen = last;
+            if (!last || last.kind === 'stray') return;
+            if (last.kind !== 'miss') this.light(last.lane);
+            this._judgement.set([
+                {
+                    id: ++this.flashId,
+                    text: this.rhythm.message(),
+                    kind: last.kind,
+                    judgement: last.judgement ?? 'miss',
+                    timing: this.timingKey(last.judgement, last.deltaMs),
+                },
+            ]);
+        });
+    }
+
+    /** The event both answers above have already been given. */
+    private lastSeen: unknown = null;
+
+    /**
+     * EARLY or LATE — the one thing a player can act on.
+     *
+     * Deliberately silent on a `perfect`: telling somebody who nailed it that
+     * they were 4ms early is noise, and the readout is most useful when it is
+     * rare enough to notice.
+     */
+    private timingKey(judgement: string | undefined, deltaMs: number | undefined): string {
+        if (deltaMs === undefined || judgement === undefined) return '';
+        if (judgement === 'perfect') return '';
+        return deltaMs < 0 ? 'story.rhythm.ui.early' : 'story.rhythm.ui.late';
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return this.trans.instant(key, params);
+    }
+
+    /**
+     * The song's name. A chart may carry an i18n key (`titleKey`) or only the
+     * untranslated name the generator wrote — song titles are proper nouns
+     * and mostly are not translated, so `title` is a legitimate answer rather
+     * than a missing key.
+     */
+    protected songName(): string {
+        const chart = this.rhythm.chart();
+        if (!chart) return '';
+        return chart.titleKey ? this.t(chart.titleKey) : chart.title;
+    }
+
+    protected glyph(lane: RhythmLane): string {
+        return LANE_GLYPH[lane];
+    }
+
+    protected laneName(lane: RhythmLane): string {
+        return laneNameKey(lane);
+    }
+
+    protected grade(value: Parameters<typeof gradeKey>[0]): string {
+        return gradeKey(value);
+    }
+
+    protected notesIn(lane: RhythmLane) {
+        return this.rhythm.notes().filter(note => note.lane === lane);
+    }
+
+    /**
+     * Note progress → position down the lane. The receptor's centre sits
+     * 20.6% of the highway above its floor (`--rh-hit-from-bottom`), so "1"
+     * is ~79% of the way down and a late note keeps falling into the strip
+     * below. Both numbers are the same ratio stated twice — one in CSS, one
+     * here — so a shorter highway on a phone keeps the notes on the line.
+     */
+    protected notePercent(progress: number): number {
+        return Math.min(98, progress * 79);
+    }
+
+    /**
+     * A note grows as it falls. The last 150ms is what decides the judgement,
+     * so it is the part that has to change fastest — a note that looks the
+     * same at the top of the lane and at the line gives a player nothing to
+     * time against but position.
+     */
+    protected noteTransform(progress: number): string {
+        const scale = 0.78 + 0.28 * Math.max(0, Math.min(1, progress));
+        return `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+    }
+
+    protected isLit(lane: RhythmLane): boolean {
+        return this.litLanes().has(lane);
+    }
+
+    protected pct(value: number): number {
+        return Math.round(value * 1000) / 10;
+    }
+
+    /** Seconds left in the count-in, as a whole number the player can read. */
+    protected countdown(): number {
+        return Math.max(0, Math.ceil(-this.rhythm.songMs() / 1000));
+    }
+
+    /** The results tally, as rows — label, glyph and value in one place. */
+    protected tallyRows(tally: {
+        perfect: number;
+        great: number;
+        good: number;
+        miss: number;
+    }): { key: string; label: string; pip: string; value: number }[] {
+        return [
+            { key: 'perfect', label: 'story.rhythm.ui.judge.perfect', pip: '★', value: tally.perfect },
+            { key: 'great', label: 'story.rhythm.ui.judge.great', pip: '◆', value: tally.great },
+            { key: 'good', label: 'story.rhythm.ui.judge.good', pip: '●', value: tally.good },
+            { key: 'miss', label: 'story.rhythm.ui.judge.miss', pip: '✕', value: tally.miss },
+            {
+                key: 'maxCombo',
+                label: 'story.rhythm.ui.maxCombo',
+                pip: '⧉',
+                value: this.result()?.maxCombo ?? 0,
+            },
+            {
+                key: 'score',
+                label: 'story.rhythm.ui.finalScore',
+                pip: '⌁',
+                value: this.result()?.score ?? 0,
+            },
+        ];
+    }
+
+    protected async again(): Promise<void> {
+        const chartId = this.rhythm.chart()?.id;
+        await this.rhythm.start(chartId);
+    }
+
+    /**
+     * A receptor played by pointer (the touch path) or by Enter/Space on a
+     * focused one. `pointerdown`, not `click`: a rhythm press is judged on
+     * the frame it happens, and `click` waits for the release.
+     */
+    protected tap(event: Event, lane: RhythmLane): void {
+        if (!this.rhythm.running()) return;
+        // A held Enter must not machine-gun the lane, same guard the keyboard
+        // path uses.
+        if (event instanceof KeyboardEvent && event.repeat) return;
+        event.preventDefault();
+        this.rhythm.press(lane);
+        this.light(lane);
+    }
+
+    @HostListener('document:keydown', ['$event'])
+    protected onKeyDown(event: KeyboardEvent): void {
+        if (!this.rhythm.active()) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            void this.rhythm.quit();
+            return;
+        }
+        if (!this.rhythm.running()) return;
+        // Auto-repeat must not machine-gun a held arrow into every note that
+        // scrolls under it — the pad path gets the same guard from
+        // `risingEdges`.
+        if (event.repeat) return;
+        const lane = laneForKey(event.code, event.key);
+        if (!lane) return;
+        // The arrows scroll the page and Phaser's own capture is scoped, so
+        // this is the overlay's job while it is up.
+        event.preventDefault();
+        this.rhythm.press(lane);
+        this.light(lane);
+    }
+
+    /** Flash a receptor for one beat-ish, so a press is visibly acknowledged. */
+    private light(lane: RhythmLane): void {
+        const next = new Set(this.litLanes());
+        next.add(lane);
+        this.litLanes.set(next);
+        clearTimeout(this.litTimers.get(lane));
+        this.litTimers.set(
+            lane,
+            setTimeout(() => {
+                const cleared = new Set(this.litLanes());
+                cleared.delete(lane);
+                this.litLanes.set(cleared);
+            }, 90),
+        );
+    }
+}

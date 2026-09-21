@@ -18,6 +18,7 @@ import { dungeonBuyPrice, dungeonSellPrice } from '../../../config/kecleon-shop.
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { ALL_OFFSETS, deltaToDir, dirToDelta, DIRECTION_OFFSETS, manhattan } from '../grid-util';
+import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
 import { isEnemy } from './entity-queries';
 import type {
     ConfusionRedirect,
@@ -3582,6 +3583,22 @@ export class TurnEngine implements TurnEngineContext {
         return this.playerAdapter.isRunMode;
     }
 
+    /**
+     * How long a grid step should take this round (grid-walk.ts).
+     *
+     * The leader is integrated per frame and the followers tween, so the only
+     * way the party lands together is for the tween to be handed the leader's
+     * own remaining step. When he is not stepping — he swung, used an item,
+     * or an MP world tick is driving the round — there is nothing to match,
+     * and a walk is one orthogonal tile at the shared pace.
+     */
+    stepDurationMs(): number {
+        const running = this.isRunning();
+        const remaining = this.playerAdapter.remainingStepDurationMs?.() ?? 0;
+        if (remaining <= 0) return defaultStepDurationMs(running);
+        return clampStepDurationMs(remaining, running);
+    }
+
     getEntitiesById(id: string): DungeonEntity | undefined {
         if (id === this.playerAdapter.id) return this.playerAdapter;
         return (
@@ -3849,6 +3866,7 @@ export class TurnEngine implements TurnEngineContext {
             getWeather: () => this.getWeather(),
             getEntitiesById: id => this.getEntitiesById(id),
             isRunning: () => this.isRunning(),
+            stepDurationMs: () => this.stepDurationMs(),
             getRoomIndex: pos => this.getRoomIndex(pos),
             getDungeonLevel: () => this.getDungeonLevel(),
             getAllyTactic: (entityId: string) => this.getAllyTactic(entityId),

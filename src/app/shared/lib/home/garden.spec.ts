@@ -18,6 +18,7 @@ import {
     initialFlowerState,
     laterDayKey,
     ledgerRows,
+    plantedFlower,
     rainedOn,
     recordBlooms,
     rollGarden,
@@ -442,6 +443,52 @@ describe('stages, thirst and the day roll (doc 31 §2.1)', () => {
         // And with no pointer read yet, nothing glints rather than everything.
         expect(flowerLook(flower('d', 4, 1, { stage: 'bloom', wateredDay: today }))!.glint)
             .toBe(false);
+    });
+
+    it('marks any stage damp on the day it drank, glint or no glint', () => {
+        const today = '2026-09-15';
+        // The wider cue: every stage the can can reach reads as watered.
+        for (const stage of ['seed', 'sprout', 'bud', 'bloom', 'wilted'] as const) {
+            expect(flowerLook(flower('a', 1, 1, { stage, wateredDay: today }), today)!.damp)
+                .toBe(true);
+        }
+        // Yesterday's water, today's pointer: dry again, and the day roll has
+        // already consumed it — this is what stops a bed reading watered
+        // forever.
+        expect(flowerLook(flower('b', 2, 1, { stage: 'bud', wateredDay: '2026-09-14' }), today)!.damp)
+            .toBe(false);
+        // No pointer read yet: nothing is damp rather than everything.
+        expect(flowerLook(flower('c', 3, 1, { stage: 'bud', wateredDay: today }))!.damp)
+            .toBe(false);
+        // And damp is WIDER than glint, never narrower — the bloom's cue is a
+        // subset, so a glinting flower is always a damp one.
+        const bloom = flowerLook(flower('d', 4, 1, { stage: 'bloom', wateredDay: today }), today)!;
+        expect(bloom.glint && bloom.damp).toBe(true);
+    });
+
+    it('stamps a camp-seeded bed so it is a flower at all, once', () => {
+        // `seedYardPlacements` mints these with NO state; without the stamp
+        // `asFlower` refuses them and the water verb answers "nothing here".
+        const bare: PlacedItem = {
+            instanceId: 'flowers_town_1-camp-2-3',
+            furnitureId: 'flowers_town_1',
+            x: 2,
+            y: 3,
+            rot: 0,
+            layer: 'floor',
+        };
+        expect(asFlower(bare)).toBeUndefined();
+        const planted = plantedFlower(bare, '2026-09-15');
+        const grown = asFlower(planted)!;
+        expect(grown.state.stage).toBe('bloom');
+        expect(grown.state.wateredDay).toBe('2026-09-15');
+        // Idempotent: a second pass must not reset a bed somebody has been
+        // watering (seeding is stamped per terrain, but callers repeat).
+        const watered = { ...planted, state: { ...grown.state, wateredDay: '2026-09-20' } };
+        expect(plantedFlower(watered, '2026-09-15')).toBe(watered);
+        // Not a flower row: handed back untouched rather than given state.
+        const chest: PlacedItem = { ...bare, instanceId: 'chest-1', furnitureId: 'chest' };
+        expect(plantedFlower(chest, '2026-09-15')).toBe(chest);
     });
 
     it('measures dryness from the watering, then the birth, then not at all', () => {

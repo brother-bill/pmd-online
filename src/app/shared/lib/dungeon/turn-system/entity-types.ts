@@ -344,6 +344,13 @@ export interface TurnEngineContext {
     getEntitiesById?(id: string): DungeonEntity | undefined;
     /** Whether the player is holding the run button (B key) */
     isRunning?(): boolean;
+    /**
+     * How long THIS round's grid step should take, in ms — what the leader
+     * has left of his own step, or one orthogonal tile when he is not
+     * stepping. Followers size their walk tween from it so the party lands
+     * together instead of darting ahead and waiting (see grid-walk.ts).
+     */
+    stepDurationMs?(): number;
     /** Get the room index for a tile (0xFF = hallway, other = room id) */
     getRoomIndex?(pos: GridPosition): number;
     /** Current dungeon level (DL) — drives the enemy AI base-power cap. */

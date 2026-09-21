@@ -1,0 +1,362 @@
+import { TestBed } from '@angular/core/testing';
+import { StoryDirectorService } from './story-director.service';
+import { StoryStateService } from './story-state.service';
+import { SaveService } from '../save/save.service';
+import { ProgressService } from '../progress/progress.service';
+import { TranslationService } from '@singularity/ngx-utils';
+import {
+    clearStoryCampaigns,
+    registerStoryCampaign,
+} from '../../../shared/lib/story/campaign-registry';
+import { installBuiltInStoryCampaigns } from '../../../shared/lib/story/campaigns';
+import { defineCampaign } from '../../../shared/lib/story/campaign';
+import { MAX_BEAT_DEFERRALS } from '../../../shared/lib/story/story-director';
+
+/**
+ * A profile good enough for the director: the story record plus the two
+ * fields its gate snapshot reads. `mutateProfile` merges the way the real
+ * one does, so a write that spreads a stale record is caught here.
+ */
+interface FakeProfile {
+    rankPoints: number;
+    storyFlags: Record<string, boolean>;
+    story?: Record<string, unknown>;
+}
+
+function configure(profile: FakeProfile, cleared: string[] = []) {
+    const state = { profile } as { profile: FakeProfile };
+    const saveProfile = {
+        getProfile: async () => state.profile,
+        updateProfile: async (patch: Partial<FakeProfile>) => {
+            state.profile = { ...state.profile, ...patch };
+            return state.profile;
+        },
+        mutateProfile: async <T,>(
+            mutate: (current: FakeProfile) => { patch: Partial<FakeProfile>; result: T },
+        ) => {
+            const { patch, result } = mutate(state.profile);
+            if (Object.keys(patch).length > 0) {
+                state.profile = { ...state.profile, ...patch };
+            }
+            return result;
+        },
+        setStoryFlag: async (flag: string, value = true) => {
+            state.profile = {
+                ...state.profile,
+                storyFlags: { ...state.profile.storyFlags, [flag]: value },
+            };
+        },
+    };
+
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: SaveService, useValue: saveProfile },
+            {
+                provide: ProgressService,
+                useValue: {
+                    whenLoaded: async () => {},
+                    isCleared: (id: string) => cleared.includes(id),
+                },
+            },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+        ],
+    });
+
+    return {
+        director: TestBed.inject(StoryDirectorService),
+        storyState: TestBed.inject(StoryStateService),
+        read: () => state.profile,
+    };
+}
+
+const HUB = { kind: 'hub-enter' } as const;
+
+afterEach(() => {
+    clearStoryCampaigns();
+    installBuiltInStoryCampaigns();
+});
+
+describe('StoryDirectorService (doc 35 §2)', () => {
+    it('a brand-new save is offered the awakening at its first hub entry', async () => {
+        const { director } = configure({ rankPoints: 0, storyFlags: {} });
+        const answer = await director.moment(HUB);
+        expect(answer.due?.beat.id).toBe('act1.awakening');
+    });
+
+    it('pushes the guild induction once the player has had a hub entry to find it', async () => {
+        const { director } = configure(
+            {
+                rankPoints: 0,
+                storyFlags: {},
+                story: {
+                    beats: {
+                        'spine.act1.awakening': true,
+                        'spine.act1.bidoof': true,
+                        'spine.act1.alakazam-sighting': true,
+                    },
+                    choices: {},
+                    witnessed: {},
+                },
+            },
+            ['tiny-woods'],
+        );
+
+        // Patience 1: the first hub entry leaves it at the desk (but nudges),
+        // the second brings Ampharos into the square. This is the whole
+        // "less opt-in" change, in one test.
+        const first = await director.moment(HUB);
+        expect(first.due).toBeNull();
+        expect(first.nudgeKeys).toContain('story.campaign.nudge.guild-induction');
+
+        const second = await director.moment(HUB);
+        expect(second.due?.beat.id).toBe('act1.guild-induction');
+        expect(second.due?.delivery).toBe('push');
+        expect(second.due?.dismissible).toBe(true);
+        expect(second.due?.summonsKey).toBe('story.campaign.summons.guild-induction');
+    });
+
+    it('a player who walks to the desk still gets it there, first time', async () => {
+        const { director } = configure(
+            {
+                rankPoints: 0,
+                storyFlags: {},
+                story: {
+                    beats: {
+                        'spine.act1.awakening': true,
+                        'spine.act1.alakazam-sighting': true,
+                    },
+                    choices: {},
+                    witnessed: {},
+                },
+            },
+            ['tiny-woods'],
+        );
+        const answer = await director.moment({ kind: 'station', where: 'guild' });
+        expect(answer.due?.beat.id).toBe('act1.guild-induction');
+        expect(answer.due?.delivery).toBe('home');
+    });
+
+    it('dismissing a push writes a deferral and no beat', async () => {
+        const { director, read } = configure(
+            {
+                rankPoints: 0,
+                storyFlags: {},
+                story: {
+                    beats: {
+                        'spine.act1.awakening': true,
+                        'spine.act1.alakazam-sighting': true,
+                    },
+                    choices: {},
+                    witnessed: {},
+                },
+            },
+            ['tiny-woods'],
+        );
+        await director.moment(HUB);
+        const pushed = await director.moment(HUB);
+        expect(pushed.due).not.toBeNull();
+
+        await director.dismissed(pushed.due!);
+        const story = read().story as {
+            beats: Record<string, boolean>;
+            campaigns: { byId: Record<string, { deferred?: Record<string, number> }> };
+        };
+        expect(story.beats['spine.act1.guild-induction']).toBeUndefined();
+        expect(story.campaigns.byId['act1'].deferred?.['act1.guild-induction']).toBe(1);
+        expect(MAX_BEAT_DEFERRALS).toBeGreaterThan(1);
+    });
+
+    it('playing a beat marks it and never re-offers it', async () => {
+        const { director, read } = configure({ rankPoints: 0, storyFlags: {} });
+        const first = await director.moment(HUB);
+        await director.played(first.due!);
+
+        const story = read().story as { beats: Record<string, boolean> };
+        expect(story.beats['spine.act1.awakening']).toBe(true);
+        // The flat legacy mirror still happens — nothing about the push model
+        // changed how a beat is recorded (doc 35 §8).
+        expect(read().storyFlags['act1-awakening']).toBe(true);
+
+        const again = await director.moment(HUB);
+        expect(again.due?.beat.id).not.toBe('act1.awakening');
+    });
+
+    it('status() reports each campaign, and the square is locked until induction', async () => {
+        const { director } = configure({ rankPoints: 0, storyFlags: {} });
+        const rows = await director.status();
+        expect(rows.map(row => row.campaign.id)).toEqual(['act1', 'square']);
+        expect(rows[0]).toMatchObject({ active: true, started: false, complete: false });
+        expect(rows[1].active).toBe(false);
+    });
+
+    it('status() stamps a legacy finished save as complete, then writes nothing', async () => {
+        const required = [
+            'act1.awakening',
+            'act1.bidoof',
+            'act1.alakazam-sighting',
+            'act1.guild-induction',
+            'act1.first-graypatch',
+            'act1.vignette-bell',
+            'act1.mewtwo',
+            'act1.lugia',
+        ];
+        const { director, read } = configure({
+            rankPoints: 0,
+            storyFlags: {},
+            story: {
+                beats: Object.fromEntries(required.map(id => [`spine.${id}`, true])),
+                choices: {},
+                witnessed: {},
+            },
+        });
+
+        const rows = await director.status();
+        expect(rows[0].complete).toBe(true);
+        expect(rows[0].completedAt).toBeTruthy();
+        expect(rows[0].played).toBe(rows[0].total);
+
+        const stampedAt = rows[0].completedAt;
+        const again = await director.status();
+        // Derived and idempotent — a second look does not re-stamp.
+        expect(again[0].completedAt).toBe(stampedAt);
+        expect((read().story as { v: number }).v).toBe(2);
+    });
+
+    it('a DLC campaign registered at runtime runs after the main story', async () => {
+        registerStoryCampaign(
+            defineCampaign({
+                id: 'dlc-test',
+                order: 100,
+                nameKey: 'story.campaign.act1.name',
+                gate: { kind: 'beat', beat: 'act1.complete' },
+                completionBeat: 'dlc-test.complete',
+                beats: [{ id: 'dlc-test.arrival', home: { kind: 'hub' }, patience: 0 }],
+            }),
+        );
+
+        const finished = {
+            rankPoints: 0,
+            storyFlags: {},
+            story: {
+                beats: Object.fromEntries(
+                    [
+                        'act1.awakening',
+                        'act1.bidoof',
+                        'act1.alakazam-sighting',
+                        'act1.guild-induction',
+                        'act1.first-graypatch',
+                        'act1.vignette-bell',
+                        'act1.mewtwo',
+                        'act1.wrongness-posted',
+                        'act1.lugia',
+                        'act1.complete',
+                        'square.charter',
+                        'square.chat-intro',
+                        'square.plot',
+                        'square.pond',
+                        'square.yard',
+                        'square.post-intro',
+                    ].map(id => [`spine.${id}`, true]),
+                ),
+                choices: {},
+                witnessed: {},
+            },
+        };
+        const { director } = configure(finished);
+        const answer = await director.moment(HUB);
+        expect(answer.due?.beat.id).toBe('dlc-test.arrival');
+    });
+
+    it('never reads the network — every input is the local profile', async () => {
+        // Guard for doc 21 §6 OFF-1. The only injected collaborators are the
+        // local save and the local progress cache; if a fetch is ever added,
+        // this TestBed (which provides neither an HttpClient nor an API
+        // service) stops resolving and the test fails loudly.
+        const { director } = configure({ rankPoints: 0, storyFlags: {} });
+        await expect(director.moment(HUB)).resolves.toBeTruthy();
+    });
+});
+
+describe('StoryStateService campaign state (doc 35 §8)', () => {
+    it('migrates a v1 record on first read without losing a beat', async () => {
+        const { storyState, read } = configure({
+            rankPoints: 0,
+            storyFlags: { 'act1-awakening': true },
+            story: {
+                beats: { 'spine.act1.awakening': true },
+                choices: { 'spine.awakening-anthony': 'yes' },
+                witnessed: {},
+            },
+        });
+
+        expect(await storyState.hasBeat('act1.awakening')).toBe(true);
+        expect(await storyState.getChoice('awakening-anthony')).toBe('yes');
+        expect(await storyState.campaignsRecord()).toEqual({ rest: 0, byId: {} });
+
+        // The read alone writes nothing: migration is on read, and a write
+        // per hub entry that changes nothing is a write per hub entry.
+        expect((read().story as { v?: number }).v).toBeUndefined();
+
+        // …and the first real write carries the version forward.
+        await storyState.markBeat('act1.bidoof');
+        const story = read().story as { v: number; beats: Record<string, boolean> };
+        expect(story.v).toBe(2);
+        expect(story.beats['spine.act1.awakening']).toBe(true);
+        expect(story.beats['spine.act1.bidoof']).toBe(true);
+    });
+
+    it('a scoped reset clears that campaign’s scheduling state too', async () => {
+        const { storyState, read } = configure({
+            rankPoints: 0,
+            storyFlags: { 'act1-awakening': true, 'square-charter': true },
+            story: {
+                v: 2,
+                beats: { 'spine.act1.awakening': true, 'spine.square.charter': true },
+                choices: {},
+                witnessed: {},
+                campaigns: {
+                    rest: 2,
+                    byId: {
+                        act1: { deferred: { 'act1.guild-induction': 2 } },
+                        square: { deferred: { 'square.pond': 1 } },
+                    },
+                },
+            },
+        });
+
+        await storyState.resetStory('act1');
+        const story = read().story as {
+            beats: Record<string, boolean>;
+            campaigns: { rest: number; byId: Record<string, unknown> };
+        };
+        expect(story.beats['spine.act1.awakening']).toBeUndefined();
+        expect(story.beats['spine.square.charter']).toBe(true);
+        // A reset that left `deferred` behind would replay Act 1 with its
+        // pushes already spent.
+        expect(story.campaigns.byId['act1']).toBeUndefined();
+        expect(story.campaigns.byId['square']).toBeDefined();
+        expect(story.campaigns.rest).toBe(0);
+    });
+
+    it('a full reset empties the campaigns container', async () => {
+        const { storyState, read } = configure({
+            rankPoints: 0,
+            storyFlags: { 'act1-awakening': true },
+            story: {
+                v: 2,
+                beats: { 'spine.act1.awakening': true },
+                choices: {},
+                witnessed: {},
+                campaigns: { rest: 2, byId: { act1: { deferred: { x: 3 } } } },
+            },
+        });
+        await storyState.resetStory();
+        const story = read().story as {
+            beats: Record<string, boolean>;
+            campaigns: { rest: number; byId: Record<string, unknown> };
+        };
+        expect(story.beats).toEqual({});
+        expect(story.campaigns).toEqual({ rest: 0, byId: {} });
+        expect(read().storyFlags).toEqual({});
+    });
+});

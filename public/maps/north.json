@@ -10,7 +10,7 @@
  "tileheight": 8,
  "infinite": false,
  "nextlayerid": 7,
- "nextobjectid": 277,
+ "nextobjectid": 278,
  "tilesets": [],
  "properties": [
   {
@@ -2046,6 +2046,15 @@
      "y": 336,
      "width": 0,
      "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 277,
+     "name": "stadium",
+     "x": 76.0,
+     "y": 512.0,
      "point": true,
      "rotation": 0,
      "visible": true
