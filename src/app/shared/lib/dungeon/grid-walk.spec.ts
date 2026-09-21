@@ -137,7 +137,20 @@ describe('grid walk timing', () => {
 });
 
 describe('a follower walks for as long as the round does', () => {
-    it('tweens for the leader’s remaining step, not a fixed 200ms', async () => {
+    it('walks its own distance at the leader’s pace, ignoring his remaining step', async () => {
+        // The rewrite of an assertion that pinned the opposite (duration ===
+        // stepDurationMs()). Sizing the tween from what the leader had LEFT
+        // made a follower cross a whole tile in a fraction of a step — about
+        // 1.43x his speed when it decided 30% in, and a different multiple
+        // every round. It landed on time at a speed that changed under you,
+        // which reads as shaky and, under `pixelArt: true`, snaps across pixel
+        // boundaries as blur. Worse, on a slow machine it degraded until
+        // presses stopped converting to rounds at all: CI measured 240 presses
+        // producing ONE round and failed the deploy (2026-09-20).
+        //
+        // `stepDurationMs` is deliberately absurd here: the duration must come
+        // from the follower's own distance, so an implementation that reads it
+        // fails loudly rather than coincidentally agreeing.
         const { scene, tweenCalls } = stubScene();
         const { ally } = makeWalker(scene);
 
@@ -147,9 +160,28 @@ describe('a follower walks for as long as the round does', () => {
         );
 
         expect(tweenCalls).toHaveLength(1);
-        expect(tweenCalls[0]['duration']).toBe(337);
+        expect(tweenCalls[0]['duration']).toBe(defaultStepDurationMs(false));
         expect(tweenCalls[0]['ease']).toBe('Linear');
         expect(tweenCalls[0]['x']).toBe(tileToWorld(2));
+    });
+
+    it('takes proportionally longer across a diagonal, at the same speed', async () => {
+        // The half a flat duration got wrong, and the reason constant SPEED is
+        // the property worth holding rather than constant TIME: a diagonal is
+        // sqrt(2) further, so it must take sqrt(2) longer at one pace.
+        const { scene, tweenCalls } = stubScene();
+        const { ally } = makeWalker(scene);
+
+        await ally.executeAction(
+            { type: 'move', direction: 'down-right', targetPosition: { x: 2, y: 2 } },
+            stepContext({ isRunning: () => false, stepDurationMs: () => 337 }),
+        );
+
+        expect(tweenCalls).toHaveLength(1);
+        expect(tweenCalls[0]['duration']).toBeCloseTo(maxStepDurationMs(false), 6);
+        expect(
+            Number(tweenCalls[0]['duration']) / defaultStepDurationMs(false),
+        ).toBeCloseTo(Math.SQRT2, 6);
     });
 
     it('falls back to one orthogonal tile when the leader is not stepping', async () => {

@@ -1,7 +1,7 @@
 import type { Scene } from 'phaser';
 import { tileToWorld } from '../../../config/dungeon.config';
 import { deltaToDir } from '../grid-util';
-import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
+import { clampStepDurationMs, defaultStepDurationMs, walkDurationMs } from '../grid-walk';
 import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import { EnemyAI } from './enemy-ai';
 import { getPMDMove } from '../../pokemon-data';
@@ -169,16 +169,32 @@ export class EnemyEntity implements DungeonEntity {
         }
 
         const fast = engine.isRunning?.() ?? false;
-        // Walk for exactly as long as the round does, so this sprite lands on
-        // its tile in the same frame the leader lands on his. A fixed tween
-        // length cannot do that: the leader is integrated per frame at a
-        // constant pace, so his step is 250ms across a tile and 354ms across
-        // a diagonal, and a follower given a flat 200ms crossed early and
-        // then stood still for the rest of the round — the tile-to-tile
-        // stutter that made the party look choppier than the player
-        // (grid-walk.ts has the measurements).
+        // Walk at the LEADER'S PACE over this sprite's own distance — not for
+        // the leader's remaining time.
+        //
+        // Both of those make a follower land with the leader, and only one of
+        // them looks right. Sizing the tween from `stepDurationMs()` (what the
+        // leader has LEFT of his step) meant a follower crossing a whole tile
+        // in a fraction of a step: decide 30% into the leader's step and it
+        // covers 24px in 70% of a step, about 1.43x his speed, with the
+        // fraction different every round. It landed on time and moved at a
+        // speed that changed under you — which reads as shaky, and under
+        // `pixelArt: true` snaps across pixel-rounding boundaries as blur
+        // (owner report 2026-09-20).
+        //
+        // Distance over a constant speed gives the leader's own arithmetic:
+        // 250ms across a tile, 354ms across a diagonal, at exactly
+        // `gridWalkSpeedPxPerSec`. Decisions resolve in the same tick as the
+        // leader's commit, so starting together and moving at one pace is what
+        // makes them land together — synchronising the END while letting the
+        // SPEED float was solving the wrong half.
+        //
+        // Do NOT go back to a flat duration: a fixed 200ms against the leader's
+        // distance-proportional step is what made followers arrive early and
+        // freeze, the stutter this replaced (grid-walk.ts has the measurements).
+        const stepPx = Math.hypot(targetWorldX - this.sprite.x, targetWorldY - this.sprite.y);
         const duration = clampStepDurationMs(
-            engine.stepDurationMs?.() ?? defaultStepDurationMs(fast),
+            stepPx > 0 ? walkDurationMs(stepPx, fast) : defaultStepDurationMs(fast),
             fast,
         );
 
