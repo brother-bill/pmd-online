@@ -1,0 +1,324 @@
+/**
+ * Secret Bazaar runtime (doc 30 §1.3.2) — the rules that sit between the
+ * ledger in `DungeonTurnStore` and the five keepers in the hall. Pure logic,
+ * no Phaser and no Angular: the scene, the dialog and the specs all reach the
+ * bazaar through here, exactly as they reach Kecleon's stall through
+ * `kecleon-shop.ts`.
+ *
+ * The shape of the feature, in one place:
+ *
+ *  - every keeper, their prices and Ursaring's shelf derive from the floor
+ *    seed (`secret-bazaar.config.ts`), so each peer reads one bazaar without
+ *    a single message being sent — bucket 1 of doc 10 §2.1, the same
+ *    authority model as the in-dungeon shop;
+ *  - a purchase is resolved on the BUYER's own client and nowhere else,
+ *    because everything a keeper sells acts on the buyer's own party, bag
+ *    and run money. That is not a weaker guarantee than the shop's: the
+ *    shop's host authority exists for the theft WAVE (entities), and nothing
+ *    in the bazaar spawns anything;
+ *  - paying is the only side effect that cannot be undone, so it happens
+ *    last and never before the service is known to have applied.
+ *
+ * What is deliberately NOT here: Shedinja's escape does not end the run
+ * itself, it only reports that it was bought. Ending a run is the store's
+ * `setEndReason`, the scene owns the teardown, and a pure module reaching
+ * into that would put two owners on the one irreversible step of a run.
+ */
+import {
+    bazaarSellPrice,
+    bazaarServicePrice,
+    bazaarTradeReturn,
+    bazaarWares,
+} from '../../config/secret-bazaar.config';
+import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
+import { getItemDef } from '../../config/item-registry';
+import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
+
+/**
+ * One thing a keeper is offering: a row the counter sheet draws as a button.
+ *
+ * The label is a KEY, not a sentence. Everything in a dialog is i18n-keyed
+ * (CLAUDE.md), and this module is where a sheet is decided — so it names the
+ * key and supplies the parameters, and the dialog resolves both. The dungeon
+ * MESSAGE LOG is the other half of this module's output and stays inline
+ * English like the rest of the log.
+ */
+export interface BazaarOffer {
+    /** Stable per sheet — what the dialog closes with. */
+    id: string;
+    /** `story.bazaar.offer.*`. */
+    labelKey: string;
+    labelParams?: Record<string, string | number>;
+    /** Poké it costs (a purchase) or pays (Swalot buying); 0 = neither. */
+    price: number;
+    /** Greyed out, with `whyKey` saying so. */
+    disabled?: boolean;
+    /** `story.bazaar.why.*`. */
+    whyKey?: string;
+}
+
+/** The counter sheet: who, what they say, and what they are offering. */
+export interface BazaarSheet {
+    kind: BazaarServiceKind;
+    species: string;
+    money: number;
+    offers: BazaarOffer[];
+}
+
+/** Everything a purchase needs to know about the party it acts on. */
+export interface BazaarParty {
+    /** Leader first, then allies — a heal fills all of them. */
+    members: { speciesName: string; stats: { hp: number; maxHp: number } }[];
+    /** Current belly and its ceiling, for Mime Jr.'s sheet. */
+    belly: number;
+    maxBelly: number;
+}
+
+/** What `applyBazaarOffer` did, for the log and for the scene. */
+export interface BazaarPurchase {
+    ok: boolean;
+    /** Lines for the dungeon message log (inline English, like the rest). */
+    messages: string[];
+    /** Set when Shedinja was paid: the scene ends the run as an escape. */
+    escaped?: boolean;
+}
+
+/** `story.bazaar.why.broke`, and the log line for the same refusal. */
+const BROKE_KEY = 'story.bazaar.why.broke';
+const BROKE = 'You cannot afford that.';
+
+/**
+ * What this keeper is offering right now.
+ *
+ * Every sheet is built from live state rather than cached: a player who
+ * heals, walks away and comes back must see the heal greyed out, and the
+ * only way that is true is if the sheet is a function of the party.
+ */
+export function bazaarSheet(
+    kind: BazaarServiceKind,
+    species: string,
+    store: DungeonTurnStore,
+    party: BazaarParty,
+    floorSeed: number,
+    dungeonLevel: number,
+): BazaarSheet {
+    const money = store.runMoney();
+    const price = bazaarServicePrice(kind, dungeonLevel);
+    const sheet: BazaarSheet = { kind, species, money, offers: [] };
+
+    switch (kind) {
+        case 'heal': {
+            const hurt = party.members.some(m => m.stats.hp < m.stats.maxHp);
+            sheet.offers = [
+                {
+                    id: 'heal',
+                    labelKey: 'story.bazaar.offer.heal',
+                    price,
+                    disabled: !hurt || money < price,
+                    whyKey: !hurt
+                        ? 'story.bazaar.why.unhurt'
+                        : money < price
+                          ? BROKE_KEY
+                          : undefined,
+                },
+            ];
+            return sheet;
+        }
+        case 'belly': {
+            const hungry = party.belly < party.maxBelly;
+            sheet.offers = [
+                {
+                    id: 'belly',
+                    labelKey: 'story.bazaar.offer.belly',
+                    price,
+                    disabled: !hungry || money < price,
+                    whyKey: !hungry
+                        ? 'story.bazaar.why.full'
+                        : money < price
+                          ? BROKE_KEY
+                          : undefined,
+                },
+            ];
+            return sheet;
+        }
+        case 'escape': {
+            sheet.offers = [
+                {
+                    id: 'escape',
+                    labelKey: 'story.bazaar.offer.escape',
+                    price,
+                    disabled: money < price,
+                    whyKey: money < price ? BROKE_KEY : undefined,
+                },
+            ];
+            return sheet;
+        }
+        case 'wares': {
+            sheet.offers = bazaarWares(floorSeed, dungeonLevel).map(ware => ({
+                id: `buy:${ware.itemKey}`,
+                labelKey: ware.count > 1 ? 'story.bazaar.offer.buyMany' : 'story.bazaar.offer.buy',
+                labelParams: { item: ware.name, count: ware.count },
+                price: ware.buyPrice,
+                disabled: money < ware.buyPrice,
+                whyKey: money < ware.buyPrice ? BROKE_KEY : undefined,
+            }));
+            return sheet;
+        }
+        case 'trade': {
+            // A stuck pile cannot be handed over any more than it can be
+            // dropped (doc 30 §1.4) — offering it would be a button that
+            // does nothing. Every other stack gets two rows: swallow it, or
+            // sell it, because the bazaar charges Poké and a party that
+            // arrives broke needs one way to raise some.
+            sheet.offers = store
+                .inventory()
+                .map((slot, index) => ({ slot, index }))
+                .filter(({ slot }) => !slot.sticky && slot.count > 0)
+                .flatMap(({ slot, index }) => {
+                    const name = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
+                    const paid = bazaarSellPrice(slot.itemKey, 1, dungeonLevel);
+                    return [
+                        {
+                            id: `swap:${index}`,
+                            labelKey: 'story.bazaar.offer.swap',
+                            labelParams: { item: name },
+                            price: 0,
+                        },
+                        {
+                            id: `sell:${index}`,
+                            labelKey: 'story.bazaar.offer.sell',
+                            labelParams: { item: name },
+                            price: -paid,
+                        },
+                    ];
+                });
+            return sheet;
+        }
+    }
+}
+
+/**
+ * Buy it. Returns what happened, having already moved money, bag and party.
+ *
+ * `offerId` is one of the ids `bazaarSheet` minted, and an id this function
+ * does not recognise is refused rather than guessed at — the sheet and this
+ * are the two halves of one contract, and a silent fall-through would be a
+ * free service.
+ */
+export function applyBazaarOffer(
+    kind: BazaarServiceKind,
+    offerId: string,
+    store: DungeonTurnStore,
+    party: BazaarParty,
+    floorSeed: number,
+    dungeonLevel: number,
+): BazaarPurchase {
+    const price = bazaarServicePrice(kind, dungeonLevel);
+    const afford = (cost: number) => store.runMoney() >= cost;
+
+    switch (offerId) {
+        case 'heal': {
+            if (!afford(price)) return { ok: false, messages: [BROKE] };
+            const healed = party.members.filter(m => m.stats.hp < m.stats.maxHp);
+            if (healed.length === 0) return { ok: false, messages: ['Nobody here is hurt.'] };
+            for (const member of healed) member.stats.hp = member.stats.maxHp;
+            store.earnRunMoney(-price);
+            return {
+                ok: true,
+                messages: [
+                    'Kirlia: “Let me see…” A warm light settles over the team.',
+                    `Everyone was healed! (${price} Poké)`,
+                ],
+            };
+        }
+        case 'belly': {
+            if (!afford(price)) return { ok: false, messages: [BROKE] };
+            if (party.belly >= party.maxBelly) {
+                return { ok: false, messages: ['You are full.'] };
+            }
+            store.restoreBelly(party.maxBelly);
+            store.earnRunMoney(-price);
+            return {
+                ok: true,
+                messages: [
+                    'Mime Jr.: “Eat up, eat up!”',
+                    `Your Belly was filled! (${price} Poké)`,
+                ],
+            };
+        }
+        case 'escape': {
+            if (!afford(price)) return { ok: false, messages: [BROKE] };
+            store.earnRunMoney(-price);
+            return {
+                ok: true,
+                escaped: true,
+                messages: [
+                    'Shedinja: “…”  A hole opens in the air behind the stall.',
+                    `You step through, everything still in your bag. (${price} Poké)`,
+                ],
+            };
+        }
+    }
+
+    if (offerId.startsWith('buy:')) {
+        const itemKey = offerId.slice('buy:'.length);
+        const ware = bazaarWares(floorSeed, dungeonLevel).find(w => w.itemKey === itemKey);
+        if (!ware) return { ok: false, messages: ['Ursaring has nothing like that.'] };
+        if (!afford(ware.buyPrice)) return { ok: false, messages: [BROKE] };
+        // Bag first: an item that will not fit must not cost money, and
+        // `addToInventory` is the one thing here that can refuse.
+        if (!store.addToInventory(ware.itemKey, ware.count)) {
+            return { ok: false, messages: ['Ursaring: “No room in that bag of yours.”'] };
+        }
+        store.earnRunMoney(-ware.buyPrice);
+        return {
+            ok: true,
+            messages: [`You bought the ${ware.name}. (${ware.buyPrice} Poké)`],
+        };
+    }
+
+    if (offerId.startsWith('swap:') || offerId.startsWith('sell:')) {
+        const index = Number(offerId.slice(5));
+        const slot = store.inventory()[index];
+        if (!slot || slot.count <= 0) return { ok: false, messages: ['That is gone.'] };
+        if (slot.sticky) return { ok: false, messages: ['It is stuck fast to your bag.'] };
+        const name = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
+
+        if (offerId.startsWith('sell:')) {
+            const paid = bazaarSellPrice(slot.itemKey, 1, dungeonLevel);
+            if (store.removeInventorySlot(index, 1) === null) {
+                return { ok: false, messages: ['That is gone.'] };
+            }
+            store.earnRunMoney(paid);
+            return { ok: true, messages: [`Swalot took the ${name} for ${paid} Poké.`] };
+        }
+
+        // The swap. The return is decided BEFORE the item leaves, so a trade
+        // that has nothing to give back is refused with the bag untouched.
+        const back = bazaarTradeReturn(floorSeed, slot.itemKey, 1);
+        if (!back) return { ok: false, messages: ['Swalot turns his head away.'] };
+        if (store.removeInventorySlot(index, 1) === null) {
+            return { ok: false, messages: ['That is gone.'] };
+        }
+        const backName = getItemDef(back)?.name ?? back;
+        if (!store.addToInventory(back, 1)) {
+            // The slot we just freed was the only one, so this cannot
+            // normally fail — but if it does, the item is on the floor of
+            // Swalot's stomach and saying so is better than losing it
+            // silently.
+            return {
+                ok: false,
+                messages: [`Swalot swallowed the ${name}… and your bag has no room for what came back.`],
+            };
+        }
+        return {
+            ok: true,
+            messages: [
+                `Swalot swallowed the ${name}…`,
+                `…and brought up a ${backName}!`,
+            ],
+        };
+    }
+
+    return { ok: false, messages: ['Nothing happened.'] };
+}

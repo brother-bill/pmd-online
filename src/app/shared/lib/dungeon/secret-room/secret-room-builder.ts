@@ -42,7 +42,38 @@ export interface SecretRoom {
     stairs: GridPosition;
     width: number;
     height: number;
+    /**
+     * A free interior tile the CALLER may put a named item on (doc 30
+     * §1.3.3). The treasure room has no use for it — all eight of its items
+     * are floor-table rolls — but a sealed chamber's whole point is the one
+     * thing that is always in it, and "which tile" is the builder's business
+     * rather than the scene's. Null when the footprint left no room.
+     */
+    treasure: GridPosition | null;
 }
+
+/**
+ * The footprint and the salt. Defaulted to the treasure room's knobs, so the
+ * hidden-staircase caller passes nothing and reads exactly as it did before
+ * doc 30 §1.3.3 gave this builder a second customer.
+ *
+ * The SALT is why this is an option and not just three numbers: a sealed
+ * chamber and a treasure room can be reached from the same floor seed, and a
+ * shared salt would lay the identical room out twice.
+ */
+export interface SecretRoomShape {
+    width: number;
+    height: number;
+    items: number;
+    salt: number;
+}
+
+const TREASURE_ROOM: () => SecretRoomShape = () => ({
+    width: BALANCE.secretRoomWidth,
+    height: BALANCE.secretRoomHeight,
+    items: BALANCE.secretRoomItems,
+    salt: 0x53c7e7,
+});
 
 function freshTile(): Tile {
     const tile = new Tile();
@@ -52,11 +83,10 @@ function freshTile(): Tile {
     return tile;
 }
 
-export function buildSecretRoom(seed: number): SecretRoom {
-    const width = BALANCE.secretRoomWidth;
-    const height = BALANCE.secretRoomHeight;
+export function buildSecretRoom(seed: number, shape?: Partial<SecretRoomShape>): SecretRoom {
+    const { width, height, items, salt } = { ...TREASURE_ROOM(), ...shape };
     // Own the stream for the duration — see the class comment
-    seedGameplayRng(floorSeedFrom(seed, 0x53c7e7));
+    seedGameplayRng(floorSeedFrom(seed, salt));
 
     const tiles: Tile[][] = [];
     for (let x = 0; x < width; x++) {
@@ -91,7 +121,7 @@ export function buildSecretRoom(seed: number): SecretRoom {
             free.push({ x, y });
         }
     }
-    const wanted = Math.min(BALANCE.secretRoomItems, free.length);
+    const wanted = Math.min(items, free.length);
     for (let i = 0; i < wanted; i++) {
         // Fisher-Yates prefix: one draw per item, no retries, so the stream
         // position after this depends only on `wanted`
@@ -100,5 +130,10 @@ export function buildSecretRoom(seed: number): SecretRoom {
         tiles[free[i].x][free[i].y].spawn_or_visibility_flags.f_item = true;
     }
 
-    return { tiles, spawn, stairs, width, height };
+    // The next tile the shuffle would have dealt, which is therefore not one
+    // of the rolled item tiles — no extra draw, and no tile holding two
+    // items (see `SecretRoom.treasure`).
+    const treasure = wanted < free.length ? free[wanted] : null;
+
+    return { tiles, spawn, stairs, width, height, treasure };
 }

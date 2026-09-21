@@ -517,6 +517,22 @@ export class ItemUseHandler {
                 context.addMessage(`The ${name} should be given to a team member in the hub.`);
                 return false;
 
+            // The Key and the boxes (doc 30 §1.3.3–§1.3.4) are spent
+            // somewhere other than the bag, so "use" here is the game saying
+            // WHERE — and returning false, so the item is not consumed and
+            // the turn is not spent. The Key is taken by the sealed
+            // staircase itself (`tile-interaction-handler`); a box is opened
+            // by Xatu at the hub.
+            case 'sealed-key':
+                context.addMessage(
+                    `The ${name} fits a sealed staircase. Step onto one and it will turn.`,
+                );
+                return false;
+
+            case 'deposit-box':
+                context.addMessage(`The ${name} is locked tight. Xatu at the guild can open it.`);
+                return false;
+
             case 'none':
             default:
                 context.addMessage(`Can't use the ${name} right now.`);

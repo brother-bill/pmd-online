@@ -18,7 +18,14 @@ import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../../../lib/dungeon
  * CLAUDE.md's note on that known gap.
  */
 
-const COUNTER_STYLES = `
+/**
+ * Exported since doc 30 §1.3.2: the Secret Bazaar's five counters are the
+ * same counter — a title, a line of the keeper's voice, priced rows and a
+ * way out — so the bazaar sheet imports this rather than growing a second
+ * copy of it (`secret-bazaar-dialog.component.ts`). If you are about to
+ * paste these rules into a third in-dungeon counter, import them instead.
+ */
+export const COUNTER_STYLES = `
     app-pmd-dialog-frame {
         width: 380px;
         max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));

@@ -948,6 +948,45 @@
             "ribbon-hat": "Blue ribbon hat",
             "gold-pendant": "Gold pendant"
         },
+        "bazaar": {
+            "purse": "You have {{money}} Poké.",
+            "leave": "Leave the stall",
+            "nothing": "There is nothing here they will take.",
+            "heal": {
+                "title": "Kirlia's stall",
+                "lede": "Kirlia holds her hands out over the counter. “You look like you have been through something.”"
+            },
+            "belly": {
+                "title": "Mime Jr.'s stall",
+                "lede": "Mime Jr. is already miming a bowl. “Hungry? Hungry!”"
+            },
+            "escape": {
+                "title": "Shedinja's stall",
+                "lede": "Shedinja hangs perfectly still. Behind it, the air looks thin."
+            },
+            "wares": {
+                "title": "Ursaring's stall",
+                "lede": "Ursaring nudges a crate forward with one claw. “Take your pick.”"
+            },
+            "trade": {
+                "title": "Swalot's stall",
+                "lede": "Swalot opens his mouth expectantly. Something rattles down there."
+            },
+            "offer": {
+                "heal": "Heal the whole team",
+                "belly": "Fill your Belly",
+                "escape": "Leave the dungeon, keeping everything",
+                "buy": "Buy the {{item}}",
+                "buyMany": "Buy the {{item}} ×{{count}}",
+                "swap": "Feed him the {{item}}",
+                "sell": "Sell the {{item}}"
+            },
+            "why": {
+                "broke": "You cannot afford that.",
+                "unhurt": "Nobody here is hurt.",
+                "full": "You are full."
+            }
+        },
         "box": {
             "label": "Story dialogue",
             "advance": "Continue",
@@ -1349,6 +1388,15 @@
                 "soon": "Chansey: “This board is only the town's copy, dear. The plot itself is at the end of the west road — walk west out of the square, the gate is open. Standing on it now: your tent, the road sign for calling on other teams, and grass that already takes furniture. Walls come from Persian: a cabin deed, bought at the bank out of banked money, is the first room you may decorate indoors. Form 9-A, page two, filed.”",
                 "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. —Chansey"
             },
+            "appraisal": {
+                "title": "Xatu's appraisal",
+                "lede": "Xatu does not look at you. “Bring me what is locked. I keep nothing.”",
+                "none": "You are carrying nothing Xatu will open.",
+                "open": "Open the {{item}}",
+                "opened": "{{item}} opened — a {{prize}} was inside!",
+                "nobag": "There is no room in your bag for what is inside.",
+                "close": "That is all"
+            },
             "station": {
                 "gate": "Dungeon Gate",
                 "board": "Bulletin Board",
@@ -1358,7 +1406,8 @@
                 "bank": "Persian Bank",
                 "party": "Play Together",
                 "team": "Team Register",
-                "guild": "Lampkeepers' Guild"
+                "guild": "Lampkeepers' Guild",
+                "appraisal": "Xatu"
             }
         },
         "daily": {

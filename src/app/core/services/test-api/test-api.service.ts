@@ -35,6 +35,7 @@ import { StorageDialogComponent } from '../../../shared/components/dialog/storag
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
+import { AppraisalDialogComponent } from '../../../shared/components/dialog/appraisal-dialog/appraisal-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
@@ -107,7 +108,7 @@ function sceneObjectKeys(object: unknown): string[] {
  * the station is walkable, which is what the per-map reach specs are for.
  */
 const HUB_STATION_DIALOGS: Record<
-    | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
+    | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
     | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'wareshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
@@ -121,6 +122,8 @@ const HUB_STATION_DIALOGS: Record<
     team: { component: TeamManagementDialogComponent },
     board: { component: BulletinBoardDialogComponent },
     bank: { component: PersianBankDialogComponent },
+    /** Xatu's appraisal (doc 30 §1.3.4): opens the deposit boxes in the bag. */
+    appraisal: { component: AppraisalDialogComponent },
     party: { component: PartyDialogComponent },
     post: { component: TradePostDialogComponent },
     dojo: { component: DojoDialogComponent },
