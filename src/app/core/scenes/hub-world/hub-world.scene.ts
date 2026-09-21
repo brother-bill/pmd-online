@@ -1615,6 +1615,18 @@ export class HubWorldScene extends DistrictScene {
         } catch (error) {
             console.error('[Hub] plot-grant backfill failed', error);
         }
+        // And before the bank counter can quote a balance: a deed whose loan
+        // left the vault but whose tier never reached the home — a tab closed
+        // mid-purchase — is refunded here (doc 22 §1.1). Silent unless it
+        // actually moved money; a save with nothing in flight does nothing.
+        try {
+            const repaired = await this.homeDeeds.recoverInterruptedPurchase();
+            if (repaired === 'refunded') {
+                console.warn('[Hub] refunded a home deed that was never delivered');
+            }
+        } catch (error) {
+            console.error('[Hub] deed purchase recovery failed', error);
+        }
         try {
             await this.resolveFrozenRun();
         } catch (error) {

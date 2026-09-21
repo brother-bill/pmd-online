@@ -18,6 +18,7 @@ import type {
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { FurnitureTransferJournal } from '../home/furniture-transfer.journal';
 import { isPlaced, movedInstance, ownedCopies } from '../../../shared/lib/home/transfer-recovery';
+import { decideDeedRepair, readDeedReceipt } from '../../../shared/lib/home/deed-recovery';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
@@ -350,23 +351,131 @@ export class SaveService {
         return updated;
     }
 
-    /** A deed and its layout share the home lock, including duplicate purchases. */
+    /**
+     * A deed and its layout share the home lock, including duplicate purchases.
+     *
+     * The purchase is two writes in two documents (the bank debit on the
+     * profile, the tier + grown rooms on the home), and RxDB has no
+     * cross-document transaction. A REFUSED layout write is compensated
+     * below; a process killed between the two is not, and that window used
+     * to cost the player the loan outright.
+     *
+     * So the debit stamps a receipt — `deedPurchase` — in the same patch, in
+     * the same document, as the money it takes. One document write is
+     * atomic, so an interrupted purchase leaves proof the money moved, and
+     * `recoverDeedPurchase()` reads that against the home on the next visit
+     * to town and refunds or clears it. This is still not two-document ACID;
+     * it is a window that is always readable afterwards.
+     */
     buyHomeDeed(tier: number, price: number): Promise<'bought' | 'stale' | 'short'> {
         return this.queueHomeWrite(async () => {
+            // Before minting a receipt, settle whatever an earlier purchase
+            // left behind: a second receipt for the same tier would overwrite
+            // the first and bury the loan it was the only record of. Inside
+            // the lock, so no purchase can slip between the two.
+            await this.settleDeedPurchase();
             const home = await this.readHome();
             if (tier !== (home.tier ?? -1) + 1) return 'stale';
-            if (!(await this.spendBankMoney(price))) return 'short';
+            // The affordability check, the debit and the receipt are ONE
+            // mutation. Deliberately not `spendBankMoney` + a second write:
+            // that pair re-opens the window this receipt exists to close.
+            const paid = await this.mutateProfile(current => {
+                const banked = current.bankMoney ?? 0;
+                const clean = Math.floor(price);
+                if (clean < 0 || banked < clean) return { patch: {}, result: false };
+                return {
+                    patch: {
+                        bankMoney: banked - clean,
+                        deedPurchase: {
+                            tier,
+                            price: clean,
+                            startedAt: new Date().toISOString(),
+                        },
+                    },
+                    result: true,
+                };
+            });
+            if (!paid) return 'short';
             try {
                 await this.writeHome({ tier, rooms: growHomeRooms(tier, home.rooms) });
             } catch (error) {
                 // Add back our debit rather than restoring a stale balance:
                 // deposits/withdrawals may have completed in the meantime.
-                await this.mutateProfile(current => ({
-                    patch: { bankMoney: (current.bankMoney ?? 0) + price }, result: null,
-                }));
+                // The refund is guarded by the receipt, so it cannot run
+                // twice if recovery reaches the same purchase first.
+                await this.refundDeedPurchase(tier);
                 throw error;
             }
+            // Paid for and delivered. Clearing the receipt must never fail
+            // the purchase: a receipt left standing over a home that already
+            // grew is read as `completed` and simply cleared next time.
+            try {
+                await this.clearDeedPurchase(tier);
+            } catch {
+                // Deliberately silent — see above.
+            }
             return 'bought';
+        });
+    }
+
+    /**
+     * Finish, or refund, a deed purchase that nobody finished (doc 22 §1.1).
+     *
+     * Runs on hub entry, before the bank counter can quote a balance, and
+     * again at the head of every purchase. Returns what it did, or null if
+     * there was nothing in flight — which is the normal case.
+     *
+     * Never throws: a town visit that cannot repair must still happen, and
+     * an unresolved receipt is picked up by the next pass rather than lost.
+     */
+    recoverDeedPurchase(): Promise<'completed' | 'refunded' | null> {
+        return this.queueHomeWrite(() => this.settleDeedPurchase()).catch(() => null);
+    }
+
+    /** The repair itself. Callers must already hold the home lock. */
+    private async settleDeedPurchase(): Promise<'completed' | 'refunded' | null> {
+        const receipt = readDeedReceipt((await this.getProfile()).deedPurchase);
+        if (!receipt) return null;
+        const home = await this.readHome();
+        const repair = decideDeedRepair(receipt, { ownedTier: home.tier ?? -1 });
+        if (repair.action === 'clear') {
+            return (await this.clearDeedPurchase(receipt.tier)) ? 'completed' : null;
+        }
+        return (await this.refundDeedPurchase(receipt.tier)) ? 'refunded' : null;
+    }
+
+    /**
+     * Put an unfinished deed's loan back in the vault, and tear up the
+     * receipt in the same write.
+     *
+     * The refund amount comes from the RECEIPT, not from the caller: it is
+     * what was actually taken, which is the only number that restores the
+     * balance exactly. Matching on the tier makes it a compare-and-swap — a
+     * purchase that has already been refunded (or that landed and was
+     * cleared) has no receipt to match, so a second attempt pays nothing.
+     */
+    private refundDeedPurchase(tier: number): Promise<boolean> {
+        return this.mutateProfile(current => {
+            const receipt = readDeedReceipt(current.deedPurchase);
+            if (receipt?.tier !== tier) return { patch: {}, result: false };
+            return {
+                patch: {
+                    bankMoney: (current.bankMoney ?? 0) + receipt.price,
+                    deedPurchase: {},
+                },
+                result: true,
+            };
+        });
+    }
+
+    /** Tear up the receipt for a deed that did land, money and all. */
+    private clearDeedPurchase(tier: number): Promise<boolean> {
+        return this.mutateProfile(current => {
+            const receipt = readDeedReceipt(current.deedPurchase);
+            if (receipt?.tier !== tier) return { patch: {}, result: false };
+            // `{}`, not a delete: a merge patch can overwrite a field but
+            // never remove one. `readDeedReceipt` reads both as "nothing".
+            return { patch: { deedPurchase: {} }, result: true };
         });
     }
 
@@ -1718,6 +1827,10 @@ export class SaveService {
         // The profile is replaced wholesale rather than patched, but it still
         // queues: dropping the document out from under a mutation in flight
         // would make that mutation's upsert resurrect the save we just wiped.
+        // Wholesale is also what retires an in-flight deed receipt: the blob
+        // carries no `deedPurchase`, and a refund owed by the replaced save
+        // must not be paid into this one — the same rule the transfer ledger
+        // is cleared under below.
         await this.queueProfileWrite(async () => {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
@@ -1922,22 +2035,16 @@ export class SaveService {
         });
     }
 
-    /**
-     * Spend BANKED Poké directly, without it passing through the bag
-     * (doc 22 §1.1): a home deed is bought from the vault, so a team
-     * collapse on the way to the bank can never cost you a house. Deliberately
-     * not `withdrawMoney` + `spendMoney` — that pair leaves a window where
-     * the money is carried, which is exactly the risk the rule removes.
+    /*
+     * Spending BANKED Poké directly — without it passing through the bag —
+     * is `buyHomeDeed`'s own mutation now, and there is no general
+     * `spendBankMoney` to reach for. A vault spend is still the rule for a
+     * deed (doc 22 §1.1: a collapse on the way to the bank must never cost
+     * you a house), but the debit cannot be a standalone write: it has to
+     * carry its receipt in the same patch, or the purchase's second write
+     * has nothing to be recovered against. A second vault-spending feature
+     * should take the same shape, not a bare debit.
      */
-    async spendBankMoney(amount: number): Promise<boolean> {
-        const clean = Math.floor(amount);
-        return this.mutateProfile(current => {
-            const banked = current.bankMoney ?? 0;
-            if (clean < 0) return { patch: {}, result: false };
-            if (banked < clean) return { patch: {}, result: false };
-            return { patch: { bankMoney: banked - clean }, result: true };
-        });
-    }
 
     /** Move banked Poké back into the bag. False (and no change) when short. */
     async withdrawMoney(amount: number): Promise<boolean> {
