@@ -28,10 +28,16 @@ import {
     DECOY_MOVE,
     DEFENSIVE_STATUS_MOVES,
     INGRAIN_MOVE,
+    NAPPING_MOVE,
     PERISH_SONG_MOVE,
     WEATHER_SETTING_MOVES,
 } from './move-support';
-import { hasAfflictingStatus, hasStatus, mapDexStatus } from './status-engine';
+import {
+    hasAfflictingStatus,
+    hasStatus,
+    isInvisibleToEnemies,
+    mapDexStatus,
+} from './status-engine';
 import { isOppositeGender } from './gender';
 import { weatherSightRange } from './weather-rules';
 import { allyTacticRules, type AllyTacticRules } from './ally-tactics';
@@ -198,6 +204,42 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
                 ? BALANCE.aiDisableScoreMatched
                 : BALANCE.aiLockScoreUnmatched,
 
+        // ─── G4d: the exotics a move can actually reach ───
+        // Rest is Ingrain's shape with the stakes raised: the user is asleep
+        // for it, not merely rooted, so it needs BOTH nothing adjacent and
+        // real HP to win back — at a lower fraction than Ingrain's, because
+        // the downside is worse. Napping in front of a Machop is a free kill
+        // and the AI must never choose it.
+        napping: s =>
+            s.nearest > 1 && s.user.stats.hp < s.user.stats.maxHp * BALANCE.aiNappingHpFraction
+                ? BALANCE.aiNappingScore
+                : 0,
+        // Sleep plus a bleed, so it outscores a plain sleep — and, like every
+        // other lock here, it is worth nothing against a floor already dreaming.
+        nightmare: s => scoreIfAnyTargetLacks(s, 'nightmare', BALANCE.aiNightmareScore),
+        // Foresight / Odor Sleuth do nothing at all to a non-Ghost, and
+        // `apply` refuses those outright — so the score has to ask the same
+        // question or the AI would spend turns being refused.
+        exposed: s =>
+            s.targets.some(t => !hasStatus(t, 'exposed') && t.stats.types.includes('Ghost'))
+                ? BALANCE.aiExposedScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+        // Magnet Rise is a self-cast type immunity: worth a turn only against
+        // something that actually carries Ground.
+        magnetRise: s =>
+            hasMoveOfType(s.targets, 'Ground')
+                ? BALANCE.aiMagnetRiseScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+
+        // The four G4d states no MOVE produces — a Blinker Seed, an Invisify
+        // Orb, Grimy Food, Run Away and Stench are their only sources, so
+        // there is no cast for a weight to apply to. `undefined` is the
+        // honest entry: if one ever gets a move, it gets a row here.
+        blinker: undefined,
+        terrified: undefined,
+        muzzled: undefined,
+        invisible: undefined,
+
         // The plain afflictions are scored by the generic heuristic, not here.
         sleep: undefined,
         poison: undefined,
@@ -222,6 +264,11 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
 const SELF_SETUP_MOVES: Record<string, GrantedState> = {
     [DECOY_MOVE]: 'decoy',
     [INGRAIN_MOVE]: 'ingrain',
+    // Rest, for the same reason Ingrain is here: the resolver branches it by
+    // name (NAPPING_MOVE) rather than reading a state off its dex entry, so
+    // the setup picker cannot find it any other way. Magnet Rise needs no row
+    // — its dex volatile maps, so `grantedStateOf` already names it.
+    [NAPPING_MOVE]: 'napping',
 };
 
 /** `score` when at least one target doesn't already have `state` up, else 0. */
@@ -252,6 +299,26 @@ function hasMoveOfCategory(entities: DungeonEntity[], category: 'Physical' | 'Sp
         e.moves?.some(name => {
             try {
                 return getPMDMove(name).category === category;
+            } catch {
+                return false;
+            }
+        }),
+    );
+}
+
+/**
+ * Does any of these entities carry a move of the given TYPE, and one that
+ * could actually land it? Magnet Rise's question, and deliberately a
+ * different one from `hasMoveOfCategory`: a Status move of the right type
+ * (Sand Attack is Ground) is not something a levitation saves you from, so
+ * only the damaging ones count.
+ */
+function hasMoveOfType(entities: DungeonEntity[], type: string): boolean {
+    return entities.some(e =>
+        e.moves?.some(name => {
+            try {
+                const move = getPMDMove(name);
+                return move.type === type && move.category !== 'Status';
             } catch {
                 return false;
             }
@@ -356,6 +423,24 @@ export class EnemyAI {
         // or the AI parks beside the wall swinging at it forever.
         if (player && !context.isWalkable(player.position)) {
             player = undefined;
+        }
+
+        // Terrified (doc 30 §1.1, G4d): it cannot attack, so it does not try.
+        //
+        // The refusals are already in place without this — `canEntityUseMove`
+        // shuts every damaging move and the resolver shuts the swing — but a
+        // Pokémon that picks an attack it cannot make spends the turn printing
+        // "too terrified to attack!" and nothing else, once per turn for the
+        // whole duration. Reusing Wary Fighter's retreat step turns that into
+        // the behaviour the state is named for: it backs away from what
+        // frightened it. Cornered (no retreat step) it falls through and takes
+        // its turn normally, which is the same concession `orders.flee` makes.
+        if (player && !movementOnly && hasStatus(entity, 'terrified')) {
+            const away = this.retreatStep(entity, player.position, context, moveWalkable);
+            if (away) {
+                this.updateMemory(entity, player.position, true);
+                return away;
+            }
         }
 
         // Wary Fighter IQ: a fresh miss makes the holder back off a square this
@@ -735,6 +820,12 @@ export class EnemyAI {
                     !target ||
                     target.stats.hp <= 0 ||
                     !areHostile(entity, target) ||
+                    // Invisible (doc 30 §1.1, G4d): the search walks past it.
+                    // Here and nowhere else — a move that already covers the
+                    // tile it is standing on still hits it, because being
+                    // unseen is not being untouchable, and an invisible
+                    // Pokémon standing in a Surf is standing in a Surf.
+                    isInvisibleToEnemies(target) ||
                     !DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
                 ) {
                     continue;

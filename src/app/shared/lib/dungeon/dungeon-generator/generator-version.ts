@@ -70,8 +70,17 @@
  *     items, stairs, spawn tiles and the rng stream were identical. A v2
  *     code's floor promised different traps on the same squares, which is
  *     the promise this constant exists to keep honest.
+ *
+ * 4 — the exotic statuses (doc 30 §1.1, G4d) brought three new items with
+ *     `floorLoot: true`: the Blinker Seed and its answer the Eyedrop Seed,
+ *     and the Invisify Orb. Same mechanism as v2 — `FLOOR_LOOT_POOL` grew,
+ *     so every `FLOOR_LOOT_POOL[floor(rng * length)]` draw remapped — and
+ *     this time all three pinned floors moved rather than two.
+ *     `fingerprintDigest` again showed only the item names changing: tiles,
+ *     stairs, spawn tiles, traps and the rng stream were untouched. A v3
+ *     code's floor promised a different bag of loot on the same squares.
  */
-export const GENERATOR_VERSION = 3;
+export const GENERATOR_VERSION = 4;
 
 /** Widest version the 8-bit `generator` field of a code can carry. */
 export const MAX_GENERATOR_VERSION = 255;

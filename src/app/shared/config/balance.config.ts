@@ -771,6 +771,84 @@ export const BALANCE = {
      */
     disableTurns: 6,
 
+    // ─── The exotic eight (status-engine, doc 30 §1.1 G4d) ───
+    /**
+     * Napping, in the shipped Rest description's own words: "falls asleep,
+     * then later awakens with all HP restored and status problems healed."
+     *
+     * The turns ARE the cost — the reward is unconditional, so the only knob
+     * that balances Rest is how long you are lying there for. Short on
+     * purpose: three turns asleep next to something that hits is already a
+     * gamble, and a longer nap would make the move unusable rather than
+     * risky. Waking early (a hit lands, a Wonder Tile, a Heal Seed) forfeits
+     * the whole reward — see `StatusEngine.wakeFromNap`.
+     */
+    nappingTurns: 3,
+    /**
+     * Nightmare: "incapable of action" (the shipped move description) plus
+     * the bleed the EoS state is named for. Deliberately SHORTER than sleep's
+     * 3–6 with damage on top, because unlike sleep it does not break when
+     * something hits the sleeper — a nightmare is slept through.
+     *
+     * `nightmareDamage` every `nightmareEveryTurns` ticks: 3 HP twice over
+     * four turns, so the state is worth about one weak hit plus the turns.
+     */
+    nightmareTurns: 4,
+    nightmareDamage: 3,
+    nightmareEveryTurns: 2,
+    /**
+     * Blinker: sight cut to `blinkerSightTiles` and no minimap at all, for
+     * this many turns. Long, because it costs no HP and the answer is in the
+     * bag (an Eyedrop Seed, a Heal Seed, a Wonder Tile) — a short blind would
+     * be an inconvenience rather than the "find your way out" problem EoS
+     * means it as.
+     *
+     * `blinkerSightTiles` is deliberately 1 and not 0: a viewer who cannot
+     * see the tile it is standing on has no legal step at all, and the
+     * darkness mask would draw a solid black screen with no player in it.
+     */
+    blinkerTurns: 15,
+    blinkerSightTiles: 1,
+    /**
+     * Terrified: the holder is too frightened to attack. Status moves still
+     * work, which is the exact inverse of Taunt and folds into the same gate.
+     * Short, because a Terrified team leader can do nothing but walk.
+     */
+    terrifiedTurns: 6,
+    /**
+     * Muzzled: cannot eat. Nothing else changes — the belly keeps falling on
+     * its own clock, which is what makes this dangerous rather than merely
+     * annoying. Timed rather than floor-long so a muzzle on a starving team
+     * is a race and not a death sentence.
+     */
+    muzzledTurns: 12,
+    /**
+     * Invisify Orb: the whole team drops out of every enemy's target search
+     * for this many turns. Team-wide like the All-Protect Orb, and shorter
+     * than Blinker for the same reason it is stronger.
+     */
+    invisibleTurns: 12,
+    /**
+     * Magnet Rise: Ground-type moves pass underneath the holder. Self-cast,
+     * so like Ingrain it is timed — a permanent type immunity bought with one
+     * turn would be the best move in the game.
+     */
+    magnetRiseTurns: 10,
+    /**
+     * Stench: the chance a Pokémon that just damaged the holder is Terrified
+     * by the smell. The shipped EoS description says 12%, and that is the
+     * number — this knob exists so the owner can move it without editing a
+     * transcribed description.
+     */
+    stenchTerrifyChance: 0.12,
+    /**
+     * Run Away: a non-leader that falls under this share of its max HP is
+     * Terrified. The leader is exempt by the ability's own description, which
+     * is also the only thing that keeps it from being a self-inflicted
+     * paralysis on the one Pokémon the player is steering.
+     */
+    runAwayHpFraction: 0.5,
+
     // ─── Floor loot (dungeon-state, dungeon-generator) ───
     /**
      * Generator `item_density` by dungeon level. The generator spreads this
@@ -1292,6 +1370,25 @@ export const BALANCE = {
      */
     aiTormentScoreMatched: 0.4,
     aiDisableScoreMatched: 0.4,
+    /**
+     * The G4d exotics a MOVE can reach. Four of the eight are produced only
+     * by items and abilities, so no AI weight can apply to them — their rows
+     * in `STATUS_MOVE_SCORING` are `undefined` and this block has no knob for
+     * them, which is the honest shape rather than dead numbers.
+     *
+     * Rest (Napping) is Ingrain's shape and then some: the user is asleep,
+     * not merely rooted, so it needs to be hurt enough to be worth it AND
+     * have nothing next to it. The HP gate is lower than Ingrain's for that
+     * reason — a nap in front of a foe is a free kill for the foe.
+     */
+    aiNappingScore: 0.5,
+    aiNappingHpFraction: 0.35,
+    /** Nightmare: sleep plus a bleed, so it scores above a plain sleep. */
+    aiNightmareScore: 0.6,
+    /** Foresight / Odor Sleuth: nothing at all unless a Ghost is looking. */
+    aiExposedScoreMatched: 0.4,
+    /** Magnet Rise: worth a turn only against something carrying Ground. */
+    aiMagnetRiseScoreMatched: 0.5,
 
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
