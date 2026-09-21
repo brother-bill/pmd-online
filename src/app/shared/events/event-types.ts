@@ -203,6 +203,9 @@ export interface EventMap {
         x: number;
         y: number;
         itemKey: string;
+        /** Stack size laid down; absent reads as 1. In a party this is what
+         *  teammates materialize, so a swapped-out pile of 12 must say 12. */
+        count?: number;
         /** Applied FROM a peer's itemDropped event — don't echo it back. */
         replicated?: boolean;
     };

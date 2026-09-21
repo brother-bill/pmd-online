@@ -1588,6 +1588,21 @@ export class TestApiService {
                 this.store.addToInventory(itemKey, count),
 
             /**
+             * Lay an item near the leader, replicating NOTHING — the stand-in
+             * for a seeded spawn both clients already agree on. See
+             * `TurnEngine.debugPlaceFloorItem`.
+             */
+            placeFloorItem: (itemKey: string, dx = 0, dy = 0, count = 1) =>
+                this.turnEngine?.debugPlaceFloorItem(itemKey, dx, dy, count) ?? null,
+            /** Take what is on a tile (leader-relative), through the real
+             *  pickup + multiplayer claim. */
+            takeFloorItem: (dx = 0, dy = 0) =>
+                this.turnEngine?.debugTakeFloorItem(dx, dy) ?? null,
+            /** Put a bag item on the floor through the real scatter + drop. */
+            dropFloorItem: (itemKey: string) =>
+                this.turnEngine?.debugDropFloorItem(itemKey) ?? false,
+
+            /**
              * Rolling log of PLAY_PARTICLE / PLAY_BEAM payloads this client
              * received (tagged `event: 'particle' | 'beam'`) — MP VFX-parity
              * probes assert an OBSERVER really renders a teammate's move

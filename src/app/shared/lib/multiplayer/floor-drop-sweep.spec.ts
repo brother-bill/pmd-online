@@ -2,6 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import { FloorHost } from './floor-host';
 import {
     applyEvent,
+    floorItemAt,
     floorStateHash,
     initialFloorState,
     isItemClaimed,
@@ -63,7 +64,7 @@ describe('dropItem replication (doc 10 §2)', () => {
         expect(state.round).toBe(0);
     });
 
-    it('clears a stale claim so the fresh drop is pickable again', () => {
+    it('enters the ledger as a NEW instance, so the fresh drop is pickable again', () => {
         const host = new FloorHost(2);
         let state = seedState();
         const at = { x: 9, y: 4 };
@@ -77,6 +78,7 @@ describe('dropItem replication (doc 10 §2)', () => {
             state = applyEvent(state, event);
         }
         expect(isItemClaimed(state, at)).toBe(true);
+        const claimed = floorItemAt(state, at)?.id;
 
         for (const event of host.validate(state, PEER, {
             kind: 'dropItem',
@@ -86,8 +88,12 @@ describe('dropItem replication (doc 10 §2)', () => {
             state = applyEvent(state, event);
         }
         // Otherwise the drop lands on a permanently-claimed tile and no one
-        // can ever take it
+        // can ever take it. The drop is a DIFFERENT instance from the one
+        // that was claimed — which is what lets the two coexist in one
+        // ledger without the old verdict retiring the new stack.
         expect(isItemClaimed(state, at)).toBe(false);
+        expect(floorItemAt(state, at)?.id).not.toBe(claimed);
+        expect(floorItemAt(state, at)?.itemKey).toBe('oran_berry');
     });
 });
 
