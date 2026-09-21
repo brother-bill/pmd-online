@@ -10,6 +10,7 @@
         "raid_blurb_claimed": "Weekly raid · {{floors}}F · shiny legendary · already claimed this week",
         "raid_band": "Raid",
         "raid_band_claimed": "Help out",
+        "raid_lock_level": "Lv{{level}}+ for the whole team",
         "status_pit": "Pit open",
         "status_raid": "Raid live",
         "status_raid_claimed": "Raid claimed",
@@ -3634,7 +3635,8 @@
         },
         "dungeon": {
             "status": {
-                "unaffected": "{{name}} is unaffected!"
+                "unaffected": "{{name}} is unaffected!",
+                "blinker-map": "You can't see the map — you've been blinded."
             },
             "item": {
                 "orb-no-effect": "The orb was used up, but it had no effect!",
@@ -3642,7 +3644,8 @@
                 "no-effect": "Nothing happened.",
                 "speed-boost": "{{name}} ate the {{item}}! It sped up!",
                 "speed-already": "{{name}} is already moving fast!",
-                "team-protect": "A shield settled over the whole team!"
+                "team-protect": "A shield settled over the whole team!",
+                "team-invisible": "The whole team faded out of sight!"
             },
             "defeat": {
                 "title": "You were defeated…",
@@ -4017,7 +4020,8 @@
                 "strike-again": "{{name}}'s {{ability}} let it strike again!",
                 "pickup": "{{name}} picked up a {{item}}!",
                 "bad-dreams": "{{name}} is tormented by {{source}}'s {{ability}}!",
-                "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!"
+                "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!",
+                "terrified": "{{name}}'s {{ability}} got the better of it — it's terrified!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -4304,6 +4308,45 @@
                     "applied": "{{name}}'s {{move}} was disabled!",
                     "applied-unnamed": "{{name}} had a move disabled!",
                     "expired": "{{name}}'s disabled move is usable again."
+                },
+                "napping": {
+                    "applied": "{{name}} nodded off for a nap!",
+                    "blocked": "{{name}} is napping soundly.",
+                    "expired": "{{name}} woke up refreshed! (+{{amount}} HP, and nothing ails it)",
+                    "disturbed": "{{name}} was jolted awake — the nap did it no good!"
+                },
+                "nightmare": {
+                    "applied": "{{name}} was dragged into a nightmare!",
+                    "blocked": "{{name}} is lost in a nightmare!",
+                    "expired": "{{name}} shook off the nightmare.",
+                    "hurt": "The nightmare hurt {{name}}! (−{{amount}} HP)"
+                },
+                "blinker": {
+                    "applied": "{{name}} was blinded!",
+                    "expired": "{{name}} can see again!"
+                },
+                "terrified": {
+                    "applied": "{{name}} was terrified!",
+                    "expired": "{{name}} got its nerve back.",
+                    "blocked": "{{name}} is too terrified to attack!"
+                },
+                "muzzled": {
+                    "applied": "{{name}} can't stomach another bite!",
+                    "expired": "{{name}} has its appetite back.",
+                    "blocked": "{{name}} is muzzled and can't eat the {{item}}!"
+                },
+                "exposed": {
+                    "applied": "{{name}} was exposed! It can't slip through walls now!",
+                    "expired": "{{name}} faded out of sight again."
+                },
+                "invisible": {
+                    "applied": "{{name}} vanished from sight!",
+                    "expired": "{{name}} came back into view."
+                },
+                "magnetRise": {
+                    "applied": "{{name}} levitated on electromagnetism!",
+                    "expired": "{{name}} settled back down.",
+                    "floated": "It passed harmlessly under {{name}}!"
                 }
             },
             "move": {

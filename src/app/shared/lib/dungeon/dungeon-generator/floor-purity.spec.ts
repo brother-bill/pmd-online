@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 3;
+const PINNED_GENERATOR_VERSION = 4;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -50,9 +50,12 @@ const PINNED: Record<string, number> = {
     // trap-TYPE draw remapped — all three moved, and `fingerprintDigest`
     // showed only the trap names changing: same tiles, items, stairs, spawns
     // and rng stream.
-    'tiny-woods@3#123456789': 1068400257,
-    'surrounded-sea@1#-42': 2216186391,
-    'sky-tower@5#1592594996': 3703179789,
+    // v4 (G4d): the Blinker Seed, the Eyedrop Seed and the Invisify Orb
+    // joined FLOOR_LOOT_POOL with `floorLoot: true` — the v2 shape exactly,
+    // three rows further along. All three floors moved this time.
+    'tiny-woods@3#123456789': 3802828758,
+    'surrounded-sea@1#-42': 2979869243,
+    'sky-tower@5#1592594996': 2387860825,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;

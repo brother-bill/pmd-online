@@ -17,6 +17,7 @@ import {
 import type { RegionDef, ThreadDef } from '../../../config/regions.config';
 import { REGIONS, placementFor, threadsInRegion } from '../../../config/regions.config';
 import { RANK_TIERS } from '../../../config/rank.config';
+import { BALANCE } from '../../../config/balance.config';
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import type { LockReason } from '../../../lib/progression/unlock';
 import {
@@ -122,6 +123,20 @@ interface SpecialRow {
     level: string;
     /** The header caption's half of this row ("Pit open"). */
     status: string;
+    /**
+     * Open but not enterable YET — the raid's level floor
+     * (`BALANCE.raidMinLevel`). The row stays in the list rather than
+     * disappearing, because a mode nobody can see is a mode nobody knows to
+     * level for; what it loses is its activation, exactly like a locked
+     * dungeon row (same `.locked` class, same `aria-disabled`, same
+     * still-focusable row so index n stays row n).
+     */
+    locked: boolean;
+    /**
+     * Why it is shut, in words (doc 21 §4.3), on the line the level range
+     * uses when it is open. Empty when the row is enterable.
+     */
+    lockLabel: string;
 }
 
 /** Every row of the gate's cursor list, in list order. */
@@ -275,18 +290,25 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                             <span class="level" appAutoScrollLine>{{ row.level }}</span>
                         </span>
                     </button>
-                    } @else {
+                    } @else if (row.kind === 'pit' || row.kind === 'raid') {
                     <!-- Same markup skeleton as a dungeon row, on purpose: it
                          is what keeps the rows pixel-uniform, which is what
                          pageSize="auto" measures. What tells a special row
                          apart is its own frame (.special-row), its glyph, and
                          WORDS — its name and its band both say what it is, so
-                         nothing here is carried by colour alone (1.4.1). -->
+                         nothing here is carried by colour alone (1.4.1).
+
+                         Tested POSITIVELY rather than left as a bare @else,
+                         which would be exhaustive but not NARROWING: the
+                         template checker would still see GroupRow here, and
+                         the lock fields below are SpecialRow's. -->
                     <button
                         type="button"
                         class="dungeon-row special-row"
                         [class.pit-row]="row.kind === 'pit'"
                         [class.raid-row]="row.kind === 'raid'"
+                        [class.locked]="row.locked"
+                        [attr.aria-disabled]="row.locked ? 'true' : null"
                         [attr.aria-current]="slot.active ? 'true' : null"
                         [attr.tabindex]="slot.active ? 0 : -1"
                         (focus)="list.pointTo(slot.index)"
@@ -300,7 +322,19 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                             <span class="meta-row"
                                 ><span class="band" appAutoScrollLine>{{ row.band }}</span></span
                             >
-                            @if (row.level) {
+                            <!-- A shut special says WHY on the line its level
+                                 range would use, the same swap a locked
+                                 dungeon row makes: the reason is the next
+                                 thing to do, and the range it replaces is
+                                 still in the band word beside it. It pans
+                                 rather than ellipses (#211) — "Lv50+ for the
+                                 whole team" cut to "Lv50+ for the…" is the
+                                 half of the sentence that does not help. -->
+                            @if (row.locked) {
+                            <span class="level lock-reason" appAutoScrollLine>{{
+                                row.lockLabel
+                            }}</span>
+                            } @else if (row.level) {
                             <span class="level" appAutoScrollLine>{{ row.level }}</span>
                             }
                         </span>
@@ -875,10 +909,15 @@ export class DungeonSelectDialogComponent {
                 band: this.t('dungeon_select.pit_band'),
                 level: '',
                 status: this.t('dungeon_select.status_pit'),
+                // The pit clamps every entrant to PIT_ENTRY_LEVEL, so there
+                // is no team it can be entered under-levelled with.
+                locked: false,
+                lockLabel: '',
             });
         }
         if (this.raidUnlocked()) {
             const claimed = this.raidClaimed();
+            const underLevelled = this.raidUnderLevelled();
             out.push({
                 kind: 'raid',
                 id: RAID_ID,
@@ -899,6 +938,10 @@ export class DungeonSelectDialogComponent {
                 status: this.t(
                     claimed ? 'dungeon_select.status_raid_claimed' : 'dungeon_select.status_raid',
                 ),
+                locked: underLevelled,
+                lockLabel: underLevelled
+                    ? this.t('dungeon_select.raid_lock_level', { level: BALANCE.raidMinLevel })
+                    : '',
             });
         }
         return out;
@@ -1138,6 +1181,25 @@ export class DungeonSelectDialogComponent {
     } as const;
     /** Raids open alongside the pit — both are post-first-clear content. */
     private readonly raidUnlocked = computed(() => this.progress.isCleared('tiny-woods'));
+    /**
+     * The raid's entry gate (BALANCE.raidMinLevel): is anyone who would walk
+     * in below the floor?
+     *
+     * "Who would walk in" is THIS client's active party — the leader and the
+     * partners in the party slots, which is exactly what `getParty()`
+     * returns. Teammates are not consulted: the gate is per-client, each
+     * player answers for their own team, and the host refuses a `runStart`
+     * from a peer whose own answer was a lie (PartySessionService).
+     *
+     * An empty party reads as under-levelled rather than as ready. It is the
+     * frame before `getParty()` resolves and the save of somebody who has
+     * not taken the quiz, and both of those are "not yet" — opening the gate
+     * for a frame is the one that ships a wrong click.
+     */
+    private readonly raidUnderLevelled = computed(() => {
+        const party = this.party();
+        return party.length === 0 || party.some(m => m.level < BALANCE.raidMinLevel);
+    });
     /** Server-resolved when reachable; the local clock only as a fallback. */
     private readonly raidName = computed(() => {
         const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
@@ -1182,8 +1244,17 @@ export class DungeonSelectDialogComponent {
         // SpecialRow's own discriminant is a union, so excluding 'pit' and
         // then 'raid' one at a time never narrows the union away.
         if (row.kind !== 'dungeon') {
-            if (row.kind === 'pit') this.enterPit();
-            else this.enterRaid();
+            // Tested POSITIVELY here, even though the two branches above
+            // leave nothing else: `!== 'dungeon'` does not narrow GroupRow
+            // away, and `row.locked` is a SpecialRow field. The guard is
+            // what disables a shut special — `aria-disabled` keeps the row
+            // focusable, because a skipped row desynchronises the cursor's
+            // index from aria-posinset.
+            if (row.kind === 'pit') {
+                if (!row.locked) this.enterPit();
+            } else if (row.kind === 'raid') {
+                if (!row.locked) this.enterRaid();
+            }
             return;
         }
         if (!row.unlocked) return;
