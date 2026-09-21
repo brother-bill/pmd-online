@@ -17,9 +17,11 @@ import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-en
 import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { ProgressService } from '../progress/progress.service';
+import { ProgressionService } from '../progression/progression.service';
 import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import type { DarknessLevel } from '../../../shared/config/dungeon-registry';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
@@ -34,6 +36,7 @@ import { StorageDialogComponent } from '../../../shared/components/dialog/storag
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
+import { AppraisalDialogComponent } from '../../../shared/components/dialog/appraisal-dialog/appraisal-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
@@ -59,6 +62,7 @@ import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
 import { PartySessionService } from '../party/party-session.service';
+import { PartyRejoinService } from '../party/party-rejoin.service';
 import { EmoteService } from '../emote/emote.service';
 import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
@@ -105,7 +109,7 @@ function sceneObjectKeys(object: unknown): string[] {
  * the station is walkable, which is what the per-map reach specs are for.
  */
 const HUB_STATION_DIALOGS: Record<
-    | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
+    | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
     | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'wareshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
@@ -119,6 +123,8 @@ const HUB_STATION_DIALOGS: Record<
     team: { component: TeamManagementDialogComponent },
     board: { component: BulletinBoardDialogComponent },
     bank: { component: PersianBankDialogComponent },
+    /** Xatu's appraisal (doc 30 §1.3.4): opens the deposit boxes in the bag. */
+    appraisal: { component: AppraisalDialogComponent },
     party: { component: PartyDialogComponent },
     post: { component: TradePostDialogComponent },
     dojo: { component: DojoDialogComponent },
@@ -154,6 +160,7 @@ export class TestApiService {
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly progress = inject(ProgressService);
+    private readonly progression = inject(ProgressionService);
     private readonly storyState = inject(StoryStateService);
     private readonly run = inject(DungeonRunService);
     private readonly db = inject(DatabaseService);
@@ -168,6 +175,7 @@ export class TestApiService {
     private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly session = inject(PartySessionService);
+    private readonly rejoin = inject(PartyRejoinService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
@@ -343,6 +351,30 @@ export class TestApiService {
              */
             setWeather: (type: WeatherType, turns = 999) => this.store.setWeather(type, turns),
             clearWeather: () => this.store.clearWeather(),
+            /**
+             * Force this floor's DARKNESS (doc 30 §1.3). The registry ships
+             * every dungeon undarkened while the mechanic is parked with the
+             * owner (doc 30 §5), so this is how you SEE it: the mask, the
+             * minimap's memory and Z-targeting all read the same store
+             * signal a registry row would have set on floor build.
+             *
+             * Takes effect immediately: the scene polls this signal and
+             * mounts (or takes down) the mask on the next frame, and
+             * targeting and exploration follow on the next step.
+             */
+            setFloorDarkness: (level: DarknessLevel) => this.store.setFloorDarkness(level),
+            /** What the leader can currently see — the darkness probe's read. */
+            visibility: () => {
+                const area = this.turnEngine?.visibleArea() ?? null;
+                return {
+                    darkness: this.store.floorDarkness(),
+                    lit: this.store.floorLit(),
+                    masked: !!area && !area.unlimited,
+                    radius: area?.radius ?? 0,
+                    room: area?.room ?? null,
+                    visibleTiles: area && !area.unlimited ? area.tiles.size : null,
+                };
+            },
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),
@@ -694,6 +726,18 @@ export class TestApiService {
                 this.run.startRun(def, seed);
                 return true;
             },
+            /**
+             * Pin the seed of the run the HUB is about to start, so a probe
+             * meets a known floor while still entering through the dungeon
+             * list and the party panel.
+             *
+             * `startRun` above cannot do this, and specs that used it for
+             * this purpose were not pinning anything: "Enter!" calls
+             * `launchRun`, which starts the run again with a seed of its own
+             * (see `DungeonRunService.pinNextRunSeed`). Call this BEFORE the
+             * click; it is consumed by the next run start.
+             */
+            pinNextRunSeed: (seed: number) => this.run.pinNextRunSeed(seed),
             /** Endless mode (pit-config): arm a pit run before entering. */
             startPitRun: (seed?: number) => this.run.startPitRun(seed),
             /** EventBus listener count for an event name (wiring debug). */
@@ -713,7 +757,7 @@ export class TestApiService {
             markCleared: async (dungeonId: string) => {
                 const def = getDungeonById(dungeonId);
                 if (!def) return false;
-                await this.progress.markCleared(def.index, def.id);
+                await this.progression.recordClear(def);
                 return true;
             },
             /**
@@ -732,13 +776,17 @@ export class TestApiService {
              */
             resetStory: (scope?: string) => this.storyState.resetStory(scope),
             /** Dungeon-unlock reset: back to dungeon 1, nothing cleared. */
-            resetProgress: () => this.progress.reset(),
+            resetProgress: async () => {
+                await this.progress.reset();
+                await this.progression.refresh();
+            },
             /** Unlock-chain shortcut: mark dungeons 1..n cleared (unlocks n+1). */
             clearDungeonsThrough: async (n: number) => {
                 for (let i = 1; i <= n; i++) {
                     const def = getDungeonByIndex(i);
                     if (def) await this.progress.markCleared(i, def.id);
                 }
+                await this.progression.refresh();
             },
             /** All roster members back to the starting level. */
             resetLevels: async (level = 5) => {
@@ -1333,6 +1381,19 @@ export class TestApiService {
 
             /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
             isFloorHost: () => this.floorSync.isHosting(),
+
+            /**
+             * Party session + reload→rejoin state (doc 10 §2). What
+             * `mp-two-clients.mjs --reload` asks a refreshed client to prove:
+             * that it is back in the SAME room, without anybody re-reading
+             * the code out, and that it knows whether it got there.
+             */
+            partyState: () => ({
+                code: this.session.shareCode(),
+                selfId: this.session.selfId,
+                peers: this.session.peers().length,
+                rejoin: { status: this.rejoin.status(), code: this.rejoin.code() },
+            }),
 
             /** Round-lockstep view (doc 10 §3) — MP turn-order asserts. */
             roundState: () => ({

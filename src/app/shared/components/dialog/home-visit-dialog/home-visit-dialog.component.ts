@@ -9,6 +9,7 @@ import {
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
@@ -21,6 +22,9 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { HOME_VISIBILITIES } from '../../../lib/home/home-snapshot';
 import type { HomeVisibility } from '../../../lib/home/home-snapshot';
 import { HOME_TIERS } from '../../../config/home.config';
+import { rankBadgeView } from '../../../config/rank.config';
+import type { RankBadgeView } from '../../../config/rank.config';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /**
@@ -70,7 +74,8 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
 /** One card, whichever tab it came from (doc 29 §7b). */
 interface VisitRow {
     key: string;
-    badge: string;
+    /** Resolved once per row — the card is the only rank marker it has. */
+    badge: RankBadgeView | null;
     teamName: string;
     detail: string;
     /**
@@ -88,9 +93,11 @@ interface VisitRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
+        PmdTabStripComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        RankBadgeComponent,
         AutoScrollOverflowDirective,
     ],
     template: `
@@ -100,21 +107,20 @@ interface VisitRow {
             scroll="none">
             <h2 class="title" pmdDialogHeader>{{ t('story.home.visit.title') }}</h2>
 
-            <div class="tabs" role="tablist" pmdDialogHeader>
-                @for (entry of tabs(); track entry.key) {
-                <button
-                    type="button"
-                    role="tab"
-                    class="pmd-button tab"
-                    [attr.aria-selected]="tab() === entry.key"
-                    [class.active]="tab() === entry.key"
-                    (click)="switchTab(entry.key)">
-                    {{ t(entry.labelKey) }}
-                </button>
-                }
-            </div>
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
+                class="tabs"
+                pmdDialogHeader
+                [tabs]="tabs()"
+                [selected]="tab()"
+                (selectedChange)="switchTab($event)"
+                [ariaLabel]="t('story.home.visit.title')" />
 
-            <div class="tab-panel" role="tabpanel">
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(tab())"
+                [attr.aria-labelledby]="strip.tabId(tab())">
                 @if (tab() === 'directory') {
                 <h3 class="section-title">{{ t('story.home.visit.directory.title') }}</h3>
                 @if (quiet()) {
@@ -144,7 +150,7 @@ interface VisitRow {
                                 (focus)="list.pointTo(slot.index)"
                                 (click)="pick(row.target)">
                                 <span class="card-name" appAutoScrollLine>
-                                    <span aria-hidden="true">{{ row.badge }}</span>
+                                    <app-rank-badge [rank]="row.badge" />
                                     {{ row.teamName }}
                                 </span>
                                 <span class="card-detail" appAutoScrollLine>{{ row.detail }}</span>
@@ -214,24 +220,8 @@ interface VisitRow {
             }
 
             .tabs {
-                display: flex;
-                gap: 4px;
+                display: block;
                 margin-bottom: 6px;
-            }
-
-            /* Overrides only — the chrome (background, border, inherited
-               colour/font, hover, disabled) comes from the global
-               .pmd-button, exactly as .chip below does, and the gold
-               selection ring from the one :focus rule beside it. */
-            .tab {
-                flex: 1;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 6px;
-            }
-
-            .tab.active {
-                border-color: var(--pmd-gold);
-                color: var(--pmd-gold-bright);
             }
 
             .tab-panel {
@@ -318,6 +308,13 @@ interface VisitRow {
                 line-height: 1;
             }
 
+            /* NOT a flex row, though the badge sits inline in it: the rule
+               above makes this a nowrap block that appAutoScrollLine pans
+               when a team name outgrows the card, and flex items SHRINK
+               instead of overflowing — which would squash the badge and the
+               name to fit and give the directive nothing to scroll. The
+               badge's own host is inline-flex, so it rides the text's
+               baseline here with the template's own whitespace for a gap. */
             .card-name {
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
@@ -417,13 +414,14 @@ export class HomeVisitDialogComponent {
 
     protected readonly visiting = computed(() => this.visits.visit() !== null);
 
+    /** Labels resolved here: the strip prints strings, not keys. */
     protected readonly tabs = computed(() =>
         [
-            { key: 'directory' as const, labelKey: 'story.home.visit.tab.directory' },
+            { key: 'directory' as const, label: this.t('story.home.visit.tab.directory') },
             ...(this.homes.friendsAvailable
-                ? [{ key: 'friends' as const, labelKey: 'story.home.visit.tab.friends' }]
+                ? [{ key: 'friends' as const, label: this.t('story.home.visit.tab.friends') }]
                 : []),
-            { key: 'model' as const, labelKey: 'story.home.visit.tab.model' },
+            { key: 'model' as const, label: this.t('story.home.visit.tab.model') },
         ],
     );
 
@@ -440,7 +438,7 @@ export class HomeVisitDialogComponent {
                 key: peer.peerId,
                 teamName: peer.name,
                 leaderSpecies: peer.species,
-                badge: peer.badge,
+                badge: rankBadgeView(peer.rankTier ?? 0, peer.badge),
                 target: {
                     kind: 'live' as const,
                     peerId: peer.peerId,
@@ -472,7 +470,7 @@ export class HomeVisitDialogComponent {
         if (this.tab() === 'model') {
             return this.modelEntries().map(entry => ({
                 key: entry.key,
-                badge: entry.badge,
+                badge: rankBadgeView(entry.rankTier, entry.badge),
                 teamName: entry.teamName,
                 detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
                 // Never undefined on this tab: a model entry with no blurb
@@ -493,7 +491,7 @@ export class HomeVisitDialogComponent {
             })),
             ...this.accountEntries().map(entry => ({
                 key: entry.key,
-                badge: entry.badge,
+                badge: rankBadgeView(entry.rankTier, entry.badge),
                 teamName: entry.teamName,
                 detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
                 blurb: null,

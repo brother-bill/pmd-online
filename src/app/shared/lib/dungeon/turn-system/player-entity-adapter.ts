@@ -13,6 +13,7 @@ import type {
 import type { EntityGrid } from './entity-grid';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
+import { isRooted } from './status-engine';
 import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 
 export class PlayerEntityAdapter implements DungeonEntity {
@@ -128,13 +129,30 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return { ...action, direction: dir, confused: true };
     }
 
-    wireEntityGrid(entityGrid: EntityGrid): void {
+    /**
+     * @param solidTile - tiles nothing standing on the grid occupies but the
+     *   leader still may not enter. The Secret Bazaar's keepers (doc 30
+     *   §1.3.2) are the only such thing: they are drawn as sprites and held
+     *   in tile state, not as grid entities, so without this the leader
+     *   would walk through Ursaring while every AI on the floor went round
+     *   him (`TurnEngine.canMoveTo` already refuses them).
+     *
+     *   Deliberately NOT extended to mission clients, whose tile the engine
+     *   also refuses: they spawn on any free tile, corridors included, and
+     *   making one solid for the LEADER could wall off the only route to the
+     *   stairs. A bazaar keeper cannot — the hall is built around its aisle.
+     */
+    wireEntityGrid(entityGrid: EntityGrid, solidTile?: (x: number, y: number) => boolean): void {
         this.player.tileOccupiedCheck = (x, y) => {
+            if (solidTile?.(x, y)) return true;
             const entity = entityGrid.getAt({ x, y });
             // Allies don't block: stepping onto one swaps places (PMD rule);
             // the turn engine performs the swap when it commits the move
             return !!entity && entity.id !== this.id && !entity.isAlly;
         };
+        // Ingrain (doc 30 §1.1, G4c): the engine's `canMoveTo` never sees the
+        // leader's step, so the root is asked at the Phaser commit instead.
+        this.player.movementRooted = () => isRooted(this);
     }
 
     /**
@@ -365,5 +383,6 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.badges?.destroy();
         this.badges = undefined;
         this.player.tileOccupiedCheck = undefined;
+        this.player.movementRooted = undefined;
     }
 }

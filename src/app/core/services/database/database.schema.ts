@@ -484,9 +484,17 @@ export const pmdMissionSchema = {
     required: ['id', 'boardDate', 'missionJson', 'status', 'progress', 'acceptedAt'],
 };
 
-/** Main-quest unlock chain (doc 02): single doc, linear progression. */
+/**
+ * Main-quest unlock state: single doc.
+ *
+ * v2 is doc 21 §3.5's migration off the linear chain (doc 02). Both new
+ * fields are OPTIONAL and the strategy is the identity, which is the repo's
+ * only migration pattern — absent `unlockedIds` means "pre-web save", and
+ * `ProgressService.load()` backfills it lazily from `highestUnlockedIndex` ∪
+ * `clearedIds` the first time it is read (`backfillUnlockedIds`).
+ */
 export const pmdProgressSchema = {
-    version: 1,
+    version: 2,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -494,10 +502,29 @@ export const pmdProgressSchema = {
             type: 'string',
             maxLength: 32,
         },
+        /**
+         * Doc 21 §3.4: retained and still synced, but now a permissive upper
+         * bound (`max(index over unlockedIds)`) rather than the unlock rule.
+         * api-time's rescue sanity check keeps reading it and needs no change.
+         */
         highestUnlockedIndex: {
             type: 'number',
         },
         clearedIds: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        /** Doc 21 §3.5 — the real unlock set, by dungeon id. */
+        unlockedIds: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        /** Doc 21 §2.2 — regions arrived at. */
+        arrivedRegionIds: {
             type: 'array',
             items: {
                 type: 'string',
@@ -520,7 +547,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 8,
+    version: 9,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -608,6 +635,13 @@ export const pmdRunStateSchema = {
          *  is no longer the one waiting at the summit. */
         raidWeekKey: {
             type: 'string',
+        },
+        /** The SOS code this run was frozen with (v9, doc 16 tier 3) — set
+         *  when the board wasn't reachable, so the hub can show the code
+         *  again instead of asking the player to have written it down, and
+         *  so an offline SOS is told apart from a job that vanished. */
+        rescueCode: {
+            type: ['string', 'null'],
         },
         updatedAt: {
             type: 'string',

@@ -4,6 +4,7 @@ import {
     clampStepDurationMs,
     defaultStepDurationMs,
     gridWalkSpeedPxPerSec,
+    maxCatchUpStepPx,
     maxStepDurationMs,
 } from './grid-walk';
 import { DungeonConfig, tileToWorld } from '../../config/dungeon.config';
@@ -17,9 +18,12 @@ import type { IDungeonAnimationDriver } from './dungeon-player/pmd-animation-dri
  * The party walks as one body.
  *
  * The leader is integrated per frame at a constant pace and everyone else
- * tweens, so the only thing keeping a follower from crossing its tile early
- * and then standing still for the rest of the round is that the tween is
- * handed the round's own length. These lock that.
+ * tweens, so what keeps a follower from crossing its tile early and standing
+ * still for the rest of the round is that the tween covers its OWN distance
+ * at that same pace — not a flat duration (arrives early, freezes) and not
+ * the leader's remaining step (arrives on time at a speed that changes every
+ * round, which reads as shake and blur). These lock that, and the bound on
+ * what a drifted follower may do to catch up.
  */
 
 const TILE = DungeonConfig.TILE.TILE_SIZE;
@@ -77,11 +81,16 @@ function stubScene() {
 
 function makeWalker(scene: Scene) {
     const playWalk = vi.fn();
+    // Handed back so a spec can DRIFT the sprite away from its tile — the
+    // entity keeps it private, and drift is the whole catch-up story.
+    const sprites: StubSprite[] = [];
     const driver = {
-        initSprites: (x: number, y: number) => ({
-            sprite: stubSprite(x, y),
-            shadow: stubSprite(x, y),
-        }),
+        initSprites: (x: number, y: number) => {
+            const sprite = stubSprite(x, y);
+            const shadow = stubSprite(x, y);
+            sprites.push(sprite, shadow);
+            return { sprite, shadow };
+        },
         ensureAnimations: () => undefined,
         setIdle: () => undefined,
         playWalk,
@@ -98,7 +107,9 @@ function makeWalker(scene: Scene) {
         ['Tackle'],
     );
     ally.isAlly = true;
-    return { ally, playWalk };
+    /** Shove the sprite off its tile, as a killed tween or a resync would. */
+    const driftBy = (px: number) => sprites.forEach(s => s.setPosition(s.x - px, s.y));
+    return { ally, playWalk, driftBy, sprites };
 }
 
 function stepContext(over: Partial<TurnEngineContext> = {}): TurnEngineContext {
@@ -194,6 +205,62 @@ describe('a follower walks for as long as the round does', () => {
         );
 
         expect(tweenCalls[0]['duration']).toBeCloseTo(defaultStepDurationMs(false), 6);
+    });
+
+    it('closes a drift faster than the leader, but never by more than the bound', async () => {
+        // Duration is capped at a diagonal because the round will not wait,
+        // so a drifted sprite necessarily covers its extra ground FASTER than
+        // the leader. That is intended; unbounded is not. Drift right up to
+        // the reach and the speed must land exactly on the multiplier.
+        const { scene, tweenCalls } = stubScene();
+        const { ally, driftBy } = makeWalker(scene);
+
+        // Sit the sprite so the step ahead of it is exactly the reach.
+        driftBy(maxCatchUpStepPx() - TILE);
+
+        await ally.executeAction(
+            { type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } },
+            stepContext({ isRunning: () => false }),
+        );
+
+        expect(tweenCalls).toHaveLength(1);
+        const duration = Number(tweenCalls[0]['duration']);
+        expect(duration).toBeCloseTo(maxStepDurationMs(false), 6);
+        const pxPerSec = (maxCatchUpStepPx() / duration) * 1000;
+        expect(pxPerSec).toBeCloseTo(
+            gridWalkSpeedPxPerSec(false) * BALANCE.followerCatchUpSpeedMultiplier,
+            6,
+        );
+    });
+
+    it('resyncs rather than sprinting when the drift is past the reach', async () => {
+        // No speed past the bound both looks like walking and arrives in
+        // time, so the sprite does not walk — it snaps, the same resync
+        // `warpTo` performs. Without this a 5-tile drift crossed 120px in
+        // 354ms: 3.5x the leader, i.e. the varying-speed artifact all of this
+        // exists to remove, on the recovery path.
+        const { scene, tweenCalls } = stubScene();
+        const { ally, driftBy, sprites } = makeWalker(scene);
+
+        driftBy(maxCatchUpStepPx()); // step ahead is now reach + one tile
+
+        await ally.executeAction(
+            { type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } },
+            stepContext({ isRunning: () => false }),
+        );
+
+        expect(tweenCalls).toHaveLength(0);
+        for (const sprite of sprites) expect(sprite.x).toBe(tileToWorld(2));
+    });
+
+    it('never reaches the catch-up bound on a step anything actually takes', () => {
+        // The guard is for drift only. A real step is at most one diagonal,
+        // so if this ever goes red the snap has moved onto the normal path.
+        expect(maxCatchUpStepPx()).toBeGreaterThan(TILE * Math.SQRT2);
+        expect(maxCatchUpStepPx()).toBeCloseTo(
+            TILE * Math.SQRT2 * BALANCE.followerCatchUpSpeedMultiplier,
+            6,
+        );
     });
 
     it('runs its legs at running cadence when the leader is running', async () => {

@@ -27,6 +27,8 @@ import {
     CURSE_MOVE,
     DECOY_MOVE,
     DEFENSIVE_STATUS_MOVES,
+    INGRAIN_MOVE,
+    PERISH_SONG_MOVE,
     WEATHER_SETTING_MOVES,
 } from './move-support';
 import { hasAfflictingStatus, hasStatus, mapDexStatus } from './status-engine';
@@ -97,15 +99,16 @@ type GrantedState = StatusType | 'decoy';
 /**
  * What does casting this move actually put on the board? Defensive table
  * first (the Protect family collapses five names onto one state), then the
- * two moves the dex can't describe, then the dex's own volatile/status —
- * which is how the G4b half (Leech Seed, Taunt, Encore, Attract) is known
- * here without being named here.
+ * three moves the dex can't describe, then the dex's own volatile/status —
+ * which is how G4b (Leech Seed, Taunt, Encore, Attract) and G4c's Ingrain,
+ * Torment and Disable are known here without being named here.
  */
 function grantedStateOf(moveName: string): GrantedState | null {
     const defensive = DEFENSIVE_STATUS_MOVES[moveName];
     if (defensive) return defensive;
     if (moveName === DECOY_MOVE) return 'decoy';
     if (moveName === CURSE_MOVE) return 'curse';
+    if (moveName === PERISH_SONG_MOVE) return 'perishSong';
     const dex = pmdGenerations.get(9).moves.get(moveName);
     if (!dex) return null;
     if (dex.volatileStatus) return mapDexStatus(String(dex.volatileStatus));
@@ -171,6 +174,30 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
                 ? BALANCE.aiInfatuationScore
                 : BALANCE.aiLockScoreUnmatched,
 
+        // ─── G4c: the four the dex could already describe ───
+        // Ingrain roots the user, so it is the one state here whose cost
+        // falls on the caster: only worth a turn with nothing adjacent and
+        // HP to win back. Rooting yourself next to a Machop is a free hit
+        // for the Machop, every turn, and the AI must never choose it.
+        ingrain: s =>
+            s.nearest > 1 && s.user.stats.hp < s.user.stats.maxHp * BALANCE.aiIngrainHpFraction
+                ? BALANCE.aiIngrainScore
+                : 0,
+        // The song reaches the whole floor, so `targets` (what is in range
+        // right now) is the wrong question — the right one is whether
+        // anything it can see is not already counting down.
+        perishSong: s => scoreIfAnyTargetLacks(s, 'perishSong', BALANCE.aiPerishSongScore),
+        // Taunt and Encore's shape: a foe with nothing cast yet has no last
+        // move to take away, so there is nothing for either lock to shut.
+        torment: s =>
+            s.targets.some(t => !hasStatus(t, 'torment') && !!t.stats.lastMoveUsed)
+                ? BALANCE.aiTormentScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+        disable: s =>
+            s.targets.some(t => !hasStatus(t, 'disable') && !!t.stats.lastMoveUsed)
+                ? BALANCE.aiDisableScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+
         // The plain afflictions are scored by the generic heuristic, not here.
         sleep: undefined,
         poison: undefined,
@@ -185,6 +212,17 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         petrified: undefined,
         immobilized: undefined,
     };
+
+/**
+ * Self-cast setup moves that are NOT in `DEFENSIVE_STATUS_MOVES`: the decoy's
+ * body (no status at all) and Ingrain's roots. Kept beside that table rather
+ * than folded into it, because that one is the resolver's source of truth for
+ * "which guard does this move grant" and neither of these grants a guard.
+ */
+const SELF_SETUP_MOVES: Record<string, GrantedState> = {
+    [DECOY_MOVE]: 'decoy',
+    [INGRAIN_MOVE]: 'ingrain',
+};
 
 /** `score` when at least one target doesn't already have `state` up, else 0. */
 function scoreIfAnyTargetLacks(
@@ -794,9 +832,13 @@ export class EnemyAI {
         const situation = situationFor(entity, targets, context);
         for (const moveName of entity.moves) {
             // Only the SELF-cast setup family belongs here: the foe-facing
-            // G4b states (Leech Seed, Taunt…) need a target in range and are
-            // picked by pickBestMove, which knows where the foe is standing.
-            const state = DEFENSIVE_STATUS_MOVES[moveName] ?? (moveName === DECOY_MOVE ? 'decoy' : null);
+            // G4b/G4c states (Leech Seed, Taunt, Torment…) need a target in
+            // range and are picked by pickBestMove, which knows where the
+            // foe is standing. Ingrain is in because it is the same DECISION
+            // — spend the turn on yourself — and because its whole weighting
+            // is about the distance to the nearest foe, which this branch is
+            // the only one that consults.
+            const state = SELF_SETUP_MOVES[moveName] ?? DEFENSIVE_STATUS_MOVES[moveName] ?? null;
             if (!state || this.setupAlreadyUp(entity, state, context)) continue;
             if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
             const share = STATUS_MOVE_SCORING[state]?.(situation) ?? 0;

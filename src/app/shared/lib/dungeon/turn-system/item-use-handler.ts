@@ -517,6 +517,22 @@ export class ItemUseHandler {
                 context.addMessage(`The ${name} should be given to a team member in the hub.`);
                 return false;
 
+            // The Key and the boxes (doc 30 §1.3.3–§1.3.4) are spent
+            // somewhere other than the bag, so "use" here is the game saying
+            // WHERE — and returning false, so the item is not consumed and
+            // the turn is not spent. The Key is taken by the sealed
+            // staircase itself (`tile-interaction-handler`); a box is opened
+            // by Xatu at the hub.
+            case 'sealed-key':
+                context.addMessage(
+                    `The ${name} fits a sealed staircase. Step onto one and it will turn.`,
+                );
+                return false;
+
+            case 'deposit-box':
+                context.addMessage(`The ${name} is locked tight. Xatu at the guild can open it.`);
+                return false;
+
             case 'none':
             default:
                 context.addMessage(`Can't use the ${name} right now.`);
@@ -581,12 +597,22 @@ export class ItemUseHandler {
                     const tiles: { x: number; y: number }[] = [];
                     for (let x = 0; x < terrain.length; x++) {
                         for (let y = 0; y < terrain[x].length; y++) {
-                            if (terrain[x][y] !== 0) tiles.push({ x, y });
+                            // WALLS INCLUDED. The minimap draws explored
+                            // WALLS and nothing else (it is a glass overlay),
+                            // so the old `!== 0` filter revealed the whole
+                            // floor onto a map that then drew none of it.
+                            tiles.push({ x, y });
                         }
                     }
                     this.store.markExplored(tiles);
                 }
+                // …and on a darkness floor (doc 30 §1.3) the orb is a LAMP as
+                // well as a map: the field itself stays lit for the rest of
+                // the floor. Said separately, because "revealed" is about the
+                // minimap and this is about what you can see in front of you.
+                const lit = this.store.lightFloor?.() ?? false;
                 context.addMessage('The whole floor was revealed!');
+                if (lit) context.addMessage('The darkness lifted — the floor is lit!');
                 return true;
             }
             case 'confuse-foes':

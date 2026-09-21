@@ -28,6 +28,16 @@ export const OBJECT_CONFIGS: Record<string, ObjectConfig> = {
         frameType: ObjectFrameType.Single,
         baseTexture: 'Stairs_Down.None',
     },
+    /**
+     * The sealed staircase (doc 30 §1.3.3) — the one staircase with its own
+     * art rather than a tint, because a padlock is what says "Key".
+     * `placeStairSprites` only asks for this once the texture has resolved.
+     */
+    stairs_sealed: {
+        name: 'Sealed Stairs',
+        frameType: ObjectFrameType.Single,
+        baseTexture: 'Locked_Stairs.None',
+    },
     portal_small: {
         name: 'Mystery Portal',
         frameType: ObjectFrameType.MultiFrame,

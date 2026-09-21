@@ -2,6 +2,7 @@ import { beforeEach } from 'vitest';
 import { EventBus } from '../app/shared/events/event-bus';
 import { resetGameplayRng } from '../app/shared/lib/dungeon/rng';
 import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite-load-meter';
+import { resetGateWarnings } from '../app/shared/lib/progression/gate';
 
 /**
  * The state a WORKER shares, put back before every test.
@@ -50,6 +51,14 @@ beforeEach(() => {
     // byte source, which every later file in its worker would otherwise
     // inherit.
     spriteLoadMeter.reset();
+
+    // The gate evaluator says "unknown kind" once per kind, for the life of
+    // the process. Two files assert against that ledger from opposite sides
+    // — `offline-gates.spec.ts` proves `{ kind: 'server' }` evaluates false,
+    // `gate.spec.ts` proves an unknown kind warns exactly once — so whichever
+    // ran second saw a ledger the first had already written. Proved with the
+    // committed order probe, not guessed at.
+    resetGateWarnings();
 
     // jsdom gives the worker ONE Storage. Services read it when they are
     // constructed (input bindings, UI scale, audio, asset base, auth

@@ -223,6 +223,13 @@ const VARIANTS = [
     ].map(k => `story.emote.wheel.${k}`),
     ...['anim', 'portrait', 'emoji'].map(k => `story.emote.kind.${k}`),
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
+    // The Secret Bazaar's five counters (doc 30 §1.3.2): the dialog is one
+    // component for all of them and names its copy `story.bazaar.<kind>.*`,
+    // so a keeper added to BAZAAR_STALLS without their lines fails HERE.
+    ...['heal', 'belly', 'escape', 'wares', 'trade'].flatMap(kind => [
+        `story.bazaar.${kind}.title`,
+        `story.bazaar.${kind}.lede`,
+    ]),
     // Sparring (doc 25 §6): the lobby builds these from the live ruleset,
     // and the Start refusal from whichever check failed. Listing them here
     // is what keeps a ruleset option from shipping without its label.

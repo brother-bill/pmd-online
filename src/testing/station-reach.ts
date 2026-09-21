@@ -1,5 +1,5 @@
 import { BALANCE } from '../app/shared/config/balance.config';
-import type { ColliderSpec, MapPoint } from '../app/core/scenes/district/district-map';
+import type { ColliderSpec, Facing, MapPoint } from '../app/core/scenes/district/district-map';
 
 /**
  * Can a player actually WALK to each station on an outdoor map? (doc 08, and
@@ -55,20 +55,32 @@ import type { ColliderSpec, MapPoint } from '../app/core/scenes/district/distric
  * foot anyway, and every keeper who is NOT (each one the painting puts behind
  * a counter) must not be declared.
  *
- * ## A green run here is not "the obvious path is clear"
+ * ## `approach` is "reachable somehow"; `lane` is "the walk is obvious"
  *
- * Known gap (found 2026-09-20, Guild Grounds west lawn, placing the Stadium):
+ * Found 2026-09-20 on the Guild Grounds west lawn, placing the Stadium:
  * `approach` answers "is any octant near this point reachable from spawn at
  * all", not "is the octant a player would naturally use — walking straight in
- * from the nearest road — clear". An orphaned collider from a station that
- * had moved away sat unpainted on the lawn; two candidate spots passed every
- * octant here because the flood could route around the wall, but a straight
- * walk up from the town road still hit it. Turning that into an assertion
- * needs a notion of "the lane a player actually walks", which isn't data this
- * fixture has (an exit's rect isn't a direction) — so this is deliberately
- * not asserted yet. Treat a green run here as "reachable somehow", not "the
- * obvious path is unobstructed"; eyeball new placements against the collider
- * layer too.
+ * from the nearest road — clear". An orphaned collider from a station that had
+ * moved away sat unpainted on the lawn; two candidate spots passed every octant
+ * here because the flood could route AROUND the wall, but a straight walk up
+ * from the town road still hit it. The fix at the time was to delete the rect
+ * (`a9350bb`) and write the gap down.
+ *
+ * `lane` below closes it. It needed one thing the fixture did not carry — the
+ * direction a player is walking when they come in — so `edgeFacing` now derives
+ * that from the map's own geometry and `emit:map-obstacles` freezes it as
+ * `entrances`. Read `lane`'s own doc for the model; the short version is that
+ * the flood picks the route and the lane walks the last leg the dumb way.
+ *
+ * **It is a placement tool, not a standing invariant, and that is not a
+ * shortcut.** There is no true map-wide "every station has a clear lane": the
+ * Guild Grounds' juice bar, music shop and locator are behind the guildhall
+ * from every door the map has, and walking round a painted building is the
+ * route, not a bug. What `lane` is for is the question the Stadium's own
+ * comment says "a human has to" answer — *is the lane in from the road clear at
+ * this spot* — asked of a candidate before it ships, and asserted for the
+ * placements that claim a straight walk-up. See `district-lane-reach.spec.ts`,
+ * which re-runs the 2026-09-20 map against it.
  */
 
 /** Walk-up interaction radius — the scenes' own knob. */
@@ -83,6 +95,15 @@ const STEP = 2;
 /** Compass octant labels, `atan2`-ordered (screen y grows downward). */
 export const OCTANTS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'] as const;
 
+/**
+ * A door onto the map, and the direction a player is walking when they come
+ * through it — `edgeFacing`'s answer, frozen by `emit:map-obstacles`.
+ */
+export interface Entrance extends MapPoint {
+    name: string;
+    into: Facing;
+}
+
 /** What `emit:map-obstacles` writes. */
 export interface ObstacleFixture {
     source?: string;
@@ -92,6 +113,36 @@ export interface ObstacleFixture {
     /** The map's own "Stations" points, when it has that layer. */
     stations?: { name: string; x: number; y: number }[];
     exits?: { name: string; x: number; y: number; w: number; h: number }[];
+    /** Every edge door, with its inward direction. See `Entrance`. */
+    entrances?: Entrance[];
+}
+
+/** Unit step per compass facing, in the direction a player ENTERS. */
+const INTO: Record<Facing, MapPoint> = {
+    N: { x: 0, y: -1 },
+    S: { x: 0, y: 1 },
+    E: { x: 1, y: 0 },
+    W: { x: -1, y: 0 },
+};
+
+/** Why a straight walk-in did not get there. */
+export type LaneStall =
+    /** It did: the player ended up inside the walk-up radius. */
+    | 'arrives'
+    /** Nothing on the lane's own line is reachable from this door at all. */
+    | 'no-foot'
+    /** Walked into something and could not slide past it. */
+    | 'stuck'
+    /** Slid back over its own tracks — a detour, not a walk-up. */
+    | 'loop';
+
+export interface Lane {
+    clear: boolean;
+    reason: LaneStall;
+    /** Where the player turned off the road to walk in, or null. */
+    foot: MapPoint | null;
+    /** Where the straight walk gave up, or null when it arrived. */
+    stalledAt: MapPoint | null;
 }
 
 export interface Approach {
@@ -118,6 +169,43 @@ export interface MapReach {
      * geometry instead of against a tolerance.
      */
     standable(point: MapPoint): boolean;
+
+    /**
+     * Walking IN from this map's door, the naive way, does the player get
+     * there — or is there something in the lane?
+     *
+     * `approach` floods: it will happily route a player the long way round a
+     * wall and still call the station reachable. This models the walk a player
+     * actually makes, in two moves that both come off the door's direction
+     * (`into`, from the fixture's `entrances`) and invent nothing:
+     *
+     * 1. **The foot** — where they turn off the road. A player coming in
+     *    through a south gate walks up the road to the station's x and then
+     *    turns north, so the foot is the station's cross-axis coordinate at
+     *    the door's own axis coordinate, slid INWARD along `into` until it
+     *    lands on ground this flood can reach. The sliding is what makes it
+     *    honest: pinning the foot to the door's exact edge coordinate puts it
+     *    inside the scenery band every painted map has along its border (on
+     *    `north.json` that is 21 of 23 station lanes), so the foot is instead
+     *    the first point on that line a player could be standing on at all.
+     * 2. **The walk** — from the foot, hold the stick at the station. Each
+     *    step is `STEP` px straight at it; when that is blocked, try the two
+     *    axes alone, dominant first, which is how Arcade separates a body that
+     *    has run into something. Sliding is deliberately kept: a player
+     *    scraping along the front of a building still arrives at the counter,
+     *    and that is a perfectly good walk-up. What is NOT is stopping dead
+     *    (`stuck`) or sliding back over your own tracks (`loop`) — both mean
+     *    backing off and going around, which is what the mission_board's
+     *    unpainted wall made a player do.
+     *
+     * Nothing here is a tolerance: no lane length, no detour budget, no
+     * clearance number. Either the walk arrives or it stops somewhere, and
+     * `stalledAt` is that spot in map pixels.
+     *
+     * The flood is `mapReach`'s own, so pass the door that spawn IS:
+     * `mapReach(fixture, gate)` and then `lane(point, gate.into)`.
+     */
+    lane(point: MapPoint, into: Facing): Lane;
 }
 
 /**
@@ -201,10 +289,90 @@ export function mapReach(fixture: ObstacleFixture, spawn: MapPoint): MapReach {
         }
     }
 
+    /** Is this SPRITE position flood-reachable from the spawn? */
+    const reached = (point: MapPoint): boolean => {
+        const cell = cellAt(point);
+        return cell >= 0 && !!open[cell];
+    };
+
     return {
-        standable(point: MapPoint): boolean {
-            const cell = cellAt(point);
-            return cell >= 0 && !!open[cell];
+        standable: reached,
+
+        lane(point: MapPoint, into: Facing): Lane {
+            const step = INTO[into];
+            // Where the lane meets the road: the station's cross-axis
+            // coordinate, at the door's own axis coordinate.
+            let foot: MapPoint | null = {
+                x: step.x === 0 ? point.x : spawn.x,
+                y: step.y === 0 ? point.y : spawn.y,
+            };
+            // …slid inward to the first point a player could stand on. Give up
+            // once it has gone past the station: a lane whose whole line into
+            // the map is sealed has no foot, and that is `no-foot`, not a
+            // walk that failed.
+            const past = (p: MapPoint): boolean =>
+                step.x === 0
+                    ? step.y < 0
+                        ? p.y < point.y
+                        : p.y > point.y
+                    : step.x < 0
+                      ? p.x < point.x
+                      : p.x > point.x;
+            while (!reached(foot)) {
+                foot = { x: foot.x + step.x * STEP, y: foot.y + step.y * STEP };
+                if (past(foot)) return { clear: false, reason: 'no-foot', foot: null, stalledAt: null };
+            }
+
+            // Hold the stick at the station from there.
+            let x = foot.x;
+            let y = foot.y + BODY_DY;
+            const targetX = point.x;
+            const targetY = point.y + BODY_DY;
+            const here = (): MapPoint => ({ x, y: y - BODY_DY });
+            // Half-pixel keys: the walk is float, and a slide that retraces
+            // its own line has to hash to the same cell to be caught.
+            const seen = new Set<string>();
+            for (;;) {
+                const dx = targetX - x;
+                const dy = targetY - y;
+                const away = Math.hypot(dx, dy);
+                if (away < STATION_RADIUS) {
+                    return { clear: true, reason: 'arrives', foot, stalledAt: null };
+                }
+                const key = `${Math.round(x * 2)},${Math.round(y * 2)}`;
+                if (seen.has(key)) {
+                    return { clear: false, reason: 'loop', foot, stalledAt: here() };
+                }
+                seen.add(key);
+
+                const ux = (dx / away) * STEP;
+                const uy = (dy / away) * STEP;
+                if (!blocked(x + ux, y + uy)) {
+                    x += ux;
+                    y += uy;
+                    continue;
+                }
+                // Arcade separates per axis, so a body that cannot go
+                // diagonally still slides along whichever wall it met.
+                const slides =
+                    Math.abs(ux) >= Math.abs(uy)
+                        ? [
+                              [ux, 0],
+                              [0, uy],
+                          ]
+                        : [
+                              [0, uy],
+                              [ux, 0],
+                          ];
+                const slide = slides.find(
+                    ([sx, sy]) => (sx !== 0 || sy !== 0) && !blocked(x + sx, y + sy),
+                );
+                if (!slide) {
+                    return { clear: false, reason: 'stuck', foot, stalledAt: here() };
+                }
+                x += slide[0];
+                y += slide[1];
+            }
         },
 
         approach(point: MapPoint): Approach {

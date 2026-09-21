@@ -6,6 +6,7 @@ import { randInt } from '../rng';
 import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
 import { DEFAULT_ALLY_TACTIC, type AllyTactic } from './ally-tactics';
 import { chebyshev } from '../grid-util';
+import type { DarknessLevel } from '../../../config/dungeon-registry';
 import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
 import { addStacked, slotsUsed, stackCapFor } from '../../items/item-stacking';
 
@@ -117,6 +118,19 @@ export interface DungeonTurnState {
     minimapStairs: MinimapStair[];
     minimapItems: { x: number; y: number }[];
     terrainData: number[][] | null;
+    /**
+     * This floor's visibility level (doc 30 §1.3), set by the scene on every
+     * floor build from `darknessForFloor`. The store holds it because three
+     * unrelated things have to agree about it — the mask over the field, the
+     * engine's exploration marking and the Z-target list — and only one of
+     * them has the registry in reach.
+     */
+    floorDarkness: DarknessLevel;
+    /**
+     * A Luminous Orb has lit this floor for the rest of it. Floor-scoped, and
+     * meaningless on a floor whose `floorDarkness` is `none`.
+     */
+    floorLit: boolean;
     /** Dev-only damage tuning traces (doc 01 tuning workflow). */
     damageTraces: DamageTrace[];
     damageTraceEnabled: boolean;
@@ -202,6 +216,8 @@ const initialState: DungeonTurnState = {
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
     terrainData: null,
+    floorDarkness: 'none' as DarknessLevel,
+    floorLit: false,
     damageTraces: [],
     damageTraceEnabled: false,
     bagCap: 16,
@@ -296,6 +312,8 @@ export const DungeonTurnStore = signalStore(
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
                 terrainData: null,
+                floorDarkness: 'none' as DarknessLevel,
+                floorLit: false,
                 damageTraces: [],
                 missionObjectives: [],
                 runMoney: 0,
@@ -760,6 +778,10 @@ export const DungeonTurnStore = signalStore(
                 statusEffects: [],
                 weather: null,
                 exploredTiles: [],
+                // Darkness is re-declared by the scene on every floor build
+                // (and a lit floor's light does not travel down the stairs).
+                floorDarkness: 'none' as DarknessLevel,
+                floorLit: false,
                 unpaidItems: [],
                 shopHostile: false,
                 onShopCarpet: false,
@@ -812,6 +834,20 @@ export const DungeonTurnStore = signalStore(
         },
         setTerrainData(terrain: number[][]) {
             patchState(store, { terrainData: terrain });
+        },
+        /** Declare this floor's darkness (doc 30 §1.3) — scene, per build. */
+        setFloorDarkness(level: DarknessLevel) {
+            patchState(store, { floorDarkness: level, floorLit: false });
+        },
+        /**
+         * Luminous Orb: the floor is lit for the rest of it. Returns false
+         * when there was no darkness to burn off, so the caller can say so
+         * instead of claiming an effect the player cannot see.
+         */
+        lightFloor(): boolean {
+            if (store.floorDarkness() === 'none' || store.floorLit()) return false;
+            patchState(store, { floorLit: true });
+            return true;
         },
         endDungeon() {
             // Combat messages are synchronous; capture only after the final faint line.

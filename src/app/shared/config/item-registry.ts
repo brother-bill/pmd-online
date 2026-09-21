@@ -1,6 +1,7 @@
 import type { StatusType } from '../lib/dungeon/turn-system/entity-types';
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
+import { DEPOSIT_BOXES } from './deposit-box.config';
 import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
 
@@ -75,6 +76,19 @@ export type ItemEffect =
      * item rides home on its holder's roster entry.
      */
     | { kind: 'cleanse-sticky' }
+    /**
+     * The Key (doc 30 §1.3.3). Used at a SEALED STAIRCASE, not from the bag:
+     * the tile handler spends it when the leader steps onto one, and using
+     * it from the bag says so instead of doing nothing. A verb of its own
+     * rather than `none` because doc 30's audit called keys "enum only" —
+     * the whole defect was an item nothing read.
+     */
+    | { kind: 'sealed-key' }
+    /**
+     * A deposit box (doc 30 §1.3.4). Opened by Xatu at the hub; using it in
+     * a dungeon names who opens it. Same reasoning as `sealed-key`.
+     */
+    | { kind: 'deposit-box' }
     | { kind: 'none' };
 
 export type ItemCategoryId =
@@ -86,6 +100,21 @@ export type ItemCategoryId =
     | 'held'
     | 'tm'
     | 'throwable'
+    /**
+     * The Key that opens a sealed staircase (doc 30 §1.3.3). Its own
+     * category rather than `throwable` (which would drop it in handfuls of
+     * three, `rollItemCount`) or `held` (which would offer it to a team
+     * member as equipment): a Key is spent on a DOOR, and neither of the
+     * existing categories describes a thing like that.
+     */
+    | 'key'
+    /**
+     * A deposit box (doc 30 §1.3.4) — carried out of the dungeon and opened
+     * by Xatu at the hub, never used from the bag. The legacy
+     * `ItemCategory.Box` enum member has been waiting for this since before
+     * the registry was data-driven.
+     */
+    | 'box'
     /**
      * Home furniture, wallpapers and floors (doc 22 §5.1). Ordinary items in
      * every respect — bag, storage, Kecleon buy-back, the market — so no
@@ -481,6 +510,13 @@ const SWATCH_DEFS: ItemDef[] = SWATCH_LIST.map(s => {
  */
 export const WATERING_CAN_ID = 'watering_can';
 
+/**
+ * The Key (doc 30 §1.3.3) — one id, named here because three systems reach
+ * for it: the tile handler spends it at a sealed staircase, the floor loot
+ * pool carries it, and the wiki quotes its drop rate.
+ */
+export const SEALED_KEY_ITEM_ID = 'key';
+
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
         ...GUMMI_DEFS,
@@ -653,6 +689,62 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Evolution catch-all (design doc 12): stands in for stones/trade/
         // friendship conditions at the Luminous Spring; consumed on use
         def({ id: 'luminous_ribbon', name: 'Luminous Ribbon', category: 'held', texture: 'Bow_Silver.None', buyPrice: 5000, sellPrice: 1500, effect: { kind: 'none' }, shopWeight: 1 }),
+
+        // ─── the Key, and the boxes it buys you (doc 30 §1.3.3–§1.3.4) ───
+        // Two item kinds that are USED somewhere other than the bag, which
+        // is why they carry their own effect verbs rather than `none`: a
+        // `none` here would be indistinguishable from a bug, and doc 30's
+        // audit called both of these "enum only" precisely because nothing
+        // ever read them.
+        def({
+            id: SEALED_KEY_ITEM_ID,
+            name: 'Key',
+            category: 'key',
+            texture: 'Key_Brown.None',
+            // Never on a SHELF — `shopWeight: 0` is what keeps a Key off
+            // every counter, because a Key you could buy would turn the
+            // sealed staircase from a find into a purchase (EoS does not
+            // sell them). `buyPrice` is still a real number because it is
+            // also what Kecleon's buy-back is derived from, and every item
+            // in the registry must be worth more to buy than to sell or the
+            // counter is a money printer (`item-registry.spec.ts`).
+            buyPrice: 200,
+            sellPrice: 60,
+            effect: { kind: 'sealed-key' },
+            shopWeight: 0,
+            floorLoot: true,
+            // The rarest thing in the flat loot bag, alongside the boxes.
+            lootWeight: 1,
+            stackable: true,
+        }),
+        ...DEPOSIT_BOXES.map(box =>
+            def({
+                id: box.id,
+                name: box.name,
+                category: 'box',
+                texture: box.texture,
+                // Unbuyable for the same reason and in the same way as the
+                // Key above: `shopWeight: 0`, and a nominal buy price that
+                // stays above the sell price.
+                buyPrice: 700 * box.tier,
+                // Xatu's counter is the point of a box; selling one is the
+                // player deciding otherwise, and the price rises with tier.
+                sellPrice: 200 * box.tier,
+                effect: { kind: 'deposit-box' },
+                shopWeight: 0,
+                // Only the TIER-1 boxes are floor loot. The eight together
+                // would be 3.4% of every item tile — a box every second
+                // floor — and a Gorgeous Box you can find lying around is
+                // not what a Key is for: tiers 2 and 3 come out of sealed
+                // chambers and nowhere else (`chamberTreasure`).
+                floorLoot: box.tier === 1,
+                lootWeight: box.lootWeight,
+                // One box, one appraisal — a stacked "×3 Nifty Box" would
+                // have to be opened three times anyway, and the dialog lists
+                // boxes one row each.
+                stackable: false,
+            }),
+        ),
 
         // ─── throwables ───
         def({ id: 'gravelerock', name: 'Gravelerock', category: 'throwable', texture: 'Rock_Brown.None', buyPrice: 20, sellPrice: 4, effect: { kind: 'damage', amount: 10 }, throwable: { damage: 10, range: 5, arc: true }, shopWeight: 8, floorLoot: true, stackable: true }),
@@ -921,6 +1013,10 @@ function describeItemEffect(effect: ItemEffect): string {
             return 'Frees every sticky item in the bag and on the team.';
         case 'held':
             return 'Give it to a team member to carry.';
+        case 'sealed-key':
+            return 'Opens one sealed staircase, then it is gone.';
+        case 'deposit-box':
+            return 'Locked. Xatu at the guild will open it and keep nothing.';
         case 'none':
             return 'No effect when eaten… maybe it does something else.';
     }

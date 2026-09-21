@@ -305,5 +305,13 @@
             "w": 8,
             "h": 32
         }
+    ],
+    "entrances": [
+        {
+            "name": "entrance_south",
+            "x": 228,
+            "y": 444,
+            "into": "N"
+        }
     ]
 }

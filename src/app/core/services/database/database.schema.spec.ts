@@ -12,9 +12,19 @@ describe('pmdRunStateSchema', () => {
     });
 
     it('versions shop hostility without requiring it on legacy saves', () => {
-        expect(pmdRunStateSchema.version).toBe(8);
         expect(pmdRunStateSchema.properties.shopHostile).toEqual({ type: 'boolean' });
         expect(pmdRunStateSchema.required).not.toContain('shopHostile');
+    });
+
+    it('carries an offline SOS code at v9, still optional (doc 16 tier 3)', () => {
+        // A new top-level property moves the schema hash, and RxDB refuses
+        // to open a stored collection whose hash moved without the version
+        // moving too — which is why the version is asserted here and not
+        // left to a comment. A save written before codes existed simply has
+        // no code, which is exactly what it means.
+        expect(pmdRunStateSchema.version).toBe(9);
+        expect(pmdRunStateSchema.properties.rescueCode).toEqual({ type: ['string', 'null'] });
+        expect(pmdRunStateSchema.required).not.toContain('rescueCode');
     });
 });
 

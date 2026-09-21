@@ -223,7 +223,11 @@ describe('TeamLogDialogComponent', () => {
     it('is not a windowed list: no rail, and the body keeps the scroll', async () => {
         const { el } = await render([]);
         expect(el.querySelector('app-pmd-cursor-rail')).toBeNull();
-        expect(el.querySelector('[data-pmd-arrow-owner]')).toBeNull();
+        // The ONE arrow owner is the shared tab strip's tablist, which owns
+        // Left/Right along the tabs. Nothing in the pages below claims the
+        // arrows, which is the assertion that matters here.
+        expect(el.querySelectorAll('[data-pmd-arrow-owner]')).toHaveLength(1);
+        expect(el.querySelector('[data-pmd-arrow-owner]')!.getAttribute('role')).toBe('tablist');
         // Every Charter row is rendered — the whole registry, not a window.
         expect(el.querySelectorAll('.feature-row').length).toBe(TOWN_FEATURES.length);
         const frame = el.querySelector('app-pmd-dialog-frame')!;

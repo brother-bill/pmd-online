@@ -2,11 +2,17 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import {
+    PartySessionService,
+    type PeerPresence,
+} from '../../../../core/services/party/party-session.service';
 import { DojoSessionService } from '../../../../core/services/party/dojo-session.service';
 import { normalizeShareCode } from '../../../../core/services/party/share-code';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
+import { rankBadgeView } from '../../../config/rank.config';
 
 /**
  * "Play together" (doc 10 §2 session lifecycle): create a party (share the
@@ -21,36 +27,36 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
     selector: 'app-party-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, SparLobbyComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        PmdTabStripComponent,
+        SparLobbyComponent,
+        RankBadgeComponent,
+    ],
     template: `
         <app-pmd-dialog-frame label="Play together">
             <div class="content">
             <h2 class="title">Play Together</h2>
 
-            <div class="tabs" role="tablist" aria-label="Play together sections">
-                @for (item of tabs; track item.id) {
-                <button
-                    type="button"
-                    class="pmd-button tab"
-                    role="tab"
-                    [class.active]="tab() === item.id"
-                    [attr.aria-selected]="tab() === item.id"
-                    [attr.tabindex]="tab() === item.id ? 0 : -1"
-                    [attr.id]="'party-tab-' + item.id"
-                    [attr.aria-controls]="'party-panel-' + item.id"
-                    (click)="tab.set(item.id)">
-                    <!-- Selected state is a marker + aria-selected, never colour alone -->
-                    <span aria-hidden="true">{{ tab() === item.id ? '▸ ' : '' }}</span>{{ item.label }}
-                </button>
-                }
-            </div>
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
+                [tabs]="tabs"
+                [selected]="tab()"
+                (selectedChange)="tab.set($event)"
+                ariaLabel="Play together sections" />
 
             @if (tab() === 'spar') {
-            <div role="tabpanel" id="party-panel-spar" aria-labelledby="party-tab-spar">
+            <div
+                role="tabpanel"
+                [id]="strip.panelId('spar')"
+                [attr.aria-labelledby]="strip.tabId('spar')">
                 <app-spar-lobby />
             </div>
             } @else {
-            <div role="tabpanel" id="party-panel-party" aria-labelledby="party-tab-party">
+            <div
+                role="tabpanel"
+                [id]="strip.panelId('party')"
+                [attr.aria-labelledby]="strip.tabId('party')">
             @if (session.unavailable()) {
             <p class="notice">Multiplayer is unavailable right now — the game is fully playable solo.</p>
             } @if (session.isActive()) {
@@ -66,7 +72,10 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
             <ul class="peer-list">
                 <li class="peer self">You</li>
                 @for (peer of session.peers(); track peer.peerId) {
-                <li class="peer">{{ peer.badge }} {{ peer.name }} ({{ peer.species }})</li>
+                <li class="peer">
+                    <app-rank-badge [rank]="rankBadge(peer)" />
+                    {{ peer.name }} ({{ peer.species }})
+                </li>
                 } @empty {
                 <li class="peer waiting">Waiting for teammates…</li>
                 }
@@ -116,25 +125,6 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
-            .tabs {
-                display: flex;
-                gap: 4px;
-            }
-
-            .tab {
-                flex: 1;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                opacity: 0.7;
-            }
-
-            /* Selected reads as a marker glyph + weight + aria-selected —
-               the border/opacity shift is reinforcement, never the signal */
-            .tab.active {
-                opacity: 1;
-                font-weight: bold;
-                border-color: var(--pmd-gold-bright);
-            }
-
             .code-row {
                 margin: 0;
                 font-size: calc(14px * var(--ui-font-scale, 1));
@@ -159,6 +149,9 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
             }
 
             .peer {
+                display: flex;
+                align-items: center;
+                gap: 4px;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
@@ -216,6 +209,15 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
 export class PartyDialogComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslationService);
+    /**
+     * The peer's rank badge — named, since the row says nothing else about
+     * their rank. Older peers send the glyph without a tier; see
+     * `PeerPresence.badge`.
+     */
+    protected rankBadge(peer: PeerPresence) {
+        return rankBadgeView(peer.rankTier ?? 0, peer.badge);
+    }
+
     protected chatHint(): string {
         return this.trans.instant(this.inputDevice.isTouch() ? 'story.chat.hintTouch' : 'story.chat.hint', {
             key: this.inputDevice.choose('Y', 'SELECT'),
@@ -230,8 +232,8 @@ export class PartyDialogComponent {
     protected readonly notice = signal('');
     protected readonly tab = signal<'party' | 'spar'>('party');
     protected readonly tabs = [
-        { id: 'party' as const, label: 'Party' },
-        { id: 'spar' as const, label: 'Spar' },
+        { key: 'party' as const, label: 'Party' },
+        { key: 'spar' as const, label: 'Spar' },
     ];
 
     constructor() {

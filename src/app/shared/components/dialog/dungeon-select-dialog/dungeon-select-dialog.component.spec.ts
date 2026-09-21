@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DungeonSelectDialogComponent } from './dungeon-select-dialog.component';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
@@ -16,6 +17,7 @@ import {
 } from '../../../config/dungeon-registry';
 import { RAID_FLOORS, raidBossLevel, raidEnemyLevel } from '../../../config/raid-config';
 import { BALANCE } from '../../../config/balance.config';
+import { REGIONS, placementFor, threadsInRegion } from '../../../config/regions.config';
 
 /**
  * The real en.json, so the spec also fails when a referenced
@@ -72,8 +74,29 @@ describe('DungeonSelectDialogComponent', () => {
                 {
                     provide: ProgressService,
                     useValue: {
-                        isUnlocked: (index: number) => index === 1,
+                        // Doc 21 §3.3: the question is asked by ID now. The
+                        // stub is the shape of a fresh save — one door open,
+                        // in the one region you start in.
+                        isUnlocked: (id: string) => id === DUNGEON_REGISTRY[0].id,
+                        isRegionArrived: (id: string) => id === 'the-hometown-wilds',
                         isCleared: () => true,
+                    },
+                },
+                {
+                    provide: ProgressionService,
+                    useValue: {
+                        refresh: async () => ({
+                            regions: new Set(['the-hometown-wilds']),
+                            threads: new Set<string>(),
+                            dungeons: new Set([DUNGEON_REGISTRY[0].id]),
+                        }),
+                        whyDungeonLocked: () => ({
+                            kind: 'cleared' as const,
+                            dungeonId: DUNGEON_REGISTRY[0].id,
+                            times: 1,
+                        }),
+                        whyRegionLocked: () => ({ kind: 'rank' as const, tier: 2 }),
+                        whyThreadLocked: () => ({ kind: 'rank' as const, tier: 2 }),
                     },
                 },
                 {
@@ -113,8 +136,28 @@ describe('DungeonSelectDialogComponent', () => {
         return fixture.nativeElement as HTMLElement;
     }
 
-    /** A dungeon row, never one of the two specials that precede them. */
-    const GATE_ROW = '.dungeon-list .dungeon-row:not(.special-row)';
+    /** A dungeon row: never a special, never a region / route header. */
+    const GATE_ROW = '.dungeon-list .dungeon-row:not(.special-row):not(.group-row)';
+
+    /**
+     * How many rows the list has with the stub's save (doc 21 §2): the two
+     * specials, one header per region, and — because only the Hometown Wilds
+     * is arrived at, and an OPEN group is expanded by default — that region's
+     * spine dungeons plus a header for each of its lateral routes. The routes
+     * themselves are shut for this save, so they stay folded.
+     *
+     * Derived from the config rather than written down, so re-banding a
+     * region is a data edit and not a spec edit.
+     */
+    const OPEN_REGION = 'the-hometown-wilds';
+    const ENTRIES =
+        2 +
+        REGIONS.length +
+        DUNGEON_REGISTRY.filter(d => {
+            const p = placementFor(d.id);
+            return p?.regionId === OPEN_REGION && !p.threadId;
+        }).length +
+        threadsInRegion(OPEN_REGION).length;
 
     it('shows the raid level wall derived from raid-config, not literals', async () => {
         const el = await render();
@@ -188,9 +231,7 @@ describe('DungeonSelectDialogComponent', () => {
             // Set position counts them, so "1 of 106" is the truth.
             expect(items[0].getAttribute('aria-posinset')).toBe('1');
             expect(items[1].getAttribute('aria-posinset')).toBe('2');
-            expect(items[1].getAttribute('aria-setsize')).toBe(
-                String(DUNGEON_REGISTRY.length + 2),
-            );
+            expect(items[1].getAttribute('aria-setsize')).toBe(String(ENTRIES));
             // Rows, so the roving tabindex and the cursor reach them.
             for (const row of ['.pit-row', '.raid-row']) {
                 expect(el.querySelector(row)!.getAttribute('tabindex')).not.toBeNull();
@@ -253,8 +294,6 @@ describe('DungeonSelectDialogComponent', () => {
      * thumb ~4% tall; behind a cursor window it is a page number.
      */
     describe('cursor windowing', () => {
-        /** Every dungeon plus the pit and the raid — see the block above. */
-        const ENTRIES = DUNGEON_REGISTRY.length + 2;
         const PAGES = Math.ceil(ENTRIES / BALANCE.cursorListWindow);
 
         it('renders one window of rows, numbered against every entry', async () => {
@@ -265,7 +304,7 @@ describe('DungeonSelectDialogComponent', () => {
             expect(items[0].getAttribute('aria-setsize')).toBe(String(ENTRIES));
         });
 
-        it('replaces the scrollbar with a page counter over the whole registry', async () => {
+        it('replaces the scrollbar with a page counter over the whole list', async () => {
             const el = await render();
             const counter = el.querySelector('.counter');
             expect(counter).not.toBeNull();
@@ -294,6 +333,169 @@ describe('DungeonSelectDialogComponent', () => {
             ).filter(b => b.getAttribute('tabindex') === '0');
             expect(tabbable).toHaveLength(1);
             expect(tabbable[0].getAttribute('aria-current')).toBe('true');
+        });
+    });
+
+    /**
+     * The progression web (doc 21 §2.2 / §2.3 / §4.3). The gate stopped
+     * being 104 rows with one actionable: it is regions, each holding a
+     * handful of doors and its own lateral routes, and a locked entry says
+     * in WORDS why it is locked.
+     */
+    describe('regions, routes and reasons', () => {
+        /**
+         * The rows currently ON SCREEN. The list is windowed
+         * (`cursorListWindow` rows), so anything below the fold is asserted
+         * through `aria-setsize` instead.
+         */
+        function renderedRows(el: HTMLElement): string[] {
+            return Array.from(el.querySelectorAll('.dungeon-list .dungeon-row')).map(
+                r => r.textContent!.replace(/\s+/g, ' ').trim(),
+            );
+        }
+
+        it('opens with a region header, not with dungeon 1', async () => {
+            const el = await render();
+            const items = el.querySelectorAll('.dungeon-list li');
+            // Pit, raid, then the first region — the dungeons live under it.
+            expect(items[2].querySelector('.region-row')).not.toBeNull();
+            expect(items[3].querySelector('.dungeon-row')!.textContent).toContain(
+                DUNGEON_REGISTRY[0].displayName,
+            );
+        });
+
+        it('names the region from i18n and says how much of it is open', async () => {
+            const el = await render();
+            const header = el.querySelector('.region-row')!;
+            expect(header.textContent).toContain(
+                lookup('dungeon_select.region.the-hometown-wilds.name'),
+            );
+            expect(header.textContent).toContain(lookup('dungeon_select.region_band'));
+        });
+
+        /**
+         * Doc 21 §4.3: a group header is a real control, and its state is
+         * announced rather than drawn — `aria-expanded` on a button, not a
+         * rotated glyph and nothing else.
+         */
+        it('exposes its fold state to a screen reader', async () => {
+            const el = await render();
+            const header = el.querySelector('.region-row')!;
+            expect(header.getAttribute('aria-expanded')).toBe('true');
+            expect(header.tagName).toBe('BUTTON');
+            // Keyboard and pad reach it like any other row of the list.
+            expect(header.getAttribute('tabindex')).not.toBeNull();
+        });
+
+        it('folds a region away and puts every other region within reach', async () => {
+            const fixture = TestBed.createComponent(DungeonSelectDialogComponent);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+
+            const dungeonsBefore = el.querySelectorAll(GATE_ROW).length;
+            expect(dungeonsBefore).toBeGreaterThan(0);
+
+            el.querySelector<HTMLButtonElement>('.region-row')!.click();
+            fixture.detectChanges();
+
+            const collapsed = el.querySelector<HTMLButtonElement>('.region-row')!;
+            expect(collapsed.getAttribute('aria-expanded')).toBe('false');
+            // The window renders a fixed number of rows, so what folding
+            // changes is WHICH rows: no dungeon of the folded region is on
+            // screen, and the regions behind it have come up the list.
+            expect(el.querySelectorAll(GATE_ROW)).toHaveLength(0);
+            expect(el.querySelectorAll('.dungeon-list .region-row').length).toBeGreaterThan(1);
+        });
+
+        it('shows the lateral route as its own row, named and stated', async () => {
+            const fixture = TestBed.createComponent(DungeonSelectDialogComponent);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+
+            const route = threadsInRegion(OPEN_REGION)[0];
+            const label = lookup(`${route.keyBase}.name`);
+            expect(Number(el.querySelector('.dungeon-list li')!.getAttribute('aria-setsize')))
+                .toBe(ENTRIES);
+
+            // The route header sits after the region's spine dungeons, so on
+            // the default six-row window it starts below the fold. Page down
+            // with the rail's own control until it is on screen — which is
+            // also the claim: a lateral route is reachable by the same
+            // keyboard/pad walk as everything else, not buried in a submenu.
+            const nextPage = Array.from(el.querySelectorAll<HTMLButtonElement>('.chev')).at(-1)!;
+            let listed = renderedRows(el).some(text => text.includes(label));
+            for (let page = 0; page < Math.ceil(ENTRIES / BALANCE.cursorListWindow); page++) {
+                if (listed) break;
+                nextPage.click();
+                fixture.detectChanges();
+                listed = renderedRows(el).some(text => text.includes(label));
+            }
+            expect(listed).toBe(true);
+            const routeRow = Array.from(el.querySelectorAll('.route-row')).find(r =>
+                r.textContent!.includes(label),
+            )!;
+            expect(routeRow).toBeDefined();
+            expect(routeRow.textContent).toContain(lookup(`${route.keyBase}.blurb`));
+            // Shut, and it says so in a word rather than by being dim (1.4.1).
+            expect(routeRow.textContent).toContain(lookup('dungeon_select.route_band_shut'));
+            expect(routeRow.getAttribute('aria-expanded')).toBe('false');
+        });
+
+        /**
+         * The whole point of §4.3's "locked regions expose their state as
+         * text": a shut door that only greys out tells a stuck player
+         * nothing, and doc 21 §1's consequence 7 is that being stuck is the
+         * failure mode the web exists to fix.
+         */
+        it('says WHY a locked dungeon is locked, in words', async () => {
+            const el = await render();
+            const locked = el.querySelector('.dungeon-row.locked')!;
+            expect(locked.textContent).toContain('Locked');
+            const reason = locked.querySelector('.lock-reason')!;
+            expect(reason.textContent!.trim().length).toBeGreaterThan(0);
+            expect(reason.textContent).toContain(
+                lookup('dungeon_select.lock.cleared').replace(
+                    '{{dungeon}}',
+                    DUNGEON_REGISTRY[0].displayName,
+                ),
+            );
+        });
+
+        it('has an en.json string for every region and route it can name', () => {
+            for (const region of REGIONS) {
+                expect(lookup(`${region.keyBase}.name`).length).toBeGreaterThan(0);
+                expect(lookup(`${region.keyBase}.rumour`).length).toBeGreaterThan(0);
+            }
+            for (const region of REGIONS) {
+                for (const route of threadsInRegion(region.id)) {
+                    expect(lookup(`${route.keyBase}.name`).length).toBeGreaterThan(0);
+                    expect(lookup(`${route.keyBase}.blurb`).length).toBeGreaterThan(0);
+                }
+            }
+            for (const key of [
+                'region_band',
+                'region_band_shut',
+                'route_band',
+                'route_band_shut',
+                'group_open',
+                'tier_range',
+                'lock.cleared',
+                'lock.cleared_times',
+                'lock.region',
+                'lock.rank',
+                'lock.token',
+                'lock.key',
+                'lock.beat',
+                'lock.choice',
+                'lock.unknown',
+                'lock.or_other',
+            ]) {
+                expect(lookup(`dungeon_select.${key}`).length).toBeGreaterThan(0);
+            }
         });
     });
 });
