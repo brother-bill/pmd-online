@@ -1,6 +1,7 @@
 import type { Scene } from 'phaser';
 import { tileToWorld } from '../../../config/dungeon.config';
 import { deltaToDir } from '../grid-util';
+import { clampStepDurationMs, defaultStepDurationMs, walkDurationMs } from '../grid-walk';
 import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import { EnemyAI } from './enemy-ai';
 import { getPMDMove } from '../../pokemon-data';
@@ -14,9 +15,11 @@ import type {
 } from './entity-types';
 import { hasStatus } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
+import {
+    playMonsterHouseDropIn,
+    type MonsterHouseDropOptions,
+} from '../monster-house-drop';
 
-const MOVE_DURATION_MS = 200;
-const MOVE_DURATION_FAST_MS = 50;
 const ATTACK_TIMEOUT_MS = 400;
 /** Slack over a walk tween's own duration before the safety net fires. */
 const MOVE_TWEEN_GRACE_MS = 120;
@@ -56,6 +59,8 @@ export class EnemyEntity implements DungeonEntity {
     private badges?: StatusBadgeRig;
     /** True while the confusion marker for THIS bout of confusion is spent. */
     private markedConfused = false;
+    /** Mid Monster-House fall — see `playSpawnDropIn` / `finishDropIn`. */
+    private droppingIn = false;
 
     constructor(
         public readonly id: string,
@@ -80,6 +85,8 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     async waitForAction(engine: TurnEngineContext, movementOnly = false): Promise<EntityAction> {
+        // An ambusher that gets a turn is on the ground by definition.
+        this.finishDropIn();
         const hadTarget = !!this.lastKnownPlayerPos;
         const action = EnemyAI.decide(this, engine, movementOnly);
         this.showAggroMarker(hadTarget);
@@ -162,9 +169,39 @@ export class EnemyEntity implements DungeonEntity {
         }
 
         const fast = engine.isRunning?.() ?? false;
-        const duration = fast ? MOVE_DURATION_FAST_MS : MOVE_DURATION_MS;
+        // Walk at the LEADER'S PACE over this sprite's own distance — not for
+        // the leader's remaining time.
+        //
+        // Both of those make a follower land with the leader, and only one of
+        // them looks right. Sizing the tween from `stepDurationMs()` (what the
+        // leader has LEFT of his step) meant a follower crossing a whole tile
+        // in a fraction of a step: decide 30% into the leader's step and it
+        // covers 24px in 70% of a step, about 1.43x his speed, with the
+        // fraction different every round. It landed on time and moved at a
+        // speed that changed under you — which reads as shaky, and under
+        // `pixelArt: true` snaps across pixel-rounding boundaries as blur
+        // (owner report 2026-09-20).
+        //
+        // Distance over a constant speed gives the leader's own arithmetic:
+        // 250ms across a tile, 354ms across a diagonal, at exactly
+        // `gridWalkSpeedPxPerSec`. Decisions resolve in the same tick as the
+        // leader's commit, so starting together and moving at one pace is what
+        // makes them land together — synchronising the END while letting the
+        // SPEED float was solving the wrong half.
+        //
+        // Do NOT go back to a flat duration: a fixed 200ms against the leader's
+        // distance-proportional step is what made followers arrive early and
+        // freeze, the stutter this replaced (grid-walk.ts has the measurements).
+        const stepPx = Math.hypot(targetWorldX - this.sprite.x, targetWorldY - this.sprite.y);
+        const duration = clampStepDurationMs(
+            stepPx > 0 ? walkDurationMs(stepPx, fast) : defaultStepDurationMs(fast),
+            fast,
+        );
 
-        this.animationDriver.playWalk(this.direction);
+        // `fast` also drives the leg cadence (timeScale 2.5), exactly as the
+        // leader's own startWalkAnimation does — a running follower used to
+        // slide across the tile at a walking animation rate.
+        this.animationDriver.playWalk(this.direction, fast);
 
         await new Promise<void>(resolve => {
             let settled = false;
@@ -352,6 +389,42 @@ export class EnemyEntity implements DungeonEntity {
         });
     }
 
+    /**
+     * Monster House arrival (doc 30 §1.7): fall onto the tile the sprites
+     * were just placed on. Cosmetic and non-blocking — the engine already
+     * holds this entity, so nothing waits on the tween.
+     *
+     * Off-camera members skip it: their sprites are not drawn, and a tween
+     * that starts above a tile nobody can see is pure cost.
+     */
+    playSpawnDropIn(options: MonsterHouseDropOptions): void {
+        if (!this.sprite?.scene) return;
+        if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) return;
+        this.droppingIn = true;
+        playMonsterHouseDropIn(this.scene.tweens, this.sprite, this.shadow, options);
+    }
+
+    /**
+     * Land NOW, wherever the fall had got to. Called when this entity is
+     * given a turn: a mob that acts while still in the air would drag its
+     * drop tween against its own walk tween for the rest of the fall.
+     */
+    private finishDropIn(): void {
+        if (!this.droppingIn) return;
+        this.droppingIn = false;
+        if (!this.sprite?.scene) return;
+        this.scene.tweens.killTweensOf(this.sprite);
+        this.scene.tweens.killTweensOf(this.shadow);
+        const worldX = tileToWorld(this.position.x);
+        const worldY = tileToWorld(this.position.y);
+        this.sprite.setPosition(worldX, worldY);
+        this.sprite.setScale(1, 1);
+        this.sprite.setAlpha(1);
+        this.shadow.setPosition(worldX, worldY);
+        this.shadow.setScale(1, 1);
+        this.shadow.setAlpha(1);
+    }
+
     async playFaint(): Promise<void> {
         if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) {
             this.sprite.setAlpha(0);
@@ -391,7 +464,7 @@ export class EnemyEntity implements DungeonEntity {
     /** Built on first use: most enemies never take a status or a stage hit. */
     private rig(): StatusBadgeRig | null {
         if (!this.sprite?.scene) return null;
-        this.badges ??= new StatusBadgeRig(this.scene, this.sprite);
+        this.badges ??= new StatusBadgeRig(this.scene, this.sprite, { stats: () => this.stats });
         return this.badges;
     }
 

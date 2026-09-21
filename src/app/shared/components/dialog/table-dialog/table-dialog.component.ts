@@ -42,6 +42,11 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
  * - **Results are announced, not just shown.** The status line is a live
  *   region, so "checkmate — you claimed the game" reaches a screen reader
  *   at the moment it happens.
+ * - **The board phase is a full-screen dialog; the other two are not.**
+ *   A board is a workspace — it wants every pixel — so that phase asks the
+ *   frame for `size="full"` and lays the board out beside its read-outs.
+ *   The picker and the lobby are four buttons and a seat list, and stay the
+ *   520x560 panel they were: `size` is bound per STATE, not per dialog.
  * - **The dialog holds the SELECTION; the game holds the state.** Tap-tap
  *   chess needs a "piece picked up" that must never be shared or hashed, so
  *   it lives here and is fed back through `pick()`.
@@ -54,6 +59,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
     template: `
         <app-pmd-dialog-frame
             scroll="body"
+            [size]="onBoard() ? 'full' : 'auto'"
             [title]="t('story.yard.dialog.title')"
             [subtitle]="subtitle()">
             @if (!gameId()) {
@@ -120,64 +126,80 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 }
 
             } @else if (view(); as board) {
-                <!-- The game itself -->
+                <!-- The game itself. The status line stays above everything
+                     (one line, and it is what a player checks first); the
+                     board and its read-outs share the rest as a flex ROW
+                     that wraps, so a wide dialog spends its width on the
+                     board instead of stacking a move list under it. -->
                 <p class="status" role="status" aria-live="polite">{{ status() }}</p>
 
-                <app-board-grid
-                    [view]="board"
-                    [artUrls]="artUrls()"
-                    [interactive]="myTurn()"
-                    (cellActivated)="onCell($event)" />
+                <div class="play">
+                    <app-board-grid
+                        [view]="board"
+                        [artUrls]="artUrls()"
+                        [interactive]="myTurn()"
+                        (cellActivated)="onCell($event)" />
 
-                @if (promotion(); as promo) {
-                    <div class="promo" role="group" [attr.aria-label]="t('story.yard.chess.promote')">
-                        <span class="promo-label">{{ t('story.yard.chess.promote') }}</span>
-                        @for (option of promoOptions; track option.code) {
-                            <button
-                                type="button"
-                                class="pmd-button small"
-                                (click)="confirmPromotion(option.code)">
-                                {{ t(option.key) }}
-                            </button>
+                    <div class="meta">
+                        @if (promotion(); as promo) {
+                            <div
+                                class="promo"
+                                role="group"
+                                [attr.aria-label]="t('story.yard.chess.promote')">
+                                <span class="promo-label">{{ t('story.yard.chess.promote') }}</span>
+                                @for (option of promoOptions; track option.code) {
+                                    <button
+                                        type="button"
+                                        class="pmd-button small"
+                                        (click)="confirmPromotion(option.code)">
+                                        {{ t(option.key) }}
+                                    </button>
+                                }
+                                <button
+                                    type="button"
+                                    class="pmd-button small"
+                                    (click)="promotion.set(null)">
+                                    {{ t('story.yard.chess.promote-cancel') }}
+                                </button>
+                            </div>
                         }
-                        <button type="button" class="pmd-button small" (click)="promotion.set(null)">
-                            {{ t('story.yard.chess.promote-cancel') }}
-                        </button>
+
+                        <h3 class="section">{{ t('story.yard.game.moves') }}</h3>
+                        <ol class="moves">
+                            @for (entry of recentMoves(board); track $index) {
+                                <li>{{ t(entry.key, entry.params) }}</li>
+                            }
+                            @if (board.log.length === 0) {
+                                <li class="empty">{{ t('story.yard.game.no-moves') }}</li>
+                            }
+                        </ol>
+
+                        <div class="clock-row">
+                            <label class="clock-label" for="yard-clock">
+                                {{ t('story.yard.game.clock') }}
+                            </label>
+                            <select
+                                id="yard-clock"
+                                class="clock"
+                                [value]="clockMinutes()"
+                                (change)="onClockChange($event)">
+                                @for (preset of clockPresets; track preset) {
+                                    <option [value]="preset">
+                                        {{
+                                            preset === 0
+                                                ? t('story.yard.game.clock-off')
+                                                : t('story.yard.game.clock-minutes', { n: preset })
+                                        }}
+                                    </option>
+                                }
+                            </select>
+                            @if (clockMinutes() > 0) {
+                                <span class="clock-value" role="timer" aria-live="off">
+                                    {{ t('story.yard.game.clock-left', { time: clockDisplay() }) }}
+                                </span>
+                            }
+                        </div>
                     </div>
-                }
-
-                <h3 class="section">{{ t('story.yard.game.moves') }}</h3>
-                <ol class="moves">
-                    @for (entry of recentMoves(board); track $index) {
-                        <li>{{ t(entry.key, entry.params) }}</li>
-                    }
-                    @if (board.log.length === 0) {
-                        <li class="empty">{{ t('story.yard.game.no-moves') }}</li>
-                    }
-                </ol>
-
-                <div class="clock-row">
-                    <label class="clock-label" for="yard-clock">{{ t('story.yard.game.clock') }}</label>
-                    <select
-                        id="yard-clock"
-                        class="clock"
-                        [value]="clockMinutes()"
-                        (change)="onClockChange($event)">
-                        @for (preset of clockPresets; track preset) {
-                            <option [value]="preset">
-                                {{
-                                    preset === 0
-                                        ? t('story.yard.game.clock-off')
-                                        : t('story.yard.game.clock-minutes', { n: preset })
-                                }}
-                            </option>
-                        }
-                    </select>
-                    @if (clockMinutes() > 0) {
-                        <span class="clock-value" role="timer" aria-live="off">
-                            {{ t('story.yard.game.clock-left', { time: clockDisplay() }) }}
-                        </span>
-                    }
                 </div>
             }
 
@@ -226,9 +248,42 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
     `,
     styles: [
         `
-            app-pmd-dialog-frame {
+            /* The picker and the lobby are a short column of controls, so
+               they keep the panel they always had. The BOARD phase asks the
+               frame for size="full" instead — hence :not(), which is also
+               what keeps the two rules from fighting over specificity (an
+               element+attribute selector here outweighs the frame's own
+               :host(.size-full)). */
+            app-pmd-dialog-frame:not(.size-full) {
                 width: 520px;
                 height: 560px;
+            }
+
+            /* Board + read-outs. A wrapping ROW: side by side while both
+               fit (a full-screen dialog is wide, and the board wants the
+               height, not a move list stacked under it), and the familiar
+               stack once the line is too narrow — a phone, portrait. The
+               bases are what choose the moment: 280 + 180 + the gap wraps
+               at ~470px of dialog, well under a desktop's ~610 and well
+               over a portrait phone's ~290. */
+            .play {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: stretch;
+                gap: 8px;
+                flex: 1 1 auto;
+                min-height: 0;
+            }
+
+            app-board-grid {
+                flex: 1 1 280px;
+            }
+
+            .meta {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 180px;
+                min-width: 0;
             }
 
             .section {
@@ -416,6 +471,16 @@ export class TableDialogComponent {
     );
     protected readonly myTurn = computed(
         () => this.seated() && this.phase() === 'playing' && this.view()?.turnSeat === this.mySeat(),
+    );
+    /**
+     * Is a BOARD on screen? The same condition the template's third branch
+     * resolves (`gameId` picked, past the lobby, and a view to render), and
+     * the only state that takes the frame's full-screen size — a dialog
+     * showing four menu buttons at 96dvw x 92dvh reads as broken, not as
+     * generous.
+     */
+    protected readonly onBoard = computed(
+        () => !!this.gameId() && this.phase() !== 'lobby' && !!this.view(),
     );
     protected readonly artUrls = this.artUrlMap.asReadonly();
 

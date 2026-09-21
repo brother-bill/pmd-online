@@ -13,6 +13,42 @@
         "status_raid_claimed": "レイド受取済み"
     },
     "story": {
+        "campaign": {
+            "act1": {
+                "name": "Wake Up",
+                "blurb": "Somebody wished, and you answered. Nobody has explained it since."
+            },
+            "square": {
+                "name": "The Square Remembers",
+                "blurb": "The town used to be bigger. Kangaskhan has the paperwork."
+            },
+            "nudge": {
+                "guild-induction": "Ampharos has asked after your team twice this morning. He is being very casual about it.",
+                "wrongness": "Somebody pinned a job to the board, and then the road it named stopped being anywhere.",
+                "chat-intro": "The guild keeps badges for teams that talk to each other. Yours is in a drawer.",
+                "pond": "Whiscash has surfaced every hour today and looked up the hill.",
+                "yard": "Munchlax has chalked a game board on the Guild Grounds. Twice. The rain got the first one.",
+                "post-intro": "There is mail for your team. It is down at the Landing, which is the opposite of mail."
+            },
+            "summons": {
+                "guild-induction": "Ampharos catches up with {{player}} by the well, out of breath, carrying a ledger he did not need to bring.",
+                "wrongness": "Someone reads the cancelled notice out in the square. Nobody can find the road it names.",
+                "chat-intro": "Ampharos presses a chat badge into {{player}}’s paw. “I had a speech. You are being spared it.”",
+                "pond": "Word comes up from the Landing: Whiscash would like a word, and will not be climbing the hill for it.",
+                "yard": "Munchlax arrives in the square already mid-sentence about whose turn it was.",
+                "post-intro": "Pelipper finally delivers, having concluded that delivering is, on reflection, the job."
+            },
+            "dismiss": {
+                "now": "Now",
+                "later": "Not now"
+            },
+            "deferred": {
+                "1": "…Another time, then."
+            },
+            "settled": {
+                "1": "It will keep. You know where to find it."
+            }
+        },
         "wardrobe": {
             "title": "アクセサリー",
             "hint": "このポケモンの帽子とネックレスを選びましょう。保存すると身につけます。",
@@ -36,11 +72,14 @@
             "in-air": "{{side}}に{{bet}}ポケ — コインは空中に…",
             "flipping": "コインが宙を舞っている…",
             "table-rules": "テーブルルール",
-            "daily": "毎日の無料コイン投げ",
+            "tabs": "ゲームを選ぶ",
+            "tab": {
+                "blackjack": "ブラックジャック",
+                "coin": "コイン投げ",
+                "dig": "毎日のほりほり"
+            },
             "station": "ニャースのカジノ",
             "title": "遊び場のカジノ",
-            "intro": "ニャースのコーナーへようこそ！手持ちのポケで勝負。銀行の貯金は使いません。",
-            "meowth": "ニャース：コイン勝負と毎日の無料投げ",
             "leave": "帰る",
             "coin": "表か裏か",
             "blackjack": "ディーラーとブラックジャック",
@@ -435,24 +474,37 @@
             }
         },
         "daily": {
-            "coin": {
-                "station": "Meowth's Coin Toss",
-                "station-spent": "Coin Toss (done today)",
-                "greet": "One toss a day, and the coin decides — not me, and not you. That's the only reason it's worth anything.",
-                "greet-spent": "You've had your toss today. The coin's asleep. Come back when the sun's been round again.",
-                "title": "Meowth's Coin Toss",
-                "loading": "Meowth turns the coin over, checking both faces are still where he left them.",
-                "intro": "One toss a day. Heads takes the pot; tails takes nothing but the walk home.",
-                "prize": "Today's pot: {{item}} and {{money}} Poké.",
-                "flip": "Flip the coin",
-                "flipping": "The coin is in the air…",
-                "won": "Heads! The pot is yours: {{item}} and {{money}} Poké.",
-                "lost": "Tails. Nothing today — and nothing lost but the asking.",
-                "spent-won": "Today's toss already came up heads: {{item}} and {{money}} Poké.",
-                "spent-lost": "Today's toss already came up tails. The next one belongs to tomorrow.",
-                "offline": "Meowth pockets the coin. “Can't toss what I can't write down. Come back when the post is running — your toss keeps till then.”",
-                "signed-out": "Meowth taps the ledger. “No name in the book, no toss. Sign in and the coin's yours — it'll keep till you do.”",
-                "close": "Step back"
+            "dig": {
+                "how": "ほりかた",
+                "loading": "ディグダが、トンネルがそのままか確かめている。",
+                "intro": "一日一回の無料ほりほり。9つの穴で10秒 — 顔を出したディグダを全部たたこう。ダグトリオは3点だ。",
+                "pot": "本日の賞品：{{item}}と{{money}}ポケ。",
+                "band": {
+                    "gold": "{{n}}点 — 賞品を丸ごと。",
+                    "silver": "{{n}}点 — ポケだけ、道具はなし。",
+                    "bronze": "{{n}}点 — ポケの半分。"
+                },
+                "clock": "残り時間",
+                "time": "{{s}}秒",
+                "countdown": "{{n}}…",
+                "go": "ほれ！",
+                "score": "得点：{{score}}",
+                "board": "9つの穴",
+                "hole": {
+                    "empty": "{{n}}番の穴、からっぽ",
+                    "diglett": "{{n}}番の穴、ディグダが出た",
+                    "dugtrio": "{{n}}番の穴、ダグトリオが出た"
+                },
+                "keys": "矢印キーで移動、Enterでたたく。1〜9キーでその穴を直接たたける。",
+                "start": "ほりはじめる",
+                "done": "時間だ！得点{{score}} — {{pops}}匹中{{hits}}匹。{{result}}",
+                "spent": "今日のほりほりは終わっている。得点{{score}}。{{result}}",
+                "tier": {
+                    "gold": "賞品は丸ごと君のものだ：{{item}}と{{money}}ポケ。",
+                    "silver": "{{money}}ポケ — 道具は缶の中に残った。",
+                    "bronze": "がんばりに{{money}}ポケ。",
+                    "none": "今日は何もなし — 失ったのは聞いた手間だけ。"
+                }
             }
         },
         "visitor": {
@@ -1564,6 +1616,8 @@
                 "nothing-held": "Nothing in hand.",
                 "nothing-here": "Nothing here to pick up.",
                 "none-left": "You have no {{item}} left to place.",
+                "no-storage-room": "There is nowhere to put {{item}} — your storeroom and your bag are both full. Make room, then pick it up again.",
+                "stuck-in-storage": "{{item}} is waiting in the locked over-cap delivery bin, and your bag is full, so it cannot come out. Make room in your bag or your storeroom, then try again.",
                 "nothing-to-undo": "Nothing left to undo.",
                 "undone": "Undone.",
                 "wallpaper-set": "Walls redone in {{item}}.",
@@ -1634,6 +1688,12 @@
                 }
             },
             "residents": {
+                "tabs": "Resident lists",
+                "cell-label": "{{item}}, level {{level}}",
+                "summary": "{{item}} · Lv {{level}} · {{types}}",
+                "hint": "Choose a Pokémon to see what you can do with them.",
+                "actions-label": "What to do with {{item}}",
+                "back": "Back",
                 "title": "Residents",
                 "count": "{{used}} of {{total}} living here",
                 "living-here": "Living here",
@@ -1728,7 +1788,9 @@
                     "read": "Read",
                     "sleep": "Sleep",
                     "chest": "Storage",
-                    "water": "Water"
+                    "water": "Water",
+                    "water-done": "Watered",
+                    "water-wilted": "Water (wilting)"
                 },
                 "stand": "Stand up",
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
@@ -1785,7 +1847,8 @@
                     "wilted": "はなの ふちが はいいろに なった。みっかかん みずが ないと こうなる。あと いちにちで だめになる。",
                     "died": "はなの あった ところに ざっそうが はえている。かわきすぎたのだ。",
                     "hybrid": "めずらしい はなが、ここで はじめて さいた。うわさは はやい。あそびばに チケットが まっている。",
-                    "set-complete": "ひとつの はなの いろが すべて、ここで そろった。カクレオンの いとこの たなに やせいしゅが ならぶだろう。"
+                    "set-complete": "ひとつの はなの いろが すべて、ここで そろった。カクレオンの いとこの たなに やせいしゅが ならぶだろう。",
+                    "quiet": "にわは そのままだ。ゆうべは だれも みずを のまなかった。"
                 }
             },
             "terrain": {
@@ -1936,6 +1999,21 @@
                 "hint": "{{strike}}：合わせる・巻く · 長押しで巻き、引かれたら離す · {{leave}}：終了",
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
+                "sizeCm": "{{n}} cm",
+                "shinyBadge": "色違い",
+                "catch": {
+                    "pearl": "しんじゅ",
+                    "bigPearl": "おおきなしんじゅ",
+                    "furniture": "しずんだひょうりゅうぶつ",
+                    "lines": "なくしたつりいと"
+                },
+                "tier": {
+                    "common": "よくいる",
+                    "uncommon": "めずらしい",
+                    "rare": "レア",
+                    "veryRare": "とてもレア",
+                    "legendary": "でんせつ"
+                },
                 "phase": {
                     "starting": "つりの準備中…",
                     "wait": "The bobber drifts…",
@@ -1946,11 +2024,11 @@
                     "escaped": "The line snapped…"
                 },
                 "how": {
-                    "title": "How to fish",
                     "1": "Cast, then watch the bobber. Something down there is making up its mind.",
                     "2": "沈んだら「合わせる」ボタンで合わせよう。",
                     "3": "Then hold the same button to reel — and let go the instant the line pulls, or it snaps.",
-                    "4": "What you land is recorded in the Log, and pays a pond ticket."
+                    "4": "What you land is recorded in the Log, and pays a pond ticket.",
+                    "title": "How to fish"
                 },
                 "ticketsHelp": "Tickets: {{perCatch}} for every Pokémon you land, up to {{cap}} a day, and {{bonus}} more the first time you land today's contest catch. Spend them under Rods & Prizes.",
                 "currentRodHint": "You always fish with the best rod you have opened. Rods & Prizes lists the rest.",
@@ -2403,7 +2481,7 @@
                 "rank": "Your rank-up prize is a",
                 "mission": "The mission reward is a",
                 "bonus": "The rescued team left you a",
-                "coin": "Meowth's coin pot is a",
+                "dig": "今日のほりほりで出てきたのは",
                 "boss": "The boss dropped a",
                 "clear": "Your first clear earned a",
                 "dojo": "The dojo prize is a",
@@ -2420,6 +2498,25 @@
             }
         },
         "storage": {
+            "back": "もどる",
+            "slots": "{{count}}スロット",
+            "locked": "ロック",
+            "actions-label": "{{item}}を どうする？",
+            "deposit": "あずける",
+            "deposit-one": "{{item}}を 1つ あずける",
+            "deposit-all": "ぜんぶ あずける ×{{count}}",
+            "deposit-all-aria": "{{item}}を {{count}}こ あずける",
+            "filter": {
+                "label": "表示",
+                "all": "すべて",
+                "dungeon": "ダンジョンのどうぐ",
+                "held": "もちもの",
+                "base": "ベースとにわ"
+            },
+            "withdraw": "ひきだす",
+            "withdraw-one": "{{item}}を 1つ ひきだす",
+            "withdraw-all": "ぜんぶ ひきだす ×{{count}}",
+            "withdraw-all-aria": "{{item}}を {{count}}こ ひきだす",
             "lists": "倉庫のリスト",
             "bag": "どうぐばこ",
             "vault": "倉庫",
@@ -2443,6 +2540,17 @@
                 "put-back": "もとに もどす",
                 "steal": "にげる!"
             },
+            "grid": {
+                "hint": "カーソルを あわせると くわしく わかる。",
+                "price": "{{price}}ポケ",
+                "stock": "のこり {{count}}",
+                "owned": "てもち {{count}}",
+                "soldOut": "うりきれ",
+                "cantAfford": "ポケが たりない",
+                "allStuck": "ぜんぶ かばんに くっついている",
+                "actions-label": "{{item}}を どうする?",
+                "back": "もどる"
+            },
             "noArt": {
                 "marker": "えは まだ"
             },
@@ -2459,7 +2567,11 @@
             },
             "item": {
                 "orb-no-effect": "たまは なくなったが 効果がなかった！",
-                "orb-thrown": "{{name}}には 効果がなかった！ たまは なくなった。たまの効果を出すには「つかう」を選ぼう。"
+                "orb-thrown": "{{name}}には 効果がなかった！ たまは なくなった。たまの効果を出すには「つかう」を選ぼう。",
+                "no-effect": "なにも おこらなかった！",
+                "speed-boost": "{{name}}は {{item}}を たべた！ すばやくなった！",
+                "speed-already": "{{name}}は すでに すばやい！",
+                "team-protect": "チーム全体が バリアに つつまれた！"
             },
             "defeat": {
                 "title": "倒れてしまった…",
@@ -2486,6 +2598,13 @@
                 "windy": "かぜが　つよくなってきた…",
                 "blew-out": "かぜに　ダンジョンの　そとへ　ふきとばされた！",
                 "banner-label": "フロアの　けいこく"
+            },
+            "specs": {
+                "zoom-locked": "そんなに　とおくまでは　みえない！　とおめメガネが　あれば　ズームできる。",
+                "xray-active": "レントゲンメガネ：アイテムと　てきが　みえる"
+            },
+            "monsterHouse": {
+                "banner": "モンスターハウスだ！"
             }
         },
         "district": {
@@ -2592,6 +2711,82 @@
                 "anim": "あいぼうが うごきで あらわす。",
                 "portrait": "かおイラストが リアクションで でる。",
                 "emoji": "あたまのうえに マークが でる。"
+            }
+        },
+        "rhythm": {
+            "ui": {
+                "title": "The Stadium",
+                "loading": "Cueing the track…",
+                "chartFailed": "The track will not load. The floor keeps dancing without you.",
+                "leave": "Leave",
+                "again": "Again",
+                "results": "How you danced",
+                "getReady": "Get ready…",
+                "go": "Go!",
+                "score": "Score {{score}}",
+                "combo": "{{combo}} combo",
+                "accuracy": "Accuracy {{pct}}%",
+                "maxCombo": "Best combo",
+                "finalScore": "Score",
+                "fullCombo": "Full combo! You did not drop one.",
+                "payout": "Earned {{money}} Poké",
+                "summary": "Rank {{grade}}, {{pct}}% accuracy, {{money}} Poké.",
+                "hint": "{{keys}} to hit the arrows · {{leave}} to step off the floor",
+                "keys": "Arrows or WASD",
+                "pad": "D-pad, stick or face buttons",
+                "touch": "\u30ec\u30fc\u30f3\u3092\u30bf\u30c3\u30d7",
+                "comboWord": "\u30b3\u30f3\u30dc",
+                "multiplier": "\u00d7{{mult}}",
+                "timeLeft": "\u6b8b\u308a{{sec}}\u79d2",
+                "songProgress": "\u66f2\u306e\u9032\u884c",
+                "early": "\u30cf\u30e4\u3044",
+                "late": "\u30aa\u30bd\u3044",
+                "rank": "\u30e9\u30f3\u30af",
+                "notesHit": "\u30d2\u30c3\u30c8\u6570",
+                "payoutLabel": "\u5831\u916c",
+                "counting": "\u3042\u3068{{sec}}",
+                "judge": {
+                    "perfect": "Perfect",
+                    "great": "Great",
+                    "good": "Good",
+                    "miss": "Miss"
+                }
+            },
+            "lane": {
+                "left": "Left arrow",
+                "down": "Down arrow",
+                "up": "Up arrow",
+                "right": "Right arrow"
+            },
+            "grade": {
+                "s": "S",
+                "a": "A",
+                "b": "B",
+                "c": "C",
+                "d": "D"
+            },
+            "chart": {
+                "stadiumRave": "Stadium Rave"
+            },
+            "club": {
+                "prompt": "\u30b9\u30bf\u30fc\u3068\u30c0\u30f3\u30b9\u3059\u308b",
+                "station": "Bellossom — The Stadium",
+                "marquee": "スタジアム",
+                "star": "Star Dancer",
+                "dj": "DJ",
+                "bar": "\u30c9\u30ea\u30fc\u30e0\u30d0\u30fc",
+                "barPrompt": "{{item}}\u3092\u6ce8\u6587\u3059\u308b\uff08{{price}}\u30dd\u30b1\uff09",
+                "leavePrompt": "\u30b9\u30bf\u30b8\u30a2\u30e0\u3092\u3067\u308b",
+                "zoomHint": "\u9577\u62bc\u3057\u3067\u81ea\u5206\u306b\u30ba\u30fc\u30e0\u3000\u30ea\u30ba\u30e0\u306b\u5408\u308f\u305b\u3066\u3069\u3046\u305e",
+                "floorHint": "\u3084\u3058\u308b\u3057\u30fbWASD\u30fb\u30b9\u30c6\u30a3\u30c3\u30af\u3067\u3042\u308b\u304f",
+                "drinkTitle": "{{item}}",
+                "drinkBody": "\u30c4\u30dc\u30c4\u30dc\u304c{{item}}\u306e\u30dc\u30c8\u30eb\u3092\u30ab\u30a6\u30f3\u30bf\u30fc\u306b\u3059\u3079\u3089\u305b\u305f\u3002{{price}}\u30dd\u30b1\u3060\u3088\uff1f",
+                "drinkYes": "\u6ce8\u6587\u3059\u308b",
+                "drinkNo": "\u4eca\u591c\u306f\u3084\u3081\u3066\u304a\u304f",
+                "drinkPoured": "\u304b\u3093\u3071\u3044\uff01{{item}}\u3092\u30d0\u30c3\u30b0\u306b\u3057\u307e\u3063\u305f\u3002",
+                "drinkBroke": "\u30dd\u30b1\u304c\u8db3\u308a\u306a\u3044\u3088\u3046\u3060\u3002",
+                "drinkNoRoom": "\u30d0\u30c3\u30b0\u304c\u3044\u3063\u3071\u3044\u3067\u53d7\u3051\u53d6\u308c\u306a\u3044\u3002",
+                "leaveHint": "\u3067\u3050\u3061\u307e\u3067\u3042\u308b\u3044\u3066\u3067\u308b \u00b7 [Esc]"
             }
         }
     },

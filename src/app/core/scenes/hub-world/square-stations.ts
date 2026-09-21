@@ -180,6 +180,13 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         npcId: '0358',
         npcName: 'Chimecho',
         cast: 'party',
+        // The one keeper in the square standing in a POCKET rather than in
+        // the open: the alcove in front of the party post is 16px of
+        // standable centres — one walker body — so Munchlax was something a
+        // player physically walked through on the way to the counter recess
+        // behind him. `hub-station-reach.spec.ts` measures both the pocket
+        // and the fact that his post is standable ground.
+        swappable: true,
     },
     // Chansey's Team Register, back on the east road (owner playtest
     // 2026-09-15): "It makes sense to move the Team Register chansey back to
@@ -214,6 +221,9 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         npcId: '0181',
         npcName: 'Ampharos',
         cast: 'guild',
+        // Standing out on the crossroads with no counter in front of him, so
+        // he is walked THROUGH rather than walked past — see `swappable`.
+        swappable: true,
     },
     // The west road's signpost — a forgotten place until Persian hands the
     // deed over (doc 19). The prompt name comes from the feature's own subtree.

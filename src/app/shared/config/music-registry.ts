@@ -70,6 +70,21 @@ export const NORTH_BGM = 'explorers_of_sky/1-8-wigglytuff-s-guild';
 export const SOUTH_BGM = 'explorers_of_sky/1-102-pelipper-island';
 
 /**
+ * The Stadium's club floor (doc 26 §10.4).
+ *
+ * The same track the rhythm chart is cut from, looping as room ambience: the
+ * club IS the song, so anything else playing in there would be a second party
+ * happening in the same room. Starting a run stops this and replays the track
+ * from the top, un-looped, because a chart's timings are measured from the
+ * first sample of the file.
+ *
+ * Lives under the `custom/` namespace on the CDN
+ * (`sound/custom/stadium-rave.mp3`, 154.36s), which is already in
+ * `sound/manifest.json`.
+ */
+export const CLUB_BGM = 'custom/stadium-rave';
+
+/**
  * Screen themes outside the `sound/` library: `feature/` paths resolve
  * against the CDN root (MusicService.trackUrl). Playing these through
  * MusicService keeps them on the master/music volume sliders — the menu

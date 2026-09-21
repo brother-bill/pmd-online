@@ -11,6 +11,15 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { BALANCE } from '../../../config/balance.config';
 
+const WIND_LABEL_KEY = 'story.dungeon.wind.banner-label';
+/**
+ * Derived rather than written out, because `validate-story-keys.ts` scans
+ * source for `story.*` literals and a bare NAMESPACE reads to it as a key
+ * that does not exist. Deriving it also means the two cannot drift apart if
+ * the wind warnings are ever renamespaced.
+ */
+const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
+
 /**
  * The floor's clock, said out loud (doc 30 §1.3).
  *
@@ -98,7 +107,19 @@ export class DungeonFloorBannerComponent {
     /** The banner currently held on screen (null once it has timed out). */
     protected readonly shown = signal<{ key: string; seq: number } | null>(null);
     protected readonly text = computed(() => this.t(this.shown()?.key));
-    protected readonly label = computed(() => this.t('story.dungeon.wind.banner-label'));
+    /**
+     * The region's name, and ONLY for the wind warnings.
+     *
+     * Those three are a named countdown, so "Floor warning" is the useful
+     * thing to hear on arrival. Anything else raised here — the Monster
+     * House ambush — is a whole sentence of its own, and an `aria-label` on
+     * a live region is read INSTEAD of its contents by several screen
+     * readers: the ambush would announce itself as "Floor warning". Null
+     * drops the attribute, so those speak their own text.
+     */
+    protected readonly label = computed(() =>
+        this.shown()?.key?.startsWith(WIND_KEY_PREFIX) ? this.t(WIND_LABEL_KEY) : null,
+    );
 
     private timer?: ReturnType<typeof setTimeout>;
 

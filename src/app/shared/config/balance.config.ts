@@ -348,6 +348,24 @@ export const BALANCE = {
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
 
+    // ─── Walking the grid (one motion model for every entity, doc 30) ───
+    /**
+     * How fast ANY grid entity's sprite crosses a tile — leader, ally, enemy.
+     *
+     * The leader integrates this per frame (`DungeonPlayer.updateMovement`);
+     * everyone else tweens, and asks the engine how long the round's step is
+     * so the two arrive together (`TurnEngine.stepDurationMs`). At a 24px
+     * tile that is 250ms orthogonally and 354ms on a diagonal.
+     *
+     * Before 2026-09-20 the followers used a FIXED 200ms tween instead, so
+     * an ally crossed its tile 20% early (43% on a diagonal) and then stood
+     * still for the rest of the round — the tile-to-tile hitch that made the
+     * party look choppy next to a leader moving at a constant speed.
+     */
+    dungeonWalkSpeedPxPerSec: 96,
+    /** Run button (B / SPACE) multiplier on the walk speed above. */
+    dungeonRunSpeedMultiplier: 4,
+
     // ─── Combat feel (combat-resolver) ───
     /** Base crit chance before IQ bonuses. */
     critRate: 0.12,
@@ -405,6 +423,18 @@ export const BALANCE = {
     statStageArrowMs: 600,
 
     // ─── Status odds (status-engine) ───
+    /**
+     * Damage-over-time per status: `damage` HP every `everyTurns` world
+     * ticks. These lived as literals in `status-engine`'s own DOT_TABLE,
+     * which is the one tuning surface they must NOT live on — this file is.
+     * The numbers are unchanged by the move, and `combat-replay.golden`
+     * pins them, so a typo here is a red golden rather than silent drift.
+     */
+    statusDot: {
+        poison: { damage: 1, everyTurns: 2 },
+        badPoison: { damage: 2, everyTurns: 2 },
+        burn: { damage: 2, everyTurns: 3 },
+    },
     /** Chance a sleeping entity wakes when hit. */
     wakeOnHitChance: 0.5,
     /** Chance paralysis skips the turn. */
@@ -631,6 +661,59 @@ export const BALANCE = {
      */
     monsterHouseCalmRadius: 8,
 
+    /**
+     * Floor under how long an ambush lasts, in ms — the poll above cannot
+     * end one sooner however empty the room looks.
+     *
+     * The host holds its own flag while the wave loads, so this is really
+     * the PUPPET's guard: a puppet pours nothing (its wave arrives over the
+     * wire) and would otherwise read the room as cleared on the frame after
+     * the trigger replicated. Long enough to cover a normal replication
+     * round-trip, short enough that a house you genuinely one-shot still
+     * hands the BGM back promptly.
+     */
+    monsterHouseMinAmbushMs: 3000,
+
+    /**
+     * The ambush drop-in (`monster-house-drop.ts`): the wave falls into the
+     * room instead of appearing in it.
+     *
+     * Every number here is cosmetic — the engine has registered all five
+     * spawns before the first sprite moves, so none of this is a stall and
+     * none of it is on any await. `heightPx` is in WORLD px (a tile is 24),
+     * so 48 is two tiles up — and the dungeon camera runs at
+     * `dungeonZoom.base` 5, which makes that ~240 screen px, a third of a
+     * 720-tall viewport. Three tiles put the start of the fall off the top
+     * of the screen for anything landing above the leader; two keeps the
+     * whole drop in view without making it a gentle descent.
+     *
+     * Total wave time is `(size-1)*staggerMs + fallMs + squashMs` ≈ 670ms at
+     * a wave of 5, which is under the time it takes to read the banner that
+     * announces it — deliberately, see this app's pacing history.
+     */
+    monsterHouseDrop: {
+        heightPx: 48,
+        fallMs: 300,
+        staggerMs: 70,
+        /**
+         * How fast a member fades in as its own fall starts. Both sprites
+         * are invisible until then, so a staggered member does not hang
+         * motionless in the air waiting for its turn.
+         */
+        appearMs: 90,
+        /** Landing squash (half out, half back); no bounce — see the module. */
+        squashMs: 90,
+        squashScaleX: 1.15,
+        squashScaleY: 0.85,
+        /**
+         * The shadow starts a pinprick and grows into the landing — the one
+         * cue that says the sprite is ABOVE its tile and not beside it.
+         */
+        shadowStartScale: 0.25,
+        /** Reduced motion: a staggered fade replaces the fall entirely. */
+        reducedFadeMs: 140,
+    },
+
     // ─── Traps (trap-table.ts, trap-effect-handler) ───
     /**
      * Dungeon level at which a floor starts drawing from the 'mid' trap
@@ -660,6 +743,14 @@ export const BALANCE = {
     trapPokemonMaxSpawns: 3,
     /** Mud Trap: stages knocked off the one stat it picks. */
     trapMudStages: 1,
+    /**
+     * Wonder Tile: how many status conditions one tile may shake off at
+     * once. EoS wipes the lot, and so do we — the knob exists so a future
+     * "one at a time" ruling is a number here rather than a rewrite of
+     * `TrapEffectHandler.wonderTile`. 0 would make the tile stat-only,
+     * which is what it did before 2026-09-20.
+     */
+    wonderTileMaxStatusesCured: 99,
 
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */
@@ -733,6 +824,62 @@ export const BALANCE = {
     ],
     /** How long a wind warning holds the HUD banner, in ms. */
     floorWindBannerMs: 2600,
+
+    // ─── The dungeon camera is a privilege, not a given (doc 06 §3.8) ───
+    /**
+     * THE SWITCH. `true` (shipped 2026-09-20, owner's call) means the dungeon
+     * camera only zooms while the leader holds a pair of Farsight Specs.
+     *
+     * What it COSTS a player when true, stated plainly because this is the
+     * one setting here that takes an ability away rather than retuning one:
+     * a party with no Specs can no longer pull the view out to see the room
+     * they are standing in, or push it in past the default. The wheel and the
+     * two-finger pinch both stop changing anything; the camera is pinned at
+     * `dungeonZoom.base` for the whole run. That is the point — zooming out
+     * to 1 turns a corridor crawl into a top-down map with the tension
+     * removed — but it IS a removal, and a playtester will feel it as
+     * "zoom stopped working" unless they know about the item.
+     *
+     * Flipping it to `false` restores the pre-2026-09-20 behaviour exactly:
+     * everyone zooms, and the Specs become a redundant curio rather than a
+     * broken one (they still "grant" zoom, they just grant what is already
+     * free). Nothing else has to change — every input route in the dungeon
+     * reads this through the one predicate, `canZoomDungeon()` in
+     * `item-registry.ts`, and `item-registry.spec.ts` asserts both states.
+     */
+    dungeonZoomRequiresSpecs: true,
+    /**
+     * The dungeon camera's zoom. `base` is the only zoom a party without the
+     * Specs ever sees (and the zoom every run starts at); `min`/`max`/`step`
+     * bound what the Specs unlock. `step` is a whole notch per wheel click —
+     * the pinch is continuous between the same two bounds.
+     */
+    dungeonZoom: {
+        base: 5,
+        min: 1,
+        max: 10,
+        step: 1,
+    },
+    /**
+     * Floor on how often a refused zoom may re-print its HUD line, in ms.
+     *
+     * A wheel notch fires in bursts and a pinch fires every frame, both far
+     * faster than a line can be read; without a floor the banner would
+     * re-`seq` itself continuously and never finish animating in. Longer than
+     * the banner's own hold would leave silent gaps mid-gesture, so this sits
+     * comfortably under `floorWindBannerMs`.
+     */
+    dungeonZoomRefusalCooldownMs: 1200,
+    /**
+     * X-Ray Specs' reveal radius in TILES, measured chebyshev from the
+     * leader — or `null` for the whole floor, which is what PMD's own Specs
+     * do and what ships.
+     *
+     * The knob exists because "the whole floor" is the strongest possible
+     * answer to "how much does this show", and a radius is the obvious way
+     * to walk it back without writing new code for it.
+     */
+    xrayRevealRadiusTiles: null as number | null,
     /** Extra enemies a sprung Monster House pours into its room. */
     monsterHouseWaveSize: 5,
     /** Sight range in corridors (2 tiles in original PMD). */
@@ -860,6 +1007,17 @@ export const BALANCE = {
      * §11) — until then a consumer with shorter rows binds a larger value.
      */
     cursorListWindow: 6,
+    /**
+     * The `appPmdIconGrid` fallback window, columns × rows (doc 29 §6c).
+     *
+     * A fallback, never a target: the grid MEASURES both numbers against the
+     * box its frame hands it, and these stand only where there is no layout
+     * to measure — jsdom, and the one frame before the first measurement
+     * lands. Four by three is the smallest shape that is still a grid, so a
+     * dialog rendered without layout shows a grid rather than a column.
+     */
+    iconGridColumns: 4,
+    iconGridRows: 3,
     // ─── Play Yard (doc 26 §5.1) ───
     /**
      * Play tickets for winning a table. IDENTICAL against a persona and
@@ -1199,6 +1357,37 @@ export const BALANCE = {
     flowerSpreadLimit: 2,
     /** Refresh an open plot across the daily service's UTC boundary. */
     gardenDayCheckMs: 60_000,
+    /**
+     * How big the "it drank today" mark is on a flower that is NOT a bloom,
+     * as a fraction of the bloom's own glint (`drawWaterMark`).
+     *
+     * Two thirds: big enough to see on a 16px cell from the walking camera,
+     * small enough that a bed of seedlings does not read as a bed of blooms.
+     * The two marks have to be TELLABLE APART, because they mean different
+     * things — the full-size one says "this bloom breeds tonight", the small
+     * one only "the can has been here".
+     */
+    flowerDampMarkScale: 0.66,
+    /**
+     * The `?debug` starter garden (`PlotScene.debugPlantGarden`, F3 → Garden).
+     *
+     * A FIXTURE, not balance — nothing in play reads it — but it lives on the
+     * one tuning surface anyway, because the numbers that matter about it are
+     * garden numbers: two species so a cross is possible at all
+     * (`flowerCrossPollination` is same-species only), three of each so a bed
+     * has partners left after one pairing consumes two, and six in total so
+     * it still fits beside the two beds a camp seeds inside the tier-4 yard's
+     * 12 `homeExteriorSlotsByTier` slots.
+     *
+     * Both rows are `011`/`111` seed genotypes (`FLOWER_ROW_SEED_GENES`), so
+     * crossing them actually SEGREGATES — a bed of `222` Wilds would hand a
+     * tester the hybrid on the first roll and prove nothing about the
+     * genetics.
+     */
+    debugStarterGarden: [
+        { furnitureId: 'flowers_town_1', count: 3 },
+        { furnitureId: 'flowers_town_3', count: 3 },
+    ] as readonly { furnitureId: string; count: number }[],
     /** Same-species crosses inherit one allele per parent at each locus. */
     flowerCrossPollination: {
         daisy: {
@@ -1372,6 +1561,25 @@ export const BALANCE = {
     /** One sprite footprint between ambient townsfolk, including diagonals. */
     ambientNpcSpacingPx: 24,
     /**
+     * How square-on a walk has to be before it trades places with a station
+     * keeper instead of brushing past them (`keeper-swap.ts`).
+     *
+     * A cosine, so it is a 53° cone either side of straight-on: walk INTO
+     * somebody and you swap, clip the corner of their footprint crossing the
+     * square and you do not. 0.6 rather than something tighter because hub
+     * movement is analog — a thumbstick is never exactly on an axis.
+     */
+    keeperSwapMinDot: 0.6,
+    /**
+     * How long the two take to step past each other.
+     *
+     * Long enough to read as two bodies moving (a swap under ~100ms reads as
+     * a teleport), short enough that the input lock it holds is not felt.
+     * One body width at walk speed (160px/s) is 100ms, so this is a
+     * deliberately unhurried version of the step the walk was already making.
+     */
+    keeperSwapMs: 180,
+    /**
      * Frame rate for a map's animated strip (doc 32 §2 `animLayers`) — the
      * Landing's ten-frame sea.
      *
@@ -1390,6 +1598,40 @@ export const BALANCE = {
     districtWaterShimmerMin: 0.25,
     /** Neighbouring patches shimmer at different phases, in painting pixels. */
     districtWaterShimmerCellPx: 16,
+
+    // ─── Item catalogue pass, 2026-09-20 (doc 06 §2) ───
+    // The knobs the second wave of PMD items turns. Appended as a block so
+    // the catalogue's tuning reads together; every one of them is consulted
+    // from `item-use-handler.ts` and nowhere else.
+    /**
+     * Violent Seed: stages added to BOTH Attack and Sp. Attack on the 0–20
+     * PMD stage scale (neutral 10), so +3 is three steps up from neutral.
+     *
+     * The DELIBERATE deviation from the source game, stated because a reader
+     * checking us against Serebii will notice: Explorers maxes both stats
+     * outright. A max-out costs 300 Poké there because that game's floors are
+     * longer and its stages decay; here stages persist for the floor and a
+     * run is shorter, so "eat one seed, win the floor" is what maxing would
+     * buy. Three steps is a strong buff you still have to fight behind.
+     */
+    violentSeedStages: 3,
+    /**
+     * Vile Seed: stages subtracted from the target's Defense AND Sp. Defense.
+     * Symmetric with the Violent Seed above, and the same deviation from the
+     * source game's "down to the floor" for the same reason — a thrown seed
+     * that removes a boss's defences entirely is a boss that stops being one.
+     */
+    vileSeedStages: 3,
+    /** Life Seed: permanent max-HP gain (PMD's own +5). */
+    lifeSeedMaxHp: 5,
+    /** Golden Seed: levels gained at once (PMD's own +5). */
+    goldenSeedLevels: 5,
+    /**
+     * The travel-speed LEVEL an item can raise a Pokémon to (1 = normal).
+     * Shared by the All-Mach Orb (whole team) and the Quick Seed (one eater)
+     * so the two can never drift into granting different speeds.
+     */
+    itemTravelSpeedLevel: 2,
 } as const;
 
 /**
@@ -1433,15 +1675,6 @@ export const DAILY = {
      * longer buys nothing but a later visitor.
      */
     dayRequestTimeoutMs: 4_000,
-    /**
-     * Give up on a coin-flip claim this fast. Deliberately longer than the
-     * day read: this one is a WRITE the player pressed a button for, and an
-     * abort that beats a claim already landing turns into a "needs a
-     * connection" message for a flip the server recorded. That case is
-     * recoverable (the claim route is idempotent — the next attempt re-reads
-     * the stored roll), but it is still a wrong thing to have said.
-     */
-    claimTimeoutMs: 8_000,
 } as const;
 
 /**

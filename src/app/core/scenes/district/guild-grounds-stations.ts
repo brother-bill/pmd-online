@@ -42,7 +42,8 @@ export type NorthStationKey =
     | 'yard-gummi'
     | 'yard-memory'
     | 'casino'
-    | 'rps';
+    | 'rps'
+    | 'stadium';
 
 /**
  * The Guild Grounds' stations (nine rows — the Play Yard is a notice plus its
@@ -91,6 +92,10 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         npcId: '0202',
         npcName: 'Wobbuffet',
         cast: 'quiz',
+        // On open lawn with no counter in front of them, so a walk-up walked
+        // straight THROUGH them; pushing into one now trades places (see
+        // `swappable` on `DistrictStationDef`).
+        swappable: true,
     },
     // Training, on the plaza medallion at the centre of the grounds.
     {
@@ -103,6 +108,10 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         npcName: 'Marowak',
         feature: 'dojo',
         cast: 'dojo',
+        // On open lawn with no counter in front of them, so a walk-up walked
+        // straight THROUGH them; pushing into one now trades places (see
+        // `swappable` on `DistrictStationDef`).
+        swappable: true,
     },
     // The Play Yard, on the east fenced lawn — the yard is literally fenced
     // on this painting, which is why doc 32 §3 sends it here.
@@ -132,6 +141,10 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         npcId: '0446',
         npcName: 'Munchlax',
         cast: 'yard',
+        // On open lawn with no counter in front of them, so a walk-up walked
+        // straight THROUGH them; pushing into one now trades places (see
+        // `swappable` on `DistrictStationDef`).
+        swappable: true,
     },
     {
         key: 'yard-chess',
@@ -167,6 +180,10 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         labelKey: 'story.casino.station',
         npcId: '0052',
         npcName: 'Meowth',
+        // On open lawn with no counter in front of them, so a walk-up walked
+        // straight THROUGH them; pushing into one now trades places (see
+        // `swappable` on `DistrictStationDef`).
+        swappable: true,
     },
     // The hand game, on the west lawn: far enough from the notice that the
     // two prompts never overlap, which is the bug doc 32 §1 measured.
@@ -186,6 +203,65 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         labelKey: 'story.rps.station.label',
         npcId: '0294',
         npcName: 'Loudred',
+        // On open lawn with no counter in front of them, so a walk-up walked
+        // straight THROUGH them; pushing into one now trades places (see
+        // `swappable` on `DistrictStationDef`).
+        swappable: true,
+    },
+    // The Stadium — the rave club (doc 26 §10, doc 32 §7).
+    //
+    // Its anchor is a marker ADDED to `north.json`'s Stations layer rather
+    // than one of the painting's own, which is a departure from every row
+    // above and worth the sentence. The map ships eleven unclaimed markers and
+    // only three clear the spec's bar: `stump_table` (a duplicated name, so
+    // `find()` silently picks one of two), `mission_board` (already means
+    // something else) and the two entrances.
+    //
+    // ## It moved, and why the first spot was wrong
+    //
+    // It shipped at (224,616) — chosen by flooding the obstacle layer from the
+    // south arrival and taking the nearest legal spot clear of the map's own
+    // 29 painted townsfolk. "Nearest to where the player lands" turned out to
+    // be the wrong objective: it put the club's door, and then its whole lit
+    // facade, in the corridor every player walks up (owner 2026-09-20: "The
+    // stadium should be moved somewhere better in the north hub. maybe on the
+    // west edge of the room instead of being in the middle of the room
+    // pathing").
+    //
+    // (76,512) is the west lawn — the pocket bounded by the tree cluster on
+    // the west (x≤69), the north-south path on the east (x≥150) and the town
+    // road on the south (y≥561). Nothing routes through it, and the marquee's
+    // west shoulder tucks into the tree line instead of floating in grass.
+    // Re-picked with the same harness the first one was, and better on every
+    // axis the specs read: eight of eight approach octants from BOTH the south
+    // arrival and the west gate, 172px from the nearest other station (was
+    // 85), 106px from the nearest townsfolk (was 85). One thing the harness
+    // does not check and a human has to — the lane north from the road at this
+    // x is clear, so walking up to the club is a straight line rather than a
+    // detour around the mission board's invisible collider at x 88–128.
+    //
+    // `pnpm run emit:map-obstacles north` was re-run, so the fixture the reach
+    // specs flood carries the moved marker.
+    //
+    // Bellossom is the star dancer rather than a pick of taste: hers is one of
+    // the few sheets that actually carries a `Dance` animation, which is what
+    // the floor plays (see `club-stage.ts`).
+    {
+        key: 'stadium',
+        anchor: 'stadium',
+        x: 76,
+        y: 512,
+        // The BARE NAME, not the club's own `prompt` key: `DistrictScene`
+        // renders `[E] <label>` itself, and `club.prompt` already carries an
+        // `[E]` for use inside the club, so pointing here at that key printed
+        // "[E] [E] Dance with the star".
+        labelKey: 'story.rhythm.club.station',
+        npcId: '0182',
+        npcName: 'Bellossom',
+        // Open floor, no counter — a walk-up walked straight THROUGH her.
+        // The both-ways rule in `district-station-reach.spec.ts` requires any
+        // keeper on walkable ground to say so, and it caught this one.
+        swappable: true,
     },
 ];
 

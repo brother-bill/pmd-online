@@ -45,14 +45,42 @@ import {
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-/** Hub spawn, and the two legs to the north road's mouth (x 480–532). */
+/** Hub spawn, and the two legs to the north road's mouth (sprite x 488–520). */
 const HUB_SPAWN = { x: 300, y: 300 };
 /**
- * Middle of the north road's walkable mouth. The band is x 480–532 (a flood
- * over the square's shipped obstacle layer), and `HUB_ROADS.north` triggers
- * across x 472–540.
+ * Middle of the north road's walkable mouth.
+ *
+ * The number that matters here is where the SPRITE may stand, not how wide
+ * the gap in the painting is, and the two differ by the walker's body. The
+ * square's shipped obstacle layer leaves the road mouth open across x 480–528,
+ * but `HubWorldPlayer` carries a 16x16 Arcade body centred on (x, y + 8)
+ * (`src/testing/station-reach.ts`), so a sprite at x occupies x-8 .. x+8 and
+ * only x 488–520 actually fits through — the pinch is y 44–68, where the
+ * fence on the east side comes in to x 528.
+ *
+ * This file used to say the band was 480–532, which is the gap with the body
+ * forgotten on both sides. It admits eight pixels at each edge that a player
+ * physically cannot occupy, and on 2026-09-20 the walk stopped at x=521 — one
+ * pixel outside — so the north leg pressed into the fence for its whole budget
+ * and the round trip failed with `never reached DistrictNorthScene`. It failed
+ * the same way on CI, at a different x, for the same reason.
+ *
+ * `HUB_ROADS.north` triggers across x 472–540, which is wider than either
+ * number and is not the constraint.
  */
-const ROAD_MOUTH_X = 506;
+const ROAD_MOUTH_X = 504;
+/** The walkable mouth, as SPRITE centres — see `ROAD_MOUTH_X`. */
+const MOUTH_MIN_X = 488;
+const MOUTH_MAX_X = 520;
+/**
+ * Tolerance for the leg that lands in the mouth.
+ *
+ * 504 ± 12 is 492–516, inside 488–520 with four pixels to spare at each edge,
+ * so a leg that stops a little early or late still lands somewhere the north
+ * leg can leave from. The old 506 ± 16 spanned 490–522 and put its top end
+ * outside the corridor.
+ */
+const MOUTH_TOLERANCE = 12;
 /** `HUB_ROADS.north.returnSpawn` — where coming back down the road lands. */
 const NORTH_RETURN = { x: 506, y: 96 };
 /** The Guild Grounds' `spawn-south` point, in the carved south opening. */
@@ -146,12 +174,18 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         // A closed-loop leg, not a single hold: the mouth is 52px of walkable
         // road and a burst long enough to survive a slow frame covers 48px, so
         // a "walk right until past 490" lands outside it about half the time.
-        const atRoad = await walkTo(page, { x: ROAD_MOUTH_X, y: HUB_SPAWN.y }, 'the road mouth', 16);
+        const atRoad = await walkTo(
+            page,
+            { x: ROAD_MOUTH_X, y: HUB_SPAWN.y },
+            'the road mouth',
+            MOUTH_TOLERANCE,
+        );
         expect(atRoad.x).toBeGreaterThan(HUB_SPAWN.x);
-        // Inside the road mouth's walkable band, or the north leg walks into
-        // a wall and the test would fail for the wrong reason.
-        expect(atRoad.x).toBeGreaterThan(480);
-        expect(atRoad.x).toBeLessThan(532);
+        // Inside the band the walker's BODY fits through, or the north leg
+        // walks into the fence and the test fails for the wrong reason. These
+        // are sprite centres, not the gap in the painting — see ROAD_MOUTH_X.
+        expect(atRoad.x).toBeGreaterThanOrEqual(MOUTH_MIN_X);
+        expect(atRoad.x).toBeLessThanOrEqual(MOUTH_MAX_X);
         expect(await currentScene(page)).toBe('HubWorldScene');
 
         await walkIntoExit(page, 'ArrowUp', 'DistrictNorthScene');

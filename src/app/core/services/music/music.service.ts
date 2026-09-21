@@ -125,6 +125,27 @@ export class MusicService {
         return this.fadeOutAndStop(el, fadeOutMs);
     }
 
+    /**
+     * Playback position of the current track in milliseconds, or null when
+     * nothing is playing / the element has not started.
+     *
+     * Exists for the rhythm minigame (doc 26 §7), which judges a keypress
+     * against the MUSIC and not against a frame counter: a note is "on time"
+     * relative to where the song actually is, and the two diverge the moment
+     * the tab is throttled, the mp3 stalls mid-stream, or the audio device
+     * resamples. Every other caller should keep ignoring it — BGM does not
+     * care where in the loop it is.
+     *
+     * Returns null rather than 0 for "no clock", so a caller can tell a
+     * silent start from the first millisecond of one and fall back to its own
+     * timebase instead of judging every note as early.
+     */
+    positionMs(): number | null {
+        const el = this.audio;
+        if (!el || el.paused || !Number.isFinite(el.currentTime)) return null;
+        return el.currentTime * 1000;
+    }
+
     /** Convenience: fade out the current track, then start the next one. */
     async crossfadeTo(track: string, fadeMs = 600): Promise<void> {
         if (this.currentTrack === track) return;

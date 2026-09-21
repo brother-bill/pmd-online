@@ -1,7 +1,7 @@
 /**
- * The save's memory of the daily one-shots (doc 21 §4) — today only the
- * coin flip, which is the one daily interaction whose outcome the SERVER
- * owns.
+ * The save's memory of the daily one-shots (doc 21 §4, doc 34 §Daily Dig) —
+ * today only the Daily Dig, the once-a-day ten-second whack-a-mole at
+ * Meowth's casino.
  *
  * Pure, like `dojo-tickets.ts` and `fishing-records.ts`: every function here
  * takes the record and the day it is being read against and hands back a new
@@ -10,100 +10,134 @@
  *
  * **The day key here is the UTC one** (`utcDayKey`), not `localDayKey`. Read
  * the rule in `@singularity/pmd-contracts`'s `day-key.ts` before changing
- * that: a pacing cap belongs to the player's own calendar day, but this is
- * not a cap — it is the client's mirror of a row the server keyed by ITS UTC
- * day, and a mirror stamped on a different boundary would report "spent" and
- * "available" on different days than the server does. That mismatch is also
- * the whole defence against a wound-back device clock: the stamp we compare
- * is the one the claim response carried, so moving the clock moves nothing.
+ * that: a pacing cap belongs to the player's own calendar day, but every
+ * other daily surface in the game (the mission board, the hub visitor, the
+ * day's advertised pot) rolls at 00:00 UTC, and a record stamped on a
+ * different boundary would report "played" and "available" on different days
+ * than the thing it is pacing.
+ *
+ * ## What changed when the coin flip became the Dig, 2026-09-20
+ *
+ * The daily used to be a coin flip whose OUTCOME the server owned
+ * (`POST /pmd/daily/claim`), and this record was a mirror of that claim row.
+ * A skill minigame cannot be resolved that way — the server cannot see which
+ * moles you hit — so the Dig is scored on this side and this record is the
+ * authority rather than a mirror. Two consequences worth stating plainly:
+ *
+ * - the once-a-day bound is now enforced HERE, by `recordDailyDig` refusing
+ *   to write a second row for a day that already has one;
+ * - and it is therefore a client-authoritative daily: the day key still
+ *   comes from the server's clock when the server answers, but nothing
+ *   outside this save remembers that today's round was played.
+ *
+ * The coin-flip fields (`coinFlipDay`, `coinFlipWon`, `coinFlipItemId`,
+ * `coinFlipMoney`, `coinFlipAt`, `coinFlipPaid`) are GONE rather than
+ * deprecated, and nothing reads them: a save written before this change
+ * simply has no Dig row, so its owner's first visit finds today's round
+ * unplayed. That is the whole cost of the reset, and it is a day.
  */
 
-/** What a recorded coin flip paid, mirrored from the server's claim row. */
+/** Which score band a round landed in. Mirrors `DailyDigTier['tier']`. */
+export type DailyDigTierId = 'gold' | 'silver' | 'bronze' | 'none';
+
+/** What a recorded Daily Dig round scored and paid. */
 export interface PmdDailyRecord {
-    /** UTC day of the last recorded flip; absent = never flipped. */
-    coinFlipDay?: string;
-    /** The server's roll for that day. */
-    coinFlipWon?: boolean;
-    /** Prize item on a win (null on a loss, or when the row predates one). */
-    coinFlipItemId?: string | null;
-    /** Prize Poké on a win; 0 on a loss. */
-    coinFlipMoney?: number;
-    /** When the claim landed, for the Team Log and for debugging. */
-    coinFlipAt?: string;
+    /** UTC day of the last recorded round; absent = never played. */
+    digDay?: string;
+    /** Points scored that round. */
+    digScore?: number;
+    /** The band that score reached. */
+    digTier?: DailyDigTierId;
+    /** Prize item the band included, or null when it did not. */
+    digItemId?: string | null;
+    /** Prize Poké the band paid; 0 when it paid none. */
+    digMoney?: number;
+    /** When the round finished, for the Team Log and for debugging. */
+    digAt?: string;
     /**
      * True once the prize actually reached the bag and the wallet. The
-     * pay-once bound: a replayed claim (`alreadyClaimed`) re-reports the same
-     * win, and without this the second read would pay it again.
+     * pay-once bound: a second dialog (another tab, a reopen mid-credit)
+     * finds the row already paid and credits nothing.
      */
-    coinFlipPaid?: boolean;
+    digPaid?: boolean;
 }
 
-/** A fresh record — every field absent, which reads as "never flipped". */
+/** A fresh record — every field absent, which reads as "never played". */
 export function emptyDailyRecord(): PmdDailyRecord {
     return {};
 }
 
-/** The outcome a claim reported, in the shape the record stores. */
-export interface CoinFlipOutcomeRecord {
+/** The round a player just finished, in the shape the record stores. */
+export interface DailyDigOutcome {
     dayKey: string;
-    won: boolean;
+    score: number;
+    tier: DailyDigTierId;
     itemId: string | null;
     money: number;
     at: string;
 }
 
 /**
- * Has today's flip already been spent?
+ * Has today's round already been played?
  *
- * Deliberately an exact day-key match rather than `>=`: a record stamped with
- * a day the server has since moved past is yesterday's flip, and a record
- * stamped AHEAD of the day we are asking about (only reachable by restoring a
- * save made in a later UTC day) still names a different day than today's, so
- * it neither blocks nor permits by accident. The server is the authority
- * either way — this answers "what should the dialog show before we ask".
+ * Deliberately an exact day-key match rather than `>=`: a record stamped
+ * with a day the world has since moved past is yesterday's round, and a
+ * record stamped AHEAD of the day being asked about (only reachable by
+ * restoring a save made in a later UTC day) still names a different day than
+ * today's, so it neither blocks nor permits by accident.
  */
-export function coinFlipSpent(record: PmdDailyRecord, dayKey: string): boolean {
-    return !!dayKey && record.coinFlipDay === dayKey;
+export function digPlayed(record: PmdDailyRecord, dayKey: string): boolean {
+    return !!dayKey && record.digDay === dayKey;
 }
 
-/** The recorded outcome for a day, or null when that day has no row. */
-export function coinFlipResult(
+/** What the recorded round for a day scored and paid, or null for no row. */
+export function digResult(
     record: PmdDailyRecord,
     dayKey: string,
-): { won: boolean; itemId: string | null; money: number } | null {
-    if (!coinFlipSpent(record, dayKey)) return null;
+): { score: number; tier: DailyDigTierId; itemId: string | null; money: number } | null {
+    if (!digPlayed(record, dayKey)) return null;
     return {
-        won: record.coinFlipWon === true,
-        itemId: record.coinFlipItemId ?? null,
-        money: record.coinFlipMoney ?? 0,
+        score: record.digScore ?? 0,
+        tier: record.digTier ?? 'none',
+        itemId: record.digItemId ?? null,
+        money: record.digMoney ?? 0,
     };
 }
 
 /**
- * Fold a claim outcome into the record and say whether THIS caller owes the
+ * Fold a finished round into the record and say whether THIS caller owes the
  * player the prize.
  *
- * `pay` is true exactly once per winning day: the first time a row for that
- * day is written with `won`. A replay of the same claim — the server
- * answering `alreadyClaimed` after a lost response, a second dialog on
- * another tab — finds `coinFlipPaid` already set and pays nothing.
+ * Two bounds in one function, because they are the same fact:
+ *
+ * - **play once.** A day that already has a row is not overwritten. The
+ *   record comes back unchanged and `pay` is false, so a second dialog — or
+ *   a second round somebody found a way to start — cannot replace a score or
+ *   buy a second payout.
+ * - **pay once.** `pay` is true exactly when a row is written AND the band
+ *   actually pays something, and `digPaid` records that on the same write.
+ *
+ * Recording happens BEFORE the credit, on purpose: the failure mode of that
+ * order is a prize lost to a crash mid-claim, and the failure mode of the
+ * other order is a prize paid twice. In a client-authoritative economy the
+ * second is the one that matters.
  */
-export function recordCoinFlip(
+export function recordDailyDig(
     record: PmdDailyRecord,
-    outcome: CoinFlipOutcomeRecord,
+    outcome: DailyDigOutcome,
 ): { record: PmdDailyRecord; pay: boolean } {
-    const sameDay = record.coinFlipDay === outcome.dayKey;
-    const alreadyPaid = sameDay && record.coinFlipPaid === true;
-    const pay = outcome.won && !alreadyPaid;
+    if (digPlayed(record, outcome.dayKey)) return { record, pay: false };
+    const pay = outcome.money > 0 || !!outcome.itemId;
     return {
         record: {
             ...record,
-            coinFlipDay: outcome.dayKey,
-            coinFlipWon: outcome.won,
-            coinFlipItemId: outcome.won ? outcome.itemId : null,
-            coinFlipMoney: outcome.won ? outcome.money : 0,
-            coinFlipAt: outcome.at,
-            coinFlipPaid: alreadyPaid || pay,
+            digDay: outcome.dayKey,
+            digScore: outcome.score,
+            digTier: outcome.tier,
+            digItemId: outcome.itemId,
+            digMoney: outcome.money,
+            digAt: outcome.at,
+            digPaid: pay,
         },
         pay,
     };
