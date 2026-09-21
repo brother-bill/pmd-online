@@ -59,6 +59,18 @@ export interface PmdProfile {
     partnerRosterId?: string | null;
     settings?: Record<string, string | number | boolean>;
     /**
+     * A home deed whose loan has left the vault but whose tier may not have
+     * reached `pmdHome` yet (profile schema v5). Written in the same patch
+     * as the debit — same document, one atomic write — so a process killed
+     * between the two halves of a purchase leaves proof the money moved.
+     * `SaveService.recoverDeedPurchase()` reads it against the home and
+     * refunds or clears; see `shared/lib/home/deed-recovery.ts`.
+     *
+     * Typed loosely because the stored field is free-form and a settled
+     * purchase clears it to `{}`; `readDeedReceipt` is the only reader.
+     */
+    deedPurchase?: Record<string, unknown>;
+    /**
      * DEAD (profile schema v4). A second, spend-only ticket ledger that used
      * `BALANCE.dojoTicketCapPerDay` as a SPEND cap while the dojo record used
      * the same constant as an EARN cap — two counters, one number, neither
@@ -540,13 +552,16 @@ export class DatabaseService {
                     // v1 added optional settings; v2 added optional bankMoney (absent = 0);
                     // v3 added optional story/heroRosterId/partnerRosterId (backfilled
                     // lazily by StoryStateService.cast()); v4 added optional
-                    // activityTickets (absent = nothing spent today) — all optional,
-                    // so every step is the identity transform.
+                    // activityTickets (absent = nothing spent today); v5 added
+                    // optional deedPurchase (absent = no deed loan in flight, which
+                    // is what every save that predates the receipt means) — all
+                    // optional, so every step is the identity transform.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
+                        5: (d: unknown) => d,
                     },
                 },
                 pmdRoster: {
