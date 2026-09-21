@@ -1366,6 +1366,10 @@ export class TestApiService {
                 round: this.floorSync.round(),
                 myTurn: this.floorSync.myTurn(),
                 peers: this.floorSync.roundPeers(),
+                /** Ordered-stream position — two clients only compare here. */
+                seq: this.floorSync.appliedSeq(),
+                /** An ordered event is still mid-replay in the scene. */
+                replaying: this.floorSync.isReplayPending(),
             }),
 
             /** Visible '…' wait markers ('self' | peerId) — round HUD asserts. */

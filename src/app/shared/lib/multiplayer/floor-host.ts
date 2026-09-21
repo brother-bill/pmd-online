@@ -5,6 +5,7 @@ import type { FloorSimState } from './floor-state';
 import {
     applyEvent,
     clampAllowance,
+    enemyAt,
     isDowned,
     isEnemyDefeated,
     isItemClaimed,
@@ -176,6 +177,35 @@ export class FloorHost {
                 // couldn't walk past me and end up getting teleported back"
                 // in the 2026-09-21 owner report.
                 const peer = state.peers[from];
+                // An ENEMY on the tile is the one other hard rejection
+                // (2026-09-21). `peerAt` only knows about players, so the
+                // reducer used to happily seat a player on a tile the host's
+                // own enemy was standing on — and then the host's LOCAL grid
+                // refused to move that player's mirror there, because two
+                // bodies on one square is exactly what EntityGrid exists to
+                // prevent. Shared state and the host's own board disagreed
+                // from then on, and no reconciler could see it: the mover's
+                // drift check compares against the shared state that already
+                // agreed with them, and the enemy's drift check on every
+                // other client refuses to warp an enemy onto an occupied
+                // tile. `scripts/mp-two-clients.mjs` caught it as
+                // `[EntityGrid] enemy-3 cannot step onto player at 19,4`,
+                // repeating for seconds with the enemy a tile out of place.
+                //
+                // Rejecting means the mover rolls back — the same path a
+                // same-tile race with a teammate already takes — and their
+                // local engine, which never walks into an enemy on purpose,
+                // learns its board was stale.
+                if (peer && enemyAt(state, intent.to)) {
+                    return [
+                        this.emit({
+                            kind: 'moveRejected',
+                            peerId: from,
+                            at: { ...peer.pos },
+                            reason: 'occupied',
+                        }),
+                    ];
+                }
                 const occupant = peerAt(state, intent.to, from);
                 if (occupant) {
                     // PMD swap (mirrors the local-ally rule): a DELIBERATE

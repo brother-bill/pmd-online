@@ -491,6 +491,28 @@ export class FloorSyncService {
         return this.host !== null;
     }
 
+    /**
+     * How far into the host's ordered event stream this client has actually
+     * APPLIED (doc 10 §2) — `-1` off a floor.
+     *
+     * Diagnostics only, and the one number that makes two clients comparable:
+     * every replicated thing on this floor is a function of the events up to
+     * this seq, so two clients at the same seq must agree about the board and
+     * two clients at different seqs have no reason to. `scripts/
+     * mp-two-clients.mjs` gates its desync diff on it — without that it was
+     * reporting the network's own delivery window (the host applies its enemy
+     * batch the instant it broadcasts; the peer applies it ~80ms later) as a
+     * bug, which is noise that hides the real one.
+     */
+    appliedSeq(): number {
+        return this.state?.seq ?? -1;
+    }
+
+    /** True while an ordered event is still waiting on scene simulation. */
+    isReplayPending(): boolean {
+        return this.pendingEffects > 0 || this.pendingWork.length > 0;
+    }
+
     // ─── sparring queries (doc 25 §4) ───
 
     /** Is this floor an arena rather than a co-op run? */
