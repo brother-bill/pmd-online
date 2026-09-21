@@ -13,6 +13,7 @@ import {
     UI_SCALE_PREF_MIN,
     UI_SCALE_PREF_STEPS,
     UI_SCALE_VARS,
+    uiMagnificationFloor,
 } from '../../../../shared/config/ui-scale.config';
 import { UiSettingsService } from '../../../services/ui-settings/ui-settings.service';
 import { BaseUiOverlayComponent } from './base-ui-overlay.component';
@@ -167,7 +168,12 @@ describe('UI size preference → the published custom properties', () => {
         settings.setScale(UI_SCALE_PREF_MIN);
         fixture.detectChanges();
         resizeTo(390, 844);
-        expect(magnification()).toBe(MIN_UI_MAGNIFICATION);
+        // The floor, not the constant: on a 390px-wide container
+        // MIN_UI_MAGNIFICATION is capped by the reflow budget the width can
+        // grant (uiMagnificationFloor, ui-scale.config.ts). What this test is
+        // about is unchanged — 0.75x may not take the UI under it.
+        expect(magnification()).toBeCloseTo(uiMagnificationFloor(390), 10);
+        expect(uiMagnificationFloor(390)).toBeLessThan(MIN_UI_MAGNIFICATION);
     });
 
     it('restores the stored preference on the next page load', async () => {

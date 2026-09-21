@@ -7,9 +7,11 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 
 import {
     NO_LANES_HELD,
+    QUIT_BUTTONS,
     STICK_LANE_DEADZONE,
     laneForKey,
     laneStateFromPad,
+    quitHeldOnPad,
     risingEdges,
 } from './rhythm-input';
 
@@ -114,6 +116,54 @@ describe('risingEdges', () => {
 });
 
 /**
+ * The way OUT on a pad (owner, 2026-09-21: *"On mobile, I couldn't leave the
+ * rhythm game until it was over"*).
+ *
+ * The hard part of this is not the reading, it is WHICH BUTTONS, so that is
+ * what these lock: the two that are not lanes, and the four that are. A quit
+ * that crept onto the face diamond would be a quit a player triggers by
+ * playing the right-hand arrow.
+ */
+describe('quitHeldOnPad', () => {
+    it('reads the two menu buttons', () => {
+        expect(quitHeldOnPad(pad({ buttons: [LibGamepadButton.START] }))).toBe(true);
+        expect(quitHeldOnPad(pad({ buttons: [LibGamepadButton.SELECT] }))).toBe(true);
+        expect(QUIT_BUTTONS).toEqual([LibGamepadButton.START, LibGamepadButton.SELECT]);
+    });
+
+    it('never reads the face diamond — every one of those is a LANE', () => {
+        for (const button of [
+            LibGamepadButton.A,
+            LibGamepadButton.B,
+            LibGamepadButton.X,
+            LibGamepadButton.Y,
+        ]) {
+            expect(quitHeldOnPad(pad({ buttons: [button] }))).toBe(false);
+            // …and the lane is still there to be played.
+            expect(laneStateFromPad(pad({ buttons: [button] }))).not.toEqual(NO_LANES_HELD);
+        }
+    });
+
+    it('never reads a direction, on the d-pad or the stick', () => {
+        expect(quitHeldOnPad(pad({ buttons: [LibGamepadButton.DPAD_LEFT] }))).toBe(false);
+        expect(quitHeldOnPad(pad({ axes: [0, -1] }))).toBe(false);
+    });
+
+    it('holds nothing without a pad, or with an idle one', () => {
+        expect(quitHeldOnPad(null)).toBe(false);
+        expect(quitHeldOnPad(pad())).toBe(false);
+    });
+
+    it('is a HELD reading, so the caller can edge-detect it', () => {
+        // Nothing in here is stateful: the same pad reads the same way twice,
+        // and one press leaving once is the service's job (`padQuitDown`).
+        const held = pad({ buttons: [LibGamepadButton.START] });
+        expect(quitHeldOnPad(held)).toBe(true);
+        expect(quitHeldOnPad(held)).toBe(true);
+    });
+});
+
+/**
  * The fourth input path, which is not in this file because it cannot be: a
  * tap lands on a DOM element, so the overlay owns it. These assertions live
  * here anyway because they are about INPUT, and because the two mistakes
@@ -145,6 +195,49 @@ describe('the receptors are the touch path (doc 26 §10.5a)', () => {
         // 3 = 24.3 real px, which is SC 2.5.8's minimum.
         expect(source).toMatch(/min-width:\s*56px/);
         expect(source).toMatch(/min-height:\s*56px/);
+    });
+});
+
+/**
+ * The Leave control, for the same reason the receptors are asserted here: it
+ * is INPUT, and every way it can regress is silent. A phone with no Leave
+ * control and no pad on screen is a game you cannot get out of, which is the
+ * bug this block exists to keep fixed.
+ */
+describe('the run can be left without a keyboard (2.1.1 / 2.5.8)', () => {
+    const source = readOverlaySource();
+
+    it('draws a Leave control while the song is running', () => {
+        expect(source).toMatch(/class="pmd-button action leave"/);
+        expect(source).toMatch(/\(click\)="leaveRun\(\)"/);
+    });
+
+    it('routes it to the service’s one quit, never a payout of its own', () => {
+        expect(withoutComments(source)).toMatch(
+            /leaveRun\(\): void \{[\s\S]{0,200}rhythm\.quit\(\)/,
+        );
+        // The guard that makes a double fire harmless: the tap that lands in
+        // the frame a song ends finds the run already over.
+        expect(withoutComments(source)).toMatch(
+            /leaveRun\(\): void \{\s*if \(!this\.rhythm\.running\(\)\) return;/,
+        );
+    });
+
+    it('keeps it out of the lanes it must not be tapped instead of', () => {
+        // In the TOPBAR, above the highway — not in `.controls` next to the
+        // receptors, where a thumb aiming at the right-hand arrow would find
+        // it at 1.6 notes a second.
+        expect(source).toMatch(/class="topbar-end"[\s\S]{0,900}class="pmd-button action leave"/);
+    });
+
+    it('is reachable by keyboard, which an aria-hidden header would have broken', () => {
+        // A focusable button inside an aria-hidden subtree is a control AT
+        // cannot name but Tab still lands on.
+        expect(source).not.toMatch(/<header class="topbar" aria-hidden/);
+    });
+
+    it('is named by the same key as the results panel’s Leave', () => {
+        expect(source).toMatch(/t\('story\.rhythm\.ui\.leave'\)/);
     });
 });
 

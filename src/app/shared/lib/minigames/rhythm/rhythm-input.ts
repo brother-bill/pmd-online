@@ -1,5 +1,6 @@
 /**
- * Lane input: keyboard, WASD and gamepad → the four lanes (doc 26 §10.5).
+ * Lane input: keyboard, WASD and gamepad → the four lanes (doc 26 §10.5),
+ * plus the one pad button that LEAVES a run (`quitHeldOnPad`, at the bottom).
  *
  * Pure and Phaser-free so the mapping is a spec rather than a thing you
  * discover with a controller in your hand.
@@ -120,4 +121,39 @@ export function laneStateFromPad(pad: Gamepad | null): LaneHeld {
 /** Lanes that went from up to down between two samples, in screen order. */
 export function risingEdges(previous: LaneHeld, next: LaneHeld): RhythmLane[] {
     return RHYTHM_LANES.filter(lane => next[lane] && !previous[lane]);
+}
+
+/**
+ * The pad's way OUT of a run — and the reason it is not Ⓑ (owner playtest
+ * 2026-09-21: *"On mobile, I couldn't leave the rhythm game until it was over.
+ * I was locked into it when I could leave on keyboard with escape"*).
+ *
+ * Ⓑ is the app's back/cancel everywhere else — `INPUT_ACTIONS.HOME_BACK`,
+ * `DialogService`, the hub menu, fishing's leave — so it is the first button
+ * anybody reaches for, and the touch deck draws it a thumb away. It cannot be
+ * the answer HERE, because in this game **every face button is a lane**: the
+ * diamond is read positionally above, and Ⓑ is the RIGHT lane. A quit on Ⓑ
+ * would eject a player for playing the right-hand arrow, which is the same
+ * mistake the club already fixed once and documented — "that is why Ⓑ no
+ * longer leaves — a club that left on the run button would eject anybody who
+ * tried to run across it" (`club.scene.ts:pollPad`).
+ *
+ * So leaving goes on the two buttons that are NOT lanes and are not claimed by
+ * anything in this room: START (the menu key — the touch deck draws a START
+ * pill, and nothing registers it outside the hub and the dungeon) and SELECT
+ * beside it. The keyboard's Escape and the overlay's on-screen Leave control
+ * reach the same single `RhythmService.quit()`.
+ */
+export const QUIT_BUTTONS: readonly number[] = [
+    LibGamepadButton.START,
+    LibGamepadButton.SELECT,
+];
+
+/**
+ * True while a "leave the run" button is held. HELD, not pressed: the caller
+ * edge-detects, exactly as the lanes do — a held START must leave once, and
+ * `quit()` is not idempotent-per-frame cheap (it settles and pays).
+ */
+export function quitHeldOnPad(pad: Gamepad | null): boolean {
+    return QUIT_BUTTONS.some(button => padButtonPressed(pad, button));
 }
