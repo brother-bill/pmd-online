@@ -21,15 +21,21 @@ import type { MenuOption } from '../menu-option.model';
             [class.dock-above]="dock() === 'above-description'"
             [style.--lib-game-menu-border-image]="borderImage()">
             <div class="dock">
-                <lib-game-menu
-                    class="menu-overlay-menu"
-                    [options]="menuItems()"
-                    [(activeIndex)]="activeIndex"
-                    ariaLabel="Main menu"
-                    [keyboardEnabled]="!dialogService.hasOpenDialogs()"
-                    [gamepadEnabled]="!dialogService.hasOpenDialogs()"
-                    (selected)="onSelected($event)"
-                    (back)="onBack()" />
+                <!-- The menu's own flex item. It is what YIELDS when the
+                     design box is too short to hold both panels (a portrait
+                     phone: 461 design px), so the description can never be
+                     laid on top of the options — see the scss. -->
+                <div class="menu-region">
+                    <lib-game-menu
+                        class="menu-overlay-menu"
+                        [options]="menuItems()"
+                        [(activeIndex)]="activeIndex"
+                        ariaLabel="Main menu"
+                        [keyboardEnabled]="!dialogService.hasOpenDialogs()"
+                        [gamepadEnabled]="!dialogService.hasOpenDialogs()"
+                        (selected)="onSelected($event)"
+                        (back)="onBack()" />
+                </div>
 
                 <div class="menu-overlay-description" aria-live="polite">
                     {{ activeDescription() }}
