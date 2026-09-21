@@ -1,5 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import type { UnlockKind, UnlockPrereqSnapshot, UnlockRunRef } from '@singularity/pmd-contracts';
+import type {
+    PrizeSource,
+    UnlockKind,
+    UnlockPrereqSnapshot,
+    UnlockRunRef,
+} from '@singularity/pmd-contracts';
 import { UNLOCK_LEDGER_CONFIG } from '@singularity/pmd-contracts';
 import {
     DatabaseService,
@@ -26,12 +31,15 @@ import {
  *
  * ── Recording must never be able to break the thing it records ─────────────
  *
- * Every method here swallows its own failures. An unlock is the player's the
- * moment the game grants it; an outbox row is bookkeeping. A quota-exceeded
- * IndexedDB or a corrupt collection must cost a missing audit row and not a
- * lost rank tier, so `record()` returns void and never throws. That is the
- * same posture the register takes on its queue (doc 19 §7: a networked door
- * never becomes an error dialog) applied one layer lower down.
+ * Every database call here goes through `budgeted`, which answers a fallback
+ * if the work throws, rejects, or never comes back. An unlock is the player's
+ * the moment the game grants it; an outbox row is bookkeeping. A
+ * quota-exceeded IndexedDB, a corrupt collection or a database that never
+ * finished opening must cost a missing audit row and not a lost rank tier —
+ * and the never-settling case is the one a plain try/catch misses, which is
+ * why the bound is there and not just the catch. Same posture the register
+ * takes on its queue (doc 19 §7: a networked door never becomes an error
+ * dialog), applied one layer lower down.
  */
 @Injectable({ providedIn: 'root' })
 export class UnlockLedgerStore {
@@ -49,6 +57,22 @@ export class UnlockLedgerStore {
     static readonly TOMBSTONE_LIMIT = 256;
 
     /**
+     * How long any one database call here may take before it is abandoned.
+     *
+     * "Never breaks the caller" is not honoured by a try/catch alone: a
+     * promise that never SETTLES breaks a caller worse than one that throws,
+     * because `markBeat` and `awardRp` await these and a hang there is a beat
+     * that never gets marked. `DatabaseService.collections()` waits on a
+     * `ready` promise that an initialisation failure never resolves, so the
+     * hang is reachable — jsdom with no IndexedDB reaches it every time.
+     *
+     * Two seconds is far beyond a healthy IndexedDB write and far short of a
+     * player noticing. Past it, the audit row is the thing that is lost, which
+     * is the failure this whole class is written to prefer.
+     */
+    static readonly DB_BUDGET_MS = 2_000;
+
+    /**
      * Build the prerequisite snapshot for an unlock happening RIGHT NOW.
      *
      * At grant time, not at flush time, and that distinction is the whole
@@ -63,15 +87,13 @@ export class UnlockLedgerStore {
      */
     async snapshot(
         profile: Pick<PmdProfile, 'story' | 'rankPoints'>,
-        extra: { run?: UnlockRunRef; origin?: string; homeTier?: number } = {},
+        extra: { run?: UnlockRunRef; prizeSource?: PrizeSource; homeTier?: number } = {},
     ): Promise<UnlockPrereqSnapshot> {
-        // `.catch()` is not enough on its own: a DatabaseService stand-in
-        // without the method throws SYNCHRONOUSLY, before there is a promise
-        // to attach a handler to. A snapshot is bookkeeping and must never be
-        // the thing that breaks a rank-up, so the whole read is guarded.
-        const progress = await Promise.resolve()
-            .then(() => this.db.getProgress())
-            .catch(() => null);
+        // Guarded three ways, because a snapshot must never be the thing that
+        // breaks a rank-up: a stand-in without the method throws SYNCHRONOUSLY
+        // (before there is a promise to attach a handler to), a real failure
+        // rejects, and an unopened database neither — see `DB_BUDGET_MS`.
+        const progress = await this.budgeted(() => this.db.getProgress(), null);
         const beats = Object.entries(profile.story?.beats ?? {})
             .filter(([, done]) => done === true)
             // Gates speak service-level ids (`act1.awakening`); the record
@@ -87,7 +109,7 @@ export class UnlockLedgerStore {
             rankPoints: Math.max(0, Math.floor(profile.rankPoints ?? 0)),
             ...(extra.homeTier === undefined ? {} : { homeTier: extra.homeTier }),
             ...(extra.run === undefined ? {} : { run: extra.run }),
-            ...(extra.origin === undefined ? {} : { origin: extra.origin }),
+            ...(extra.prizeSource === undefined ? {} : { prizeSource: extra.prizeSource }),
         };
     }
 
@@ -104,26 +126,27 @@ export class UnlockLedgerStore {
         unlockId: string,
         snapshot: UnlockPrereqSnapshot,
     ): Promise<void> {
-        try {
+        const row: PmdUnlockLedgerRow = {
+            id: newEventId(),
+            kind,
+            unlockId: unlockId.slice(0, 96),
+            occurredAt: new Date().toISOString(),
+            snapshot: snapshot as unknown as Record<string, unknown>,
+            status: 'queued',
+        };
+        // See the class docblock: a missing audit row is the acceptable failure
+        // here, and a thrown (or never-settling) one inside `awardRp` is not.
+        await this.budgeted(async () => {
             const collections = await this.db.collections();
-            const row: PmdUnlockLedgerRow = {
-                id: newEventId(),
-                kind,
-                unlockId: unlockId.slice(0, 96),
-                occurredAt: new Date().toISOString(),
-                snapshot: snapshot as unknown as Record<string, unknown>,
-                status: 'queued',
-            };
             await collections.pmdUnlockLedger.insert(row);
-        } catch {
-            // See the class docblock: a missing audit row is the acceptable
-            // failure here, and a thrown one inside `awardRp` is not.
-        }
+        }, undefined);
     }
 
     /** Has this device ever stated its cold-start baseline? */
     async hasBaseline(): Promise<boolean> {
-        try {
+        // Unknown reads as "yes" (the fallback) so a broken or unopened
+        // collection cannot make every session emit another baseline.
+        return this.budgeted(async () => {
             const collections = await this.db.collections();
             // `find(...).limit(1)` rather than `findOne` by selector: the
             // primary key here is the eventId, so there is no id to look a
@@ -134,16 +157,12 @@ export class UnlockLedgerStore {
                 .find({ selector: { kind: 'baseline' }, limit: 1 })
                 .exec();
             return found.length > 0;
-        } catch {
-            // Unknown reads as "yes" so a broken collection cannot make every
-            // session emit another baseline at the server.
-            return true;
-        }
+        }, true);
     }
 
     /** Everything still owed, oldest first — flush order is arrival order. */
     async queued(limit: number = UNLOCK_LEDGER_CONFIG.maxBatch): Promise<PmdUnlockLedgerRow[]> {
-        try {
+        return this.budgeted(async () => {
             const collections = await this.db.collections();
             const docs = await collections.pmdUnlockLedger
                 .find({ selector: { status: 'queued' } })
@@ -152,9 +171,7 @@ export class UnlockLedgerStore {
                 .map(doc => doc.toJSON() as PmdUnlockLedgerRow)
                 .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id))
                 .slice(0, limit);
-        } catch {
-            return [];
-        }
+        }, [] as PmdUnlockLedgerRow[]);
     }
 
     /**
@@ -163,7 +180,9 @@ export class UnlockLedgerStore {
      */
     async settle(eventIds: readonly string[]): Promise<void> {
         if (eventIds.length === 0) return;
-        try {
+        // Unsettled rows are re-sent on the next flush; the server answers
+        // `duplicate` and settles them then. Nothing is lost by failing here.
+        await this.budgeted(async () => {
             const collections = await this.db.collections();
             const sentAt = new Date().toISOString();
             for (const id of eventIds) {
@@ -172,9 +191,32 @@ export class UnlockLedgerStore {
                 await doc.incrementalPatch({ status: 'sent', sentAt });
             }
             await this.prune();
+        }, undefined);
+    }
+
+    /**
+     * Run `work`, and answer `fallback` if it throws, rejects, or simply never
+     * comes back inside `DB_BUDGET_MS`.
+     *
+     * The synchronous-throw case is real and easy to miss: `work()` is called
+     * inside the promise chain rather than before it, so a stand-in whose
+     * method does not exist rejects here instead of blowing past the guard.
+     */
+    private async budgeted<T>(work: () => Promise<T>, fallback: T): Promise<T> {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            return await Promise.race([
+                Promise.resolve().then(work),
+                new Promise<T>(resolve => {
+                    timer = setTimeout(() => resolve(fallback), UnlockLedgerStore.DB_BUDGET_MS);
+                }),
+            ]);
         } catch {
-            // Unsettled rows are re-sent on the next flush; the server answers
-            // `duplicate` and settles them then. Nothing is lost by failing here.
+            return fallback;
+        } finally {
+            // Always cleared: a pending timer would keep a test worker (and a
+            // closing tab) alive for two seconds after the work already landed.
+            if (timer !== undefined) clearTimeout(timer);
         }
     }
 

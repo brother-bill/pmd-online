@@ -17,7 +17,7 @@ import type {
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
-import type { UnlockRunRef } from '@singularity/pmd-contracts';
+import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
 import { FurnitureTransferJournal } from '../home/furniture-transfer.journal';
 import { isPlaced, movedInstance, ownedCopies } from '../../../shared/lib/home/transfer-recovery';
 import { decideDeedRepair, readDeedReceipt } from '../../../shared/lib/home/deed-recovery';
@@ -819,13 +819,17 @@ export class SaveService {
         // recruitment would bury the handful that mean something under
         // thousands that do not. The two that DO mean something are the ones
         // with a floor rule behind them: the weekly raid legendary and the
-        // Pit's shiny boss trial (owner 2026-09-21).
-        if (entry.origin === 'boss' || entry.origin === 'raid') {
+        // Pit's shiny boss trial (owner 2026-09-21). The map below is what
+        // turns an origin into the rule the server should apply — see
+        // `PrizeSourceSchema` for why the ledger does not just carry the
+        // origin itself.
+        const prizeSource = PRIZE_SOURCE_BY_ORIGIN[entry.origin ?? 'unfiled'];
+        if (prizeSource) {
             await this.unlockLedger.record(
                 'recruit',
                 entry.id,
                 await this.unlockLedger.snapshot(await this.getProfile(), {
-                    origin: entry.origin,
+                    prizeSource,
                     ...(opts.run ? { run: opts.run } : {}),
                 }),
             );
@@ -2152,3 +2156,18 @@ export class SaveService {
         });
     }
 }
+
+
+/**
+ * Which prize rule the ledger should apply to a recruit, by roster origin —
+ * and `undefined` for every origin that is not a prize, which is what keeps
+ * ordinary recruitment out of the audit ledger entirely.
+ *
+ * A map rather than two `===` checks so the answer to "is this origin a prize"
+ * lives in one place next to the answer to "which rule", and so a new prize
+ * origin is one row here rather than a condition someone has to find.
+ */
+const PRIZE_SOURCE_BY_ORIGIN: Partial<Record<RosterOrigin, PrizeSource>> = {
+    boss: 'pit-trial',
+    raid: 'weekly-raid',
+};
