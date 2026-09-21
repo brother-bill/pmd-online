@@ -31,6 +31,8 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.
 import { QUICK_CHAT_GROUPS, quickChatKey } from '../../../config/quick-chat.config';
 import { BALANCE } from '../../../config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../../lib/chat/chat-transcript';
+import { translateLine } from '../../../lib/dungeon/turn-system/log-line';
+import type { TurnMessage } from '../../../lib/dungeon/turn-system/entity-types';
 import { CHAT_SELF } from '../../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../lib/input/scope-phaser-keyboard';
@@ -249,8 +251,9 @@ const LOG_STICK_EPSILON_PX = 24;
                 [attr.tabindex]="chat.panelOpen() ? 0 : -1"
                 [attr.aria-label]="panelTitle()">
                 @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
-                <p class="message" [attr.aria-label]="line.message.text">
-                    {{ line.message.text }}
+                @let logText = logText(line.message);
+                <p class="message" [attr.aria-label]="logText">
+                    {{ logText }}
                 </p>
                 } @else { @let entry = line.entry;
                 <!-- A row is a mute toggle while COMPOSING and a plain
@@ -1878,6 +1881,15 @@ export class ChatWidgetComponent {
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
+    }
+
+    /**
+     * A dungeon log line is stored as a `dungeon.log.*` key + params (doc 30
+     * §1.7) and resolved HERE, at render — which is what makes a language
+     * switch re-translate scrollback instead of freezing it.
+     */
+    protected logText(message: TurnMessage): string {
+        return translateLine(message, (key, params) => this.t(key, params));
     }
 
     /** Wait for the conditional input, and never steal focus from a newer dialog. */

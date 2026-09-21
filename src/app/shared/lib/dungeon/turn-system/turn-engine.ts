@@ -80,6 +80,7 @@ import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
+import { logLine, type LogLine, type LogParams } from './log-line';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { BALANCE } from '../../../config/balance.config';
@@ -2364,8 +2365,8 @@ export class TurnEngine implements TurnEngineContext {
         return this.store.phase();
     }
 
-    addMessage(msg: string): void {
-        this.store.addMessage(msg);
+    addMessage(key: string | LogLine, params?: LogParams): void {
+        this.store.addMessage(key, params);
     }
 
     isWalkable(pos: GridPosition): boolean {
@@ -2946,7 +2947,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /** Resolve an i18n key, or hand back the key when nothing is installed. */
-    private tr(key: string, params?: Record<string, string>): string {
+    private tr(key: string, params?: LogParams): string {
         return this.translate?.(key, params) ?? key;
     }
 
@@ -4116,7 +4117,7 @@ export class TurnEngine implements TurnEngineContext {
             isMpPuppet: () => this.isPuppet(),
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
-            addMessage: msg => this.addMessage(msg),
+            addMessage: (key, params) => this.addMessage(key, params),
             translate: (key, params) => this.tr(key, params),
             removeEntity: entity => this.removeEntity(entity),
             canEntityUseMove: (entityId, moveName) => this.canEntityUseMove(entityId, moveName),
