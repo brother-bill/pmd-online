@@ -189,9 +189,18 @@ class SpriteLoadMeter {
         return { files: urls.length, bytes, unknown };
     }
 
+    /**
+     * Back to the state a fresh page load has — scopes, seen URLs, AND the
+     * two switches (`install`, `setByteSource`), because those are the half
+     * of this object a test changes and the half a leftover of would be
+     * hardest to explain: a meter another spec file left switched on with a
+     * fixture byte source reads as the real thing.
+     */
     reset(): void {
         this.scopes.length = 0;
         this.seenUrls.clear();
+        this.enabled = false;
+        this.byteSource = resourceTimingBytes;
     }
 
     private summarise(scope: Scope): SpriteLoadReport {
