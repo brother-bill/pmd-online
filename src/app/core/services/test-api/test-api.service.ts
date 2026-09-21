@@ -17,6 +17,7 @@ import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-en
 import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { ProgressService } from '../progress/progress.service';
+import { ProgressionService } from '../progression/progression.service';
 import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
@@ -159,6 +160,7 @@ export class TestApiService {
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly progress = inject(ProgressService);
+    private readonly progression = inject(ProgressionService);
     private readonly storyState = inject(StoryStateService);
     private readonly run = inject(DungeonRunService);
     private readonly db = inject(DatabaseService);
@@ -755,7 +757,7 @@ export class TestApiService {
             markCleared: async (dungeonId: string) => {
                 const def = getDungeonById(dungeonId);
                 if (!def) return false;
-                await this.progress.markCleared(def.index, def.id);
+                await this.progression.recordClear(def);
                 return true;
             },
             /**
@@ -774,13 +776,17 @@ export class TestApiService {
              */
             resetStory: (scope?: string) => this.storyState.resetStory(scope),
             /** Dungeon-unlock reset: back to dungeon 1, nothing cleared. */
-            resetProgress: () => this.progress.reset(),
+            resetProgress: async () => {
+                await this.progress.reset();
+                await this.progression.refresh();
+            },
             /** Unlock-chain shortcut: mark dungeons 1..n cleared (unlocks n+1). */
             clearDungeonsThrough: async (n: number) => {
                 for (let i = 1; i <= n; i++) {
                     const def = getDungeonByIndex(i);
                     if (def) await this.progress.markCleared(i, def.id);
                 }
+                await this.progression.refresh();
             },
             /** All roster members back to the starting level. */
             resetLevels: async (level = 5) => {

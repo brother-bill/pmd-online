@@ -1,10 +1,23 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { DatabaseService } from '../database/database.service';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 
 /**
- * Main-quest unlock chain (design doc 02): dungeon 1 starts unlocked,
- * clearing dungeon t unlocks t+1, cleared dungeons stay open forever.
- * Backed by the RxDB save layer; signals mirror the persisted doc.
+ * The save's unlock state (doc 21 §3): which dungeons are open, which
+ * regions have been arrived at, and what has been cleared.
+ *
+ * This service is PERSISTENCE, not policy. It knows no gates: the web is
+ * evaluated by `ProgressionService`, which hands the result here through
+ * `applyUnlocks()`. Keeping the split means the gate evaluator stays pure
+ * and this stays injectable into anything (a Phaser scene, the debug menu)
+ * without dragging the profile and the story record along.
+ *
+ * Doc 21 §3.3's decision holds: `index` stays, stripped of meaning.
+ * `highestUnlockedIndex` is still written, still synced, and still bounds
+ * api-time's rescue sanity check (§3.4) — but it is now a *permissive upper
+ * bound* (`max(index over unlockedIds)`) rather than a rule, because under a
+ * web you can have dungeon 40 open without 20. It is monotone: nothing here
+ * ever lowers it, so a v2 client and an old server keep agreeing.
  */
 @Injectable({ providedIn: 'root' })
 export class ProgressService {
@@ -12,6 +25,8 @@ export class ProgressService {
 
     private readonly _highestUnlockedIndex = signal(1);
     private readonly _clearedIds = signal<ReadonlySet<string>>(new Set());
+    private readonly _unlockedIds = signal<ReadonlySet<string>>(new Set());
+    private readonly _arrivedRegionIds = signal<ReadonlySet<string>>(new Set());
 
     readonly highestUnlockedIndex = this._highestUnlockedIndex.asReadonly();
     /**
@@ -20,6 +35,10 @@ export class ProgressService {
      * remember" — so the set itself, not just the boolean, has to be public.
      */
     readonly clearedIds = this._clearedIds.asReadonly();
+    /** Every dungeon this save may enter (doc 21 §3.5's `unlockedIds`). */
+    readonly unlockedIds = this._unlockedIds.asReadonly();
+    /** Every region arrived at (doc 21 §2.2). */
+    readonly arrivedRegionIds = this._arrivedRegionIds.asReadonly();
 
     private readonly loaded = this.load();
 
@@ -27,6 +46,12 @@ export class ProgressService {
         const progress = await this.db.getProgress();
         this._highestUnlockedIndex.set(progress.highestUnlockedIndex);
         this._clearedIds.set(new Set(progress.clearedIds));
+        this._arrivedRegionIds.set(new Set(progress.arrivedRegionIds ?? []));
+        this._unlockedIds.set(
+            progress.unlockedIds
+                ? new Set(progress.unlockedIds)
+                : backfillUnlockedIds(progress.highestUnlockedIndex, progress.clearedIds),
+        );
     }
 
     /** Await before trusting the signals on a fresh session. */
@@ -34,8 +59,17 @@ export class ProgressService {
         return this.loaded;
     }
 
-    isUnlocked(index: number): boolean {
-        return index <= this._highestUnlockedIndex();
+    /**
+     * Doc 21 §3.3: the unlock question is asked by ID now, never by index.
+     * The chain's `index <= highestUnlockedIndex` is gone — under a web that
+     * comparison is meaningless.
+     */
+    isUnlocked(dungeonId: string): boolean {
+        return this._unlockedIds().has(dungeonId);
+    }
+
+    isRegionArrived(regionId: string): boolean {
+        return this._arrivedRegionIds().has(regionId);
     }
 
     isCleared(dungeonId: string): boolean {
@@ -48,10 +82,90 @@ export class ProgressService {
         this._clearedIds.set(new Set(updated.clearedIds));
     }
 
+    /**
+     * Fold a freshly evaluated web into the save. UNION only — an id that
+     * was open stays open forever (doc 21 §3.5's no-relocking rule), which
+     * is also what makes this safe to call on every dialog open: it cannot
+     * take anything away, so a stale or partial snapshot can only be late,
+     * never wrong.
+     *
+     * Returns true when something actually changed, so callers can skip a
+     * write on the overwhelmingly common no-op.
+     */
+    async applyUnlocks(
+        dungeonIds: Iterable<string>,
+        regionIds: Iterable<string>,
+    ): Promise<boolean> {
+        await this.loaded;
+        const unlocked = new Set(this._unlockedIds());
+        const regions = new Set(this._arrivedRegionIds());
+        const before = unlocked.size + regions.size;
+        for (const id of dungeonIds) unlocked.add(id);
+        for (const id of regionIds) regions.add(id);
+        if (unlocked.size + regions.size === before) return false;
+
+        const updated = await this.db.saveUnlocks({
+            unlockedIds: [...unlocked],
+            arrivedRegionIds: [...regions],
+            highestUnlockedIndex: highestIndexOf(unlocked, this._highestUnlockedIndex()),
+        });
+        this._unlockedIds.set(new Set(updated.unlockedIds ?? []));
+        this._arrivedRegionIds.set(new Set(updated.arrivedRegionIds ?? []));
+        this._highestUnlockedIndex.set(updated.highestUnlockedIndex);
+        return true;
+    }
+
     /** Debug reset (F3 menu): back to dungeon 1, nothing cleared. */
     async reset(): Promise<void> {
         const fresh = await this.db.resetProgress();
         this._highestUnlockedIndex.set(fresh.highestUnlockedIndex);
         this._clearedIds.set(new Set(fresh.clearedIds));
+        this._arrivedRegionIds.set(new Set(fresh.arrivedRegionIds ?? []));
+        // Same backfill path a pre-web save takes (see `resetProgress`), so
+        // a reset leaves the first door open rather than every door shut.
+        this._unlockedIds.set(
+            fresh.unlockedIds
+                ? new Set(fresh.unlockedIds)
+                : backfillUnlockedIds(fresh.highestUnlockedIndex, fresh.clearedIds),
+        );
     }
+}
+
+/**
+ * Doc 21 §3.5's lazy backfill, run on first read of a pre-web save:
+ *
+ *   unlockedIds ??= { d.id | d.index <= highestUnlockedIndex } ∪ clearedIds
+ *
+ * The union with `clearedIds` is not redundant: the chain wrote
+ * `highestUnlockedIndex = max(current, index + 1)`, so a save restored from
+ * a server that predates some clear could carry an id whose index the bound
+ * no longer covers. Doc 21 §3.5 is explicit that an old save's open doors
+ * stay open, and "never less" is the whole rule — so both sources count.
+ *
+ * Exported for `progress-migration.spec.ts`, which runs it against a fixture
+ * of real-shaped saves.
+ */
+export function backfillUnlockedIds(
+    highestUnlockedIndex: number,
+    clearedIds: readonly string[],
+): Set<string> {
+    const ids = new Set(clearedIds);
+    for (const def of DUNGEON_REGISTRY) {
+        if (def.index <= highestUnlockedIndex) ids.add(def.id);
+    }
+    return ids;
+}
+
+/**
+ * `max(index over unlockedIds)` (doc 21 §3.4), floored at whatever the save
+ * already carried so the bound only ever rises. An id with no registry entry
+ * (a renamed dungeon, a save from a newer build) contributes nothing rather
+ * than throwing.
+ */
+function highestIndexOf(unlockedIds: ReadonlySet<string>, floor: number): number {
+    let highest = floor;
+    for (const def of DUNGEON_REGISTRY) {
+        if (unlockedIds.has(def.id) && def.index > highest) highest = def.index;
+    }
+    return highest;
 }

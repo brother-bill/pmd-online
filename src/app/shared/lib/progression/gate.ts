@@ -61,6 +61,24 @@ export function emptyGateSnapshot(): GateSnapshot {
 const warnedKinds = new Set<string>();
 
 /**
+ * Empty the warn-once ledger. Called per test by
+ * `src/testing/worker-state.setup.ts` — nothing in the app calls it.
+ *
+ * This set is process state by design (one console, one "say it once"), so
+ * it is the second kind of shared singleton CLAUDE.md names: it cannot be
+ * scoped to an object, so it is reset per test instead. It genuinely leaks
+ * across spec FILES — `@angular/build:unit-test` runs with `isolate: false`
+ * and bundles specs over shared chunks, so `offline-gates.spec.ts` asserting
+ * that `{ kind: 'server' }` evaluates false left `'server'` in here and
+ * `gate.spec.ts` then saw no warning at all. Reproduced with the committed
+ * probe (`--runner-config vitest-order-probe.config.ts`), which is what
+ * turned a green 24-core suite red in one worker.
+ */
+export function resetGateWarnings(): void {
+    warnedKinds.clear();
+}
+
+/**
  * Evaluate a gate against a snapshot. Pure and total: an unknown kind
  * (config newer than the client) evaluates FALSE and logs once per kind —
  * a door that stays shut is recoverable, a crash in a config walk is not.
