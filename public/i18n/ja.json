@@ -2714,6 +2714,27 @@
                 "blocked": "{{item}}がバッグにくっついている！ はがれない。",
                 "heldBlocked": "{{item}}が{{pokemon}}にくっついている！ はがれない。クリーンだまを さがそう。",
                 "cantDeposit": "ガルーラ：「それはバッグにくっついてるよ！ クリーンだまを さがしておいで。」"
+            },
+            "target": {
+                "title": "{{item}}をだれに つかう？",
+                "you": "（じぶん）",
+                "hp": "HP {{current}}/{{max}}",
+                "hp-full": "HPは まんたんだ",
+                "pp": "PP {{current}}/{{max}}",
+                "pp-full": "PPは まんたんだ",
+                "status": "なおせる じょうたい {{count}}",
+                "status-none": "なおすものが ない",
+                "stat": "{{stat}} {{value}}",
+                "level": "Lv {{level}}",
+                "level-min": "Lv1 これいじょう さがらない",
+                "iq": "IQ {{iq}}",
+                "speed-normal": "ふつうの はやさ",
+                "speed-already": "もう すばやい",
+                "tm-can": "{{move}}を おぼえられる",
+                "tm-knows": "{{move}}は もう おぼえている",
+                "tm-cannot": "{{move}}は おぼえられない",
+                "tm-checking": "{{move}}を かくにんちゅう…",
+                "refused": "{{name}}：{{reason}}。"
             }
         },
         "shop": {
@@ -3253,7 +3274,8 @@
                     "spDef": "Sp. Def",
                     "speed": "Speed",
                     "accuracy": "accuracy",
-                    "evasion": "evasion"
+                    "evasion": "evasion",
+                    "maxHp": "さいだいHP"
                 }
             },
             "item": {
@@ -3302,7 +3324,8 @@
                 "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
                 "traded-held": "{{name}} traded the {{returned}} for the {{item}}!",
                 "gave-held": "Gave the {{item}} to {{name}}.",
-                "revived": "The {{item}} activated! {{name}} was revived!"
+                "revived": "The {{item}} activated! {{name}} was revived!",
+                "target-gone": "その ポケモンは ここに いない！"
             },
             "status": {
                 "poison": {

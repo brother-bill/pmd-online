@@ -1,0 +1,259 @@
+import { BALANCE } from '../../config/balance.config';
+import { getItemDef, ITEM_REGISTRY } from '../../config/item-registry';
+import type { ItemDef } from '../../config/item-registry';
+import {
+    itemNeedsPartyTarget,
+    partyTargetRow,
+    partyTargetRows,
+    type PartyTargetMember,
+} from './item-target';
+
+/**
+ * The bag's item-target picker (owner, 2026-09-21): who an item may be used
+ * on, and the one fact that decides the pick.
+ *
+ * Two halves are asserted here and nowhere else:
+ *  - the CLOSED list of effect kinds that take a party target, because the
+ *    engine re-asks the same predicate and a drift between them would let
+ *    the menu offer a target the handler then ignores; and
+ *  - "disabled" meaning *the item cannot apply*, never merely "wasteful" —
+ *    the row a player cannot pick has to be one the engine would refuse.
+ */
+
+function member(overrides: Partial<PartyTargetMember> = {}): PartyTargetMember {
+    return {
+        id: 'player',
+        name: 'Pikachu',
+        isLeader: true,
+        moves: ['Thunder Shock'],
+        moveSlots: [{ currentPp: 10, maxPp: 20 }],
+        statuses: [],
+        ...overrides,
+        stats: {
+            hp: 20,
+            maxHp: 40,
+            level: 12,
+            atk: 11,
+            def: 9,
+            spAtk: 14,
+            spDef: 10,
+            speed: 10,
+            travelSpeed: 1,
+            iq: 80,
+            ...overrides.stats,
+        },
+    };
+}
+
+const def = (id: string): ItemDef => {
+    const found = getItemDef(id);
+    if (!found) throw new Error(`no such item: ${id}`);
+    return found;
+};
+
+describe('itemNeedsPartyTarget', () => {
+    it.each([
+        ['oran_berry', 'heal-hp'],
+        ['rawst_berry', 'cure-status'],
+        ['elixir', 'restore-pp'],
+        ['max_elixir', 'restore-pp'],
+        ['protein', 'permanent-stat'],
+        ['joy_seed', 'level-change'],
+        ['quick_seed', 'travel-speed'],
+        ['tm_ice_beam', 'teach-move'],
+        ['wonder_gummi', 'iq-gain'],
+    ])('%s (%s) asks who it lands on', (id, kind) => {
+        expect(def(id).effect.kind).toBe(kind);
+        expect(itemNeedsPartyTarget(def(id))).toBe(true);
+    });
+
+    it.each([
+        // Belly belongs to the RUN, not to a member.
+        ['apple_red', 'heal-belly'],
+        // Aimed at the tile in front of the user, not at a teammate.
+        ['blast_seed', 'damage'],
+        // The room's, the team's, or the user's own exit.
+        ['luminous_orb', 'room-effect'],
+        ['escape_orb', 'escape'],
+        ['cleanse_orb', 'cleanse-sticky'],
+        // Passive / spent somewhere other than the bag.
+        ['reviver_seed', 'revive'],
+        ['power_band', 'held'],
+    ])('%s (%s) keeps the flow it had', (id, kind) => {
+        expect(def(id).effect.kind).toBe(kind);
+        expect(itemNeedsPartyTarget(def(id))).toBe(false);
+    });
+
+    it('is total over the registry and never throws on an unknown item', () => {
+        for (const item of Object.values(ITEM_REGISTRY)) {
+            expect(typeof itemNeedsPartyTarget(item)).toBe('boolean');
+        }
+        expect(itemNeedsPartyTarget(undefined)).toBe(false);
+    });
+});
+
+describe('partyTargetRow — the fact, and when the item cannot apply', () => {
+    it('an Elixir shows summed PP and is refused at full PP', () => {
+        const low = partyTargetRow(def('elixir'), member());
+        expect(low.disabled).toBe(false);
+        expect(low.fact).toEqual({
+            key: 'story.bag.target.pp',
+            params: { current: 10, max: 20 },
+        });
+
+        const full = partyTargetRow(
+            def('elixir'),
+            member({ moveSlots: [{ currentPp: 20, maxPp: 20 }] }),
+        );
+        expect(full.disabled).toBe(true);
+        expect(full.fact.key).toBe('story.bag.target.pp-full');
+    });
+
+    it('a Max Elixir reads the same PP rule as an Elixir', () => {
+        const rows = partyTargetRows(def('max_elixir'), [
+            member({ id: 'a', moveSlots: [{ currentPp: 5, maxPp: 20 }] }),
+            member({ id: 'b', moveSlots: [{ currentPp: 20, maxPp: 20 }] }),
+        ]);
+        expect(rows.map(row => row.disabled)).toEqual([false, true]);
+    });
+
+    it('a Pokémon with no move slots has no PP to restore', () => {
+        const row = partyTargetRow(def('elixir'), member({ moves: [], moveSlots: [] }));
+        expect(row.disabled).toBe(true);
+        expect(row.fact.key).toBe('story.bag.target.pp-full');
+    });
+
+    it('a TM greys what already knows the move and what cannot learn it', () => {
+        const tm = def('tm_ice_beam');
+        const move = (tm.effect as { move: string }).move;
+
+        const knows = partyTargetRow(tm, member({ id: 'k', moves: [move] }), { k: true });
+        expect(knows.disabled).toBe(true);
+        expect(knows.fact).toEqual({ key: 'story.bag.target.tm-knows', params: { move } });
+
+        const cannot = partyTargetRow(tm, member({ id: 'c' }), { c: false });
+        expect(cannot.disabled).toBe(true);
+        expect(cannot.fact).toEqual({ key: 'story.bag.target.tm-cannot', params: { move } });
+
+        const can = partyTargetRow(tm, member({ id: 'y' }), { y: true });
+        expect(can.disabled).toBe(false);
+        expect(can.fact).toEqual({ key: 'story.bag.target.tm-can', params: { move } });
+    });
+
+    it('an unresolved learnset says so and stays pickable', () => {
+        // The dex read is in flight: a row that greys now and un-greys a tick
+        // later is a cursor trap, and the engine refuses an incompatible disc
+        // without consuming it anyway.
+        const row = partyTargetRow(def('tm_ice_beam'), member(), {});
+        expect(row.disabled).toBe(false);
+        expect(row.fact.key).toBe('story.bag.target.tm-checking');
+    });
+
+    it('a vitamin names its stat through the shared stat-label table', () => {
+        const row = partyTargetRow(def('protein'), member());
+        expect(row.disabled).toBe(false);
+        expect(row.fact).toEqual({
+            key: 'story.bag.target.stat',
+            params: { stat: { key: 'dungeon.log.stat.name.atk' }, value: 11 },
+        });
+    });
+
+    it('a Life Seed names Max HP — the stat only the item union reaches', () => {
+        const row = partyTargetRow(def('life_seed'), member());
+        expect(row.fact.params?.['stat']).toEqual({ key: 'dungeon.log.stat.name.maxHp' });
+        expect(row.fact.params?.['value']).toBe(40);
+    });
+
+    it('a Joy Seed shows the level and never refuses; a Doom Seed stops at Lv 1', () => {
+        expect(partyTargetRow(def('joy_seed'), member()).fact).toEqual({
+            key: 'story.bag.target.level',
+            params: { level: 12 },
+        });
+        expect(partyTargetRow(def('joy_seed'), member({ stats: { level: 1 } as never })).disabled)
+            .toBe(false);
+
+        const floored = partyTargetRow(
+            def('doom_seed'),
+            member({ stats: { ...member().stats, level: 1 } }),
+        );
+        expect(floored.disabled).toBe(true);
+        expect(floored.fact.key).toBe('story.bag.target.level-min');
+    });
+
+    it('an Oran Berry is refused only at full HP — a partial heal is the player′s call', () => {
+        expect(partyTargetRow(def('oran_berry'), member()).disabled).toBe(false);
+        const full = partyTargetRow(
+            def('oran_berry'),
+            member({ stats: { ...member().stats, hp: 40 } }),
+        );
+        expect(full.disabled).toBe(true);
+        expect(full.fact.key).toBe('story.bag.target.hp-full');
+    });
+
+    it('a cure berry counts only the statuses IT cures', () => {
+        const rawst = def('rawst_berry');
+        expect((rawst.effect as { statuses: string[] }).statuses).toContain('burn');
+
+        const burned = partyTargetRow(rawst, member({ statuses: [{ type: 'burn' }] }));
+        expect(burned.disabled).toBe(false);
+        expect(burned.fact).toEqual({ key: 'story.bag.target.status', params: { count: 1 } });
+
+        // Asleep, but not burned: this berry has nothing to do here.
+        const asleep = partyTargetRow(rawst, member({ statuses: [{ type: 'sleep' }] }));
+        expect(asleep.disabled).toBe(true);
+        expect(asleep.fact.key).toBe('story.bag.target.status-none');
+    });
+
+    it('a cure-all berry counts every status present', () => {
+        const heal = Object.values(ITEM_REGISTRY).find(
+            item => item.effect.kind === 'cure-status' && item.effect.statuses === 'all',
+        );
+        expect(heal).toBeDefined();
+        const row = partyTargetRow(
+            heal!,
+            member({ statuses: [{ type: 'burn' }, { type: 'sleep' }] }),
+        );
+        expect(row.fact).toEqual({ key: 'story.bag.target.status', params: { count: 2 } });
+    });
+
+    it('a Quick Seed is refused by someone already at the item speed level', () => {
+        expect(partyTargetRow(def('quick_seed'), member()).fact.key).toBe(
+            'story.bag.target.speed-normal',
+        );
+        const quick = partyTargetRow(
+            def('quick_seed'),
+            member({
+                stats: { ...member().stats, travelSpeed: BALANCE.itemTravelSpeedLevel },
+            }),
+        );
+        expect(quick.disabled).toBe(true);
+        expect(quick.fact.key).toBe('story.bag.target.speed-already');
+    });
+
+    it('a Gummi shows IQ and is never refused', () => {
+        const row = partyTargetRow(def('wonder_gummi'), member());
+        expect(row.disabled).toBe(false);
+        expect(row.fact).toEqual({ key: 'story.bag.target.iq', params: { iq: 80 } });
+    });
+
+    it('keeps party order and carries the leader flag through', () => {
+        const rows = partyTargetRows(def('elixir'), [
+            member({ id: 'player', name: 'Pikachu', isLeader: true }),
+            member({ id: 'ally-1', name: 'Bulbasaur', isLeader: false }),
+        ]);
+        expect(rows.map(row => [row.id, row.isLeader])).toEqual([
+            ['player', true],
+            ['ally-1', false],
+        ]);
+    });
+
+    it('every party-targeted item yields a row for every member', () => {
+        const targeted = Object.values(ITEM_REGISTRY).filter(itemNeedsPartyTarget);
+        expect(targeted.length).toBeGreaterThan(20);
+        for (const item of targeted) {
+            const rows = partyTargetRows(item, [member({ id: 'a' }), member({ id: 'b' })]);
+            expect(rows).toHaveLength(2);
+            for (const row of rows) expect(row.fact.key.startsWith('story.bag.target.')).toBe(true);
+        }
+    });
+});
