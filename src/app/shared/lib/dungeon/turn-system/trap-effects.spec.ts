@@ -80,9 +80,14 @@ function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean
             inventory.push({ itemKey: toItemKey, count: 1 });
             return victim.itemKey;
         },
-        makeRandomItemSticky: () => {
-            const victim = inventory.find(i => !i.sticky);
-            if (!victim) return null;
+        // The Sticky Trap's roll spans the bag AND the stepper's held item
+        // (doc 30 §1.4), so the handler asks for the candidate SLOTS and
+        // sticks one by index rather than asking the bag to pick.
+        stickableSlots: () =>
+            inventory.flatMap((slot, index) => (!slot.sticky && slot.count > 0 ? [index] : [])),
+        makeInventorySlotSticky: (index: number) => {
+            const victim = inventory[index];
+            if (!victim || victim.sticky) return null;
             victim.sticky = true;
             return victim.itemKey;
         },
@@ -200,7 +205,7 @@ describe('trap effects (doc 30 §1.2)', () => {
         expect(messages.join(' ')).toMatch(/Grimy Food/);
     });
 
-    it('Sticky sticks a bag item (the flag G5 will enforce)', () => {
+    it('Sticky sticks a bag item', () => {
         const inventory: { itemKey: string; count: number; sticky?: boolean }[] = [
             { itemKey: 'apple', count: 1 },
         ];

@@ -95,7 +95,7 @@ replaced read "5 of ~25, one invented"._
 | Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts` `trapIdentityAt`; the pool is now DL-weighted by repetition, so the hash stays the only roll |
 | Trap-Seer reveal draws the sprite | done | `TRAP_REVEALED` → `dungeon.scene.ts` `drawTrap` |
 | Enemies trigger traps | done | `tile-interaction-handler.ts` `checkTrapTile` runs for every stepper; airborne skip ground traps, Trap Avoider/Seer reveal instead |
-| Sticky items | done | the trap sets `InventoryItem.sticky` on ONE bag slot (seeded `randInt`); G5 owns what the flag means and enforces it — see §1.4 |
+| Sticky items | done | ONE seeded `randInt` over "candidate slots": every clean bag slot, plus the stepper's own clean held item at `BALANCE.stickyTrapHeldItemWeight` (1 = just another slot; 0 = bag-only). Only the leader carries the bag, so an ally risks its held item and nothing else, and an enemy's held item is out of scope. G5 + G5b own what the flags MEAN — see §1.4 |
 
 All 30 `Trap_*.None.png` tiles are on the CDN under `objects/` (the Trigger
 trap borrows `Tile_Signal.None`, the one name the dump has no `Trap_` for),
@@ -159,8 +159,8 @@ its exit makes the ordinary N → N+1 step.
 | Wands / Wonder Orbs family | missing | no category |
 | Boxes, keys | missing | doc 06 §2 defers keys |
 | **Stacking** | done (G5, 2026-09-14) | `shared/lib/items/item-stacking.ts` — 99/stack (`BALANCE.itemStackCap`), overflow opens a slot, non-stackables one per slot; the home bag's cap counts stacks |
-| **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships. The Sticky Trap (§1.2) is the producer and is wired: `makeRandomItemSticky()` sticks one SLOT off the seeded stream. A stuck Kecleon ware can't be put back either — it stays owed (`kecleon-shop.ts`) |
-| Sticky HELD items | still missing | `pokemon.ts:87` `heldItem.sticky` is still hard-coded false at :272 — a stuck item in the BAG is done, a stuck item on a Pokémon is not |
+| **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships. The Sticky Trap (§1.2) is the producer and is wired: the trap sticks one SLOT off the seeded stream (`stickableSlots()` + `makeInventorySlotSticky()`). A stuck Kecleon ware can't be put back either — it stays owed (`kecleon-shop.ts`) |
+| Sticky HELD items | done (G5b, 2026-09-21) | `DungeonEntity.heldItemSticky` + `PmdRosterEntry.heldItemSticky` (`pmdRoster` v7, identity migration; `PmdRosterEntrySchema` declares it so sync cannot strip it). Producer: the Sticky Trap's roll (§1.2). Refused by: the in-dungeon give/swap (`turn-engine.giveHeldItem`), the give-target menu, the Trip Trap's `dropHeldItem`, and the team dialog — where the refusal speaks that dialog's own new idiom since #203: the row menu's Take goes soft-disabled with `story.register.menu.take_refused` under it, exactly as the leader's two impossible actions do, and `take()`/`give()` keep their own guards (`story.bag.sticky.heldBlocked`) for the give panel's swap-back. Cure: the Cleanse Orb, which now sweeps the team as well as the bag. Persisted the instant it changes (`HELD_ITEM_STICKY` → `dungeon.scene`), which is what makes it survive a reload, a collapse and a cloud round-trip without a run-quicksave field. **Not** fixed: `types/pokemon.ts` `createDefaultPokemonData` — that legacy `DungeonPokemon` shape has zero callers and is not the live model |
 
 ### 1.5 Character systems
 
@@ -389,7 +389,8 @@ stops naming a real sheet, which is the one way this table can rot.
    Bag pressure is on: 99 per stack, a slot per held item, and a stuck pile
    you cannot spend your way out of — and the Sticky **Trap** that sets the
    flag landed in the same pass (item 2), so the state has a producer and
-   teeth on the same day.
+   teeth on the same day. **G5b (2026-09-21)** finished the other half: a
+   held item can be stuck ON a Pokémon now, and the Cleanse Orb frees both.
 10. ~~**Move-VFX fallback** (type burst) so no swing is ever invisible.~~
     **Done (G7, 2026-09-14.)** ~~Still open: **beams** for the moves that are
     beams (the renderer landed in #76; nothing routes moves to it yet)~~ —
@@ -600,7 +601,7 @@ Asset track (A1 is the seam every other asset ticket needs):
 
 Gap track (pure code, can run now):
 
-- ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; Grudge and sticky-item ENFORCEMENT (G5) are what is left.
+- ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; sticky-item ENFORCEMENT landed with G5 (bag) and G5b (held), so Grudge is what is left.
 - **G2** hidden stairs on + secondary terrain generation on (with the dojo's
   water-placement guard rails).
 - ~~**G3** in-dungeon Kecleon shop: consume `f_in_kecleon_shop`, shopkeeper
@@ -618,6 +619,9 @@ Gap track (pure code, can run now):
   predates Leech Seed — see §1.1), decoys do not replicate to peers, Rivalry
   stays unmodelled, and the move menu does not grey a Taunted move.
 - **G5** stacking cap 99, non-stackable enforcement, sticky items + Cleanse Orb.
+- ~~**G5b** sticky HELD items: the trap can glue a worn item on, nothing takes
+  it off, the Cleanse Orb frees it, and it survives the save.~~ Done
+  2026-09-21 — see §1.4. Enemies' held items stay out of scope.
 - **G6** floor turn limit with the three wind warnings and the eject.
 - **G7** VFX fallback burst by type, screen shake, floor-entry card, Monster
   House ambush BGM.
