@@ -19,6 +19,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PanelNotATabStopDirective } from '../panel-not-a-tab-stop.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import {
@@ -208,6 +209,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
         TabList,
         Tab,
         TabPanel,
+        PanelNotATabStopDirective,
         TabContent,
         Grid,
         GridRow,
@@ -257,12 +259,15 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                  tabindex on the previous shelf's cell — the highlight would
                  come home and the next Tab into the shelf would not. -->
             @for (shelf of tabs; track shelf.key) {
+            <!-- Not a tab stop: the panel's content is the grid's own roving
+                 cursor, so Tab from the strip lands on the cell, once. See
+                 appPanelNotATabStop for why the library says otherwise. -->
             <div
                 class="pane"
                 ngTabPanel
+                appPanelNotATabStop
                 [value]="shelf.key"
-                [preserveContent]="false"
-                (focus)="onPaneFocus($event)">
+                [preserveContent]="false">
                 <ng-template ngTabContent>
                 <ul
                     class="grid"
@@ -1215,22 +1220,6 @@ export class KecleonShopDialogComponent {
         const index = this.panelIndex;
         this.panelRow.set(null);
         afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
-    }
-
-    /**
-     * The tabpanel-shaped guard storage states: `@angular/aria` gives a
-     * visible panel `tabindex="0"`, and the app's one focus ring is INSET on
-     * `:focus`, so a container that KEEPS focus paints a gold border around
-     * the whole grid and reads as "the grid is selected". This pane carries
-     * no tabindex of its own, so the case is defensive here — and it stays,
-     * because the one thing that must never happen is focus resting on the
-     * box instead of on the cursor. Only when the pane itself is the target:
-     * a focus event bubbling up from a cell must be left alone.
-     */
-    protected onPaneFocus(event: FocusEvent): void {
-        if (event.target !== event.currentTarget) return;
-        if (this.panelRow()) this.focusPanel();
-        else this.grid()?.focusCursor();
     }
 
     /**

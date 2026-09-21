@@ -68,9 +68,11 @@ export type ItemEffect =
     | { kind: 'iq-gain'; gummiType?: TypeName; flat?: number }
     | { kind: 'held' }
     /**
-     * Cleanse Orb (doc 30 §1.4): unsticks every pile in the bag. Nothing
-     * else in the game clears `sticky`, so this orb is the whole answer to
-     * a Sticky Trap short of walking the run out.
+     * Cleanse Orb (doc 30 §1.4): unsticks every pile in the bag AND every
+     * held item the team is wearing. Nothing else in the game clears
+     * `sticky`, so this orb is the whole answer to a Sticky Trap — and for
+     * the held half not even walking the run out helps, since a stuck held
+     * item rides home on its holder's roster entry.
      */
     | { kind: 'cleanse-sticky' }
     | { kind: 'none' };
@@ -916,7 +918,7 @@ function describeItemEffect(effect: ItemEffect): string {
                 ? `Raises a team member's IQ by ${effect.flat} when fed at base.`
                 : `A ${effect.gummiType}-type Gummi — feed it to raise a member's IQ (more for matching types).`;
         case 'cleanse-sticky':
-            return 'Frees every sticky item in the bag.';
+            return 'Frees every sticky item in the bag and on the team.';
         case 'held':
             return 'Give it to a team member to carry.';
         case 'none':

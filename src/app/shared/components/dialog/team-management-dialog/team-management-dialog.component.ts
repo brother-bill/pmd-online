@@ -557,7 +557,18 @@ const PAD = {
                                     @if (member.shiny) {✨ } {{ member.species }}
                                     <small>Lv {{ member.level }}</small>
                                     @if (member.heldItem; as held) {
-                                    <small class="held">holds {{ itemName(held) }}</small>
+                                    <!-- A stuck held item (doc 30 §1.4) carries
+                                         the 🔒 AND the word, never colour alone
+                                         (WCAG 1.4.1) — the same marker the
+                                         dungeon bag uses. The row's own
+                                         aria-label says it too, via rowAria. -->
+                                    <small class="held" [class.stuck]="isHeldStuck(member)"
+                                        >holds {{ itemName(held) }}@if (isHeldStuck(member)) {
+                                        <span class="sticky-mark"
+                                            >🔒 {{ t('story.bag.sticky.marker') }}</span
+                                        >
+                                        }</small
+                                    >
                                     }
                                     <app-registered-seal
                                         class="seal"
@@ -1040,6 +1051,18 @@ const PAD = {
                 margin-left: 6px;
             }
 
+            /* Stuck (Sticky Trap): dimmed like every other item the player
+               cannot spend, with the lock glyph and the word carrying the
+               meaning so colour is never the only cue. */
+            .held.stuck {
+                opacity: 0.75;
+            }
+
+            .sticky-mark {
+                margin-left: 4px;
+                letter-spacing: 0.04em;
+            }
+
             /* The two sub-panels. They replace the list rather than growing
                out of a row, which is what keeps the rows uniform. */
             .panel {
@@ -1314,6 +1337,11 @@ export class TeamManagementDialogComponent {
      * which row you opened teaches nothing, and the reason an action is out
      * is worth reading. `disabled` here is soft — `aria-disabled` — so the
      * item still takes focus and still announces its hint.
+     *
+     * A STUCK held item (doc 30 §1.4) is the third of those refusals, and it
+     * uses the same vocabulary: Take keeps its label, goes soft-disabled,
+     * and the hint names the Cleanse Orb. `take()` keeps its own guard too —
+     * a refused menu item never reaches it, but the give panel does.
      */
     protected readonly rowMenuItems = computed<PmdRowMenuItem[]>(() => {
         const member = this.menuMember();
@@ -1321,6 +1349,7 @@ export class TeamManagementDialogComponent {
         const leader = member.partySlot === 0;
         const resting = member.partySlot === -1;
         const held = member.heldItem;
+        const stuck = this.isHeldStuck(member);
         return [
             {
                 id: 'info' satisfies RowAction,
@@ -1356,9 +1385,19 @@ export class TeamManagementDialogComponent {
                 label: held
                     ? this.t('story.register.menu.take', { item: this.itemName(held) })
                     : this.t('story.register.menu.give'),
+                // Stuck (doc 30 §1.4): refused the same way the leader's own
+                // two impossible actions are — soft-disabled, still focusable,
+                // still announced, with the hint carrying the reason. That is
+                // this menu's whole idiom for "no, and here is why", so a
+                // stuck held item says it in the same voice as the rest.
                 hint: this.t(
-                    held ? 'story.register.menu.take_hint' : 'story.register.menu.give_hint',
+                    stuck
+                        ? 'story.register.menu.take_refused'
+                        : held
+                          ? 'story.register.menu.take_hint'
+                          : 'story.register.menu.give_hint',
                 ),
+                disabled: stuck,
             },
             {
                 id: 'feed' satisfies RowAction,
@@ -1979,8 +2018,16 @@ export class TeamManagementDialogComponent {
                     ? 'story.register.seal.registered'
                     : 'story.register.seal.unregistered',
             ),
+            // The 🔒 in the row is aria-hidden along with the rest of the
+            // visual lines (an aria-label replaces the contents), so the
+            // stuck state has to be IN this string or it is sighted-only.
             held: member.heldItem
-                ? this.t('story.register.row.holding', { item: this.itemName(member.heldItem) })
+                ? this.t('story.register.row.holding', {
+                      item: this.itemName(member.heldItem),
+                  }) +
+                  (this.isHeldStuck(member)
+                      ? ` ${this.t('story.bag.sticky.marker')}.`
+                      : '')
                 : '',
         });
     }
@@ -2046,10 +2093,35 @@ export class TeamManagementDialogComponent {
         return getItemDef(itemId)?.name ?? itemId;
     }
 
+    /**
+     * A Sticky Trap glued this member's held item on (doc 30 §1.4). Every
+     * way OUT of a held item asks this first: it cannot be taken back,
+     * swapped for something else, or otherwise routed into the bag where
+     * the bag's own sticky rules would no longer apply to it.
+     */
+    protected isHeldStuck(member: PmdRosterEntry): boolean {
+        return member.heldItemSticky === true && !!member.heldItem;
+    }
+
+    /** Why a held item refused to come off, by name. One key, three sites. */
+    private stuckHeldRefusal(member: PmdRosterEntry): string {
+        return this.t('story.bag.sticky.heldBlocked', {
+            item: this.itemName(member.heldItem ?? ''),
+            pokemon: member.species,
+        });
+    }
+
     /** Give a held item from the bag (swapping any current one back in). */
     protected async give(itemId: string): Promise<void> {
         const member = this.panelMember();
         if (!member) return;
+        // Refused BEFORE the bag is touched: a swap is a removal of what is
+        // already held, and a stuck item does not come off (doc 30 §1.4).
+        if (this.isHeldStuck(member)) {
+            this.notice.set(this.stuckHeldRefusal(member));
+            this.closePanel();
+            return;
+        }
         const taken = await this.save.removeFromBag(itemId, 1);
         if (!taken) {
             this.notice.set('That item is no longer in the bag.');
@@ -2112,6 +2184,13 @@ export class TeamManagementDialogComponent {
 
     protected async take(member: PmdRosterEntry): Promise<void> {
         if (!member.heldItem) return;
+        // Stuck items don't come off (doc 30 §1.4). Refused by NAME rather
+        // than by a dead button, so the answer to "why can't I take this?"
+        // is on screen instead of being something the player has to infer.
+        if (this.isHeldStuck(member)) {
+            this.notice.set(this.stuckHeldRefusal(member));
+            return;
+        }
         // Cap-checked (2026-09-12) rather than cap-bypassing: refusing is
         // honest and recoverable — the item stays held — where silently
         // overfilling the bag was neither. Not a ledger grant: unequipping

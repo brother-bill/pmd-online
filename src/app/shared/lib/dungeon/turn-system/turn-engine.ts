@@ -1176,6 +1176,16 @@ export class TurnEngine implements TurnEngineContext {
             }
             return;
         }
+        // …and a STUCK held item can't be swapped out to make room for it
+        // (doc 30 §1.4). Refused before the bag is touched, so a refused
+        // give costs the player nothing but the message.
+        if (target.heldItemSticky && target.heldItem) {
+            const stuck = getItemDef(target.heldItem)?.name ?? target.heldItem;
+            this.addMessage(
+                `The ${stuck} is stuck to ${target.speciesName}! It won't come off.`,
+            );
+            return;
+        }
 
         const returned = target.heldItem ?? null;
         this.store.removeFromInventory(itemKey, 1);
@@ -2183,6 +2193,7 @@ export class TurnEngine implements TurnEngineContext {
             megaForme: this.playerAdapter.megaForme,
             statuses: (this.playerAdapter.statuses ?? []).map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
+            heldItemSticky: this.playerAdapter.heldItemSticky === true,
         });
 
         // Enemies
@@ -2226,6 +2237,7 @@ export class TurnEngine implements TurnEngineContext {
                 megaForme: ally.megaForme,
                 statuses: (ally.statuses ?? []).map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
+                heldItemSticky: ally.heldItemSticky === true,
             });
         }
 
@@ -3686,11 +3698,18 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * How long a grid step should take this round (grid-walk.ts).
      *
-     * The leader is integrated per frame and the followers tween, so the only
-     * way the party lands together is for the tween to be handed the leader's
-     * own remaining step. When he is not stepping — he swung, used an item,
-     * or an MP world tick is driving the round — there is nothing to match,
-     * and a walk is one orthogonal tile at the shared pace.
+     * NOT the length of a follower's walk tween. That is the whole of
+     * grid-walk.ts's header: a follower covers its OWN distance at the shared
+     * pace, and sizing its tween from the leader's remaining step instead
+     * (2026-09-20, reverted the same day) gave a speed that changed every
+     * round — shake, blur, and rounds that stopped converting presses on a
+     * slow box. Anything that starts reading this for a WALK is reintroducing
+     * that; `grid-walk.spec.ts` feeds an absurd 337 here so it fails loudly.
+     *
+     * What is left is the round-length question for callers that have no
+     * distance of their own. When the leader is not stepping — he swung, used
+     * an item, or an MP world tick is driving the round — there is nothing to
+     * match, and a step is one orthogonal tile at the shared pace.
      */
     stepDurationMs(): number {
         const running = this.isRunning();

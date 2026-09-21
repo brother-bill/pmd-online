@@ -1964,6 +1964,7 @@
                 "give_hint": "Pick one out of the bag",
                 "take": "Take the {{item}}",
                 "take_hint": "Back into the bag",
+                "take_refused": "Stuck fast — only a Cleanse Orb frees it",
                 "feed": "Feed a Gummi",
                 "feed_hint": "Raises IQ"
             },
@@ -3440,6 +3441,7 @@
             "sticky": {
                 "marker": "Stuck",
                 "blocked": "The {{item}} is stuck to your bag! It won't come loose.",
+                "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off — find a Cleanse Orb.",
                 "cantDeposit": "Kangaskhan: “That one is stuck fast to your bag, dear! Find a Cleanse Orb.”"
             }
         },
