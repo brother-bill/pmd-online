@@ -136,6 +136,36 @@ export class PeerGhostLayer {
     }
 
     /**
+     * Who this room believes is standing in it, for `__pmdTestApi.worldGhosts()`.
+     *
+     * The two-client harness (`scripts/mp-two-clients.mjs`) can only ask a
+     * client what it SEES, and until now the only thing it could ask about was
+     * the square (`hubGhosts`, a Map private to `HubWorldScene`). Every other
+     * shared room — the three districts, the plot, and now the Stadium — was
+     * unaskable, which is a large part of why the club could ship without
+     * anyone noticing it had no ghosts at all.
+     */
+    snapshot(): {
+        peerId: string;
+        x: number;
+        y: number;
+        depth: number;
+        direction: string;
+        walking: boolean;
+        species: string;
+    }[] {
+        return [...this.ghosts.entries()].map(([peerId, ghost]) => ({
+            peerId,
+            x: ghost.sprite.x,
+            y: ghost.sprite.y,
+            depth: ghost.sprite.depth,
+            direction: ghost.direction,
+            walking: ghost.walking,
+            species: ghost.species,
+        }));
+    }
+
+    /**
      * Reconcile the bodies on screen against the peers reported HERE.
      *
      * Deliberately simpler than the dungeon's interpolation buffer: a room you

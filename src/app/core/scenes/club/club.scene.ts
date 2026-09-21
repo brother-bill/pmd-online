@@ -1358,6 +1358,15 @@ export class ClubScene extends BaseScene {
         });
     }
 
+    /**
+     * Who this client sees on the dance floor — `__pmdTestApi.worldGhosts()`.
+     * The two-client harness's only way to ask, and the ticket's acceptance
+     * check ("both enter the Stadium and can see each other move").
+     */
+    debugGhosts(): unknown[] {
+        return this.ghostLayer?.snapshot() ?? [];
+    }
+
     /** Party members on this dance floor, excluding ourselves. */
     private peersHere(): PeerPresence[] {
         return this.session

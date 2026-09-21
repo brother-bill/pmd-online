@@ -1136,6 +1136,15 @@ export abstract class DistrictScene extends BaseScene {
         this.ghostLayer?.destroyAll();
     }
 
+    /**
+     * Who this client sees standing on this map — `__pmdTestApi.worldGhosts()`.
+     * The two-client harness's only way to ask a district what it renders;
+     * `hubGhosts` answered for the square alone.
+     */
+    debugGhosts(): unknown[] {
+        return this.ghostLayer?.snapshot() ?? [];
+    }
+
     // ─── ambient chatter (doc 20 §5) ───
 
     /**

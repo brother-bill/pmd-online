@@ -1214,6 +1214,28 @@ export class HubWorldScene extends DistrictScene {
      * the past (netcode-style entity interpolation) and remote motion is as
      * steady as local motion.
      */
+    /**
+     * The square answers `__pmdTestApi.worldGhosts()` from its OWN map.
+     *
+     * It does not use `DistrictScene`'s ghost layer — it overrides
+     * `syncPresence` outright, because the square renders its mirrors from an
+     * interpolation buffer rather than a direct lerp (`hubGhosts.snaps`). The
+     * inherited `debugGhosts` would therefore report an empty square, which
+     * reads as "nobody is here" to a harness rather than "wrong hook". One
+     * question, one answer, for every shared room.
+     */
+    override debugGhosts(): unknown[] {
+        return [...this.hubGhosts.entries()].map(([peerId, ghost]) => ({
+            peerId,
+            x: ghost.sprite.x,
+            y: ghost.sprite.y,
+            depth: ghost.sprite.depth,
+            direction: ghost.direction,
+            walking: ghost.walking,
+            species: ghost.species,
+        }));
+    }
+
     protected override syncPresence(): void {
         if (!this.session.isActive()) {
             if (this.hubGhosts.size > 0) this.destroyHubGhosts();
