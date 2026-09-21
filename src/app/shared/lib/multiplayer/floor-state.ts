@@ -551,13 +551,13 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             if (next.defeatedEnemies.includes(body.enemyId)) return next;
             const enemies = { ...(next.enemies ?? {}) };
             delete enemies[body.enemyId];
-            // The award roster FREEZES here, on the host's list. An older
-            // host that doesn't send one leaves us our own ledger plus the
-            // killer, which is what a solo-era build would have paid anyway.
+            // The award roster FREEZES here, on the host's list — verbatim,
+            // including an EMPTY one, which is how the host says "a trap
+            // killed it, nobody earned this". Only an older host that sends
+            // no roster at all falls back to our own ledger plus the killer,
+            // which is the best guess a build before this could make.
             const participants = body.participants
-                ? body.participants.includes(body.byPeerId)
-                    ? [...body.participants]
-                    : [...body.participants, body.byPeerId]
+                ? [...body.participants]
                 : defeatRoster(next, body.enemyId, body.byPeerId);
             return {
                 ...next,

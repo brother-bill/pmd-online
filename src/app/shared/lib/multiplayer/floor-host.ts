@@ -308,7 +308,13 @@ export class FloorHost {
                         kind: 'enemyDefeated',
                         enemyId: intent.enemyId,
                         byPeerId: from,
-                        participants: defeatRoster(state, intent.enemyId, from),
+                        // …and pays nobody for a kill the TEAM didn't make:
+                        // a trap or an enemy's Explosion earns a solo player
+                        // no EXP, so it must not earn a party any either.
+                        participants:
+                            intent.byPlayer === false
+                                ? []
+                                : defeatRoster(state, intent.enemyId, from),
                     }),
                 ]);
 

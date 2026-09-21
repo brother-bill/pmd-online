@@ -358,7 +358,7 @@ export class DungeonScene extends BaseScene {
      * `enemyDefeated` echo — id → last time we reported it (see
      * reassertPendingDefeats).
      */
-    private pendingDefeatReports = new Map<string, number>();
+    private pendingDefeatReports = new Map<string, { lastSentAt: number; byPlayer: boolean }>();
     /**
      * Enemies whose EXP this client has already banked — our own kills
      * (paid by the engine's local award) and teammates' kills we took a cut
@@ -1093,14 +1093,16 @@ export class DungeonScene extends BaseScene {
             return;
         }
         const now = Date.now();
-        for (const [enemyId, lastSentAt] of [...this.pendingDefeatReports]) {
+        for (const [enemyId, report] of [...this.pendingDefeatReports]) {
             if (this.floorSync.isEnemyDefeatedShared(enemyId)) {
                 this.pendingDefeatReports.delete(enemyId);
                 continue;
             }
-            if (now - lastSentAt < DEFEAT_REASSERT_INTERVAL_MS) continue;
-            this.pendingDefeatReports.set(enemyId, now);
-            this.floorSync.reportEnemyDefeated(enemyId);
+            if (now - report.lastSentAt < DEFEAT_REASSERT_INTERVAL_MS) continue;
+            // Replayed verbatim, `byPlayer` included: a retry that forgot
+            // the team earned this kill would pay the party nothing.
+            this.pendingDefeatReports.set(enemyId, { ...report, lastSentAt: now });
+            this.floorSync.reportEnemyDefeated(enemyId, report.byPlayer);
         }
     }
 
@@ -3693,14 +3695,22 @@ export class DungeonScene extends BaseScene {
                 // award — the ordered echo and any later snapshot must not
                 // pay for it twice.
                 this.creditedDefeats.add(data.entityId);
+                // Did the TEAM earn this one? A trap, a Destiny Bond, one
+                // enemy's Explosion taking another with it — none of those
+                // pay a solo player either, and the party's EXP fan-out
+                // hangs off this flag, so it must not pay one here.
+                const byPlayer = this.wasPlayerKill(data.defeatedBy);
                 // Remember it until the host's ordered `enemyDefeated` event
                 // comes back — intents are fire-and-forget, and a lost one
                 // used to leave the enemy dead here and alive everywhere else
                 // forever (see reassertPendingDefeats).
                 if (!this.floorSync.isHosting()) {
-                    this.pendingDefeatReports.set(data.entityId, Date.now());
+                    this.pendingDefeatReports.set(data.entityId, {
+                        lastSentAt: Date.now(),
+                        byPlayer,
+                    });
                 }
-                this.floorSync.reportEnemyDefeated(data.entityId);
+                this.floorSync.reportEnemyDefeated(data.entityId, byPlayer);
             }
             if (data.entityId.startsWith('escort-')) {
                 this.dungeonTurnStore.addMessage(
@@ -5126,6 +5136,21 @@ export class DungeonScene extends BaseScene {
         }).get('b');
         if (!free || (free.x === here.x && free.y === here.y)) return;
         this.rollbackPlayerTo(free);
+    }
+
+    /**
+     * Did one of OUR bodies land this kill — the leader, or an ally?
+     *
+     * The same question `defeatEntity` asks before it pays a local award
+     * (`killer.isPlayer || killer.isAlly`), asked from the defeat EVENT so
+     * the party's fan-out can ask it too. Everything else — a trap, a
+     * Destiny Bond, an enemy's Explosion catching its neighbour — earns the
+     * team nothing here exactly as it earns a solo player nothing.
+     */
+    private wasPlayerKill(defeatedBy: string): boolean {
+        if (!defeatedBy) return false;
+        if (defeatedBy === this.playerAdapter?.id) return true;
+        return this.entityGrid?.getAllAllies().some(ally => ally.id === defeatedBy) === true;
     }
 
     /**

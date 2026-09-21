@@ -968,8 +968,8 @@ export class FloorSyncService {
     }
 
     /** Our sim resolved an enemy KO — the host orders it for everyone. */
-    reportEnemyDefeated(enemyId: string): void {
-        this.submitIntent({ kind: 'defeatEnemy', enemyId });
+    reportEnemyDefeated(enemyId: string, byPlayer = true): void {
+        this.submitIntent({ kind: 'defeatEnemy', enemyId, byPlayer });
     }
 
     /** Our hit dealt damage — the host applies it and broadcasts the new HP. */

@@ -174,7 +174,14 @@ export type FloorIntent =
     | { kind: 'faint'; by?: string }
     /** Sparring: I give. Always accepted — leaving is never blocked. */
     | { kind: 'forfeit' }
-    | { kind: 'defeatEnemy'; enemyId: string }
+    /**
+     * My sim resolved this enemy's KO. `byPlayer` says whether one of MY
+     * bodies (leader or ally) did it, rather than a trap or another enemy
+     * — the host pays the floor's EXP roster only for a kill the team
+     * earned, which is the rule a solo run has always played by. Absent (an
+     * older peer) reads as a team kill, i.e. exactly what it meant before.
+     */
+    | { kind: 'defeatEnemy'; enemyId: string; byPlayer?: boolean }
     /** My hit landed on an enemy — the host applies it to the authoritative copy. */
     | { kind: 'damageEnemy'; enemyId: string; damage: number }
     /** My move inflicted status/stat-stage effects on an enemy — the host

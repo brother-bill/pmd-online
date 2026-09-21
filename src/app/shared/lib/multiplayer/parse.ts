@@ -374,8 +374,9 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             return { kind: 'kecleonTheft' };
         case 'defeatEnemy': {
             const enemyId = id(raw['enemyId']);
-            if (!enemyId) return null;
-            return { kind: 'defeatEnemy', enemyId };
+            const byPlayer = optional(raw['byPlayer'], flag);
+            if (!enemyId || bad(byPlayer)) return null;
+            return { kind: 'defeatEnemy', enemyId, byPlayer: byPlayer ?? undefined };
         }
         case 'damageEnemy': {
             const enemyId = id(raw['enemyId']);

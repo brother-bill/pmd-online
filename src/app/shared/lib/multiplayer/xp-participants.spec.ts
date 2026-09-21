@@ -10,7 +10,6 @@ import {
     DANGER_RANGE_TILES,
 } from './floor-state';
 import type { FloorSimState } from './floor-state';
-import type { FloorEvent } from './protocol';
 import { parseFloorEvent, parseFloorSnapshot } from './parse';
 
 /**
@@ -157,9 +156,10 @@ describe('EXP participation ledger (doc 10 §2, owner 2026-09-21)', () => {
 
     it('the host\'s roster overrules a client that saw the fight differently', () => {
         // A client whose own ledger missed HOST (it applied the step late)
-        // must still pay HOST: the event body is authoritative.
+        // must still pay HOST, and must not invent PEER: the event body is
+        // authoritative, verbatim.
         let behind = seedState();
-        const event: FloorEvent = {
+        behind = applyEvent(behind, {
             floor: 2,
             seq: behind.seq + 1,
             body: {
@@ -168,9 +168,31 @@ describe('EXP participation ledger (doc 10 §2, owner 2026-09-21)', () => {
                 byPeerId: PEER,
                 participants: [HOST],
             },
-        };
-        behind = applyEvent(behind, event);
-        expect(participantsFor(behind, 'enemy-9')).toEqual([HOST, PEER]);
+        });
+        expect(participantsFor(behind, 'enemy-9')).toEqual([HOST]);
+    });
+
+    it('pays nobody for a kill the team did not make', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+        state = step(host, state, HOST, { x: 6, y: 6 });
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST]);
+
+        // A trap, a Destiny Bond, an enemy's Explosion — the reporter says
+        // so, and a solo player earns nothing from any of them either.
+        const [event] = host.validate(state, HOST, {
+            kind: 'defeatEnemy',
+            enemyId: 'enemy-9',
+            byPlayer: false,
+        });
+        expect(event.body).toEqual({
+            kind: 'enemyDefeated',
+            enemyId: 'enemy-9',
+            byPeerId: HOST,
+            participants: [],
+        });
+        state = applyEvent(state, event);
+        expect(participantsFor(state, 'enemy-9')).toEqual([]);
     });
 
     it('survives the wire: event and snapshot both carry the roster', () => {
