@@ -299,7 +299,7 @@ export const ABILITY_COUNTS = {
  */
 const IQ_SKILLS_INERT: Record<string, string> = {
     Escapist: 'The original FAQ says it has no real effect. It has none here either.',
-    Collector: 'There are no deposit boxes to drop, so there is nothing for it to raise.',
+    Collector: 'Deposit boxes exist now, but nothing raises the rate they turn up at — the floor tables treat a box like any other rare drop.',
     'No-Charger': 'Charge-up moves exist, but this shortcut is not wired to them.',
     'Item Master': 'Allies never decide to use an item on their own, so there is nothing to improve.',
     'Item Catcher': 'Nothing in this game throws items at your team.',
@@ -386,6 +386,14 @@ export const STONE_TABLE = itemTable('Mega stones and evolution items',
     i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Ammunition and TMs',
     i => i.category === 'throwable' || i.category === 'tm');
+/**
+ * The Key and the boxes (doc 30 §1.3.3–§1.3.4). Their own table because they
+ * are the only items in the game that are spent somewhere other than the
+ * bag — one at a door, the rest at a counter — and the catalogue spec
+ * requires every non-furniture row to be listed exactly once.
+ */
+export const KEY_BOX_TABLE = itemTable('Keys and deposit boxes',
+    i => i.category === 'key' || i.category === 'box');
 
 /** The Specs, found by the flags the engine gates on — never by id. */
 export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
@@ -588,9 +596,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Water, lava and chasms. Water is crossed by Water types, anything airborne and Ghosts; lava by Fire types, anything airborne and Ghosts, and it burns anyone crossing who is not Fire; a chasm is a hole, so only something that flies gets over it. Ghosts walk through walls. The All-Terrain Hiker and Absolute Mover IQ skills grant the first two and the last.',
                 `Monster Houses: a room that wakes up all at once. The music changes to the ambush theme, and the wave — ${BALANCE.monsterHouseWaveSize} more of them — falls into the room from above rather than appearing in it. The whole drop takes well under a second and nothing waits on it; the engine has already placed every one of them before the first sprite moves. The music returns to the floor's once the room is clear and nothing is still on your heels.`,
                 `Kecleon shops. His wares sit on a carpet; pick one up and you are holding it, not owning it. Pay at the counter on the way out or he and his relatives will take it up with you. Prices climb about ${percent(BALANCE.dungeonShopDepthMarkup)} per floor of depth, and he pays roughly ${percent(BALANCE.dungeonShopSellShare)} of a price when buying from you.`,
-                `Hidden stairs. About a ${percent(BALANCE.hiddenStairsChance)} chance per floor, invisible until you are next to them unless something senses them, and they lead to a ${BALANCE.secretRoomWidth}×${BALANCE.secretRoomHeight} secret room with about ${BALANCE.secretRoomItems} items in it and nothing to fight. Its exit puts you on the floor you would have reached anyway.`,
+                `Hidden stairs. About a ${percent(BALANCE.hiddenStairsChance)} chance per floor, invisible until you are next to them unless something senses them. They lead to one of two rooms, on a ${percent(BALANCE.secretBazaarChance)} coin flip: a ${BALANCE.secretRoomWidth}×${BALANCE.secretRoomHeight} secret room with about ${BALANCE.secretRoomItems} items in it and nothing to fight, or the Secret Bazaar. Either exit puts you on the floor you would have reached anyway.`,
+                `The Secret Bazaar. A lamplit hall with five keepers standing behind a counter: Kirlia heals the whole team, Mime Jr. fills your Belly, Shedinja opens a way out of the dungeon with everything you are carrying, Ursaring lays out ${BALANCE.secretBazaarWares} wares, and Swalot will either buy an item off you or swallow one and bring up something else. They charge Poké, at the same depth markup Kecleon uses. Step up to a counter to be served; you cannot walk through one.`,
+                `Sealed stairs. A second staircase, in plain sight and padlocked, on about a ${percent(BALANCE.sealedChamberChance)} chance per floor. A Key opens it — Keys are a rare floor find and are never for sale — and behind it is a ${BALANCE.sealedChamberWidth}×${BALANCE.sealedChamberHeight} chamber with about ${BALANCE.sealedChamberItems} items and a deposit box. The Key is spent when you turn it, and only if you say yes.`,
                 `Shiny Pokémon. About 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild spawns, and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} story bosses. A shiny you recruit keeps its colours.`,
-            ], note: 'The Secret Bazaar the original games put behind some hidden stairs is not built; every hidden staircase here leads to the treasure room. Sealed chambers and their keys, deposit boxes and the darkness that shrinks your sight radius on certain floors are all absent too — a floor here is always fully lit.' },
+                `Darkness. A floor can shrink how far you see: ${BALANCE.darknessSightTiles.dark} tiles around you in a corridor on a dark floor, ${BALANCE.darknessSightTiles.dim} on a dim one, and the room you are standing in lit whole the moment you step into it. What you cannot see you cannot target, and the map remembers only ground you have actually seen. A Luminous Orb burns the darkness off the floor for good.`,
+            ], note: 'Darkness IS built, but no dungeon is set dark yet — that call is still being made, so every floor you can currently walk into is fully lit, and boss arenas, dojo mats, the bazaar and the secret rooms will stay that way whatever is decided.' },
             { title: 'Weather', paragraphs: [
                 `Each floor rolls weather from its dungeon’s own pool with about a ${percent(BALANCE.floorWeatherChance)} chance. Damaging weather blows out after ${BALANCE.damagingWeatherTurns} turns; the rest lasts the floor. Some abilities set the weather the moment their owner walks in, and Air Lock and Cloud Nine clear it.`,
                 `Sandstorm and hail (and snow) chip 1 HP off everybody every ${BALANCE.damagingWeatherTickEvery} turns, except the types that shrug them off. Sun and rain do what you expect to Fire and Water. Fog halves Electric damage and halves how far enemies can see. Cloudy weakens every move that is not Normal, multiplying its damage by ${BALANCE.cloudyNonNormalScalar}.`,
@@ -841,7 +852,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${ITEM_COUNTS.stones} Mega stones are in the game. A stone is held, not used: equip it on the species it belongs to and that Pokémon walks into the dungeon already Mega Evolved, for the whole run, reversibly.`,
             ], table: STONE_TABLE,
             difference: 'Mega Evolution is a mode you enter the dungeon in, not a once-per-battle transformation. There is no Key Stone and no mid-fight button; you buy the stone in town, equip it, and it holds until you unequip it.',
-            note: 'Wands, Boxes and the keys that open sealed chambers are categories the game does not have at all.' },
+            note: 'Wands are a category the game does not have at all. Boxes and the keys that open sealed chambers do exist now — they have their own table below.' },
+            { title: 'Keys and deposit boxes', paragraphs: [
+                'A Key opens one sealed staircase and is then gone. Keys are found on dungeon floors, rarely, and no counter in town sells one: the sealed chamber is meant to be a thing you stumble into prepared, not a thing you buy your way into.',
+                'A deposit box cannot be opened where you find it. Carry it out of the dungeon and Xatu, in the south-east of the square, will open it for nothing and keep nothing. What is inside is one item drawn from the box’s tier: the nifty, heavy and dainty boxes hold something you can otherwise only buy or earn — a Max Reviver Seed, a vitamin, a ribbon, a band — and the rarer boxes hold an evolution item or a Mega stone.',
+                'Only the three plainest boxes turn up on dungeon floors. The rest are what a sealed chamber is for, which is also what a Key is for. A run that ends in a faint loses the box with everything else.',
+            ], table: KEY_BOX_TABLE,
+            difference: 'The original games’ boxes hold *exclusive items* — held items locked to one species, a category this game does not have. Rather than invent one, a box here holds one of the things you otherwise cannot find lying on a floor at all. Xatu also charges nothing: his counter in the original games is an appraisal, and so is this one.',
+            note: 'A box is one appraisal, so boxes never stack. Xatu refuses to open one when your bag has no room for what is inside, rather than opening it and dropping the prize.' },
         ],
     },
     {
@@ -907,7 +925,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `There are ${IQ_COUNTS.total} skills. ${IQ_COUNTS.total - IQ_COUNTS.inert} of them do something; ${IQ_COUNTS.inert} unlock and then sit there. Which ones a given Pokémon can ever unlock depends on its IQ group, shown in the table — a skill your Pokémon’s group does not include will never appear no matter how many Gummis it eats.`,
                 'Skills marked for an ally act on the ally AI and do nothing for whoever is leading; skills marked for the leader are the other way round.',
             ], table: IQ_TABLE,
-            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behaviour the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on: there are no deposit boxes to collect, nothing throws items at your team, and seeds still affect only the Pokémon that eats them.` },
+            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behaviour the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on, or no hook into the one they describe: nothing raises the rate a deposit box turns up at, nothing throws items at your team, and seeds still affect only the Pokémon that eats them.` },
         ],
     },
     {
@@ -1110,8 +1128,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
                 'The Grudge Trap is the one canon trap with no entry.',
                 'Nothing reveals traps on the minimap. That was a separate pair of glasses in the original games and this one does not have it — the X-Ray pair shows items and Pokémon only.',
-                'The Secret Bazaar, sealed chambers and their keys, deposit boxes, and the darkness that shrinks your sight on some floors are all absent.',
-                'Held items never become sticky, although bag items do.',
+                'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',
+                'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 'Move linking, egg moves and a move relearner do not exist.',
                 'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',
                 'The combat log is English only. Story and dialogue are translated; the dungeon log is not.',

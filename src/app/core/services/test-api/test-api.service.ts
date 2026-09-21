@@ -20,6 +20,7 @@ import { ProgressService } from '../progress/progress.service';
 import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import type { DarknessLevel } from '../../../shared/config/dungeon-registry';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
@@ -34,6 +35,7 @@ import { StorageDialogComponent } from '../../../shared/components/dialog/storag
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
+import { AppraisalDialogComponent } from '../../../shared/components/dialog/appraisal-dialog/appraisal-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
@@ -106,7 +108,7 @@ function sceneObjectKeys(object: unknown): string[] {
  * the station is walkable, which is what the per-map reach specs are for.
  */
 const HUB_STATION_DIALOGS: Record<
-    | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
+    | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
     | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'wareshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
@@ -120,6 +122,8 @@ const HUB_STATION_DIALOGS: Record<
     team: { component: TeamManagementDialogComponent },
     board: { component: BulletinBoardDialogComponent },
     bank: { component: PersianBankDialogComponent },
+    /** Xatu's appraisal (doc 30 §1.3.4): opens the deposit boxes in the bag. */
+    appraisal: { component: AppraisalDialogComponent },
     party: { component: PartyDialogComponent },
     post: { component: TradePostDialogComponent },
     dojo: { component: DojoDialogComponent },
@@ -345,6 +349,30 @@ export class TestApiService {
              */
             setWeather: (type: WeatherType, turns = 999) => this.store.setWeather(type, turns),
             clearWeather: () => this.store.clearWeather(),
+            /**
+             * Force this floor's DARKNESS (doc 30 §1.3). The registry ships
+             * every dungeon undarkened while the mechanic is parked with the
+             * owner (doc 30 §5), so this is how you SEE it: the mask, the
+             * minimap's memory and Z-targeting all read the same store
+             * signal a registry row would have set on floor build.
+             *
+             * Takes effect immediately: the scene polls this signal and
+             * mounts (or takes down) the mask on the next frame, and
+             * targeting and exploration follow on the next step.
+             */
+            setFloorDarkness: (level: DarknessLevel) => this.store.setFloorDarkness(level),
+            /** What the leader can currently see — the darkness probe's read. */
+            visibility: () => {
+                const area = this.turnEngine?.visibleArea() ?? null;
+                return {
+                    darkness: this.store.floorDarkness(),
+                    lit: this.store.floorLit(),
+                    masked: !!area && !area.unlimited,
+                    radius: area?.radius ?? 0,
+                    room: area?.room ?? null,
+                    visibleTiles: area && !area.unlimited ? area.tiles.size : null,
+                };
+            },
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),

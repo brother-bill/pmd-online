@@ -124,6 +124,32 @@ export const BALANCE = {
     partyRejoinPeerWaitMs: 12_000,
     partyWhereaboutsWaitMs: 6_000,
 
+    /**
+     * How a defeat's EXP is shared across the humans who fought it (owner
+     * report 2026-09-21 — before this, only the client that landed the
+     * final blow was paid at all).
+     *
+     * Who is paid is NOT a knob: every peer who was in combat range of that
+     * enemy while it lived (`FloorSimState.enemyParticipants`), and nobody
+     * who never came near it. This is only the AMOUNT each of them gets:
+     *
+     * - 'full'  — PMD canon, and the default: every participant's team is
+     *   paid the whole award, exactly as if they had landed the kill
+     *   themselves. Two people clearing a floor together level like two
+     *   people clearing it alone, which is what makes co-op worth doing.
+     * - 'split' — the award is divided by the number of participating
+     *   humans, so a fight is worth the same EXP no matter how many teams
+     *   were in it. Note it is applied on each client from ITS OWN view of
+     *   the roster at award time; the killer divides by what its local
+     *   ledger knew when it swung, which can be one name short of the
+     *   host's frozen list for a teammate who stepped into range that same
+     *   tick. Nobody is under-paid by more than that one share.
+     *
+     * Allies (the AI teammates on one client) keep the classic doc 03 §5
+     * rule either way: the leader's 100%, everyone else's 50%.
+     */
+    multiplayerXpShare: 'full' as 'full' | 'split',
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
@@ -355,6 +381,37 @@ export const BALANCE = {
     /** Extra darkening at the screen edges while fog is up (0 = none). */
     fogVignetteAlpha: 0.55,
     weatherCrossfadeMs: 800,
+    /**
+     * Darkness floors (doc 30 §1.3) — how far the LEADER sees in a hall, in
+     * tiles (chebyshev). `dark` is EoS's canon 2; `dim` is this repo's own
+     * middle setting, picked so a gloomy floor still shows the tile you are
+     * about to step onto plus the one past it. A room you are standing in is
+     * lit whole at every level, so these only ever bound corridor sight.
+     *
+     * Enemies are NOT affected (EoS rule): their own `corridorSight`/
+     * `roomSight` above is untouched, and allies act on the leader's sight
+     * because the party's visibility is computed once, from the leader.
+     */
+    darknessSightTiles: {
+        dim: 4,
+        dark: 2,
+    } as Record<'dim' | 'dark', number>,
+    /**
+     * How far past `darknessSightTiles` the mask fades to black, in tiles.
+     * The lit core is a CIRCLE and the tiles you may act on are the
+     * chebyshev BOX around you, so this has to cover the box's diagonal
+     * corner (√2 − 1 ≈ 0.42 of the radius) or a corner tile would be
+     * targetable while drawn black. 1 tile clears that at radius 2.
+     */
+    darknessEdgeTiles: 1,
+    /**
+     * Opacity of the darkened field. Not 1: a floor you cannot see at all is
+     * a floor you cannot screenshot a bug on, and PMD's own darkness leaves
+     * the ground faintly legible. Raising this toward 1 only ever INCREASES
+     * the contrast of the (DOM, light-on-panel) HUD text over the canvas, so
+     * WCAG 1.4.3 bounds it from below, not above.
+     */
+    darknessAlpha: 0.92,
     /**
      * Natural regen (classic PMD): the team heals 1 HP every N turns while
      * walking. Paused by an empty belly, damaging statuses (poison/burn),
@@ -650,6 +707,58 @@ export const BALANCE = {
      * House it costs the player nothing to clear.
      */
     secretRoomItems: 8,
+    /**
+     * Share of hidden-stairs detours that lead to the Secret BAZAAR rather
+     * than the treasure room (doc 30 §1.3.2).
+     *
+     * EoS rolls its hidden-stairs destination from a table and both halves
+     * are common; a coin flip is the honest reading of "one of two places"
+     * and it means a player who finds two staircases in a run has most
+     * likely seen both. Derived from the floor seed, never per-client, for
+     * the reason `hiddenStairsChance` is: a party walks into ONE room.
+     */
+    secretBazaarChance: 0.5,
+    /** Bazaar footprint — wider than the treasure room: five stalls stand in it. */
+    secretBazaarWidth: 17,
+    secretBazaarHeight: 9,
+    /** Loose items on the bazaar floor. Fewer than the room's — you came to shop. */
+    secretBazaarItems: 2,
+    /**
+     * Base prices in Poké for the four stalls that sell a SERVICE, before
+     * the depth markup (`dungeonShopDepthMarkup`, shared with Kecleon so the
+     * two money sinks scale together).
+     *
+     * EoS's bazaar is free for story reasons and priced by Kangaskhan-storage
+     * logic nowhere; a price model had to be invented, so these are set
+     * against what the same effect costs in the bag: a full-team heal is
+     * worth several Oran Berries (a 100 Poké berry), a belly refill an Apple
+     * or two, and an escape the Escape Orb's own counter price.
+     */
+    secretBazaarPrices: { heal: 350, belly: 120, escape: 500 },
+    /** Distinct wares Ursaring lays out (seeded per floor, like a stall's). */
+    secretBazaarWares: 3,
+    /**
+     * Swalot's cut: what share of the traded-away item's SELL value he keeps
+     * when picking what to hand back. Below 1 he trades down on average,
+     * which is the gamble — EoS's Swalot is a lottery, not a fair exchange.
+     */
+    secretBazaarTradeShare: 1.1,
+
+    // ─── Sealed chambers & their keys (doc 30 §1.3.3) ───
+    /**
+     * Per-floor chance a sealed staircase spawns — a visible, locked way
+     * down that only a Key opens. Rarer than the hidden staircase because a
+     * player without a Key can only look at it.
+     */
+    sealedChamberChance: 0.12,
+    /** Chamber footprint (the Key's one-floor reward detour). */
+    sealedChamberWidth: 9,
+    sealedChamberHeight: 7,
+    /**
+     * Items strewn in the chamber, NOT counting the deposit box the chamber
+     * always holds — the box is the reason to spend the Key.
+     */
+    sealedChamberItems: 3,
     /**
      * Share of a floor's enemies placed ON its secondary terrain rather than
      * on plain ground, when the terrain can hold anyone at all (water: Water

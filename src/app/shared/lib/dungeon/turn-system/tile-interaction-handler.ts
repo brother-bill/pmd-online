@@ -1,6 +1,6 @@
 import { EventBus, AppEvents } from '../../../events';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
-import { POKE_MONEY_ITEM_ID } from '../../../config/item-registry';
+import { POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../config/item-registry';
 import type { DungeonStateManager } from '../dungeon-state';
 import { commitShopTheft } from '../kecleon-shop';
 import { emitColumn } from '../sheets/column-vfx';
@@ -22,6 +22,10 @@ export interface TileInteractionResult {
     type:
         | 'stairs'
         | 'hidden-stairs'
+        /** A sealed staircase the party has a Key for (doc 30 §1.3.3). */
+        | 'sealed-stairs'
+        /** The leader stepped up to a Secret Bazaar counter (doc 30 §1.3.2). */
+        | 'bazaar-stall'
         | 'item'
         | 'trap'
         | 'full-bag'
@@ -32,6 +36,10 @@ export interface TileInteractionResult {
     itemKey?: string;
     /** How many the tile held — the full-bag swap must trade for the PILE. */
     itemCount?: number;
+    /** Which counter (`BazaarServiceKind`), on a `bazaar-stall` result. */
+    stallKind?: string;
+    /** Where the thing that produced this result is. */
+    at?: GridPosition;
 }
 
 /**
@@ -80,6 +88,15 @@ export class TileInteractionHandler {
         // so this runs even when the player's tile carries no state at all
         this.checkAdjacentMissionClients(pos, context);
 
+        // A Secret Bazaar counter, same way and for the same reason (doc 30
+        // §1.3.2). Before the tile's own contents: a keeper who hails you is
+        // the loudest thing in the room, and the bazaar's own floor items
+        // are two tiles on the far side of the aisle from the stall row.
+        const stall = this.nextBazaarStall(pos);
+        if (stall) {
+            return { type: 'bazaar-stall', stallKind: stall.kind, at: stall.at };
+        }
+
         // Kecleon's counter (doc 30 §1.3): stepping OFF the carpet with wares
         // you haven't paid for is what opens the pay-up sheet. Checked before
         // the tile's own contents — and before the carpet's own tiles below —
@@ -113,6 +130,22 @@ export class TileInteractionHandler {
             if (tileState.hasStairs.hidden) {
                 this.dungeonState.revealHiddenStairs(pos.x, pos.y);
                 return { type: 'hidden-stairs' };
+            }
+            // A SEALED staircase (doc 30 §1.3.3) is an offer too, and the
+            // same "declining costs nothing" rule holds — so no theft commit
+            // here either, and no FLOOR_ADVANCED. Without a Key it is not
+            // even an offer: the log says what would open it and the step is
+            // spent, exactly as walking onto a locked door is.
+            if (tileState.hasStairs.sealed) {
+                // `?.` on the store's own method, like the shop ledger reads
+                // above: spec harnesses hand this handler partial stubs.
+                if ((this.store.looseCount?.(SEALED_KEY_ITEM_ID) ?? 0) <= 0) {
+                    context.addMessage(
+                        'The staircase is sealed tight. A Key would turn that lock.',
+                    );
+                    return { type: 'none' };
+                }
+                return { type: 'sealed-stairs', at: { x: pos.x, y: pos.y } };
             }
             // Down the stairs with unpaid goods IS the theft (no sheet — the
             // shop is behind you). Committed BEFORE the floor advances, so
@@ -265,6 +298,47 @@ export class TileInteractionHandler {
         const trapType = this.dungeonState.revealTrap(pos.x, pos.y);
         if (!trapType) return;
         EventBus.emit(AppEvents.TRAP_REVEALED, { x: pos.x, y: pos.y, trapType });
+    }
+
+    /** Bazaar counters already opened on THIS approach (doc 30 §1.3.2). */
+    private readonly greetedStalls = new Set<string>();
+
+    /**
+     * The Secret Bazaar counter the leader has just stepped up to, if any —
+     * and only on the step that BRINGS them there.
+     *
+     * Edge-triggered through `greetedStalls` for the reason
+     * `checkAdjacentMissionClients` is: the engine runs this after every
+     * step, and a keeper who re-opened their sheet each time you shuffled
+     * beside them would be unusable. Walking out of range re-arms them, so
+     * a second visit to the same counter is a second walk up to it.
+     *
+     * Chebyshev 1, and the keeper row is TWO tiles off the aisle
+     * (`secret-bazaar-builder.ts`), so crossing the hall opens nothing.
+     */
+    private nextBazaarStall(pos: GridPosition): { kind: string; at: GridPosition } | null {
+        let found: { kind: string; at: GridPosition } | null = null;
+        const adjacentNow = new Set<string>();
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                const cx = pos.x + dx;
+                const cy = pos.y + dy;
+                const stall = this.dungeonState.getTileStateAt(cx, cy)?.hasBazaarStall;
+                if (!stall) continue;
+                adjacentNow.add(stall.kind);
+                // First in scan order wins when two counters are in reach —
+                // a deterministic choice, and the row is spaced so it is rare.
+                if (!found && !this.greetedStalls.has(stall.kind)) {
+                    found = { kind: stall.kind, at: { x: cx, y: cy } };
+                }
+            }
+        }
+        for (const kind of this.greetedStalls) {
+            if (!adjacentNow.has(kind)) this.greetedStalls.delete(kind);
+        }
+        if (found) this.greetedStalls.add(found.kind);
+        return found;
     }
 
     /** Deliver clients already prompted while the player stands next to them. */

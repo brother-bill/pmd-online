@@ -15,7 +15,7 @@ import type { WritableSignal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
@@ -25,6 +25,8 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
+import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import type { PmdCursorRailHost } from '../../cursor-list/pmd-cursor-list.directive';
 import {
@@ -43,6 +45,8 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/dungeon/progression';
 import { getItemDef, describeItem } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { RosterQueryStore } from '../../../lib/roster/roster-query.store';
 import { activeFilterCount, originOf } from '../../../lib/roster/roster-query';
 import type { RosterSort } from '../../../lib/roster/roster-query';
@@ -197,6 +201,7 @@ const PAD = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
+        PmdTabStripComponent,
         RegisteredSealComponent,
         RankBadgeComponent,
         PmdCursorRailComponent,
@@ -224,22 +229,13 @@ const PAD = {
             <div class="board-head" pmdDialogHeader>
                 <div class="head-row">
                     <h2 class="title">{{ t('story.register.title') }}</h2>
-                    <div
+                    <app-pmd-tab-strip
+                        #strip="pmdTabStrip"
                         class="tabs"
-                        role="tablist"
-                        [attr.aria-label]="t('story.register.tabs_label')">
-                        @for (tabKey of tabs; track tabKey) {
-                        <button
-                            type="button"
-                            class="pmd-button tab"
-                            role="tab"
-                            [class.active]="tab() === tabKey"
-                            [attr.aria-selected]="tab() === tabKey"
-                            (click)="selectTab(tabKey)">
-                            {{ tabLabel(tabKey) }}
-                        </button>
-                        }
-                    </div>
+                        [tabs]="tabs"
+                        [selected]="tab()"
+                        (selectedChange)="selectTab($event)"
+                        [ariaLabel]="t('story.register.tabs_label')" />
                 </div>
                 <div class="head-row">
                     @if (rank(); as r) {
@@ -287,6 +283,18 @@ const PAD = {
                 </div>
             </div>
 
+            <!-- The tab's panel, wrapping the sub-panels too: drilling into
+                 a Pokémon's details is still the Team tab's content, and a
+                 panel that came and went with panel() would leave the
+                 strip's aria-controls pointing at nothing half the time. A
+                 flex column that takes the body's leftover height, because
+                 that height is what the roster grid measures its window
+                 against (appPmdGridWindow host-binds flex: 1 1 0). -->
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(tab())"
+                [attr.aria-labelledby]="strip.tabId(tab())">
             @switch (panel()) { @case ('details') {
             <!-- Info, as a SUB-PANEL over the list rather than an expander
                  inside the row. The row keeps its fixed height (which is
@@ -590,6 +598,7 @@ const PAD = {
                 }
             </ul>
             }}
+            </div>
 
             <!-- The row's five actions, anchored to the row that opened
                  them. Declared ONCE, outside the @switch, and not per row:
@@ -724,20 +733,17 @@ const PAD = {
             }
 
             .tabs {
+                display: block;
+            }
+
+            /* Passes the body's leftover height straight through to the
+               roster grid, which was a direct flex child of the body before
+               this wrapper existed and measures its window against it. */
+            .tab-panel {
                 display: flex;
-                gap: 4px;
-            }
-
-            .tab {
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 6px 12px;
-                opacity: 0.7;
-            }
-
-            .tab.active {
-                opacity: 1;
-                border-color: var(--pmd-gold-bright);
-                color: var(--pmd-gold-bright);
+                flex-direction: column;
+                flex: 1 1 auto;
+                min-height: 0;
             }
 
             .rank-card {
@@ -1228,6 +1234,7 @@ export class TeamManagementDialogComponent {
     private readonly session = inject(PartySessionService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly trans = inject(TranslationService);
+    private readonly bindings = inject(InputBindingsService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -1239,7 +1246,10 @@ export class TeamManagementDialogComponent {
 
     protected readonly columnCount = COLUMN_COUNT;
 
-    protected readonly tabs: readonly TeamTab[] = ['team', 'register'];
+    /** Labels resolved once: the strip prints strings, not keys. */
+    protected readonly tabs: readonly PmdTab<TeamTab>[] = (['team', 'register'] as const).map(
+        key => ({ key, label: this.tabLabel(key) }),
+    );
     protected readonly types = filterableTypes();
     protected readonly origins = ['quiz', 'partner', 'wild', 'boss', 'raid', 'unfiled'] as const;
     protected readonly sealOptions = ['any', 'registered', 'unregistered'] as const;
@@ -1446,14 +1456,17 @@ export class TeamManagementDialogComponent {
         void this.refresh();
         void this.save.getProfile().then(p => this.rank.set(rankProgress(p.rankPoints)));
 
-        // Page turning from a controller: L1/R1, overlay-prefixed so the
-        // action ids can never collide with gameplay bindings (doc 10's two
-        // input worlds).
+        // Page turning from a controller: the TRIGGERS, read from the shared
+        // binding the cursor list and the icon grid also page on, so the
+        // register cannot drift from the rest of the game — and the shoulders
+        // are the tab strip's now (`PmdTabStripComponent`). Overlay-prefixed
+        // action ids, so they can never collide with gameplay bindings
+        // (doc 10's two input worlds).
         this.gamepad.registerAction(PAD.PAGE_PREV, {
-            gamepad: { buttons: [LibGamepadButton.LB] },
+            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)] },
         });
         this.gamepad.registerAction(PAD.PAGE_NEXT, {
-            gamepad: { buttons: [LibGamepadButton.RB] },
+            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)] },
         });
         const pad = this.gamepad.buttonEvents().subscribe(event => {
             if (event.type !== 'down') return;

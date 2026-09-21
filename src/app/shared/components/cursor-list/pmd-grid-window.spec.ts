@@ -314,6 +314,72 @@ describe('PmdIconGridDirective', () => {
         expect(grid().cursor()).toBe(WINDOW - COLS + 1);
     });
 
+    /**
+     * The d-pad's page turn, and the whole reason the tab strip could take
+     * LB/RB: the cursor pushed PAST the edge of a page turns it, so there is
+     * no second meaning on a button that already has one and no divergence
+     * between keyboard and pad (one bridge re-dispatches the d-pad as these
+     * very keydowns). colWrap="continuous" means Right only runs out of grid
+     * on the page's LAST cell — every other cell has a neighbour in reading
+     * order — so this is the one press that used to do nothing at all.
+     */
+    it('turns to the next page on Right off the last cell, landing on its first row', () => {
+        const last = iconCells()[WINDOW - 1];
+        last.querySelector<HTMLButtonElement>('button')!.focus();
+        const event = press(last, 'ArrowRight');
+        sync();
+        expect(event.defaultPrevented).toBe(true);
+        expect(grid().pageIndex()).toBe(1);
+        // Reading order: the cell AFTER the last one is the first one of the
+        // next page, not the one below where the cursor was.
+        expect(grid().cursor()).toBe(WINDOW);
+        expect(grid().activeItem()).toBe(`item-${WINDOW}`);
+        expect(iconRows()[0].getAttribute('aria-rowindex')).toBe(
+            String(BALANCE.iconGridRows + 1),
+        );
+        // …and focus went with it, or the next press would come from nowhere.
+        expect(document.activeElement).toBe(iconCells()[0].querySelector('button'));
+    });
+
+    it('backs to the previous page on Left off the first cell, landing on its last', () => {
+        grid().pageBy(1);
+        sync();
+        const first = iconCells()[0];
+        first.querySelector<HTMLButtonElement>('button')!.focus();
+        const event = press(first, 'ArrowLeft');
+        sync();
+        expect(event.defaultPrevented).toBe(true);
+        expect(grid().pageIndex()).toBe(0);
+        expect(grid().cursor()).toBe(WINDOW - 1);
+        expect(document.activeElement).toBe(iconCells()[WINDOW - 1].querySelector('button'));
+    });
+
+    it('leaves a Right alone in the middle of a page — the grid has it', () => {
+        const cell = iconCells()[COLS - 1];
+        cell.querySelector<HTMLButtonElement>('button')!.focus();
+        press(cell, 'ArrowRight');
+        sync();
+        // End of a ROW is not the end of a PAGE: continuous wrapping walks
+        // on to the next row's first cell, and turning a page here would
+        // skip a page of cells the player never saw. Asserted on the cursor
+        // rather than on defaultPrevented, because the Aria grid prevents
+        // the arrows it acts on and this is one it acted on.
+        expect(grid().pageIndex()).toBe(0);
+        expect(grid().cursor()).toBe(COLS);
+    });
+
+    it('hands Right off the END of the list to the dialog walk, never a dead press', () => {
+        const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
+        grid().pageBy(1);
+        sync();
+        const tail = iconCells()[iconCells().length - 1];
+        tail.querySelector<HTMLButtonElement>('button')!.focus();
+        press(tail, 'ArrowRight');
+        sync();
+        expect(walk).toHaveBeenCalledWith(1);
+        expect(grid().pageIndex()).toBe(1);
+    });
+
     it('hands a clamped arrow back to the dialog walk when there is no page', () => {
         const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
         const first = iconCells()[0];
