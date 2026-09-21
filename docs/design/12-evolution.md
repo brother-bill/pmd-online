@@ -2,8 +2,15 @@
 
 _Provenance: **written by the owner** (2026-07-04, `3f13967`). Fleet jobs have since edited it in place as each part shipped._
 
-> Status: proposal for review. Nothing here is implemented; implementation
-> is scoped to land alongside the doc 06 item expansion (evolution items).
+> ~~Status: proposal for review. Nothing here is implemented; implementation
+> is scoped to land alongside the doc 06 item expansion (evolution items).~~
+>
+> **SHIPPED (corrected 2026-09-21).** All four boxes below are done:
+> `shared/lib/dungeon/progression/evolution.ts` (+ the generated
+> `pmd-evolution.generated.ts` and `evolution.spec.ts`), the Luminous Spring
+> station in the square, and the evolution items in the doc 06 registry.
+> STATUS.md and doc 30 §1.5 have both listed evolution as done for months
+> while this header still said "nothing here is implemented".
 
 ## Model: Luminous Spring in the hub
 
@@ -44,7 +51,7 @@ a Substitute leader.
 
 ## Definition of done (when scheduled)
 
-- [ ] Luminous Spring station + overlay in the hub
-- [ ] Level/item/ribbon condition evaluation from dex data (pure, unit-tested)
-- [ ] Roster mutation preserving id/slot/xp; stat recompute specs
-- [ ] Evolution items + Luminous Ribbon in the doc 06 registry & shop tables
+- [x] Luminous Spring station + overlay in the hub
+- [x] Level/item/ribbon condition evaluation from dex data (pure, unit-tested) — `evolution.ts`, `evolution.spec.ts`
+- [x] Roster mutation preserving id/slot/xp; stat recompute specs
+- [x] Evolution items + Luminous Ribbon in the doc 06 registry & shop tables

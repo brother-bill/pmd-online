@@ -149,8 +149,10 @@ different times) — exactly the split chosen in the persistence decision.
 
 ## Definition of done (M6 + M8 slice)
 
-- [ ] Mission runtime with all 5 launch types resolving in-dungeon
-- [ ] Seeded daily board, identical client/server output (golden test, doc 11)
-- [ ] Accept/turn-in loop in hub with RP + rewards
-- [ ] Story quest engine + first quest arc playable end-to-end
-- [ ] Rescue job lifecycle: post on collapse → accept → same-seed run → rescue → continue-from-floor
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] Mission runtime with all 5 launch types resolving in-dungeon
+- [x] Seeded daily board, identical client/server output (golden test, doc 11)
+- [x] Accept/turn-in loop in hub with RP + rewards
+- [x] Story quest engine + first quest arc playable end-to-end
+- [x] Rescue job lifecycle: post on collapse → accept → same-seed run → rescue → continue-from-floor

@@ -226,9 +226,11 @@ of the two lists on purpose, or that spec goes red.
 
 ## Definition of done (M1)
 
-- [ ] Status engine with the 10 launch conditions, immunities, boss caps
-- [ ] Turn engine consults canAct/actionOverride for all entity classes
-- [ ] Secondary procs from dex data; pure status moves executable (status/stages/heal/weather)
-- [ ] Berry/seed/scarf cure+immunity hooks (lands fully with doc 06, stubs now)
-- [ ] Message log + sprite glyphs + HUD chips for every status event
-- [ ] Unit tests: immunity matrix, tick math, duration ranges, proc rates (seeded RNG)
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] Status engine with the 10 launch conditions, immunities, boss caps
+- [x] Turn engine consults canAct/actionOverride for all entity classes
+- [x] Secondary procs from dex data; pure status moves executable (status/stages/heal/weather)
+- [x] Berry/seed/scarf cure+immunity hooks (lands fully with doc 06, stubs now)
+- [x] Message log + sprite glyphs + HUD chips for every status event
+- [x] Unit tests: immunity matrix, tick math, duration ranges, proc rates (seeded RNG)

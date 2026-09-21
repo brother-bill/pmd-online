@@ -83,8 +83,10 @@ export const BALANCE = {
 
 ## Definition of done (M0)
 
-- [ ] `balance.config.ts` exists; scalar + ranged penalty applied in `combat-resolver.ts`
-- [ ] BP cap filters enemy AI move selection by DL
-- [ ] Enemy movesets rolled from level-appropriate learnset only
-- [ ] Dev damage-trace overlay
-- [ ] Unit tests: scalar math, cap table lookup, learnset filter
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] `balance.config.ts` exists; scalar + ranged penalty applied in `combat-resolver.ts`
+- [x] BP cap filters enemy AI move selection by DL
+- [x] Enemy movesets rolled from level-appropriate learnset only
+- [x] Dev damage-trace overlay
+- [x] Unit tests: scalar math, cap table lookup, learnset filter
