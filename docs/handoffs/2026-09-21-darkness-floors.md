@@ -98,14 +98,51 @@ the depths being darker than the cave above them is the point.
   forces `none` on all three. A fight whose opponent is off-screen is a
   different fight, and a one-room floor has nothing for a radius to do.
 
-## Questions this proposal does not answer
+## Questions for the owner
 
-Listed in the PR description as well, so they can be answered in review:
+Every call this work made without you. Each one is a default picked from
+canon Explorers of Sky (or, where EoS has nothing to say, from the design
+doc), and each one is one line to change.
 
-- Should the **Wonder Orb** light a floor too? It shares `reveal-map` with
-  the Luminous Orb today, so it currently does.
-- Should a **red enemy dot** show on the minimap in a corridor you remember
-  but cannot currently see? It does today — the minimap's rule is "walked-to
-  ground shows what is on it", and darkness did not change it.
-- Should **Map Surveyor / Stair Sensor** (doc 16 IQ) be affected? They are
-  not: they hand you the map, not the light.
+**Numbers** — all in `balance.config.ts`:
+
+1. **`dim` = 4 tiles.** EoS really has one darkness setting, not two; `dark`
+   is its 2. `dim` is invented here so a dungeon can be gloomy without being
+   blind, and 4 is a guess that reads well. Delete the level if you do not
+   want it — nothing else depends on there being two.
+2. **`darknessAlpha` = 0.92, not 1.** A floor you cannot see AT ALL is a
+   floor nobody can screenshot a bug on, and PMD's own darkness leaves the
+   ground faintly legible. Raising it only ever helps the HUD's contrast.
+3. **`darknessEdgeTiles` = 1.** The fade past the sight radius. It has a
+   floor, not just a taste: the tiles you may act on are the chebyshev BOX
+   and the lit core is a CIRCLE, so the fade must cover the box's diagonal
+   corner or a corner tile would be targetable while drawn black.
+
+**Behaviour:**
+
+4. **The Wonder Orb lights a floor too.** It shares the `reveal-map` effect
+   with the Luminous Orb in the registry, so it inherits the lamp. Split the
+   effect in two if the Wonder Orb should only hand you the map.
+5. **`reveal-map` now reveals WALLS.** This is a change on EVERY floor, not
+   just dark ones: the glass minimap draws explored walls and nothing else,
+   so the old "walkable tiles only" filter revealed a floor onto a map that
+   then drew none of it. Both orbs now actually draw a map.
+6. **A red enemy dot still shows on the minimap in a corridor you remember
+   but cannot currently see.** The minimap's rule is "walked-to ground shows
+   what is on it" and darkness did not change it. Gating live foes on
+   current visibility instead is a small change in one predicate — say so
+   and it is done.
+7. **Map Surveyor and Stair Sensor (doc 16 IQ) are unaffected.** They hand
+   you the map, not the light: a Map Surveyor on a dark floor knows the
+   layout and still cannot see two tiles ahead.
+8. **Boss arenas, dojo mats and secret rooms are forced lit**, whatever the
+   registry says.
+9. **The mask repaints on the tile you stand on, not on the pixel.** It does
+   not slide during a step tween. At radius 2 the lit core is wide enough
+   that the walker never reaches its edge mid-step, and this is what keeps
+   the cost at one render-texture pass per STEP on a phone.
+10. **Enemies are not affected and allies have no sight of their own** —
+    both EoS, both as the ticket specified. Party visibility is computed
+    once, from the leader.
+11. **Nothing replicates.** Each client masks its own view from its own
+    leader; darkness never goes on the wire.
