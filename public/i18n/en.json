@@ -3703,7 +3703,7 @@
                 "pad": "D-pad, stick or face buttons",
                 "touch": "Tap the lanes",
                 "comboWord": "combo",
-                "multiplier": "\u00d7{{mult}}",
+                "multiplier": "×{{mult}}",
                 "timeLeft": "{{sec}}s left",
                 "songProgress": "Song progress",
                 "early": "Early",
@@ -3744,16 +3744,16 @@
                 "bar": "The Dream Bar",
                 "barPrompt": "Order a {{item}} ({{price}} Poké)",
                 "leavePrompt": "Leave the Stadium",
-                "zoomHint": "Hold to zoom in on yourself \u2014 try it on the beat",
+                "zoomHint": "Hold to zoom in on yourself — try it on the beat",
                 "floorHint": "Arrows, WASD or the stick to walk",
                 "drinkTitle": "{{item}}",
-                "drinkBody": "Shuckle slides a bottle of {{item}} along the counter. {{price}} Pok\u00e9?",
+                "drinkBody": "Shuckle slides a bottle of {{item}} along the counter. {{price}} Poké?",
                 "drinkYes": "Order one",
                 "drinkNo": "Not tonight",
                 "drinkPoured": "Cheers! The {{item}} goes in your bag.",
-                "drinkBroke": "Not enough Pok\u00e9 for that one.",
+                "drinkBroke": "Not enough Poké for that one.",
                 "drinkNoRoom": "Your bag is too full to take it.",
-                "leaveHint": "Walk to the doorway to leave \u00b7 [Esc]"
+                "leaveHint": "Walk to the doorway to leave · [Esc]"
             }
         }
     },
@@ -3806,5 +3806,42 @@
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
         "prev_page": "Previous page",
         "next_page": "Next page"
+    },
+    "dungeon": {
+        "log": {
+            "shop": {
+                "thief": "Kecleon: “Thief! Thief!”",
+                "bag-full": "Kecleon: “Your bag is full, friend! Make some room first.”",
+                "held-for-purchase": "You picked up the {{item}}. Kecleon wants {{amount}} Poké for it."
+            },
+            "iq": {
+                "counter-basher": "{{name}} countered with full force!",
+                "counter-hitter": "{{name}} struck back!"
+            },
+            "ability": {
+                "affected": "{{name}} was affected by {{source}}'s {{ability}}!",
+                "hurt": "{{name}} was hurt by {{source}}'s {{ability}}!",
+                "immobilized": "{{name}} was immobilized by {{source}}'s {{ability}}!"
+            },
+            "tile": {
+                "monster-house": "It’s a monster house!",
+                "stairs-sealed": "The staircase is sealed tight. A Key would turn that lock.",
+                "stairs-found": "You found stairs! Moving to the next floor...",
+                "poke-picked-up": "Picked up {{amount}} Poké!",
+                "item-picked-up": "You picked up a {{item}}!"
+            },
+            "trap": {
+                "floated-over": "{{name}} floated over a {{trap}}!",
+                "sensed": "{{name}} sensed a hidden trap and avoided it!",
+                "smashed": "{{name}} smashed the {{trap}}!",
+                "sprung": "Oh no! It's a {{trap}}!"
+            },
+            "mission": {
+                "rescue-thanks": "{{name}}: \"Thanks, homie!\"",
+                "rescue-away": "{{name}} was whisked to safety!",
+                "deliver-thanks": "{{name}}: \"Thanks, homie! Just what I needed!\"",
+                "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\""
+            }
+        }
     }
 }

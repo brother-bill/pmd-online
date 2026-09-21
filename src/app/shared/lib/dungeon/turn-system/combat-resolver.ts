@@ -12,6 +12,7 @@ import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
+import { logLine, type AddMessage, type LogLine, type LogParams } from './log-line';
 import {
     hasAfflictingStatus,
     hasStatus,
@@ -1385,7 +1386,8 @@ export class CombatResolver {
                         });
                     }
                 },
-                addMessage: (m: string) => context.addMessage(m),
+                addMessage: ((key, params) =>
+                    context.addMessage(key, params)) as AddMessage,
             };
             // Hit-and-Runner IQ: a chance the attacker slips away before the
             // foe reacts, skipping BOTH the contact abilities and Counter. The

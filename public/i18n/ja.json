@@ -2816,17 +2816,17 @@
                 "hint": "{{keys}} to hit the arrows · {{leave}} to step off the floor",
                 "keys": "Arrows or WASD",
                 "pad": "D-pad, stick or face buttons",
-                "touch": "\u30ec\u30fc\u30f3\u3092\u30bf\u30c3\u30d7",
-                "comboWord": "\u30b3\u30f3\u30dc",
-                "multiplier": "\u00d7{{mult}}",
-                "timeLeft": "\u6b8b\u308a{{sec}}\u79d2",
-                "songProgress": "\u66f2\u306e\u9032\u884c",
-                "early": "\u30cf\u30e4\u3044",
-                "late": "\u30aa\u30bd\u3044",
-                "rank": "\u30e9\u30f3\u30af",
-                "notesHit": "\u30d2\u30c3\u30c8\u6570",
-                "payoutLabel": "\u5831\u916c",
-                "counting": "\u3042\u3068{{sec}}",
+                "touch": "レーンをタップ",
+                "comboWord": "コンボ",
+                "multiplier": "×{{mult}}",
+                "timeLeft": "残り{{sec}}秒",
+                "songProgress": "曲の進行",
+                "early": "ハヤい",
+                "late": "オソい",
+                "rank": "ランク",
+                "notesHit": "ヒット数",
+                "payoutLabel": "報酬",
+                "counting": "あと{{sec}}",
                 "judge": {
                     "perfect": "Perfect",
                     "great": "Great",
@@ -2851,24 +2851,24 @@
                 "stadiumRave": "Stadium Rave"
             },
             "club": {
-                "prompt": "\u30b9\u30bf\u30fc\u3068\u30c0\u30f3\u30b9\u3059\u308b",
+                "prompt": "スターとダンスする",
                 "station": "Bellossom — The Stadium",
                 "marquee": "スタジアム",
                 "star": "Star Dancer",
                 "dj": "DJ",
-                "bar": "\u30c9\u30ea\u30fc\u30e0\u30d0\u30fc",
-                "barPrompt": "{{item}}\u3092\u6ce8\u6587\u3059\u308b\uff08{{price}}\u30dd\u30b1\uff09",
-                "leavePrompt": "\u30b9\u30bf\u30b8\u30a2\u30e0\u3092\u3067\u308b",
-                "zoomHint": "\u9577\u62bc\u3057\u3067\u81ea\u5206\u306b\u30ba\u30fc\u30e0\u3000\u30ea\u30ba\u30e0\u306b\u5408\u308f\u305b\u3066\u3069\u3046\u305e",
-                "floorHint": "\u3084\u3058\u308b\u3057\u30fbWASD\u30fb\u30b9\u30c6\u30a3\u30c3\u30af\u3067\u3042\u308b\u304f",
+                "bar": "ドリームバー",
+                "barPrompt": "{{item}}を注文する（{{price}}ポケ）",
+                "leavePrompt": "スタジアムをでる",
+                "zoomHint": "長押しで自分にズーム　リズムに合わせてどうぞ",
+                "floorHint": "やじるし・WASD・スティックであるく",
                 "drinkTitle": "{{item}}",
-                "drinkBody": "\u30c4\u30dc\u30c4\u30dc\u304c{{item}}\u306e\u30dc\u30c8\u30eb\u3092\u30ab\u30a6\u30f3\u30bf\u30fc\u306b\u3059\u3079\u3089\u305b\u305f\u3002{{price}}\u30dd\u30b1\u3060\u3088\uff1f",
-                "drinkYes": "\u6ce8\u6587\u3059\u308b",
-                "drinkNo": "\u4eca\u591c\u306f\u3084\u3081\u3066\u304a\u304f",
-                "drinkPoured": "\u304b\u3093\u3071\u3044\uff01{{item}}\u3092\u30d0\u30c3\u30b0\u306b\u3057\u307e\u3063\u305f\u3002",
-                "drinkBroke": "\u30dd\u30b1\u304c\u8db3\u308a\u306a\u3044\u3088\u3046\u3060\u3002",
-                "drinkNoRoom": "\u30d0\u30c3\u30b0\u304c\u3044\u3063\u3071\u3044\u3067\u53d7\u3051\u53d6\u308c\u306a\u3044\u3002",
-                "leaveHint": "\u3067\u3050\u3061\u307e\u3067\u3042\u308b\u3044\u3066\u3067\u308b \u00b7 [Esc]"
+                "drinkBody": "ツボツボが{{item}}のボトルをカウンターにすべらせた。{{price}}ポケだよ？",
+                "drinkYes": "注文する",
+                "drinkNo": "今夜はやめておく",
+                "drinkPoured": "かんぱい！{{item}}をバッグにしまった。",
+                "drinkBroke": "ポケが足りないようだ。",
+                "drinkNoRoom": "バッグがいっぱいで受け取れない。",
+                "leaveHint": "でぐちまであるいてでる · [Esc]"
             }
         }
     },
@@ -2927,5 +2927,42 @@
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
         "prev_page": "Previous page",
         "next_page": "Next page"
+    },
+    "dungeon": {
+        "log": {
+            "shop": {
+                "thief": "Kecleon: “Thief! Thief!”",
+                "bag-full": "Kecleon: “Your bag is full, friend! Make some room first.”",
+                "held-for-purchase": "You picked up the {{item}}. Kecleon wants {{amount}} Poké for it."
+            },
+            "iq": {
+                "counter-basher": "{{name}} countered with full force!",
+                "counter-hitter": "{{name}} struck back!"
+            },
+            "ability": {
+                "affected": "{{name}} was affected by {{source}}'s {{ability}}!",
+                "hurt": "{{name}} was hurt by {{source}}'s {{ability}}!",
+                "immobilized": "{{name}} was immobilized by {{source}}'s {{ability}}!"
+            },
+            "tile": {
+                "monster-house": "It’s a monster house!",
+                "stairs-sealed": "The staircase is sealed tight. A Key would turn that lock.",
+                "stairs-found": "You found stairs! Moving to the next floor...",
+                "poke-picked-up": "Picked up {{amount}} Poké!",
+                "item-picked-up": "You picked up a {{item}}!"
+            },
+            "trap": {
+                "floated-over": "{{name}} floated over a {{trap}}!",
+                "sensed": "{{name}} sensed a hidden trap and avoided it!",
+                "smashed": "{{name}} smashed the {{trap}}!",
+                "sprung": "Oh no! It's a {{trap}}!"
+            },
+            "mission": {
+                "rescue-thanks": "{{name}}: \"Thanks, homie!\"",
+                "rescue-away": "{{name}} was whisked to safety!",
+                "deliver-thanks": "{{name}}: \"Thanks, homie! Just what I needed!\"",
+                "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\""
+            }
+        }
     }
 }

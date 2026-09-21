@@ -2818,9 +2818,9 @@
                 "pad": "D-pad, stick or face buttons",
                 "touch": "Toca los carriles",
                 "comboWord": "combo",
-                "multiplier": "\u00d7{{mult}}",
+                "multiplier": "×{{mult}}",
                 "timeLeft": "quedan {{sec}} s",
-                "songProgress": "Avance de la canci\u00f3n",
+                "songProgress": "Avance de la canción",
                 "early": "Pronto",
                 "late": "Tarde",
                 "rank": "Rango",
@@ -2856,19 +2856,19 @@
                 "marquee": "EL ESTADIO",
                 "star": "Star Dancer",
                 "dj": "DJ",
-                "bar": "El Bar de los Sue\u00f1os",
-                "barPrompt": "Pide un {{item}} ({{price}} Pok\u00e9)",
+                "bar": "El Bar de los Sueños",
+                "barPrompt": "Pide un {{item}} ({{price}} Poké)",
                 "leavePrompt": "Salir del Estadio",
-                "zoomHint": "Mant\u00e9n pulsado para acercarte a ti \u2014 pru\u00e9balo al ritmo",
+                "zoomHint": "Mantén pulsado para acercarte a ti — pruébalo al ritmo",
                 "floorHint": "Flechas, WASD o stick para andar",
                 "drinkTitle": "{{item}}",
-                "drinkBody": "Shuckle desliza una botella de {{item}} por la barra. \u00bf{{price}} Pok\u00e9?",
+                "drinkBody": "Shuckle desliza una botella de {{item}} por la barra. ¿{{price}} Poké?",
                 "drinkYes": "Pedir una",
                 "drinkNo": "Esta noche no",
-                "drinkPoured": "\u00a1Salud! El {{item}} va a tu mochila.",
-                "drinkBroke": "No te llega el Pok\u00e9 para eso.",
-                "drinkNoRoom": "Tu mochila est\u00e1 demasiado llena.",
-                "leaveHint": "Ve a la puerta para salir \u00b7 [Esc]"
+                "drinkPoured": "¡Salud! El {{item}} va a tu mochila.",
+                "drinkBroke": "No te llega el Poké para eso.",
+                "drinkNoRoom": "Tu mochila está demasiado llena.",
+                "leaveHint": "Ve a la puerta para salir · [Esc]"
             }
         }
     },
@@ -2927,5 +2927,42 @@
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
         "prev_page": "Previous page",
         "next_page": "Next page"
+    },
+    "dungeon": {
+        "log": {
+            "shop": {
+                "thief": "Kecleon: “Thief! Thief!”",
+                "bag-full": "Kecleon: “Your bag is full, friend! Make some room first.”",
+                "held-for-purchase": "You picked up the {{item}}. Kecleon wants {{amount}} Poké for it."
+            },
+            "iq": {
+                "counter-basher": "{{name}} countered with full force!",
+                "counter-hitter": "{{name}} struck back!"
+            },
+            "ability": {
+                "affected": "{{name}} was affected by {{source}}'s {{ability}}!",
+                "hurt": "{{name}} was hurt by {{source}}'s {{ability}}!",
+                "immobilized": "{{name}} was immobilized by {{source}}'s {{ability}}!"
+            },
+            "tile": {
+                "monster-house": "It’s a monster house!",
+                "stairs-sealed": "The staircase is sealed tight. A Key would turn that lock.",
+                "stairs-found": "You found stairs! Moving to the next floor...",
+                "poke-picked-up": "Picked up {{amount}} Poké!",
+                "item-picked-up": "You picked up a {{item}}!"
+            },
+            "trap": {
+                "floated-over": "{{name}} floated over a {{trap}}!",
+                "sensed": "{{name}} sensed a hidden trap and avoided it!",
+                "smashed": "{{name}} smashed the {{trap}}!",
+                "sprung": "Oh no! It's a {{trap}}!"
+            },
+            "mission": {
+                "rescue-thanks": "{{name}}: \"Thanks, homie!\"",
+                "rescue-away": "{{name}} was whisked to safety!",
+                "deliver-thanks": "{{name}}: \"Thanks, homie! Just what I needed!\"",
+                "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\""
+            }
+        }
     }
 }
