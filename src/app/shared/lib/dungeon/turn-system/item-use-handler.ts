@@ -581,12 +581,22 @@ export class ItemUseHandler {
                     const tiles: { x: number; y: number }[] = [];
                     for (let x = 0; x < terrain.length; x++) {
                         for (let y = 0; y < terrain[x].length; y++) {
-                            if (terrain[x][y] !== 0) tiles.push({ x, y });
+                            // WALLS INCLUDED. The minimap draws explored
+                            // WALLS and nothing else (it is a glass overlay),
+                            // so the old `!== 0` filter revealed the whole
+                            // floor onto a map that then drew none of it.
+                            tiles.push({ x, y });
                         }
                     }
                     this.store.markExplored(tiles);
                 }
+                // …and on a darkness floor (doc 30 §1.3) the orb is a LAMP as
+                // well as a map: the field itself stays lit for the rest of
+                // the floor. Said separately, because "revealed" is about the
+                // minimap and this is about what you can see in front of you.
+                const lit = this.store.lightFloor?.() ?? false;
                 context.addMessage('The whole floor was revealed!');
+                if (lit) context.addMessage('The darkness lifted — the floor is lit!');
                 return true;
             }
             case 'confuse-foes':
