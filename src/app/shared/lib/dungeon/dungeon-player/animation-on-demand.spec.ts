@@ -221,6 +221,84 @@ describe('PMDAnimationDriver fallback for an unloaded animation', () => {
     });
 });
 
+/**
+ * The blank case, which is the one narrowing to a SINGLE animation makes
+ * reachable: a sprite that has nothing at all to fall back on.
+ *
+ * Everywhere else the driver degrades to something already loaded and
+ * repairs the real animation for the next play. With nothing loaded there
+ * is no "next play" — a standing NPC is played exactly once, at creation —
+ * so the repair has to put itself on screen when it lands, or the keeper is
+ * an invisible sprite with a shadow under it.
+ */
+describe('PMDAnimationDriver with nothing playable at all', () => {
+    /** A manager scoped to a name the manifest does not have: loads nothing. */
+    async function emptyManager(manifestAnims: readonly string[]) {
+        const fake = fakePhaserScene(makeSpriteManifest(manifestAnims, { id: '0025' }));
+        const manager = new PokemonSpriteManager(fake.scene, '0025', {
+            animations: ['Bounce'],
+        });
+        manager.preloadManifest();
+        fake.scene.load.start();
+        await manager.initialize();
+        expect(manager.getAnimationNames()).toEqual([]);
+        const driver = new PMDAnimationDriver(fake.scene, manager);
+        const { sprite } = driver.initSprites(0, 0);
+        return { fake, manager, driver, sprite: sprite as unknown as { played: string[] } };
+    }
+
+    it('setIdle does not throw, and asks for the Idle it is missing', async () => {
+        const { manager, driver, sprite } = await emptyManager(MANIFEST_ANIMS);
+        const upgrade = vi.spyOn(manager, 'loadAnimations');
+
+        expect(() => driver.setIdle('down')).not.toThrow();
+
+        expect(upgrade).toHaveBeenCalledWith(['Idle']);
+        // …and the idle is on screen once the load lands, with no second
+        // play call from anyone.
+        await Promise.all(upgrade.mock.results.map(r => r.value));
+        expect(sprite.played).toEqual([manager.getAnimationKey('Idle', 'down')]);
+    });
+
+    it('asks for Walk when the variant has no Idle to ask for', async () => {
+        const { manager, driver, sprite } = await emptyManager(['Walk', 'Attack']);
+        const upgrade = vi.spyOn(manager, 'loadAnimations');
+
+        driver.setIdle('down');
+
+        expect(upgrade).toHaveBeenCalledWith(['Walk']);
+        await Promise.all(upgrade.mock.results.map(r => r.value));
+        expect(sprite.played).toEqual([manager.getAnimationKey('Walk', 'down')]);
+    });
+
+    it('asks for nothing at all when the variant has neither', async () => {
+        const { manager, driver, sprite } = await emptyManager(['Attack', 'Hurt']);
+        const upgrade = vi.spyOn(manager, 'loadAnimations');
+
+        expect(() => driver.setIdle('down')).not.toThrow();
+
+        expect(upgrade).not.toHaveBeenCalled();
+        expect(sprite.played).toEqual([]);
+    });
+
+    it('does not interrupt a sprite that found something to play meanwhile', async () => {
+        const { fake, manager } = await narrowManager(['Walk']);
+        const driver = new PMDAnimationDriver(fake.scene, manager);
+        const { sprite } = driver.initSprites(0, 0);
+        const upgrade = vi.spyOn(manager, 'loadAnimations');
+
+        // Idle is missing but Walk is loaded, so the sprite is never blank:
+        // the upgrade must land without stopping the walk fallback.
+        driver.setIdle('down');
+        expect(upgrade).toHaveBeenCalledWith(['Idle']);
+        await Promise.all(upgrade.mock.results.map(r => r.value));
+
+        expect((sprite as unknown as { played: string[] }).played).toEqual([
+            manager.getAnimationKey('Walk', 'down'),
+        ]);
+    });
+});
+
 describe('the missing-animation warning', () => {
     /**
      * `isDevMode()` reads the `ngDevMode` global on every call, so flipping
