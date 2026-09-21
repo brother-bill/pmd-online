@@ -316,6 +316,16 @@ warns about and does not prevent.
 (new; none of the three existing homes is neutral, and `dojo-tickets.ts` living
 under `lib/multiplayer/` is already wrong for something the solo dojo depends on):
 
+> **Status, 2026-09-21 (docs passthrough): half taken.** The **move** happened
+> — `shared/lib/economy/` exists and `dojo-tickets.ts` lives there now, beside
+> `daily-records.ts`, so the "wrong home" half of this finding is closed. The
+> **merge** did not: there is no `ticket-ledger.ts` and no `TicketCurrency`.
+> `dojo-tickets.ts` and `shared/lib/minigames/yard-tickets.ts` are still two
+> modules doing the same job, and the pond's is a third. What did land in
+> between is the day-key split (`libs/pmd-contracts/src/day-key.ts`): every
+> ticket cap now stamps `localDayKey`, which removes the specific drift this
+> finding was most worried about. Grep `ticket-ledger` and you get nothing.
+
 ```ts
 type TicketCurrency = 'dojo' | 'yard' | 'pond';
 interface TicketLedger { day: string; earned: number; spent: number; held: number }
