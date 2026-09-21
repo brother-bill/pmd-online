@@ -257,6 +257,29 @@ interface StairsVotePayload {
 }
 
 const APP_ID = 'pmd-online';
+/**
+ * How long a chat line waits for the mesh, and how many may wait (see
+ * `sendChat`).
+ *
+ * `joinRoom` returns instantly; the WebRTC connections behind it take seconds
+ * — a relay round trip, an offer/answer, ICE. A Trystero action sends to the
+ * peers connected AT THAT MOMENT, so anything said in that window is
+ * delivered to nobody and reports nothing: `send` resolves, the sender's own
+ * log line appears, and the message is simply gone. That is the owner's "I am
+ * not seeing my party member's chat messages" (2026-09-21) — the first thing
+ * you say is the thing you say straight after joining, which is exactly the
+ * window, and it is one-sided because the player who has been in the room a
+ * while has a mesh already.
+ *
+ * Only CHAT gets this. Every other channel here is state that re-asserts
+ * itself (presence heartbeats, floor events replay from the journal, a
+ * snapshot can be re-requested); a sentence is said once and, unsent, is
+ * lost. The window is short because a held line must still read as live when
+ * it lands, and the queue is small because `ChatSendThrottle` caps a sender
+ * at one line per second anyway.
+ */
+const CHAT_HOLD_MS = 15_000;
+const CHAT_HOLD_MAX = 10;
 // Up to 8 players per session including self. Trystero is a full WebRTC
 // mesh, so connection count grows quadratically — 8 is the practical top.
 const MAX_PEERS = 7;
@@ -405,6 +428,8 @@ export class PartySessionService {
     private sendTableSnapAction?: (payload: TableSnapshot, to: string) => void;
     private sendHomeSnapAction?: (payload: unknown, to: string) => void;
     private sendChatAction?: (payload: ChatPayload) => void;
+    /** Chat said before anyone was reachable — see `sendChat`. */
+    private pendingChat: { payload: ChatPayload; at: number }[] = [];
 
     createParty(): string | null {
         const code = generateShareCode();
@@ -570,6 +595,11 @@ export class PartySessionService {
         this.room.onPeerJoin = () => {
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
+            // …and anything we said into an empty room now has an ear. Sent
+            // AFTER presence so the receiver already knows whose line it is
+            // (ChatService parks a line from an unknown peer; this keeps that
+            // from being the common case rather than the fallback).
+            this.flushPendingChat();
         };
 
         this.room.onPeerLeave = peerId => {
@@ -615,6 +645,9 @@ export class PartySessionService {
         this.sendTableSnapAction = undefined;
         this.sendHomeSnapAction = undefined;
         this.sendChatAction = undefined;
+        // Nothing held for one party may reach the next one (doc 23's session
+        // rule is the same reason ChatService wipes its log here).
+        this.pendingChat = [];
         this._shareCode.set(null);
         this._peers.set(new Map());
     }
@@ -711,9 +744,49 @@ export class PartySessionService {
         this.sendHomeSnapAction?.(snapshot, toPeerId);
     }
 
-    /** Party chat broadcast (doc 23) — ChatService owns validation/throttle. */
+    /**
+     * Party chat broadcast (doc 23) — ChatService owns validation/throttle.
+     *
+     * Held rather than dropped while the mesh is still coming up (see
+     * `CHAT_HOLD_MS`). `isActive()` is true the instant `joinParty` returns,
+     * but nobody is reachable yet, and a send into that gap is silent loss.
+     */
     sendChat(payload: ChatPayload): void {
-        this.sendChatAction?.(payload);
+        if (!this.sendChatAction) return;
+        if (this.connectedPeerCount() === 0) {
+            this.pendingChat.push({ payload, at: Date.now() });
+            if (this.pendingChat.length > CHAT_HOLD_MAX) this.pendingChat.shift();
+            return;
+        }
+        this.sendChatAction(payload);
+    }
+
+    /** Peers with a live connection — NOT `peers()`, which needs presence too. */
+    private connectedPeerCount(): number {
+        try {
+            return Object.keys(this.room?.getPeers() ?? {}).length;
+        } catch {
+            // getPeers is Trystero's, and a fake transport in a spec need not
+            // have it — treat "cannot tell" as connected so a test double
+            // sees sends rather than a queue that never drains.
+            return 1;
+        }
+    }
+
+    /**
+     * Send what was held while the room had nobody in it. Anything that has
+     * been waiting longer than the window is dropped instead: a line that
+     * arrives a minute late reads as a ghost of a conversation, and the
+     * sender has long since seen it in their own log.
+     */
+    private flushPendingChat(): void {
+        if (this.pendingChat.length === 0) return;
+        const queue = this.pendingChat;
+        this.pendingChat = [];
+        const cutoff = Date.now() - CHAT_HOLD_MS;
+        for (const { payload, at } of queue) {
+            if (at >= cutoff) this.sendChatAction?.(payload);
+        }
     }
 
     /** Non-host → host: submit an intent for validation (doc 10 §2). */
