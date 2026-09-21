@@ -25,6 +25,7 @@ import { GuildGroundsScene } from '../district/guild-grounds.scene';
 import { LandingScene } from '../district/landing.scene';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
+import { PartyRejoinService } from '../../services/party/party-rejoin.service';
 import { ProgressService } from '../../services/progress/progress.service';
 import { DungeonSelectDialogComponent } from '../../../shared/components/dialog/dungeon-select-dialog/dungeon-select-dialog.component';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
@@ -32,6 +33,7 @@ import { StorageDialogComponent } from '../../../shared/components/dialog/storag
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
+import { AppraisalDialogComponent } from '../../../shared/components/dialog/appraisal-dialog/appraisal-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -177,6 +179,7 @@ interface RoadState {
 export class HubWorldScene extends DistrictScene {
     private readonly grants = inject(ItemGrantService);
     private readonly run = inject(DungeonRunService);
+    private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
     private readonly raidSchedule = inject(RaidScheduleService);
     private readonly dailyCycle = inject(DailyCycleService);
@@ -403,6 +406,19 @@ export class HubWorldScene extends DistrictScene {
             if (this.run.isActive()) return;
             void this.followPartyRun(payload);
         };
+        // Reload → rejoin (doc 10 §2). The hub is where this runs, not boot:
+        // presence would otherwise claim we are standing in the square while
+        // the title card is still up. One attempt per session — the service
+        // holds the latch — and the follow-up question is asked only if it
+        // actually got us back into a room.
+        this.rejoin.attemptRejoin();
+        this.rejoin.followRejoinedParty(run => {
+            // Hub answer (or nobody answering) is "stay here", which is where
+            // we already are. A dungeon answer takes the ordinary follow
+            // path: same seed, same floor, same dialogs about parked runs.
+            if (!run || this.run.isActive() || !this.scene.isActive()) return;
+            void this.followPartyRun(run, true);
+        });
         // A teammate flourished a move — replay it on their ghost
         this.session.onEmote = (moveName, fromPeerId) =>
             this.playGhostEmote(fromPeerId, moveName);
@@ -595,6 +611,11 @@ export class HubWorldScene extends DistrictScene {
                 return;
             case 'plot':
                 await this.openTownStation('plot');
+                return;
+            // Xatu's appraisal (doc 30 §1.3.4): the counter that opens the
+            // deposit boxes an expedition carried home.
+            case 'appraisal':
+                this.openSimpleDialog(AppraisalDialogComponent);
                 return;
         }
     }
@@ -2132,13 +2153,23 @@ export class HubWorldScene extends DistrictScene {
      * broken party) and any open dialog is closed before the handoff (a
      * stray dialog would gate input over the dungeon).
      */
-    private async followPartyRun(payload: {
-        dungeonId: string;
-        runSeed: number;
-        floor?: number;
-        missions?: Mission[];
-        raidWeekKey?: string;
-    }): Promise<void> {
+    private async followPartyRun(
+        payload: {
+            dungeonId: string;
+            runSeed: number;
+            floor?: number;
+            missions?: Mission[];
+            raidWeekKey?: string;
+        },
+        /**
+         * The party is ALREADY down there (a whereabouts answer), as opposed
+         * to setting off now (a live `runStart`). Carried rather than
+         * guessed — the payloads are identical — because it decides whether
+         * the first floor is built from the seed alone or taken from the
+         * host (doc 10 §2 cold join).
+         */
+        inProgress = false,
+    ): Promise<void> {
         const dungeonName = this.runDisplayName(payload.dungeonId);
 
         // Our team is down awaiting rescue: story follows are blocked, and
@@ -2214,6 +2245,7 @@ export class HubWorldScene extends DistrictScene {
         }
         // The starter's missions are the run's missions for everyone
         this.run.setSharedMissions(payload.missions ?? null);
+        if (inProgress) this.run.setJoiningInProgress();
         void this.changeScene();
     }
 

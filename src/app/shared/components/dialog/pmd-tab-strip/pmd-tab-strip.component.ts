@@ -1,0 +1,516 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    computed,
+    inject,
+    input,
+    output,
+} from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import {
+    DIALOG_TAB_ACTIONS,
+    INPUT_ACTIONS,
+} from '../../../config/input-bindings.config';
+import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
+import { acceptsTypedText } from '../../../lib/input/typed-text';
+
+/** One tab: the value the dialog switches on, and what the strip prints. */
+export interface PmdTab<K extends string = string> {
+    readonly key: K;
+    readonly label: string;
+    /**
+     * A trailing count, printed quieter than the label — "Here 4". Part of
+     * the button's accessible name on purpose (not `aria-hidden`): how many
+     * are on a side is the reason to switch to it, and it is the only place
+     * that number appears before you do.
+     */
+    readonly badge?: string | number;
+}
+
+/**
+ * Pad actions, namespaced per doc 10's two input worlds.
+ * `LibGamepadService.registerAction` is keyed by name on a ROOT singleton, so
+ * the count below is what stops the first of two live strips (a dialog opened
+ * over a dialog) from unregistering the survivor's binding on teardown.
+ */
+const PAD = {
+    PREV: 'pmdTabStripPrev',
+    NEXT: 'pmdTabStripNext',
+} as const;
+
+/** Live strips per gamepad service — see `padHolders` in the cursor list. */
+const padHolders = new WeakMap<LibGamepadService, number>();
+
+/** Unique ids, so two strips in one document cannot collide. */
+let stripSeq = 0;
+
+/**
+ * What counts as "the first thing in the panel a player can be put on".
+ * `tabindex="-1"` is excluded everywhere for `DialogService`'s reason: a
+ * widget with its own roving tabindex parks -1 on everything that is not its
+ * cursor, and that is precisely the claim "I am not a stop".
+ */
+const FOCUSABLE_SELECTOR = [
+    'button:not([disabled])',
+    '[href]',
+    'input:not([disabled])',
+    'select:not([disabled])',
+    'textarea:not([disabled])',
+    '[tabindex]',
+]
+    .map(part => `${part}:not([tabindex="-1"])`)
+    .join(', ');
+
+/**
+ * The one tab strip every tabbed dialog uses.
+ *
+ * ## Why it exists
+ *
+ * The owner, 2026-09-21: "for dialogs like kangashkan storage that have
+ * multiple tabs, i should be able to cycle through them with LB/RB (use
+ * labels), or equivalent keyboard control as well labeled based on current
+ * game input (it switched from controller to keyboard constantly as a
+ * player) … Same for all other tabbed dialogs (hopefully this is using a
+ * shared component we can fix everywhere)."
+ *
+ * It was not. Twelve dialogs had a tab strip and there were TWO shapes of it:
+ * four wrapped `@angular/aria`'s `ngTabList`, eight hand-rolled a
+ * `<div role="tablist">` of plain buttons with a roving `tabindex` written
+ * out by hand (and three of those forgot the roving tabindex, so every tab
+ * was a Tab stop). This is the one, and it owns the four things that were
+ * being re-authored per dialog: the roles and the roving tab stop, the arrow
+ * keys, the shoulder/keyboard cycling, and the labels that say which.
+ *
+ * ## The shoulders, and where paging went
+ *
+ * LB/RB were already bound — to PAGE TURNING, inside these very dialogs
+ * (`PmdCursorListDirective`, `PmdIconGridDirective`, the register's own
+ * pager). Tabs could not take them until paging had somewhere to go, and the
+ * obvious somewhere (the d-pad, which is what the owner suggested next)
+ * collides with the cursor: `DialogService.forwardToArrowOwner` already turns
+ * every d-pad press inside a dialog into a real arrow `keydown` on the
+ * focused grid, deliberately, so one bridge serves keyboard and pad. A d-pad
+ * page binding would make the same press both move the selection and turn
+ * the page.
+ *
+ * So paging went two places, neither of them a second meaning on a button
+ * that already has one:
+ * - **Past the edge of a page**, on the arrows and therefore on the d-pad —
+ *   Right on the last cell turns to the next page and lands on its first row
+ *   (`PmdIconGridDirective.onKeydown`). From the player's side that IS "the
+ *   d-pad changes pages", with no new button and no divergence between
+ *   keyboard and pad.
+ * - **The TRIGGERS** (`DIALOG_PAGE_PREV`/`NEXT`), for the explicit form and
+ *   for the one-dimensional `appPmdCursorList`, whose cursor has no page
+ *   edge to clamp against — it scrolls a row at a time, so there is no
+ *   "past the edge" event to hang a page turn on. The triggers are also what
+ *   the on-screen touch deck's L/R pills send, so paging is reachable by
+ *   finger for the first time; LB/RB never were.
+ *
+ * ## Labels follow the device
+ *
+ * `InputDeviceService.device()` is driven by real hardware edges, so the cue
+ * either side of the strip says `LB`/`RB` on a pad and `Q`/`E` on a keyboard
+ * and flips live, mid-dialog, as the player switches — which the owner says
+ * they do constantly. On touch it says nothing: there is no shoulder on the
+ * deck to press and the tabs are right there to tap. The pair itself comes
+ * from `InputBindingsService`, never from a letter in this template, so a
+ * remap re-labels the strip.
+ *
+ * The cue is decoration (`aria-hidden`): the same sentence is in the
+ * `sr-only` line the tablist points at with `aria-describedby`, where it is
+ * one announced sentence rather than two floating glyphs.
+ *
+ * ## Where focus goes
+ *
+ * Switching tabs destroys the panel that had focus, so the strip has to put
+ * it somewhere. Press the shoulder from INSIDE the strip and it stays on the
+ * newly selected tab; press it from anywhere else in the dialog (the grid,
+ * where a player actually is) and focus lands on the first focusable thing
+ * in the new panel — the grid's own roving cell. Landing on the tab instead
+ * would cost a press to get back to the list on every switch.
+ *
+ * ## The two surfaces that deliberately do NOT use this
+ *
+ * The home editor's palette (`home-editor.component.ts`) has a tablist whose
+ * tabs are its PANES, and it already cycles them on its own bindings —
+ * `HOME_PANE_NEXT`/`HOME_PANE_PREV`, one of which is LB. It is an overlay
+ * over the canvas, not a dialog, so `DialogService.drivesInput` would never
+ * say yes for it anyway. The `?debug` asset gallery is not a game surface.
+ */
+@Component({
+    selector: 'app-pmd-tab-strip',
+    standalone: true,
+    exportAs: 'pmdTabStrip',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <!-- The cues flank the tablist rather than sitting inside it: a
+             tablist owns TABS, and a stray span among them is both an ARIA
+             structure error and the thing that makes ":nth-child(2)" stop
+             meaning "the second tab". -->
+        <div class="row">
+            @if (cue(); as shortcut) {
+            <span class="cue" aria-hidden="true">{{ shortcut.prev }}</span>
+            }
+            <div
+                class="strip"
+                role="tablist"
+                data-pmd-arrow-owner
+                [attr.aria-label]="ariaLabel() || null"
+                [attr.aria-describedby]="cue() ? hintId : null"
+                (keydown)="onKeydown($event)">
+                @for (tab of tabs(); track tab.key) {
+                <!-- Gamepad confirm dispatches click without a pointerdown. -->
+                <button
+                    type="button"
+                    role="tab"
+                    class="pmd-button tab"
+                    [id]="tabId(tab.key)"
+                    [class.active]="selected() === tab.key"
+                    [attr.aria-selected]="selected() === tab.key"
+                    [attr.aria-controls]="selected() === tab.key ? panelId(tab.key) : null"
+                    [attr.tabindex]="selected() === tab.key ? 0 : -1"
+                    (click)="choose(tab.key, true)">
+                    {{ tab.label }}
+                    @if (tab.badge !== undefined) {
+                    <span class="badge">{{ tab.badge }}</span>
+                    }
+                </button>
+                }
+            </div>
+            @if (cue(); as shortcut) {
+            <span class="cue" aria-hidden="true">{{ shortcut.next }}</span>
+            }
+        </div>
+        @if (cue()) {
+        <p class="sr-only" [id]="hintId">{{ hint() }}</p>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                display: block;
+            }
+
+            .row {
+                display: flex;
+                align-items: stretch;
+                gap: 4px;
+            }
+
+            .strip {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: stretch;
+                flex: 1 1 auto;
+                min-width: 0;
+                gap: 4px;
+            }
+
+            /*
+             * Two custom properties rather than two inputs, and rather than
+             * a consumer reaching in: they are the only things an adopter has
+             * needed to vary (the Wares counter's eleven shelves must NOT
+             * shrink below their labels, because shrinking is what stops a
+             * wrap from happening, and they are set a point smaller to fit).
+             * Custom properties inherit THROUGH emulated encapsulation, so
+             * this keeps the one ::ng-deep out of the codebase.
+             */
+            .tab {
+                flex: var(--pmd-tab-flex, 1 1 auto);
+                /* 24 CSS px is WCAG 2.2 AA's minimum target (2.5.8). The font
+                   scale compensates a design-space transform; a CDK pane's
+                   zoom only ever enlarges it. */
+                min-height: calc(24px * var(--ui-font-scale, 1));
+                box-sizing: border-box;
+                /* 5px, not less: the frame paints its focus ring 5px in from
+                   the border edge, so anything tighter puts the ring on the
+                   label (dialog-focus-indicator.spec.ts). */
+                padding: 5px 8px;
+                font-size: var(--pmd-tab-font-size, calc(12px * var(--ui-font-scale, 1)));
+                /* Screen space re-resolves AND re-rounds 'normal' at every
+                   used font size, so a strip in a zoomed pane stops tracking
+                   the viewport — state the box (ui-scale.config.ts). */
+                line-height: 1.2;
+                cursor: pointer;
+            }
+
+            /* Underlined AND filled — never colour alone (WCAG 1.4.1). The
+               attribute, not a class, so the style cannot drift from what AT
+               is told. */
+            .tab[aria-selected='true'] {
+                background: rgba(255, 255, 255, 0.25);
+                color: var(--pmd-gold-bright);
+                border-color: var(--pmd-gold-bright);
+                text-decoration: underline;
+                text-underline-offset: 3px;
+            }
+
+            .badge {
+                margin-left: 4px;
+                opacity: 0.7;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            /* The device cue: which button changes tab, right where the tabs
+               are. Decoration — the sentence AT hears is the sr-only line. */
+            .cue {
+                display: flex;
+                align-items: center;
+                flex: 0 0 auto;
+                padding: 0 4px;
+                border: 1px solid rgba(255, 255, 255, 0.35);
+                border-radius: 4px;
+                background: rgba(255, 255, 255, 0.08);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                /* Its own box: LB/RB/Q/E are game-font glyphs but ↑↓ and the
+                   pad circles are not, and one cue must not be taller than
+                   the other or the strip reflows when the device changes. */
+                line-height: 1.2;
+                opacity: 0.85;
+            }
+
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
+            }
+        `,
+    ],
+})
+export class PmdTabStripComponent<K extends string = string> {
+    readonly tabs = input.required<readonly PmdTab<K>[]>();
+    readonly selected = input.required<K>();
+    /**
+     * The tab the player asked for. Paired with `selected` as a controlled
+     * component rather than a `model()`, because every adopter already does
+     * more on a switch than assign (the shop brings its cursor home, the
+     * register reloads a page) — and because a two-way binding onto a
+     * `signal<'buy' | 'sell'>` cannot type-check against a `string` write.
+     */
+    readonly selectedChange = output<K>();
+    readonly ariaLabel = input('');
+
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly documentRef = inject(DOCUMENT);
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly soundFx = inject(LibSoundFxService);
+    private readonly dialogs = inject(DialogService);
+    private readonly bindings = inject(InputBindingsService);
+    private readonly injector = inject(Injector);
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly trans = inject(TranslationService);
+
+    /** Public: the cue reads it, and so does every adopter's own hint row. */
+    readonly inputDevice = inject(InputDeviceService);
+
+    private readonly seq = ++stripSeq;
+    protected readonly hintId = `pmd-tabs-${this.seq}-hint`;
+
+    /**
+     * What to print either side of the strip, or null when there is nothing
+     * to print: one tab (nothing to cycle to) or a touch device (no shoulder
+     * on the deck, and the tabs are a tap away).
+     */
+    protected readonly cue = computed<{ prev: string; next: string } | null>(() => {
+        if (this.tabs().length < 2) return null;
+        const prev = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_TAB_PREV);
+        const next = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_TAB_NEXT);
+        return prev && next ? { prev, next } : null;
+    });
+
+    protected readonly hint = computed(() => {
+        const shortcut = this.cue();
+        if (!shortcut) return '';
+        return this.trans.instant('story.common.tabs.hint', {
+            prev: shortcut.prev,
+            next: shortcut.next,
+        }) as string;
+    });
+
+    constructor() {
+        const holders = padHolders.get(this.gamepad) ?? 0;
+        if (holders === 0) this.registerPad();
+        padHolders.set(this.gamepad, holders + 1);
+
+        const pad = this.gamepad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down') return;
+            if (event.action !== PAD.PREV && event.action !== PAD.NEXT) return;
+            // Pad actions are global and every strip in the app sees this
+            // one, so the dialog that the pad is actually driving is the
+            // only one allowed to answer.
+            if (!this.dialogs.drivesInput(this.host.nativeElement)) return;
+            this.cycle(event.action === PAD.NEXT ? 1 : -1);
+        });
+
+        this.documentRef.addEventListener('keydown', this.onDocumentKeydown, true);
+        this.destroyRef.onDestroy(() => {
+            this.documentRef.removeEventListener('keydown', this.onDocumentKeydown, true);
+            pad.unsubscribe();
+            const left = (padHolders.get(this.gamepad) ?? 1) - 1;
+            padHolders.set(this.gamepad, left);
+            if (left === 0) {
+                this.gamepad.unregisterAction(PAD.PREV);
+                this.gamepad.unregisterAction(PAD.NEXT);
+            }
+        });
+    }
+
+    // ─── ids the panel wires itself to ───
+
+    /** `aria-labelledby` for the panel this tab controls. */
+    tabId(key: K): string {
+        return `pmd-tabs-${this.seq}-tab-${key}`;
+    }
+
+    /** What the panel must carry as its `id`, so focus can land in it. */
+    panelId(key: K): string {
+        return `pmd-tabs-${this.seq}-panel-${key}`;
+    }
+
+    // ─── input ───
+
+    /**
+     * The strip's own keys, which are also the d-pad's: the tablist carries
+     * `data-pmd-arrow-owner`, so `DialogService` hands it Left/Right rather
+     * than walking the dialog's controls with them.
+     *
+     * Up/Down are handed BACK to that walk. A tab strip that clamps and eats
+     * all four arrows is a 2.1.1 keyboard trap on a pad, which has no Tab.
+     */
+    protected onKeydown(event: KeyboardEvent): void {
+        const tabs = this.tabs();
+        switch (event.key) {
+            case 'ArrowRight':
+                this.cycle(1, true);
+                break;
+            case 'ArrowLeft':
+                this.cycle(-1, true);
+                break;
+            case 'Home':
+                if (tabs.length > 0) this.choose(tabs[0].key, true);
+                break;
+            case 'End':
+                if (tabs.length > 0) this.choose(tabs[tabs.length - 1].key, true);
+                break;
+            case 'ArrowUp':
+            case 'ArrowDown':
+                this.dialogs.walkFocus(event.key === 'ArrowDown' ? 1 : -1);
+                break;
+            default:
+                // Enter/Space belong to the focused tab button; taking them
+                // here would double-fire the selection.
+                return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+    }
+
+    /**
+     * The shoulders' keyboard half, listened for on the document because the
+     * whole point is that it works from wherever the player is — the grid,
+     * the footer, a details pane — and not only from the strip.
+     *
+     * Capture phase so a widget that stops propagation cannot silently eat
+     * it, and declined on anything that takes typed text: `E` is a letter of
+     * someone's team name before it is a shortcut (`acceptsTypedText`).
+     */
+    private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
+        if (event.defaultPrevented || event.isComposing) return;
+        if (!this.dialogs.drivesInput(this.host.nativeElement)) return;
+        if (acceptsTypedText(event.target)) return;
+        const action = this.bindings.actionFor(event, DIALOG_TAB_ACTIONS);
+        if (!action) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.cycle(action === INPUT_ACTIONS.DIALOG_TAB_NEXT ? 1 : -1);
+    };
+
+    // ─── commands ───
+
+    /** One tab along, wrapping — the ends are where a cycle is most useful. */
+    private cycle(delta: 1 | -1, fromStrip = false): void {
+        const tabs = this.tabs();
+        if (tabs.length < 2) return;
+        const at = tabs.findIndex(tab => tab.key === this.selected());
+        const next = tabs[(Math.max(0, at) + delta + tabs.length) % tabs.length];
+        this.choose(next.key, fromStrip || this.holdsFocus());
+    }
+
+    /**
+     * Select a tab and put focus where the player can keep going from.
+     *
+     * `keepInStrip` is "the press came from the strip" — a click, an arrow on
+     * a tab, a shoulder pressed while a tab had focus. Everything else came
+     * from inside the panel that is about to be destroyed, and focus has to
+     * be re-homed or it falls to `<body>` and the next press does nothing.
+     */
+    protected choose(key: K, keepInStrip: boolean): void {
+        if (key === this.selected()) {
+            if (keepInStrip) this.focusSelectedTab();
+            return;
+        }
+        this.selectedChange.emit(key);
+        this.blip();
+        // After the next render, never now: the panel to focus into does not
+        // exist yet — this press is what builds it.
+        afterNextRender(() => (keepInStrip ? this.focusSelectedTab() : this.focusPanel(key)), {
+            injector: this.injector,
+        });
+    }
+
+    // ─── internals ───
+
+    private holdsFocus(): boolean {
+        return this.host.nativeElement.contains(this.documentRef.activeElement);
+    }
+
+    private focusSelectedTab(): void {
+        this.host.nativeElement
+            .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+            ?.focus();
+    }
+
+    /**
+     * Into the new panel, on the first thing that can hold focus — for the
+     * grid dialogs that is the grid's own roving cell, which is exactly where
+     * the player was before the switch. The selected tab is the fallback, for
+     * a panel that is still empty (a list whose data arrives from RxDB a beat
+     * later) or holds nothing focusable at all.
+     */
+    private focusPanel(key: K): void {
+        const panel = this.documentRef.getElementById(this.panelId(key));
+        const target = panel?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+        if (target) target.focus();
+        else this.focusSelectedTab();
+    }
+
+    private registerPad(): void {
+        this.gamepad.registerAction(PAD.PREV, {
+            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_TAB_PREV)] },
+        });
+        this.gamepad.registerAction(PAD.NEXT, {
+            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_TAB_NEXT)] },
+        });
+    }
+
+    /** The same navigate blip the dialog walk and the game menus play. */
+    private blip(): void {
+        this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+    }
+}

@@ -21,6 +21,7 @@ export const AppEvents = {
     PEER_ITEM_HIT: 'peer-item-hit',
     PEER_ATTACK_HIT: 'peer-attack-hit',
     ITEM_GIVEN: 'item-given',
+    HELD_ITEM_STICKY: 'held-item-sticky',
     ITEM_DROPPED: 'item-dropped',
     ITEM_STAT_BOOST: 'item-stat-boost',
     ITEM_IQ_GAIN: 'item-iq-gain',
@@ -41,6 +42,8 @@ export const AppEvents = {
     HIDDEN_STAIRS_REVEALED: 'hidden-stairs-revealed',
     /** The player accepted the hidden staircase: detour to the secret room. */
     HIDDEN_STAIRS_TAKEN: 'hidden-stairs-taken',
+    /** A Key turned a sealed staircase: detour to the chamber (doc 30 §1.3.3). */
+    SEALED_STAIRS_TAKEN: 'sealed-stairs-taken',
     RETURN_TO_HUB: 'return-to-hub',
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
@@ -181,6 +184,18 @@ export interface EventMap {
         itemKey: string;
         returnedItemKey: string | null;
     };
+    /**
+     * A held item got stuck, or came unstuck (doc 30 §1.4). The Sticky Trap
+     * and the Cleanse Orb both raise it and the scene persists the flag to
+     * the holder's roster entry, exactly like `ITEM_GIVEN` persists the item
+     * itself — that immediacy is what makes stickiness survive a reload, a
+     * collapse and a sync without a second field in the run quicksave.
+     */
+    [AppEvents.HELD_ITEM_STICKY]: {
+        /** 'player' for the leader, otherwise the ally's roster id. */
+        targetId: string;
+        sticky: boolean;
+    };
     /** Full-bag swap dropped a stack onto a tile (doc 06 §3.1). */
     [AppEvents.ITEM_DROPPED]: {
         x: number;
@@ -210,6 +225,7 @@ export interface EventMap {
     [AppEvents.SCREEN_FLASH]: { preset: ScreenFlashPreset };
     [AppEvents.HIDDEN_STAIRS_REVEALED]: { x: number; y: number };
     [AppEvents.HIDDEN_STAIRS_TAKEN]: { floor: number };
+    [AppEvents.SEALED_STAIRS_TAKEN]: { floor: number };
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
     /** Rest: park the run (quicksave) and return home; resume from the board. */

@@ -30,13 +30,15 @@ export const JOIN_ROOM = new InjectionToken<typeof joinRoom>('trystero joinRoom'
 });
 import { SaveService } from '../save/save.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
-import { generateShareCode } from './share-code';
+import { generateShareCode, normalizeShareCode } from './share-code';
+import { forgetParty, recallParty, rememberParty, touchParty } from './remembered-party';
 import type {
     DojoStartPayload,
     FloorEvent,
     FloorHistoryRequest,
     FloorHistoryPage,
     IntentEnvelope,
+    PartyWhereabouts,
     RunStartPayload,
 } from '../../../shared/lib/multiplayer/protocol';
 import {
@@ -50,6 +52,7 @@ import {
     parseTableEvent,
     parseTableIntentEnvelope,
     parseTableSnapshot,
+    parseWhereabouts,
 } from '../../../shared/lib/multiplayer/parse';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import type {
@@ -245,14 +248,22 @@ interface TableSnapshotRequestPayload {
 
 /**
  * Stair vote messages (doc 10 §3): which floor's stairs opened the window,
- * and whether they were the HIDDEN staircase (doc 30 §1.3) — the party has
- * to agree on the destination, not just on leaving, or one peer walks into
- * a secret room the others never built.
+ * and WHERE they lead (doc 30 §1.3) — the party has to agree on the
+ * destination, not just on leaving, or one peer walks into a secret room the
+ * others never built.
  */
 interface StairsVotePayload {
     [key: string]: number;
     floor: number;
-    /** 1 = the hidden staircase's secret-room detour. Absent on readiness. */
+    /**
+     * `DETOUR_WIRE_CODE` — 0 = the floor's own exit, otherwise which
+     * one-floor detour (treasure room / Secret Bazaar / sealed chamber).
+     *
+     * A code and not a flag since doc 30 §1.3.2 gave the hidden staircase a
+     * second destination: the name stays `secret` because it is the same
+     * field on the same wire, and the scene decodes it through
+     * `detourFromWireCode`. Always 0 on readiness.
+     */
     secret: number;
 }
 
@@ -393,6 +404,14 @@ export class PartySessionService {
     onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
     /** A party member sent chat (doc 23) — ChatService validates + logs it. */
     onChat?: (payload: ChatPayload, fromPeerId: string) => void;
+    /**
+     * Someone joined and asked where the party is. Answered by
+     * `PartyRejoinService` from our own location + run, targeted back at
+     * the asker — everyone else in the room already knows.
+     */
+    onWhereRequest?: (fromPeerId: string) => void;
+    /** A peer told us where they are; the rejoiner follows it (doc 10 §2). */
+    onWhereabouts?: (payload: PartyWhereabouts, fromPeerId: string) => void;
 
     // ─── Play Yard tables (doc 26 §2) ───
     /** Table host: validate an incoming table intent. */
@@ -428,6 +447,8 @@ export class PartySessionService {
     private sendTableSnapAction?: (payload: TableSnapshot, to: string) => void;
     private sendHomeSnapAction?: (payload: unknown, to: string) => void;
     private sendChatAction?: (payload: ChatPayload) => void;
+    private sendWhereRequestAction?: () => void;
+    private sendWhereaboutsAction?: (payload: PartyWhereabouts, to: string) => void;
     /** Chat said before anyone was reachable — see `sendChat`. */
     private pendingChat: { payload: ChatPayload; at: number }[] = [];
 
@@ -437,6 +458,10 @@ export class PartySessionService {
     }
 
     joinParty(code: string): boolean {
+        // Carried across our own leave→join: `leaveParty` forgets the party
+        // (that is how a proven-dead code stops being retried), but a REJOIN
+        // of the SAME party still wants the tile it left from.
+        const carried = recallParty();
         this.leaveParty();
         try {
             this.room = this.joinRoom({ appId: APP_ID }, `party-${code}`);
@@ -565,6 +590,21 @@ export class PartySessionService {
             this.onChat?.(payload, context.peerId);
         };
 
+        // "Where is the party?" (doc 10 §2 session lifecycle). The request is
+        // a broadcast because a joiner does not know who to ask; the answer
+        // is targeted because only the asker is lost. Both names are inside
+        // Trystero's 12-byte action-id cap.
+        const whereRequests = this.room.makeAction('whereReq');
+        const whereabouts = this.room.makeAction('whereAt');
+        this.sendWhereRequestAction = () => void whereRequests.send({} as never);
+        this.sendWhereaboutsAction = (payload, to) =>
+            void whereabouts.send(payload as never, { target: to } as never);
+        whereRequests.onMessage = (_payload, context) => this.onWhereRequest?.(context.peerId);
+        whereabouts.onMessage = (payload, context) => {
+            const parsed = parseWhereabouts(payload);
+            if (parsed) this.onWhereabouts?.(parsed, context.peerId);
+        };
+
         const historyRequests = this.room.makeAction('floorHistReq');
         const historyPages = this.room.makeAction('floorHist');
         this.sendFloorHistoryRequestAction = (payload, to) =>
@@ -610,12 +650,43 @@ export class PartySessionService {
         };
 
         this._shareCode.set(code);
+        // Survive a reload (owner, 2026-09-21). Written on every join, not
+        // only on a rejoin: the code a refresh needs is the one from the
+        // party you were in, whichever way you got into it.
+        rememberParty(code);
+        if (carried?.spot && carried.code === normalizeShareCode(code)) {
+            touchParty(carried.spot);
+        }
         void this.loadLocalIdentity();
-        this.heartbeat = setInterval(() => this.broadcastPresence(), PRESENCE_INTERVAL_MS);
+        this.heartbeat = setInterval(() => {
+            this.broadcastPresence();
+            // Same beat, same facts: keep the remembered party alive while
+            // we are playing in it, and keep the tile a dungeon rejoin aims
+            // for roughly current. See `touchParty` for why it rides this
+            // timer rather than every presence push.
+            touchParty(
+                this.localStatus.location === 'dungeon' && this.localStatus.floor >= 1
+                    ? {
+                          floor: this.localStatus.floor,
+                          x: Math.round(this.localStatus.x),
+                          y: Math.round(this.localStatus.y),
+                      }
+                    : null,
+            );
+        }, PRESENCE_INTERVAL_MS);
         return true;
     }
 
+    /**
+     * Leave the room and forget it.
+     *
+     * Forgetting here (rather than only in the dialog's Leave button) is what
+     * keeps a code that has been proven dead from being retried on the next
+     * boot: `PartyRejoinService` gives up by calling this. `joinParty` calls
+     * it first and then re-remembers, so a join never loses its own code.
+     */
     leaveParty(): void {
+        forgetParty();
         this.onSparDisconnect?.(this.selfId);
         this.sendSparBetAction = undefined;
         if (this.heartbeat) {
@@ -645,6 +716,8 @@ export class PartySessionService {
         this.sendTableSnapAction = undefined;
         this.sendHomeSnapAction = undefined;
         this.sendChatAction = undefined;
+        this.sendWhereRequestAction = undefined;
+        this.sendWhereaboutsAction = undefined;
         // Nothing held for one party may reach the next one (doc 23's session
         // rule is the same reason ChatService wipes its log here).
         this.pendingChat = [];
@@ -710,9 +783,12 @@ export class PartySessionService {
         this.broadcastPresence();
     }
 
-    /** Stair-stepper → everyone: open the 30s wait-for-party window (doc 10 §3). */
-    proposeStairsVote(floor: number, secret = false): void {
-        this.sendStairsVoteAction?.({ floor, secret: secret ? 1 : 0 });
+    /**
+     * Stair-stepper → everyone: open the 30s wait-for-party window (doc 10
+     * §3). `detour` is a `DETOUR_WIRE_CODE` — 0 for the floor's own exit.
+     */
+    proposeStairsVote(floor: number, detour = 0): void {
+        this.sendStairsVoteAction?.({ floor, secret: detour });
     }
 
     /** Peer → everyone: I reached the stairs too — count me ready. */
@@ -759,6 +835,39 @@ export class PartySessionService {
             return;
         }
         this.sendChatAction(payload);
+    }
+
+    /**
+     * Joiner → everyone: "what are you doing?" (doc 10 §2). Answered by
+     * `PartyRejoinService` on every peer that hears it.
+     */
+    requestWhereabouts(): void {
+        this.sendWhereRequestAction?.();
+    }
+
+    /** Us → one asker: where we are, and the run to follow if we are in one. */
+    sendWhereabouts(payload: PartyWhereabouts, toPeerId: string): void {
+        this.sendWhereaboutsAction?.(payload, toPeerId);
+    }
+
+    /**
+     * Where WE are, as presence reports it — the local half of a whereabouts
+     * answer. Read rather than recomputed so the answer cannot disagree with
+     * the ghost the asker is already looking at.
+     */
+    localWhereabouts(): { location: PresenceLocation; floor: number } {
+        return { location: this.localStatus.location, floor: this.localStatus.floor };
+    }
+
+    /**
+     * Is anybody actually reachable in this room right now?
+     *
+     * The rejoin check, and the reason it exists: a Trystero room is ad-hoc,
+     * so joining a room nobody is in SUCCEEDS. `isActive()` would report a
+     * dead code as a live party forever.
+     */
+    hasLivePeers(): boolean {
+        return this.connectedPeerCount() > 0;
     }
 
     /** Peers with a live connection — NOT `peers()`, which needs presence too. */

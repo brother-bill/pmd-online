@@ -39,11 +39,16 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 1;
+const PINNED_GENERATOR_VERSION = 2;
 const PINNED: Record<string, number> = {
+    // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
+    // so floor item draws remapped. Tiny Woods' draws stayed inside their
+    // runs and its hash did not move — which is worth leaving here, because
+    // "one of three unchanged" is what a loot-pool shift looks like and a
+    // layout change would have moved all three.
     'tiny-woods@3#123456789': 3334155374,
-    'surrounded-sea@1#-42': 929782642,
-    'sky-tower@5#1592594996': 1791948755,
+    'surrounded-sea@1#-42': 2292854541,
+    'sky-tower@5#1592594996': 864125129,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;

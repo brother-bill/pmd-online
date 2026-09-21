@@ -43,8 +43,27 @@
  *
  * 1 — first versioned generation (2026-09-21), the one shipping with the
  *     rescue-code format.
+ * 2 — the Secret Bazaar / sealed-chamber lane (#220, 2026-09-21) added the
+ *     Key and eight deposit boxes to the registry with `floorLoot: true`.
+ *     `FLOOR_LOOT_POOL` is `Object.values(ITEM_REGISTRY)` expanded by
+ *     `lootWeight`, so the pool grew and every floor item draw —
+ *     `FLOOR_LOOT_POOL[floor(rng * length)]` — remapped. Draws sitting near
+ *     a run boundary now land on a neighbouring item; two of the three
+ *     floors pinned in `floor-purity.spec.ts` moved, Tiny Woods' draws
+ *     happened to stay inside their runs. Nothing about the LAYOUT changed:
+ *     terrain, stairs, spawn tiles and the rng stream are untouched, and so
+ *     is every other generation input (`item-registry.ts` was the only one
+ *     that moved between the merge base and main).
+ *
+ *     That is still a version bump, and deliberately so. A code is a
+ *     promise about a FLOOR, and the fallen team's floor had different
+ *     items on it — a rescuer reading a v1 code would walk past loot the
+ *     screenshot showed and find loot it did not. The item-registry comment
+ *     above `FLOOR_LOOT_POOL` names this exact hazard ("adding a row shifts
+ *     every subsequent draw on every existing seed"); this constant is what
+ *     makes it survivable rather than silent.
  */
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
 
 /** Widest version the 8-bit `generator` field of a code can carry. */
 export const MAX_GENERATOR_VERSION = 255;

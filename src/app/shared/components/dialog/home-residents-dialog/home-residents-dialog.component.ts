@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     HomeResidentsService,
@@ -19,6 +18,8 @@ import {
 } from '../../../../core/services/home/home-residents.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
+import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
@@ -91,11 +92,7 @@ type ResidentSide = 'here' | 'waiting';
         GridRow,
         GridCell,
         GridCellWidget,
-        Tabs,
-        TabList,
-        Tab,
-        TabPanel,
-        TabContent,
+        PmdTabStripComponent,
     ],
     template: `
         <app-pmd-dialog-frame
@@ -108,48 +105,29 @@ type ResidentSide = 'here' | 'waiting';
                 {{ t('story.home.residents.count', countParams()) }}
             </p>
 
-            <!-- Tabs, not two stacked lists: each side gets the whole body.
-                 Arrow ownership is Aria's along the strip; Up/Down is handed
-                 back to the dialog walk so a controller can leave it. -->
-            <div
+            <!-- Tabs, not two stacked lists: each side gets the whole body. -->
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
                 class="tabs"
-                ngTabList
                 pmdDialogHeader
-                data-pmd-arrow-owner
-                [selectedTab]="side()"
-                (selectedTabChange)="selectSide($event)"
-                [attr.aria-label]="t('story.home.residents.tabs')"
-                (keydown)="onTabKeydown($event)">
-                @for (tab of sides; track tab) {
-                <!-- Gamepad confirm dispatches click without a pointerdown. -->
-                <button
-                    type="button"
-                    ngTab
-                    [value]="tab"
-                    #tabControl="ngTab"
-                    class="pmd-button tab"
-                    (click)="tabControl.open()">
-                    {{ t(tabKey(tab)) }}
-                    <span class="tab-count">{{ sideCount(tab) }}</span>
-                </button>
-                }
-            </div>
+                [tabs]="tabs()"
+                [selected]="side()"
+                (selectedChange)="selectSide($event)"
+                [ariaLabel]="t('story.home.residents.tabs')" />
 
-            @for (tab of sides; track tab) {
-            <!-- (focus) on the PANEL, not on anything in it: @angular/aria
-                 gives a visible tabpanel tabindex="0", and the app's one
-                 focus ring is inset on :focus — so landing on the panel
-                 painted a gold border around the whole grid and told the
-                 player the grid was "selected" (owner, 2026-09-20). A
-                 tabpanel whose content is focusable does not need to hold
-                 focus, so it hands it straight on to the roving cursor. -->
+            <!-- One panel at a time, and REBUILT per side: the loop plus the
+                 test is what destroys the old block and creates a new one,
+                 where a bare @if on the side value would keep the same block
+                 (and the same grid) alive. ngGrid owns its own active cell
+                 and exposes no way to move it, so a grid that survived the
+                 switch would keep its roving tabindex on the other side's
+                 cell. -->
+            @for (tab of sides; track tab) { @if (side() === tab) {
             <div
                 class="pane"
-                ngTabPanel
-                [value]="tab"
-                [preserveContent]="false"
-                (focus)="onPaneFocus($event)">
-                <ng-template ngTabContent>
+                role="tabpanel"
+                [id]="strip.panelId(tab)"
+                [attr.aria-labelledby]="strip.tabId(tab)">
                     <ul
                         class="grid"
                         [class.here]="tab === 'here'"
@@ -260,9 +238,8 @@ type ResidentSide = 'here' | 'waiting';
                         </div>
                     </div>
                     }
-                </ng-template>
             </div>
-            }
+            } }
 
             <div class="footer" pmdDialogFooter>
                 <!-- One ROW, not three stacked blocks. Every authored pixel
@@ -328,29 +305,8 @@ type ResidentSide = 'here' | 'waiting';
             }
 
             .tabs {
-                display: flex;
-                gap: 6px;
+                display: block;
                 margin-bottom: 6px;
-            }
-
-            .tab {
-                flex: 1;
-                min-height: 24px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
-            .tab[aria-selected='true'] {
-                color: var(--pmd-gold-bright);
-                border-color: var(--pmd-gold-bright);
-                text-decoration: underline;
-                text-underline-offset: 3px;
-            }
-
-            .tab-count {
-                margin-left: 4px;
-                opacity: 0.7;
-                font-size: calc(10px * var(--ui-font-scale, 1));
             }
 
             .pane {
@@ -680,6 +636,18 @@ export class HomeResidentsDialogComponent {
         return side === 'here' ? this.residents().length : this.candidates().length;
     }
 
+    /**
+     * The strip's rows. A computed, not a fixed array, because the badge is
+     * a LIVE count — moving somebody in has to change both tabs' numbers.
+     */
+    protected readonly tabs = computed<readonly PmdTab<ResidentSide>[]>(() =>
+        this.sides.map(key => ({
+            key,
+            label: this.t(this.tabKey(key)),
+            badge: this.sideCount(key),
+        })),
+    );
+
     protected emptyMessage(): string {
         return this.t(
             this.side() === 'here'
@@ -688,25 +656,10 @@ export class HomeResidentsDialogComponent {
         );
     }
 
-    protected selectSide(value: unknown): void {
-        if (value !== 'here' && value !== 'waiting') return;
+    protected selectSide(value: ResidentSide): void {
         this.side.set(value);
         this.panelEntry.set(null);
         this.cursor.set(0);
-    }
-
-    /**
-     * The tabpanel hands focus straight on. `@angular/aria` gives a visible
-     * panel `tabindex="0"`, and the app's single focus ring is INSET on
-     * `:focus`, so a panel that keeps focus paints a gold border around the
-     * whole grid — which reads as "the grid is selected" rather than "the
-     * cursor is here" (owner, 2026-09-20). Only when the panel itself is the
-     * target: a focus event bubbling up from a cell must be left alone.
-     */
-    protected onPaneFocus(event: FocusEvent): void {
-        if (event.target !== event.currentTarget) return;
-        if (this.panelEntry()) this.focusPanel();
-        else this.grid()?.focusCursor();
     }
 
     /**
@@ -719,14 +672,6 @@ export class HomeResidentsDialogComponent {
         event.preventDefault();
         event.stopPropagation();
         this.closePanel();
-    }
-
-    /** Aria owns Left/Right; Up/Down lets a controller leave the tab strip. */
-    protected onTabKeydown(event: KeyboardEvent): void {
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.dialog.walkFocus(event.key === 'ArrowDown' ? 1 : -1);
     }
 
     /** Every way of reaching a cell ends here, so one cursor serves all three. */

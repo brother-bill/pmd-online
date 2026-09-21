@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedRegistration,
@@ -84,6 +84,12 @@ export interface PmdRosterEntry {
     /** Remaining PP parallel to `moves`; absent = fully rested. */
     pp?: number[];
     heldItem?: string | null;
+    /**
+     * The held item is STUCK (Sticky Trap, doc 30 §1.4; schema v7). It can't
+     * be taken back, swapped, given away, shaken loose or sold — a Cleanse
+     * Orb is the only way off. Absent = clean.
+     */
+    heldItemSticky?: boolean;
     /** 0 = leader, 1-2 = active party, -1 = storage. */
     partySlot: number;
     isBossRecruit: boolean;
@@ -525,20 +531,11 @@ export class DatabaseService {
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
-                    // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts,
-                    // v6 origin + vaultId — all optional, no transform.
-                    // v6 registered/registeredAt/origin (doc 28) — all
-                    // optional, no transform. An existing save keeps every
-                    // Pokémon it had; they simply arrive unregistered, which
-                    // is exactly what they are until the register says so.
-                    migrationStrategies: {
-                        1: (d: unknown) => d,
-                        2: (d: unknown) => d,
-                        3: (d: unknown) => d,
-                        4: (d: unknown) => d,
-                        5: (d: unknown) => d,
-                        6: (d: unknown) => d,
-                    },
+                    // v1 pp … v7 heldItemSticky — every step optional and
+                    // every strategy the identity; see `pmdRosterMigrations`
+                    // for which version added what and why none of them
+                    // reshape a stored Pokémon.
+                    migrationStrategies: pmdRosterMigrations,
                 },
                 pmdTownRecords: {
                     schema: pmdTownRecordsSchema,

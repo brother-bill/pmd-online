@@ -16,7 +16,11 @@ floor)` generator with versioned RNG". Both halves now exist and are
 tested together.
 
 - `shared/lib/dungeon/dungeon-generator/generator-version.ts` —
-  `GENERATOR_VERSION`, currently 1, embedded in every code.
+  `GENERATOR_VERSION`, currently **2**, embedded in every code. It went to
+  2 when #220 (Secret Bazaar / sealed chambers) merged: the Key and the
+  eight deposit boxes joined `FLOOR_LOOT_POOL`, the pool grew, and floor
+  item draws remapped. The tripwire below caught it on the merge — which is
+  the system working, not a problem with it.
 - `src/testing/floor-fingerprint.ts` — a floor's whole identity in one
   record: terrain checksum, walkable/secondary counts, spawn and stairs,
   every item with its count, every trap with its identity, the Monster
