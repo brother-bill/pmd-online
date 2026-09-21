@@ -179,11 +179,20 @@ export const STATUS_TABLE: WikiTable = {
  * an absence cannot be derived from a registry that has no row for it — but
  * fenced: `wiki.content.spec.ts` fails if any name here turns up as a real
  * `STATUS_META` label, which is exactly what happens when one gets built.
+ *
+ * Eight names left this list in one change (G4d) and the two survivors are
+ * both held back for a stated reason rather than for want of attention:
+ *
+ *  - **Cross-Eyed** shows every enemy as a random OTHER species. The state
+ *    and a producer are the easy half; the consumer is a live per-enemy
+ *    sprite swap, which means loading an atlas per body on the floor — a
+ *    cost this game measures (`pnpm run measure:sprite-load`) and does not
+ *    spend on a status effect without a budget for it.
+ *  - **Transformed** turns the user into a Pokémon that can appear on this
+ *    floor: a second species' stats, moveset, typing and sprite worn by an
+ *    entity that already has all four. It is its own ticket.
  */
-export const UNMODELLED_STATUSES: readonly string[] = [
-    'Blinker', 'Cross-Eyed', 'Exposed', 'Invisible', 'Magnet Rise', 'Muzzled',
-    'Napping', 'Nightmare', 'Terrified', 'Transformed',
-];
+export const UNMODELLED_STATUSES: readonly string[] = ['Cross-Eyed', 'Transformed'];
 
 // ─── Traps ───
 
@@ -712,9 +721,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             note: `Unlocking is no longer a chain. The ${REGIONS.length} regions above are places you travel to, and arriving opens a region's dungeons as a cluster rather than a line, so several doors are open at once and the one you cannot beat is not the end of the road. A handful of dungeons open on what happened instead — Sky Tower waits for any two of Kyogre, Groudon and Deoxys, in either order. Every region also has a slow route through team rank, so being stuck is never a dead end. What is still tied to the dungeon number is the DIFFICULTY: levels and floor counts are computed from it, and the tier bands beside a region are a label until that is authored too.` },
             { title: 'Other ways to spend a run', bullets: [
                 `The Pit is an endless descent. Everyone enters as a level-${PIT_ENTRY_LEVEL} copy of their Pokémon and levels normally inside, but nothing about the party persists afterwards; the bag does. The scenery changes every ${PIT_SEGMENT_FLOORS} floors and a boss arena lands every ${PIT_BOSS_INTERVAL}.`,
-                `The weekly raid is a ${RAID_FLOORS}-floor, level-${RAID_DUNGEON_LEVEL}-and-above wall holding a shiny legendary, and one member of the winning team may take it home — whoever has not already claimed that week. A veteran can re-run it purely to carry somebody to their own copy.`,
+                `The weekly raid is a ${RAID_FLOORS}-floor, level-${RAID_DUNGEON_LEVEL}-and-above wall holding a shiny legendary, and one member of the winning team may take it home — whoever has not already claimed that week. A veteran can re-run it purely to carry somebody to their own copy. Everyone you bring must be level ${BALANCE.raidMinLevel} or higher, leader and partners alike.`,
                 'The bulletin board posts a fresh set of jobs every day, the same set for everybody. Player rescues go up when somebody’s team collapses.',
-            ], note: `The raid’s difficulty does not look at who is playing: it is a flat ${RAID_FLOORS}-floor, level-${RAID_DUNGEON_LEVEL} expedition ending in a level-${raidBossLevel()} boss, and it is offered from the moment you clear the first dungeon. The design that scales the fight to the party — lending every raider a floor level so a newcomer can be carried without taxing the veteran who invited them — is written up and not built.` },
+            ], note: `The raid’s difficulty does not look at who is playing: it is a flat ${RAID_FLOORS}-floor, level-${RAID_DUNGEON_LEVEL} expedition ending in a level-${raidBossLevel()} boss, and nothing about it scales to your team. What that buys you is one plain rule at the door instead of a formula: every Pokémon in your party must be at least level ${BALANCE.raidMinLevel}. The raid appears in the dungeon gate as soon as you clear the first dungeon, so you can see it coming, but it stays shut — and says so on the row — until the whole team clears that line. A teammate can still carry you through the fight itself; what they cannot do is carry you past the door.` },
             { title: 'A town worth returning to', bullets: [
                 'Pokémon Square is the central hub for shops, storage, banking, team preparation, missions, and story conversations. Follow the district roads to other activities.',
                 'The Guild Grounds contain the Play Yard and dojo. The Landing contains the pond and Trade Post. Your home plot is another place to explore and furnish.',
@@ -941,9 +950,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'An ability that is not in the table at all — mostly later-generation ones — still reaches the calculator by name, so it can affect damage even though no Mystery Dungeon description exists for it. What it will not do is anything outside damage.',
             ], table: ABILITY_TABLE,
             difference: 'Several abilities were rewritten by the original Mystery Dungeon games and the table keeps those versions. Intimidate is a flat ×0.8 to incoming physical damage for as long as you hold it, not a one-time drop when you enter; Arena Trap, Shadow Tag and Magnet Pull immobilise an attacker for a few turns rather than preventing switching, because there is no switching to prevent. Truant’s “Paused” is the same one skipped turn Hyper Beam leaves behind. Anticipation’s own in-game description reads, in full, “Effectively useless.”',
-            note: `Nothing here is silently missing. An ability marked “does nothing, on purpose” was looked at and turned down for a stated reason, and the reason is beside it in the table — three of them because the original game itself describes them as useless, two because nothing in this game can be Terrified, and the rest because the piece they would need does not exist here.` },
+            note: `Nothing here is silently missing. An ability marked “does nothing, on purpose” was looked at and turned down for a stated reason, and the reason is beside it in the table — three of them because the original game itself describes them as useless, and the rest because the piece they would need does not exist here. Two more used to sit in that list, Run Away and Stench, both wanting a Terrified condition; the condition was built, and both of them work now.` },
             { title: 'The abilities that do nothing on purpose', paragraphs: [
-                `These ${ABILITY_COUNTS.declined} are not a to-do list. Each was considered and declined, and the reason is the useful part: it tells you what this game is built out of. Two of them want a Terrified condition that does not exist, because nothing in this game runs away. Three want the Pokémon’s live typing or its live ability to change what a hit is worth — and the damage calculation starts from the species, so a Pokémon that changed type mid-floor would go on taking damage as the species it was born as. One wants to put a wild Pokémon on the floor in the middle of a damage roll, which is the one moment the game cannot stop and load a sprite. And three describe themselves, in the original game’s own words, as useless.`,
+                `These ${ABILITY_COUNTS.declined} are not a to-do list. Each was considered and declined, and the reason is the useful part: it tells you what this game is built out of. Three want the Pokémon’s live typing or its live ability to change what a hit is worth — and the damage calculation starts from the species, so a Pokémon that changed type mid-floor would go on taking damage as the species it was born as. One wants to put a wild Pokémon on the floor in the middle of a damage roll, which is the one moment the game cannot stop and load a sprite. And three describe themselves, in the original game’s own words, as useless. The list is also shorter than it was: Run Away and Stench were on it because nothing here could be Terrified, and now something can.`,
             ], table: ABILITY_DECLINED },
         ],
     },
@@ -1295,7 +1304,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'In a dungeon', bullets: [
                 `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld rather than performed, including every one-hit knockout move. They are listed by reason in the moves section.`,
                 `${UNMODELLED_STATUSES.length} status conditions from the original games have no equivalent state here.`,
-                `${ABILITY_COUNTS.declined} abilities do nothing on purpose — two want a Terrified condition this game does not have, three want a Pokémon’s live typing or ability to change what a hit is worth, one wants to spawn a Pokémon mid-attack, and three are described as useless by the original game itself. The abilities section names each and why.${ABILITY_COUNTS.inert > 0 ? ` A further ${ABILITY_COUNTS.inert} are described and simply not built yet.` : ''}`,
+                `${ABILITY_COUNTS.declined} abilities do nothing on purpose — three want a Pokémon’s live typing or ability to change what a hit is worth, one wants to spawn a Pokémon mid-attack, and three are described as useless by the original game itself. The abilities section names each and why.${ABILITY_COUNTS.inert > 0 ? ` A further ${ABILITY_COUNTS.inert} are described and simply not built yet.` : ''}`,
                 `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
                 'No item or skill reveals an unmet trap on the minimap. Traps you have already found are marked, and stay marked for the floor; the trap-spotting glasses of the original games are not in this one, and the X-Ray pair shows items and Pokémon only.',
                 'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',

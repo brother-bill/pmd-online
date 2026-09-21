@@ -79,15 +79,38 @@ describe('move support classifier', () => {
         }
     });
 
+    it('allows the exotic states the engine now models (G4d)', () => {
+        // Three more that unhid themselves off `mapDexStatus`: Nightmare,
+        // Foresight/Odor Sleuth and Magnet Rise all carried a volatile this
+        // engine simply had no state to name. Rest is the odd one — it was
+        // never blocked (its dex `heal` made it look implemented) and was
+        // doing the WRONG thing, so `NAPPING_MOVE` is a name in
+        // move-support.ts for the resolver's benefit, not for this
+        // classifier's.
+        for (const m of [
+            'Nightmare',
+            'Foresight',
+            'Odor Sleuth',
+            'Magnet Rise',
+            'Rest',
+        ]) {
+            expect(isMoveImplemented(m), m).toBe(true);
+        }
+    });
+
     it('blocks status moves with unmodelled mechanics', () => {
-        // What is STILL missing after G4c (doc 30 §1.1): hazards, cures,
-        // side-wide buffs, and the ten conditions in the wiki's unmodelled
-        // list. `mapDexStatus` stays a whitelist and not a passthrough for
-        // exactly these: Imprison's and Magnet Rise's volatiles are as
-        // readable as Torment's was, and nothing in the engine acts on
-        // either. Mean Look carries no volatile at all and still does
-        // nothing here — a move with no mapped effect is blocked, not
-        // silently offered.
+        // What is STILL missing after G4d (doc 30 §1.1): hazards, cures,
+        // side-wide buffs, and the two conditions left in the wiki's
+        // unmodelled list. `mapDexStatus` stays a whitelist and not a
+        // passthrough for exactly these: Imprison's volatile is as readable
+        // as Torment's was, and nothing in the engine acts on it. Mean Look
+        // carries no volatile at all and still does nothing here — a move
+        // with no mapped effect is blocked, not silently offered.
+        //
+        // Magnet Rise used to head this list and is now on the one below:
+        // its volatile is mapped, which is the whole of what "unhide a move"
+        // means here. Transform is its replacement — a volatile-less move
+        // for a state doc 30 still has no row for.
         for (const m of [
             'Stealth Rock',
             'Heal Bell',
@@ -96,7 +119,7 @@ describe('move support classifier', () => {
             'Tailwind',
             'Imprison',
             'Mean Look',
-            'Magnet Rise',
+            'Transform',
             // The guard-the-SIDE family is deliberately not folded into
             // Protect: PMD has no side to guard (DEFENSIVE_STATUS_MOVES).
             'Wide Guard',

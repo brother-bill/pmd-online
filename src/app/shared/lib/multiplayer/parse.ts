@@ -2,6 +2,7 @@ import { MissionSchema } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
+import { STATUS_META } from '../dungeon/turn-system/status-engine';
 import type { MinigameOutcome } from '../minigames/minigame-def';
 import type { DojoMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';
@@ -81,8 +82,21 @@ const MAX_ID_CHARS = 64;
  * fractional tiles before they reach `setItemAt` or the state hash.
  */
 const MAX_TILE = 256;
-/** Status-condition name lists (`StatusType[]`) — there are ~10 in total. */
-const MAX_STATUS = 16;
+/**
+ * Status-condition name lists (`StatusType[]`).
+ *
+ * The ceiling is the SIZE OF THE TABLE, not a guess at how many a Pokémon
+ * realistically carries: `list` refuses an over-long array outright rather
+ * than truncating it, so a bound below the table's size does not trim a
+ * greedy message — it drops the whole packet, and the peer silently stops
+ * seeing a teammate's conditions. It was 16 against "~10 in total" until
+ * doc 30 §1.1's G4d block took the table to 32, at which point one body
+ * holding a major plus every stackable boon and lock could pass it.
+ *
+ * Still a real bound: it refuses the forged 10 000-entry array this whole
+ * file exists to refuse, which is all it was ever for.
+ */
+const MAX_STATUS = Object.keys(STATUS_META).length;
 /** Stat-stage maps, move-VFX lists, and the hits of one enemy attack. */
 const MAX_BOOSTS = 16;
 const MAX_VFX = 32;

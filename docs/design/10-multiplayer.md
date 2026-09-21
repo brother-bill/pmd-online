@@ -40,9 +40,17 @@ Pure lockstep across WebRTC flakiness is miserable; instead:
   validates against its state, broadcasts ordered **events**; everyone
   (including host) applies events identically. Free-roam movement outside
   locked rooms is optimistic (broadcast + host echo) since collisions there
-  are rare and correctable.
+  are rare and correctable. Intents are **per-sender sequenced and
+  acknowledged**: the host publishes "seen peer P through seq N" as an
+  ordered event, so the upstream hop is as reliable as the downstream one
+  and a lost intent is resent rather than lost forever (doc 39).
 - Host migration on disconnect: next peerId takes over from the last synced
-  event sequence number; new arrivals request a floor-state snapshot.
+  event sequence number; new arrivals request a floor-state snapshot. The
+  intent watermark migrates as **shared state**, so the new host inherits
+  dedupe from its own reduced state with no handshake — and when the
+  `hostChanged` re-anchor discards events the new host never received, the
+  watermark regresses with them on purpose, so senders re-send exactly the
+  intents whose effects were lost (doc 39 §2.6).
 
 ### §2.1 Authority buckets — the checklist for EVERY new mechanic
 
@@ -55,7 +63,7 @@ reveals) traces back to state that silently sat in the wrong bucket.
 |---|---|---|---|
 | **1. Deterministic by construction** | nobody at runtime | derived from the run/floor seed; identical everywhere by math | dungeon layout, item spawns, initial enemy roster, trap identities (hash of floor salt + tile) |
 | **2. Owner-authoritative** | exactly one client | presence broadcast (100ms in dungeon); everyone else renders it | your own position/HP/belly/inventory/statuses/stat stages (`st`/`stg` presence fields) |
-| **3. Contested / shared** | two or more parties | intent → floor-host validation → ordered seq events → pure reducer | enemy AI + combat outcomes (`enemyActed.hits`), enemy HP/effects, round & action spends, item claims, kills, revives |
+| **3. Contested / shared** | two or more parties | intent → floor-host validation → ordered seq events → pure reducer | enemy AI + combat outcomes (`enemyActed.hits`), enemy HP/effects, round & action spends, item claims, kills, revives, **intent delivery watermarks** (`intentSeen`) |
 
 Decision rules (apply in order):
 
@@ -99,6 +107,13 @@ Decision rules (apply in order):
    reducer state (200ms strikes), teammates re-clamp from presence, your
    own player re-reports then rolls back (`moveRejected`, self-drift
    check), and the 5s state hash pulls a full snapshot on any mismatch.
+7. **A bucket-3 mechanic rides the sequenced intent channel and inherits
+   its retry — it does NOT hand-roll a resend timer.** Doc 39 exists
+   because three of them did (`claimItem`, `defeatEnemy`, `faint`, each
+   with its own bespoke loop, each covering exactly one kind while every
+   other intent stayed fire-and-forget). One outbox, one interval, one
+   ack. If a new mechanic seems to need its own timer, what it actually
+   needs is an entry in doc 39 §3's idempotence table.
 
 ### §2.2 EXP is the party's (owner report 2026-09-21)
 
@@ -164,7 +179,9 @@ orbs matter in MP).
    enemies (matches single-player phase order).
 2. On your turn: 15s soft timer (auto-basic-wait on expiry so one player
    can't freeze the room), intent → host → event broadcast → all sims apply,
-   next actor.
+   next actor. A lost action intent is **resent until acknowledged** (doc
+   39 §2.5), so the round moves on a ~2s retry rather than waiting out the
+   AFK backstop.
 3. Lock ends when no hostile enemies remain in R or all players left R →
    `combatEnd(R)` → free movement resumes.
 4. Floor advance in MP: stairs prompt "wait for party?" — any player stepping
@@ -181,6 +198,16 @@ orbs matter in MP).
 - Desync detection: periodic state hash (entity positions+HP) piggybacked on
   events; mismatch → resync from host snapshot + telemetry log (feeds doc 11
   sim tests).
+- **Lost intent** (doc 39): peer→host is the one unreliable hop, so every
+  intent carries a per-sender seq and is resent every 2s until the host's
+  ordered watermark acknowledges it, with a bounded give-up (10 tries)
+  that requests a snapshot, tells the player, and refunds any consumable
+  whose effect never landed. Note *why* this needs its own bullet: the
+  state hash is a **downstream** detector and structurally cannot see an
+  upstream loss — a lost intent is an event that was never issued, so
+  every client agrees on the hash while only the sender's local engine
+  disagrees. The host also acknowledges intents it REFUSES, so a refusal
+  stops being indistinguishable from a dropped packet.
 - Trystero signaling infra unreachable: MP button degrades gracefully to
   "multiplayer unavailable"; the game is fully playable solo offline.
 
@@ -197,7 +224,8 @@ server board.
 - [ ] RNG audit → seeded streams everywhere (landed back in M2)
 - [ ] Trystero party create/join with share code; presence sidebar
 - [ ] Shared-seed floor sync; optimistic free-roam movement
-- [ ] Host arbitration: intents/events, item first-claim, enemy turns
+- [ ] Host arbitration: intents/events, item first-claim, enemy turns —
+      with sequenced, acknowledged intents (doc 39)
 - [ ] Room combat lock/join/leave/end protocol with turn timer
 - [ ] Host migration + rejoin + desync resync
-- [ ] Sim tests: two headless clients replay identical event logs to identical state hashes
+- [ ] Sim tests: two headless clients replay identical event logs to identical state hashes — including over a LOSSY intent channel (doc 39 §4 step 9), which is the scenario a reliable-transport assumption hides

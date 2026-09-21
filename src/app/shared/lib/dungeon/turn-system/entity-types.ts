@@ -24,6 +24,16 @@ export interface GridPosition {
  * (G4c) is the four the DEX could already describe — their volatiles were
  * mapped by nothing, so `move-support.ts` hid their moves; see `mapDexStatus`
  * for why that switch stays a whitelist now that they are in it.
+ *
+ * The fifth (G4d) is the EXOTIC half of doc 30 §1.1's "not in StatusType"
+ * list: states with no dex volatile to whitelist, so each needed its own
+ * producer as well as its own state. Three ride a dex volatile after all
+ * (`nightmare`, `foresight`, `magnetrise` — they were simply unmapped), one
+ * is a move the resolver branches by name (Rest → `napping`), and the rest
+ * are produced by ITEMS and ABILITIES this ticket wired: a Blinker Seed, an
+ * Invisify Orb, Grimy Food, Run Away and Stench. Two of doc 30's ten are
+ * still absent on purpose — see `UNMODELLED_STATUSES` in the wiki for which
+ * and why.
  */
 export type StatusType =
     | 'sleep'
@@ -66,7 +76,23 @@ export type StatusType =
     /** Torment: whatever the holder last cast is refused — never twice running. */
     | 'torment'
     /** Disable: one named move (`data.moveName`) sealed for a few turns. */
-    | 'disable';
+    | 'disable'
+    /** Napping (Rest): asleep, and wakes whole — full HP, nothing wrong. */
+    | 'napping'
+    /** Nightmare: asleep and bleeding; it does not wake until the dream ends. */
+    | 'nightmare'
+    /** Blinker: sees one tile around itself, and no map at all. */
+    | 'blinker'
+    /** Terrified: too frightened to attack — status moves only. */
+    | 'terrified'
+    /** Muzzled: cannot eat. Belly keeps falling; the bag's food is no answer. */
+    | 'muzzled'
+    /** Exposed: a Ghost that has been seen — no more walking through walls. */
+    | 'exposed'
+    /** Invisible: enemies cannot pick this one as a target. */
+    | 'invisible'
+    /** Magnet Rise: levitating — Ground-type moves pass underneath. */
+    | 'magnetRise';
 
 export interface EntityStatus {
     type: StatusType;
@@ -201,15 +227,6 @@ export interface EntityStats {
     level: number;
     /** Total accumulated experience; lazily seeded from level (doc 03 §5). */
     xp?: number;
-    /**
-     * The member's REAL roster level, present only while the Summit's Boon
-     * raised them for a raid (doc 18 §4). `level` above is the boon'd one —
-     * the number they actually fight at — and this is what the HUD needs to
-     * say so out loud, because a level that silently reads 55 for a level-20
-     * team is the mechanic hiding itself. Absent everywhere else, including
-     * for a veteran the boon did not raise.
-     */
-    raidBoonFrom?: number;
     /** IQ points (doc 16), plumbed from the roster for IQ-skill effects. */
     iq?: number;
     /**
