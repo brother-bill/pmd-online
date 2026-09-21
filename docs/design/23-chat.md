@@ -727,13 +727,13 @@ for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
 
 ## Definition of done
 
-- [ ] `chat` action + `ChatPayload` + `onChat`, cleared in `leaveParty()`
-- [ ] `ChatService` (log, throttle, flood floor, ordering, mute)
-- [ ] `SpeechBubble` factory; hub and dungeon scenes glue bubbles on `postupdate` and destroy on shutdown
-- [ ] Corner widget mounted in `phaser-game.component.html`; desktop pill/panel; portrait deck tab; landscape panel
+- [x] `chat` action + `ChatPayload` + `onChat`, cleared in `leaveParty()` — shipped (`shared/lib/chat/chat-protocol.ts`, `parseChatPayload`)
+- [x] `ChatService` (log, throttle, flood floor, ordering, mute) — shipped (`core/services/chat/chat.service.ts`, `chat-log.ts`, `chat-filter.ts`)
+- [x] `SpeechBubble` factory; hub and dungeon scenes glue bubbles on `postupdate` and destroy on shutdown — shipped (`shared/lib/canvas-text/speech-bubble.ts`, `chat-bubbles.ts`; the ambient-NPC layer reuses it on a second `ChatBubbleManager`)
+- [x] Corner widget mounted in `phaser-game.component.html`; desktop pill/panel; portrait deck tab; landscape panel — shipped as `shared/components/overlays/chat/chat-widget.component.ts` (+ #201: a resting transparent state, Enter to compose, a parkable panel)
 - [ ] Dungeon/district `isUiCaptured` gates include `chat.inputCaptured()`; `T` / `Y` / `/` open; Esc returns to gameplay
 - [ ] Gamepad action set with overlay-prefixed ids; touch button; native `<input>`
-- [ ] Quick Chat: 60 keys × 3 locales, context top row, collection via `rank.config.ts` + `pmdTownRecords.quickChatUnlocked`
+- [x] Quick Chat: 60 keys × 3 locales, context top row, collection via `rank.config.ts` + `pmdTownRecords.quickChatUnlocked` — shipped (`shared/config/quick-chat.config.ts`)
 - [ ] Team Talk on in a party + settings switch; first-focus notice; mute by team-name hash
 - [ ] Charter gating + the §8 keys; `validate:story-keys` green
 - [ ] §9 checklist verified on keyboard, pad and touch

@@ -622,14 +622,14 @@ way it will read `hub-chatter.ts`).
 
 ## Definition of done
 
-- [ ] `MinigameDef` contract + `MINIGAMES` registry; three launch games implemented as pure modules with `hash()`
-- [ ] `SeqTable` + `TableSessionService` (the proposal called it `TableSyncService`) + six `tbl*` actions in `PartySessionService`; host migration, snapshot, hash cadence
+- [x] `MinigameDef` contract + ~~`MINIGAMES`~~ **`YARD_GAMES`** registry; three launch games implemented as pure modules with `hash()` — shipped (`shared/lib/minigames/minigame-def.ts`, `yard-games.ts`, `chess/`, `gummi-drop.ts`, `concentration.ts`)
+- [x] `SeqTable` + `TableSessionService` (the proposal called it `TableSyncService`) + six `tbl*` actions in `PartySessionService`; host migration, snapshot, hash cadence — shipped (`seq-table.ts`, `table-session.service.ts`, `table-sim.spec.ts`)
 - [ ] `TableProp` in the yard scene; `PresenceLocation` `'yard'`; home furniture `table:` hook consumed (doc 22)
-- [ ] `TableDialogComponent` with lobby + game states, `BoardGridComponent`, all three input worlds
-- [ ] Five personas with six line families each, keyed in en/es/ja; validator reads `yard-personas.ts`
-- [ ] Tickets, cap, prize wall, `pmdTownRecords.yard`; identical NPC/peer rates
+- [x] `TableDialogComponent` with lobby + game states, `BoardGridComponent`, all three input worlds — shipped
+- [x] Five personas with six line families each, keyed in en/es/ja; validator reads `yard-personas.ts` — shipped (`validate-story-keys.ts` reads the `keyBase` values out of that file)
+- [x] Tickets, cap, prize wall, `pmdTownRecords.yard`; identical NPC/peer rates — shipped (`yard-tickets.ts`, `yard-prizes.ts`)
 - [ ] `square.yard` scene, Charter row, board notices
-- [ ] Every §9 spec green; `combat-replay.golden.spec.ts` untouched and green
+- [x] Every §9 spec green; `combat-replay.golden.spec.ts` untouched and green — the golden fixture is unchanged by the whole Play Yard line of work
 - [ ] WCAG 2.2 AA per §8
 
 ---

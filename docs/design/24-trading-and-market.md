@@ -791,7 +791,7 @@ cached page.
 - [ ] **No route moves goods from the save into the vault** — spec-enforced (§9 first item)
 - [ ] Buy / parcel / Import transactions under `PESSIMISTIC_WRITE`; idempotency keys on every write; provenance on every vault and ledger row
 - [ ] Price bounds, stall size, fees, mint caps, expiry (lazy + sweep), throttles, freeze, audit flags
-- [ ] Client: `applyVaultWithdrawal`, `addToRoster({id})`, roster `origin`/`vaultId`, `MarketService`, `PlayerCardService`
+- [~] Client: `applyVaultWithdrawal`, `addToRoster({id})`, roster `origin`/`vaultId`, `MarketService` — **shipped** (`core/services/market/market.service.ts`; roster `origin` is the `'quiz' | 'partner' | 'wild' | 'boss' | 'raid' | 'pond' | 'vault' | 'unfiled'` enum in contracts). **`PlayerCardService` is NOT built**
 - [ ] Trade Post dialog with five tabs (Market / My Stall / Vault / Imports / Parcels), guest and frozen faces, cached offline page
 - [ ] Two-phase withdrawal with `collectedIds`
 - [ ] `square.post` scene, chatter, notice, error keys in en/es/ja; `validate:story-keys` green

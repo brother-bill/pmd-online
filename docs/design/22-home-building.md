@@ -728,12 +728,12 @@ advantage.
 
 ## Definition of done
 
-- [ ] `Exits` layer + hardcoded fallback; forgotten-place sign and closed line; `Scenes.Plot` + `PlotScene`; return spawn at the west mouth
+- [x] `Exits` layer + hardcoded fallback; forgotten-place sign and closed line; `Scenes.Plot` + `PlotScene`; return spawn at the west mouth — shipped; the `Exits` read is now the shared `exitRectsFrom()` (`district-map.ts:451`), and doc 33 replaced the west map entirely
 - [ ] `feature/plot/west-road.{json,png}` on the CDN with the three model homes; `validate:content` checks it
 - [ ] Interim primitive interior with the `?debug`-only label; tier props for 0–4
-- [ ] `pmdHome` collection + Zod `PmdHomeSchema` in `pmd-contracts`; `home?` on the save blob after M-A
-- [ ] `'furniture'` category; `FURNITURE_REGISTRY`; `'wares'` shop kind with seeded daily stock; swatches gated on cleared dungeons
-- [ ] Editor: cursor + palette, all five operations, undo, validator with the door-path rule, autosave + `markDirty`
+- [x] `pmdHome` collection + Zod `PmdHomeSchema` in `pmd-contracts`; `home?` on the save blob after M-A — shipped (`libs/pmd-contracts/src/home.ts:183`)
+- [x] `'furniture'` category; `FURNITURE_REGISTRY`; `'wares'` shop kind with seeded daily stock; swatches gated on cleared dungeons — shipped (`furniture-registry.ts`, `swatch-registry.ts`, `e2e/tests/plot-wares.spec.ts`)
+- [x] Editor: cursor + palette, all five operations, undo, validator with the door-path rule, autosave + `markDirty` — shipped (`core/services/home/home-editor.store.ts`, `shared/components/overlays/home-editor/`)
 - [ ] All three input worlds, no drag-only operation
 - [ ] Residents from storage-slot roster entries; lines keyed with species variants
 - [ ] Live visits (`homeSnap`, targeted, read-only); async visits (`pmd_home_snapshot`, directory, friends visibility, throttled PUT)
