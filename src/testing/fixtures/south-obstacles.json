@@ -437,5 +437,25 @@
             "w": 8,
             "h": 32
         }
+    ],
+    "entrances": [
+        {
+            "name": "entrance_east",
+            "x": 492,
+            "y": 258,
+            "into": "W"
+        },
+        {
+            "name": "entrance_west",
+            "x": 12,
+            "y": 258,
+            "into": "E"
+        },
+        {
+            "name": "entrance_north",
+            "x": 252,
+            "y": 12,
+            "into": "S"
+        }
     ]
 }
