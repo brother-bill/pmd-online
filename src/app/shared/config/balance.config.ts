@@ -2106,6 +2106,20 @@ export const BALANCE = {
      * knob to move if the owner has the real one.
      */
     linkedMoveAccuracyScale: 0.9,
+    // ─── Kecleon hub shop refreshes (doc 08 §3.1) ───
+    /**
+     * Hub shop (green/purple/wares) refresh cost progression. Each refresh
+     * on the same day costs more than the last; a cap prevents a player from
+     * grinding through Poké. Refreshes reset every UTC day.
+     */
+    shopRefresh: {
+        /** Poké cost of the first refresh (items, tms, or wares). */
+        baseCost: 100,
+        /** Multiplier for each consecutive refresh: cost N = baseCost × (1.5 ^ N). */
+        costMultiplier: 1.5,
+        /** Max refreshes allowed per shop kind per day. */
+        maxRefreshesPerDay: 5,
+    },
 } as const;
 
 /**

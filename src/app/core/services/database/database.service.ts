@@ -406,6 +406,8 @@ export interface PmdTownRecords {
     daily?: PmdDailyRecord;
     /** The west-road home's non-layout facts (doc 31 §2.3): the day you slept. */
     home?: PmdHomeRecord;
+    /** Shop refreshes per day (doc 08 §3.1): tracks cost escalation. */
+    shopRefreshes?: { dateUtc: string; counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>> };
     pendingRegistrations: QueuedRegistration[];
     pendingReleases: QueuedRelease[];
     pendingRunReports: QueuedRunReport[];
