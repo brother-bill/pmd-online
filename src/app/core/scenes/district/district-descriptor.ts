@@ -6,7 +6,7 @@ import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
 import { readDistrictMap } from './district-map';
 import { buildColliders } from './district-plumbing';
-import { DISTRICT_DEPTHS } from './district-plumbing';
+import { BASE_FRAME, DISTRICT_DEPTHS } from './district-plumbing';
 
 /**
  * What an outdoor map IS, as data (doc 32 §6, H1).
@@ -172,15 +172,22 @@ export function mountDistrictMap(
         }
     } else {
         // The district shape: the painting, once, at 1:1.
+        //
+        // `BASE_FRAME` is named rather than left off: a scene that cuts a
+        // slice out of its own painting (the Landing's pier deck) moves the
+        // texture's `firstFrame`, and a frameless draw follows it — which is
+        // how the Landing drew a 56×8 plank instead of the map on its second
+        // visit. `addPaintingFrame` pins it back; this says which frame the
+        // map is regardless.
         if (descriptor.image) {
             scene.add
-                .image(0, 0, belowTextureKey(descriptor))
+                .image(0, 0, belowTextureKey(descriptor), BASE_FRAME)
                 .setOrigin(0, 0)
                 .setDepth(DISTRICT_DEPTHS.below);
         }
         if (descriptor.imageAbove) {
             scene.add
-                .image(0, 0, aboveTextureKey(descriptor))
+                .image(0, 0, aboveTextureKey(descriptor), BASE_FRAME)
                 .setOrigin(0, 0)
                 .setDepth(DISTRICT_DEPTHS.above);
         }

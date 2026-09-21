@@ -64,7 +64,9 @@ async function boot(page) {
     await page.waitForFunction(() => !!window.__pmdTestApi, { timeout: 30000 });
     say('test api up');
     await page.evaluate(() => window.__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play/i }).click();
+    // Exact, not /^play/i: the main menu grew a "Player Wiki" entry and a
+    // prefix match then resolves to two options and throws.
+    await page.getByRole('option', { name: 'Play', exact: true }).click();
     await page.waitForTimeout(2500);
     // Mark the Act 1 beats as seen, the way the e2e suite does
     // (hub-station-reach.spec.ts:121). Without this the awakening scene
@@ -132,6 +134,8 @@ window.__reg = {
         return {
             tag: el.tagName,
             text: (el.textContent || '').trim().slice(0, 28),
+            /** On a row's one control — the thing that opens its menu. */
+            rowOpen: el.classList.contains('row-open'),
             inList: !!window.__reg.list()?.contains(el),
             inFooter: !!pane.querySelector('.footer')?.contains(el),
             rowIndex: row ? row.getAttribute('aria-rowindex') : null,
@@ -259,22 +263,31 @@ async function keyboardPass(page, window0) {
         `${at0 && at0.outline} @ ${at0 && at0.outlineOffset}`,
     );
 
-    // Right across the row, THROUGH the checkbox.
+    // Right across the row, THROUGH the checkbox. Two columns now — the
+    // Set-free checkbox and the row itself — where this used to walk seven,
+    // five of them action buttons (owner, 2026-09-21). With colWrap="loop"
+    // the walk cycles, so what is asserted is that BOTH columns are reached
+    // and neither swallows the key.
     const across = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
         across.push(await page.evaluate(() => window.__reg.where()));
         await pressAndSettle(page, 'ArrowRight');
     }
     across.push(await page.evaluate(() => window.__reg.where()));
     const cols = across.map(a => a && a.colIndex);
     add(
-        'ArrowRight walks every control in the row, checkbox included',
-        new Set(cols.filter(Boolean)).size >= 6,
+        'ArrowRight walks every column of the row, checkbox included',
+        new Set(cols.filter(Boolean)).size === 2,
         `columns visited: ${cols.join(' → ')}`,
     );
     add(
         'the walk passes through the checkbox rather than stopping at it',
         across.some(a => a && a.tag === 'INPUT'),
+    );
+    add(
+        'the other column is the row itself, not an action button',
+        across.some(a => a && a.rowOpen),
+        JSON.stringify(across.map(a => a && a.text)),
     );
     if (await strays()) return { checks: out, interrupted: true };
 
@@ -328,18 +341,41 @@ async function keyboardPass(page, window0) {
         `${back && back.rowIndex} vs ${onRow && onRow.rowIndex}`,
     );
 
-    // Info opens a sub-panel — the rows have to stay uniform, so the
-    // expanders had to leave them. Reached by NAME, not by press count: the
-    // leader's row has a placeholder where the others have Lead.
-    let onInfo = await page.evaluate(() => window.__reg.where());
-    for (let i = 0; i < 7 && !(onInfo && onInfo.text === 'Info'); i++) {
+    // The row's actions are a MENU now (owner, 2026-09-21): the five inline
+    // buttons left the row, so the walk across a row is two columns and the
+    // way into Info is Enter on the row, then Enter on the first menu item.
+    let onRowButton = await page.evaluate(() => window.__reg.where());
+    for (let i = 0; i < 3 && !(onRowButton && onRowButton.rowOpen); i++) {
         await pressAndSettle(page, 'ArrowRight');
-        onInfo = await page.evaluate(() => window.__reg.where());
+        onRowButton = await page.evaluate(() => window.__reg.where());
     }
     if (await strays()) return { checks: out, interrupted: true };
-    add('reached the Info control by keys', !!onInfo && onInfo.text === 'Info',
-        JSON.stringify(onInfo));
-    if (!onInfo || onInfo.text !== 'Info') return { checks: out, interrupted: false };
+    add('reached the row control by keys', !!onRowButton && onRowButton.rowOpen,
+        JSON.stringify(onRowButton));
+    if (!onRowButton || !onRowButton.rowOpen) return { checks: out, interrupted: false };
+
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.pmd-row-menu:not([hidden]) [role="menuitem"]', {
+        timeout: 10000,
+    });
+    await page.waitForTimeout(200);
+    const menu = await page.evaluate(() => {
+        const panel = document.querySelector('.pmd-row-menu:not([hidden])');
+        const items = [...panel.querySelectorAll('[role="menuitem"]')];
+        return {
+            role: panel.getAttribute('role'),
+            count: items.length,
+            firstFocused: document.activeElement === items[0],
+            // A later popover is the ONLY thing that paints above the
+            // dialog's own popover — z-index cannot get there.
+            topLayer: panel.closest('[popover]') !== null,
+        };
+    });
+    add(
+        'Enter on a row opens its action menu, in the top layer, first item focused',
+        menu.role === 'menu' && menu.count === 5 && menu.firstFocused && menu.topLayer,
+        JSON.stringify(menu),
+    );
 
     await page.keyboard.press('Enter');
     await page.waitForSelector('cdk-dialog-container .panel', { timeout: 10000 });
@@ -370,8 +406,8 @@ async function keyboardPass(page, window0) {
     const returned = await page.evaluate(() => window.__reg.where());
     if (await strays()) return { checks: out, interrupted: true };
     add(
-        'Back returns focus to the control the panel was opened from',
-        !!returned && returned.text === 'Info',
+        'Back returns focus to the row the menu was opened from',
+        !!returned && returned.rowOpen,
         JSON.stringify(returned),
     );
 

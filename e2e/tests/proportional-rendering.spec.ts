@@ -6,14 +6,35 @@ import {
     parseCssPixels,
     type Box,
 } from '@pmd-app/shared/lib/rendering/proportional-rendering';
+import { MAX_UI_MAGNIFICATION } from '@pmd-app/shared/config/ui-scale.config';
 
 /**
  * Proportional-rendering probe (epic: "the game renders equivalently at any
  * resolution"). Loads the game at 720p/1080p/1440p/4K and asserts that the
- * canvas box, the HUD design box, --ui-scale, --ui-magnification, and two
- * representative rendered labels all scale linearly with viewport width —
- * and that the canvas and HUD design boxes agree with each other at every
- * size.
+ * canvas box and the HUD design box scale linearly with viewport width, that
+ * the two agree with each other at every size, and that --ui-scale,
+ * --ui-magnification and two representative rendered labels do the piecewise
+ * thing the magnification model now asks of them.
+ *
+ * ## Why the UI half is piecewise (2026-09-21)
+ *
+ * It used to be linear all the way up, and it is linear no longer, because
+ * `MAX_UI_MAGNIFICATION` caps it at the design size
+ * (shared/config/ui-scale.config.ts — read the ceiling's doc before touching
+ * the split below). The report that put it there:
+ *
+ * > "On my 1440p max width screen, I can only see 2 list items. I feel like
+ * > font scaling is too large once reaching a lot of height."
+ *
+ * Linear magnification IS "the same UI, bigger" — the same rows, the same
+ * columns, the same everything, on a monitor bought for more of it. So at
+ * and above the design size the UI keeps its authored size and the DESIGN
+ * BOX grows instead, which is what the (still linear, still asserted)
+ * HUD-design-box check measures. The epic's claim is intact: what renders
+ * equivalently at any resolution is the GAME, and the canvas is deliberately
+ * still uncapped and still asserted linear — Phaser FIT-upscales its
+ * internal 1920x1080 render, and the `max-width: 1920px` this spec was
+ * written to catch is still a bug.
  *
  * This spec HAS now been run (2026-09-11). Its first real execution found a
  * genuine defect — `line-height: normal` re-rounding to whole device pixels
@@ -213,7 +234,7 @@ async function measureAtSize(
 }
 
 test.describe('proportional rendering across resolutions', () => {
-    test('canvas, HUD scale, and representative labels stay proportional to viewport width', async ({
+    test('canvas and HUD box track viewport width; UI magnification tracks it up to the ceiling', async ({
         browser,
     }) => {
         test.setTimeout(120_000);
@@ -255,26 +276,62 @@ test.describe('proportional rendering across resolutions', () => {
             describe('HUD design box height', hudHeights),
         ).toBe(true);
 
-        // --ui-scale / --ui-magnification: see SCALE_TOLERANCE for why this is
-        // tighter than the CSS-layout-derived checks above.
-        const scales = samples.map(s => s.uiScale);
-        const zooms = samples.map(s => s.uiMagnification);
-        expect(isProportional(scales, widths, SCALE_TOLERANCE), describe('--ui-scale', scales)).toBe(true);
-        expect(isProportional(zooms, widths, SCALE_TOLERANCE), describe('--ui-magnification', zooms)).toBe(true);
-
-        // Representative labels: one HUD (main menu "Play" option, inside
+        // --ui-scale / --ui-magnification, and the two representative labels
+        // they size: one HUD (main menu "Play" option, inside
         // .overlay-wrapper), one dialog (Kecleon Shop's title, inside a CDK
         // pane scaled by --ui-magnification).
-        const hudLabelHeights = samples.map(s => s.hudLabelHeight);
-        const dialogLabelHeights = samples.map(s => s.dialogLabelHeight);
+        //
+        // These are the four quantities MAX_UI_MAGNIFICATION bounds, so
+        // "proportional to viewport width" is now only half of what they do
+        // and the spec asserts both halves separately (see the header). Up to
+        // the design size they track the container; at and above it they are
+        // pinned, and the container buys design-box AREA instead — which the
+        // HUD-design-box check above is what verifies.
+        const below = samples.filter(s => s.viewportWidth < 1920);
+        const atOrAbove = samples.filter(s => s.viewportWidth >= 1920);
+        expect(below.length, 'need a sub-design-size sample').toBeGreaterThan(0);
+        expect(atOrAbove.length, 'need samples at and above the design size').toBeGreaterThan(1);
+
+        // Below the ceiling: the container decides, exactly as before. With
+        // one sub-1920 sample in VIEWPORTS this is the 720p:1080p pair.
+        const trackingScales = [...below, atOrAbove[0]];
+        const trackingWidths = trackingScales.map(s => s.viewportWidth);
+        for (const [quantity, read] of [
+            ['--ui-scale', (s: Sample) => s.uiScale],
+            ['--ui-magnification', (s: Sample) => s.uiMagnification],
+        ] as const) {
+            const values = trackingScales.map(read);
+            expect(
+                isProportional(values, trackingWidths, SCALE_TOLERANCE),
+                describe(`${quantity} (up to the design size)`, values),
+            ).toBe(true);
+        }
+        const trackingLabels = trackingScales.map(s => s.hudLabelHeight);
         expect(
-            isProportional(hudLabelHeights, widths, RATIO_TOLERANCE),
-            describe('HUD label height', hudLabelHeights),
+            isProportional(trackingLabels, trackingWidths, RATIO_TOLERANCE),
+            describe('HUD label height (up to the design size)', trackingLabels),
         ).toBe(true);
-        expect(
-            isProportional(dialogLabelHeights, widths, RATIO_TOLERANCE),
-            describe('dialog label height', dialogLabelHeights),
-        ).toBe(true);
+
+        // At and above it: pinned. Not "roughly equal" — these come out of
+        // the same published number, so they are equal to float precision,
+        // and RATIO_TOLERANCE would hide a ceiling that leaked a few percent.
+        for (const [quantity, read, tolerance] of [
+            ['--ui-scale', (s: Sample) => s.uiScale, SCALE_TOLERANCE],
+            ['--ui-magnification', (s: Sample) => s.uiMagnification, SCALE_TOLERANCE],
+            ['HUD label height', (s: Sample) => s.hudLabelHeight, RATIO_TOLERANCE],
+            ['dialog label height', (s: Sample) => s.dialogLabelHeight, RATIO_TOLERANCE],
+        ] as const) {
+            const values = atOrAbove.map(read);
+            const first = values[0];
+            for (const [index, value] of values.entries()) {
+                expect(
+                    Math.abs(value - first) / first,
+                    `${quantity} grew past the ceiling at ${atOrAbove[index].label}: ` +
+                        atOrAbove.map((s, i) => `${s.label}=${values[i]}`).join(', '),
+                ).toBeLessThanOrEqual(tolerance);
+            }
+        }
+        expect(atOrAbove[0].uiMagnification).toBeCloseTo(MAX_UI_MAGNIFICATION, 6);
 
         // Canvas and HUD design box must agree at every size — this is the
         // direct symptom of the 1920x1080 cap: the canvas box stays pinned

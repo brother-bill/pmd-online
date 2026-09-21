@@ -4,6 +4,29 @@
 // component. This file only handles layout: positioning the inline menu and
 // the description box on top of the Phaser canvas, and applying Pokemon-
 // specific font/border overrides via the library's CSS custom properties.
+//
+// ## Why the default dock is FLOW and not two absolute boxes
+//
+// Both panels used to be absolutely positioned against .menu-overlay — the
+// options at `top: 50px`, the description at `bottom: 50px` — which works
+// for exactly as long as the design box is tall enough to hold them both.
+// It is not, on a phone. This is DESIGN space (shared/config/ui-scale.config.ts):
+// the box is the canvas container divided by --ui-scale, and on a portrait
+// phone the canvas is a 390x180 strip magnified at the legibility floor, so
+// the box is ~1000x461 design px — against 1080 the panels are authored for.
+// Two absolute boxes in 461 design px do not fail by clipping, they fail by
+// OVERLAPPING: the description was painted over Player Wiki / Account /
+// Settings and both were unreadable and untappable (playtest 2026-09-21).
+//
+// So the two are flex items in one column now. `justify-content:
+// space-between` reproduces the old placement exactly (options at the top,
+// description at the bottom) at every size where both fit, and where they do
+// not, .menu-region is the item that yields — overlap is not a case that has
+// to be tuned out of the layout, it is one the layout cannot express.
+//
+// `dock="above-description"` (the quiz) keeps its absolute layout: there the
+// two panels are stacked by construction — the options hang off the
+// description's own top edge — so they cannot overlap each other either.
 
 :host {
     pointer-events: none;
@@ -17,19 +40,59 @@
     pointer-events: none;
 }
 
+.menu-overlay:not(.dock-above) {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    // 24px and not the historical 50 on the vertical axis: the vertical is
+    // the axis that collides, and 52 design px of inset is 52 the options
+    // cannot have on a short box. The horizontal inset is untouched.
+    padding: 24px 50px;
+    gap: 10px;
+}
+
+// Default layout: the dock wrapper is transparent — the menu region and the
+// description are the flex items of .menu-overlay itself.
+.dock {
+    display: contents;
+}
+
+.menu-region {
+    // 0 1 auto: takes its content height when there is room and SHRINKS
+    // when there is not, which is what makes the description's space
+    // non-negotiable. min-height: 0 because a flex item's automatic minimum
+    // size is its content — without it the item refuses to shrink and the
+    // column overflows again, just in a new place.
+    flex: 0 1 auto;
+    min-height: 0;
+    align-self: flex-start;
+    max-width: 100%;
+    // The safety valve for a menu that genuinely cannot fit (a long submenu
+    // on a phone): the options scroll rather than being painted over. The
+    // lib's roving tabindex moves real focus, so keyboard and gamepad
+    // navigation scroll the active option into view for free.
+    overflow-y: auto;
+    overflow-x: clip;
+}
+
 .menu-overlay-menu {
-    position: absolute;
-    top: 50px;
-    left: 50px;
+    display: block;
     pointer-events: auto;
 
     // Pmd-specific overrides — these slot into the library's CSS custom
-    // properties so we keep the Pokemon font/colors without touching the lib.
+    // properties so we keep the Pokemon font/borders without touching the lib.
     --lib-game-menu-font-family: 'Pokemon-MD', sans-serif;
     --lib-game-menu-font-size: calc(24px * var(--ui-font-scale, 1));
     --lib-game-menu-bg: rgb(36 36 36);
     --lib-game-menu-color: #ffffff;
     --lib-game-menu-cursor-color: #ffffff;
+    // 8px top/bottom is a legibility AND a target-size number, not padding
+    // taste: it is what keeps a row 72 design px tall, which on a portrait
+    // phone (--ui-scale 0.39) is 28 CSS px — over SC 2.5.8's 24px minimum
+    // with margin to spare. Trimming it is the obvious way to buy height on
+    // a short box and it buys the height out of the tap target.
     --lib-game-menu-item-padding: 8px 28px 8px 56px;
     // Matches the original .menu-container radius. Without this the opaque
     // background fills the corner triangles outside the border-image's
@@ -53,44 +116,60 @@
 }
 
 .menu-overlay-description {
-    position: absolute;
-    bottom: 50px;
-    left: 50%;
+    // flex: 0 0 auto — the description states what the cursor is on and is
+    // never the thing that gets clipped. It is the menu that yields.
+    flex: 0 0 auto;
+    align-self: center;
     width: 80%;
-    transform: translateX(-50%);
-    padding: 16px;
+    // A line of hint text 2048 design px wide (a 1440p box) is not more
+    // readable than one 1536 wide, it is just longer. This is the width the
+    // panel has always had at the design size.
+    max-width: 1536px;
+    box-sizing: border-box;
+    padding: 10px 16px;
     pointer-events: auto;
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-    font-size: calc(24px * var(--ui-font-scale, 1));
+    // 18px, not the options' 24: this is the caption FOR the option above
+    // it, and at the same size as the thing it describes it read as a second
+    // menu — while costing the options 20 design px of height per line on
+    // the box that has none to give.
+    font-size: calc(18px * var(--ui-font-scale, 1));
     color: #ffffff;
     background: rgba(36, 36, 36, 0.9);
-    border: 20px solid transparent;
+    // 14px, not 20: the 9-slice scales to whatever width it is given, and
+    // 40 design px of pure border was the single biggest fixed cost in the
+    // column after the options themselves.
+    border: 14px solid transparent;
     border-image: var(--lib-game-menu-border-image, none);
     border-radius: 12px;
     image-rendering: pixelated;
     text-align: center;
     // Vertically center the text so a single line doesn't sit at the top of
-    // the (taller-than-line-height) box. Dialog contexts want top alignment
-    // so text fills line-by-line; menu descriptions are short and should
-    // center.
-    min-height: 3em;
+    // the box. There is deliberately NO min-height any more: it was 3em —
+    // 216 design px of empty panel around one 34px line — and on a portrait
+    // phone that reservation was most of the room the options needed.
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-// Default layout: the dock wrapper is transparent — children keep their
-// absolute positions against .menu-overlay exactly as before.
-.dock {
+// dock="above-description": question box bottom-center as usual, answers
+// riding its top-right edge — the speaker-portrait-over-dialog shape.
+// `display: contents` on .menu-region puts the menu back where these rules
+// expect it: a direct layout child of .dock.
+.menu-overlay.dock-above .menu-region {
     display: contents;
 }
 
-// dock="above-description": question box bottom-center as usual, answers
-// riding its top-right edge — the speaker-portrait-over-dialog shape.
 .menu-overlay.dock-above .dock {
     display: block;
     position: absolute;
-    bottom: 50px;
+    // 24px, matching the default dock's vertical inset. This pair grows
+    // UPWARD from here (answers stacked on the question), so on a short box
+    // every design px of bottom inset is one the top of the stack loses:
+    // at 50 the answer panel started 4.7 device px above the design box on
+    // a portrait phone.
+    bottom: 24px;
     left: 50%;
     transform: translateX(-50%);
     width: 80%;
@@ -106,8 +185,14 @@
 }
 
 .menu-overlay.dock-above .menu-overlay-description {
-    position: static;
     width: auto;
-    transform: none;
+    max-width: none;
+    align-self: auto;
     pointer-events: auto;
+    // Back to 24px here, and this is the one difference between the two
+    // docks that is about MEANING rather than layout. In the default dock
+    // the box is a caption for the option above it. In this one it is the
+    // QUESTION and the options are the answers to it — primary text, which
+    // must not read as a footnote to its own choices.
+    font-size: calc(24px * var(--ui-font-scale, 1));
 }
