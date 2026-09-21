@@ -11,8 +11,14 @@ import {
     bossLevel,
     dungeonLevel,
     enemyLevelForFloor,
+    getDungeonById,
     rankBand,
 } from '../../../config/dungeon-registry';
+import type { RegionDef, ThreadDef } from '../../../config/regions.config';
+import { REGIONS, placementFor, threadsInRegion } from '../../../config/regions.config';
+import { RANK_TIERS } from '../../../config/rank.config';
+import { ProgressionService } from '../../../../core/services/progression/progression.service';
+import type { LockReason } from '../../../lib/progression/unlock';
 import {
     PIT_BOSS_INTERVAL,
     PIT_ENTRY_LEVEL,
@@ -49,6 +55,41 @@ interface DungeonRow {
     levelMax: number;
     /** The boss's level, above the whole floor ramp. */
     bossLv: number;
+    /**
+     * Why this door is shut, in words (doc 21 §4.3: a locked entry exposes
+     * its state as TEXT, never as a dimmed colour). Empty when open.
+     */
+    lockLabel: string;
+    /** One step in for a lateral route's dungeons, so the grouping reads. */
+    indent: 0 | 1;
+}
+
+/**
+ * A region (doc 21 §2.2) or a lateral route (§2.3), as a row of the same
+ * list its dungeons are in.
+ *
+ * It is a BUTTON, like every other row here, and pressing it collapses or
+ * expands the group. Two reasons it is not a passive header: the cursor list
+ * moves by row index and focuses the row element, so a row that could not
+ * take focus would desynchronise "index n is row n" exactly as a `disabled`
+ * locked row would (doc 29 §3.2); and with ten regions and ten routes over
+ * 104 dungeons, collapsing the parts you are done with is the whole reason
+ * to group at all.
+ */
+interface GroupRow {
+    kind: 'region' | 'route';
+    /** `region:<id>` / `route:<id>` — the list's track key. */
+    id: string;
+    groupId: string;
+    /** `.index` column: the disclosure triangle, where a dungeon states its number. */
+    glyph: string;
+    label: string;
+    blurb: string;
+    band: string;
+    /** Tier band for a region, "n of m open" for a route. */
+    level: string;
+    open: boolean;
+    expanded: boolean;
 }
 
 /**
@@ -83,7 +124,7 @@ interface SpecialRow {
 }
 
 /** Every row of the gate's cursor list, in list order. */
-type GateRow = SpecialRow | DungeonRow;
+type GateRow = SpecialRow | GroupRow | DungeonRow;
 
 /**
  * Dungeon-select list (doc 02 DoD + doc 08 §1): unlocked dungeons with
@@ -142,6 +183,7 @@ type GateRow = SpecialRow | DungeonRow;
                         type="button"
                         class="dungeon-row"
                         [class.locked]="!row.unlocked"
+                        [class.indented]="row.indent === 1"
                         [attr.aria-disabled]="row.unlocked ? null : 'true'"
                         [attr.aria-current]="slot.active ? 'true' : null"
                         [attr.tabindex]="slot.active ? 0 : -1"
@@ -180,8 +222,43 @@ type GateRow = SpecialRow | DungeonRow;
                                 levelRangeLabel(row.levelMin, row.levelMax, row.bossLv)
                             }}</span>
                             } @else {
+                            <!-- A shut door says WHY, on the line the level
+                                 range uses when it is open (doc 21 §4.3):
+                                 "Locked" alone is a state, and a reason is a
+                                 next thing to do. Both are words, so neither
+                                 depends on the row being dimmed (1.4.1). -->
                             <span class="meta-row"><span class="band">Locked</span></span>
+                            <span class="level lock-reason">{{ row.lockLabel }}</span>
                             }
+                        </span>
+                    </button>
+                    } @else if (row.kind === 'region' || row.kind === 'route') {
+                    <!-- Region / lateral-route header. Same skeleton and the
+                         same height as every other row (that is what
+                         pageSize="auto" measures); what tells it apart is its
+                         own frame, the disclosure triangle in the glyph slot,
+                         and its band WORD. -->
+                    <button
+                        type="button"
+                        class="dungeon-row group-row"
+                        [class.region-row]="row.kind === 'region'"
+                        [class.route-row]="row.kind === 'route'"
+                        [class.shut]="!row.open"
+                        [attr.aria-expanded]="row.expanded"
+                        [attr.aria-current]="slot.active ? 'true' : null"
+                        [attr.tabindex]="slot.active ? 0 : -1"
+                        (focus)="list.pointTo(slot.index)"
+                        (click)="choose(row)">
+                        <span class="index">{{ row.glyph }}</span>
+                        <span class="name">
+                            <span class="label">{{ row.label }}</span>
+                            <small class="boss">{{ row.blurb }}</small>
+                        </span>
+                        <span class="meta">
+                            <span class="meta-row"
+                                ><span class="band">{{ row.band }}</span></span
+                            >
+                            <span class="level">{{ row.level }}</span>
                         </span>
                     </button>
                     } @else {
@@ -399,6 +476,60 @@ type GateRow = SpecialRow | DungeonRow;
             }
 
 
+            /* Region / lateral-route headers (doc 21 §2.2 / §2.3).
+               Distinguishable without colour, like .special-row: a rule down
+               the leading edge, a disclosure triangle in the glyph slot, and
+               a band WORD that says "Region" or "Route" — plus aria-expanded,
+               which is what a screen reader hears. Exactly the same box as
+               every other row, because pageSize="auto" measures one stride
+               and applies it to all of them. */
+            .region-row {
+                background: rgba(255, 255, 255, 0.14);
+                border-color: rgba(255, 255, 255, 0.45);
+                border-left-width: 3px;
+            }
+
+            .route-row {
+                background: rgba(128, 216, 255, 0.1);
+                border-color: rgba(128, 216, 255, 0.45);
+                border-left-width: 3px;
+                /* One step in, so a route reads as part of its region. Padding
+                   rather than margin: the row keeps its full width, so the
+                   inset focus ring still traces the same box (#64). */
+                padding-left: 24px;
+            }
+
+            /* A group whose gate has not passed. It keeps its full opacity —
+               unlike a locked DUNGEON row, this one is still fully
+               actionable (it folds and unfolds), and dimming an enabled
+               control is a lie about its state. What says it is shut is its
+               band word and its reason line. */
+            .group-row.shut .label {
+                opacity: 0.75;
+            }
+
+            .dungeon-list .group-row:hover {
+                background: rgba(255, 255, 255, 0.24);
+            }
+
+            .dungeon-list .route-row:hover {
+                background: rgba(128, 216, 255, 0.22);
+            }
+
+            /* A dungeon under a lateral route, indented to match its header. */
+            .dungeon-row.indented {
+                padding-left: 32px;
+            }
+
+            /* The reason a door is shut, on the line an open row spends on
+               its level range. Amber rather than the level line's blue: it is
+               a different kind of fact, and it is also carried by the word
+               "Locked" beside it, so the colour adds nothing load-bearing. */
+            .lock-reason {
+                color: var(--pmd-gold-bright);
+                opacity: 0.85;
+            }
+
             /* Every row line ellipses rather than wrapping: a wrapped line is
                a taller row, and one taller row desynchronises the measured
                window from the rows it is measuring. */
@@ -427,8 +558,21 @@ type GateRow = SpecialRow | DungeonRow;
                planning player wants to read. choose() guards activation
                and the visible "Locked" span carries the state in words. */
             .dungeon-row.locked {
-                opacity: 0.45;
                 cursor: not-allowed;
+            }
+
+            /* The dim is on the NAME, not on the row. It used to be
+               "opacity: 0.45" on the whole button, which was fine while a
+               locked row said nothing but "Locked" — now it carries the
+               reason its gate gives (doc 21 §4.3), and a reason rendered at
+               45% opacity is a 1.4.3 contrast failure on the one line a
+               stuck player needs to read. The greyed look is preserved
+               exactly where it means something: the ??? and its blank boss
+               line. */
+            .dungeon-row.locked .label,
+            .dungeon-row.locked .boss,
+            .dungeon-row.locked .index {
+                opacity: 0.5;
             }
 
             .index {
@@ -634,6 +778,7 @@ type GateRow = SpecialRow | DungeonRow;
 export class DungeonSelectDialogComponent {
     private readonly dialogRef = inject<DialogRef<DungeonDef | undefined>>(DialogRef);
     private readonly progress = inject(ProgressService);
+    private readonly progression = inject(ProgressionService);
     private readonly save = inject(SaveService);
     private readonly raidSchedule = inject(RaidScheduleService);
     private readonly session = inject(PartySessionService);
@@ -670,24 +815,27 @@ export class DungeonSelectDialogComponent {
         return [you, ...peers];
     });
 
-    private readonly dungeonRows = computed<DungeonRow[]>(() =>
-        DUNGEON_REGISTRY.map(def => {
-            const dl = dungeonLevel(def.index);
-            return {
-                kind: 'dungeon',
-                id: def.id,
-                def,
-                unlocked: this.progress.isUnlocked(def.index),
-                cleared: this.progress.isCleared(def.id),
-                recommendedLevel: dl,
-                band: rankBand(def.index),
-                missionCount: this.missionCounts()[def.id] ?? 0,
-                levelMin: enemyLevelForFloor(dl, 1, def.floors),
-                levelMax: enemyLevelForFloor(dl, def.floors, def.floors),
-                bossLv: bossLevel(dl),
-            };
-        }),
-    );
+    private dungeonRow(def: DungeonDef, indent: 0 | 1): DungeonRow {
+        const dl = dungeonLevel(def.index);
+        const unlocked = this.progress.isUnlocked(def.id);
+        return {
+            kind: 'dungeon',
+            id: def.id,
+            def,
+            unlocked,
+            cleared: this.progress.isCleared(def.id),
+            recommendedLevel: dl,
+            band: rankBand(def.index),
+            missionCount: this.missionCounts()[def.id] ?? 0,
+            levelMin: enemyLevelForFloor(dl, 1, def.floors),
+            levelMax: enemyLevelForFloor(dl, def.floors, def.floors),
+            bossLv: bossLevel(dl),
+            lockLabel: unlocked
+                ? ''
+                : this.reasonLabel(this.progression.whyDungeonLocked(def.id)),
+            indent,
+        };
+    }
 
     /**
      * The pit and the raid, as the list's first rows once they unlock
@@ -739,11 +887,104 @@ export class DungeonSelectDialogComponent {
         return out;
     });
 
-    /** What the cursor list renders: specials first, then the registry. */
-    protected readonly rows = computed<GateRow[]>(() => [
-        ...this.specialRows(),
-        ...this.dungeonRows(),
-    ]);
+    /**
+     * Collapse state the player has set by hand, group id → expanded. Absent
+     * means "whatever the default is", which is: an OPEN group is expanded
+     * and a shut one is folded away. That default is what keeps the list
+     * about three to eight actionable doors (doc 21 §2.5) instead of 104
+     * rows, without ever hiding a region — a locked region still has its own
+     * row, its rumour and its reason, so the player can see there is a
+     * *there* (doc 21 §2.2).
+     */
+    private readonly expandedOverride = signal<Readonly<Record<string, boolean>>>({});
+
+    private isExpanded(groupId: string, open: boolean): boolean {
+        return this.expandedOverride()[groupId] ?? open;
+    }
+
+    /**
+     * The whole list, in list order: the two specials, then every region,
+     * each followed (when expanded) by its spine dungeons and then by each
+     * of its lateral routes with their own dungeons under them.
+     *
+     * Built as one flat array rather than a nested template because the
+     * cursor list windows over a flat list of items and numbers them
+     * absolutely — `aria-posinset` has to count the rows the player can
+     * actually move through, and a hidden row is not one of them.
+     */
+    protected readonly rows = computed<GateRow[]>(() => {
+        const out: GateRow[] = [...this.specialRows()];
+        for (const region of REGIONS) {
+            const open = this.progress.isRegionArrived(region.id);
+            const expanded = this.isExpanded(region.id, open);
+            out.push(this.regionRow(region, open, expanded));
+            if (!expanded) continue;
+
+            for (const def of DUNGEON_REGISTRY) {
+                const placement = placementFor(def.id);
+                if (placement?.regionId !== region.id || placement.threadId) continue;
+                out.push(this.dungeonRow(def, 0));
+            }
+            for (const thread of threadsInRegion(region.id)) {
+                const routeOpen = thread.dungeonIds.some(id => this.progress.isUnlocked(id));
+                const routeExpanded = this.isExpanded(thread.id, routeOpen);
+                out.push(this.routeRow(thread, routeOpen, routeExpanded));
+                if (!routeExpanded) continue;
+                for (const id of thread.dungeonIds) {
+                    const def = getDungeonById(id);
+                    if (def) out.push(this.dungeonRow(def, 1));
+                }
+            }
+        }
+        return out;
+    });
+
+    private regionRow(def: RegionDef, open: boolean, expanded: boolean): GroupRow {
+        const ids = DUNGEON_REGISTRY.filter(d => placementFor(d.id)?.regionId === def.id);
+        const openCount = ids.filter(d => this.progress.isUnlocked(d.id)).length;
+        return {
+            kind: 'region',
+            id: `region:${def.id}`,
+            groupId: def.id,
+            glyph: expanded ? '▾' : '▸',
+            label: this.t(`${def.keyBase}.name`),
+            // A shut region shows its traveller rumour, so there is something
+            // to want; an open one says how much of it is still ahead.
+            blurb: open
+                ? this.t('dungeon_select.group_open', { open: openCount, total: ids.length })
+                : this.t(`${def.keyBase}.rumour`),
+            band: this.t(open ? 'dungeon_select.region_band' : 'dungeon_select.region_band_shut'),
+            level: open
+                ? this.t('dungeon_select.tier_range', {
+                      min: def.tierRange[0],
+                      max: def.tierRange[1],
+                  })
+                : this.reasonLabel(this.progression.whyRegionLocked(def.id)),
+            open,
+            expanded,
+        };
+    }
+
+    private routeRow(def: ThreadDef, open: boolean, expanded: boolean): GroupRow {
+        const openCount = def.dungeonIds.filter(id => this.progress.isUnlocked(id)).length;
+        return {
+            kind: 'route',
+            id: `route:${def.id}`,
+            groupId: def.id,
+            glyph: expanded ? '▾' : '▸',
+            label: this.t(`${def.keyBase}.name`),
+            blurb: this.t(`${def.keyBase}.blurb`),
+            band: this.t(open ? 'dungeon_select.route_band' : 'dungeon_select.route_band_shut'),
+            level: open
+                ? this.t('dungeon_select.group_open', {
+                      open: openCount,
+                      total: def.dungeonIds.length,
+                  })
+                : this.reasonLabel(this.progression.whyThreadLocked(def.id)),
+            open,
+            expanded,
+        };
+    }
 
     /**
      * The header caption ("Pit open · Raid live"): the one thing pinning the
@@ -764,9 +1005,70 @@ export class DungeonSelectDialogComponent {
     constructor() {
         void this.loadMissionCounts();
         void this.loadRaidClaim();
+        // Re-evaluate the web on open (doc 21 §2). Beats, clears and rank all
+        // move from places that do not know this dialog exists, so the gate
+        // is where the answer is asked for — and it can only ever ADD doors
+        // (ProgressService.applyUnlocks unions), so a late refresh is late,
+        // never wrong.
+        void this.progression.refresh();
         // Loaded on open rather than on choose(): the confirm panel is one
         // keypress away and must not render an empty party for a frame.
         void this.save.getParty().then(party => this.party.set(party));
+    }
+
+    // ─── Why a door is shut (doc 21 §4.3) ───
+
+    /**
+     * A `LockReason` as a sentence. Ids never reach the player: a beat id is
+     * an engineering string, so "the story hasn't taken you there yet" is
+     * both truer and kinder than printing `act2.rayquaza-summons`.
+     *
+     * `alternatives > 1` means the reason came from an `any` — there is more
+     * than one road in, and naming only the first would read as a chore-lock
+     * (doc 21 §4.1's whole point is that there is always another way).
+     */
+    protected reasonLabel(reason: LockReason | null): string {
+        if (!reason) return '';
+        const base = this.reasonSentence(reason);
+        return (reason.alternatives ?? 1) > 1
+            ? this.t('dungeon_select.lock.or_other', { reason: base })
+            : base;
+    }
+
+    private reasonSentence(reason: LockReason): string {
+        switch (reason.kind) {
+            case 'cleared': {
+                const dungeon = getDungeonById(reason.dungeonId ?? '')?.displayName ?? '???';
+                return (reason.times ?? 1) > 1
+                    ? this.t('dungeon_select.lock.cleared_times', {
+                          dungeon,
+                          times: reason.times!,
+                      })
+                    : this.t('dungeon_select.lock.cleared', { dungeon });
+            }
+            case 'region': {
+                const def = REGIONS.find(r => r.id === reason.regionId);
+                return this.t('dungeon_select.lock.region', {
+                    region: def ? this.t(`${def.keyBase}.name`) : (reason.regionId ?? '???'),
+                });
+            }
+            case 'rank': {
+                const tier = RANK_TIERS.find(t => t.tier === reason.tier);
+                return this.t('dungeon_select.lock.rank', {
+                    rank: tier?.name ?? String(reason.tier ?? ''),
+                });
+            }
+            case 'token':
+                return this.t('dungeon_select.lock.token', { count: reason.count ?? 1 });
+            case 'key':
+                return this.t('dungeon_select.lock.key');
+            case 'beat':
+                return this.t('dungeon_select.lock.beat');
+            case 'choice':
+                return this.t('dungeon_select.lock.choice');
+            default:
+                return this.t('dungeon_select.lock.unknown');
+        }
     }
 
     // ─── Level display (tell the truth up front) ───
@@ -852,6 +1154,13 @@ export class DungeonSelectDialogComponent {
      * is no party composition to confirm.
      */
     protected choose(row: GateRow): void {
+        if (row.kind === 'region' || row.kind === 'route') {
+            this.expandedOverride.update(state => ({
+                ...state,
+                [row.groupId]: !row.expanded,
+            }));
+            return;
+        }
         // Negated against 'dungeon' rather than tested for each special:
         // SpecialRow's own discriminant is a union, so excluding 'pit' and
         // then 'raid' one at a time never narrows the union away.

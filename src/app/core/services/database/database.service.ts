@@ -236,8 +236,17 @@ export interface PmdMissionDoc {
 
 export interface PmdProgress {
     id: string;
+    /**
+     * Doc 21 §3.4: a permissive upper bound over `unlockedIds`, kept only
+     * because api-time's rescue sanity check reads it from the synced blob.
+     * Never the unlock rule — ask `ProgressService.isUnlocked(dungeonId)`.
+     */
     highestUnlockedIndex: number;
     clearedIds: string[];
+    /** Doc 21 §3.5: every dungeon this save may enter. Absent = pre-web save. */
+    unlockedIds?: string[];
+    /** Doc 21 §2.2: every region arrived at. Absent = pre-web save. */
+    arrivedRegionIds?: string[];
     /** dungeonId → ISO timestamp of the first clear (doc 08 §1 silhouette reveal). */
     firstClearedAt?: Record<string, string>;
     updatedAt: string;
@@ -499,8 +508,11 @@ export class DatabaseService {
                 },
                 pmdProgress: {
                     schema: pmdProgressSchema,
-                    // v1 added optional firstClearedAt
-                    migrationStrategies: { 1: (d: unknown) => d },
+                    // v1 added optional firstClearedAt; v2 added optional
+                    // unlockedIds + arrivedRegionIds (doc 21 §3.5) — both
+                    // backfilled lazily on first read by ProgressService, so
+                    // both steps are the identity transform.
+                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
                 },
                 pmdProfile: {
                     schema: pmdProfileSchema,
@@ -684,7 +696,42 @@ export class DatabaseService {
         return updated;
     }
 
-    /** Debug reset (F3 menu): back to dungeon 1, nothing cleared. */
+    /**
+     * Persist a freshly evaluated web (doc 21 §2). `ProgressService` owns the
+     * union — this writes what it is handed, which is always a superset of
+     * what was there (§3.5's no-relocking rule).
+     */
+    async saveUnlocks(patch: {
+        unlockedIds: string[];
+        arrivedRegionIds: string[];
+        highestUnlockedIndex: number;
+    }): Promise<PmdProgress> {
+        const current = await this.getProgress();
+        const updated: PmdProgress = {
+            ...current,
+            unlockedIds: patch.unlockedIds,
+            arrivedRegionIds: patch.arrivedRegionIds,
+            // Monotone by construction, and belt-and-braces here: api-time
+            // compares rescue jobs against this and a bound that fell would
+            // start refusing claims the player had already earned.
+            highestUnlockedIndex: Math.max(
+                current.highestUnlockedIndex,
+                patch.highestUnlockedIndex,
+            ),
+            updatedAt: new Date().toISOString(),
+        };
+        await this.database!.pmdProgress.upsert(updated);
+        return updated;
+    }
+
+    /**
+     * Debug reset (F3 menu): back to dungeon 1, nothing cleared.
+     *
+     * `unlockedIds`/`arrivedRegionIds` are left ABSENT rather than emptied,
+     * so the reset save looks exactly like a pre-web one and takes the same
+     * backfill path a real v1 save does — an empty array would mean "this
+     * save has a web, and it is shut", which is a state no player can be in.
+     */
     async resetProgress(): Promise<PmdProgress> {
         const fresh: PmdProgress = {
             id: 'main',

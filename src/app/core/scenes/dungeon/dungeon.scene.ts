@@ -142,6 +142,7 @@ import { StoryStateService } from '../../services/story/story-state.service';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../services/progress/progress.service';
+import { ProgressionService } from '../../services/progression/progression.service';
 import { SaveService } from '../../services/save/save.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { SyncService } from '../../services/sync/sync.service';
@@ -299,6 +300,7 @@ export class DungeonScene extends BaseScene {
     private readonly dungeonActionService = inject(DungeonActionService);
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
+    private readonly progression = inject(ProgressionService);
     private readonly saveService = inject(SaveService);
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
@@ -3381,7 +3383,10 @@ export class DungeonScene extends BaseScene {
                 // reward, and it is the legendary.
                 const isRaid = this.run.isRaid();
                 if (!isRaid) {
-                    void this.progress.markCleared(def.index, def.id);
+                    // Clear AND re-evaluate the web (doc 21 §2): a clear is
+                    // the commonest reason a gate flips, and the results
+                    // dialog is one keypress from the gate that shows it.
+                    void this.progression.recordClear(def);
                 }
                 // Victory rewards (doc 03 §1): money scales with dungeon level
                 results.moneyEarned = 50 + this.run.dl() * 25;

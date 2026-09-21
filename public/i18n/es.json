@@ -10,7 +10,109 @@
         "raid_band_claimed": "Echar una mano",
         "status_pit": "Sima abierta",
         "status_raid": "Incursión activa",
-        "status_raid_claimed": "Incursión reclamada"
+        "status_raid_claimed": "Incursión reclamada",
+        "region_band": "Región",
+        "region_band_shut": "Rumor",
+        "route_band": "Ruta",
+        "route_band_shut": "Ruta cerrada",
+        "group_open": "{{open}} de {{total}} abiertas",
+        "tier_range": "Niveles {{min}}–{{max}}",
+        "lock": {
+            "cleared": "Completa {{dungeon}} primero",
+            "cleared_times": "Completa {{dungeon}} {{times}} veces primero",
+            "region": "Viaja a {{region}} primero",
+            "rank": "Alcanza el rango {{rank}}",
+            "token": "Necesita {{count}} fichas de la banda",
+            "key": "Necesita un objeto clave que no tienes",
+            "beat": "La historia aún no te ha llevado allí",
+            "choice": "Otra decisión abrió un camino distinto",
+            "unknown": "Aún no está abierto",
+            "or_other": "{{reason}} — u otra vía"
+        },
+        "region": {
+            "the-hometown-wilds": {
+                "name": "Tierras de Casa",
+                "rumour": "Los bosques y riscos a un día de la plaza."
+            },
+            "the-sealed-coast": {
+                "name": "La Costa Sellada",
+                "rumour": "Los viajeros hablan de puertas selladas en una costa gris."
+            },
+            "the-spine-of-the-sky": {
+                "name": "El Espinazo del Cielo",
+                "rumour": "Una cresta tan alta que el clima ocurre debajo."
+            },
+            "the-riven-hours": {
+                "name": "Las Horas Rotas",
+                "rumour": "Donde dicen que el tiempo se descosió."
+            },
+            "the-northern-reach": {
+                "name": "El Confín del Norte",
+                "rumour": "Tras la roca que la banda Bidoof promete mover."
+            },
+            "the-lantern-marches": {
+                "name": "Las Marismas de los Faroles",
+                "rumour": "Humedales iluminados toda la noche sin encendedor conocido."
+            },
+            "the-riftfall-isles": {
+                "name": "Las Islas de la Grieta",
+                "rumour": "Islas que llegaron, en vez de formarse."
+            },
+            "the-sunless-span": {
+                "name": "El Tramo Sin Sol",
+                "rumour": "Un país bajo nubes permanentes, y más viejo que ellas."
+            },
+            "the-hollow-crown": {
+                "name": "La Corona Hueca",
+                "rumour": "Ruinas dispuestas en anillo, mirando hacia dentro."
+            },
+            "the-worlds-edge": {
+                "name": "El Borde del Mundo",
+                "rumour": "Donde el mapa deja de ser un mapa."
+            }
+        },
+        "route": {
+            "the-crater-dare": {
+                "name": "El Reto del Cráter",
+                "blurb": "Un reto, no un encargo: el rodeo largo por las tierras."
+            },
+            "the-ruin-scholars": {
+                "name": "Los Eruditos de las Ruinas",
+                "blurb": "Los calcos del alfabeto de puntos abren los sellos Aegis."
+            },
+            "the-lake-guardians": {
+                "name": "Los Guardianes del Lago",
+                "blurb": "Tres lagos, tres preguntas, sin orden obligado."
+            },
+            "the-tidal-errand": {
+                "name": "El Recado de la Marea",
+                "blurb": "Un favor corto para el mar, y paga."
+            },
+            "the-swords-of-justice": {
+                "name": "Las Espadas de la Justicia",
+                "blurb": "Tres a quienes no se convoca, solo se encuentra."
+            },
+            "the-island-trials": {
+                "name": "Las Pruebas de la Isla",
+                "blurb": "Cuatro guardianes, cuatro cortesías, de uno en uno."
+            },
+            "the-ultra-verge": {
+                "name": "El Umbral Ultra",
+                "blurb": "Caminos cortos hacia cosas que no caben aquí."
+            },
+            "the-tower-of-two-fists": {
+                "name": "La Torre de Dos Puños",
+                "blurb": "Un alumno, dos respuestas, y solo una es tuya."
+            },
+            "the-treasures-of-ruin": {
+                "name": "Los Tesoros de la Ruina",
+                "blurb": "Cuatro cosas selladas y cuatro disculpas muy viejas."
+            },
+            "the-loyal-three": {
+                "name": "Los Tres Leales",
+                "blurb": "Respondieron por ella una vez. Ahora responden por sí mismos."
+            }
+        }
     },
     "story": {
         "campaign": {
@@ -2764,9 +2866,9 @@
                 "pad": "D-pad, stick or face buttons",
                 "touch": "Toca los carriles",
                 "comboWord": "combo",
-                "multiplier": "\u00d7{{mult}}",
+                "multiplier": "×{{mult}}",
                 "timeLeft": "quedan {{sec}} s",
-                "songProgress": "Avance de la canci\u00f3n",
+                "songProgress": "Avance de la canción",
                 "early": "Pronto",
                 "late": "Tarde",
                 "rank": "Rango",
@@ -2802,19 +2904,19 @@
                 "marquee": "EL ESTADIO",
                 "star": "Star Dancer",
                 "dj": "DJ",
-                "bar": "El Bar de los Sue\u00f1os",
-                "barPrompt": "Pide un {{item}} ({{price}} Pok\u00e9)",
+                "bar": "El Bar de los Sueños",
+                "barPrompt": "Pide un {{item}} ({{price}} Poké)",
                 "leavePrompt": "Salir del Estadio",
-                "zoomHint": "Mant\u00e9n pulsado para acercarte a ti \u2014 pru\u00e9balo al ritmo",
+                "zoomHint": "Mantén pulsado para acercarte a ti — pruébalo al ritmo",
                 "floorHint": "Flechas, WASD o stick para andar",
                 "drinkTitle": "{{item}}",
-                "drinkBody": "Shuckle desliza una botella de {{item}} por la barra. \u00bf{{price}} Pok\u00e9?",
+                "drinkBody": "Shuckle desliza una botella de {{item}} por la barra. ¿{{price}} Poké?",
                 "drinkYes": "Pedir una",
                 "drinkNo": "Esta noche no",
-                "drinkPoured": "\u00a1Salud! El {{item}} va a tu mochila.",
-                "drinkBroke": "No te llega el Pok\u00e9 para eso.",
-                "drinkNoRoom": "Tu mochila est\u00e1 demasiado llena.",
-                "leaveHint": "Ve a la puerta para salir \u00b7 [Esc]"
+                "drinkPoured": "¡Salud! El {{item}} va a tu mochila.",
+                "drinkBroke": "No te llega el Poké para eso.",
+                "drinkNoRoom": "Tu mochila está demasiado llena.",
+                "leaveHint": "Ve a la puerta para salir · [Esc]"
             }
         }
     },

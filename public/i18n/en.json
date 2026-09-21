@@ -12,7 +12,109 @@
         "raid_band_claimed": "Help out",
         "status_pit": "Pit open",
         "status_raid": "Raid live",
-        "status_raid_claimed": "Raid claimed"
+        "status_raid_claimed": "Raid claimed",
+        "region_band": "Region",
+        "region_band_shut": "Rumour",
+        "route_band": "Route",
+        "route_band_shut": "Route shut",
+        "group_open": "{{open}} of {{total}} open",
+        "tier_range": "Tiers {{min}}–{{max}}",
+        "lock": {
+            "cleared": "Clear {{dungeon}} first",
+            "cleared_times": "Clear {{dungeon}} {{times}} times first",
+            "region": "Travel to {{region}} first",
+            "rank": "Reach {{rank}} rank",
+            "token": "Needs {{count}} gang tokens",
+            "key": "Needs a key item you do not have",
+            "beat": "The story has not taken you there yet",
+            "choice": "Another choice opened a different road",
+            "unknown": "Not open yet",
+            "or_other": "{{reason}} — or another way"
+        },
+        "region": {
+            "the-hometown-wilds": {
+                "name": "Hometown Wilds",
+                "rumour": "The woods and crags within a day of the square."
+            },
+            "the-sealed-coast": {
+                "name": "The Sealed Coast",
+                "rumour": "Travellers speak of sealed doors along a grey shore."
+            },
+            "the-spine-of-the-sky": {
+                "name": "The Spine of the Sky",
+                "rumour": "A ridge so high the weather happens beneath it."
+            },
+            "the-riven-hours": {
+                "name": "The Riven Hours",
+                "rumour": "Where time is said to have come apart at the seams."
+            },
+            "the-northern-reach": {
+                "name": "The Northern Reach",
+                "rumour": "Past the boulder the Bidoof gang keeps promising to shift."
+            },
+            "the-lantern-marches": {
+                "name": "The Lantern Marches",
+                "rumour": "Wetlands lit all night, and nobody admits to lighting them."
+            },
+            "the-riftfall-isles": {
+                "name": "The Riftfall Isles",
+                "rumour": "Islands that arrived, rather than formed."
+            },
+            "the-sunless-span": {
+                "name": "The Sunless Span",
+                "rumour": "A country under permanent overcast, and older than it."
+            },
+            "the-hollow-crown": {
+                "name": "The Hollow Crown",
+                "rumour": "Ruins arranged in a ring, facing inward."
+            },
+            "the-worlds-edge": {
+                "name": "The World's Edge",
+                "rumour": "Where the map stops being a map."
+            }
+        },
+        "route": {
+            "the-crater-dare": {
+                "name": "The Crater Dare",
+                "blurb": "A dare, not an errand — the long way round the wilds."
+            },
+            "the-ruin-scholars": {
+                "name": "The Ruin Scholars",
+                "blurb": "Rubbings of the dot-script open the Aegis seals."
+            },
+            "the-lake-guardians": {
+                "name": "The Lake Guardians",
+                "blurb": "Three lakes, three questions, no required order."
+            },
+            "the-tidal-errand": {
+                "name": "The Tidal Errand",
+                "blurb": "A short favour for the sea, and it pays."
+            },
+            "the-swords-of-justice": {
+                "name": "The Swords of Justice",
+                "blurb": "Three who will not be summoned, only met."
+            },
+            "the-island-trials": {
+                "name": "The Island Trials",
+                "blurb": "Four guardians, four courtesies, one at a time."
+            },
+            "the-ultra-verge": {
+                "name": "The Ultra Verge",
+                "blurb": "Short roads to things that should not fit here."
+            },
+            "the-tower-of-two-fists": {
+                "name": "The Tower of Two Fists",
+                "blurb": "One student, two answers, and only one is yours."
+            },
+            "the-treasures-of-ruin": {
+                "name": "The Treasures of Ruin",
+                "blurb": "Four sealed things, and four very old apologies."
+            },
+            "the-loyal-three": {
+                "name": "The Loyal Three",
+                "blurb": "They answered for her once. Now they answer for themselves."
+            }
+        }
     },
     "natures": {
         "Hardy": "Hardy",
@@ -3649,7 +3751,7 @@
                 "pad": "D-pad, stick or face buttons",
                 "touch": "Tap the lanes",
                 "comboWord": "combo",
-                "multiplier": "\u00d7{{mult}}",
+                "multiplier": "×{{mult}}",
                 "timeLeft": "{{sec}}s left",
                 "songProgress": "Song progress",
                 "early": "Early",
@@ -3690,16 +3792,16 @@
                 "bar": "The Dream Bar",
                 "barPrompt": "Order a {{item}} ({{price}} Poké)",
                 "leavePrompt": "Leave the Stadium",
-                "zoomHint": "Hold to zoom in on yourself \u2014 try it on the beat",
+                "zoomHint": "Hold to zoom in on yourself — try it on the beat",
                 "floorHint": "Arrows, WASD or the stick to walk",
                 "drinkTitle": "{{item}}",
-                "drinkBody": "Shuckle slides a bottle of {{item}} along the counter. {{price}} Pok\u00e9?",
+                "drinkBody": "Shuckle slides a bottle of {{item}} along the counter. {{price}} Poké?",
                 "drinkYes": "Order one",
                 "drinkNo": "Not tonight",
                 "drinkPoured": "Cheers! The {{item}} goes in your bag.",
-                "drinkBroke": "Not enough Pok\u00e9 for that one.",
+                "drinkBroke": "Not enough Poké for that one.",
                 "drinkNoRoom": "Your bag is too full to take it.",
-                "leaveHint": "Walk to the doorway to leave \u00b7 [Esc]"
+                "leaveHint": "Walk to the doorway to leave · [Esc]"
             }
         }
     },

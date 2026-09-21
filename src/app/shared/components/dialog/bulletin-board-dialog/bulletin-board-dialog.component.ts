@@ -38,6 +38,7 @@ import type { RescueJob } from '../../../../core/services/rescue/rescue.service'
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AppEvents, EventBus } from '../../../events';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -649,6 +650,7 @@ export class BulletinBoardDialogComponent {
 
     private readonly storyState = inject(StoryStateService);
     private readonly progress = inject(ProgressService);
+    private readonly progression = inject(ProgressionService);
     private readonly trans = inject(TranslationService);
 
     /** A1-8 wrongness posting text (null = no note this open). */
@@ -744,16 +746,22 @@ export class BulletinBoardDialogComponent {
      */
     private async loadRescues(): Promise<void> {
         if (!this.auth.isSignedIn()) return;
-        const [jobs, mine, progress] = await Promise.all([
+        const [jobs, mine] = await Promise.all([
             this.rescueService.listOpen(),
             this.rescueService.listMine(),
-            this.db.getProgress(),
+            // Doc 21 §3.4's one client line: the filter asks whether THIS
+            // dungeon is open, not whether its index is under a bound. Under
+            // a web the bound is meaningless — you can have dungeon 40 open
+            // without 20 — and `isUnlocked(id)` is both stricter and correct.
+            // (api-time keeps its `dungeonIndex > highestUnlocked` check; the
+            // bound is maintained as `max(index over unlockedIds)`, so it
+            // degrades from a rule into a permissive sanity check and needs
+            // no server change.)
+            this.progression.refresh(),
         ]);
         const myJobIds = new Set(mine.map(j => j.id));
         this.rescueJobs.set(
-            jobs.filter(
-                j => !myJobIds.has(j.id) && j.dungeonIndex <= progress.highestUnlockedIndex,
-            ),
+            jobs.filter(j => !myJobIds.has(j.id) && this.progress.isUnlocked(j.dungeonId)),
         );
     }
 
