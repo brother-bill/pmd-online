@@ -233,7 +233,7 @@ things.
 | Rescue difficulty | `rescue.service.ts` — `min(5, max(1, ceil(job.dungeonIndex / 21)))` |
 | Rescue board filter | `bulletin-board-dialog.component.ts:456` — `j.dungeonIndex <= progress.highestUnlockedIndex` |
 | **Server-side sanity check** | api-time `claimRescue` / `completeBoardMission` — `job.dungeonIndex > highestUnlocked` → `Forbidden` |
-| Shared contracts | `DEFAULT_BOARD_DUNGEONS` (`libs/pmd-contracts/src/mission.ts`); `board-gen.ts` `difficultyFor(index)` |
+| Shared contracts | `DEFAULT_BOARD_DUNGEONS` (`libs/pmd-contracts/src/mission.ts`); `libs/pmd-contracts/src/board-gen.ts` `difficultyFor(index)` |
 | Pit | `pit-config.ts` — **positional**, `DUNGEON_REGISTRY[segment % length]`, not index-keyed |
 | Array identity | `getDungeonByIndex` → `DUNGEON_REGISTRY[index - 1]` — position ≡ index − 1 is an invariant |
 | Goldens | `dungeon-registry.spec.ts`, `validate-dungeon-registry.ts` (contiguous 1..104) |
@@ -541,7 +541,7 @@ one ticket.
 | **M-C** | **Difficulty decoupling** | M | Two commits. (1) `tier` + `levelOffset` + authored `floors`; `dungeonLevel(def)` / `floorsFor(def)` take the def; data seeded from the current formulas so output is *identical* — golden asserts `tierLevel(def) === dungeonLevel(def.index)` for all 104. (2) Separately: retune, spine floors capped ~20, shorts to 5–8; regenerate only the spawn pools whose band moved | Commit 1 is a pure refactor and reviewable as one |
 | **M-D** | **Regions & travel** ◐ 2026-09-21 | M | `RegionDef`; region-grouped dungeon select (a11y per §4.3); travel gates — all ten regions shipped as data. What is NOT here: the acorn boulder itself, because tokens are M-E, so the Northern Reach's doc-§2.4d road rides alongside two that exist today | Keyboard + gamepad navigable |
 | **M-E** | **Revisit economy** | M | Tokens, per-day-key caps, revisit boss variants, the collection UI, Refrain fragments | Caps hold across a clock change |
-| **M-F** | **Server day cycle** | S | **Client half SHIPPED** as `GET pmd/daily` + `DailyCycleService` (`core/services/daily/daily-cycle.service.ts`) and `utcDayKey`/`localDayKey` in `pmd-contracts` (`day-key.ts`) — note the route is `pmd/daily` and the class is `DailyCycleService`, neither of them the name proposed here. Outstanding: the `@Public()` decorators on `board`/`raid`/`day` in api-time | **Also repairs the live raid 401.** Offline test: airplane mode yields the same visitor |
+| **M-F** | **Server day cycle** | S | **Client half SHIPPED** as `GET pmd/daily` + `DailyCycleService` (`core/services/daily/daily-cycle.service.ts`) and `utcDayKey`/`localDayKey` in `libs/pmd-contracts/src/day-key.ts` — note the route is `pmd/daily` and the class is `DailyCycleService`, neither of them the name proposed here. Outstanding: the `@Public()` decorators on `board`/`raid`/`day` in api-time | **Also repairs the live raid 401.** Offline test: airplane mode yields the same visitor |
 | **M-G** | **Daily visitor** | M | Rotation table (~30), visitor scenes, i18n, the four visitor kinds | Offline parity test |
 | **M-H** | **Minigames** | M | RPS + coin flip + their a11y + pity counter | WCAG audit per §4.3 |
 | **M-I** | **Ambient chatter** | M | `hub-chatter.ts`, `story.standing`, pair staging, i18n, `validate-story-keys` taught to read config modules | Chatter identical for two peers in one square |

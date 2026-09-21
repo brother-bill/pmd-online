@@ -80,7 +80,11 @@ Endpoints: `GET/PUT /api/pmd/save`, `GET /api/pmd/board` (server-side
 4. Add pmd-online's origin(s) to `ALLOWED_ORIGINS` env on the VPS.
 
 **Shared code note:** `board-gen.ts` and the mission/save Zod schemas must be
-shared between the Angular client and the NestJS server. Home:
+shared between the Angular client and the NestJS server. **Done** — they live
+at `libs/pmd-contracts/src/board-gen.ts` and `.../save-schema.ts`, alongside
+`board-rewards.ts`, `daily-gen.ts`, `day-key.ts`, `market.ts`, `mission.ts`,
+`paging.ts`, `raid-gen.ts`, `register.ts`, `rng.ts` and
+`market-items.generated.ts`. Home:
 `libs/` (e.g. `libs/pmd-contracts`) per the monorepo's shared-code rule —
 keeps the client and api-time consuming identical schema + seed logic.
 

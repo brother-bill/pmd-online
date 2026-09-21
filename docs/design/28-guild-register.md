@@ -122,7 +122,7 @@ reported twice:
 
 | Check | Source | Fails when |
 |---|---|---|
-| Species can appear in that dungeon | a generated `dungeon-spawn-sets.generated.ts` in `libs/pmd-contracts` — one `Set<dexNo>` per dungeon id derived from `DUNGEON_SPAWN_TABLES` (the 30k-line client table stays client-side; the set is ~104 lines) plus each dungeon's boss species for recruit-on-revisit (doc 03) | the species is not in the set — "not part of the dungeon" |
+| Species can appear in that dungeon | a generated `dungeon-spawn-sets.generated.ts` in `libs/pmd-contracts` (**not built as of 2026-09-21** — the package has no spawn-set file; the client's `dungeon-spawn-tables.generated.ts` is still the only copy) — one `Set<dexNo>` per dungeon id derived from `DUNGEON_SPAWN_TABLES` (the 30k-line client table stays client-side; the set is ~104 lines) plus each dungeon's boss species for recruit-on-revisit (doc 03) | the species is not in the set — "not part of the dungeon" |
 | Floor is inside the run | `floorReached ≤ floorCount` from the registry (`floors` per doc 21) and `recruit.floor ≤ floorReached` | a recruit from floor 12 of a 5-floor dungeon |
 | Level is in the dungeon's band | `dungeonLevel(def) ± recruitLevelBand` (`recruitment.ts:44-50` moved to contracts as pure math) | a level-70 recruit from Tiny Woods |
 | Shiny is possible | `shinySpawnChance > 0` for the dungeon (always true today) and ≤ `maxShinyRecruitsPerDay` (1) | a third shiny this week |
