@@ -472,12 +472,15 @@ export class DungeonPlayer {
     /**
      * Wall-clock left in the leader's own step, or 0 when he is not stepping.
      *
-     * This is what the rest of the party matches its walk tween to
-     * (`TurnEngine.stepDurationMs`), so the whole team lands on its new tile
-     * in the same frame. Measured from the SPRITE, not from the grid, so a
-     * follower whose decision resolved a frame or two into the leader's step
-     * is handed the time that is actually left rather than a full step it
-     * would finish late.
+     * Reported for `TurnEngine.stepDurationMs`, and NOT what a follower's
+     * walk tween is sized from — that was tried on 2026-09-20 and reverted
+     * the same day, because a follower crossing a whole tile in whatever the
+     * leader had left moves at a different speed every round (grid-walk.ts
+     * has the full account). Followers cover their own distance at the shared
+     * pace instead, which is what actually lands the team together.
+     *
+     * Measured from the SPRITE rather than the grid, so this stays an honest
+     * read of the leader's progress through his step.
      */
     public remainingStepDurationMs(): number {
         if (!this.isMoving || !this.targetGridPosition || !this.sprite?.scene) return 0;
