@@ -441,6 +441,27 @@ export const BALANCE = {
     paralysisSkipChance: 0.5,
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
+    /**
+     * Multiplier on every point of status-tick damage an ALLY takes — its
+     * poison and burn DoT, a Leech Seed's drain, a Bind's squeeze, a Curse's
+     * bleed. `1` is PMD parity and the default: until 2026-09-21 allies never
+     * ticked at all (doc 30 §1.1), so turning the loop on is already a
+     * balance change to every DoT in the game at once, and this is the knob
+     * that softens it without code.
+     *
+     * Applied INSIDE the tick (status-engine's `tickDamageScale` env hook),
+     * not to the total afterwards, so the log line, the HP that leaves the
+     * ally and the HP a Leech Seed hands its seeder are all the same number.
+     * The product is rounded to a whole HP, so a value between 0 and 1 only
+     * changes a DoT it can actually move: 0.5 halves the 2-HP curse bleed
+     * but leaves 1-HP poison at 1. `0` is the explicit off switch — no tick
+     * damage on allies at all, while durations still count down and statuses
+     * still expire on schedule.
+     *
+     * The leader and the enemies are never scaled: this is about the half of
+     * the party the player does not steer.
+     */
+    allyStatusTickScale: 1,
 
     // ─── Defensive states (status-engine, doc 30 §1.1 G4a) ───
     /**

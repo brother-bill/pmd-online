@@ -31,6 +31,7 @@ import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.direct
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { HomeResidentsDialogComponent } from '../../dialog/home-residents-dialog/home-residents-dialog.component';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 type Pane = 'cursor' | 'palette' | 'swatches';
 
@@ -86,6 +87,7 @@ const ZERO_WIDTH_SPACE = '\u200B';
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <!-- The single house action row for keyboard, pad and touch. -->
@@ -197,7 +199,7 @@ const ZERO_WIDTH_SPACE = '\u200B';
                                 [style.background]="tint(row.def.tint)"></span>
                             }
                             <span class="row-text">
-                                <span class="row-name">{{ t(row.def.nameKey) }}</span>
+                                <span class="row-name" appAutoScrollLine>{{ t(row.def.nameKey) }}</span>
                                 <!-- One line box for every count of badges, so
                                      the rows stay pixel-uniform — which is
                                      what pageSize="auto" measures one stride
@@ -248,7 +250,7 @@ const ZERO_WIDTH_SPACE = '\u200B';
                             (focus)="list.pointTo(slot.index)"
                             (click)="applySwatch(row.swatchId)">
                             <span class="row-text">
-                                <span class="row-name">{{ row.def.themeName }}</span>
+                                <span class="row-name" appAutoScrollLine>{{ row.def.themeName }}</span>
                                 <span class="row-meta">
                                     <span class="row-layer">
                                         {{ sectionLabel(row.def.section) }}
@@ -744,12 +746,15 @@ const ZERO_WIDTH_SPACE = '\u200B';
                 border-radius: 2px;
             }
 
+            /* One line, and NOT ellipsed: a furniture name is the only thing
+               that tells a player which piece a row is, and "Ornate Wooden
+               Bookcas…" is a row you cannot identify. appAutoScrollLine
+               pans it and owns this element's overflow; the single line
+               stays, because doc 29 §3.6 wants ONE row stride. */
             .row-name {
                 flex: 1 1 auto;
                 min-width: 0;
                 line-height: 1.15;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 white-space: nowrap;
             }
 
