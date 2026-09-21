@@ -3028,7 +3028,8 @@
                 "speed-down": "{{name}} slowed down!",
                 "speed-halved": "{{name}} slowed down! It can only act every other turn!",
                 "speed-ceiling": "{{name}} can't get any faster!",
-                "speed-floor": "{{name}} can't get any slower!"
+                "speed-floor": "{{name}} can't get any slower!",
+                "took-damage-plain": "{{name}} took {{damage}} damage!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -3046,7 +3047,48 @@
                 }
             },
             "item": {
-                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into experience!"
+                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into experience!",
+                "unknown": "Nothing happens...",
+                "used": "{{name}} used the {{item}}!",
+                "ate": "{{name}} ate the {{item}}!",
+                "hit": "The {{item}} hit {{name}}!",
+                "threw": "{{name}} threw the {{item}}!",
+                "throw-landed": "The {{item}} fell to the ground.",
+                "throw-vanished": "It sailed through the air and vanished.",
+                "throw-hit": "The {{item}} hit {{name}}!",
+                "throw-bounced": "The {{item}} bounced off {{name}}...",
+                "heal-hp": "{{name}} ate the {{item}}! Restored {{amount}} HP.",
+                "heal-belly": "{{name}} ate the {{item}}! Belly restored by {{amount}}.",
+                "pp-all": "{{name}} drank the {{item}}! All PP restored!",
+                "pp-one": "{{name}} drank the {{item}}! {{move}}'s PP was restored.",
+                "pp-full": "All moves have full PP!",
+                "ate-nothing": "{{name}} ate the {{item}}. Nothing happened.",
+                "used-nothing": "{{name}} used the {{item}}! Nothing happened.",
+                "warped": "{{name}} was warped away!",
+                "vitamin": "{{name}} drank the {{item}}! Its power grew!",
+                "level-up": "{{name}} ate the {{item}}! Grew to level {{level}}!",
+                "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
+                "revive-passive": "Can't use the {{item}} directly. It activates automatically when a team member faints.",
+                "escape": "{{name}} used the {{item}}! Escaping the dungeon...",
+                "gummi": "{{name}} ate the {{item}}! Belly restored a little.",
+                "cleanse-none": "A clean light washed over the team… nothing was stuck.",
+                "cleanse-one": "A clean light washed over the team! 1 item came unstuck.",
+                "cleanse-many": "A clean light washed over the team! {{count}} items came unstuck.",
+                "held-at-hub": "The {{item}} should be given to a team member in the hub.",
+                "sealed-key": "The {{item}} fits a sealed staircase. Step onto one and it will turn.",
+                "deposit-box": "The {{item}} is locked tight. Xatu at the guild can open it.",
+                "unusable": "Can't use the {{item}} right now.",
+                "map-revealed": "The whole floor was revealed!",
+                "floor-lit": "The darkness lifted — the floor is lit!",
+                "orb-inert": "The orb flashed... but nothing moved.",
+                "foes-scattered": "The foes were scattered across the floor!",
+                "team-sped-up": "The team sped up!",
+                "already-knows": "{{name}} already knows {{move}}!",
+                "cannot-learn": "{{name}} can't learn {{move}}.",
+                "tm-replaced": "{{name}} forgot {{forgot}} and learned {{move}} from the {{item}}!",
+                "tm-learned": "{{name}} learned {{move}} from the {{item}}!",
+                "stuck-in-bag": "The {{item}} is stuck to your bag! It won't come loose.",
+                "not-held": "You don't have that item!"
             },
             "status": {
                 "poison": {
@@ -3147,6 +3189,9 @@
                     "applied": "{{name}} fell in love!",
                     "expired": "{{name}} got over its infatuation."
                 }
+            },
+            "move": {
+                "kept": "{{name}} kept its current moves."
             }
         }
     }
