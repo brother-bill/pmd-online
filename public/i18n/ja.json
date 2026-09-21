@@ -2901,8 +2901,8 @@
         },
         "raid": {
             "boon": {
-                "hud-tag": "\u6075\u307f \u00b7 Lv{{own}}\u304b\u3089",
-                "hud-title": "\u3044\u305f\u3060\u304d\u306e\u6075\u307f\uff1a\u672c\u5f53\u306e\u30ec\u30d9\u30eb\u306f{{own}}\u3002\u30ec\u30a4\u30c9\u306e\u4e2d\u3060\u3051 \u30c1\u30fc\u30e0\u5168\u54e1\u304cLv{{fight}}\u307e\u3067\u5f15\u304d\u4e0a\u3052\u3089\u308c \u305d\u306e\u30ec\u30d9\u30eb\u3067\u899a\u3048\u3066\u3044\u308b\u6280\u3067\u6226\u3046\u3002\u30c1\u30fc\u30e0\u306e\u30c7\u30fc\u30bf\u306b\u306f \u306a\u306b\u3082\u66f8\u304d\u8fbc\u307e\u308c\u306a\u3044\u3002"
+                "hud-tag": "恵み · Lv{{own}}から",
+                "hud-title": "いただきの恵み：本当のレベルは{{own}}。レイドの中だけ チーム全員がLv{{fight}}まで引き上げられ そのレベルで覚えている技で戦う。チームのデータには なにも書き込まれない。"
             }
         },
         "rhythm": {
@@ -2982,9 +2982,9 @@
             }
         },
         "relearner": {
-            "station": "Electivire \u2014 Move Tutor",
+            "station": "Electivire — Move Tutor",
             "title": "Electivire's Counter",
-            "purse": "Pok\u00e9: {{money}}",
+            "purse": "Poké: {{money}}",
             "back": "Back",
             "leave": "Leave",
             "no-party": "Nobody is on your team yet.",
@@ -2998,16 +2998,16 @@
             "page": {
                 "relearn": "Relearn a move",
                 "egg": "Egg moves",
-                "relearn-row": "Relearn a move \u2014 {{cost}} Pok\u00e9",
-                "egg-row": "Egg move \u2014 {{cost}} Pok\u00e9",
-                "egg-locked": "Egg moves \u2014 Silver rank teams only"
+                "relearn-row": "Relearn a move — {{cost}} Poké",
+                "egg-row": "Egg move — {{cost}} Poké",
+                "egg-locked": "Egg moves — Silver rank teams only"
             },
             "rank": {
                 "needed": "Silver"
             },
             "move": {
-                "row": "{{move}} \u2014 {{cost}} Pok\u00e9",
-                "known": "{{move}} \u2014 already knows it",
+                "row": "{{move}} — {{cost}} Poké",
+                "known": "{{move}} — already knows it",
                 "none": "Nothing here for this one."
             },
             "done": {
@@ -3015,15 +3015,15 @@
                 "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
             },
             "refused": {
-                "poor": "That is more Pok\u00e9 than you are carrying.",
-                "stale": "Its moves changed while we talked \u2014 nothing was charged."
+                "poor": "That is more Poké than you are carrying.",
+                "stale": "Its moves changed while we talked — nothing was charged."
             }
         },
         "moves": {
             "link": {
-                "open": "Link moves \u25b8",
+                "open": "Link moves ▸",
                 "title": "Link Moves",
-                "hint": "Linked moves all fire on one turn, each paying its own PP \u2014 and every one of them is a little less accurate.",
+                "hint": "Linked moves all fire on one turn, each paying its own PP — and every one of them is a little less accurate.",
                 "linked": "Linked",
                 "unlinked": "Not linked",
                 "too-long": "A chain can hold at most {{max}} moves.",
@@ -3091,5 +3091,476 @@
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
         "prev_page": "Previous page",
         "next_page": "Next page"
+    },
+    "dungeon": {
+        "log": {
+            "shop": {
+                "thief": "Kecleon: “Thief! Thief!”",
+                "bag-full": "Kecleon: “Your bag is full, friend! Make some room first.”",
+                "held-for-purchase": "You picked up the {{item}}. Kecleon wants {{amount}} Poké for it.",
+                "checkout": "Kecleon: “Leaving with the {{items}}? That'll be {{amount}} Poké!”",
+                "paid": "Paid {{amount}} Poké. Kecleon: “Thank you kindly!”",
+                "short": "Kecleon: “You're a little short on Poké, friend!”",
+                "put-back": "You put the wares back on the carpet.",
+                "no-buyer": "There is nobody here to buy the {{item}}.",
+                "no-deal": "Kecleon: “I don’t deal with thieves!”",
+                "kept": "You kept the {{item}}.",
+                "sold": "Sold the {{item}} for {{amount}} Poké.",
+                "reclaimed": "Kecleon: “I’ll be taking those back, friend.”"
+            },
+            "iq": {
+                "counter-basher": "{{name}} countered with full force!",
+                "counter-hitter": "{{name}} struck back!",
+                "extra-strike": "{{name}} struck again!",
+                "map-surveyor": "The layout of the whole floor became clear!",
+                "stair-sensor": "You sense the way to the stairs!",
+                "acute-sniffer-none": "Your nose twitches — no items on this floor.",
+                "acute-sniffer-one": "Your nose twitches — 1 item on this floor!",
+                "acute-sniffer-many": "Your nose twitches — {{count}} items on this floor!",
+                "deep-breather": "{{name}} took a deep breath — {{move}} regained 1 PP!",
+                "rose": "{{name}}'s IQ rose by {{amount}}!"
+            },
+            "ability": {
+                "affected": "{{name}} was affected by {{source}}'s {{ability}}!",
+                "hurt": "{{name}} was hurt by {{source}}'s {{ability}}!",
+                "immobilized": "{{name}} was immobilized by {{source}}'s {{ability}}!",
+                "absorbed": "{{name}}'s {{ability}} absorbed the attack!",
+                "absorbed-heal": "{{name}}'s {{ability}} absorbed the attack and restored {{amount}} HP!",
+                "endured": "{{name}} endured the hit with {{ability}}!",
+                "prevents-stat-loss": "{{name}}'s {{ability}} prevents stat loss!",
+                "shed-status": "{{name}} shed its status with {{ability}}!",
+                "speed-boost": "{{name}}'s Speed Boost raised its movement speed!",
+                "aftermath": "{{name}}'s Aftermath exploded!",
+                "blocked-move": "{{name}}'s {{ability}} blocked the {{move}}!",
+                "shrugged": "{{name}}'s {{ability}} shrugged the attack off!",
+                "prevents-explosions": "{{name}}'s {{ability}} prevents explosions!",
+                "anger-point": "{{name}}'s {{ability}} maxed out its Attack and Sp. Atk!",
+                "shield-dust": "{{name}}'s {{ability}} shielded it from the after-effect!",
+                "movement-speed-up": "{{name}}'s {{ability}} raised its movement speed!",
+                "hydration": "{{name}}'s {{ability}} washed its troubles away!",
+                "suction-cups": "{{name}}'s {{ability}} kept it rooted to the spot!",
+                "sticky-hold": "{{name}} tripped, but its {{ability}} held on!",
+                "unburden": "{{name}}'s {{ability}} quickened its step!",
+                "strike-again": "{{name}}'s {{ability}} let it strike again!",
+                "pickup": "{{name}} picked up a {{item}}!",
+                "bad-dreams": "{{name}} is tormented by {{source}}'s {{ability}}!",
+                "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!"
+            },
+            "tile": {
+                "monster-house": "It’s a monster house!",
+                "stairs-sealed": "The staircase is sealed tight. A Key would turn that lock.",
+                "stairs-found": "You found stairs! Moving to the next floor...",
+                "poke-picked-up": "Picked up {{amount}} Poké!",
+                "item-picked-up": "You picked up a {{item}}!"
+            },
+            "trap": {
+                "floated-over": "{{name}} floated over a {{trap}}!",
+                "sensed": "{{name}} sensed a hidden trap and avoided it!",
+                "smashed": "{{name}} smashed the {{trap}}!",
+                "sprung": "Oh no! It's a {{trap}}!",
+                "nothing-happened": "Nothing happened to {{name}}.",
+                "nothing-to-spoil": "Nothing in the bag to spoil!",
+                "nothing-to-stick": "Nothing in the bag to stick!",
+                "grimy": "The {{item}} turned into Grimy Food!",
+                "sticky-bag": "The {{item}} became sticky!",
+                "sticky-held": "The {{item}} stuck to {{name}}!",
+                "nothing-to-seal": "{{name}} has nothing left to seal!",
+                "sealed": "{{name}}'s {{move}} was sealed!",
+                "no-pp-to-lose": "{{name}} had no PP to lose!",
+                "pp-zero": "{{name}}'s {{move}} lost all its PP!",
+                "wonder-tile": "{{name}} stepped on a Wonder Tile!",
+                "stats-nullified": "{{name}}'s stat changes were nullified!",
+                "random": "It was a {{trap}}!",
+                "tripped-drop": "{{name}} tripped and dropped a {{item}}!",
+                "tripped": "{{name}} tripped!",
+                "warped": "{{name}} was warped to another location!",
+                "gust": "A gust of wind blew {{name}} away!",
+                "chestnut": "A huge chestnut fell on {{name}}!",
+                "self-destruct": "The trap exploded under {{name}}!",
+                "explosion": "A huge explosion engulfed {{name}}!",
+                "summon": "Enemies appeared out of nowhere!",
+                "pokemon": "The items on the floor turned into Pokémon!",
+                "pitfall": "{{name}} fell through a hole in the floor!",
+                "alarm": "The trap let out a piercing alarm!",
+                "nothing-appeared": "…but nothing appeared.",
+                "scrambled-out": "{{name}} scrambled back out of the hole!",
+                "grudge": "A grudge settled over the floor!",
+                "grudge-drained": "{{name}}'s grudge drained {{killer}}'s {{move}} of all its PP!"
+            },
+            "mission": {
+                "rescue-thanks": "{{name}}: \"Thanks, homie!\"",
+                "rescue-away": "{{name}} was whisked to safety!",
+                "deliver-thanks": "{{name}}: \"Thanks, homie! Just what I needed!\"",
+                "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\"",
+                "escort-fallen": "The escort has fallen… the mission failed for this run.",
+                "outlaw-defeated": "The outlaw was defeated! Mission complete!",
+                "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",
+                "complete": "Mission complete! Claim your reward at the bulletin board.",
+                "peer-complete": "Teammate's mission objective secured!",
+                "rescue-complete": "The fallen team is safe! Rescue complete!",
+                "item-found": "That looks like the requested item! Bring it out of the dungeon.",
+                "escort-offline-only": "Escort clients wait at the guild during online expeditions.",
+                "escort-arrived": "{{name}}: \"This is my stop — thank you for guarding me!\"",
+                "escort-complete": "Escort complete! Claim your reward at the bulletin board.",
+                "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\""
+            },
+            "combat": {
+                "multihit": "Hit {{count}} times!",
+                "charging": "{{name}} began charging power!",
+                "used-move": "Lv{{level}} {{name}} used {{move}}!",
+                "used-move-on": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}}!",
+                "used-move-on-ranged": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}} from {{distance}} tiles away!",
+                "used-move-nothing": "Lv{{level}} {{name}} used {{move}}! But it hit nothing.",
+                "attacked": "Lv{{level}} {{name}} attacked Lv{{targetLevel}} {{target}}!",
+                "attacked-nothing": "Lv{{level}} {{name}} attacked! But nothing happened.",
+                "blew-up": "{{name}} blew itself up!",
+                "fainted": "{{name}} fainted!",
+                "missed": "{{name}}'s {{move}} missed {{target}}!",
+                "missed-attack": "{{name}}'s attack missed {{target}}!",
+                "super-effective": "It's super effective against {{target}}!",
+                "not-very-effective": "It's not very effective against {{target}}...",
+                "no-effect": "It doesn't affect {{target}}...",
+                "critical": "A critical hit!",
+                "took-damage": "{{name}} took {{damage}} damage! ({{hp}}/{{maxHp}} HP)",
+                "recovered": "{{name}} recovered {{amount}} HP!",
+                "hp-full": "{{name}}'s HP is already full!",
+                "failed": "...but it failed!",
+                "curse-cost": "{{name}} cut its own HP to lay the curse! (−{{amount}} HP)",
+                "decoy": "{{name}} put up a decoy!",
+                "shielded": "{{name}} shielded {{target}}!",
+                "protected": "{{name}} protected itself!",
+                "intercepted": "{{name}} intercepted the attack!",
+                "grit": "{{name}} held on with sheer grit!",
+                "drained": "{{name}} drained {{amount}} HP!",
+                "recoil": "{{name}} is damaged by recoil!",
+                "mist": "{{name}} is protected by Mist!",
+                "move-inert": "{{move}} doesn't have an effect yet.",
+                "screen-softened": "{{name}}'s {{screen}} softened the blow!",
+                "speed-up": "{{name}} sped up!",
+                "speed-down": "{{name}} slowed down!",
+                "speed-halved": "{{name}} slowed down! It can only act every other turn!",
+                "speed-ceiling": "{{name}} can't get any faster!",
+                "speed-floor": "{{name}} can't get any slower!",
+                "took-damage-plain": "{{name}} took {{damage}} damage!",
+                "unleashed": "{{name}} unleashed {{move}}!",
+                "destroyed": "{{name}} was destroyed!",
+                "speed-rose": "{{name}}'s movement speed rose!",
+                "mega-evolved": "{{name}} mega-evolved into {{forme}}!"
+            },
+            "stat": {
+                "rose": "{{name}}'s {{stat}} rose!",
+                "fell": "{{name}}'s {{stat}} fell!",
+                "capped": "{{name}}'s {{stat}} won't go higher!",
+                "floored": "{{name}}'s {{stat}} won't go lower!",
+                "name": {
+                    "atk": "Attack",
+                    "def": "Defense",
+                    "spAtk": "Sp. Atk",
+                    "spDef": "Sp. Def",
+                    "speed": "Speed",
+                    "accuracy": "accuracy",
+                    "evasion": "evasion"
+                }
+            },
+            "item": {
+                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into experience!",
+                "unknown": "Nothing happens...",
+                "used": "{{name}} used the {{item}}!",
+                "ate": "{{name}} ate the {{item}}!",
+                "hit": "The {{item}} hit {{name}}!",
+                "threw": "{{name}} threw the {{item}}!",
+                "throw-landed": "The {{item}} fell to the ground.",
+                "throw-vanished": "It sailed through the air and vanished.",
+                "throw-hit": "The {{item}} hit {{name}}!",
+                "throw-bounced": "The {{item}} bounced off {{name}}...",
+                "heal-hp": "{{name}} ate the {{item}}! Restored {{amount}} HP.",
+                "heal-belly": "{{name}} ate the {{item}}! Belly restored by {{amount}}.",
+                "pp-all": "{{name}} drank the {{item}}! All PP restored!",
+                "pp-one": "{{name}} drank the {{item}}! {{move}}'s PP was restored.",
+                "pp-full": "All moves have full PP!",
+                "ate-nothing": "{{name}} ate the {{item}}. Nothing happened.",
+                "used-nothing": "{{name}} used the {{item}}! Nothing happened.",
+                "warped": "{{name}} was warped away!",
+                "vitamin": "{{name}} drank the {{item}}! Its power grew!",
+                "level-up": "{{name}} ate the {{item}}! Grew to level {{level}}!",
+                "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
+                "revive-passive": "Can't use the {{item}} directly. It activates automatically when a team member faints.",
+                "escape": "{{name}} used the {{item}}! Escaping the dungeon...",
+                "gummi": "{{name}} ate the {{item}}! Belly restored a little.",
+                "cleanse-none": "A clean light washed over the team… nothing was stuck.",
+                "cleanse-one": "A clean light washed over the team! 1 item came unstuck.",
+                "cleanse-many": "A clean light washed over the team! {{count}} items came unstuck.",
+                "held-at-hub": "The {{item}} should be given to a team member in the hub.",
+                "sealed-key": "The {{item}} fits a sealed staircase. Step onto one and it will turn.",
+                "deposit-box": "The {{item}} is locked tight. Xatu at the guild can open it.",
+                "unusable": "Can't use the {{item}} right now.",
+                "map-revealed": "The whole floor was revealed!",
+                "floor-lit": "The darkness lifted — the floor is lit!",
+                "orb-inert": "The orb flashed... but nothing moved.",
+                "foes-scattered": "The foes were scattered across the floor!",
+                "team-sped-up": "The team sped up!",
+                "already-knows": "{{name}} already knows {{move}}!",
+                "cannot-learn": "{{name}} can't learn {{move}}.",
+                "tm-replaced": "{{name}} forgot {{forgot}} and learned {{move}} from the {{item}}!",
+                "tm-learned": "{{name}} learned {{move}} from the {{item}}!",
+                "stuck-in-bag": "The {{item}} is stuck to your bag! It won't come loose.",
+                "not-held": "You don't have that item!",
+                "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
+                "traded-held": "{{name}} traded the {{returned}} for the {{item}}!",
+                "gave-held": "Gave the {{item}} to {{name}}.",
+                "revived": "The {{item}} activated! {{name}} was revived!"
+            },
+            "status": {
+                "poison": {
+                    "hurt": "The poison hurt {{name}}! (−{{amount}} HP)",
+                    "applied": "{{name}} was poisoned!",
+                    "expired": "{{name}} recovered from the poison!"
+                },
+                "burn": {
+                    "hurt": "The burn hurt {{name}}! (−{{amount}} HP)",
+                    "applied": "{{name}} was burned!",
+                    "expired": "{{name}}'s burn healed!"
+                },
+                "curse": {
+                    "sapping": "The curse is sapping {{name}}! (−{{amount}} HP)",
+                    "applied": "{{name}} was cursed!",
+                    "expired": "{{name}} is no longer cursed."
+                },
+                "bind": {
+                    "squeezed": "{{name}} is squeezed tight! (−{{amount}} HP)"
+                },
+                "cringe": {
+                    "blocked": "{{name}} flinched and couldn't act!",
+                    "applied": "{{name}} cringed!"
+                },
+                "recharging": {
+                    "blocked": "{{name}} must recharge!",
+                    "applied": "{{name}} must recharge!"
+                },
+                "sleep": {
+                    "blocked": "{{name}} is fast asleep.",
+                    "applied": "{{name}} fell asleep!",
+                    "expired": "{{name}} woke up!"
+                },
+                "freeze": {
+                    "blocked": "{{name}} is frozen solid!",
+                    "applied": "{{name}} was frozen solid!",
+                    "expired": "{{name}} thawed out!"
+                },
+                "immobilized": {
+                    "blocked": "{{name}} is immobilized and can't move!",
+                    "applied": "{{name}} was immobilized!",
+                    "expired": "{{name}} broke free!"
+                },
+                "petrified": {
+                    "blocked": "{{name}} is petrified and can't act!",
+                    "applied": "{{name}} was petrified!",
+                    "expired": "{{name}} is no longer petrified."
+                },
+                "badPoison": {
+                    "applied": "{{name}} was badly poisoned!",
+                    "expired": "{{name}} recovered from the poison!"
+                },
+                "paralysis": {
+                    "applied": "{{name}} is paralyzed! It may be unable to act!",
+                    "expired": "{{name}}'s paralysis wore off!",
+                    "blocked": "{{name}} is paralyzed! It can't act!"
+                },
+                "confusion": {
+                    "applied": "{{name}} became confused!",
+                    "expired": "{{name}} snapped out of confusion!",
+                    "flailed": "{{name}} is confused!"
+                },
+                "yawn": {
+                    "applied": "{{name}} was made drowsy!",
+                    "expired": "{{name}} is no longer drowsy."
+                },
+                "protect": {
+                    "applied": "{{name}} protected itself!",
+                    "expired": "{{name}}'s protection wore off!"
+                },
+                "reflect": {
+                    "applied": "{{name}} is shielded against physical moves!",
+                    "expired": "{{name}}'s Reflect faded."
+                },
+                "lightScreen": {
+                    "applied": "{{name}} is shielded against special moves!",
+                    "expired": "{{name}}'s Light Screen faded."
+                },
+                "safeguard": {
+                    "applied": "{{name}} is covered by a veil!",
+                    "expired": "{{name}}'s Safeguard wore off!"
+                },
+                "mist": {
+                    "applied": "{{name}} became shrouded in mist!",
+                    "expired": "{{name}}'s Mist lifted."
+                },
+                "leechSeed": {
+                    "applied": "{{name}} was seeded!",
+                    "expired": "{{name}} was freed from Leech Seed!",
+                    "sapped": "{{name}}'s health was sapped by {{seeder}}! (−{{amount}} HP)"
+                },
+                "taunt": {
+                    "applied": "{{name}} fell for the taunt!",
+                    "expired": "{{name}} shook off the taunt."
+                },
+                "encore": {
+                    "applied": "{{name}} received an encore!",
+                    "expired": "{{name}}'s encore ended."
+                },
+                "infatuation": {
+                    "applied": "{{name}} fell in love!",
+                    "expired": "{{name}} got over its infatuation.",
+                    "blocked": "{{name}} is infatuated! It won't act!"
+                },
+                "ingrain": {
+                    "applied": "{{name}} planted its roots!",
+                    "expired": "{{name}} pulled its roots up.",
+                    "anchored": "{{name}}'s roots held it in place!",
+                    "healed": "{{name}}'s roots drew up {{amount}} HP!"
+                },
+                "perishSong": {
+                    "applied": "{{name}} heard the Perish Song!",
+                    "countdown": "{{name}}'s Perish Song count fell to {{count}}!"
+                },
+                "torment": {
+                    "applied": "{{name}} was tormented!",
+                    "expired": "{{name}}'s torment ended."
+                },
+                "disable": {
+                    "applied": "{{name}}'s {{move}} was disabled!",
+                    "applied-unnamed": "{{name}} had a move disabled!",
+                    "expired": "{{name}}'s disabled move is usable again."
+                }
+            },
+            "move": {
+                "kept": "{{name}} kept its current moves.",
+                "sealed": "{{move}} is sealed and can't be used!",
+                "taunted": "{{name}} is taunted! It can't use {{move}}!",
+                "struggle": "{{name}} has no PP left! It used Struggle!",
+                "struggle-hit": "{{name}} used Struggle! {{target}} took {{damage}} damage!",
+                "no-pp": "{{move}} has no PP left!",
+                "encored": "{{name}} must use {{move}} again!",
+                "learned": "{{name}} learned {{move}}!",
+                "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
+                "linked-chain": "{{name}} unleashed a linked {{chain}}!"
+            },
+            "bag": {
+                "full-stepped-over": "Your bag is full! You stepped over the {{item}}.",
+                "swapped": "Swapped the {{dropped}} for the {{item}}!",
+                "sticky": "The {{item}} is stuck to your bag!"
+            },
+            "belly": {
+                "very-hungry": "You're getting very hungry...",
+                "getting-empty": "Your belly is getting empty...",
+                "starving": "You're starving! You lost 1 HP."
+            },
+            "weather": {
+                "buffets": "The {{weather}} buffets you! Lost 1 HP.",
+                "fainted": "{{name}} fainted from the {{weather}}!",
+                "changed": "The weather changed to {{weather}}!",
+                "flavor": {
+                    "sunny": "The sunlight is strong!",
+                    "rain": "It started to rain!",
+                    "sandstorm": "A sandstorm is raging!",
+                    "hail": "It started to hail!",
+                    "snow": "Snow is falling!",
+                    "cloudy": "The sky clouded over!",
+                    "fog": "A thick fog swirls around the floor…"
+                }
+            },
+            "floor": {
+                "reinforcement": "Something is stirring...",
+                "conquered": "Victory! The dungeon has been conquered!",
+                "resumed": "Resumed the expedition on B{{floor}}F.",
+                "joined": "Joined the expedition on B{{floor}}F.",
+                "bazaar-lede": "Lamps, stalls, and five keepers who have been here a while…",
+                "quiet-room": "A quiet room, and nobody else in it…",
+                "shiny-nearby": "✨ Something on this floor is sparkling…",
+                "shop-here": "There is a Kecleon shop on this floor!",
+                "pit-shift": "The pit shifts... it feels like {{dungeon}} here."
+            },
+            "stairs": {
+                "hidden-revealed": "A staircase you have never seen before is here…",
+                "hidden-sensed": "…and a staircase that should not be there.",
+                "hidden-declined": "You left the hidden staircase alone.",
+                "sealed-declined": "You left the sealed staircase alone.",
+                "key-gone": "The Key is gone. The lock does not move.",
+                "key-turned": "The Key turned, and the seal broke with a crack!",
+                "sealed-somewhere": "A staircase on this floor is sealed shut…"
+            },
+            "recruit": {
+                "offer": "Woah! {{name}} wants to join your team!",
+                "offer-shiny": "Woah! The SHINY ✨ {{name}} wants to join your team!",
+                "joined": "{{name}} joined the party!",
+                "stored": "{{name}} was sent to Kangaskhan Storage.",
+                "declined": "You turned {{name}} away...",
+                "raid-all-claimed": "{{name}} bows to the team — but everyone here has already earned its trust this week.",
+                "raid-peer-won": "✨ {{name}} chose a teammate who had not yet earned it!",
+                "boss-declined": "{{name}} watched you go...",
+                "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!"
+            },
+            "party": {
+                "leader-down": "You fainted! A Reviver Seed — or the team reaching the next floor — will bring you back.",
+                "leader-defeated": "You fainted! Your team was sent back...",
+                "a-teammate": "A teammate",
+                "plain-attack": "attack",
+                "peer-fallen": "{{name}} has fallen here… a Reviver Seed could bring them back!",
+                "peer-revive-sent": "You used a {{item}} on {{name}}!",
+                "revived-by": "{{name}} revived you! Back on your feet!",
+                "lost-poke-race": "A teammate grabbed the Poké first!",
+                "lost-item-race": "A teammate snatched that item first!",
+                "lost-tile-race": "A teammate got there first!",
+                "swapped": "You swapped places with a teammate!",
+                "peer-item-hit": "{{name}} hit you with the {{item}}!",
+                "peer-item-landed": "The {{item}} took effect!",
+                "peer-friendly-fire": "{{name}}'s {{move}} caught you in the blast!",
+                "detour-vote": "A teammate found another way down! Gather up — leaving in 30s.",
+                "stairs-vote": "A teammate found the stairs! Gather up — leaving in 30s.",
+                "waiting-at-stairs": "You wait on the stairs for your party — safe from harm. (30s)",
+                "woke-on-new-floor": "You came to on the new floor — 1 HP, tread carefully!",
+                "caught-up": "You caught up with your team!",
+                "peer-defeated": "A teammate defeated {{name}}!",
+                "onward": "Onward! The party moves to the next floor."
+            },
+            "exp": {
+                "gained": "{{name}} got {{amount}} EXP!",
+                "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)"
+            },
+            "bazaar": {
+                "broke": "You cannot afford that.",
+                "gone": "That is gone.",
+                "nobody-hurt": "Nobody here is hurt.",
+                "heal-lede": "Kirlia: “Let me see…” A warm light settles over the team.",
+                "healed": "Everyone was healed! ({{amount}} Poké)",
+                "belly-full": "You are full.",
+                "belly-lede": "Mime Jr.: “Eat up, eat up!”",
+                "belly-filled": "Your Belly was filled! ({{amount}} Poké)",
+                "escape-lede": "Shedinja: “…”  A hole opens in the air behind the stall.",
+                "escaped": "You step through, everything still in your bag. ({{amount}} Poké)",
+                "no-such-ware": "Ursaring has nothing like that.",
+                "bag-full": "Ursaring: “No room in that bag of yours.”",
+                "bought": "You bought the {{item}}. ({{amount}} Poké)",
+                "stuck": "It is stuck fast to your bag.",
+                "sold": "Swalot took the {{item}} for {{amount}} Poké.",
+                "no-swap": "Swalot turns his head away.",
+                "swap-no-room": "Swalot swallowed the {{item}}… and your bag has no room for what came back.",
+                "swap-in": "Swalot swallowed the {{item}}…",
+                "swap-out": "…and brought up a {{item}}!"
+            },
+            "mp": {
+                "recovering": "Multiplayer floor paused — recovering host event history…",
+                "recovered": "Multiplayer history recovered — resuming floor.",
+                "desync": "Multiplayer desync — floor paused: {{reason}}"
+            },
+            "rescue": {
+                "sos-failed": "The SOS couldn't be sent — the collapse stands.",
+                "aok-minted": "Send them the all-clear code — it is waiting on the bulletin board."
+            },
+            "boss": {
+                "teleported": "{{name}} teleported across the arena!",
+                "called-help": "{{name}} called for help!"
+            }
+        }
     }
 }

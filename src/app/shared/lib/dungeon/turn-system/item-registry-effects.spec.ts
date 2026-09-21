@@ -20,6 +20,7 @@ import { EventBus, AppEvents } from '../../../events';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PPTracker } from './pp-tracker';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * REGISTRY-WIDE effect verification (the "Rawst class" regression net):
@@ -164,7 +165,7 @@ function makeHarness(itemKeys: string[], entity: DungeonEntity, enemies: Dungeon
         isWalkable: () => true,
         getTurnNumber: () => 1,
         getPhase: () => 'player',
-        addMessage: (m: string) => void messages.push(m),
+        addMessage: pushLog(messages),
         removeEntity: () => undefined,
         getAllEnemies: () => enemies,
         warpEntity: (e: DungeonEntity) => {

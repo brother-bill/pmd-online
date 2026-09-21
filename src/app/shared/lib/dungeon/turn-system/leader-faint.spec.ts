@@ -15,6 +15,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats, createKecleonStats } from './entity-stats-factory';
 import { captureEnemyCarry, EnemySpawner } from './enemy-spawner';
 import { isReplicatedEnemyId, type DungeonEntity } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * Leader faint (doc 03 §4, revised 2026-07-28): the leader going down ENDS
@@ -35,7 +36,7 @@ function makeEngine(opts: { mpSpectator?: boolean; openFloor?: boolean } = {}) {
         inventory: () => [],
         allyTactic: () => 'normal' as const,
         dungeonActive: () => active,
-        addMessage: (m: string) => messages.push(m),
+        addMessage: pushLog(messages),
         syncEntities: () => undefined,
         setPhase: () => undefined,
         setEndReason: (r: string) => endReason.push(r),

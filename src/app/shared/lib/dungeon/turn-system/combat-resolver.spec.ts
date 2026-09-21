@@ -14,6 +14,7 @@ import { createEntityStats, createKecleonStats } from './entity-stats-factory';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
 import { calculatePMDDamage } from '../../pokemon-data';
 import { BALANCE, applyEnemyDamageTuning } from '../../../config/balance.config';
+import { pushLog } from '../../../../../testing/log-text';
 
 /** Math.random pinned to 0.5: hit (acc 100), no crit (0.12 rate), damage roll index 8. */
 const PINNED_RANDOM = 0.5;
@@ -48,7 +49,7 @@ function makeContext(entities: DungeonEntity[]) {
         isWalkable: () => true,
         getTurnNumber: () => 1,
         getPhase: () => 'enemy',
-        addMessage: msg => void messages.push(msg),
+        addMessage: pushLog(messages),
         removeEntity: () => undefined,
         addDamageTrace: trace => void traces.push(trace),
         applyStatusToEntity: (target, status) => {

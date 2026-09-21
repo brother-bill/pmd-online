@@ -1,4 +1,5 @@
 import type { DungeonEntity, StatusType } from './entity-types';
+import type { AddMessage } from './log-line';
 import type { PMDMove } from '../../pokemon-data';
 import { getPMDAbilityMechanic } from '../../pokemon-data';
 import { PMD_NEUTRAL } from '../../pokemon-data/pmd-type-effectiveness';
@@ -396,8 +397,8 @@ export interface AbilityHitHooks {
     applyStatus(entity: DungeonEntity, status: StatusType, source?: DungeonEntity): boolean;
     /** Deal recoil HP to an entity (Rough Skin); caller owns the faint sweep. */
     dealRecoil(entity: DungeonEntity, amount: number): void;
-    /** Queue a combat-log message. */
-    addMessage(message: string): void;
+    /** Queue a combat-log line (a `dungeon.log.*` key + params). */
+    addMessage: AddMessage;
 }
 
 /**
@@ -418,7 +419,7 @@ export function resolveDefenderOnHit(
     if (attacker.stats.hp <= 0 || attacker.id === defender.id || damageDealt <= 0) return;
     const mechanic = getPMDAbilityMechanic(defender.stats.ability);
     if (!mechanic) return;
-    const ability = abilityOf(defender);
+    const ability = abilityOf(defender) ?? '';
 
     switch (mechanic.kind) {
         case 'contactStatus':
@@ -432,7 +433,11 @@ export function resolveDefenderOnHit(
                 hooks.rng() < mechanic.chance &&
                 hooks.applyStatus(attacker, mechanic.status, defender)
             ) {
-                hooks.addMessage(`${attacker.speciesName} was affected by ${defender.speciesName}'s ${ability}!`);
+                hooks.addMessage('dungeon.log.ability.affected', {
+                    name: attacker.speciesName,
+                    source: defender.speciesName,
+                    ability,
+                });
             }
             break;
         case 'contactStatusAny':
@@ -440,7 +445,11 @@ export function resolveDefenderOnHit(
             if (move?.category === 'Physical' && hooks.rng() < mechanic.chance) {
                 const pick = mechanic.statuses[Math.floor(hooks.rng() * mechanic.statuses.length)];
                 if (pick && hooks.applyStatus(attacker, pick)) {
-                    hooks.addMessage(`${attacker.speciesName} was affected by ${defender.speciesName}'s ${ability}!`);
+                    hooks.addMessage('dungeon.log.ability.affected', {
+                        name: attacker.speciesName,
+                        source: defender.speciesName,
+                        ability,
+                    });
                 }
             }
             break;
@@ -448,7 +457,11 @@ export function resolveDefenderOnHit(
             // Rough Skin: attacker loses a fraction of the damage it dealt.
             const amount = Math.max(1, Math.floor(damageDealt * mechanic.fraction));
             hooks.dealRecoil(attacker, amount);
-            hooks.addMessage(`${attacker.speciesName} was hurt by ${defender.speciesName}'s ${ability}!`);
+            hooks.addMessage('dungeon.log.ability.hurt', {
+                name: attacker.speciesName,
+                source: defender.speciesName,
+                ability,
+            });
             break;
         }
         case 'immobiliseAttacker': {
@@ -466,9 +479,11 @@ export function resolveDefenderOnHit(
                 hooks.rng() < mechanic.chance &&
                 hooks.applyStatus(attacker, 'immobilized')
             ) {
-                hooks.addMessage(
-                    `${attacker.speciesName} was immobilized by ${defender.speciesName}'s ${ability}!`,
-                );
+                hooks.addMessage('dungeon.log.ability.immobilized', {
+                    name: attacker.speciesName,
+                    source: defender.speciesName,
+                    ability,
+                });
             }
             break;
         }

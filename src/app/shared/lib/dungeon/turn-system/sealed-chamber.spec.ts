@@ -177,9 +177,7 @@ describe('TileInteractionHandler — stepping onto the seal', () => {
         const { result, advanced, store } = step(0);
         expect(result.type).toBe('none');
         expect(advanced).not.toHaveBeenCalled();
-        expect(store.addMessage).toHaveBeenCalledWith(
-            'The staircase is sealed tight. A Key would turn that lock.',
-        );
+        expect(store.addMessage).toHaveBeenCalledWith('dungeon.log.tile.stairs-sealed');
         expect(store.removeFromInventory).not.toHaveBeenCalled();
     });
 
@@ -263,7 +261,9 @@ describe('TurnEngine — spending the Key', () => {
         expect(await offer()).toBe(false);
         expect(store.keysLeft()).toBe(1);
         expect(state.getStairLocations().find(s => s.x === SEALED_STAIRS.x)!.sealed).toBe(true);
-        expect(store.addMessage).toHaveBeenCalledWith('You left the sealed staircase alone.');
+        expect(store.addMessage.mock.calls.map(call => call[0])).toContain(
+            'dungeon.log.stairs.sealed-declined',
+        );
     });
 
     it('refuses rather than opening free if the Key went missing in the gap', async () => {

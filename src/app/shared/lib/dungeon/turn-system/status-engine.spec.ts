@@ -9,6 +9,8 @@ import {
 import { vi } from 'vitest';
 import type { DungeonEntity, StatusType } from './entity-types';
 import type { TypeName } from '@pkmn/data';
+import { logTexts, pushLog } from '../../../../../testing/log-text';
+import { toLogLine, type LogLine } from './log-line';
 
 function makeEntity(types: TypeName[] = ['Normal'], isBoss = false): DungeonEntity {
     return {
@@ -159,8 +161,8 @@ describe('StatusEngine', () => {
             const engine = new StatusEngine(seqRng(0)); // paralysis rolls 4 turns
             const entity = makeEntity();
             const messages: string[] = [];
-            engine.apply(entity, 'paralysis', m => messages.push(m));
-            for (let i = 0; i < 4; i++) engine.tick(entity, m => messages.push(m));
+            engine.apply(entity, 'paralysis', pushLog(messages));
+            for (let i = 0; i < 4; i++) engine.tick(entity, pushLog(messages));
             expect(hasStatus(entity, 'paralysis')).toBe(false);
             expect(messages.some(m => m.includes('paralysis wore off'))).toBe(true);
         });
@@ -353,14 +355,16 @@ describe('StatusEngine', () => {
                 { type: 'reflect', turnsLeft: 5 },
             ];
             const messages: string[] = [];
-            const cured = engine.clearWonderTileCurable(entity, m => messages.push(m));
+            const cured = engine.clearWonderTileCurable(entity, pushLog(messages));
 
             expect(cured).toEqual(['sleep', 'confusion']);
             expect(entity.statuses.map(s => s.type)).toEqual(['poison', 'reflect']);
-            expect(messages).toEqual([
-                STATUS_META.sleep.expireMsg('Testmon'),
-                STATUS_META.confusion.expireMsg('Testmon'),
-            ]);
+            expect(messages).toEqual(
+                logTexts([
+                    STATUS_META.sleep.expireMsg('Testmon')!,
+                    STATUS_META.confusion.expireMsg('Testmon')!,
+                ]),
+            );
         });
 
         it('cures nothing, says nothing and redraws nothing on a clean stepper', () => {
@@ -371,7 +375,7 @@ describe('StatusEngine', () => {
             entity.statuses = [{ type: 'badPoison', turnsLeft: -1 }];
             const messages: string[] = [];
 
-            expect(engine.clearWonderTileCurable(entity, m => messages.push(m))).toEqual([]);
+            expect(engine.clearWonderTileCurable(entity, pushLog(messages))).toEqual([]);
             expect(messages).toEqual([]);
             expect(indicator).not.toHaveBeenCalled();
             expect(entity.statuses.map(s => s.type)).toEqual(['badPoison']);
@@ -399,8 +403,8 @@ describe('status refusal feedback', () => {
         const messages: string[] = [];
         const before = JSON.stringify(entity.statuses ?? []);
         const engine = new StatusEngine(rng);
-        expect(engine.apply(entity, status, m => messages.push(m))).toBe(false);
-        expect(messages).toEqual([key]);
+        expect(engine.apply(entity, status, pushLog(messages))).toBe(false);
+        expect(messages).toEqual([`${entity.speciesName} is unaffected!`]);
         expect(JSON.stringify(entity.statuses ?? [])).toBe(before);
         expect(rng).not.toHaveBeenCalled();
     }
@@ -423,9 +427,9 @@ describe('status refusal feedback', () => {
             const messages: string[] = [];
             const rng = vi.fn(() => 0.5);
             const source = { ...makeEntity(), speciesName: 'Nidoran-M' };
-            expect(new StatusEngine(rng).apply(entity, status, m => messages.push(m), source))
+            expect(new StatusEngine(rng).apply(entity, status, pushLog(messages), source))
                 .toBe(false);
-            expect(messages).toEqual([key]);
+            expect(messages).toEqual(['Nidoran-F is unaffected!']);
             expect(entity.statuses).toEqual([{ type: status, turnsLeft: 3 }]);
             expect(rng).not.toHaveBeenCalled();
         });
@@ -455,12 +459,14 @@ describe('status refusal feedback', () => {
         expectRefused(makeEntity(), 'infatuation');
     });
 
-    it('passes the target name to the installed translator', () => {
-        const translate = vi.fn(() => 'localized refusal');
-        const messages: string[] = [];
+    it('names the target through the key, not through a spliced-in sentence', () => {
+        // The refusal is `{ key, params }` all the way to the HUD (doc 30
+        // §1.7) — the engine never resolves it, so the name has to ride the
+        // params or it is lost the moment the language changes.
         const target = makeEntity(['Fire']);
-        new StatusEngine(undefined, translate).apply(target, 'burn', m => messages.push(m));
-        expect(translate).toHaveBeenCalledExactlyOnceWith(key, { name: 'Testmon' });
-        expect(messages).toEqual(['localized refusal']);
+        const logged: LogLine[] = [];
+        new StatusEngine().apply(target, 'burn', line => logged.push(toLogLine(line)));
+        expect(logged).toEqual([{ key, params: { name: 'Testmon' } }]);
+        expect(logTexts(logged)).toEqual(['Testmon is unaffected!']);
     });
 });

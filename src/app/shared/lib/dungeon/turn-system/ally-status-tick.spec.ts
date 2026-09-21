@@ -16,6 +16,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { hasStatus } from './status-engine';
 import { BALANCE } from '../../../config/balance.config';
 import type { DungeonEntity } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * Allies tick their status conditions (doc 30 §1.1, ticket "Allies never tick
@@ -55,7 +56,7 @@ function makeEngine(opts: { inventory?: { itemKey: string; count: number }[] } =
         removeFromInventory: vi.fn(),
         allyTacticFor: () => 'normal' as const,
         dungeonActive: () => true,
-        addMessage: (m: string) => messages.push(m),
+        addMessage: pushLog(messages),
         showFloorBanner: () => undefined,
         syncEntities: () => undefined,
         setPhase: () => undefined,

@@ -15,6 +15,7 @@ import { resetGameplayRng, setGameplayRng } from '../rng';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../config/balance.config';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * End-to-end cover for the abilities that used to be described and inert
@@ -79,7 +80,9 @@ function makeContext(entities: DungeonEntity[], weather: string | null = null) {
         getTurnNumber: () => 1,
         getPhase: () => 'enemy',
         getWeather: () => weather,
-        addMessage: msg => void messages.push(msg),
+        // The engine logs `{ key, params }` now; render through en.json so the
+        // assertions below still read as the sentence a player sees.
+        addMessage: pushLog(messages),
         removeEntity: () => undefined,
         getAllAllies: () => entities.filter(e => e.isAlly),
         getAllEnemies: () => entities.filter(e => !e.isAlly && !e.isPlayer),
@@ -88,7 +91,7 @@ function makeContext(entities: DungeonEntity[], weather: string | null = null) {
             void extraPp.push({ id: entity.id, moveName, amount }),
         applyStatusToEntity: (target, status, source) => {
             statuses.push({ targetId: target.id, status });
-            return statusEngine.apply(target, status, msg => messages.push(msg), source);
+            return statusEngine.apply(target, status, pushLog(messages), source);
         },
     };
     return { context, messages, statuses, extraPp };
@@ -457,7 +460,7 @@ describe('ability behaviour: traps and held items', () => {
     function trapHarness() {
         const messages: string[] = [];
         const context = {
-            addMessage: (m: string) => void messages.push(m),
+            addMessage: pushLog(messages),
         } as unknown as TurnEngineContext;
         const store = { dropRandomItem: () => null } as never;
         const statusEngine = { apply: () => undefined } as never;

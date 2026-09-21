@@ -25,6 +25,7 @@ import type { DropInSprite, DropInTweenConfig } from './monster-house-drop';
 import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-types';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import type { Tile } from '../dungeon-mystery';
+import { pushLog } from '../../../../testing/log-text';
 
 /** Open floor; tiles inside `house` carry the generator's monster-house flag. */
 function makeTiles(width: number, height: number, house: { x: number; y: number }[]): Tile[][] {
@@ -96,7 +97,7 @@ describe('monster house — step trigger', () => {
         const store = {} as DungeonTurnStore;
         const handler = new TileInteractionHandler(state, store);
         const messages: string[] = [];
-        const context = { addMessage: (m: string) => void messages.push(m) } as TurnEngineContext;
+        const context = { addMessage: pushLog(messages) } as TurnEngineContext;
         const player = { isPlayer: true } as DungeonEntity;
         return { state, handler, context, player, messages };
     }

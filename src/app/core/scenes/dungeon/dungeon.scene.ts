@@ -70,12 +70,14 @@ import {
 import type {
     EntityStats,
     GridPosition,
+    LogLine,
     SpawnOptions,
     SecondaryTerrainKind,
     WeatherType,
 } from '../../../shared/lib/dungeon/turn-system';
 import {
     isReplicatedEnemyId,
+    logLine,
     leaderSwitchRefusalKey,
     repointPartyCarry,
     switchDungeonLeader,
@@ -302,6 +304,27 @@ const HIDDEN_STAIRS_TINT = 0xffcc33;
  */
 const SEALED_STAIRS_TEXTURE = 'Locked_Stairs.None';
 const SEALED_STAIRS_TINT = 0x8899aa;
+
+/**
+ * The stand-in for a peer whose name we never learned. A nested log line,
+ * not a string, so "A teammate revived you!" is one sentence in one
+ * language (doc 30 §1.7).
+ */
+const A_TEAMMATE = logLine('dungeon.log.party.a-teammate');
+
+/**
+ * The floor's weather, in the log. Keyed off the weather id so a pool entry
+ * added without its line fails `validate:story-keys` rather than shipping
+ * the generic fallback to a player.
+ */
+const WEATHER_FLAVOR_KEYS = new Set([
+    'sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog',
+]);
+function weatherFlavorKey(type: string): string {
+    return WEATHER_FLAVOR_KEYS.has(type)
+        ? `dungeon.log.weather.flavor.${type}`
+        : 'dungeon.log.weather.changed';
+}
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -1029,7 +1052,7 @@ export class DungeonScene extends BaseScene {
      * authoritative tile — grid + sprite + camera together (the warpTo
      * pattern; mutating the position alone silently desyncs the sprite).
      */
-    private rollbackPlayerTo(at: GridPosition, message?: string): void {
+    private rollbackPlayerTo(at: GridPosition, message?: LogLine): void {
         if (!this.playerAdapter || !this.entityGrid) return;
         const from = { ...this.playerAdapter.position };
         if (from.x === at.x && from.y === at.y) return;
@@ -1322,9 +1345,9 @@ export class DungeonScene extends BaseScene {
         if (!seedKey) {
             if (!this.fallenHinted.has(fallen.peerId)) {
                 this.fallenHinted.add(fallen.peerId);
-                this.dungeonTurnStore.addMessage(
-                    `${fallen.name} has fallen here… a Reviver Seed could bring them back!`,
-                );
+                this.dungeonTurnStore.addMessage('dungeon.log.party.peer-fallen', {
+                    name: fallen.name,
+                });
             }
             return;
         }
@@ -1332,7 +1355,10 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.removeFromInventory(seedKey, 1);
         this.floorSync.reviveTeammate(fallen.peerId);
         const seedName = seedKey === 'max_reviver_seed' ? 'Max Reviver Seed' : 'Reviver Seed';
-        this.dungeonTurnStore.addMessage(`You used a ${seedName} on ${fallen.name}!`);
+        this.dungeonTurnStore.addMessage('dungeon.log.party.peer-revive-sent', {
+            item: seedName,
+            name: fallen.name,
+        });
     }
 
     /** Fallen side: cancel the defeat and rejoin the floor at 50% HP (§5). */
@@ -1345,9 +1371,9 @@ export class DungeonScene extends BaseScene {
         // nearest free tile when our own was taken while we lay there.
         this.turnEngine.reviveDownedPlayer(Math.floor(adapter.stats.maxHp / 2));
         const rescuer = this.session.peers().find(p => p.peerId === byPeerId);
-        this.dungeonTurnStore.addMessage(
-            `${rescuer?.name ?? 'A teammate'} revived you! Back on your feet!`,
-        );
+        this.dungeonTurnStore.addMessage('dungeon.log.party.revived-by', {
+            name: rescuer?.name ?? A_TEAMMATE,
+        });
         this.rejoinFloorAfterRevive();
     }
 
@@ -1919,18 +1945,18 @@ export class DungeonScene extends BaseScene {
                     this.itemManager?.clear();
                     this.itemManager?.renderItems(this.dungeonState.getItemLocations());
                 }
-                this.dungeonTurnStore.addMessage(
-                    `Resumed the expedition on B${resume.floor}F.`,
-                );
+                this.dungeonTurnStore.addMessage('dungeon.log.floor.resumed', {
+                    floor: resume.floor,
+                });
             } else {
                 // Teammate-resume follow (doc 10 §2): no quicksave of our
                 // own — only the floor number syncs; bag/belly stay ours
                 const joinFloor = this.run.consumeJoinFloor();
                 if (joinFloor && joinFloor > 1) {
                     this.dungeonTurnStore.jumpToFloor(joinFloor);
-                    this.dungeonTurnStore.addMessage(
-                        `Joined the expedition on B${joinFloor}F.`,
-                    );
+                    this.dungeonTurnStore.addMessage('dungeon.log.floor.joined', {
+                        floor: joinFloor,
+                    });
                 }
                 // Carry the persisted bag into the run (doc 08 §3/§4). The
                 // items MOVE with the team: with multiple parked runs, a
@@ -2172,12 +2198,6 @@ export class DungeonScene extends BaseScene {
         }
         // e2e status/state hooks reach the live engine through the test api
         this.testApi.registerTurnEngine(this.turnEngine);
-        // Keyed lines the engine raises by itself (the floor-clock warnings)
-        // resolve here — `shared/` has no DI to reach the packs with.
-        this.turnEngine.translate = (key, params) => {
-            const value = this.trans.instant(key, params);
-            return typeof value === 'string' ? value : key;
-        };
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
         // action routes here; the transform costs the turn (engine handles it)
         this.turnEngine.onMegaEvolve = () => this.megaEvolveLeader();
@@ -2232,8 +2252,8 @@ export class DungeonScene extends BaseScene {
             this.enemyCarry = null;
             this.dungeonTurnStore.addMessage(
                 this.bazaarStalls.length > 0
-                    ? 'Lamps, stalls, and five keepers who have been here a while…'
-                    : 'A quiet room, and nobody else in it…',
+                    ? 'dungeon.log.floor.bazaar-lede'
+                    : 'dungeon.log.floor.quiet-room',
             );
         } else if (this.enemyCarry) {
             // Same floor, rebuilt mid-run: restore, never re-roll (a fresh
@@ -2263,7 +2283,7 @@ export class DungeonScene extends BaseScene {
                 spawnOptions,
             );
             if (this.enemies.some(e => e.isShiny)) {
-                this.dungeonTurnStore.addMessage('✨ Something on this floor is sparkling…');
+                this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-nearby');
             }
             this.turnEngine.setSpawnerContext(
                 this,
@@ -2387,10 +2407,8 @@ export class DungeonScene extends BaseScene {
             // desk — and the wild Pokémon simply stays wild.
             if (!(await this.saveService.canAddToRoster())) {
                 this.dungeonTurnStore.addMessage(
-                    this.registerText('story.register.cap.wild', {
-                        species: recruit.species,
-                        cap: String(BALANCE.rosterCap),
-                    }),
+                    'story.register.cap.wild',
+                    { species: recruit.species, cap: BALANCE.rosterCap },
                 );
                 return null;
             }
@@ -2406,7 +2424,9 @@ export class DungeonScene extends BaseScene {
                 STORY_DIALOG_BACKDROP,
             );
             if (!accepted) {
-                this.dungeonTurnStore.addMessage(`You turned ${recruit.species} away...`);
+                this.dungeonTurnStore.addMessage('dungeon.log.recruit.declined', {
+                    name: recruit.species,
+                });
                 return null;
             }
             const entry = await this.saveService.addToRoster(recruit.species, recruit.level, {
@@ -2598,14 +2618,14 @@ export class DungeonScene extends BaseScene {
                 // the money, not the bag, or racing a pile duplicates it
                 if (itemKey === POKE_MONEY_ITEM_ID) {
                     this.dungeonTurnStore.earnRunMoney(-count);
-                    this.dungeonTurnStore.addMessage('A teammate grabbed the Poké first!');
+                    this.dungeonTurnStore.addMessage('dungeon.log.party.lost-poke-race');
                 } else {
                     // A lost race on a SHOP ware also drops the hold, or the
                     // party would owe Kecleon for an item it never got
                     // (doc 30 §1.3).
                     this.dungeonTurnStore.releaseUnpaid(itemKey, { x: at.x, y: at.y });
                     this.dungeonTurnStore.removeFromInventory(itemKey, count);
-                    this.dungeonTurnStore.addMessage('A teammate snatched that item first!');
+                    this.dungeonTurnStore.addMessage('dungeon.log.party.lost-item-race');
                 }
                 // Whoever won it, the tile is spent — clear it here too, or
                 // we walk back onto our own stale copy and try again
@@ -2620,12 +2640,12 @@ export class DungeonScene extends BaseScene {
             // Optimistic-move rollback (doc 10 §4): our step lost the
             // same-tile race — snap back to the host's authoritative tile
             this.floorSync.onMoveRejected = at => {
-                this.rollbackPlayerTo({ ...at }, 'A teammate got there first!');
+                this.rollbackPlayerTo({ ...at }, logLine('dungeon.log.party.lost-tile-race'));
             };
             // PMD teammate swap: a teammate walked through our tile — the
             // host repositioned us into their vacated one (free move)
             this.floorSync.onSwapped = at => {
-                this.rollbackPlayerTo({ ...at }, 'You swapped places with a teammate!');
+                this.rollbackPlayerTo({ ...at }, logLine('dungeon.log.party.swapped'));
             };
             this.turnEngine.externalTurnGate = () => this.floorSync.myTurn();
             this.turnEngine.onPlayerActionCommitted = action =>
@@ -2636,18 +2656,21 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onPeerItemApplied = (targetPeerId, byPeerId, itemKey) => {
                 const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
                 const by =
-                    this.session.peers().find(p => p.peerId === byPeerId)?.name ?? 'A teammate';
+                    this.session.peers().find(p => p.peerId === byPeerId)?.name ?? A_TEAMMATE;
                 if (targetPeerId === this.session.selfId) {
                     return this.turnEngine?.applyPeerThrownItem(itemKey).then(applied => {
                         if (applied) {
-                            this.dungeonTurnStore.addMessage(
-                                `${by} hit you with the ${itemName}!`,
-                            );
+                            this.dungeonTurnStore.addMessage('dungeon.log.party.peer-item-hit', {
+                                name: by,
+                                item: itemName,
+                            });
                         }
                     });
                 } else if (byPeerId === this.session.selfId) {
                     // Our throw connected for real on the owner's side
-                    this.dungeonTurnStore.addMessage(`The ${itemName} took effect!`);
+                    this.dungeonTurnStore.addMessage('dungeon.log.party.peer-item-landed', {
+                        item: itemName,
+                    });
                 }
                 return undefined;
             };
@@ -2658,10 +2681,11 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onPeerAttackApplied = (targetPeerId, byPeerId, hit, moveName) => {
                 if (targetPeerId !== this.session.selfId) return;
                 const by =
-                    this.session.peers().find(p => p.peerId === byPeerId)?.name ?? 'A teammate';
-                this.dungeonTurnStore.addMessage(
-                    `${by}'s ${moveName ?? 'attack'} caught you in the blast!`,
-                );
+                    this.session.peers().find(p => p.peerId === byPeerId)?.name ?? A_TEAMMATE;
+                this.dungeonTurnStore.addMessage('dungeon.log.party.peer-friendly-fire', {
+                    name: by,
+                    move: moveName ?? logLine('dungeon.log.party.plain-attack'),
+                });
                 return this.turnEngine?.applyPeerAttackOnSelf(byPeerId, hit, moveName);
             };
             // Enemy lifecycle replication (doc 10 §2): the host announces
@@ -2836,13 +2860,15 @@ export class DungeonScene extends BaseScene {
                     if (this.dungeonTurnStore.dungeonActive()) throw error;
                 });
             this.floorSync.onRecoveryChanged = recovering => {
-                this.dungeonTurnStore.addMessage(recovering
-                    ? 'Multiplayer floor paused — recovering host event history…'
-                    : 'Multiplayer history recovered — resuming floor.');
+                this.dungeonTurnStore.addMessage(
+                    recovering
+                        ? 'dungeon.log.mp.recovering'
+                        : 'dungeon.log.mp.recovered',
+                );
             };
             this.floorSync.onDesync = reason => {
                 roundEngine.halt();
-                this.dungeonTurnStore.addMessage(`Multiplayer desync — floor paused: ${reason}`);
+                this.dungeonTurnStore.addMessage('dungeon.log.mp.desync', { reason });
             };
             this.lastEnemyHpSync.clear();
             this.enemyDriftStrikes.clear();
@@ -2866,8 +2892,8 @@ export class DungeonScene extends BaseScene {
                 this.stairsVote = { floor, ready: new Set([fromPeerId]) };
                 this.dungeonTurnStore.addMessage(
                     this.detourPending
-                        ? 'A teammate found another way down! Gather up — leaving in 30s.'
-                        : 'A teammate found the stairs! Gather up — leaving in 30s.',
+                        ? 'dungeon.log.party.detour-vote'
+                        : 'dungeon.log.party.stairs-vote',
                 );
                 this.stairsVote.timer = setTimeout(
                     () => void this.resolveStairsVote(),
@@ -2930,9 +2956,7 @@ export class DungeonScene extends BaseScene {
         // brings its fallen back at 1 HP
         if (this.session.isActive() && this.playerAdapter.stats.hp <= 0) {
             this.turnEngine.reviveDownedPlayer(1);
-            this.dungeonTurnStore.addMessage(
-                'You came to on the new floor — 1 HP, tread carefully!',
-            );
+            this.dungeonTurnStore.addMessage('dungeon.log.party.woke-on-new-floor');
         }
 
         // Fire-and-forget: the turn loop runs until dungeon ends
@@ -3008,7 +3032,7 @@ export class DungeonScene extends BaseScene {
                 const wt: WeatherType = forced === 'sun' ? 'sunny' : forced;
                 const damaging = isDamagingWeather(wt);
                 this.dungeonTurnStore.setWeather(wt, damaging ? BALANCE.damagingWeatherTurns : 999);
-                this.dungeonTurnStore.addMessage(this.weatherFlavor(wt));
+                this.dungeonTurnStore.addMessage(weatherFlavorKey(wt), { weather: wt });
                 return;
             }
         }
@@ -3019,21 +3043,9 @@ export class DungeonScene extends BaseScene {
         const type = pool[Math.floor(gameplayRng() * pool.length)];
         const damaging = isDamagingWeather(type);
         this.dungeonTurnStore.setWeather(type, damaging ? BALANCE.damagingWeatherTurns : 999);
-        this.dungeonTurnStore.addMessage(this.weatherFlavor(type));
+        this.dungeonTurnStore.addMessage(weatherFlavorKey(type), { weather: type });
     }
 
-    private weatherFlavor(type: string): string {
-        const flavor: Record<string, string> = {
-            sunny: 'The sunlight is strong!',
-            rain: 'It started to rain!',
-            sandstorm: 'A sandstorm is raging!',
-            hail: 'It started to hail!',
-            snow: 'Snow is falling!',
-            cloudy: 'The sky clouded over!',
-            fog: 'A thick fog swirls around the floor…',
-        };
-        return flavor[type] ?? `The weather changed to ${type}!`;
-    }
 
     /**
      * Throw visual (doc 06 §3.6): the item sprite arcs (or darts, for
@@ -3155,9 +3167,7 @@ export class DungeonScene extends BaseScene {
         }
         this.stairsVote = { floor, ready: new Set([this.session.selfId]) };
         this.session.proposeStairsVote(floor, detour ? DETOUR_WIRE_CODE[detour] : 0);
-        this.dungeonTurnStore.addMessage(
-            'You wait on the stairs for your party — safe from harm. (30s)',
-        );
+        this.dungeonTurnStore.addMessage('dungeon.log.party.waiting-at-stairs');
         this.stairsVote.timer = setTimeout(
             () => void this.resolveStairsVote(),
             STAIRS_VOTE_MS,
@@ -3204,7 +3214,7 @@ export class DungeonScene extends BaseScene {
         // still flagged atStairs (the new adapter is a live combatant)
         this.waitingAtStairs = false;
         this.session.updateLocalStatus({ atStairs: 0 });
-        this.dungeonTurnStore.addMessage('Onward! The party moves to the next floor.');
+        this.dungeonTurnStore.addMessage('dungeon.log.party.onward');
         await this.performFloorAdvance();
     }
 
@@ -3462,7 +3472,10 @@ export class DungeonScene extends BaseScene {
                     : this.entityGrid?.getById(data.entityId);
             if (entity) {
                 entity.stats.iq = clampIq((entity.stats.iq ?? 0) + gain);
-                this.dungeonTurnStore.addMessage(`${entity.speciesName}'s IQ rose by ${gain}!`);
+                this.dungeonTurnStore.addMessage('dungeon.log.iq.rose', {
+                    name: entity.speciesName,
+                    amount: gain,
+                });
             }
             if (data.entityId === 'player' && this.leaderEntry) {
                 // RxDB docs are frozen — clone, never mutate in place
@@ -3585,9 +3598,7 @@ export class DungeonScene extends BaseScene {
             // left the floor.
             if (this.dungeonTurnStore.unpaidItems().length > 0) {
                 putBackShopItems(this.dungeonTurnStore, this.dungeonState);
-                this.dungeonTurnStore.addMessage(
-                    'Kecleon: “I’ll be taking those back, friend.”',
-                );
+                this.dungeonTurnStore.addMessage('dungeon.log.shop.reclaimed');
             }
             void this.persistLeader();
             await this.quicksaveRun();
@@ -3604,9 +3615,7 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.SWITCH_DUNGEON_LEADER, async ({ allyId }) => {
             const refusal = await switchDungeonLeader(this.leaderSwitchHost(), allyId);
             if (refusal) {
-                this.dungeonTurnStore.addMessage(
-                    this.registerText(leaderSwitchRefusalKey(refusal)),
-                );
+                this.dungeonTurnStore.addMessage(leaderSwitchRefusalKey(refusal));
             }
         });
 
@@ -3637,7 +3646,9 @@ export class DungeonScene extends BaseScene {
             // Settle held wares before an SOS can snapshot the run. A rescued
             // team still carries the theft into its eventual live exit; an
             // abandoned collapse remains exempt from the rank penalty below.
-            commitShopTheft(this.dungeonTurnStore, m => this.dungeonTurnStore.addMessage(m));
+            commitShopTheft(this.dungeonTurnStore, (key, params) =>
+                this.dungeonTurnStore.addMessage(key, params),
+            );
             // Stacks fold back into saved rows here (doc 30 §1.4): the bag
             // that walked out as slots is stored as "how many, how many of
             // them stuck".
@@ -3896,7 +3907,7 @@ export class DungeonScene extends BaseScene {
                 this.shopkeeper?.isPassive &&
                 data.entityId === this.shopkeeper.id
             ) {
-                this.dungeonTurnStore.addMessage('Kecleon: “Thief! Thief!”');
+                this.dungeonTurnStore.addMessage('dungeon.log.shop.thief');
                 EventBus.emit(AppEvents.KECLEON_THEFT, { value: 0 });
             }
             if (
@@ -3936,14 +3947,12 @@ export class DungeonScene extends BaseScene {
                 this.floorSync.reportEnemyDefeated(data.entityId, byPlayer);
             }
             if (data.entityId.startsWith('escort-')) {
-                this.dungeonTurnStore.addMessage(
-                    'The escort has fallen… the mission failed for this run.',
-                );
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
                 return;
             }
             if (!data.entityId.startsWith('outlaw-')) return;
             const missionId = data.entityId.slice('outlaw-'.length);
-            this.dungeonTurnStore.addMessage('The outlaw was defeated! Mission complete!');
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.outlaw-defeated');
             if (this.ownsMission(missionId)) {
                 void this.saveService.updateMissionProgress(missionId, { defeated: true });
                 void this.saveService.setMissionStatus(missionId, 'completed');
@@ -3958,20 +3967,18 @@ export class DungeonScene extends BaseScene {
             else clientSprite?.destroy();
             this.missionClientSprites.delete(data.missionId);
             if (this.ownsMission(data.missionId)) {
-                this.dungeonTurnStore.addMessage(
-                    'Mission complete! Claim your reward at the bulletin board.',
-                );
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
                 void this.saveService.updateMissionProgress(data.missionId, { reached: true });
                 void this.saveService.setMissionStatus(data.missionId, 'completed');
             } else {
-                this.dungeonTurnStore.addMessage("Teammate's mission objective secured!");
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.peer-complete');
             }
             this.markMissionObjectiveDone(data.missionId);
             // Player-rescue (doc 05 §4): tell the server the fallen team is saved
             const rescueJobId = rescueJobIdFrom(data.missionId);
             const rescueCode = rescueCodeFrom(data.missionId);
             if ((rescueJobId !== null || rescueCode) && this.ownsMission(data.missionId)) {
-                this.dungeonTurnStore.addMessage('The fallen team is safe! Rescue complete!');
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.rescue-complete');
                 // The rescue column (doc 30 §3.3): yellow, on the rescuer's
                 // own tile, because that is where the fallen team is picked
                 // up from — the client sprite has already warped away above.
@@ -4057,9 +4064,7 @@ export class DungeonScene extends BaseScene {
             }
             for (const { doc, mission } of this.activeMissions) {
                 if (mission.type === 'find-item' && mission.target === data.itemKey) {
-                    this.dungeonTurnStore.addMessage(
-                        'That looks like the requested item! Bring it out of the dungeon.',
-                    );
+                    this.dungeonTurnStore.addMessage('dungeon.log.mission.item-found');
                     if (doc) {
                         void this.saveService.updateMissionProgress(mission.id, { found: true });
                     }
@@ -4463,7 +4468,7 @@ export class DungeonScene extends BaseScene {
         // the same tile on every client.
         const at = candidates[sealedStairsIndex(seed, candidates.length)];
         this.dungeonState.sealStairsAt(at.x, at.y);
-        this.dungeonTurnStore.addMessage('A staircase on this floor is sealed shut…');
+        this.dungeonTurnStore.addMessage('dungeon.log.stairs.sealed-somewhere');
     }
 
     /**
@@ -4752,7 +4757,7 @@ export class DungeonScene extends BaseScene {
             );
         });
         this.drawShopCarpet();
-        this.dungeonTurnStore.addMessage('There is a Kecleon shop on this floor!');
+        this.dungeonTurnStore.addMessage('dungeon.log.floor.shop-here');
     }
 
     /**
@@ -4925,7 +4930,7 @@ export class DungeonScene extends BaseScene {
 
         this.dungeonState.debugMarkMonsterHouse(room);
         this.dungeonState.springMonsterHouse();
-        this.dungeonTurnStore.addMessage('It’s a monster house!');
+        this.dungeonTurnStore.addMessage('dungeon.log.tile.monster-house');
         EventBus.emit(AppEvents.MONSTER_HOUSE_TRIGGERED, { x: at.x, y: at.y });
         return { tiles: room };
     }
@@ -5272,9 +5277,8 @@ export class DungeonScene extends BaseScene {
             resetTargeting: () => this.player?.resetTargeting(),
             announce: (candidate: SwitchCandidate) => {
                 this.dungeonTurnStore.addMessage(
-                    this.registerText('story.party.switch.done', {
-                        name: candidate.speciesName,
-                    }),
+                    'story.party.switch.done',
+                    { name: candidate.speciesName },
                 );
             },
         };
@@ -5367,15 +5371,15 @@ export class DungeonScene extends BaseScene {
 
         const winner = pickRaidRecruit(candidates, this.run.runSeed());
         if (winner === null) {
-            this.dungeonTurnStore.addMessage(
-                `${def.boss.species} bows to the team — but everyone here has already earned its trust this week.`,
-            );
+            this.dungeonTurnStore.addMessage('dungeon.log.recruit.raid-all-claimed', {
+                name: def.boss.species,
+            });
             return;
         }
         if (winner !== selfId) {
-            this.dungeonTurnStore.addMessage(
-                `✨ ${def.boss.species} chose a teammate who had not yet earned it!`,
-            );
+            this.dungeonTurnStore.addMessage('dungeon.log.recruit.raid-peer-won', {
+                name: def.boss.species,
+            });
             return;
         }
 
@@ -5461,10 +5465,8 @@ export class DungeonScene extends BaseScene {
         // today can still ask on a later revisit once there's room.
         if (!(await this.saveService.canAddToRoster())) {
             this.dungeonTurnStore.addMessage(
-                this.registerText('story.register.cap.boss', {
-                    species: def.boss.species,
-                    cap: String(BALANCE.rosterCap),
-                }),
+                'story.register.cap.boss',
+                { species: def.boss.species, cap: BALANCE.rosterCap },
             );
             return;
         }
@@ -5482,7 +5484,9 @@ export class DungeonScene extends BaseScene {
             STORY_DIALOG_BACKDROP,
         );
         if (!accepted) {
-            this.dungeonTurnStore.addMessage(`${def.boss.species} watched you go...`);
+            this.dungeonTurnStore.addMessage('dungeon.log.recruit.boss-declined', {
+                name: def.boss.species,
+            });
             return;
         }
 
@@ -5555,7 +5559,7 @@ export class DungeonScene extends BaseScene {
         this.stepOffOccupiedSpawn(state);
         const pos = this.playerAdapter?.position;
         if (pos) this.floorSync.reportMove({ x: pos.x, y: pos.y }, this.roomIndexAt(pos));
-        this.dungeonTurnStore.addMessage('You caught up with your team!');
+        this.dungeonTurnStore.addMessage('dungeon.log.party.caught-up');
     }
 
     /**
@@ -5667,7 +5671,9 @@ export class DungeonScene extends BaseScene {
         enemy.stats.hp = 0;
         engine.removeEntity(enemy);
         this.enemies = engine.getAllEnemies() as EnemyEntity[];
-        this.dungeonTurnStore.addMessage(`A teammate defeated ${enemy.speciesName}!`);
+        this.dungeonTurnStore.addMessage('dungeon.log.party.peer-defeated', {
+            name: enemy.speciesName,
+        });
     }
 
     /**
@@ -5850,7 +5856,7 @@ export class DungeonScene extends BaseScene {
         if (!this.dungeonState.monsterHouseArmed()) return;
         if (!this.dungeonState.isMonsterHouseAt(tileX, tileY)) return;
         this.dungeonState.springMonsterHouse();
-        this.dungeonTurnStore.addMessage('It’s a monster house!');
+        this.dungeonTurnStore.addMessage('dungeon.log.tile.monster-house');
         this.beginMonsterHouseAmbush();
         if (this.floorSync.isHosting()) void this.springMonsterHouse();
     }
@@ -6066,7 +6072,7 @@ export class DungeonScene extends BaseScene {
             // A puppet's Monster House wave arrives down THIS path, so the
             // ambush has to read the same here as it does on the host.
             this.dropInAmbusher(enemy);
-            this.dungeonTurnStore.addMessage('Something is stirring...');
+            this.dungeonTurnStore.addMessage('dungeon.log.floor.reinforcement');
         } catch {
             /* sprite hiccup — the periodic hash sweep resyncs the roster */
         }
@@ -6248,9 +6254,7 @@ export class DungeonScene extends BaseScene {
             floor: reading.code.floor,
             rescued: reading.speciesName,
         });
-        this.dungeonTurnStore.addMessage(
-            'Send them the all-clear code — it is waiting on the bulletin board.',
-        );
+        this.dungeonTurnStore.addMessage('dungeon.log.rescue.aok-minted');
     }
 
     /**
@@ -6276,9 +6280,7 @@ export class DungeonScene extends BaseScene {
         if (!code) {
             // Not a dungeon a code can name (a bout, a borrowed skin) — the
             // collapse stands, exactly as it did before codes existed.
-            this.dungeonTurnStore.addMessage(
-                "The SOS couldn't be sent — the collapse stands.",
-            );
+            this.dungeonTurnStore.addMessage('dungeon.log.rescue.sos-failed');
             return false;
         }
 
@@ -6450,9 +6452,10 @@ export class DungeonScene extends BaseScene {
         adapter.updateStatusIndicator(adapter.statuses ?? []);
 
         EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
-        this.dungeonTurnStore.addMessage(
-            `${adapter.speciesName} mega-evolved into ${forme.displayName}!`,
-        );
+        this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-evolved', {
+            name: adapter.speciesName,
+            forme: forme.displayName,
+        });
     }
 
     /** Load this run's missions — the shared (starter's) list in a party,
@@ -6600,7 +6603,9 @@ export class DungeonScene extends BaseScene {
         this.entityGrid.add(outlaw);
         this.enemies.push(outlaw);
         this.turnEngine?.setEnemies(this.enemies);
-        this.dungeonTurnStore.addMessage(`A menacing presence lurks on this floor... (WANTED: ${mission.target})`);
+        this.dungeonTurnStore.addMessage('dungeon.log.mission.outlaw-here', {
+            target: mission.target,
+        });
     }
 
     private async spawnMissionClient(
@@ -6663,9 +6668,7 @@ export class DungeonScene extends BaseScene {
         // (identical skip on every client keeps rng draws aligned)
         if (this.session.isActive()) {
             if (this.activeMissions.some(({ mission }) => mission.type === 'escort')) {
-                this.dungeonTurnStore.addMessage(
-                    'Escort clients wait at the guild during online expeditions.',
-                );
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-offline-only');
             }
             return;
         }
@@ -6682,12 +6685,10 @@ export class DungeonScene extends BaseScene {
             // Reached the destination floor alive → mission complete
             if (floor >= mission.targetFloor) {
                 if (floor > 1 && carried) {
-                    this.dungeonTurnStore.addMessage(
-                        `${mission.client}: "This is my stop — thank you for guarding me!"`,
-                    );
-                    this.dungeonTurnStore.addMessage(
-                        'Escort complete! Claim your reward at the bulletin board.',
-                    );
+                    this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-arrived', {
+                        name: mission.client,
+                    });
+                    this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-complete');
                     void this.saveService.updateMissionProgress(mission.id, { escorted: true });
                     void this.saveService.setMissionStatus(mission.id, 'completed');
                     this.markMissionObjectiveDone(mission.id);
@@ -6733,9 +6734,10 @@ export class DungeonScene extends BaseScene {
             escort.isAlly = true;
             this.entityGrid.add(escort);
             if (floor === 1 && !carried) {
-                this.dungeonTurnStore.addMessage(
-                    `${mission.client}: "Please escort me to B${mission.targetFloor}F!"`,
-                );
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-start', {
+                    name: mission.client,
+                    floor: mission.targetFloor,
+                });
             }
         }
     }
@@ -7031,9 +7033,9 @@ export class DungeonScene extends BaseScene {
             const segmentMap = this.run.dungeon()?.tileset;
             if (segmentMap && segmentMap !== this.currentMapName) {
                 this.currentMapName = segmentMap;
-                this.dungeonTurnStore.addMessage(
-                    `The pit shifts... it feels like ${this.run.dungeon()?.displayName} here.`,
-                );
+                this.dungeonTurnStore.addMessage('dungeon.log.floor.pit-shift', {
+                    dungeon: this.run.dungeon()?.displayName ?? '',
+                });
             }
         }
 
@@ -7350,9 +7352,10 @@ export class DungeonScene extends BaseScene {
                     toStorage: true,
                     origin: 'boss',
                 });
-                this.dungeonTurnStore.addMessage(
-                    `✨ Trial ${trial} conquered! The shiny ${species} was sent to storage!`,
-                );
+                this.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-prize', {
+                    trial,
+                    name: species,
+                });
             } else {
                 await this.guildRegistry.holdPrize({
                     species,
@@ -7363,10 +7366,8 @@ export class DungeonScene extends BaseScene {
                     origin: 'boss',
                 });
                 this.dungeonTurnStore.addMessage(
-                    this.registerText('story.register.cap.prize_held', {
-                        species,
-                        cap: String(BALANCE.rosterCap),
-                    }),
+                    'story.register.cap.prize_held',
+                    { species, cap: BALANCE.rosterCap },
                 );
             }
         }
@@ -7405,7 +7406,9 @@ export class DungeonScene extends BaseScene {
             this.bossScriptThresholds.shift();
             if (script === 'flee-and-chase') {
                 if (engine.warpEntity(boss)) {
-                    engine.addMessage(`${boss.speciesName} teleported across the arena!`);
+                    engine.addMessage('dungeon.log.boss.teleported', {
+                        name: boss.speciesName,
+                    });
                 }
             } else if (this.bossArena && this.entityGrid && this.playerAdapter) {
                 // MP: waves are host-authoritative — puppets receive them via
@@ -7437,7 +7440,9 @@ export class DungeonScene extends BaseScene {
                     }
                 }
                 if (called > 0) {
-                    engine.addMessage(`${boss.speciesName} called for help!`);
+                    engine.addMessage('dungeon.log.boss.called-help', {
+                        name: boss.speciesName,
+                    });
                     // Resync the scene's list (the engine owns the live array)
                     this.enemies = engine.getAllEnemies() as EnemyEntity[];
                 }

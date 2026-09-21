@@ -4,6 +4,7 @@ import type { TypeName } from '@pkmn/data';
 import type { PMDStatStages } from '../../pokemon-data';
 import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
+import type { LogLine, LogParams } from './log-line';
 
 export interface GridPosition {
     x: number;
@@ -400,9 +401,11 @@ export interface TurnEngineContext {
     defeatEntity?(defeated: DungeonEntity, killer?: DungeonEntity): Promise<void>;
     getTurnNumber(): number;
     getPhase(): TurnPhase;
-    addMessage(msg: string): void;
-    /** Scene-installed resolver for keyed combat messages; specs may omit it. */
-    translate?(key: string, params?: Record<string, string>): string;
+    /**
+     * Log one line: a `dungeon.log.*` key plus its params, or a prebuilt
+     * `LogLine`. Never a finished sentence — see `log-line.ts`.
+     */
+    addMessage(key: string | LogLine, params?: LogParams): void;
     /** Observe a hit BEFORE changing HP; never changes combat or RNG. */
     recordFatalDamage?(target: DungeonEntity, hit: DamageSource): void;
     removeEntity(entity: DungeonEntity): void;
@@ -569,7 +572,11 @@ export interface DungeonEntitySnapshot {
     heldItemSticky?: boolean;
 }
 
-export interface TurnMessage {
-    text: string;
+/**
+ * A logged line, as the store keeps it: the i18n key and its params (doc 30
+ * §1.7), never a finished sentence. Translation happens in the HUD at render
+ * time — see `log-line.ts` for why.
+ */
+export interface TurnMessage extends LogLine {
     turn: number;
 }

@@ -1,7 +1,14 @@
 /**
- * Story i18n validation (doc 14 §3) — every `story.*` key referenced in TS
- * must exist (as a string) in en.json; es/ja gaps only warn (English values
- * at launch is the documented policy, but the KEYS must exist).
+ * Story i18n validation (doc 14 §3) — every `story.*` and `dungeon.log.*`
+ * key referenced in TS must exist (as a string) in en.json; es/ja gaps only
+ * warn (English values at launch is the documented policy, but the KEYS must
+ * exist).
+ *
+ * `dungeon.log.*` is the combat log (doc 30 §1.7). It is scanned by the same
+ * pass and for the same reason: the log store carries a key, the HUD resolves
+ * it at render, and a key with no row renders as itself — so the failure has
+ * to land HERE rather than as `dungeon.log.combat.fainted` in a player's
+ * scrollback.
  *
  * Also validates the dynamic-variant families that string-scanning can't
  * see (template literals like `story.act1.awakening.reply.${tone}`), and
@@ -131,7 +138,7 @@ function walk(dir: string, out: string[] = []): string[] {
     return out;
 }
 
-const KEY_RE = /['"`](story\.[a-zA-Z0-9_.$&{}-]+)['"`]/g;
+const KEY_RE = /['"`]((?:story|dungeon\.log)\.[a-zA-Z0-9_.$&{}-]+)['"`]/g;
 const referenced = new Map<string, string>(); // key → first referencing file
 for (const file of walk(SRC)) {
     const text = readFileSync(file, 'utf-8');
@@ -144,6 +151,9 @@ for (const file of walk(SRC)) {
 
 if (referenced.size === 0) {
     fail('no story.* keys found in src — the scanner regex is probably broken');
+}
+if (![...referenced.keys()].some(key => key.startsWith('dungeon.log.'))) {
+    fail('no dungeon.log.* keys found in src — the combat log scanner is broken');
 }
 
 /**
@@ -204,8 +214,24 @@ if (visitorBases.length < 20) {
 }
 for (const base of visitorBases) referenced.delete(base);
 
+/**
+ * doc 30 §1.7 — the combat log's two template-literal families.
+ *
+ * `statLabel()` (combat-resolver) builds `dungeon.log.stat.name.<slug>` from
+ * whichever stage scale the caller used, and `weatherFlavorKey()`
+ * (dungeon.scene) builds `dungeon.log.weather.flavor.<type>` from the
+ * floor's weather pool. Neither is visible to the string scanner, so a new
+ * stat or weather would ship with the raw key in a player's log.
+ */
+const LOG_STAT_SLUGS = ['atk', 'def', 'spAtk', 'spDef', 'speed', 'accuracy', 'evasion'];
+const LOG_WEATHER_FLAVORS = [
+    'sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog',
+];
+
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
+    ...LOG_STAT_SLUGS.map(s => `dungeon.log.stat.name.${s}`),
+    ...LOG_WEATHER_FLAVORS.map(w => `dungeon.log.weather.flavor.${w}`),
     // Emotes (doc 23 §11): every registry row's name, plus the wheel's own
     // chrome and the one-line description of each kind.
     ...emoteIds().map(id => `story.emote.${id}`),

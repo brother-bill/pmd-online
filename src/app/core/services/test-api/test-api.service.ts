@@ -1,4 +1,5 @@
 import { Injectable, inject, isDevMode } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -7,6 +8,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import { translateLine } from '../../../shared/lib/dungeon/turn-system/log-line';
 import type { EventBus as EventBusType } from '../../../shared/events/event-bus';
 import type { AppEvents as AppEventsType } from '../../../shared/events/event-types';
 // Same rule as the store above: reach into the FILES, not the turn-system
@@ -157,6 +159,12 @@ const HUB_STATION_DIALOGS: Record<
 @Injectable({ providedIn: 'root' })
 export class TestApiService {
     private readonly store = inject(DungeonTurnStore);
+    /**
+     * The store keeps log lines as `dungeon.log.*` key + params (doc 30
+     * §1.7); probes read PROSE, so resolve them here in the active language
+     * rather than leaking raw keys into e2e assertions.
+     */
+    private readonly trans = inject(TranslationService);
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly progress = inject(ProgressService);
@@ -277,7 +285,10 @@ export class TestApiService {
                 endReason: this.store.endReason(),
                 belly: this.store.belly(),
                 inventory: this.store.inventory(),
-                messages: this.store.messages().slice(-10).map(m => m.text),
+                messages: this.store
+                    .messages()
+                    .slice(-10)
+                    .map(m => translateLine(m, (k, p) => String(this.trans.instant(k, p)))),
                 player: this.store.playerEntity() ?? null,
                 allies: this.store
                     .entities()

@@ -9,6 +9,7 @@ import { chebyshev } from '../grid-util';
 import type { DarknessLevel } from '../../../config/dungeon-registry';
 import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
 import { addStacked, slotsUsed, stackCapFor } from '../../items/item-stacking';
+import { toLogLine, type LogLine, type LogParams } from './log-line';
 
 /**
  * One bag SLOT, not one item id (doc 30 §1.4). The same `itemKey` may hold
@@ -377,9 +378,14 @@ export const DungeonTurnStore = signalStore(
         syncEntities(snapshots: DungeonEntitySnapshot[]) {
             patchState(store, { entities: snapshots });
         },
-        addMessage(text: string) {
+        /**
+         * Log one line as a `dungeon.log.*` key + params (doc 30 §1.7). The
+         * HUD translates at render, so scrollback follows a language switch.
+         */
+        addMessage(key: string | LogLine, params?: LogParams) {
+            const line = toLogLine(key, params);
             patchState(store, s => ({
-                messages: [...s.messages, { text, turn: s.turnNumber }],
+                messages: [...s.messages, { ...line, turn: s.turnNumber }],
             }));
         },
         depleteBelly(amount: number) {

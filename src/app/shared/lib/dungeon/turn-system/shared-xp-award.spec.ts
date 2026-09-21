@@ -175,7 +175,8 @@ describe('shared EXP award (a teammate landed the kill)', () => {
         expect(playerAdapter.stats.level).toBe(LEADER_LEVEL + 1);
         expect(playerAdapter.stats.maxHp).toBeGreaterThan(hpBefore);
         expect(store.addMessage).toHaveBeenCalledWith(
-            expect.stringContaining(`grew to level ${LEADER_LEVEL + 1}`),
+            'dungeon.log.exp.level-up',
+            expect.objectContaining({ level: LEADER_LEVEL + 1 }),
         );
     });
 

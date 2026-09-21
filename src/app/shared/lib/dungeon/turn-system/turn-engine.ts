@@ -96,6 +96,7 @@ import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
+import { logLine, type LogLine, type LogParams } from './log-line';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { BALANCE } from '../../../config/balance.config';
@@ -115,6 +116,14 @@ import { TrapEffectHandler } from './trap-effect-handler';
 import { ItemUseHandler } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+
+/**
+ * The two log keys this file says most often (doc 30 §1.7). Named so a
+ * rename is one edit, and so a reader can see at the call site that the
+ * argument is a KEY and not a sentence.
+ */
+const FAINTED = 'dungeon.log.combat.fainted';
+const REVIVED = 'dungeon.log.item.revived';
 
 const STRUGGLE_POWER = 1;
 const BELLY_WARNING_THRESHOLD_HIGH = 20;
@@ -190,7 +199,7 @@ export class TurnEngine implements TurnEngineContext {
     private readonly tileHandler: TileInteractionHandler;
     private readonly trapHandler: TrapEffectHandler;
     private readonly itemHandler: ItemUseHandler;
-    readonly statusEngine = new StatusEngine(undefined, (key, params) => this.tr(key, params));
+    readonly statusEngine = new StatusEngine();
 
     private lastBellyWarning: number | null = null;
     private bellyTurnCounter = 0;
@@ -406,7 +415,7 @@ export class TurnEngine implements TurnEngineContext {
         // enforcement point for "a sticky item can't be dropped"
         const slot = index === null ? null : this.store.removeInventorySlot(index);
         if (!slot) {
-            this.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
+            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName });
             return;
         }
         // Trade the tile's item for the dropped stack (classic PMD swap).
@@ -415,13 +424,13 @@ export class TurnEngine implements TurnEngineContext {
         // rather than pocketing part of a pile the tile no longer has.
         if (!this.store.addToInventory(itemKey, count)) {
             this.store.addToInventory(slot.itemKey, slot.count);
-            this.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
+            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName });
             return;
         }
         this.dungeonState.pickUpItem(pos.x, pos.y);
         this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
         const dropName = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
-        this.addMessage(`Swapped the ${dropName} for the ${itemName}!`);
+        this.addMessage('dungeon.log.bag.swapped', { dropped: dropName, item: itemName });
         EventBus.emit(AppEvents.ITEM_DROPPED, {
             x: pos.x,
             y: pos.y,
@@ -452,23 +461,24 @@ export class TurnEngine implements TurnEngineContext {
         const sheet = checkoutSheet(this.store);
         if (sheet.lines.length === 0) return;
         const names = sheet.lines.map(l => `${l.name}${l.count > 1 ? ` ×${l.count}` : ''}`);
-        this.addMessage(
-            `Kecleon: “Leaving with the ${names.join(', ')}? That'll be ${sheet.total} Poké!”`,
-        );
+        this.addMessage('dungeon.log.shop.checkout', {
+            items: names.join(', '),
+            amount: sheet.total,
+        });
         const choice = (await this.onShopCheckoutPrompt?.(sheet)) ?? 'put-back';
 
         if (choice === 'pay' && payShopDebt(this.store)) {
-            this.addMessage(`Paid ${sheet.total} Poké. Kecleon: “Thank you kindly!”`);
+            this.addMessage('dungeon.log.shop.paid', { amount: sheet.total });
             return;
         }
         if (choice === 'steal') {
-            commitShopTheft(this.store, m => this.addMessage(m));
+            commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
             return;
         }
         if (choice === 'pay') {
             // Asked to pay and came up short — the wares go back rather than
             // the debt being written off (the sheet's canPay says so too).
-            this.addMessage("Kecleon: “You're a little short on Poké, friend!”");
+            this.addMessage('dungeon.log.shop.short');
         }
         const returned = putBackShopItems(this.store, this.dungeonState);
         for (const entry of returned) {
@@ -480,7 +490,7 @@ export class TurnEngine implements TurnEngineContext {
             });
         }
         if (returned.length > 0) {
-            this.addMessage('You put the wares back on the carpet.');
+            this.addMessage('dungeon.log.shop.put-back');
         }
     }
 
@@ -500,28 +510,28 @@ export class TurnEngine implements TurnEngineContext {
         if (!slot || !def) return;
         const name = def.name;
         if (!this.dungeonState.isShopTileAt(this.playerAdapter.position.x, this.playerAdapter.position.y)) {
-            this.addMessage(`There is nobody here to buy the ${name}.`);
+            this.addMessage('dungeon.log.shop.no-buyer', { item: name });
             return;
         }
         if (this.store.shopHostile()) {
-            this.addMessage('Kecleon: “I don’t deal with thieves!”');
+            this.addMessage('dungeon.log.shop.no-deal');
             return;
         }
         // Sticky items can't be got out of the bag at all (doc 30 §1.2 / G5).
         if (slot.sticky) {
-            this.addMessage(`The ${name} is stuck to your bag!`);
+            this.addMessage('dungeon.log.bag.sticky', { item: name });
             return;
         }
         const dungeonLevel = this.shopDungeonLevel();
         const price = dungeonSellPrice(def.sellPrice, dungeonLevel);
         const accepted = (await this.onShopSellPrompt?.({ itemKey, name, price })) ?? false;
         if (!accepted) {
-            this.addMessage(`You kept the ${name}.`);
+            this.addMessage('dungeon.log.shop.kept', { item: name });
             return;
         }
         this.store.removeFromInventory(itemKey, 1);
         this.store.earnRunMoney(price);
-        this.addMessage(`Sold the ${name} for ${price} Poké.`);
+        this.addMessage('dungeon.log.shop.sold', { item: name, amount: price });
         const tile = this.freeShopTileNear(this.playerAdapter.position);
         if (tile) {
             this.dungeonState.setShopItemAt(
@@ -598,15 +608,6 @@ export class TurnEngine implements TurnEngineContext {
     suppressReinforcements = false;
     /** MP host: a reinforcement spawned locally — announce it to the party. */
     onReinforcementSpawned?: (enemy: DungeonEntity) => void;
-
-    /**
-     * i18n resolver, installed by the scene (`shared/` stays Angular-free).
-     * Floor-clock and status/item refusal lines use it; the rest of the combat
-     * log is still inline English (CLAUDE.md known gap), and this is the hook
-     * that closes it when someone gets to it. Unset (specs) resolves a key to
-     * itself, which is also what makes the wind specs assert on keys.
-     */
-    translate?: TurnEngineContext['translate'];
 
     /**
      * The wind blew the team out (doc 30 §1.3) and we are the authority for
@@ -819,7 +820,11 @@ export class TurnEngine implements TurnEngineContext {
                 // MP round lockstep: allowance spent — wait for roundAdvanced
                 await this.delayMs(250);
                 continue;
-            } else if (!this.statusEngine.canAct(this.playerAdapter, m => this.addMessage(m))) {
+            } else if (
+                !this.statusEngine.canAct(this.playerAdapter, (key, params) =>
+                    this.addMessage(key, params),
+                )
+            ) {
                 playerAction = { type: 'wait' };
                 this.store.syncEntities(this.snapshotEntities());
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
@@ -851,7 +856,7 @@ export class TurnEngine implements TurnEngineContext {
                     // Escaping the dungeon with unpaid wares is theft, and
                     // the brothers get their word in before the run settles
                     // (doc 30 §1.3) — the run-end penalty reads the ledger.
-                    commitShopTheft(this.store, m => this.addMessage(m));
+                    commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
                     this.stop();
                     break;
                 }
@@ -968,7 +973,9 @@ export class TurnEngine implements TurnEngineContext {
                 if (this.isDamagingAttack(playerAction)) {
                     const strikeChance = iqExtraStrikeChance(this.playerAdapter);
                     if (strikeChance > 0 && chance(strikeChance)) {
-                        this.addMessage(`${this.playerAdapter.speciesName} struck again!`);
+                        this.addMessage('dungeon.log.iq.extra-strike', {
+                            name: this.playerAdapter.speciesName,
+                        });
                         await this.executeAttackStrike(playerAction, false);
                     } else if (abilityDoubleStrikes(this.playerAdapter, this.getWeather())) {
                         // Chlorophyll / Swift Swim: "it will use the same
@@ -978,9 +985,10 @@ export class TurnEngine implements TurnEngineContext {
                         // not a roll) and checked only when the IQ roll did
                         // not already fire, so the two never stack into three
                         // swings in one turn.
-                        this.addMessage(
-                            `${this.playerAdapter.speciesName}'s ${this.playerAdapter.stats.ability} let it strike again!`,
-                        );
+                        this.addMessage('dungeon.log.ability.strike-again', {
+                            name: this.playerAdapter.speciesName,
+                            ability: this.playerAdapter.stats.ability ?? '',
+                        });
                         await this.executeAttackStrike(playerAction, false);
                     }
                 }
@@ -1021,7 +1029,7 @@ export class TurnEngine implements TurnEngineContext {
             // faints; a 0-HP mirror is a downed teammate awaiting revive.
             for (const ally of this.entityGrid.getAllAllies()) {
                 if (ally.stats.hp <= 0 && !ally.isRemotePeer) {
-                    this.addMessage(`${ally.speciesName} fainted!`);
+                    this.addMessage(FAINTED, { name: ally.speciesName });
                     if (ally.playFaint) await ally.playFaint();
                     this.removeEntity(ally);
                 }
@@ -1249,7 +1257,7 @@ export class TurnEngine implements TurnEngineContext {
         // loose copy counts, and being stuck is worth saying out loud.
         if (!this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0 && !i.sticky)) {
             if (this.store.inventory().some(i => i.itemKey === itemKey && i.sticky)) {
-                this.addMessage(`The ${def.name} is stuck to your bag! It won't come loose.`);
+                this.addMessage('dungeon.log.item.stuck-in-bag', { item: def.name });
             }
             return;
         }
@@ -1258,9 +1266,10 @@ export class TurnEngine implements TurnEngineContext {
         // give costs the player nothing but the message.
         if (target.heldItemSticky && target.heldItem) {
             const stuck = getItemDef(target.heldItem)?.name ?? target.heldItem;
-            this.addMessage(
-                `The ${stuck} is stuck to ${target.speciesName}! It won't come off.`,
-            );
+            this.addMessage('dungeon.log.item.stuck-held', {
+                item: stuck,
+                name: target.speciesName,
+            });
             return;
         }
 
@@ -1282,8 +1291,15 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.addMessage(
             returned
-                ? `${target.speciesName} traded the ${getItemDef(returned)?.name ?? returned} for the ${def.name}!`
-                : `Gave the ${def.name} to ${target.speciesName}.`,
+                ? logLine('dungeon.log.item.traded-held', {
+                      name: target.speciesName,
+                      returned: getItemDef(returned)?.name ?? returned,
+                      item: def.name,
+                  })
+                : logLine('dungeon.log.item.gave-held', {
+                      name: target.speciesName,
+                      item: def.name,
+                  }),
         );
         // The scene persists the change to the roster doc
         EventBus.emit(AppEvents.ITEM_GIVEN, {
@@ -1429,14 +1445,14 @@ export class TurnEngine implements TurnEngineContext {
             belly > 0 &&
             this.lastBellyWarning !== BELLY_WARNING_THRESHOLD_LOW
         ) {
-            this.addMessage("You're getting very hungry...");
+            this.addMessage('dungeon.log.belly.very-hungry');
             this.lastBellyWarning = BELLY_WARNING_THRESHOLD_LOW;
         } else if (
             belly <= BELLY_WARNING_THRESHOLD_HIGH &&
             belly > BELLY_WARNING_THRESHOLD_LOW &&
             this.lastBellyWarning !== BELLY_WARNING_THRESHOLD_HIGH
         ) {
-            this.addMessage('Your belly is getting empty...');
+            this.addMessage('dungeon.log.belly.getting-empty');
             this.lastBellyWarning = BELLY_WARNING_THRESHOLD_HIGH;
         }
 
@@ -1445,7 +1461,7 @@ export class TurnEngine implements TurnEngineContext {
         if (belly <= 0 && this.playerAdapter.stats.hp > 0) {
             this.recordFatalDamage(this.playerAdapter, { source: 'Starvation', damage: 1 });
             this.playerAdapter.stats.hp -= 1;
-            this.addMessage("You're starving! You lost 1 HP.");
+            this.addMessage('dungeon.log.belly.starving');
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
@@ -1457,7 +1473,11 @@ export class TurnEngine implements TurnEngineContext {
         // must not re-faint off a stale tick.
         const playerTick =
             this.playerAdapter.stats.hp > 0
-                ? this.statusEngine.tick(this.playerAdapter, m => this.addMessage(m), this)
+                ? this.statusEngine.tick(
+                      this.playerAdapter,
+                      (key, params) => this.addMessage(key, params),
+                      this,
+                  )
                 : { damage: 0 };
         if (playerTick.damage > 0) {
             this.playerAdapter.stats.hp -= playerTick.damage;
@@ -1506,7 +1526,11 @@ export class TurnEngine implements TurnEngineContext {
             // Re-checked inside the loop: an earlier ally's Aftermath, or the
             // seeder half of a drain, can move HP while we are walking it.
             if (ally.stats.hp <= 0) continue;
-            const { damage } = this.statusEngine.tick(ally, m => this.addMessage(m), this);
+            const { damage } = this.statusEngine.tick(
+                ally,
+                (key, params) => this.addMessage(key, params),
+                this,
+            );
             if (damage <= 0) continue;
 
             moved = true;
@@ -1519,7 +1543,7 @@ export class TurnEngine implements TurnEngineContext {
 
             if (ally.stats.hp <= 0) {
                 ally.stats.hp = 0;
-                this.addMessage(`${ally.speciesName} fainted!`);
+                this.addMessage(FAINTED, { name: ally.speciesName });
                 // The ONE ally-defeat pipeline — the Reviver Seed prompt, the
                 // faint animation, removal, the annihilation check. A second
                 // death path here is how a revived partner ends up removed
@@ -1558,12 +1582,16 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.isPuppet()) {
             for (const enemy of [...this.enemies]) {
                 if (enemy.stats.hp <= 0) continue;
-                const enemyTick = this.statusEngine.tick(enemy, m => this.addMessage(m), this);
+                const enemyTick = this.statusEngine.tick(
+                    enemy,
+                    (key, params) => this.addMessage(key, params),
+                    this,
+                );
                 if (enemyTick.damage > 0) {
                     enemy.stats.hp -= enemyTick.damage;
                     if (enemy.stats.hp <= 0) {
                         enemy.stats.hp = 0;
-                        this.addMessage(`${enemy.speciesName} fainted!`);
+                        this.addMessage(FAINTED, { name: enemy.speciesName });
                         if (enemy.playFaint) await enemy.playFaint();
                         this.removeEntity(enemy);
                     }
@@ -1586,7 +1614,9 @@ export class TurnEngine implements TurnEngineContext {
             if (!isImmune(this.playerAdapter)) {
                 this.recordFatalDamage(this.playerAdapter, { source: weatherTick ?? 'Weather', damage: 1 });
                 this.playerAdapter.stats.hp -= 1;
-                this.addMessage(`The ${weatherTick} buffets you! Lost 1 HP.`);
+                this.addMessage('dungeon.log.weather.buffets', {
+                    weather: weatherTick ?? '',
+                });
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: this.playerAdapter.id,
                     damage: 1,
@@ -1601,7 +1631,10 @@ export class TurnEngine implements TurnEngineContext {
                         enemy.stats.hp -= 1;
                         if (enemy.stats.hp <= 0) {
                             enemy.stats.hp = 0;
-                            this.addMessage(`${enemy.speciesName} fainted from the ${weatherTick}!`);
+                            this.addMessage('dungeon.log.weather.fainted', {
+                                name: enemy.speciesName,
+                                weather: weatherTick ?? '',
+                            });
                             if (enemy.playFaint) await enemy.playFaint();
                             this.removeEntity(enemy);
                         }
@@ -1653,7 +1686,7 @@ export class TurnEngine implements TurnEngineContext {
             );
 
             if (newEnemy && this.addEnemy(newEnemy)) {
-                this.addMessage('Something is stirring...');
+                this.addMessage('dungeon.log.floor.reinforcement');
                 this.onReinforcementSpawned?.(newEnemy);
             }
         }
@@ -1700,7 +1733,10 @@ export class TurnEngine implements TurnEngineContext {
         const charging = entity.stats.charging;
         if (!charging) return null;
         entity.stats.charging = undefined;
-        this.addMessage(`${entity.speciesName} unleashed ${charging.moveName}!`);
+        this.addMessage('dungeon.log.combat.unleashed', {
+            name: entity.speciesName,
+            move: charging.moveName,
+        });
         return {
             type: 'attack',
             moveName: charging.moveName,
@@ -1954,9 +1990,10 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         const scale = linkAccuracyScale(chain.length);
-        this.addMessage(
-            `${this.playerAdapter.speciesName} unleashed a linked ${chain.join(' → ')}!`,
-        );
+        this.addMessage('dungeon.log.move.linked-chain', {
+            name: this.playerAdapter.speciesName,
+            chain: chain.join(' → '),
+        });
         for (let step = 0; step < chain.length; step++) {
             if (!this.running || this.playerAdapter.stats.hp <= 0) break;
             // The first cast rides the animation the prompt already started;
@@ -2010,23 +2047,24 @@ export class TurnEngine implements TurnEngineContext {
         } else {
             const moveName = playerAction.moveName!;
             if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
-                this.addMessage(`${moveName} is sealed and can't be used!`);
+                this.addMessage('dungeon.log.move.sealed', { move: moveName });
             } else if (this.isMoveTaunted(this.playerAdapter.id, moveName)) {
                 // Taunt refuses the cast by name, the way the seal does —
                 // the leader has to be told WHICH rule ate the turn.
-                this.addMessage(
-                    `${this.playerAdapter.speciesName} is taunted! It can't use ${moveName}!`,
-                );
+                this.addMessage('dungeon.log.move.taunted', {
+                    name: this.playerAdapter.speciesName,
+                    move: moveName,
+                });
             } else if (this.mustStruggle(this.playerAdapter, playerAction)) {
-                this.addMessage(
-                    `${this.playerAdapter.speciesName} has no PP left! It used Struggle!`,
-                );
+                this.addMessage('dungeon.log.move.struggle', {
+                    name: this.playerAdapter.speciesName,
+                });
                 this.applyStruggleDamage(this.playerAdapter, playerAction);
             } else if (
                 !playerAction.chargedRelease &&
                 !this.ppTracker.canUseMove(this.playerAdapter.id, moveName)
             ) {
-                this.addMessage(`${moveName} has no PP left!`);
+                this.addMessage('dungeon.log.move.no-pp', { move: moveName });
             } else {
                 // PP Saver IQ skill: a chance the move costs no PP. RNG only
                 // drawn when the skill is active (owner-local). Skipped entirely
@@ -2101,7 +2139,7 @@ export class TurnEngine implements TurnEngineContext {
         if (progress >= interval && member.stats.travelSpeed < 4) {
             this.speedBoostCounters.set(member.id, 0);
             member.stats.travelSpeed = Math.min(4, member.stats.travelSpeed + 1);
-            this.addMessage(`${member.speciesName}'s Speed Boost raised its movement speed!`);
+            this.addMessage('dungeon.log.ability.speed-boost', { name: member.speciesName });
         } else {
             this.speedBoostCounters.set(member.id, progress);
         }
@@ -2178,9 +2216,11 @@ export class TurnEngine implements TurnEngineContext {
         // Struggle does fixed low damage
         this.recordFatalDamage(target, { source: attacker.speciesName, move: 'Struggle', damage: STRUGGLE_POWER });
         target.stats.hp -= STRUGGLE_POWER;
-        this.addMessage(
-            `${attacker.speciesName} used Struggle! ${target.speciesName} took ${STRUGGLE_POWER} damage!`,
-        );
+        this.addMessage('dungeon.log.move.struggle-hit', {
+            name: attacker.speciesName,
+            target: target.speciesName,
+            damage: STRUGGLE_POWER,
+        });
 
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
@@ -2192,7 +2232,7 @@ export class TurnEngine implements TurnEngineContext {
         if (target.stats.hp <= 0) {
             target.stats.hp = 0;
             targetDefeated = true;
-            this.addMessage(`${target.speciesName} fainted!`);
+            this.addMessage(FAINTED, { name: target.speciesName });
             EventBus.emit(AppEvents.ENTITY_DEFEATED, {
                 entityId: target.id,
                 defeatedBy: attacker.id,
@@ -2203,7 +2243,7 @@ export class TurnEngine implements TurnEngineContext {
         // Struggle recoil
         this.recordFatalDamage(attacker, { source: 'Recoil', move: 'Struggle', damage: STRUGGLE_POWER });
         attacker.stats.hp -= STRUGGLE_POWER;
-        this.addMessage(`${attacker.speciesName} is damaged by recoil!`);
+        this.addMessage('dungeon.log.combat.recoil', { name: attacker.speciesName });
 
         return [
             {
@@ -2325,7 +2365,7 @@ export class TurnEngine implements TurnEngineContext {
         const deferMoveAnim = opts?.deferMoveAnim;
         // Never act while fainted (removal may still be pending this phase)
         if (entity.stats.hp <= 0) return;
-        if (!this.statusEngine.canAct(entity, m => this.addMessage(m))) {
+        if (!this.statusEngine.canAct(entity, (key, params) => this.addMessage(key, params))) {
             this.store.syncEntities(this.snapshotEntities());
             return;
         }
@@ -2530,8 +2570,8 @@ export class TurnEngine implements TurnEngineContext {
         return this.store.phase();
     }
 
-    addMessage(msg: string): void {
-        this.store.addMessage(msg);
+    addMessage(key: string | LogLine, params?: LogParams): void {
+        this.store.addMessage(key, params);
     }
 
     isWalkable(pos: GridPosition): boolean {
@@ -2715,9 +2755,11 @@ export class TurnEngine implements TurnEngineContext {
             ?.find(s => s.name === killingMove);
         if (!slot) return;
         this.ppTracker.drainPP(killer.id, killingMove);
-        this.addMessage(
-            `${defeated.speciesName}'s grudge drained ${killer.speciesName}'s ${killingMove} of all its PP!`,
-        );
+        this.addMessage('dungeon.log.trap.grudge-drained', {
+            name: defeated.speciesName,
+            killer: killer.speciesName,
+            move: killingMove,
+        });
     }
 
     /**
@@ -2735,7 +2777,10 @@ export class TurnEngine implements TurnEngineContext {
         const damage = Math.max(1, Math.round(amount));
         this.recordFatalDamage(target, { source: trapName, damage });
         target.stats.hp = Math.max(0, target.stats.hp - damage);
-        this.addMessage(`${target.speciesName} took ${damage} damage!`);
+        this.addMessage('dungeon.log.combat.took-damage-plain', {
+            name: target.speciesName,
+            damage,
+        });
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
             damage,
@@ -2745,7 +2790,7 @@ export class TurnEngine implements TurnEngineContext {
         if (target.stats.hp > 0) return false;
 
         if (target.isPlayer) return !(await this.handlePlayerDown());
-        this.addMessage(`${target.speciesName} fainted!`);
+        this.addMessage(FAINTED, { name: target.speciesName });
         EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: target.id, defeatedBy: 'trap' });
         if (target.playFaint) await target.playFaint();
         this.removeEntity(target);
@@ -2784,7 +2829,7 @@ export class TurnEngine implements TurnEngineContext {
     private async ringTrapAlarm(pos: GridPosition): Promise<void> {
         if (this.dungeonState.monsterHouseArmed()) {
             this.dungeonState.springMonsterHouse();
-            this.addMessage('It’s a monster house!');
+            this.addMessage('dungeon.log.tile.monster-house');
             EventBus.emit(AppEvents.MONSTER_HOUSE_TRIGGERED, { x: pos.x, y: pos.y });
             return;
         }
@@ -2853,7 +2898,7 @@ export class TurnEngine implements TurnEngineContext {
         if (consumed.length > 0) {
             EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: consumed });
         }
-        if (spawned === 0) this.addMessage('…but nothing appeared.');
+        if (spawned === 0) this.addMessage('dungeon.log.trap.nothing-appeared');
     }
 
     /**
@@ -2870,7 +2915,7 @@ export class TurnEngine implements TurnEngineContext {
             return true;
         }
         if (!entity.id.startsWith('enemy-')) {
-            this.addMessage(`${entity.speciesName} scrambled back out of the hole!`);
+            this.addMessage('dungeon.log.trap.scrambled-out', { name: entity.speciesName });
             return false;
         }
         EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: entity.id, defeatedBy: 'trap' });
@@ -2992,7 +3037,7 @@ export class TurnEngine implements TurnEngineContext {
             // Stop first so no phase runs (or unlocks input) under the hook
             this.stop();
             const commitClear = () => {
-                this.addMessage('Victory! The dungeon has been conquered!');
+                this.addMessage('dungeon.log.floor.conquered');
                 this.store.setEndReason('clear');
             };
             if (this.onAnnihilationVictory) {
@@ -3074,7 +3119,7 @@ export class TurnEngine implements TurnEngineContext {
         const locked = encoredMove(entity);
         if (!locked || action.moveName === locked) return action;
         if (!this.canEntityUseMove(entity.id, locked)) return action;
-        this.addMessage(`${entity.speciesName} must use ${locked} again!`);
+        this.addMessage('dungeon.log.move.encored', { name: entity.speciesName, move: locked });
         return { ...action, moveName: locked };
     }
 
@@ -3216,11 +3261,6 @@ export class TurnEngine implements TurnEngineContext {
         this.turnsOnFloor = Math.max(0, Math.floor(turns));
     }
 
-    /** Resolve an i18n key, or hand back the key when nothing is installed. */
-    private tr(key: string, params?: Record<string, string>): string {
-        return this.translate?.(key, params) ?? key;
-    }
-
     /**
      * The floor's own clock (doc 30 §1.3). Three warnings on the way down and
      * then the wind, which ends the run as a COLLAPSE — the same ending a
@@ -3251,7 +3291,7 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Log line + the brief HUD banner, from one i18n key. */
     private announceFloorClock(key: string): void {
-        this.addMessage(this.tr(key));
+        this.addMessage(key);
         this.store.showFloorBanner(key);
     }
 
@@ -3312,7 +3352,7 @@ export class TurnEngine implements TurnEngineContext {
         const applied = this.statusEngine.apply(
             target,
             status,
-            m => this.addMessage(m),
+            (key, params) => this.addMessage(key, params),
             source,
             data,
         );
@@ -3328,7 +3368,11 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     notifyEntityDamaged(target: DungeonEntity, moveType?: string): void {
-        this.statusEngine.onDamaged(target, m => this.addMessage(m), moveType);
+        this.statusEngine.onDamaged(
+            target,
+            (key, params) => this.addMessage(key, params),
+            moveType,
+        );
     }
 
     /**
@@ -3346,7 +3390,7 @@ export class TurnEngine implements TurnEngineContext {
             const foe = this.getEntityAt({ x: source.position.x + dx, y: source.position.y + dy });
             if (!foe || foe.stats.hp <= 0 || foe.isRemotePeer) continue;
             if ((foe.isPlayer || foe.isAlly) === sourceIsTeam) continue; // same side
-            if (this.statusEngine.apply(foe, status, m => this.addMessage(m))) {
+            if (this.statusEngine.apply(foe, status, (key, params) => this.addMessage(key, params))) {
                 emitStatusBeam(statusBeamKey(status), foe.position);
             }
         }
@@ -3364,7 +3408,10 @@ export class TurnEngine implements TurnEngineContext {
         // get in the resolver, asked of the same floor roster.
         const damp = abilitySuppressesExplosions(this.everyoneOnFloor());
         if (damp) {
-            this.addMessage(`${damp.speciesName}'s ${damp.stats.ability} prevents explosions!`);
+            this.addMessage('dungeon.log.ability.prevents-explosions', {
+                name: damp.speciesName,
+                ability: damp.stats.ability ?? '',
+            });
             return;
         }
         const dmg = Math.max(1, Math.round(defeated.stats.maxHp * 0.25));
@@ -3381,7 +3428,9 @@ export class TurnEngine implements TurnEngineContext {
                 remainingHp: e.stats.hp,
             });
         }
-        if (hit) this.addMessage(`${defeated.speciesName}'s Aftermath exploded!`);
+        if (hit) {
+            this.addMessage('dungeon.log.ability.aftermath', { name: defeated.speciesName });
+        }
     }
 
     getAllEnemies(): DungeonEntity[] {
@@ -3420,7 +3469,10 @@ export class TurnEngine implements TurnEngineContext {
             ally.heldItem = nearest.itemKey;
             EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: [nearest] });
             const name = getItemDef(nearest.itemKey)?.name ?? nearest.itemKey;
-            this.addMessage(`${ally.speciesName} picked up a ${name}!`);
+            this.addMessage('dungeon.log.ability.pickup', {
+                name: ally.speciesName,
+                item: name,
+            });
         }
     }
 
@@ -3478,9 +3530,11 @@ export class TurnEngine implements TurnEngineContext {
                     damage: aura.damage,
                 });
                 victim.stats.hp = Math.max(0, victim.stats.hp - aura.damage);
-                this.addMessage(
-                    `${victim.speciesName} is tormented by ${holder.speciesName}'s ${holder.stats.ability}!`,
-                );
+                this.addMessage('dungeon.log.ability.bad-dreams', {
+                    name: victim.speciesName,
+                    source: holder.speciesName,
+                    ability: holder.stats.ability ?? '',
+                });
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: victim.id,
                     damage: aura.damage,
@@ -3525,7 +3579,9 @@ export class TurnEngine implements TurnEngineContext {
         // all of them come through here. Returning false is already the
         // "there was nowhere to put it" answer every caller handles.
         if (isRooted(entity)) {
-            this.addMessage(`${entity.speciesName}'s roots held it in place!`);
+            this.addMessage('dungeon.log.status.ingrain.anchored', {
+                name: entity.speciesName,
+            });
             return false;
         }
         const pos = this.findRandomWalkableTile(entity);
@@ -3545,7 +3601,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.dungeonState.isShopTileAt(oldPos.x, oldPos.y) &&
                 !this.dungeonState.isShopTileAt(pos.x, pos.y)
             ) {
-                commitShopTheft(this.store, m => this.addMessage(m));
+                commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
             }
             this.store.setOnShopCarpet(this.dungeonState.isShopTileAt(pos.x, pos.y));
             // The player's sprite/camera must snap with the grid position
@@ -4024,7 +4080,7 @@ export class TurnEngine implements TurnEngineContext {
             this.applyStatusToEntity(enemy, statusName as StatusType);
         }
         if (Object.keys(boosts).length > 0) {
-            const messages: string[] = [];
+            const messages: LogLine[] = [];
             CombatResolver.applyStatStageDeltas(enemy, boosts, messages);
             for (const msg of messages) this.addMessage(msg);
         }
@@ -4185,7 +4241,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!seed) return false;
         this.store.removeFromInventory(seed.itemKey);
         this.applyRevive(target, seed.full);
-        this.addMessage(`The ${seed.name} activated! ${target.speciesName} was revived!`);
+        this.addMessage(REVIVED, { item: seed.name, name: target.speciesName });
         this.store.syncEntities(this.snapshotEntities());
         return true;
     }
@@ -4209,7 +4265,7 @@ export class TurnEngine implements TurnEngineContext {
         kind: 'move' | 'attack',
     ): Direction8 | 'hold' | null {
         if (!this.statusEngine.confusionRoll(entity)) return null;
-        this.addMessage(`${entity.speciesName} is confused!`);
+        this.addMessage('dungeon.log.status.confusion.flailed', { name: entity.speciesName });
 
         const dirs = Object.keys(DIRECTION_OFFSETS) as Direction8[];
 
@@ -4449,7 +4505,7 @@ export class TurnEngine implements TurnEngineContext {
             const cheb = Math.max(Math.abs(stair.x - pos.x), Math.abs(stair.y - pos.y));
             if (cheb > 1) continue;
             if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
-                this.addMessage('A staircase you have never seen before is here…');
+                this.addMessage('dungeon.log.stairs.hidden-revealed');
                 EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
             }
         }
@@ -4465,7 +4521,7 @@ export class TurnEngine implements TurnEngineContext {
     private revealAllHiddenStairs(): void {
         for (const stair of this.dungeonState.getStairLocations()) {
             if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
-                this.addMessage('…and a staircase that should not be there.');
+                this.addMessage('dungeon.log.stairs.hidden-sensed');
                 EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
             }
         }
@@ -4474,14 +4530,14 @@ export class TurnEngine implements TurnEngineContext {
     private async offerHiddenStairs(): Promise<boolean> {
         if (!this.onHiddenStairs) return false;
         if (!(await this.onHiddenStairs())) {
-            this.addMessage('You left the hidden staircase alone.');
+            this.addMessage('dungeon.log.stairs.hidden-declined');
             return false;
         }
         // Leaving by the hidden staircase is still leaving with the goods.
         // Committed HERE rather than in the tile handler (where the real
         // stairs commit it) because the offer can be declined, and a
         // staircase you said no to is not a floor you left.
-        commitShopTheft(this.store, m => this.addMessage(m));
+        commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
         EventBus.emit(AppEvents.HIDDEN_STAIRS_TAKEN, { floor: this.store.floorNumber() });
         return true;
     }
@@ -4500,7 +4556,7 @@ export class TurnEngine implements TurnEngineContext {
         await this.onBazaarStall?.(kind);
         this.store.syncEntities(this.snapshotEntities());
         if (this.store.endReason() !== 'escape') return false;
-        commitShopTheft(this.store, m => this.addMessage(m));
+        commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
         this.stop();
         return true;
     }
@@ -4517,19 +4573,19 @@ export class TurnEngine implements TurnEngineContext {
     private async offerSealedStairs(at?: GridPosition): Promise<boolean> {
         if (!this.onSealedStairs) return false;
         if (!(await this.onSealedStairs())) {
-            this.addMessage('You left the sealed staircase alone.');
+            this.addMessage('dungeon.log.stairs.sealed-declined');
             return false;
         }
         if (this.store.removeFromInventory(SEALED_KEY_ITEM_ID, 1) <= 0) {
             // Something spent the last Key between the step and the answer
             // (a full-bag swap, a Sticky trap conversion). Refusing here is
             // the only honest outcome — the alternative is a free chamber.
-            this.addMessage('The Key is gone. The lock does not move.');
+            this.addMessage('dungeon.log.stairs.key-gone');
             return false;
         }
         if (at) this.dungeonState.unsealStairsAt(at.x, at.y);
-        this.addMessage('The Key turned, and the seal broke with a crack!');
-        commitShopTheft(this.store, m => this.addMessage(m));
+        this.addMessage('dungeon.log.stairs.key-turned');
+        commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
         EventBus.emit(AppEvents.SEALED_STAIRS_TAKEN, { floor: this.store.floorNumber() });
         return true;
     }
@@ -4553,13 +4609,13 @@ export class TurnEngine implements TurnEngineContext {
                     for (let x = 0; x < row.length; x++) tiles.push({ x, y });
                 }
                 this.store.markExplored(tiles);
-                this.addMessage('The layout of the whole floor became clear!');
+                this.addMessage('dungeon.log.iq.map-surveyor');
             }
         } else if (iqStairSensor(leader)) {
             const stairs = this.dungeonState.getStairLocations();
             if (stairs.length > 0) {
                 this.store.markExplored(stairs.map(s => ({ x: s.x, y: s.y })));
-                this.addMessage('You sense the way to the stairs!');
+                this.addMessage('dungeon.log.iq.stair-sensor');
             }
         }
         // Either skill finds the hidden staircase too (doc 30 §1.3): Stair
@@ -4572,9 +4628,14 @@ export class TurnEngine implements TurnEngineContext {
         if (iqAcuteSniffer(leader)) {
             const count = this.dungeonState.getItemLocations().length;
             this.addMessage(
-                count > 0
-                    ? `Your nose twitches — ${count} item${count === 1 ? '' : 's'} on this floor!`
-                    : 'Your nose twitches — no items on this floor.',
+                count === 0
+                    ? logLine('dungeon.log.iq.acute-sniffer-none')
+                    : logLine(
+                          count === 1
+                              ? 'dungeon.log.iq.acute-sniffer-one'
+                              : 'dungeon.log.iq.acute-sniffer-many',
+                          { count },
+                      ),
             );
         }
     }
@@ -4583,7 +4644,7 @@ export class TurnEngine implements TurnEngineContext {
         const weatherType = WEATHER_SETTING_MOVES[moveName];
         if (weatherType) {
             this.store.setWeather(weatherType, 10);
-            this.addMessage(`The weather changed to ${weatherType}!`);
+            this.addMessage('dungeon.log.weather.changed', { weather: weatherType });
         }
     }
 
@@ -4601,7 +4662,7 @@ export class TurnEngine implements TurnEngineContext {
         const newSpeed = SPEED_MOVES[moveName];
         if (newSpeed && (entity.stats.travelSpeed ?? 1) < newSpeed) {
             entity.stats.travelSpeed = newSpeed;
-            this.addMessage(`${entity.speciesName}'s movement speed rose!`);
+            this.addMessage('dungeon.log.combat.speed-rose', { name: entity.speciesName });
             // Play the "Double" speed-up animation if available
             if (entity.playSpeedUpAnim) {
                 await entity.playSpeedUpAnim();
@@ -4632,7 +4693,7 @@ export class TurnEngine implements TurnEngineContext {
             // Pass context with claimed positions
             const claimedContext = this.withClaimedPositions(claimed);
             let action: EntityAction;
-            if (!this.statusEngine.canAct(enemy, m => this.addMessage(m))) {
+            if (!this.statusEngine.canAct(enemy, (key, params) => this.addMessage(key, params))) {
                 action = { type: 'wait' };
             } else {
                 try {
@@ -4677,8 +4738,7 @@ export class TurnEngine implements TurnEngineContext {
             isMpPuppet: () => this.isPuppet(),
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
-            addMessage: msg => this.addMessage(msg),
-            translate: (key, params) => this.tr(key, params),
+            addMessage: (key, params) => this.addMessage(key, params),
             removeEntity: entity => this.removeEntity(entity),
             canEntityUseMove: (entityId, moveName) => this.canEntityUseMove(entityId, moveName),
             getWeather: () => this.getWeather(),
@@ -4747,8 +4807,16 @@ export class TurnEngine implements TurnEngineContext {
         const landed = results.find(r => r.hit && r.damage > 0);
         if (landed) {
             let effectiveness = 1;
-            if (landed.messages.some(m => m.includes('super effective'))) effectiveness = 1.4;
-            else if (landed.messages.some(m => m.includes('not very effective'))) effectiveness = 0.7;
+            // Keyed, not substring-sniffed: the sentence is in the language
+            // packs now and a Spanish log would never have matched an English
+            // substring (doc 30 §1.7).
+            if (landed.messages.some(m => m.key === 'dungeon.log.combat.super-effective')) {
+                effectiveness = 1.4;
+            } else if (
+                landed.messages.some(m => m.key === 'dungeon.log.combat.not-very-effective')
+            ) {
+                effectiveness = 0.7;
+            }
             // Projectiles: the impact cue waits for the projectile
             const delayMs = resultImpactDelayMs(landed);
             const emitHit = () =>
@@ -4830,7 +4898,7 @@ export class TurnEngine implements TurnEngineContext {
         // to recruit), no Aftermath. Ahead of every one of those on purpose
         // — a decoy that paid out EXP would make Substitute a farm.
         if (defeated.isDecoy) {
-            this.addMessage(`${defeated.speciesName} was destroyed!`);
+            this.addMessage('dungeon.log.combat.destroyed', { name: defeated.speciesName });
             this.removeEntity(defeated);
             return;
         }
@@ -4849,9 +4917,7 @@ export class TurnEngine implements TurnEngineContext {
             if (seed) {
                 this.store.removeFromInventory(seed.itemKey);
                 this.applyRevive(defeated, seed.full);
-                this.addMessage(
-                    `The ${seed.name} activated! ${defeated.speciesName} was revived!`,
-                );
+                this.addMessage(REVIVED, { item: seed.name, name: defeated.speciesName });
                 this.store.syncEntities(this.snapshotEntities());
                 return;
             }
@@ -4924,13 +4990,16 @@ export class TurnEngine implements TurnEngineContext {
         if (gameplayRng() >= chance) return;
 
         this.addMessage(
-            candidate.shiny
-                ? `Woah! The SHINY ✨ ${candidate.species} wants to join your team!`
-                : `Woah! ${candidate.species} wants to join your team!`,
+            logLine(
+                candidate.shiny
+                    ? 'dungeon.log.recruit.offer-shiny'
+                    : 'dungeon.log.recruit.offer',
+                { name: candidate.species },
+            ),
         );
         const placement = await this.onWildRecruit(candidate);
         if (placement === 'party') {
-            this.addMessage(`${candidate.species} joined the party!`);
+            this.addMessage('dungeon.log.recruit.joined', { name: candidate.species });
             // A pink column on the tile the new teammate stood up on
             // (doc 30 §3.3) — the recruit takes the fallen wild's tile, so
             // this is the same square the KO just played on.
@@ -4943,7 +5012,7 @@ export class TurnEngine implements TurnEngineContext {
                     iqMultitalentBonus(recruit),
                 );
         } else if (placement === 'storage') {
-            this.addMessage(`${candidate.species} was sent to Kangaskhan Storage.`);
+            this.addMessage('dungeon.log.recruit.stored', { name: candidate.species });
         }
         this.store.syncEntities(this.snapshotEntities());
     }
@@ -4981,14 +5050,12 @@ export class TurnEngine implements TurnEngineContext {
             // keeps running (the player-phase idles while hp is 0) so
             // the world stays watchable until a revive.
             this.statusEngine.clearAll(this.playerAdapter);
-            this.addMessage(
-                'You fainted! A Reviver Seed — or the team reaching the next floor — will bring you back.',
-            );
+            this.addMessage('dungeon.log.party.leader-down');
             this.store.syncEntities(this.snapshotEntities());
             return true;
         }
 
-        this.addMessage('You fainted! Your team was sent back...');
+        this.addMessage('dungeon.log.party.leader-defeated');
         this.store.syncEntities(this.snapshotEntities());
         if (this.fatalDamage) this.store.setEndReason('defeat', this.fatalDamage);
         else this.store.setEndReason('defeat');
@@ -5072,15 +5139,20 @@ export class TurnEngine implements TurnEngineContext {
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the
             // leader's — the 50% ally split was invisible before
-            this.addMessage(`${member.speciesName} got ${gained} EXP!`);
+            this.addMessage('dungeon.log.exp.gained', {
+                name: member.speciesName,
+                amount: gained,
+            });
 
             const newLevel = levelForXp(member.stats.xp);
             if (newLevel > member.stats.level) {
                 const oldLevel = member.stats.level;
                 const result = applyLevelUps(member.stats, member.speciesName, newLevel);
-                this.addMessage(
-                    `${member.speciesName} grew to level ${result.newLevel}! (+${result.hpGained} HP)`,
-                );
+                this.addMessage('dungeon.log.exp.level-up', {
+                    name: member.speciesName,
+                    level: result.newLevel,
+                    hp: result.hpGained,
+                });
                 await this.learnLevelUpMoves(member, oldLevel, newLevel);
             }
         }
@@ -5109,7 +5181,10 @@ export class TurnEngine implements TurnEngineContext {
                             this.playerMoveLinks,
                         );
                     }
-                    this.addMessage(`${entity.speciesName} learned ${moveName}!`);
+                    this.addMessage('dungeon.log.move.learned', {
+                        name: entity.speciesName,
+                        move: moveName,
+                    });
                     continue;
                 }
                 // Keep-4 flow (doc 03 §5): the scene's dialog picks the forget
@@ -5122,11 +5197,13 @@ export class TurnEngine implements TurnEngineContext {
                         (entity as { defaultMoveName?: string }).defaultMoveName =
                             entity.moves[0];
                     }
-                    this.addMessage(
-                        `${entity.speciesName} forgot ${forget} and learned ${moveName}!`,
-                    );
+                    this.addMessage('dungeon.log.move.replaced', {
+                        name: entity.speciesName,
+                        forgot: forget,
+                        move: moveName,
+                    });
                 } else {
-                    this.addMessage(`${entity.speciesName} kept its current moves.`);
+                    this.addMessage('dungeon.log.move.kept', { name: entity.speciesName });
                 }
             }
         }

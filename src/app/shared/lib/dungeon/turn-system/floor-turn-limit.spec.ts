@@ -14,6 +14,7 @@ import type { WorldPhaseScope } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../config/balance.config';
+import { pushLogKeys } from '../../../../../testing/log-text';
 
 /**
  * The floor has a clock (doc 30 §1.3 / G6) — EoS's floor turn limit and the
@@ -52,7 +53,7 @@ function makeEngine(opts: { limit?: number; puppet?: boolean } = {}) {
         inventory: () => [],
         allyTactic: () => 'normal' as const,
         dungeonActive: () => active,
-        addMessage: (m: string) => messages.push(m),
+        addMessage: pushLogKeys(messages),
         showFloorBanner: (key: string) => banners.push(key),
         syncEntities: () => undefined,
         setPhase: () => undefined,

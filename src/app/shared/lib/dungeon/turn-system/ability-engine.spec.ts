@@ -34,6 +34,7 @@ import {
 import { StatusEngine, hasStatus } from './status-engine';
 import type { DungeonEntity, StatusType } from './entity-types';
 import type { PMDMove } from '../../pokemon-data';
+import { pushLog } from '../../../../../testing/log-text';
 
 function ent(id: string, ability: string, hp = 30): DungeonEntity {
     return {
@@ -63,7 +64,7 @@ function harness(rolls: number[]) {
             return true; // simulate a successful (non-immune) application
         },
         dealRecoil: (e, amount) => recoils.push({ id: e.id, amount }),
-        addMessage: m => messages.push(m),
+        addMessage: pushLog(messages),
     };
     return { hooks, statuses, recoils, messages };
 }
@@ -106,7 +107,7 @@ describe('ability-engine: defender on-hit reactions', () => {
             engine.apply(entity, status, h.hooks.addMessage);
         resolveDefenderOnHit(attacker, ent('def', 'Static'), physicalMove(), 6, h.hooks);
         expect(hasStatus(attacker, 'paralysis')).toBe(false);
-        expect(h.messages).toEqual(['story.dungeon.status.unaffected']);
+        expect(h.messages).toEqual(['Pikachu is unaffected!']);
     });
 
     it('Static does nothing when the roll misses', () => {

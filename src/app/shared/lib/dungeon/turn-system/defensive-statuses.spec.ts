@@ -14,6 +14,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 import type { DungeonEntity, StatusType, TurnEngineContext } from './entity-types';
+import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * G4a — the defensive half of the PMD status set (design doc 30 §1.1):
@@ -58,10 +59,10 @@ function makeContext(entities: DungeonEntity[], turn = { value: 1 }) {
         isWalkable: () => true,
         getTurnNumber: () => turn.value,
         getPhase: () => 'player',
-        addMessage: msg => void messages.push(msg),
+        addMessage: pushLog(messages),
         removeEntity: () => undefined,
         applyStatusToEntity: (target, status) =>
-            statusEngine.apply(target, status, msg => messages.push(msg)),
+            statusEngine.apply(target, status, pushLog(messages)),
     };
     return { context, messages, statusEngine, turn };
 }
@@ -179,7 +180,7 @@ describe('Protect', () => {
         const { attacker, target, context, messages } = guardedPair();
         cast(attacker, 'Thunder Wave', context);
         expect(hasStatus(target, 'paralysis')).toBe(false);
-        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(messages.join(' ')).toMatch(/is unaffected!/);
     });
 
     it('holds against a sure-hit move — a guard is not a dodge', () => {
@@ -275,9 +276,9 @@ describe('Safeguard', () => {
         cast(user, 'Safeguard', context);
         expect(hasStatus(user, 'safeguard')).toBe(true);
 
-        expect(statusEngine.apply(user, 'sleep', m => messages.push(m))).toBe(false);
+        expect(statusEngine.apply(user, 'sleep', pushLog(messages))).toBe(false);
         expect(hasStatus(user, 'sleep')).toBe(false);
-        expect(messages).toContain('story.dungeon.status.unaffected');
+        expect(messages.join(' ')).toMatch(/is unaffected!/);
     });
 
     it('blocks a status MOVE aimed at the holder', () => {
