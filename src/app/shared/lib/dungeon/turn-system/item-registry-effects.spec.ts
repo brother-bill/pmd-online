@@ -562,9 +562,17 @@ describe('item registry — every effect kind behaves as documented', () => {
                     );
                     break;
                 case 'team-protect':
-                    // The only orb aimed at the team: the user is shielded,
-                    // and no foe was touched.
+                    // Aimed at the team: the user is shielded, and no foe
+                    // was touched.
                     expect(entity.statuses?.some(s => s.type === 'protect'), item.id).toBe(true);
+                    expect(enemy.statuses ?? [], item.id).toHaveLength(0);
+                    break;
+                case 'team-invisible':
+                    // The Invisify Orb (G4d), built to team-protect's shape:
+                    // the user drops out of sight and the foe is untouched.
+                    expect(entity.statuses?.some(s => s.type === 'invisible'), item.id).toBe(
+                        true,
+                    );
                     expect(enemy.statuses ?? [], item.id).toHaveLength(0);
                     break;
                 default:

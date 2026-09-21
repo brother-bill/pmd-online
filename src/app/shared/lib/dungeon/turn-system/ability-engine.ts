@@ -487,6 +487,26 @@ export function resolveDefenderOnHit(
             }
             break;
         }
+        case 'pinchTerrify': {
+            // Run Away (doc 30 §1.1, G4d): the hit that takes the holder
+            // under its threshold frightens it off attacking. The one
+            // reaction in this switch that lands on the DEFENDER, which is
+            // what its own description says and why it could not borrow
+            // `contactStatus`'s row.
+            //
+            // The leader is exempt by that description, and the exemption is
+            // load-bearing: a player who cannot swing and cannot see why
+            // would read it as the game breaking, not as an ability.
+            if (defender.isPlayer) break;
+            const pinched = defender.stats.hp < defender.stats.maxHp * mechanic.hpFraction;
+            if (pinched && hooks.applyStatus(defender, 'terrified')) {
+                hooks.addMessage('dungeon.log.ability.terrified', {
+                    name: defender.speciesName,
+                    ability,
+                });
+            }
+            break;
+        }
         default:
             break;
     }

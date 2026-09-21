@@ -7579,7 +7579,19 @@ export class DungeonScene extends BaseScene {
      */
     private syncDarknessLayer(): void {
         const terrain = this.dungeonTurnStore.terrainData();
-        const dark = this.dungeonTurnStore.floorDarkness() !== 'none';
+        // Two ways to need a mask, and the second is about the POKÉMON rather
+        // than the floor: Blinker (doc 30 §1.1, G4d) cuts the leader's sight
+        // to one tile on a floor with no darkness at all, so the mask has to
+        // mount for it and come down again when it wears off. Read off the
+        // leader's snapshot for the same reason the minimap reads it there —
+        // the party sees what the leader sees, so nobody else's blindness
+        // can mount one. Still a store signal either way, which is what keeps
+        // "is there a mask" answerable without a floor rebuild.
+        const blinded = this.dungeonTurnStore
+            .entities()
+            .find(e => e.isPlayer)
+            ?.statuses?.some(status => status.type === 'blinker') === true;
+        const dark = blinded || this.dungeonTurnStore.floorDarkness() !== 'none';
         const size = terrain ? `${terrain.length}x${terrain[0]?.length ?? 0}` : null;
 
         if (!dark || !terrain || !size) {
