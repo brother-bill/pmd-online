@@ -44,7 +44,7 @@ export interface SceneRegistryEntry {
  *
  * Doc 19 §8 anticipated the districts; doc 32 §4 adds them.
  */
-export type PresenceLocation = 'hub' | 'dungeon' | 'plot' | 'north' | 'south';
+export type PresenceLocation = 'hub' | 'dungeon' | 'plot' | 'north' | 'south' | 'club';
 
 export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
     { key: Scenes.Boot, world: false },
@@ -78,13 +78,33 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         locationKey: 'story.party.location.south',
     },
     /**
-     * The club (doc 26 §10.4). `world: false` for now — it is a place you can
-     * stand in, but there is no presence tag for it yet and inventing one
-     * would put a location on the wire that no peer knows how to render.
-     * Multiplayer (doc 26 §10.6) adds `presence: 'club'` here, to the
-     * `PresenceLocation` union and to the sidebar's label, together.
+     * The Stadium (doc 26 §10.4/§10.6).
+     *
+     * `world: true` since 2026-09-21, and the three things that follow from it
+     * are the whole of the club's multiplayer (owner: "players aren't able to
+     * see each other in there … their body remains in the hub world while they
+     * are in the dance floor"):
+     *
+     * - a peer who walks in now says `location: 'club'`, which is what takes
+     *   their body OUT of the Guild Grounds. Before this tag existed the club
+     *   simply never announced a departure, so every other client kept drawing
+     *   the last outdoor position it had been told about — a corpse on the lawn;
+     * - `peersIn('club')` is then the guest list the dance floor renders, which
+     *   is how two people in the room see each other at all;
+     * - and the chat pill, the emote wheel and the sidebar label come with
+     *   `world: true`, because all three read this table.
+     *
+     * The room is PER PARTY, not one shared hall for the world — not by a
+     * decision taken here, but because presence rides the party's own Trystero
+     * room, so `peersIn` can only ever answer with people you are already
+     * playing with. See `ClubScene`'s header for the trade-off.
      */
-    { key: Scenes.Club, world: false },
+    {
+        key: Scenes.Club,
+        world: true,
+        presence: 'club',
+        locationKey: 'story.party.location.club',
+    },
 ];
 
 /** Scene keys you can be standing in with a party (the chat pill's list). */

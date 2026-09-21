@@ -1,5 +1,4 @@
 import { AppearanceService } from '../../services/appearance/appearance.service';
-import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../services/input/input-device.service';
 import { inject, isDevMode } from '@angular/core';
@@ -22,9 +21,7 @@ import { StoryStateService } from '../../services/story/story-state.service';
 import { ChatService } from '../../services/chat/chat.service';
 import { HubChatterService } from '../../services/story/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
@@ -69,6 +66,7 @@ import {
     sortMonByFeet,
 } from './district-plumbing';
 import { installDistrictPhysics } from './district-physics';
+import { PeerGhostLayer } from './peer-ghosts';
 import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
 import { deltaToDir } from '../../../shared/lib/dungeon/grid-util';
@@ -99,22 +97,6 @@ export interface DistrictStationNpc {
      * turns them to face the walker they are stepping around.
      */
     driver?: PMDAnimationDriver;
-}
-
-/** A peer standing on this map, drawn as a translucent ghost. */
-interface DistrictGhost {
-    species: string;
-    sprite: Phaser.GameObjects.Sprite;
-    shadow: Phaser.GameObjects.GameObject & {
-        x: number;
-        y: number;
-        depth: number;
-        setDepth(depth: number): unknown;
-    };
-    label: Phaser.GameObjects.Text;
-    driver: PMDAnimationDriver;
-    direction: Direction8;
-    walking: boolean;
 }
 
 /**
@@ -240,8 +222,12 @@ export abstract class DistrictScene extends BaseScene {
 
     private exitZones: Phaser.GameObjects.Zone[] = [];
     private exitOverlaps: Phaser.Physics.Arcade.Collider[] = [];
-    private ghosts = new Map<string, DistrictGhost>();
-    private ghostsLoading = new Set<string>();
+    /**
+     * Party peers standing on THIS map. The reconcile lives in `peer-ghosts.ts`
+     * since the Stadium grew one too (owner 2026-09-21) — built lazily because
+     * a subclass's constructor runs before this field would initialise.
+     */
+    private ghostLayer?: PeerGhostLayer;
     private lastPresenceSync = 0;
 
     /**
@@ -1092,10 +1078,10 @@ export abstract class DistrictScene extends BaseScene {
 
     protected syncPresence(): void {
         if (!this.session.isActive()) {
-            if (this.ghosts.size > 0) this.destroyGhosts();
+            if (this.ghosts().size > 0) this.destroyGhosts();
             return;
         }
-        this.renderGhosts();
+        this.ghosts().render(this.peersHere());
 
         const now = Date.now();
         if (now - this.lastPresenceSync < DistrictScene.PRESENCE_SEND_MS) return;
@@ -1125,117 +1111,29 @@ export abstract class DistrictScene extends BaseScene {
     }
 
     /**
-     * Ghosts for the party members standing here.
+     * The ghost layer for this map, built on first use.
      *
-     * Deliberately simpler than the hub's interpolation buffer: an outdoor map
-     * is a place where people stand and talk, not a floor where a mispredicted
-     * step costs a turn, so a direct lerp reads fine and is a third of the code.
+     * The reconcile itself — spawn, species-change rebuild, lerp, warp, walk
+     * edges, accessory push, teardown — is `PeerGhostLayer`'s, shared with the
+     * Stadium so there is one answer to "draw the people standing here".
+     * What an outdoor map states is only what is outdoor-specific: the crisp
+     * world-text factory at this camera's zoom, and the feet y-sort.
      */
-    private renderGhosts(): void {
-        const here = this.peersHere();
-        const present = new Set(here.map(peer => peer.peerId));
-
-        for (const [peerId, ghost] of this.ghosts) {
-            if (present.has(peerId)) continue;
-            this.destroyGhost(ghost);
-            this.ghosts.delete(peerId);
-        }
-
-        for (const peer of here) {
-            let ghost = this.ghosts.get(peer.peerId);
-            if (ghost && ghost.species !== peer.species) {
-                // A leader change needs a new body, not just a position update.
-                this.destroyGhost(ghost);
-                this.ghosts.delete(peer.peerId);
-                ghost = undefined;
-            }
-            if (!ghost) {
-                if (this.ghostsLoading.has(peer.peerId)) continue;
-                this.ghostsLoading.add(peer.peerId);
-                void this.spawnGhost(peer.peerId, peer.species, peer.name, peer.x, peer.y);
-                continue;
-            }
-            ghost.driver.setAccessories(parseAccessoryIds(peer.accessories));
-            // Ease toward the last reported position; a warp (a scene change,
-            // a visit swap) snaps instead of sliding across the map.
-            const dist = Phaser.Math.Distance.Between(
-                ghost.sprite.x,
-                ghost.sprite.y,
-                peer.x,
-                peer.y,
-            );
-            const x = dist > 160 ? peer.x : Phaser.Math.Linear(ghost.sprite.x, peer.x, 0.25);
-            const y = dist > 160 ? peer.y : Phaser.Math.Linear(ghost.sprite.y, peer.y, 0.25);
-            ghost.sprite.setPosition(x, y);
-            ghost.shadow.x = x;
-            ghost.shadow.y = y;
-            ghost.label.setPosition(x, y - 26);
-            // A teammate who walks past you has to pass BEHIND you and then
-            // in front, the same as you do past them (W8).
-            sortMonByFeet(ghost.sprite, ghost.shadow);
-
-            const dir = (peer.dir as Direction8) || ghost.direction;
-            const moving = peer.mv === 1;
-            if (moving && (!ghost.walking || dir !== ghost.direction)) {
-                ghost.driver.playWalk(dir);
-                ghost.walking = true;
-            } else if (!moving && (ghost.walking || dir !== ghost.direction)) {
-                ghost.driver.setIdle(dir);
-                ghost.walking = false;
-            }
-            ghost.direction = dir;
-        }
-    }
-
-    private async spawnGhost(
-        peerId: string,
-        species: string,
-        name: string,
-        x: number,
-        y: number,
-    ): Promise<void> {
-        try {
-            const spriteInfo = getPMDSpriteInfo(species);
-            const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species, {
-                animations: HUB_NPC_ANIMATIONS,
-            });
-            // The player may have walked out while the sprite loaded
-            if (!manager || this.ghosts.has(peerId) || !this.scene.isActive()) return;
-            const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(x, y);
-            driver.ensureAnimations();
-            driver.setIdle('down');
-            sprites.sprite.setAlpha(0.85);
-            sortMonByFeet(sprites.sprite, sprites.shadow);
-            sprites.shadow.setAlpha(0.4);
-            const label = this.addDistrictText(x, y - 26, name, 8, { color: '#80d8ff' })
-                .setOrigin(0.5, 1)
-                .setDepth(DISTRICT_DEPTHS.ghostLabel);
-            this.ghosts.set(peerId, {
-                species,
-                sprite: sprites.sprite,
-                shadow: sprites.shadow,
-                label,
-                driver,
-                direction: 'down',
-                walking: false,
-            });
-        } catch {
-            /* a ghost sprite is flavor — the party sidebar still shows them */
-        } finally {
-            this.ghostsLoading.delete(peerId);
-        }
-    }
-
-    private destroyGhost(ghost: DistrictGhost): void {
-        ghost.sprite.destroy();
-        ghost.shadow.destroy();
-        ghost.label.destroy();
+    private ghosts(): PeerGhostLayer {
+        this.ghostLayer ??= new PeerGhostLayer(this, this.pokemonLoader, {
+            labelDy: 26,
+            addLabel: (x, y, name) =>
+                this.addDistrictText(x, y, name, 8, { color: '#80d8ff' })
+                    .setOrigin(0.5, 1)
+                    .setDepth(DISTRICT_DEPTHS.ghostLabel),
+            sort: (sprite, shadow) => void sortMonByFeet(sprite, shadow),
+            isActive: () => this.scene.isActive(),
+        });
+        return this.ghostLayer;
     }
 
     protected destroyGhosts(): void {
-        for (const ghost of this.ghosts.values()) this.destroyGhost(ghost);
-        this.ghosts.clear();
+        this.ghostLayer?.destroyAll();
     }
 
     // ─── ambient chatter (doc 20 §5) ───
@@ -1439,8 +1337,7 @@ export abstract class DistrictScene extends BaseScene {
         this.stationNpcs.clear();
         this.swappableKeepers.clear();
         this.keeperSwapping = false;
-        this.destroyGhosts();
-        this.ghostsLoading.clear();
+        this.ghostLayer?.reset();
         this.player?.destroy();
         this.obstacles?.destroy(true, true);
         this.obstacles = undefined;

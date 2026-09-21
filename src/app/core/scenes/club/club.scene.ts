@@ -39,6 +39,10 @@ import { nearestWithin } from '../district/district-map';
 import type { MapPoint } from '../district/district-map';
 import { buildColliders } from '../district/district-plumbing';
 import { installDistrictPhysics } from '../district/district-physics';
+import { PeerGhostLayer } from '../district/peer-ghosts';
+import type { GhostSprite } from '../district/peer-ghosts';
+import { PartySessionService } from '../../services/party/party-session.service';
+import type { PeerPresence } from '../../services/party/party-session.service';
 import {
     approachZoom,
     beatPulse,
@@ -120,6 +124,12 @@ const DEPTH = {
     cone: 40,
     haze: 42,
     spark: 44,
+    /**
+     * A teammate's floating name label — never y-sorted; it is UI, not a body
+     * (the districts' `ghostLabel`). Just UNDER the room's own nameplates, so
+     * a crowded floor can never bury the star's plate under peer names.
+     */
+    ghostLabel: 49,
     text: 50,
 } as const;
 
@@ -270,8 +280,44 @@ interface Reflection {
  *   fighting over the arrow keys is how a walker stops being able to walk.
  * - Depth is `sortClubActor`, the districts' feet-sort. See `DEPTH`.
  *
- * What it does NOT have, and does not need: a tilemap, presence, ghosts, a
- * following camera (the room is one screen at zoom 1) or exit zones.
+ * What it does NOT have, and does not need: a tilemap, a following camera (the
+ * room is one screen at zoom 1) or exit zones.
+ *
+ * ## Other people are in here now (owner 2026-09-21)
+ *
+ * "when in the stadium (dance room), it doesn't support multiplayer (players
+ * aren't able to see each other in there, they get a different instance it
+ * seems and their body remains in the hub world while they are in the dance
+ * floor)."
+ *
+ * Two bugs wearing one coat, and both were the same omission: this room never
+ * told the presence layer it existed. Adding `presence: 'club'` to the scene
+ * registry fixes both at once —
+ *
+ * - **the corpse on the lawn.** Presence is last-writer-wins per peer and a
+ *   district stops broadcasting when its scene shuts down, so a client that
+ *   walked in here left its final `location: 'north'` standing in the Guild
+ *   Grounds for everyone who stayed outside. `announceArrival` takes the
+ *   club's turn to speak, on the first frame, before the avatar even loads;
+ * - **the empty dance floor.** `peersIn('club')` is then a real guest list,
+ *   and `PeerGhostLayer` — the districts' own reconcile, extracted rather than
+ *   copied — draws it. No new netcode: the ghosts, the facing and the glide
+ *   are doc 10 §2's, and all this room says for itself is that a body here is
+ *   drawn at `CLUB_WALK.scale` and sorted by `sortClubActor`.
+ *
+ * ### One hall or one per party? Per party.
+ *
+ * Not a choice made in this file — presence rides the party's own Trystero
+ * room, so `peersIn` can only ever return people you are already playing with,
+ * and a shared hall would need a second room that nothing else in the game
+ * has. It is also the safer default: it matches how the rest of the game pairs
+ * people and it cannot drop a stranger into a private session. The cost is
+ * that a solo player's Stadium is still empty of real players, which is the
+ * thing an owner might reasonably want overturned — and overturning it is a
+ * new room, not a change here.
+ *
+ * The rhythm game itself stays single-player. This is about SEEING each other
+ * on the floor.
  *
  * ## Where you can and cannot walk
  *
@@ -308,6 +354,7 @@ export class ClubScene extends BaseScene {
     private readonly save = inject(SaveService);
     private readonly appearance = inject(AppearanceService);
     private readonly inputDevice = inject(InputDeviceService);
+    private readonly session = inject(PartySessionService);
 
     private returnTo: string = Scenes.HubWorld;
     private chartId = DEFAULT_CHART_ID;
@@ -356,6 +403,13 @@ export class ClubScene extends BaseScene {
     /** One bar purchase at a time — the dialog is awaited, the pad is not. */
     private ordering = false;
 
+    /** Party peers on THIS dance floor (doc 26 §10.6) — see `syncPresence`. */
+    private ghostLayer?: PeerGhostLayer;
+    /** Next wall-clock ms at which our own position goes on the wire. */
+    private lastPresenceSync = 0;
+    /** A ghost's source sprite, so its reflection dies with it. */
+    private readonly ghostMirrorSources = new Map<string, GhostSprite>();
+
     constructor() {
         super(Scenes.Club);
     }
@@ -384,6 +438,12 @@ export class ClubScene extends BaseScene {
         this.buildSparks();
         void this.buildCast();
         void this.buildPlayer();
+
+        // The FIRST thing on the wire, before the walker's own sheet has even
+        // been asked for: "I am in the club now." Everything else this scene
+        // does about multiplayer is a consequence of that one line arriving —
+        // see `syncPresence`.
+        this.announceArrival();
 
         this.music.play(CLUB_BGM, { loop: true, fadeInMs: 600 });
 
@@ -421,6 +481,7 @@ export class ClubScene extends BaseScene {
         this.updateReflections();
         this.updateWalker();
         this.updateZoom(delta);
+        this.syncPresence();
         this.pollPad();
 
         const phase = this.rhythm.phase();
@@ -451,6 +512,14 @@ export class ClubScene extends BaseScene {
         if (this.rhythm.active()) void this.rhythm.quit();
         this.noticeTimer?.remove();
         this.noticeTimer = null;
+        // The bodies go with the room. Our own departure is announced by
+        // whatever scene we hand over to — every world scene broadcasts its
+        // own `location` on the first frame, which is exactly the step this
+        // room used to skip (see `announceArrival`).
+        this.ghostLayer?.reset();
+        this.ghostLayer = undefined;
+        this.ghostMirrorSources.clear();
+        this.lastPresenceSync = 0;
         this.cones = [];
         this.dancers = [];
         this.star = null;
@@ -1212,6 +1281,137 @@ export class ClubScene extends BaseScene {
                 entry.dropY === undefined ? entry.baseY : entry.source.y + entry.dropY;
             entry.mirror.flipX = entry.source.flipX;
         }
+    }
+
+    // ────────────────────────────────── presence and ghosts (doc 26 §10.6)
+
+    /** Position broadcast tick — the districts' `PRESENCE_SEND_MS` sibling. */
+    private static readonly PRESENCE_SEND_MS = 50;
+
+    /**
+     * How far above a ghost's origin its name hangs, and how big that name is.
+     *
+     * The districts' 26 px at `CLUB_WALK.scale`: this room draws a body three
+     * times as many WORLD pixels tall (scale 3 at zoom 1, against a district's
+     * scale 1 under a camera zoomed to 3), so a label at the outdoor offset
+     * would sit halfway down the ghost's chest.
+     */
+    private static readonly GHOST_LABEL_DY = 26 * CLUB_WALK.scale;
+    private static readonly GHOST_LABEL_PX = 16;
+
+    /**
+     * "I am in the club now", the moment the room opens.
+     *
+     * This is the fix for the half of the bug that everyone OUTSIDE could see
+     * (owner 2026-09-21: "their body remains in the hub world while they are
+     * in the dance floor"). Presence is last-writer-wins per peer, and a
+     * district stops broadcasting the instant its scene shuts down — so a
+     * client that walked in here simply left its final `location: 'north'`
+     * standing on the lawn, and from outside a dancer read as an idle,
+     * unresponsive player. Nothing was ever wrong with the departure path: the
+     * club just never took its turn to speak.
+     *
+     * Sent from `onCreate`, not from the walker's `then`: the sheet is a CDN
+     * fetch that can take seconds on a cold cache, and the corpse must not
+     * outlive the fade. The spawn point stands in for a position we do not
+     * have yet, and the first `syncPresence` tick replaces it.
+     */
+    private announceArrival(): void {
+        if (!this.session.isActive()) return;
+        this.session.updateLocalStatus({
+            location: 'club',
+            x: Math.round(CLUB_WALK.spawnX),
+            y: Math.round(CLUB_WALK.spawnY),
+            dir: 'up',
+            mv: 0,
+        });
+    }
+
+    /**
+     * Our position out, the party's positions in — the districts' presence
+     * loop, in a room that is not a district.
+     *
+     * The club joins the SAME presence room the districts use, keyed by the
+     * club rather than by the map it stands on (`location: 'club'` in the
+     * scene registry). No second netcode layer: peers, ghosts, facing and
+     * glide are all doc 10 §2's, and the only thing this room adds is a
+     * different y-sort and a bigger sprite.
+     */
+    private syncPresence(): void {
+        if (!this.session.isActive()) {
+            if (this.ghostLayer && this.ghostLayer.size > 0) this.ghostLayer.destroyAll();
+            return;
+        }
+        this.ghosts().render(this.peersHere());
+
+        const now = Date.now();
+        if (now - this.lastPresenceSync < ClubScene.PRESENCE_SEND_MS) return;
+        this.lastPresenceSync = now;
+        const sprite = this.player?.sprite;
+        if (!sprite) return;
+        this.session.updateLocalStatus({
+            location: 'club',
+            x: Math.round(sprite.x),
+            y: Math.round(sprite.y),
+            dir: this.player!.direction,
+            mv: this.player!.isMoving ? 1 : 0,
+        });
+    }
+
+    /** Party members on this dance floor, excluding ourselves. */
+    private peersHere(): PeerPresence[] {
+        return this.session
+            .peersIn('club')
+            .filter(peer => peer.peerId !== this.session.selfId);
+    }
+
+    /** The ghost layer for this room, built on first use. */
+    private ghosts(): PeerGhostLayer {
+        this.ghostLayer ??= new PeerGhostLayer(this, this.pokemonLoader, {
+            scale: CLUB_WALK.scale,
+            labelDy: ClubScene.GHOST_LABEL_DY,
+            animations: CLUB_PLAYER_ANIMATIONS,
+            addLabel: (x, y, name) =>
+                addWorldText(this, 1, x, y, name, ClubScene.GHOST_LABEL_PX, {
+                    color: '#80d8ff',
+                    align: 'center',
+                })
+                    .setOrigin(0.5, 1)
+                    .setDepth(DEPTH.ghostLabel),
+            sort: (sprite, shadow) => void sortClubActor(sprite, shadow, CLUB_WALK.scale),
+            isActive: () => this.scene.isActive(),
+            // A room where everyone else is mirrored and your teammate is not
+            // is the tell that the floor is a trick — `buildPlayer`'s reason,
+            // applied to the other bodies that move.
+            onSpawn: (peerId, sprite) => {
+                this.ghostMirrorSources.set(peerId, sprite);
+                this.mirror(
+                    sprite as unknown as Phaser.GameObjects.Sprite,
+                    sprite.y + REFLECTION_DROP,
+                    REFLECTION_DROP,
+                );
+            },
+            onDespawn: peerId => this.unmirror(peerId),
+        });
+        return this.ghostLayer;
+    }
+
+    /**
+     * Drop a ghost's reflection when the ghost goes.
+     *
+     * Not optional bookkeeping: `updateReflections` reads `source.frame` every
+     * frame, and a `Reflection` left pointing at a destroyed sprite is a
+     * per-frame read of a dead Phaser object for as long as the room is open.
+     */
+    private unmirror(peerId: string): void {
+        const source = this.ghostMirrorSources.get(peerId);
+        this.ghostMirrorSources.delete(peerId);
+        if (!source) return;
+        this.reflections = this.reflections.filter(entry => {
+            if ((entry.source as unknown as GhostSprite) !== source) return true;
+            entry.mirror.destroy();
+            return false;
+        });
     }
 
     private nameplate(x: number, y: number, key: string): void {
