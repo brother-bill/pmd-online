@@ -25,10 +25,13 @@ import {
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     logLine,
+    translateLine,
 } from '../../../lib/dungeon/turn-system';
 import type { AllyTactic, InventoryItem, LogLine } from '../../../lib/dungeon/turn-system';
+import { itemNeedsPartyTarget, partyTargetRows } from '../../../lib/items/item-target';
+import type { PartyTargetMember, PartyTargetRow } from '../../../lib/items/item-target';
 import { megaEligibility } from '../../../lib/pokemon-data';
-import { canLinkAt } from '../../../lib/dungeon/progression';
+import { canLearnMove, canLinkAt } from '../../../lib/dungeon/progression';
 import { BALANCE } from '../../../config/balance.config';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -50,6 +53,13 @@ type MenuState =
     | 'throw'
     | 'item-action'
     | 'give-target'
+    /**
+     * Who the item is used ON (owner, 2026-09-21): one row per living party
+     * member, carrying the one fact this item makes relevant. Only reached
+     * for items that HAVE a per-Pokémon target and only when there is more
+     * than one member to choose between — see `useSelectedItem`.
+     */
+    | 'use-target'
     /** Party roster: one row per ally, showing its standing order. */
     | 'party'
     /** One ally: Tactics / Switch to them (doc 30 §1.5). */
@@ -318,6 +328,23 @@ const PAD_ACTIONS = {
                 {{ action }}
             </button>
             }
+            } @case ('use-target') {
+            <div class="menu-title">
+                {{ t('story.bag.target.title', { item: getItemName(pendingItemKey()) }) }}
+            </div>
+            @for (row of useTargets(); track row.id; let i = $index) {
+            <button
+                class="menu-item item-entry"
+                [class.selected]="selectedIndex() === i"
+                [class.refused]="row.disabled"
+                [attr.aria-disabled]="row.disabled ? 'true' : null"
+                [attr.aria-label]="targetAriaLabel(row)"
+                (mouseenter)="selectIndex(i)"
+                (click)="useOnTarget(row.id)">
+                <span class="item-name">{{ targetName(row) }}</span>
+                <span class="item-count">{{ targetFact(row) }}</span>
+            </button>
+            }
             } @case ('give-target') {
             <div class="menu-title">Give to…</div>
             @for (member of giveTargets(); track member.id; let i = $index) {
@@ -512,7 +539,7 @@ export class DungeonGroundMenuComponent {
             const item = this.inventoryItems()[idx];
             return item ? describeItem(item.itemKey) : '';
         }
-        if (state === 'item-action' || state === 'give-target') {
+        if (state === 'item-action' || state === 'give-target' || state === 'use-target') {
             return describeItem(this.pendingItemKey());
         }
         if (state === 'tactics') {
@@ -565,6 +592,69 @@ export class DungeonGroundMenuComponent {
                 : 'holds nothing',
         }));
     });
+
+    // ─── Use on… : the item target picker (owner, 2026-09-21) ───
+
+    /**
+     * Who a used item may land on: the leader first, then every living ally.
+     *
+     * The store's snapshot is already the right list — it drops fainted
+     * allies and peer mirrors before the HUD ever sees them (doc 10 §2:
+     * a peer's Pokémon is theirs to feed, and throwing is still how you help
+     * one) — so this is a projection, never a second filter that could drift
+     * from the engine's.
+     */
+    protected readonly targetMembers = computed<PartyTargetMember[]>(() => {
+        const player = this.store.playerEntity();
+        const entities = [...(player ? [player] : []), ...this.store.allyEntities()];
+        return entities.map(entity => ({
+            id: entity.id,
+            name: entity.speciesName,
+            isLeader: entity.isPlayer === true,
+            stats: entity.stats,
+            moves: entity.moves,
+            moveSlots: entity.moveSlots,
+            statuses: entity.statuses,
+        }));
+    });
+
+    /**
+     * TM compatibility per member id, filled in by the dex read below.
+     * Cleared on every entry so a second TM never shows the first one's
+     * answers.
+     */
+    private readonly tmLearnable = signal<Record<string, boolean>>({});
+
+    /**
+     * The learnset read in flight, exposed for specs. The dex loads
+     * learnsets lazily, so the FIRST TM opened in a process is a real I/O
+     * wait rather than a microtask — the same trap `move-relearner-dialog`
+     * documents on its `stockLoad`. Awaiting this is what a caller does
+     * instead of guessing.
+     */
+    protected tmProbe: Promise<void> = Promise.resolve();
+
+    /** The picker's rows for the item whose action menu is open. */
+    protected readonly useTargets = computed<PartyTargetRow[]>(() => {
+        const def = getItemDef(this.pendingItemKey());
+        if (!def) return [];
+        return partyTargetRows(def, this.targetMembers(), this.tmLearnable());
+    });
+
+    /** "Pikachu (you)" — the leader is marked, as it is in the give list. */
+    protected targetName(row: PartyTargetRow): string {
+        return row.isLeader ? `${row.name} ${this.t('story.bag.target.you')}` : row.name;
+    }
+
+    /** The one relevant fact, translated (its stat-name param nests). */
+    protected targetFact(row: PartyTargetRow): string {
+        return translateLine(row.fact, (key, params) => this.t(key, params));
+    }
+
+    /** Name and fact in one string — a reader gets what the two columns say. */
+    protected targetAriaLabel(row: PartyTargetRow): string {
+        return `${this.targetName(row)}, ${this.targetFact(row)}`;
+    }
 
     private readonly tacticList = viewChild<ElementRef<HTMLElement>>('tacticList');
 
@@ -1032,9 +1122,71 @@ export class DungeonGroundMenuComponent {
         }
     }
 
+    /**
+     * Use — and for the items that HAVE a per-Pokémon target, ask who first
+     * (owner, 2026-09-21).
+     *
+     * The picker is skipped when there is only one member to pick, which is
+     * every solo run: a one-row menu is not a choice, and Use is the most
+     * pressed action in the game. With a partner along it costs exactly one
+     * extra confirm, because the leader is row 0 and `pushMenu` lands the
+     * cursor there.
+     */
     protected useSelectedItem(): void {
         if (!this.itemActions().includes('Use')) return;
+        const def = getItemDef(this.pendingItemKey());
+        if (def && itemNeedsPartyTarget(def) && this.targetMembers().length > 1) {
+            this.openUseTargets(def.effect.kind === 'teach-move' ? def.effect.move : null);
+            return;
+        }
         this.actionService.submitAction({ type: 'useItem', itemKey: this.pendingItemKey() });
+        this.closeMenu();
+    }
+
+    private openUseTargets(tmMove: string | null): void {
+        this.tmLearnable.set({});
+        this.pushMenu('use-target');
+        this.tmProbe = tmMove ? this.loadLearnability(tmMove) : Promise.resolve();
+    }
+
+    /** Ask the dex, once per member, whether it can be taught this TM. */
+    private async loadLearnability(move: string): Promise<void> {
+        const members = this.targetMembers();
+        const answers = await Promise.all(
+            members.map(async member =>
+                [member.id, await canLearnMove(member.name, move)] as const,
+            ),
+        );
+        // Dropped if the player has already backed out of the picker — a
+        // late answer must not re-grey rows for the NEXT item opened.
+        if (this.menuState() !== 'use-target') return;
+        this.tmLearnable.set(Object.fromEntries(answers));
+    }
+
+    /**
+     * Commit the pick. A refused row says why in the message log rather than
+     * costing a turn — the same idiom `giveToTarget` uses for a stuck holder,
+     * and the reason is the row's OWN fact, so the line a player reads in the
+     * log is the line they read in the menu.
+     */
+    protected useOnTarget(targetId: string): void {
+        const row = this.useTargets().find(candidate => candidate.id === targetId);
+        if (!row) return;
+        if (row.disabled) {
+            this.store.addMessage(
+                logLine('story.bag.target.refused', {
+                    name: row.name,
+                    reason: row.fact,
+                }),
+            );
+            this.playSound('menuCancel');
+            return;
+        }
+        this.actionService.submitAction({
+            type: 'useItem',
+            itemKey: this.pendingItemKey(),
+            targetId,
+        });
         this.closeMenu();
     }
 
@@ -1200,6 +1352,11 @@ export class DungeonGroundMenuComponent {
             case 'item-action':
                 if (this.itemActions()[idx]) this.selectItemAction(this.itemActions()[idx]);
                 break;
+            case 'use-target': {
+                const rows = this.useTargets();
+                if (rows[idx]) this.useOnTarget(rows[idx].id);
+                break;
+            }
             case 'give-target': {
                 const targets = this.giveTargets();
                 if (targets[idx]) {
@@ -1245,6 +1402,8 @@ export class DungeonGroundMenuComponent {
             // while it is open, so it has no row count of its own.
             case 'tactics':
                 return 0;
+            case 'use-target':
+                return this.useTargets().length;
             case 'give-target':
                 return this.giveTargets().length;
             default:

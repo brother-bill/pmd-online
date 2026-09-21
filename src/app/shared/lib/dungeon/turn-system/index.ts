@@ -15,7 +15,7 @@ export type {
 } from './entity-types';
 export { REPLICATED_ENEMY_ID_PREFIXES, isReplicatedEnemyId } from './entity-types';
 export type { LogLine, LogParams, AddMessage } from './log-line';
-export { logLine, toLogLine } from './log-line';
+export { logLine, toLogLine, translateLine } from './log-line';
 export {
     StatusEngine,
     STATUS_META,

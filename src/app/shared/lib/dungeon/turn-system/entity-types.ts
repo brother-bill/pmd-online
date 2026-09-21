@@ -142,7 +142,12 @@ export interface EntityAction {
     /** Auto-fired release of a two-turn charge move — PP was paid on the
      *  charge turn, so every PP check/deduction is skipped. */
     chargedRelease?: boolean;
-    /** giveItem: entity id of the receiving party member ('player' or ally id). */
+    /**
+     * The party member this action lands on ('player' or an ally id):
+     * giveItem's receiver, and useItem's EATER for the items that take a
+     * per-Pokémon target (`itemNeedsPartyTarget`). Absent on useItem means
+     * the user, which is every flow that predates the bag's target picker.
+     */
     targetId?: string;
     /**
      * MP world tick (doc 10 §3): an engine-injected wait that runs the

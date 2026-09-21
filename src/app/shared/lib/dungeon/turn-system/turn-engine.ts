@@ -849,7 +849,14 @@ export class TurnEngine implements TurnEngineContext {
 
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
-                await this.itemHandler.useItem(playerAction.itemKey, this.playerAdapter, this);
+                // targetId: the party member the bag's picker chose, or
+                // undefined for the items that have no per-Pokémon target
+                await this.itemHandler.useItem(
+                    playerAction.itemKey,
+                    this.playerAdapter,
+                    this,
+                    playerAction.targetId,
+                );
                 this.store.syncEntities(this.snapshotEntities());
                 // Check if escape orb was used
                 if (this.store.endReason() === 'escape') {

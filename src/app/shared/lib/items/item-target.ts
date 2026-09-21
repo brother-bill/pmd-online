@@ -1,0 +1,218 @@
+import { BALANCE } from '../../config/balance.config';
+import type { ItemDef, ItemEffect } from '../../config/item-registry';
+import { logLine, type LogLine } from '../dungeon/turn-system/log-line';
+import { statLabel } from '../dungeon/turn-system/combat-resolver';
+
+/**
+ * Who a bag item is used ON (owner, 2026-09-21).
+ *
+ * Until now every `Use` fed the LEADER: `useItem` passed the acting entity as
+ * both user and target, so an Elixir topped up the leader's PP and a TM could
+ * only ever be taught to the leader — the partner you actually wanted to
+ * teach was unreachable from the bag. This module is the one place that
+ * answers the two questions that fixes:
+ *
+ *  1. **Does this item need a target at all?** (`itemNeedsPartyTarget`)
+ *  2. **What is the one fact a player needs to pick well, and can the item
+ *     apply here at all?** (`partyTargetRow`)
+ *
+ * It is pure and Angular-free on purpose: the in-dungeon bag menu renders
+ * these rows, and the engine re-asks question 1 when the action arrives, so
+ * the menu and the handler can never disagree about which items take a
+ * target.
+ *
+ * ## Which effects take a target, and which deliberately do not
+ *
+ * The rule is "does this effect read or write ONE Pokémon's own state?".
+ * That is the whole list below. Everything else keeps the flow it already
+ * had, because it never had a per-Pokémon target to get wrong:
+ *
+ * - `heal-belly` — belly is the RUN's, not a member's (`store.restoreBelly`).
+ * - `damage`, `apply-status`, `warp` — aimed at whatever is in front / at the
+ *   user; a party pick would be a different item, not a different target.
+ * - `escape`, `room-effect`, `cleanse-sticky` — the user's, the room's, or
+ *   the whole team's by definition.
+ * - `revive`, `held`, `sealed-key`, `deposit-box`, `none` — not used from the
+ *   bag at all; they answer with a line and are not consumed.
+ */
+const PARTY_TARGETED_EFFECTS: ReadonlySet<ItemEffect['kind']> = new Set([
+    'heal-hp',
+    'cure-status',
+    'restore-pp',
+    'permanent-stat',
+    'level-change',
+    'stat-stage',
+    'travel-speed',
+    'teach-move',
+    'iq-gain',
+]);
+
+/** Does using this item mean choosing WHICH party member it lands on? */
+export function itemNeedsPartyTarget(def: ItemDef | undefined): boolean {
+    return !!def && PARTY_TARGETED_EFFECTS.has(def.effect.kind);
+}
+
+/** The stat fields a target row reads — satisfied by `EntityStats` as-is. */
+export interface PartyTargetStats {
+    hp: number;
+    maxHp: number;
+    level: number;
+    atk: number;
+    def: number;
+    spAtk: number;
+    spDef: number;
+    speed: number;
+    travelSpeed: number;
+    iq?: number;
+}
+
+/**
+ * One candidate for the picker: a living member of YOUR party (the leader or
+ * an ally). Peers' Pokémon are never candidates — they belong to another
+ * client's owner authority (doc 10 §2), and throwing is still how you help
+ * one.
+ */
+export interface PartyTargetMember {
+    id: string;
+    /** Species name — also what the learnset is looked up by. */
+    name: string;
+    isLeader: boolean;
+    stats: PartyTargetStats;
+    moves: readonly string[];
+    moveSlots?: readonly { currentPp: number; maxPp: number }[];
+    statuses?: readonly { type: string }[];
+}
+
+/** A row in the picker: who, the one relevant fact, and whether it applies. */
+export interface PartyTargetRow {
+    id: string;
+    name: string;
+    isLeader: boolean;
+    /**
+     * The fact this item makes relevant — current PP for an Elixir, "already
+     * knows it" for a TM — and, when `disabled`, the reason in the same
+     * breath. One line rather than a label plus a separate refusal, so the
+     * row a screen reader announces is the row a sighted player reads.
+     */
+    fact: LogLine;
+    /** The item cannot apply here. Rows stay focusable and say why (doc 29 §3.2). */
+    disabled: boolean;
+}
+
+/**
+ * TM learnability, resolved per member id. The learnset is an async dex read,
+ * so the menu loads it in flight and passes what it has: an id that is not in
+ * the map yet reads as "still checking", which is shown and left ENABLED —
+ * the engine re-checks and refuses without consuming the disc, so a fast
+ * confirm during the load costs nothing, whereas a disabled row that becomes
+ * enabled a tick later is a cursor trap.
+ */
+export type TmLearnability = Readonly<Record<string, boolean>>;
+
+/**
+ * Build one picker row. `learnable` is only read for TMs.
+ *
+ * "Disabled" means the item has NOTHING to do here — full PP for an Elixir, a
+ * move already known for a TM — never merely "wasteful": eating an Oran Berry
+ * at full HP is the player's call and the engine has always allowed it, so
+ * only a target the effect genuinely cannot move is refused.
+ */
+export function partyTargetRow(
+    def: ItemDef,
+    member: PartyTargetMember,
+    learnable: TmLearnability = {},
+): PartyTargetRow {
+    const row = (fact: LogLine, disabled = false): PartyTargetRow => ({
+        id: member.id,
+        name: member.name,
+        isLeader: member.isLeader,
+        fact,
+        disabled,
+    });
+    const effect = def.effect;
+
+    switch (effect.kind) {
+        case 'heal-hp': {
+            const { hp, maxHp } = member.stats;
+            return hp >= maxHp
+                ? row(logLine('story.bag.target.hp-full'), true)
+                : row(logLine('story.bag.target.hp', { current: hp, max: maxHp }));
+        }
+
+        case 'restore-pp': {
+            const slots = member.moveSlots ?? [];
+            const current = slots.reduce((sum, slot) => sum + slot.currentPp, 0);
+            const max = slots.reduce((sum, slot) => sum + slot.maxPp, 0);
+            // No slots at all is "nothing to restore" just as surely as full
+            // PP is — a Pokémon with no moves cannot spend an Elixir.
+            return max > 0 && current < max
+                ? row(logLine('story.bag.target.pp', { current, max }))
+                : row(logLine('story.bag.target.pp-full'), true);
+        }
+
+        case 'cure-status': {
+            const present = (member.statuses ?? []).map(status => status.type);
+            const count =
+                effect.statuses === 'all'
+                    ? present.length
+                    : present.filter(type =>
+                          (effect.statuses as readonly string[]).includes(type),
+                      ).length;
+            return count > 0
+                ? row(logLine('story.bag.target.status', { count }))
+                : row(logLine('story.bag.target.status-none'), true);
+        }
+
+        case 'permanent-stat':
+            return row(
+                logLine('story.bag.target.stat', {
+                    stat: statLabel(effect.stat),
+                    value: member.stats[effect.stat],
+                }),
+            );
+
+        case 'level-change':
+            // A Doom Seed at level 1 has nowhere to push. Every other level
+            // change always moves something.
+            return effect.delta < 0 && member.stats.level <= 1
+                ? row(logLine('story.bag.target.level-min'), true)
+                : row(logLine('story.bag.target.level', { level: member.stats.level }));
+
+        case 'travel-speed':
+            return (member.stats.travelSpeed ?? 1) >= BALANCE.itemTravelSpeedLevel
+                ? row(logLine('story.bag.target.speed-already'), true)
+                : row(logLine('story.bag.target.speed-normal'));
+
+        case 'iq-gain':
+            return row(logLine('story.bag.target.iq', { iq: member.stats.iq ?? 0 }));
+
+        case 'teach-move': {
+            const move = effect.move;
+            if (member.moves.includes(move)) {
+                return row(logLine('story.bag.target.tm-knows', { move }), true);
+            }
+            const canLearn = learnable[member.id];
+            if (canLearn === undefined) {
+                return row(logLine('story.bag.target.tm-checking', { move }));
+            }
+            return canLearn
+                ? row(logLine('story.bag.target.tm-can', { move }))
+                : row(logLine('story.bag.target.tm-cannot', { move }), true);
+        }
+
+        // `stat-stage` (Violent / Vile Seed) moves a stage on whoever eats it
+        // and can always do so — the stage clamp is the engine's to print.
+        // The level is the useful glance for picking.
+        default:
+            return row(logLine('story.bag.target.level', { level: member.stats.level }));
+    }
+}
+
+/** Every candidate as a row, in party order (leader first — see the menu). */
+export function partyTargetRows(
+    def: ItemDef,
+    members: readonly PartyTargetMember[],
+    learnable: TmLearnability = {},
+): PartyTargetRow[] {
+    return members.map(member => partyTargetRow(def, member, learnable));
+}
