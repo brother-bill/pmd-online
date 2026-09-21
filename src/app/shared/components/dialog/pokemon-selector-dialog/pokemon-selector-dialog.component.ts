@@ -23,6 +23,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 export interface DialogPokemonSelectorData {
     currentPokemonId: string;
@@ -60,6 +61,7 @@ interface PokemonDisplay {
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <div
@@ -139,8 +141,8 @@ interface PokemonDisplay {
                                     [attr.tabindex]="slot.active ? 0 : -1"
                                     (focus)="list.pointTo(slot.index)"
                                     (click)="selectPokemon(slot.item)">
-                                    <span class="pokemon-id">#{{ slot.item.id }}</span>
-                                    <span class="pokemon-name">{{ slot.item.name }}</span>
+                                    <span class="pokemon-id" appAutoScrollLine>#{{ slot.item.id }}</span>
+                                    <span class="pokemon-name" appAutoScrollLine>{{ slot.item.name }}</span>
                                     <span
                                         *ngIf="slot.item.isLoading"
                                         class="mini-spinner"
@@ -253,7 +255,7 @@ interface PokemonDisplay {
                                         width="40"
                                         height="40"
                                         loading="lazy" />
-                                    <span class="trait-label">{{ trait }}</span>
+                                    <span class="trait-label" appAutoScrollLine>{{ trait }}</span>
                                 </button>
                             </div>
 
@@ -361,11 +363,13 @@ interface PokemonDisplay {
                 height: 40px;
             }
 
+            /* A variant's name under its portrait: one line inside a 72px
+               box, panned rather than ellipsed (appAutoScrollLine, which
+               owns the overflow) — the trait name is what the button means,
+               and "shiny_fem…" and "shiny_fema…" are the same button. */
             .trait-label {
                 font-size: 11px;
                 color: #b8b0c8;
-                text-overflow: ellipsis;
-                overflow: hidden;
                 max-width: 72px;
                 white-space: nowrap;
             }
@@ -596,11 +600,13 @@ interface PokemonDisplay {
                 background: #4a4060;
             }
 
+            /* One line each, panned rather than ellipsed
+               (appAutoScrollLine owns their overflow): the species name is
+               the whole row, and the rows are windowed so neither may wrap
+               to a second line. */
             .pokemon-id,
             .pokemon-name {
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 line-height: 1;
             }
 
