@@ -33,7 +33,7 @@ built. Verified against code on this date — the inventory below is what is
 |---|---|
 | **Dialog choices** | §8 of doc 13 (tone/ripples/vows). StoryTextDialog advances linearly; no option UI. Closest widget to borrow: `MenuControllerService` + ngx-ui `<lib-game-menu>` (already drives quiz answers) |
 | **i18n-keyed dialog** | All narrative text is hardcoded TS strings today (guardian scene, Team Alakazam, all quest intros). Doc 13 §14 makes keys mandatory for new content |
-| **Partner marker + name interpolation** | No `isPartner` on roster entries; hero renders as "You"; no `{{partner}}` templating anywhere |
+| **Partner marker + name interpolation** | **Half closed 2026-09-21.** The marker shipped as `PmdProfile.partnerRosterId` (a pointer on the profile, not an `isPartner` boolean per roster entry — see doc 13 §13's correction), resolved in `story-state.service.ts`. Still open: the hero renders as "You", and there is no `{{partner}}` templating |
 | **Keeper mood templates** | Doc 13 §11 Layer 1: registry `mood` enum + per-species line tables + per-mood staging variants of the guardian cinematic |
 | **Board notices/wrongness** | Doc 13 §7: text-only, flag-gated postings (no mission payload). New posting kind in the board model |
 | **Mid-floor scripted rooms** | Graypatch discoveries, inscriptions, Rascal run-ins on a fixed floor. Needs: a registry hook (dungeon+floor → event id) and a fixed-room injection into generation |
