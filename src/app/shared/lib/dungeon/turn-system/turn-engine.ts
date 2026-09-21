@@ -36,10 +36,13 @@ import type {
 import {
     StatusEngine,
     STATUS_META,
+    disabledMove,
     encoredMove,
     hasStatus,
+    isRooted,
     statusBeamKey,
     tauntBlocksMove,
+    tormentBlocksMove,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../rng';
 import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../pokemon-data';
@@ -2218,6 +2221,12 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean {
+        // Ingrain (doc 30 §1.1, G4c): rooted where it stands. Asked here
+        // rather than at the step sites because this is what the AI's
+        // pathing, the wander, the follow and the confusion redirect all
+        // already ask — the leader's own step is gated by the matching hook
+        // in DungeonPlayer, which owns that input.
+        if (isRooted(entity)) return false;
         if (!this.isWalkableFor(entity, pos)) return false;
 
         // Mission clients are solid (2026-07-15): characters never share a
@@ -2632,7 +2641,26 @@ export class TurnEngine implements TurnEngineContext {
     canEntityUseMove(entityId: string, moveName: string): boolean {
         if (this.isMoveSealed(entityId, moveName)) return false;
         if (this.isMoveTaunted(entityId, moveName)) return false;
+        if (this.isMoveLockedOut(entityId, moveName)) return false;
         return this.ppTracker.canUseMove(entityId, moveName);
+    }
+
+    /**
+     * Shut by a Torment or a Disable (doc 30 §1.1, G4c) — the same ONE gate
+     * Taunt already folds into, for the same reason: the AI's move scoring,
+     * the ranged and setup pickers, the menu's greying and the player's own
+     * cast all ask it, so neither state needs a branch anywhere else.
+     *
+     * Deliberately NOT `stats.sealedMoves`: that array is the Seal Trap's,
+     * the move menu's one "sealed" marker means the trap, and the array has
+     * no per-move clock — a Disable expiring would have to guess whether the
+     * trap had also sealed the same move, and would eventually free one it
+     * never shut. Two states, two clocks, one gate.
+     */
+    private isMoveLockedOut(entityId: string, moveName: string): boolean {
+        const entity = this.getEntitiesById(entityId);
+        if (!entity) return false;
+        return tormentBlocksMove(entity, moveName) || disabledMove(entity) === moveName;
     }
 
     /** Shut by a Seal Trap (doc 30 §1.2) — binds the AI and the leader alike. */
@@ -2992,7 +3020,26 @@ export class TurnEngine implements TurnEngineContext {
             .filter(a => a.stats.hp > 0 && !a.isRemotePeer && !a.isPlayer);
     }
 
+    /**
+     * Everyone still standing, both sides — the `floor` RANGE, which Perish
+     * Song is the only move to use. Composed from the two side accessors
+     * plus the leader rather than read off the grid directly, so the decoy
+     * and remote-peer exclusions they already make hold here too.
+     */
+    getAllCombatants(): DungeonEntity[] {
+        const all = [this.playerAdapter as DungeonEntity, ...this.getAllAllies(), ...this.getAllEnemies()];
+        return all.filter(e => e.stats.hp > 0);
+    }
+
     warpEntity(entity: DungeonEntity): boolean {
+        // Ingrain anchors against every displacement this game has — Warp
+        // Trap, Gust Trap, Warp Orb, Warp Seed, the warp-foes orb — because
+        // all of them come through here. Returning false is already the
+        // "there was nowhere to put it" answer every caller handles.
+        if (isRooted(entity)) {
+            this.addMessage(`${entity.speciesName}'s roots held it in place!`);
+            return false;
+        }
         const pos = this.findRandomWalkableTile(entity);
         if (!pos) return false;
         const oldPos = { ...entity.position };
@@ -3912,6 +3959,7 @@ export class TurnEngine implements TurnEngineContext {
             spawnDecoy: owner => this.spawnDecoy(owner),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
             getAllEnemies: () => this.getAllEnemies(),
+            getAllCombatants: () => this.getAllCombatants(),
             warpEntity: entity => this.warpEntity(entity),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),

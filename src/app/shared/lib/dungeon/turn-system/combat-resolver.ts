@@ -1,5 +1,5 @@
 import { EventBus, AppEvents } from '../../../events';
-import { isEnemy } from './entity-queries';
+import { areHostile, isEnemy } from './entity-queries';
 import { chebyshev, dirToDelta } from '../grid-util';
 import {
     calculatePMDDamage,
@@ -57,6 +57,7 @@ import {
     DECOY_MOVE,
     DEFENSIVE_STATUS_MOVES,
     NON_GHOST_CURSE_BOOSTS,
+    PERISH_SONG_MOVE,
     WEATHER_SETTING_MOVES,
 } from './move-support';
 
@@ -337,6 +338,9 @@ export class CombatResolver {
         }
         if (moveName === DECOY_MOVE) {
             return [this.resolveDecoy(attacker, moveData, context)];
+        }
+        if (moveName === PERISH_SONG_MOVE) {
+            return this.resolvePerishSong(attacker, moveData, context);
         }
 
         // Self-targeting moves (Recover, Swords Dance…) never enter range
@@ -736,6 +740,62 @@ export class CombatResolver {
             attackerPosition: { ...attacker.position },
             targetPosition: { ...attacker.position },
         };
+    }
+
+    /**
+     * Perish Song (doc 30 §1.1, G4c): everything hostile to the singer, on
+     * the whole FLOOR, starts counting down to a faint.
+     *
+     * Branched by name for two reasons at once — the dex gives it no
+     * volatile to map (it is an `onHitField` we don't run), and its canon
+     * range is the floor, which `RangeResolver` deliberately answers with an
+     * empty tile list. Both of those would otherwise read as "the move hit
+     * nothing".
+     *
+     * HOSTILE, not "the enemy roster": the same song sung by a wild Murkrow
+     * has to reach the player's team, and `areHostile` is the one predicate
+     * that answers that from either side. The singer never hears its own
+     * song — EoS's own description is "all ENEMIES on the floor", which is
+     * the one place this parts company with the mainline.
+     *
+     * One CombatResult per hearer, so the host replicates the countdown to
+     * puppet clients exactly as it does any other applied status (doc 10 §2).
+     */
+    private static resolvePerishSong(
+        attacker: DungeonEntity,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult[] {
+        context.addMessage(
+            `Lv${attacker.stats.level} ${attacker.speciesName} used ${PERISH_SONG_MOVE}!`,
+        );
+        const hearers = (context.getAllCombatants?.() ?? []).filter(
+            e => e.id !== attacker.id && e.stats.hp > 0 && areHostile(attacker, e),
+        );
+        const base = {
+            hit: true,
+            damage: 0,
+            targetDefeated: false,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+        };
+        const results: CombatResult[] = [];
+        for (const hearer of hearers) {
+            if (!context.applyStatusToEntity?.(hearer, 'perishSong', attacker)) continue;
+            results.push({
+                ...base,
+                messages: [],
+                targetId: hearer.id,
+                targetPosition: { ...hearer.position },
+                statusApplied: ['perishSong'],
+            });
+        }
+        if (results.length === 0) {
+            const failed = '...but it failed!';
+            context.addMessage(failed);
+            return [{ ...base, messages: [failed] }];
+        }
+        return results;
     }
 
     /**
@@ -1519,6 +1579,9 @@ export class CombatResolver {
      * Encore against a target that has not cast a move this floor fails out
      * loud — that is the mainline `failencore` rule, and silently laying a
      * lock with nothing in it would freeze the victim on `undefined`.
+     * Disable reads the SAME field for the opposite purpose (the move it
+     * shuts rather than the move it forces) and fails for the same reason,
+     * so the two share one branch.
      *
      * `onFail` rather than a `messages` array because the two callers flush
      * at different times: the status path collects and prints at the end,
@@ -1532,15 +1595,14 @@ export class CombatResolver {
         onFail: (msg: string) => void,
         context: TurnEngineContext,
     ): boolean {
-        if (status === 'encore') {
-            const locked = target.stats.lastMoveUsed;
-            if (!locked) {
+        if (status === 'encore' || status === 'disable') {
+            const named = target.stats.lastMoveUsed;
+            if (!named) {
                 onFail(statusUnaffectedMessage(target, context.translate));
                 return false;
             }
             return (
-                context.applyStatusToEntity?.(target, status, attacker, { moveName: locked }) ===
-                true
+                context.applyStatusToEntity?.(target, status, attacker, { moveName: named }) === true
             );
         }
         return context.applyStatusToEntity?.(target, status, attacker) === true;

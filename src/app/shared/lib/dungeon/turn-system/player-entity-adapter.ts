@@ -13,6 +13,7 @@ import type {
 import type { EntityGrid } from './entity-grid';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
+import { isRooted } from './status-engine';
 import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 
 export class PlayerEntityAdapter implements DungeonEntity {
@@ -133,6 +134,9 @@ export class PlayerEntityAdapter implements DungeonEntity {
             // the turn engine performs the swap when it commits the move
             return !!entity && entity.id !== this.id && !entity.isAlly;
         };
+        // Ingrain (doc 30 §1.1, G4c): the engine's `canMoveTo` never sees the
+        // leader's step, so the root is asked at the Phaser commit instead.
+        this.player.movementRooted = () => isRooted(this);
     }
 
     /**
@@ -363,5 +367,6 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.badges?.destroy();
         this.badges = undefined;
         this.player.tileOccupiedCheck = undefined;
+        this.player.movementRooted = undefined;
     }
 }

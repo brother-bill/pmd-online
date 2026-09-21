@@ -68,22 +68,35 @@ describe('move support classifier', () => {
         }
     });
 
+    it('allows the four the dex could already describe (G4c)', () => {
+        // Ingrain, Torment and Disable unhid themselves the way G4b's four
+        // did — `mapDexStatus` maps their volatiles and nothing here names
+        // them. Perish Song is the third move in `move-support.ts` that the
+        // dex cannot route at all (no volatile; an `onHitField` we never
+        // run), so it joins Curse and Substitute on the by-name whitelist.
+        for (const m of ['Ingrain', 'Torment', 'Disable', 'Perish Song']) {
+            expect(isMoveImplemented(m), m).toBe(true);
+        }
+    });
+
     it('blocks status moves with unmodelled mechanics', () => {
-        // What is STILL missing after G4b (doc 30 §1.1): hazards, cures,
-        // side-wide buffs, Perish Song, Ingrain — and Torment / Disable,
-        // whose dex volatiles look exactly like Taunt's and Encore's but
-        // which nothing in the engine acts on. That last pair is why the
-        // `mapDexStatus` switch is a whitelist and not a passthrough.
+        // What is STILL missing after G4c (doc 30 §1.1): hazards, cures,
+        // side-wide buffs, and the ten conditions in the wiki's unmodelled
+        // list. `mapDexStatus` stays a whitelist and not a passthrough for
+        // exactly these: Imprison's and Magnet Rise's volatiles are as
+        // readable as Torment's was, and nothing in the engine acts on
+        // either. Mean Look carries no volatile at all and still does
+        // nothing here — a move with no mapped effect is blocked, not
+        // silently offered.
         for (const m of [
             'Stealth Rock',
             'Heal Bell',
             'Splash',
             'Teleport',
             'Tailwind',
-            'Perish Song',
-            'Ingrain',
-            'Torment',
-            'Disable',
+            'Imprison',
+            'Mean Look',
+            'Magnet Rise',
             // The guard-the-SIDE family is deliberately not folded into
             // Protect: PMD has no side to guard (DEFENSIVE_STATUS_MOVES).
             'Wide Guard',
@@ -99,7 +112,7 @@ describe('move support classifier', () => {
     });
 
     it('filterImplementedMoves preserves order and drops the rest', () => {
-        expect(filterImplementedMoves(['Growl', 'Torment', 'Tackle', 'Fissure'])).toEqual([
+        expect(filterImplementedMoves(['Growl', 'Imprison', 'Tackle', 'Fissure'])).toEqual([
             'Growl',
             'Tackle',
         ]);

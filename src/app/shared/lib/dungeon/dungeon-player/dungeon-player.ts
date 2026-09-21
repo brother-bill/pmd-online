@@ -54,6 +54,16 @@ export class DungeonPlayer {
     public turnLocked = false;
     public onTurnActionComplete?: (action: EntityAction) => void;
     public tileOccupiedCheck?: (x: number, y: number) => boolean;
+    /**
+     * Ingrain (doc 30 §1.1, G4c), wired by the adapter alongside
+     * `tileOccupiedCheck`. The leader's step animates straight off the
+     * keypress — the engine's `canMoveTo` never sees it — so the root has to
+     * be asked here, and it reads exactly like walking into a wall: the
+     * sprite does not commit and no turn is spent. Only the leader's own
+     * Ingrain can ever set it (the move targets its user), so this can never
+     * strand a player in a root they did not choose.
+     */
+    public movementRooted?: () => boolean;
     public onTurnActionDecided?: (action: EntityAction) => void;
     /** Set by the adapter so the player can resolve move-specific animations on basic attack. */
     public defaultMoveName?: string;
@@ -933,6 +943,9 @@ export class DungeonPlayer {
      * taking diagonal corner-block logic into account and special type 0 / type 1 rules.
      */
     private canMoveToWithDiagonalChecks(sx: number, sy: number, dx: number, dy: number): boolean {
+        // Rooted by its own Ingrain: no direction is walkable (see the hook).
+        if (this.movementRooted?.()) return false;
+
         const nx = sx + dx;
         const ny = sy + dy;
 

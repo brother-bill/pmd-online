@@ -19,7 +19,10 @@ export interface GridPosition {
  * means the afflictions only, and asking it of the whole array would make a
  * Reflect read as a debuff to the AI and the HUD. The third is the UTILITY
  * half (G4b): afflictions again, but ones that need to remember WHO did them
- * (or WHAT was locked), which is what `EntityStatus.data` carries.
+ * (or WHAT was locked), which is what `EntityStatus.data` carries. The fourth
+ * (G4c) is the four the DEX could already describe — their volatiles were
+ * mapped by nothing, so `move-support.ts` hid their moves; see `mapDexStatus`
+ * for why that switch stays a whitelist now that they are in it.
  */
 export type StatusType =
     | 'sleep'
@@ -54,7 +57,15 @@ export type StatusType =
     /** Encore: forced to repeat `data.moveName` until it expires. */
     | 'encore'
     /** Infatuation: an opposite-gender foe skips half its turns (`sourceId`). */
-    | 'infatuation';
+    | 'infatuation'
+    /** Ingrain: rooted to the tile — cannot walk or be warped, regains HP. */
+    | 'ingrain'
+    /** Perish Song: a countdown every hearer shares; at zero, it faints. */
+    | 'perishSong'
+    /** Torment: whatever the holder last cast is refused — never twice running. */
+    | 'torment'
+    /** Disable: one named move (`data.moveName`) sealed for a few turns. */
+    | 'disable';
 
 export interface EntityStatus {
     type: StatusType;
@@ -76,7 +87,12 @@ export interface EntityStatus {
          * ability-inflicted version, which has no constrictor to walk away.
          */
         sourceId?: string;
-        /** Encore: the move the holder is locked into repeating. */
+        /**
+         * The move this state names: the one Encore locks the holder INTO,
+         * and the one Disable locks it OUT of. One field rather than two
+         * because the two states can never disagree about which move they
+         * mean — each carries its own, in its own row of `statuses`.
+         */
         moveName?: string;
     };
 }
@@ -384,6 +400,18 @@ export interface TurnEngineContext {
     spawnDecoy?(owner: DungeonEntity): DungeonEntity | null;
     /** All living hostile entities (orb room effects). */
     getAllEnemies?(): DungeonEntity[];
+    /**
+     * Everyone still standing on the floor, both sides, leader included —
+     * the `floor` RANGE, which `RangeResolver` deliberately cannot answer
+     * (it enumerates tiles, and the floor is not a tile list). Perish Song
+     * is the one move that needs it, and it needs both sides because who
+     * counts as "the enemies on the floor" depends on who sang.
+     *
+     * Decoys and remote-peer mirrors are out: a decoy is not a combatant
+     * (see `EntityGrid.getAllEnemies`), and a peer's leader is its own
+     * client's to tick (doc 10 §2).
+     */
+    getAllCombatants?(): DungeonEntity[];
     /** Living local allies, remote-peer mirrors excluded (team orb effects). */
     getAllAllies?(): DungeonEntity[];
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
