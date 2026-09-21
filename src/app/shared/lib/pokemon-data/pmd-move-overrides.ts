@@ -314,6 +314,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     sleeptalk: { particleKey: 'Sleep_Z' },
     yawn: { particleKey: 'Sleep_Z' }, // drowsy, on the victim
     visegrip: { particleKey: 'Vice_Grip' }, // the dump's older spelling
+    transform: { particleKey: 'Copycat' }, // becoming the other one
+    teeterdance: { particleKey: 'Confuse_Ray' }, // the game's own confusion art
+    endure: { particleKey: 'Protect_Yellow' }, // bracing, as Protect does
 
     // ─── Psychic: 22, all currently one pink wave ───
     reflect: { particleKey: 'Screen_RSE_Blue' }, // the physical screen
@@ -333,6 +336,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     dreameater: { particleKey: 'Absorb' }, // a drain, psychic or not
     futuresight: { particleKey: 'Miracle_Eye_Eye' }, // an eye that sees it coming
     lusterpurge: { particleKey: 'Light_Ball_White' }, // the burst of light it is
+    trickroom: { particleKey: 'Gravity' }, // the dump's one field-warp effect
 
     // ─── Fighting: 15 ───
     wakeupslap: { particleKey: 'Wake_Up_Slap' }, // its own art, hyphen aside
@@ -347,6 +351,8 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     jumpkick: { particleKey: 'Sky_Uppercut' }, // a strike from above
     highjumpkick: { particleKey: 'Sky_Uppercut' },
     submission: { particleKey: 'Superpower' }, // the grapple
+    seismictoss: { particleKey: 'Superpower' }, // the throw — raw force, no element
+    vitalthrow: { particleKey: 'Superpower' },
 
     // ─── Flying: 9 ───
     peck: { particleKey: 'Pluck' }, // Pluck is a peck
