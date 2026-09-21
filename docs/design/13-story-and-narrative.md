@@ -599,6 +599,15 @@ All humor calibrates against the shipped guardian cutscene
 - The hero speaker is currently rendered as "You" with the leader's
   portrait; the Partner needs a real `isPartner` roster marker and name
   interpolation in the dialog pipeline (gap tracked in doc 14 §2).
+  **Corrected 2026-09-21: the marker shipped, under a different shape.** It
+  is not a boolean on the roster entry — it is
+  `PmdProfile.partnerRosterId` (`libs/pmd-contracts/src/save-schema.ts:73`,
+  "the one-time post-quiz partner pick", added in profile v2), resolved by
+  `core/services/story/story-state.service.ts:181-192`. A pointer on the
+  profile rather than a flag per entry, so benching or promoting the Partner
+  cannot orphan the story cast — which is exactly the rule the next paragraph
+  demands. **`isPartner` does not exist; do not add it.** Name interpolation
+  is the part still outstanding.
 
 **The story cast vs. the active party (decided, 2026-07-11).** Players can
 recruit, re-order the party, bench the Partner, and promote any roster
