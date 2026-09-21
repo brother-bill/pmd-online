@@ -288,6 +288,12 @@ describe('parse gate — floor events', () => {
             { kind: 'peerThrew', peerId: 'p', direction: 'up', itemKey: 'gravelerock' },
             { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red' },
             { kind: 'moveRejected', peerId: 'p', at: { x: 1, y: 1 }, reason: 'occupied' },
+            {
+                kind: 'itemClaimRejected',
+                peerId: 'p',
+                at: { x: 1, y: 1 },
+                itemKey: 'apple_red',
+            },
             { kind: 'peerLeftFloor', peerId: 'p' },
             { kind: 'hostChanged', hostId: 'q' },
             { kind: 'stateHash', hash: 4294967295 },

@@ -339,9 +339,21 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         for (const event of first) state = applyEvent(state, event);
         expect(isItemClaimed(state, { x: 2, y: 2 })).toBe(true);
         expect(state.peers[HOST].spent).toBe(0);
-        expect(
-            host.validate(state, PEER, { kind: 'claimItem', at: { x: 2, y: 2 }, itemKey: 'apple_red' }),
-        ).toEqual([]);
+        // Refused OUT LOUD — the loser has to hear it to roll back
+        const second = host.validate(state, PEER, {
+            kind: 'claimItem',
+            at: { x: 2, y: 2 },
+            itemKey: 'apple_red',
+        });
+        expect(second).toHaveLength(1);
+        expect(second[0].body).toEqual({
+            kind: 'itemClaimRejected',
+            peerId: PEER,
+            at: { x: 2, y: 2 },
+            itemKey: 'apple_red',
+        });
+        state = applyEvent(state, second[0]);
+        expect(state.peers[PEER].spent).toBe(0);
     });
 
     it('move intents carry roomIndex into shared peer state', () => {
@@ -1097,5 +1109,132 @@ describe('CO-OP REGRESSION: a floor with no teams behaves exactly as before', ()
         expect(floorStateHash(seedSpar())).not.toBe(
             floorStateHash({ ...seedSpar(), teams: { [HOST]: 'a', [PEER]: 'a' } }),
         );
+    });
+});
+
+/**
+ * Item duplication (owner report 2026-09-21): "I threw an item at the wall
+ * for a friend to pick up. They picked up the item, but then I was also able
+ * to pick up the item for myself."
+ *
+ * A thrown item is not a floor spawn. A spawn exists on every client from
+ * generation; a thrown one is CREATED at runtime by the thrower, who
+ * materialises it on its own floor and tells everyone else through
+ * `dropItem`. From that moment two clients hold a copy of one object, and
+ * bags are client-authoritative — so the single thing standing between one
+ * item and two is that its tile is claimed exactly once, at the host.
+ *
+ * The rule under test is therefore not "the first claim wins" (it always
+ * did) but "every later claim is REFUSED, out loud". The host used to refuse
+ * by returning no events, which is indistinguishable from silence on the
+ * wire: only a host refusing its own claim ever learned of it, because it
+ * sees its own intents synchronously. A non-host kept the item.
+ */
+describe('a floor item is claimed exactly once (doc 10 §2, thrown-gift dupe)', () => {
+    const TILE = { x: 9, y: 4 };
+
+    /** Host + reducer in one, so a test reads as a sequence of intents. */
+    function arena() {
+        const host = new FloorHost(2);
+        let state = seedState();
+        return {
+            get state() {
+                return state;
+            },
+            /** Submit an intent; return the event KINDS the host produced. */
+            send(from: string, intent: Parameters<FloorHost['validate']>[2]): string[] {
+                const events = host.validate(state, from, intent);
+                for (const event of events) state = applyEvent(state, event);
+                return events.map(e => e.body.kind);
+            },
+            claim(from: string, at = TILE): string[] {
+                return this.send(from, { kind: 'claimItem', at, itemKey: 'apple_red' });
+            },
+        };
+    }
+
+    it('A throws, B picks it up, A cannot — the thrower loses the race it started', () => {
+        const world = arena();
+        // HOST throws: the item leaves its bag and lands on TILE, which the
+        // thrower reports so everyone else materialises it there
+        // (the throw is the round's only action, so it also closes the round)
+        expect(world.send(HOST, { kind: 'throwItem', direction: 'right', itemKey: 'apple_red' }))
+            .toEqual(['peerThrew', 'peerWaited', 'roundAdvanced']);
+        expect(world.send(HOST, { kind: 'dropItem', at: TILE, itemKey: 'apple_red' }))
+            .toEqual(['itemDropped']);
+        // PEER walks onto it first
+        expect(world.claim(PEER)).toEqual(['itemClaimed']);
+        expect(isItemClaimed(world.state, TILE)).toBe(true);
+        // …and now the thrower's own copy is refused, by name
+        expect(world.claim(HOST)).toEqual(['itemClaimRejected']);
+        expect(world.claim(HOST)).toEqual(['itemClaimRejected']);
+    });
+
+    it('and the reverse: A throws, A picks it back up, B cannot', () => {
+        const world = arena();
+        world.send(HOST, { kind: 'throwItem', direction: 'right', itemKey: 'apple_red' });
+        world.send(HOST, { kind: 'dropItem', at: TILE, itemKey: 'apple_red' });
+        expect(world.claim(HOST)).toEqual(['itemClaimed']);
+        expect(world.claim(PEER)).toEqual(['itemClaimRejected']);
+    });
+
+    it('the refusal names the LOSER, so only they roll their pickup back', () => {
+        const world = arena();
+        world.claim(PEER);
+        const host = new FloorHost(2);
+        const [rejection] = host.validate(world.state, HOST, {
+            kind: 'claimItem',
+            at: TILE,
+            itemKey: 'apple_red',
+        });
+        expect(rejection.body).toEqual({
+            kind: 'itemClaimRejected',
+            peerId: HOST, // the claimant, never the winner
+            at: TILE,
+            itemKey: 'apple_red',
+        });
+    });
+
+    it('a refusal is ordered but changes nothing — both sims stay in step', () => {
+        const world = arena();
+        world.send(HOST, { kind: 'dropItem', at: TILE, itemKey: 'apple_red' });
+        world.claim(PEER);
+        const settled = world.state;
+        // The rejection consumes a seq (so the gap detector stays happy) and
+        // leaves every other byte of shared state alone
+        const host = new FloorHost(2, settled.seq);
+        const [rejection] = host.validate(settled, HOST, {
+            kind: 'claimItem',
+            at: TILE,
+            itemKey: 'apple_red',
+        });
+        const after = applyEvent(settled, rejection);
+        expect(after.seq).toBe(settled.seq + 1);
+        expect(floorStateHash(after)).toBe(floorStateHash(settled));
+        expect(after.claimedItems).toEqual(settled.claimedItems);
+        // An independent peer replaying the same log lands in the same place
+        expect(floorStateHash(replay([rejection], settled))).toBe(floorStateHash(after));
+    });
+
+    it('a FRESH throw onto a spent tile is claimable again (drops un-claim)', () => {
+        const world = arena();
+        world.claim(PEER);
+        expect(world.claim(HOST)).toEqual(['itemClaimRejected']);
+        // PEER throws something new onto the same tile: a new object, so the
+        // retired claim must not outlive the item it retired
+        expect(world.send(PEER, { kind: 'dropItem', at: TILE, itemKey: 'oran_berry' }))
+            .toEqual(['itemDropped']);
+        expect(isItemClaimed(world.state, TILE)).toBe(false);
+        expect(world.claim(HOST)).toEqual(['itemClaimed']);
+        expect(world.claim(PEER)).toEqual(['itemClaimRejected']);
+    });
+
+    it('claims never spend an action, refused or granted', () => {
+        const world = arena();
+        world.claim(PEER);
+        world.claim(HOST);
+        world.claim(HOST);
+        expect(world.state.peers[HOST].spent).toBe(0);
+        expect(world.state.peers[PEER].spent).toBe(0);
     });
 });

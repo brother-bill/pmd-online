@@ -948,6 +948,25 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A floor item on this tile has been claimed — by a teammate, or by us
+     * and then refused. Either way it is spent for good, so take it off our
+     * own floor and re-render, exactly as a local pickup does.
+     *
+     * Every client keeps its own copy of the floor's items; the claim list
+     * is the only shared fact about them. Leaving our copy standing after
+     * the claim is what let one object be banked twice: the tile kept
+     * offering itself, and for an item the thrower had MATERIALISED on its
+     * own floor (a thrown gift, doc 06 §3.6) the second bank had no
+     * matching refusal to undo it until the host started rejecting out
+     * loud. Retiring the tile means the second pickup never starts.
+     */
+    private retireClaimedTile(x: number, y: number): void {
+        if (!this.dungeonState.pickUpItem(x, y)) return;
+        this.itemManager?.clear();
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+    }
+
+    /**
      * Self-position drift back-stop (doc 10 §4): the enemy/ghost reconcilers
      * cover everyone EXCEPT our own player — a lost move intent (or a missed
      * rejection) leaves our sprite somewhere the shared state never agreed
@@ -2406,7 +2425,16 @@ export class DungeonScene extends BaseScene {
                     this.dungeonTurnStore.removeFromInventory(itemKey, count);
                     this.dungeonTurnStore.addMessage('A teammate snatched that item first!');
                 }
+                // Whoever won it, the tile is spent — clear it here too, or
+                // we walk back onto our own stale copy and try again
+                this.retireClaimedTile(at.x, at.y);
             };
+            // A teammate claimed a floor item: it is gone from THIS floor
+            // too. Without this the item stayed on our screen, pickable,
+            // and every step onto it re-banked and re-refunded it — and for
+            // a THROWN item, which the thrower materialised on its own
+            // floor, an un-refunded pickup was a duplicate (2026-09-21).
+            this.floorSync.onPeerClaimedItem = at => this.retireClaimedTile(at.x, at.y);
             // Optimistic-move rollback (doc 10 §4): our step lost the
             // same-tile race — snap back to the host's authoritative tile
             this.floorSync.onMoveRejected = at => {

@@ -2292,6 +2292,33 @@ export class TurnEngine implements TurnEngineContext {
         };
     }
 
+    /**
+     * Unclaimed floor loot, as THIS client sees it. Every peer keeps its own
+     * copy of the floor's items (only the claim ledger is shared), so this
+     * is what a two-client duplication probe compares — see
+     * `__pmdTestApi.floorItems()`.
+     */
+    floorItems(): { x: number; y: number; itemKey: string; count: number }[] {
+        return this.dungeonState.getItemLocations();
+    }
+
+    /**
+     * Where the remote-teammate mirrors stand (doc 10 §2).
+     *
+     * `RemotePeerEntity` is a sprite-less grid marker: it occupies a tile,
+     * blocks a step and stops a thrown item, but `snapshotEntities` keeps it
+     * OUT of the store's entity list on purpose — so nothing outside the
+     * engine can see the one object most likely to be in a probe's way. A
+     * two-client probe needs it to aim a throw down a clear line and to path
+     * around whoever is standing in the corridor.
+     */
+    peerMirrors(): { id: string; x: number; y: number }[] {
+        return this.entityGrid
+            .getAllAllies()
+            .filter(ally => ally.isRemotePeer)
+            .map(ally => ({ id: ally.id, x: ally.position.x, y: ally.position.y }));
+    }
+
     /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
     hasTrapAt(pos: GridPosition): boolean {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;

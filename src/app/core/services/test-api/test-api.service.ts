@@ -1332,6 +1332,32 @@ export class TestApiService {
             /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
             isFloorHost: () => this.floorSync.isHosting(),
 
+            /**
+             * What THIS client believes is lying on the floor, and which
+             * tiles the party agrees are already spent (doc 10 §2).
+             *
+             * Floor items are per-client — every peer keeps its own copy and
+             * the claim ledger is the only shared fact about them — so an
+             * item-duplication bug is invisible from one browser. A two-
+             * client probe reads this on both and compares: an item one
+             * client still offers after the other banked it is the bug
+             * (`scripts/mp-two-clients.mjs --dupe-probe`).
+             */
+            floorItems: () => ({
+                items: (this.turnEngine?.floorItems() ?? [])
+                    .map(i => ({ x: i.x, y: i.y, itemKey: i.itemKey, count: i.count }))
+                    .sort((a, b) => a.x - b.x || a.y - b.y),
+                claimed: [...this.floorSync.claimedTiles()].sort(),
+            }),
+
+            /**
+             * Remote-teammate mirrors as TILES (doc 10 §2). `dungeonGhosts`
+             * is the sprite; this is the grid marker that actually blocks a
+             * step and stops a thrown item, and it is deliberately absent
+             * from `dungeonState().allies` — see `TurnEngine.peerMirrors`.
+             */
+            peerMirrors: () => this.turnEngine?.peerMirrors() ?? [],
+
             /** Round-lockstep view (doc 10 §3) — MP turn-order asserts. */
             roundState: () => ({
                 round: this.floorSync.round(),
@@ -1398,6 +1424,22 @@ export class TestApiService {
              */
             useMove: (moveName: string) => {
                 this.actionService.submitAction({ type: 'attack', moveName });
+            },
+
+            /**
+             * Pass the turn through the same action path the ground menu's
+             * "Wait" submits.
+             *
+             * A two-client probe cannot walk without it: round lockstep holds
+             * the mover until every engaged peer has acted, and the AFK
+             * backstop that covers an idle one is a full minute
+             * (`ROUND_TIMER_MS`). The client that is not walking spends its
+             * action here instead, so a probe costs steps rather than
+             * minutes — and, unlike sleeping, it never encodes a wall-clock
+             * assumption about how fast the other client is.
+             */
+            waitTurn: () => {
+                this.actionService.submitAction({ type: 'wait' });
             },
 
             /**
