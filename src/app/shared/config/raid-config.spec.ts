@@ -3,6 +3,8 @@ import {
     RAID_FLOORS,
     RAID_SCHEDULE,
     pickRaidRecruit,
+    raidBoonApplies,
+    raidBoonLevel,
     raidBossLevel,
     raidClaimFlag,
     raidDungeonDef,
@@ -10,6 +12,7 @@ import {
     raidForWeek,
     raidWeekKey,
 } from './raid-config';
+import { BALANCE } from './balance.config';
 import { raidForWeekKey, parseRaidWeekKey } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from './dungeon-spawn-tables.generated';
@@ -110,6 +113,89 @@ describe('raid run shape', () => {
         for (let floor = 1; floor <= RAID_FLOORS; floor++) {
             expect(raidEnemyLevel(floor)).toBeLessThan(raidBossLevel());
         }
+    });
+});
+
+describe("raidBoonLevel — the Summit's Boon (doc 18 §4)", () => {
+    /** Restore a knob after a test, whatever it did. See the worker-state rule. */
+    const knobs = BALANCE as unknown as { raidBoonFloorLevel: number; raidBoonCeilingLevel: number };
+
+    it('raises anyone under the floor to exactly the floor', () => {
+        for (let level = 1; level < BALANCE.raidBoonFloorLevel; level++) {
+            expect(raidBoonLevel(level)).toBe(BALANCE.raidBoonFloorLevel);
+            expect(raidBoonApplies(level)).toBe(true);
+        }
+    });
+
+    it('never lowers anyone — at or above the floor it is the identity', () => {
+        // The whole asymmetry of the mechanism. A level-80 leader fights at
+        // 80; dragging veterans DOWN is a different mechanic (doc 18 §3).
+        for (let level = BALANCE.raidBoonFloorLevel; level <= 100; level++) {
+            expect(raidBoonLevel(level)).toBe(level);
+            expect(raidBoonApplies(level)).toBe(false);
+        }
+    });
+
+    it('is monotone non-decreasing, and never below the real level', () => {
+        let previous = 0;
+        for (let level = 1; level <= 100; level++) {
+            const boon = raidBoonLevel(level);
+            expect(boon).toBeGreaterThanOrEqual(level);
+            expect(boon).toBeGreaterThanOrEqual(previous);
+            previous = boon;
+        }
+    });
+
+    it('is idempotent — boon(boon(L)) is boon(L)', () => {
+        // The scene builds an entrant COPY and hands it on; a floor rebuild
+        // or a resume must not compound the raise into 55 → 55 → 55+.
+        for (let level = 1; level <= 100; level++) {
+            expect(raidBoonLevel(raidBoonLevel(level))).toBe(raidBoonLevel(level));
+        }
+    });
+
+    it('survives nonsense levels rather than producing one', () => {
+        expect(raidBoonLevel(0)).toBe(BALANCE.raidBoonFloorLevel);
+        expect(raidBoonLevel(-5)).toBe(BALANCE.raidBoonFloorLevel);
+        expect(raidBoonLevel(100)).toBe(100);
+    });
+
+    it('ships with no ceiling, and honours one when set', () => {
+        expect(BALANCE.raidBoonCeilingLevel).toBe(0);
+        const ceiling = knobs.raidBoonCeilingLevel;
+        try {
+            knobs.raidBoonCeilingLevel = 60;
+            expect(raidBoonLevel(20)).toBe(BALANCE.raidBoonFloorLevel);
+            expect(raidBoonLevel(58)).toBe(58);
+            expect(raidBoonLevel(80)).toBe(60); // capped from above
+            // A ceiling BELOW the floor must not invert the two: the floor
+            // is applied first, so the ceiling wins and nobody is raised
+            // past it — but nobody is dropped under their real level either.
+            knobs.raidBoonCeilingLevel = 30;
+            expect(raidBoonLevel(20)).toBe(30);
+            expect(raidBoonLevel(80)).toBe(30);
+        } finally {
+            knobs.raidBoonCeilingLevel = ceiling;
+        }
+    });
+
+    it('is a pure function of the level — every client computes the same number', () => {
+        // Doc 18 §4's determinism story: no RNG draw, no clock, no server,
+        // so the host and every peer construct identical entities from the
+        // same roster entry (and a raid consumes no extra seeded draws).
+        const floors = [0, 1, 19, 20, 54, 55, 56, 79, 80, 100];
+        const once = floors.map(raidBoonLevel);
+        const twice = floors.map(raidBoonLevel);
+        expect(twice).toEqual(once);
+    });
+
+    it('leaves the enemy side alone', () => {
+        // The mechanism that was NOT chosen (doc 18 §3) moves these numbers.
+        // If a refactor ever makes them depend on the party, the raid stops
+        // being deterministic-by-construction for everyone on the floor.
+        expect(raidEnemyLevel(1)).toBe(60);
+        expect(raidEnemyLevel(RAID_FLOORS)).toBe(68);
+        expect(raidBossLevel()).toBe(78);
     });
 });
 

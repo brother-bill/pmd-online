@@ -3782,6 +3782,12 @@
                 "emoji": "A little symbol pops over your head."
             }
         },
+        "raid": {
+            "boon": {
+                "hud-tag": "Boon \u00b7 from Lv{{own}}",
+                "hud-title": "The Summit's Boon: your real level is {{own}}. Inside a raid your whole team is raised to Lv{{fight}} and fights with the moves it would know there. Nothing from this raid is written back to your roster."
+            }
+        },
         "rhythm": {
             "ui": {
                 "title": "The Stadium",
