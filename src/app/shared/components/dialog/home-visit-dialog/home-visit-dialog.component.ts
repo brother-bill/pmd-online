@@ -21,6 +21,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { HOME_VISIBILITIES } from '../../../lib/home/home-snapshot';
 import type { HomeVisibility } from '../../../lib/home/home-snapshot';
 import { HOME_TIERS } from '../../../config/home.config';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /**
  * The road sign (design doc 22 §6, T2c): "Visit — <team name>".
@@ -90,6 +91,7 @@ interface VisitRow {
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <app-pmd-dialog-frame
@@ -141,17 +143,17 @@ interface VisitRow {
                                 (pointerenter)="hoverRow($event, list, slot.index)"
                                 (focus)="list.pointTo(slot.index)"
                                 (click)="pick(row.target)">
-                                <span class="card-name">
+                                <span class="card-name" appAutoScrollLine>
                                     <span aria-hidden="true">{{ row.badge }}</span>
                                     {{ row.teamName }}
                                 </span>
-                                <span class="card-detail">{{ row.detail }}</span>
+                                <span class="card-detail" appAutoScrollLine>{{ row.detail }}</span>
                                 <!-- Rendered whenever the TAB has blurbs, even
                                      if this entry's is empty: one short row
                                      among tall ones is a window that no longer
                                      matches the stride it measured. -->
                                 @if (row.blurb !== null) {
-                                <span class="card-blurb">{{ row.blurb }}</span>
+                                <span class="card-blurb" appAutoScrollLine>{{ row.blurb }}</span>
                                 }
                             </button>
                         </li>
@@ -300,19 +302,19 @@ interface VisitRow {
                 padding: 6px 8px;
             }
 
-            /* One line each, ellipsed: a wrapped line is a taller row, and
-               one taller row desynchronises the measured window. Each states
-               its box — a team name can carry any glyph at all, and 'normal'
-               is re-resolved and re-rounded at every used size in a zoomed
-               pane (ui-scale.config.ts). */
+            /* One line each: a wrapped line is a taller row, and one taller
+               row desynchronises the measured window. Each states its box —
+               a team name can carry any glyph at all, and 'normal' is
+               re-resolved and re-rounded at every used size in a zoomed pane
+               (ui-scale.config.ts). NOT ellipsed: a visitor's blurb is the
+               whole point of the row, so appAutoScrollLine pans each line
+               (and owns its overflow) rather than cutting it. */
             .card-name,
             .card-detail,
             .card-blurb {
                 display: block;
                 width: 100%;
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 line-height: 1;
             }
 

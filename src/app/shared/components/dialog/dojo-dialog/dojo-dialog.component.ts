@@ -17,6 +17,7 @@ import {
 import type { DojoBout } from '../../../config/dojo.config';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import type { PmdDojoRecord } from '../../../lib/economy/dojo-tickets';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 type DojoTab = 'mazes' | 'spar' | 'belts';
 
@@ -69,6 +70,7 @@ export interface DojoBoutChoice {
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <!-- The ladder windows its rows and nothing scrolls; the reading
@@ -131,14 +133,14 @@ export interface DojoBoutChoice {
                         @for (slot of list.window(); track slot.item.id) { @let bout = slot.item;
                         <li class="row" [appPmdCursorRow]="slot">
                             <span class="lines">
-                                <span class="row-title">
+                                <span class="row-title" appAutoScrollLine>
                                     {{ boutName(bout) }}
                                     @if (clears(bout) > 0) {
                                     <small class="won">{{ t('story.dojo.mazes.won', { count: clears(bout) }) }}</small>
                                     }
                                 </span>
-                                <span class="row-detail">{{ rulesetLine(bout) }}</span>
-                                <span class="row-detail">{{ teamLine(bout) }}</span>
+                                <span class="row-detail" appAutoScrollLine>{{ rulesetLine(bout) }}</span>
+                                <span class="row-detail" appAutoScrollLine>{{ teamLine(bout) }}</span>
                             </span>
                             <!-- aria-disabled, never [disabled]: a locked bout
                                  stays focusable so cursor index n is row n, and
@@ -360,12 +362,14 @@ export interface DojoBoutChoice {
                row desynchronises the measured window from what it measured.
                Both state their box, because a bout line can carry a species
                glyph Pokemon-MD does not have and 'normal' is re-rounded at
-               every used font size (ui-scale.config.ts). */
+               every used font size (ui-scale.config.ts).
+               The LADDER only — the belts and prizes lists below are not
+               windowed and wrap freely. And not ellipsed: a bout's ruleset
+               line is what a planning player came to read, so it pans
+               instead (appAutoScrollLine, which owns the overflow). */
             .rows.ladder .row-title,
             .rows.ladder .row-detail {
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 line-height: 1;
             }
 

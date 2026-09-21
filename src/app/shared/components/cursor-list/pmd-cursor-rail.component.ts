@@ -10,6 +10,7 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
 import { PmdDialogLists } from './pmd-dialog-lists';
+import { AutoScrollOverflowDirective } from '../../directives/auto-scroll-overflow.directive';
 
 /** Unique ids for the description each rail points its list at. */
 let railSeq = 0;
@@ -44,6 +45,7 @@ let railSeq = 0;
     selector: 'app-pmd-cursor-rail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [AutoScrollOverflowDirective],
     host: {
         '[style.display]': 'suppressed() ? "none" : null',
     },
@@ -61,7 +63,7 @@ let railSeq = 0;
                 <span class="glyph" aria-hidden="true">▲</span>
             </button>
             @if (label()) {
-            <span class="list-label">{{ label() }}</span>
+            <span class="list-label" appAutoScrollLine>{{ label() }}</span>
             }
             <span class="counter" aria-hidden="true">{{ counter() }}</span>
             <button
@@ -138,10 +140,12 @@ let railSeq = 0;
                 line-height: 1;
             }
 
+            /* One line, panned rather than ellipsed (appAutoScrollLine,
+               which owns this element's overflow): a rail label names which
+               of a dialog's lists the cursor is in, and "Vault it…" names
+               nothing. The rail must not reflow, so the single line stays. */
             .list-label {
                 min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 white-space: nowrap;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1;

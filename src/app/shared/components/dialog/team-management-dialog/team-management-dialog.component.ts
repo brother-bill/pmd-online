@@ -60,6 +60,7 @@ import {
     pmdGenerations,
 } from '../../../lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 interface MemberMoveDetail {
     name: string;
@@ -202,6 +203,7 @@ const PAD = {
         GridRow,
         GridCell,
         GridCellWidget,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <!-- List mode windows its rows and nothing scrolls (doc 29); the two
@@ -545,7 +547,7 @@ const PAD = {
                                 }
                             </span>
                             <span class="lines">
-                                <span class="name">
+                                <span class="name" appAutoScrollLine>
                                     <span class="slot">{{ slotLabel(member.partySlot) }}</span>
                                     @if (member.shiny) {✨ } {{ member.species }}
                                     <small>Lv {{ member.level }}</small>
@@ -556,7 +558,7 @@ const PAD = {
                                         class="seal"
                                         [registered]="member.registered === true" />
                                 </span>
-                                <span class="stats">{{
+                                <span class="stats" appAutoScrollLine>{{
                                     tab() === 'register'
                                         ? registerLine(member)
                                         : statLine(member)
@@ -967,21 +969,23 @@ const PAD = {
                 min-width: 0;
             }
 
-            /* One line each, ellipsised rather than wrapped — a wrapped line
-               is a taller row, and one taller row desynchronises the measured
-               window from the rows it measured (§6.1). Each states its own
-               box: the unitless 1.3 inherits as a FACTOR, so every line is
-               1.3 × its own font size and the sum above is font-metric-free.
-               Restated here rather than left to inheritance because that sum
-               is what the window rests on, and a reader checking it should
-               not have to find the factor two rules away. */
+            /* One line each rather than wrapped — a wrapped line is a taller
+               row, and one taller row desynchronises the measured window from
+               the rows it measured (§6.1). Each states its own box: the
+               unitless 1.3 inherits as a FACTOR, so every line is 1.3 × its
+               own font size and the sum above is font-metric-free. Restated
+               here rather than left to inheritance because that sum is what
+               the window rests on, and a reader checking it should not have
+               to find the factor two rules away.
+               NOT ellipsised: a member's line can run long (a shiny with a
+               held item and a long species name), and appAutoScrollLine
+               pans it instead of cutting it off — it owns the overflow of
+               both spans. */
             .name,
             .stats {
                 display: block;
                 line-height: 1.3;
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
 
             .anchor-lock {
