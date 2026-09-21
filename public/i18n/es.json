@@ -1368,16 +1368,16 @@
         "rps": {
             "title": "Rock-Paper-Scissors",
             "station": {
-                "label": "Munchlax — Hand Game"
+                "label": "Loudred — Hand Game"
             },
             "hub": {
-                "walk-up": "Munchlax has both hands behind his back and is vibrating slightly.",
-                "after-win": "You BEAT me. That means we have to do it again, that's the rule, that's *my* rule. Tomorrow. I'll be right here.",
-                "after-loss": "Come back whenever! I'll play anyone! I like everyone!",
-                "after-away": "Munchlax keeps his hands behind his back, just in case you turn around."
+                "walk-up": "Loudred has both fists behind his back and is already telling somebody about it.",
+                "after-win": "You BEAT me. …You beat me because you listened. Come back and listen again tomorrow — I'll be right here. You'll hear me.",
+                "after-loss": "Come back any time! I'll play anyone who stands still long enough!",
+                "after-away": "Loudred keeps his fists behind his back, in case you turn round."
             },
             "ui": {
-                "tell-label": "His tell today",
+                "tell-label": "Today's tell",
                 "score": "You {{you}} – {{them}} {{opponent}}",
                 "first-to": "First to {{n}} rounds takes the set. Draws don't count.",
                 "threw": "{{who}} threw {{throw}}.",
@@ -1398,17 +1398,17 @@
                 "scissors": "Scissors"
             },
             "opponent": {
-                "munchlax": {
-                    "name": "Munchlax",
-                    "greet": "Okay okay okay — hands behind your back. Best of three. I've thought about it and three is my favourite number of times to win.",
-                    "tell": "I'm doing {{throw}}. …I wasn't supposed to say that, was I. Well. I've said it now. I'm not taking it back.",
-                    "taunt": "Still doing it, by the way. I said I would.",
-                    "round-win": "How did you— you KNEW. …I told you, didn't I. I told you and then I did it anyway.",
-                    "round-loss": "HA! Bidoof! Bidoof, did you see that one?",
-                    "round-draw": "Same! We did the same one! That's basically friendship.",
-                    "set-win": "Aw. Aw, that's— okay. Okay! You beat me. Now I have to beat you back. That's the rule. That's MY rule.",
-                    "set-loss": "I won. I WON. Somebody write down that I won.",
-                    "again": "Right. New set, hands behind your back. I'm doing the same one. I'm being honest with you."
+                "loudred": {
+                    "name": "Loudred",
+                    "greet": "BEST OF THREE! …Sorry. Best of three. I can do quiet. Watch me do quiet.",
+                    "tell": "I'M GOING WITH {{throw}}. …I did it again, didn't I. Look — I'd only have said it louder later.",
+                    "taunt": "I HAVEN'T CHANGED MY MIND. You'd have heard me change my mind.",
+                    "round-win": "You LISTENED. Nobody listens. …I'm not even cross. I'm mostly impressed.",
+                    "round-loss": "HA! That's ONE! Wobbuffet! WOBBUFFET, did you hear that?",
+                    "round-draw": "Same throw! …That's not nothing, that's two of us with the one idea.",
+                    "set-win": "You took it. You took it because you listened to me — do you know how rarely that goes well for me?",
+                    "set-loss": "THAT'S THE SET! Say it back to me. I want to hear somebody else say it.",
+                    "again": "Again. Same hands, same volume, same me. I'll tell you what I'm doing. I always do."
                 }
             }
         },
@@ -2277,6 +2277,9 @@
                 "name": "Wobbuffet"
             },
             "party": {
+                "name": "Chimecho"
+            },
+            "yard": {
                 "name": "Munchlax"
             },
             "spring": {
@@ -2337,6 +2340,11 @@
                 "2": "That is the same as best of one, only longer.",
                 "3": "…I like longer!"
             },
+            "chimecho-roll-call": {
+                "1": "Four names on a slip and I can tell you exactly who is underground tonight.",
+                "2": "And when they don't hand the slip back?",
+                "3": "Then I stand here until they do. I have stood here longer."
+            },
             "kangaskhan-ledger": {
                 "1": "The Guildmaster came asking after an old ledger again this morning.",
                 "2": "…Mm."
@@ -2389,6 +2397,10 @@
             "munchlax-tell": {
                 "1": "I do not have a tell. Everyone says I have a tell. I don't.",
                 "2": "…Which table were you going to sit at? No reason."
+            },
+            "chimecho-unlisted": {
+                "1": "Persian keeps a ledger for the coins and a ledger for the ledger.",
+                "2": "I keep one slip of paper, and I know where everybody is. …One of us is doing it right."
             },
             "manaphy-approach": {
                 "1": "You may approach.",
