@@ -26,7 +26,12 @@
  * ANIMATED_OBJECTS and its frame count in the manifest.
  */
 
-import { CELL_PX, propDepth } from '../../../shared/lib/home/furniture-draw';
+import {
+    DISTRICT_DEPTHS,
+    districtActorDepth,
+    districtPropDepth,
+    WALKER_FEET_DY,
+} from '../district/district-plumbing';
 
 export interface HubAmbientProp {
     /** `objects/manifest.json` key — must be an ANIMATED strip. */
@@ -41,9 +46,10 @@ export interface HubAmbientProp {
     over: 'ground' | 'water';
     /**
      * A FIXED render depth, opting this prop out of the row sort below.
-     * Below the station labels (50) and the NPCs (40). Nothing in the square
-     * uses one — a prop that does not sort by its row is a prop a player can
-     * be drawn under while standing below it, which is the bug W1 fixed.
+     * Below the station labels (50) and the above-player art (30). Nothing in
+     * the square uses one — a prop that does not sort by its row is a prop a
+     * player can be drawn under while standing below it, which is the bug W1
+     * fixed.
      */
     depth?: number;
     alpha?: number;
@@ -56,20 +62,26 @@ export interface HubAmbientProp {
     marks?: string;
 }
 
-/** Default depth: above the map, below the props and NPCs already staged. */
-export const AMBIENT_DEPTH = 25;
-
 /**
- * Settles a walker level with a bed in the WALKER's favour — same size and
- * same reason as the yard's (`yard-set.ts`): much smaller than half a row, so
- * it decides ties and never an ordering.
+ * The square's scenery band.
+ *
+ * The names below are the SQUARE's spelling of the one outdoor y-sort
+ * rule, which lives in `district/district-plumbing.ts` — W1 wrote it here
+ * first, for flower beds; W8 moved it down a level because the station
+ * keepers, the map's own townsfolk and a teammate's ghost have to sort in the
+ * very same band ("im standing in front of a pokemon but my sprite appears
+ * underneath it", owner 2026-09-20), and a base-class scene cannot reach up
+ * into `hub-world/` for the rule that decides that.
+ *
+ * Kept as aliases rather than rewritten at every call site: the plot's yard
+ * (`yard-set.ts`) and this module's own spec are both written in them, and
+ * one rule under two names beats two rules.
  */
-const WALKER_TIE_BREAK = 0.002;
+export const AMBIENT_DEPTH = DISTRICT_DEPTHS.actor;
 
 /**
- * Where the square's scenery sorts against whoever is walking through it
- * (owner playtest 2026-09-15: "I am appearing underneath flowers around the
- * kecleon shop").
+ * Depth for one ambient prop, from the row its art stands on (owner playtest
+ * 2026-09-15: "I am appearing underneath flowers around the kecleon shop").
  *
  * The beds drew at a FLAT `AMBIENT_DEPTH` of 25 and the walker at
  * `DISTRICT_DEPTHS.player` of 10, so every flower in the square was in front
@@ -77,29 +89,14 @@ const WALKER_TIE_BREAK = 0.002;
  * already had the answer (doc 31 §2.3, D2): a band refined by the row a thing
  * STANDS on, so a prop below you is in front of you and one above you is
  * behind you. This is that rule in world pixels rather than room cells.
- *
- * `feetY` is the bottom of the art, not its centre — a 32px bed anchored at
- * its middle has its feet 16px lower, and sorting by the middle would put the
- * leader behind a bed whose flowers are drawn entirely above them. The `- 1`
- * converts "feet at the bottom edge of row R" to R, exactly as
- * `yardWalkerDepth` does.
  */
-export function ambientSortRow(feetY: number): number {
-    return feetY / CELL_PX - 1;
-}
-
-/** Depth for one ambient prop, from the row its art stands on. */
-export function ambientPropDepth(feetY: number): number {
-    return propDepth(AMBIENT_DEPTH, ambientSortRow(feetY));
-}
+export const ambientPropDepth = districtPropDepth;
 
 /** Depth for the walker, on the props' own scale. */
-export function ambientWalkerDepth(feetY: number): number {
-    return ambientPropDepth(feetY) + WALKER_TIE_BREAK;
-}
+export const ambientWalkerDepth = districtActorDepth;
 
 /**
- * The walking sprite's `y` to its FEET.
+ * The walking sprite's `y` to its FEET — `WALKER_FEET_DY`, re-exported.
  *
  * `HubWorldPlayer` puts a 16×16 Arcade body at offset (8,16) on a 32×32 frame
  * drawn from its centre, so the part of the leader standing on the ground runs
@@ -107,7 +104,7 @@ export function ambientWalkerDepth(feetY: number): number {
  * `src/testing/station-reach.ts` takes one step further down: it wants the
  * body's centre (+8), this wants its bottom.
  */
-export const WALKER_FEET_DY = 16;
+export { WALKER_FEET_DY };
 
 /**
  * The beds, one strip per spot so the square is not five copies of the same

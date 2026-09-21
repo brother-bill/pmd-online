@@ -40,10 +40,26 @@ class FakeSave {
         }
     }
 
-    /** Mirrors SaveService.takeHomeItem: credit first, then drop the layout. */
+    /**
+     * Mirrors SaveService.takeHomeItem: RESERVE the credit, then drop the
+     * layout — and refuse without writing the layout when there is nowhere to
+     * put the piece.
+     *
+     * Deliberately not `bankToStorage`: that is the dungeon-loot path, and its
+     * over-cap surplus lands in the withdraw-only locked bin that the
+     * placement debit cannot reach. A fake that credits the wrong bin passes
+     * while the real editor refuses, which is the bug this spec exists to
+     * catch.
+     */
     async takeHomeItem(itemId: string, patch: Record<string, unknown>) {
-        await this.bankToStorage(itemId, 1);
+        if (
+            !(await this.storeGranted(itemId, 1)) &&
+            !(await this.addToBag(itemId, 1, { enforceCap: true }))
+        ) {
+            return false;
+        }
         await this.updateHome(patch);
+        return true;
     }
 
     async getStorage() {
@@ -84,6 +100,53 @@ class FakeSave {
         } else {
             this.storage.push({ itemId, qty: fits, lockedQty: overflow });
         }
+    }
+
+    /** Mirrors SaveService.storeGranted: UNDER the cap or not at all. */
+    async storeGranted(itemId: string, qty = 1) {
+        const used = this.storage.reduce((sum, e) => sum + e.qty, 0);
+        if (used + qty > this.storageCap) return false;
+        const row = this.storage.find(e => e.itemId === itemId);
+        if (row) row.qty += qty;
+        else this.storage.push({ itemId, qty, lockedQty: 0 });
+        return true;
+    }
+
+    /** Mirrors SaveService.addToBag — all-or-nothing under the bag cap. */
+    async addToBag(itemId: string, qty = 1, opts: { enforceCap?: boolean } = {}) {
+        const row = this.bag.find(e => e.itemId === itemId);
+        if (opts.enforceCap && !row && this.bag.length + 1 > this.bagCap) return false;
+        if (row) row.qty += qty;
+        else this.bag.push({ itemId, qty });
+        return true;
+    }
+
+    /** Mirrors SaveService.withdrawLockedFromStorage: locked → bag, cap-checked. */
+    async withdrawLockedFromStorage(itemId: string, qty = 1) {
+        const row = this.storage.find(e => e.itemId === itemId);
+        if (!row || row.lockedQty < qty) return false;
+        if (!(await this.addToBag(itemId, qty, { enforceCap: true }))) return false;
+        row.lockedQty -= qty;
+        if (row.qty <= 0 && row.lockedQty <= 0) {
+            this.storage = this.storage.filter(e => e !== row);
+        }
+        return true;
+    }
+
+    /** Mirrors SaveService.normalizeStorageOverflow's promote half. */
+    async normalizeStorageOverflow() {
+        const rows = [...this.storage].sort((a, b) => a.itemId.localeCompare(b.itemId));
+        const used = rows.reduce((sum, e) => sum + e.qty, 0);
+        let free = this.storageCap - used;
+        for (const row of rows) {
+            if (free <= 0) break;
+            const promote = Math.min(row.lockedQty, free);
+            if (promote <= 0) continue;
+            free -= promote;
+            row.qty += promote;
+            row.lockedQty -= promote;
+        }
+        this.storage = this.storage.filter(e => e.qty > 0 || e.lockedQty > 0);
     }
 }
 
@@ -361,7 +424,17 @@ describe('HomeEditorStore — inventory truth (doc 22 §4)', () => {
         expect(store.room()!.placed).toEqual([]);
     });
 
-    it('parks an over-cap pick-up in the locked bin instead of destroying it', async () => {
+    /**
+     * The round trip that was broken (owner report 2026-09-20).
+     *
+     * A pick-up used to go through `bankToStorage`, so with the storeroom at
+     * its rank cap the piece landed in the withdraw-only locked bin — which
+     * the placement debit cannot reach. The palette still listed it (the
+     * catalogue counts locked copies), so the player saw a piece they owned,
+     * pressed place, and were told "you have no {{item}} left". `lockedQty`
+     * is saved, so the refresh they tried next reloaded the same dead end.
+     */
+    it('takes an over-cap pick-up somewhere it can be placed from again', async () => {
         const { save, store } = setup(s => {
             stock(s, 'lamp', 1);
             s.storageCap = 1;
@@ -372,12 +445,91 @@ describe('HomeEditorStore — inventory truth (doc 22 §4)', () => {
         await store.place();
         // Fill the cap while the lamp is out on the floor
         save.storage.push({ itemId: 'apple_red', qty: 1, lockedQty: 0 });
-        await store.pickUp();
-        expect(await save.getStorage()).toContainEqual({
-            itemId: 'lamp',
-            qty: 0,
-            lockedQty: 1,
+        expect(await store.pickUp()).toBe(true);
+        // Nowhere under the cap, so the bag — never the locked bin
+        expect(await save.getStorage()).not.toContainEqual(
+            expect.objectContaining({ itemId: 'lamp' }),
+        );
+        expect(save.bag).toContainEqual({ itemId: 'lamp', qty: 1 });
+
+        // …and it goes straight back down, which is the whole bug
+        store.select('lamp');
+        store.setCursor({ x: 4, y: 2 });
+        expect(await store.place()).toBe(true);
+        expect(store.room()!.placed.map(p => p.furnitureId)).toEqual(['lamp']);
+    });
+
+    it('refuses the pick-up when neither storeroom nor bag has room', async () => {
+        const { save, store } = setup(s => {
+            stock(s, 'lamp', 1);
+            s.storageCap = 1;
+            s.bagCap = 0;
         });
+        await store.openEditor();
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        await store.place();
+        save.storage.push({ itemId: 'apple_red', qty: 1, lockedQty: 0 });
+
+        expect(await store.pickUp()).toBe(false);
+        // The piece is still on the floor, not in a bin nothing can reach
+        expect(store.room()!.placed.map(p => p.furnitureId)).toEqual(['lamp']);
+        expect(save.bag).toEqual([]);
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.no-storage-room',
+            tone: 'refusal',
+        });
+    });
+
+    it('heals a save already holding a locked copy, once there is room', async () => {
+        // Exactly the shape a bitten save carries: owned, unplaceable.
+        const { save, store } = setup(s => {
+            s.storage.push({ itemId: 'lamp', qty: 0, lockedQty: 1 });
+            s.storageCap = 4;
+        });
+        await store.openEditor();
+        // The open-time rebalance promoted it back under the cap
+        expect(save.storage).toEqual([{ itemId: 'lamp', qty: 1, lockedQty: 0 }]);
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(true);
+        expect(save.storage).toEqual([]);
+    });
+
+    it('unsticks a locked copy through the bag when the storeroom stays full', async () => {
+        const { save, store } = setup(s => {
+            s.storage.push({ itemId: 'apple_red', qty: 1, lockedQty: 0 });
+            s.storage.push({ itemId: 'lamp', qty: 0, lockedQty: 1 });
+            s.storageCap = 1;
+        });
+        await store.openEditor();
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(true);
+        // One copy left the locked bin; nothing else moved, and the bag slot
+        // it passed through is free again.
+        expect(save.storage).toEqual([{ itemId: 'apple_red', qty: 1, lockedQty: 0 }]);
+        expect(save.bag).toEqual([]);
+    });
+
+    it('says the copy is stuck rather than claiming there is none left', async () => {
+        const { save, store } = setup(s => {
+            s.storage.push({ itemId: 'apple_red', qty: 1, lockedQty: 0 });
+            s.storage.push({ itemId: 'lamp', qty: 0, lockedQty: 1 });
+            s.storageCap = 1;
+            s.bagCap = 0;
+        });
+        await store.openEditor();
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(false);
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.stuck-in-storage',
+            tone: 'refusal',
+        });
+        // Refused, not consumed: the copy is still there to rescue later
+        expect(save.storage).toContainEqual({ itemId: 'lamp', qty: 0, lockedQty: 1 });
+        expect(store.room()!.placed).toEqual([]);
     });
 
     it('keeps carrying a piece while copies remain, and lets go at the last one', async () => {

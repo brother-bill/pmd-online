@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { ColliderSpec } from './district-map';
+import { CELL_PX, propDepth } from '../../../shared/lib/home/furniture-draw';
 
 /**
  * Crisp world-space text at a fixed camera zoom. The implementation moved to
@@ -42,8 +43,34 @@ export const DISTRICT_DEPTHS = {
     patch: 3,
     /** Set dressing and props; the hub and plot both already use 8. */
     prop: 8,
-    /** `PMDAnimationDriver.initSprites`: shadow 9, sprite 10. */
+    /**
+     * `PMDAnimationDriver.initSprites`' own default: shadow 9, sprite 10.
+     *
+     * Nothing on an outdoor map is left there any more — every standing thing
+     * is y-sorted into `actor` below. It is written down because it is what a
+     * freshly built sprite arrives at, and `districtActorDepth` is what it
+     * must be moved to.
+     */
     player: 10,
+    /**
+     * The one band every STANDING thing on an outdoor map shares: the leader,
+     * a teammate's ghost, the station keepers, the map's own townsfolk, and
+     * the scenery they walk between.
+     *
+     * One band, because they all have to sort against EACH OTHER, and two
+     * bands can only ever answer that question one way. Until W8 they were
+     * three: scenery y-sorted at 25, the leader y-sorted into the same 25,
+     * and every Pokémon pinned flat at 40 — so the leader drew under a keeper
+     * they were standing a tile in FRONT of, and under a teammate wherever
+     * the two overlapped ("im standing in front of a pokemon but my sprite
+     * appears underneath it", owner 2026-09-20). A flat depth cannot express
+     * "in front of" at all: it is the same answer from every side.
+     *
+     * The value is the old `AMBIENT_DEPTH`, which is what the square's
+     * flowers and the plot's yard already sort in, so the shipped scenery
+     * ordering is unchanged and the Pokémon simply join it.
+     */
+    actor: 25,
     /**
      * Art that draws OVER the player (cliffs, hut tops — doc 32 §2).
      *
@@ -56,17 +83,100 @@ export const DISTRICT_DEPTHS = {
      * two bands could meet at all.
      */
     above: 30,
-    /** Station keepers: above the map's own set dressing, below the signs. */
-    stationNpc: 40,
     /**
-     * Road signposts. Above the keepers, below the walk-up prompt — which is
-     * the only other world text and now the only one that MOVES.
+     * Road signposts. Above everything that walks, below the walk-up prompt —
+     * which is the only other world text and now the only one that MOVES.
      */
     stationLabel: 50,
-    /** Ghost sprites and their name labels. */
-    ghost: 40,
+    /** A ghost's floating name label — never y-sorted; it is UI, not a body. */
     ghostLabel: 60,
 } as const;
+
+/**
+ * The y-sort (doc 31 §2.3, W1, W8) — one rule, in world pixels.
+ *
+ * `feetY` is where a thing TOUCHES THE GROUND, not where its art is anchored:
+ * sorting by the middle of a sprite puts a walker behind a flower bed whose
+ * petals are drawn entirely above them, and puts them in front of a keeper
+ * they are standing behind. The `- 1` converts "feet at the bottom edge of
+ * row R" to R, exactly as `yardWalkerDepth` does.
+ *
+ * Continuous, not rounded to whole rows: two Pokémon a few pixels apart still
+ * order correctly, and `CELL_PX` is only the scale that keeps a whole map's
+ * worth of rows inside one band (the square is 44 rows → 0.44, and the band
+ * above it is 5 clear).
+ */
+export function districtSortRow(feetY: number): number {
+    return feetY / CELL_PX - 1;
+}
+
+/** Depth for a PROP standing with its feet at `feetY`. */
+export function districtPropDepth(feetY: number): number {
+    return propDepth(DISTRICT_DEPTHS.actor, districtSortRow(feetY));
+}
+
+/**
+ * Settles a body level with a prop in the BODY's favour — much smaller than
+ * half a row, so it decides ties and never an ordering. Every body carries
+ * the same one, so two Pokémon on the same row are settled by the display
+ * list, not by which of them happens to be the local player.
+ */
+export const ACTOR_TIE_BREAK = 0.002;
+
+/**
+ * Depth for a BODY — anything with feet that stands on this map: the leader,
+ * a station keeper, a townsfolk, a teammate's ghost.
+ *
+ * Its shadow goes one notch under it (`depth - SHADOW_DEPTH_GAP`): the shadow
+ * belongs to that body and must never be sorted away from it.
+ */
+export function districtActorDepth(feetY: number): number {
+    return districtPropDepth(feetY) + ACTOR_TIE_BREAK;
+}
+
+/** How far under its own body a PMD shadow sprite sits. */
+export const SHADOW_DEPTH_GAP = 0.001;
+
+/**
+ * A standing Pokémon sprite's `y` to its FEET.
+ *
+ * `HubWorldPlayer` puts a 16×16 Arcade body at offset (8,16) on a 32×32 frame
+ * drawn from its centre, so the part of the leader standing on the ground
+ * runs from `sprite.y` to `sprite.y + 16`.
+ *
+ * The SAME constant for every Pokémon, deliberately, and not each sprite's
+ * own `displayHeight / 2`. PMD frame sizes differ per species AND per
+ * animation — `AnimData.xml` gives Idle and Walk their own `FrameHeight` —
+ * so a measured offset would make a walking peer pop a row forward and back
+ * as their animation changed. A shared constant cancels out entirely when two
+ * Pokémon are compared, which reduces "who is in front" to "who is further
+ * down the map", which is the whole question.
+ */
+export const WALKER_FEET_DY = 16;
+
+/** Depth for a standing Pokémon, from the sprite's own position. */
+export function monDepth(sprite: { y: number }): number {
+    return districtActorDepth(sprite.y + WALKER_FEET_DY);
+}
+
+/**
+ * Put a Pokémon and its shadow on their row.
+ *
+ * Guarded on the depth actually changing: Phaser queues a scene-wide display
+ * list sort on every `setDepth`, even one that sets the value it already had,
+ * and this runs per ghost per frame.
+ */
+export function sortMonByFeet(
+    sprite: { y: number; depth: number; setDepth(depth: number): unknown },
+    shadow?: { depth: number; setDepth(depth: number): unknown },
+): number {
+    const depth = monDepth(sprite);
+    if (sprite.depth !== depth) sprite.setDepth(depth);
+    if (shadow && shadow.depth !== depth - SHADOW_DEPTH_GAP) {
+        shadow.setDepth(depth - SHADOW_DEPTH_GAP);
+    }
+    return depth;
+}
 
 /**
  * Build the static colliders for an `obstacles` object layer.

@@ -11,6 +11,7 @@ import { getPMDMove } from '../../pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../input/gamepad-poll';
 import { DIRECTION_OFFSETS, manhattan } from '../grid-util';
+import { gridWalkSpeedPxPerSec } from '../grid-walk';
 
 interface MovementInput {
     dx: number;
@@ -21,8 +22,6 @@ interface MovementInput {
 export class DungeonPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
     public shadow!: Phaser.GameObjects.Sprite;
-    private readonly BASE_SPEED = 96; // pixels per second
-    private readonly FAST_SPEED_MULTIPLIER = 4; // Speed multiplier when B key is held
 
     public currentGridPosition: { x: number; y: number };
     private targetGridPosition: { x: number; y: number } | null = null;
@@ -403,12 +402,9 @@ export class DungeonPlayer {
         const dt = delta / 1000;
 
         // If user toggles space mid-step, we read this.isSpaceHeld each frame
-        // to adjust movement speed
-        const baseSpeed = this.BASE_SPEED;
-        const fastSpeed = this.BASE_SPEED * this.FAST_SPEED_MULTIPLIER;
-        const currentSpeed = this.isRunHeld ? fastSpeed : baseSpeed;
-
-        const moveDistance = currentSpeed * dt;
+        // to adjust movement speed. The pace is shared with every follower
+        // (grid-walk.ts) — allies and enemies size their walk tween from it.
+        const moveDistance = gridWalkSpeedPxPerSec(this.isRunHeld) * dt;
 
         const targetWorldX = tileToWorld(this.targetGridPosition.x);
         const targetWorldY = tileToWorld(this.targetGridPosition.y);
@@ -442,6 +438,23 @@ export class DungeonPlayer {
             this.shadow.x = this.sprite.x;
             this.shadow.y = this.sprite.y;
         }
+    }
+
+    /**
+     * Wall-clock left in the leader's own step, or 0 when he is not stepping.
+     *
+     * This is what the rest of the party matches its walk tween to
+     * (`TurnEngine.stepDurationMs`), so the whole team lands on its new tile
+     * in the same frame. Measured from the SPRITE, not from the grid, so a
+     * follower whose decision resolved a frame or two into the leader's step
+     * is handed the time that is actually left rather than a full step it
+     * would finish late.
+     */
+    public remainingStepDurationMs(): number {
+        if (!this.isMoving || !this.targetGridPosition || !this.sprite?.scene) return 0;
+        const dx = tileToWorld(this.targetGridPosition.x) - this.sprite.x;
+        const dy = tileToWorld(this.targetGridPosition.y) - this.sprite.y;
+        return (Math.hypot(dx, dy) / gridWalkSpeedPxPerSec(this.isRunHeld)) * 1000;
     }
 
     /** Input freeze while the warp flight plays (classic PMD teleport). */

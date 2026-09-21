@@ -146,6 +146,82 @@ Every status application, tick, and expiry must be visible:
   the spec mentions — statuses are guaranteed to be textual there even
   before VFX polish lands.
 
+## §5 What clears a status — and the Wonder Tile ruleset (2026-09-20)
+
+Three things end a status, and they are deliberately not interchangeable:
+
+| Clearer | Reach | Where |
+|---|---|---|
+| **Floor change / faint** | everything, boons included | `StatusEngine.clearAll` |
+| **An item** (berry, Heal Seed, orb) | the one status it names | `StatusEngine.cure` |
+| **A Wonder Tile** | the timed afflictions only — the table below | `StatusEngine.clearWonderTileCurable` |
+
+Until 2026-09-20 the Wonder Tile was **stat-only**: it reset stat stages and
+travel speed and left every status condition exactly where it was. You could
+step onto one asleep, confused and badly poisoned and walk off it asleep,
+confused and badly poisoned. That is the gap this section closes.
+
+### The rule
+
+A Wonder Tile cures a status **unless** one of these is true:
+
+1. **It is a boon the holder put on itself** (`beneficial`). A tile that
+   stripped your own Reflect would be a hazard wearing a boon's sprite.
+2. **It has no timer** (`duration === null`). In EoS that is exactly the
+   class that lasts until an *item* clears it or the floor ends — which is
+   the exception as stated: poison, and anything else that cannot be cured
+   without an item.
+
+Both facts are already in `STATUS_META`, so the partition is **derived**
+(`curableByWonderTile`) rather than hand-kept, and both halves are
+enumerated and locked in `status-engine.spec.ts` — a new status lands on one
+of the two lists on purpose, or that spec goes red.
+
+### Cured by a Wonder Tile
+
+| Status | Why a tile may end it |
+|---|---|
+| Sleep | Timed. Chesto Berry is the fast way out; waiting is the slow one, and the tile is the shortcut. |
+| Paralysis | Timed (Cheri Berry). The jolt wears off on its own. |
+| Freeze | Timed, and already broken early by any fire hit. |
+| Confusion | Timed (Persim Berry) — the doc's own cure line for it is literally "walk it off". |
+| Yawn | Timed; the drowsiness passes before it becomes sleep. |
+| Cringe | One turn. It would be gone next turn anyway. |
+| Recharging | One turn. Same. |
+| Petrified | Timed, and any hit already breaks it — a tile plainly can. |
+| Immobilized | Timed, and positional: standing on the tile shrugs the grip. |
+| Infatuation | Timed; the charm breaks. |
+| Taunt | Timed; the jeer is forgotten. |
+| Encore | Timed; the move lock is released. |
+| Curse | Timed bleed; it runs out on its own. |
+
+### NOT cured by a Wonder Tile
+
+| Status | Why not |
+|---|---|
+| Poison | Needs an item (Pecha Berry, Heal Seed). Untimed. **The exception as stated by the owner.** |
+| Bad Poison | Same, and worse. |
+| Burn | Needs an item (Rawst Berry). Untimed — same class as poison. |
+| Leech Seed | Untimed *and* sourced: it belongs to whoever planted it, and comes off with a Heal Seed or by leaving the floor, not by standing somewhere. |
+| Protect | A boon the holder cast on itself. |
+| Reflect | Ditto. |
+| Light Screen | Ditto. |
+| Safeguard | Ditto — and stripping it would make the tile a way to *open* someone up to a status. |
+| Mist | Ditto. |
+
+### Notes
+
+- The tile fires for **whoever stands on it**, every time — it is
+  `kind: 'tile'` in `trap-table.ts`: permanent scenery, drawn from floor
+  build, never consumed. An enemy can walk its own paralysis off one too.
+- It draws **no RNG**. It is not a roll, which is what keeps it out of the
+  seeded-stream ordering the combat golden pins (doc 10 §2).
+- It says nothing about statuses when it cured none — no phantom
+  "recovered!" line on a stepper that only had poison.
+- `BALANCE.wonderTileMaxStatusesCured` caps how many one tile may shake off
+  (99 = all of them, EoS behaviour). A future "one at a time" ruling is a
+  number there, not a rewrite.
+
 ## Definition of done (M1)
 
 - [ ] Status engine with the 10 launch conditions, immunities, boss caps

@@ -628,17 +628,26 @@ export const DungeonTurnStore = signalStore(
             });
             return { totalDamage };
         },
-        /** Trip trap scatter: one item off a random CLEAN pile — a sticky
-         *  pile cannot be dropped, which is the point of it being sticky. */
+        /**
+         * Trip trap scatter: one item off a random CLEAN pile — a sticky
+         * pile cannot be dropped, which is the point of it being sticky.
+         *
+         * `randInt`, not `Math.random`, for the same reason its two
+         * neighbours say so: this is a gameplay roll, drawn from the seeded
+         * stream at the one point per round the trap steps are drained
+         * (doc 10 §2). It was the last raw `Math.random` left anywhere under
+         * `lib/dungeon/`, and it meant a party that walked over a Trip Trap
+         * scattered a DIFFERENT item on every client — the floor and the
+         * bags then disagreed about what was on the ground, with nothing in
+         * the state hash able to see it.
+         */
         dropRandomItem(): string | null {
             const droppable = store
                 .inventory()
                 .map((slot, index) => ({ slot, index }))
                 .filter(e => !e.slot.sticky);
             if (droppable.length === 0) return null;
-            const { slot: dropped, index: idx } = droppable[
-                Math.floor(Math.random() * droppable.length)
-            ];
+            const { slot: dropped, index: idx } = droppable[randInt(droppable.length)];
             patchState(store, s => {
                 const updated = s.inventory
                     .map((item, i) => (i === idx ? { ...item, count: item.count - 1 } : item))

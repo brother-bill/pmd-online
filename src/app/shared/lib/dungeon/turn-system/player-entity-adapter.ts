@@ -75,6 +75,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return this.player.isRunHeld;
     }
 
+    /** Wall-clock left in the leader's step — the party walks to this. */
+    remainingStepDurationMs(): number {
+        return this.player.remainingStepDurationMs();
+    }
+
     /** Warp: grid + sprite + camera together (see DungeonPlayer.warpTo). */
     warpTo(pos: GridPosition): void {
         this.player.warpTo(pos.x, pos.y);
@@ -328,7 +333,9 @@ export class PlayerEntityAdapter implements DungeonEntity {
             this.badges.destroy();
             this.badges = undefined;
         }
-        this.badges ??= new StatusBadgeRig(sprite.scene, sprite);
+        // `stats` is read through the adapter, not captured: a mega evolution
+        // swaps the whole object, and the arrows follow the live one.
+        this.badges ??= new StatusBadgeRig(sprite.scene, sprite, { stats: () => this.stats });
         return this.badges;
     }
 

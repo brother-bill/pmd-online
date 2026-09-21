@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FISHING_JUNK } from '../../../shared/config/fishing.config';
+import { getItemDef } from '../../../shared/config/item-registry';
 import type { FishingCatch } from '../../../shared/lib/fishing/fishing-roll';
 import {
     emptyFishingRecord,
@@ -22,6 +23,9 @@ import { TownRecordsService } from '../town-records/town-records.service';
 interface FishingSeams {
     resolvePokemon(caught: Extract<FishingCatch, { kind: 'pokemon' }>): Promise<void>;
     resolveJunk(caught: Extract<FishingCatch, { kind: 'junk' }>): Promise<void>;
+    /** What the machine put on the hook, waiting for the landing to claim it. */
+    pendingCatch: FishingCatch | null;
+    resolveLanding(): Promise<void>;
 }
 
 function pokemonCatch(
@@ -162,6 +166,46 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         await seams.resolveJunk({ kind: 'junk', junk: lines, berryItemId: null });
         expect(markBeat).not.toHaveBeenCalled();
         expect(earnMoney).toHaveBeenCalledWith(BALANCE.fishPearlMoney);
+    });
+
+    // ─── The catch card (presentation projection, 2026-09-20) ───
+
+    it('publishes a catch card from the same roll the landing resolves', async () => {
+        seams.pendingCatch = pokemonCatch({ shiny: true, tier: 'rare', sizeCm: 61 });
+        await seams.resolveLanding();
+        expect(service.lastCatch()).toEqual({
+            kind: 'pokemon',
+            label: 'Magikarp',
+            species: 'Magikarp',
+            shiny: true,
+            sizeCm: 61,
+            tier: 'rare',
+        });
+        // Leaving the pond takes the card with it — a stale card over a
+        // fresh cast would be the overlay claiming a fish nobody caught.
+        service.end();
+        expect(service.lastCatch()).toBeNull();
+    });
+
+    it('a berry card carries the registry name and the CDN texture', async () => {
+        const berry = FISHING_JUNK.find(j => j.kind === 'berry')!;
+        seams.pendingCatch = { kind: 'junk', junk: berry, berryItemId: 'pecha_berry' };
+        await seams.resolveLanding();
+        const card = service.lastCatch()!;
+        expect(card.kind).toBe('junk');
+        expect(card.junkKind).toBe('berry');
+        expect(card.label).toBe(getItemDef('pecha_berry')!.name);
+        expect(card.itemTexture).toBe(getItemDef('pecha_berry')!.texture);
+    });
+
+    it('junk with no art still gets a SHORT label, not the log sentence', async () => {
+        const bigPearl = FISHING_JUNK.find(j => j.id === 'big-pearl')!;
+        seams.pendingCatch = { kind: 'junk', junk: bigPearl, berryItemId: null };
+        await seams.resolveLanding();
+        // The TranslationService double answers with the key, so this pins
+        // WHICH key the card asks for — the short one, not `junk.bigPearl`.
+        expect(service.lastCatch()?.label).toBe('story.fishing.ui.catch.bigPearl');
+        expect(service.lastCatch()?.junkKind).toBe('money');
     });
 
     it('pearls pay out on the spot', async () => {
