@@ -21,7 +21,7 @@ import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { ProgressService } from '../../services/progress/progress.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
@@ -435,8 +435,10 @@ export class LandingScene extends DistrictScene {
             const species = String(npc.props['species']);
             try {
                 const info = getPMDSpriteInfo(species);
+                // Townsfolk on the beach stand where the map put them —
+                // no walk path, so no Walk atlas.
                 const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, info.name, {
-                    animations: HUB_NPC_ANIMATIONS,
+                    animations: HUB_STATION_ANIMATIONS,
                 });
                 if (!manager || !this.scene.isActive()) continue;
                 const driver = new PMDAnimationDriver(this, manager);

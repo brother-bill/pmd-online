@@ -25,8 +25,11 @@
  * - HubWorldPlayer.ts: playWalk, setIdle, playAttack, emotes via
  *   resolveAttackAnim.
  * - district.scene.ts station NPCs (createStation): setIdle('down')
- *   only → 'Idle' plus its 'Walk' fallback. Every outdoor map's keepers
- *   come through it, the square's included.
+ *   only → 'Idle', and 'Walk' ONLY on a variant whose manifest has no
+ *   'Idle' (`ANIMATION_FALLBACKS`, resolved in `loadVariant`). Every
+ *   outdoor map's keepers come through it, the square's included, as do
+ *   the Landing's and the Grounds' ambient townsfolk and the yard's wares
+ *   keeper — none of them has a walk path.
  * - hub-world.scene.ts ghosts + cutscene-stage.ts: script data / peer
  *   emotes can play arbitrary animations. Ghosts take the WIDE set for
  *   their role (a peer's moveset is not ours to read); cutscenes DECLARE
@@ -46,7 +49,50 @@
 /** A list of manifest animation names to load, or undefined for all of them. */
 export type SpriteAnimationSet = readonly string[] | undefined;
 
-/** Hub station NPCs: they stand at a counter and idle (setIdle only). */
+/**
+ * What to load INSTEAD when a variant's manifest does not list a name the
+ * set asked for — read by `PokemonSpriteManager.loadVariant`, first entry
+ * the variant actually has wins.
+ *
+ * This is the load-time half of `PMDAnimationDriver`'s `FALLBACK_ANIMS`,
+ * and it exists so the two halves cost ONE atlas rather than two. `setIdle`
+ * has always fallen back to a slowed Walk on a species whose dump has no
+ * `Idle` (a fair number of them: the PMDO dumps are per-sprite volunteer
+ * work), and the old way to make that safe was to put 'Walk' in every set
+ * that had 'Idle' in it — so every standing keeper in town fetched an
+ * eight-direction Walk atlas on the chance that it might be the one that
+ * needed it. Declared here instead, the substitution happens against the
+ * manifest, once the manager knows which case it is in.
+ *
+ * Keep the two spellings in step: a fallback the driver would not reach
+ * for is art nobody plays, and a driver fallback missing here is a blank
+ * sprite until the on-demand repair lands.
+ */
+export const ANIMATION_FALLBACKS: Readonly<Record<string, readonly string[]>> = {
+    Idle: ['Walk'],
+};
+
+/**
+ * Anything that stands still: station keepers, ambient townsfolk, the
+ * gallery's target dummy. They are created, `setIdle`'d once, and never
+ * play anything else — `district.scene.ts` re-idles a keeper to face an
+ * aside and that is the whole repertoire.
+ *
+ * One animation, and `ANIMATION_FALLBACKS` covers the species that has no
+ * `Idle`: it loads Walk INSTEAD, never both. A standing NPC that turns out
+ * to need more (a cutscene that stages the real keeper rather than a twin)
+ * repairs itself through `PMDAnimationDriver` → `loadAnimations()`.
+ */
+export const HUB_STATION_ANIMATIONS: readonly string[] = ['Idle'];
+
+/**
+ * Hub bodies that MOVE without a moveset to read: peer ghosts walking the
+ * square, the house residents a room's mood sends wandering. Idle and Walk
+ * both, because both get played.
+ *
+ * Not for a body that only stands — that is `HUB_STATION_ANIMATIONS`, and
+ * the difference is one eight-direction atlas group per species per room.
+ */
 export const HUB_NPC_ANIMATIONS: readonly string[] = ['Idle', 'Walk'];
 
 /**
