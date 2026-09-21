@@ -5,9 +5,11 @@ import type { FloorSimState } from './floor-state';
 import {
     applyEvent,
     clampAllowance,
+    isDowned,
     isEnemyDefeated,
     isItemClaimed,
     isSparring,
+    peerAt,
     roundComplete,
     roundLaggards,
 } from './floor-state';
@@ -33,6 +35,18 @@ interface BufferedPeerHit {
 
 /** Live HP the host reads from presence when a match needs it. */
 export type PeerVitals = Record<string, { hp: number; maxHp: number } | undefined>;
+
+/**
+ * Intents that are a TURN — the things a defeated player can no longer do.
+ * Claims, drops, KO reports and the like are consequences of an action
+ * already spent (or somebody else's), so they are not listed here.
+ */
+const ACTION_INTENTS: ReadonlySet<FloorIntent['kind']> = new Set<FloorIntent['kind']>([
+    'move',
+    'attack',
+    'wait',
+    'throwItem',
+]);
 
 /**
  * Host-side intent validation (design doc 10 §2): the floor host runs this
@@ -136,6 +150,13 @@ export class FloorHost {
      * Returns the ordered events to broadcast, or [] when rejected.
      */
     validate(state: FloorSimState, from: string, intent: FloorIntent): FloorEvent[] {
+        // A downed player takes no turns (owner report 2026-09-21): they are
+        // out of the round until a revive, so an action intent from them is
+        // dropped OUTRIGHT rather than rejected — a `moveRejected` would warp
+        // a body that is not supposed to be walking anywhere. Everything else
+        // (chat lives off this channel entirely, and being revived is
+        // somebody ELSE's intent) still goes through.
+        if (isDowned(state, from) && ACTION_INTENTS.has(intent.kind)) return [];
         switch (intent.kind) {
             case 'move': {
                 // Moves carry ABSOLUTE positions and are (almost) always
@@ -147,10 +168,15 @@ export class FloorHost {
                 // won't spend past the allowance. The one hard rejection
                 // is a same-tile race: the loser must roll back or the two
                 // screens disagree about who stands where.
+                //
+                // `peerAt` counts only players who are STANDING: a fallen
+                // teammate reserves nothing, so walking over the tile they
+                // died on is an ordinary step. It used to be an 'occupied'
+                // rejection, and the rollback that followed is the "players
+                // couldn't walk past me and end up getting teleported back"
+                // in the 2026-09-21 owner report.
                 const peer = state.peers[from];
-                const occupant = Object.values(state.peers).find(
-                    p => p.peerId !== from && p.pos.x === intent.to.x && p.pos.y === intent.to.y,
-                );
+                const occupant = peerAt(state, intent.to, from);
                 if (occupant) {
                     // PMD swap (mirrors the local-ally rule): a DELIBERATE
                     // step into a teammate (intent.swap — the mover's own
@@ -329,9 +355,10 @@ export class FloorHost {
                 // In-session co-op revive (doc 10 §5): the reviver consumed
                 // their own Reviver Seed locally — inventories are
                 // client-authoritative, so the host just orders the event.
-                return [
-                    this.emit({ kind: 'peerRevived', peerId: intent.targetPeerId, byPeerId: from }),
-                ];
+                // Refused for anyone who is not actually down, so two
+                // teammates racing to the same body only spend one seed's
+                // worth of shared state.
+                return this.revivePeer(state, intent.targetPeerId, from);
 
             case 'attackHitPeer': {
                 // Friendly fire between teammates (confusion, room-wide
@@ -432,13 +459,17 @@ export class FloorHost {
     // ─── sparring (doc 25 §5/§6) ───
 
     /**
-     * Order a KO. `presenceHp` is the HOST's own presence view of that
-     * peer's HP, not a number the reporter sent: HP is owner-authoritative,
-     * but "I am down" decides a match, so the host will only order a faint
-     * it can independently see. An unknown peer (no presence yet) reports
-     * `undefined` and is refused — the sweep forfeits genuinely absent
-     * fighters, which is the honest outcome for someone who vanished rather
-     * than fell.
+     * Order a KO — on ANY floor, co-op or arena (owner report 2026-09-21).
+     *
+     * `presenceHp` is the HOST's own presence view of that peer's HP, not a
+     * number the reporter sent: HP is owner-authoritative, but a faint takes
+     * a player off the shared board and out of the round (and decides a
+     * match), so the host will only order one it can independently see. An
+     * unknown peer (no presence yet) reports `undefined` and is refused —
+     * the sweep removes genuinely absent players, which is the honest
+     * outcome for someone who vanished rather than fell. That also makes
+     * this safe to re-assert: the reporter replays its faint until the
+     * ordered event comes back, and every repeat past the first is a no-op.
      */
     faintPeer(
         state: FloorSimState,
@@ -446,14 +477,30 @@ export class FloorHost {
         by: string | undefined,
         presenceHp: number | undefined,
     ): FloorEvent[] {
+        if (!state.peers[peerId]) return []; // not in this floor's roster
+        if (isDowned(state, peerId)) return []; // idempotent
         const match = state.match;
-        if (!match || match.result !== undefined) return [];
-        if (!match.seats.includes(peerId)) return []; // spectators can't faint
-        if (match.fainted.includes(peerId) || match.forfeited.includes(peerId)) return [];
+        if (match) {
+            if (match.result !== undefined) return [];
+            if (!match.seats.includes(peerId)) return []; // spectators can't faint
+            if (match.fainted.includes(peerId) || match.forfeited.includes(peerId)) return [];
+        }
         if (presenceHp === undefined || presenceHp > 0) return [];
         this.dropPendingHitsFrom(peerId);
         const events = [this.emit({ kind: 'peerFainted', peerId, by })];
         return this.appendVerdict(state, events, 'ko');
+    }
+
+    /**
+     * Order a revive (doc 10 §5). The reviver spent their own Reviver Seed —
+     * inventories are client-authoritative — so the host validates only that
+     * there is someone down to stand back up, and orders it once. The
+     * revived client re-places its own body (nearest free tile if the one it
+     * fell on is taken now) and reports the result as an ordinary move.
+     */
+    revivePeer(state: FloorSimState, peerId: string, by: string): FloorEvent[] {
+        if (!isDowned(state, peerId)) return [];
+        return [this.emit({ kind: 'peerRevived', peerId, byPeerId: by })];
     }
 
     /** A seat gave up — by choice, or because the sweep proved them gone. */
@@ -505,6 +552,11 @@ export class FloorHost {
      * Append `matchEnded` when the elimination that just happened decided
      * the game. Replayed over a scratch state so the verdict is read from
      * the world AFTER the faint/forfeit lands, not before it.
+     *
+     * On a CO-OP floor there is no verdict to decide, but the round check
+     * below still runs — and it is the half of the soft-lock fix that makes
+     * the fight keep moving the instant someone goes down, rather than at
+     * the next action or the 60s AFK backstop.
      */
     private appendVerdict(
         state: FloorSimState,
@@ -513,10 +565,11 @@ export class FloorHost {
     ): FloorEvent[] {
         let scratch = state;
         for (const event of events) scratch = applyEvent(scratch, event);
-        if (!scratch.teams || !scratch.match) return events;
-        const verdict = decideByElimination(scratch.teams, scratch.match, cause);
-        if (!verdict) {
-            // Still a live match — but losing a fighter can complete the
+        const match = scratch.match;
+        const verdict =
+            scratch.teams && match ? decideByElimination(scratch.teams, match, cause) : null;
+        if (!verdict || !match) {
+            // Still a live floor — but losing a fighter can complete the
             // round for everyone left standing (they are no longer waited
             // on), so the round has to be re-checked right here
             if (roundComplete(scratch)) this.closeRound(scratch, events);
@@ -527,7 +580,7 @@ export class FloorHost {
                 kind: 'matchEnded',
                 winnerTeam: verdict.winnerTeam,
                 reason: verdict.reason,
-                game: scratch.match.game,
+                game: match.game,
             }),
         );
         return events;

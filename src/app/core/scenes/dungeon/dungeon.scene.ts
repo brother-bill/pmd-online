@@ -37,6 +37,8 @@ import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/part
 import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-sheets';
+import type { StatusBadgeRig } from '../../../shared/lib/dungeon/badges/status-badge-rig';
+import { reconcilePeerStatusRigs } from '../../../shared/lib/dungeon/badges/peer-status-rigs';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
@@ -71,11 +73,9 @@ import type {
     GridPosition,
     SpawnOptions,
     SecondaryTerrainKind,
-    StatusType,
     WeatherType,
 } from '../../../shared/lib/dungeon/turn-system';
 import {
-    STATUS_META,
     isReplicatedEnemyId,
     leaderSwitchRefusalKey,
     repointPartyCarry,
@@ -380,8 +380,8 @@ export class DungeonScene extends BaseScene {
     private emoteStage?: EmoteStage;
     /** '…' markers over players who spent their round allowance ('self' | peerId). */
     private waitMarkers = new Map<string, Phaser.GameObjects.Text>();
-    /** Status glyphs floated over teammate ghosts (presence-fed). */
-    private ghostStatusMarkers = new Map<string, Phaser.GameObjects.Text>();
+    /** Status badge rows floated over teammate ghosts (presence-fed). */
+    private ghostStatusRigs = new Map<string, StatusBadgeRig>();
     private lastPresenceSync = 0;
     /** Peer stand-ins staged during the boss intro; destroyed when it ends. */
     private bossStandIns: CutsceneActor[] = [];
@@ -1049,6 +1049,10 @@ export class DungeonScene extends BaseScene {
         this.reconcileGhosts();
         this.reconcileReplicatedEnemies();
         this.reassertPendingDefeats();
+        // Our own KO rides the same back-stop as our enemy kills: the host
+        // cross-checks it against the HP published a few lines above, so the
+        // first report can legitimately beat its own evidence.
+        this.floorSync.reassertSelfFaint();
         this.reconcileSelfPosition();
     }
 
@@ -1177,10 +1181,24 @@ export class DungeonScene extends BaseScene {
      * sends the revive through the floor host.
      */
     private tryReviveFallenTeammate(myPos: GridPosition): void {
+        // A revived teammate can fall again on the same floor: forget the
+        // seed we already spent on them (and the hint we already gave) the
+        // moment they are back up, or the second rescue is impossible.
+        for (const peerId of [...this.revivesSent]) {
+            if (!this.floorSync.isDownedShared(peerId)) this.revivesSent.delete(peerId);
+        }
+        for (const peerId of [...this.fallenHinted]) {
+            if (!this.floorSync.isDownedShared(peerId)) this.fallenHinted.delete(peerId);
+        }
         const fallen = this.session
             .peersOnFloor(this.dungeonTurnStore.floorNumber())
             .find(p => p.hp <= 0 && p.maxHp > 0 && p.x === myPos.x && p.y === myPos.y);
         if (!fallen || this.revivesSent.has(fallen.peerId)) return;
+        // Spend nothing until the HOST agrees they are down: presence can
+        // show hp<=0 a beat before the ordered `peerFainted` lands, and the
+        // host refuses a revive for someone it does not yet have on the
+        // downed list — which would burn the seed for nothing.
+        if (!this.floorSync.isDownedShared(fallen.peerId)) return;
         // Plain seed spends first; the premium Max Reviver Seed only as a
         // fallback (same order as the engine's own faint intercept)
         const seedKey = ['reviver_seed', 'max_reviver_seed'].find(key =>
@@ -1208,12 +1226,34 @@ export class DungeonScene extends BaseScene {
         if (!adapter || adapter.stats.hp > 0 || !this.turnEngine) return;
 
         // Spectator-down model (doc 10 §5): the engine kept running while
-        // we were down — the revive just stands us back up mid-loop
+        // we were down — the revive just stands us back up mid-loop, on the
+        // nearest free tile when our own was taken while we lay there.
         this.turnEngine.reviveDownedPlayer(Math.floor(adapter.stats.maxHp / 2));
         const rescuer = this.session.peers().find(p => p.peerId === byPeerId);
         this.dungeonTurnStore.addMessage(
             `${rescuer?.name ?? 'A teammate'} revived you! Back on your feet!`,
         );
+        this.rejoinFloorAfterRevive();
+    }
+
+    /**
+     * Back on our feet: put the party's view of us back where the body
+     * actually stood up (`reviveDownedPlayer` may have shifted us off an
+     * occupied tile) and publish our restored HP without waiting out the
+     * presence throttle — the teammates standing over us are still holding
+     * a downed mirror and a 0-HP ghost until both of those land.
+     *
+     * The shared roster itself is already repaired: `peerRevived` cleared us
+     * from `downed`, so we gate the round again from the host's event, not
+     * from this report.
+     */
+    private rejoinFloorAfterRevive(): void {
+        const adapter = this.playerAdapter;
+        if (!adapter || !this.floorSync.isSyncing()) return;
+        // No `spd`: this is a position announcement like the drift repair's,
+        // not a step — standing back up is not the revived player's turn.
+        this.floorSync.reportMove({ ...adapter.position }, this.roomIndexAt(adapter.position));
+        this.lastPresenceSync = 0;
     }
 
     private roomIndexAt(pos: GridPosition): number {
@@ -1307,9 +1347,13 @@ export class DungeonScene extends BaseScene {
     ): void {
         if (!this.entityGrid) return;
         // A peer is off the combat grid when downed OR waiting on the stairs
-        // (done with the floor) — enemies ignore them either way
-        const outOfPlay = (p?: { hp: number; atStairs?: number }) =>
-            !!p && (p.hp <= 0 || p.atStairs === 1);
+        // (done with the floor) — enemies ignore them either way.
+        // `isDownedShared` is the HOST-ORDERED half: presence is a 100ms
+        // sample each client takes on its own clock, so leaning on it alone
+        // meant the tile a teammate fell on stayed solid here for a beat
+        // after the host had already freed it for everyone.
+        const outOfPlay = (p?: { peerId: string; hp: number; atStairs?: number }) =>
+            !!p && (p.hp <= 0 || p.atStairs === 1 || this.floorSync.isDownedShared(p.peerId));
         for (const [peerId, mirror] of this.peerMirrors) {
             const peer = onFloor.find(p => p.peerId === peerId);
             if (!present.has(peerId) || outOfPlay(peer)) {
@@ -1577,8 +1621,8 @@ export class DungeonScene extends BaseScene {
         this.peerMirrors.clear();
         for (const marker of this.waitMarkers.values()) marker.destroy();
         this.waitMarkers.clear();
-        for (const marker of this.ghostStatusMarkers.values()) marker.destroy();
-        this.ghostStatusMarkers.clear();
+        for (const rig of this.ghostStatusRigs.values()) rig.destroy();
+        this.ghostStatusRigs.clear();
     }
 
     /**
@@ -1619,48 +1663,21 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Teammate status glyphs (doc 10 §2.1): presence carries each player's
-     * active statuses, so a burned/sleeping teammate reads the same on
-     * every screen — floats the STATUS_META glyphs over their ghost.
+     * Teammate status badges (doc 10 §2.1): presence carries each player's
+     * active statuses and stat stages, so a burned or sleeping teammate reads
+     * the same on every screen.
+     *
+     * The same `StatusBadgeRig` art the leader and every enemy use — the rule
+     * and the reasoning live in `peer-status-rigs.ts`; this is the per-frame
+     * call site.
      */
     private updateGhostStatusMarkers(): void {
-        for (const [peerId, ghost] of this.ghostSprites) {
-            const peer = this.session.peers().find(p => p.peerId === peerId);
-            const glyphs = (peer?.st ?? '')
-                .split(',')
-                .filter(Boolean)
-                .map(type => STATUS_META[type as StatusType]?.glyph ?? '')
-                .join('');
-            let marker = this.ghostStatusMarkers.get(peerId);
-            if (!glyphs || !ghost.sprite.visible) {
-                marker?.setVisible(false);
-                continue;
-            }
-            if (!marker) {
-                marker = this.add
-                    .text(ghost.sprite.x, ghost.sprite.y, glyphs, {
-                        fontFamily: '"Pokemon-MD", sans-serif',
-                        fontSize: '8px',
-                    })
-                    .setOrigin(0.5, 1)
-                    .setDepth(20)
-                    .setAlpha(0.9);
-                this.ghostStatusMarkers.set(peerId, marker);
-            }
-            if (marker.text !== glyphs) marker.setText(glyphs);
-            marker
-                .setVisible(true)
-                .setPosition(
-                    ghost.sprite.x,
-                    ghost.sprite.y - ghost.sprite.displayHeight * 0.45 - 9,
-                );
-        }
-        for (const key of [...this.ghostStatusMarkers.keys()]) {
-            if (!this.ghostSprites.has(key)) {
-                this.ghostStatusMarkers.get(key)?.destroy();
-                this.ghostStatusMarkers.delete(key);
-            }
-        }
+        reconcilePeerStatusRigs(
+            this,
+            this.ghostSprites,
+            this.session.peers(),
+            this.ghostStatusRigs,
+        );
     }
 
     private syncWaitMarker(
@@ -2505,10 +2522,14 @@ export class DungeonScene extends BaseScene {
             // the game out and watch, then walk away exactly as you arrived.
             this.turnEngine.mpSpectatorDown = () => {
                 if (!this.session.isActive()) return false;
-                if (this.floorSync.isSparringFloor()) {
-                    this.floorSync.reportSelfFainted();
-                    return true;
-                }
+                // Death leaves the board and leaves the round, arena or
+                // co-op (owner report 2026-09-21): the host orders it so our
+                // corpse stops reserving a corridor tile and stops being
+                // waited on for a turn we can no longer take. Reported
+                // before the verdict below, because the party we are about
+                // to spectate needs the floor unblocked either way.
+                this.floorSync.reportSelfFainted();
+                if (this.floorSync.isSparringFloor()) return true;
                 return this.session
                     .peers()
                     .some(p => p.hp > 0 && (p.location ?? 'dungeon') === 'dungeon');

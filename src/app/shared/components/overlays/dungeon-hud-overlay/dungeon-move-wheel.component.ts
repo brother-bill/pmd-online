@@ -49,6 +49,12 @@ const PAD = {
  * reopens it for the next turn — the old stay-open-but-inert latch looked
  * broken. Input capture still holds until the trigger/Q physically
  * releases, so residual face-button presses can't leak into gameplay.
+ *
+ * It fills the whole game screen and magnifies its text from
+ * `--ui-magnification` (2026-09-21) — see the note on `.wheel` below and
+ * `shared/config/ui-scale.config.ts` before changing any length here. A
+ * chooser held open under time pressure is only as good as the speed it can
+ * be read at, so its size is a feature, not a finish.
  */
 @Component({
     selector: 'app-dungeon-move-wheel',
@@ -108,6 +114,17 @@ const PAD = {
                 display: grid;
                 place-items: center;
                 background: rgba(0, 0, 0, 0.35);
+                box-sizing: border-box;
+                /* The gutter the wheel stops short of, and the ONLY length in
+                   this file that is neither magnified nor a share of the box:
+                   a safe-area inset is a physical property of the device
+                   (notch, home bar) and must never be multiplied by anything
+                   — the same rule app-chat-widget states next to its own
+                   env() docking. */
+                padding: calc(10px + env(safe-area-inset-top))
+                    calc(10px + env(safe-area-inset-right))
+                    calc(10px + env(safe-area-inset-bottom))
+                    calc(10px + env(safe-area-inset-left));
             }
             /* Only on touch does the backdrop take input — it is the
                tap-outside-to-dismiss target there. On desktop the wheel is a
@@ -118,11 +135,54 @@ const PAD = {
             }
             .wheel {
                 position: relative;
-                /* vmin, so the compass is the same share of the screen in
-                   portrait and landscape and on desktop. Capped so it does
-                   not become absurd on a large monitor. */
-                width: min(86vmin, 620px);
-                height: min(86vmin, 620px);
+                /*
+                 * The wheel takes the WHOLE game screen, and its text comes
+                 * from the one magnification model — read
+                 * shared/config/ui-scale.config.ts before touching either.
+                 *
+                 * What it used to be: a 'min(86vmin, 620px)' square holding
+                 * 'clamp(12px, 2.2vmin, 19px)' labels. Both halves of that
+                 * were wrong on a desktop monitor. The square stopped growing
+                 * at 620px, so on a 2560x1440 screen the compass occupied a
+                 * quarter of it; and the labels stopped at 19px in a game
+                 * whose every other surface renders text at ~36-52px there
+                 * (playtest 2026-09-21: "very tiny on my screen"). On a
+                 * hold-to-open chooser that is read under time pressure, that
+                 * is the feature not working.
+                 *
+                 * Geometry: 100% of the backdrop, which is the viewport minus
+                 * the gutter above. This component is one of the overlay's
+                 * screen-space SIBLINGS, so the box is real px and vh/vw here
+                 * are real too (no pane 'zoom', so no --ui-dialog-zoom-inv).
+                 * The viewport is used rather than the canvas box on purpose:
+                 * it is a superset of it on every layout — so filling it
+                 * fills the game area by construction — and on a portrait
+                 * phone the canvas is a 390x180 strip, which is the clipping
+                 * that moved this component out here in the first place.
+                 *
+                 * Text: ONE magnified length, every other size in 'em' off
+                 * it, the way app-chat-widget does it — out here
+                 * '--ui-font-scale' resolves to the ':root' 1, so the usual
+                 * 'calc(14px * var(--ui-font-scale, 1))' idiom would draw an
+                 * inert 14px. 14px is the ground menu's move row
+                 * (pmd-menu-panel.scss), which lists these same move names:
+                 * the wheel is the fast path to that menu, so it must not
+                 * read smaller than it. There is no 'max()' floor under this
+                 * and there must not be one — MIN_UI_MAGNIFICATION (1.3) is
+                 * the single legibility floor and it already puts the worst
+                 * case at 18.2px.
+                 */
+                width: 100%;
+                height: 100%;
+                font-size: calc(14px * var(--ui-magnification, 3));
+                /* Explicit and unitless, never 'normal': the used font size
+                   now varies with the viewport and the player's setting, and
+                   'normal' is re-rounded to whole device pixels at every one
+                   of them. Not UI_FONT_LINE_HEIGHT (0.625) — the spokes carry
+                   arrows and circled pad letters the game font has no
+                   coverage for, so they are sized by the taller fallback face
+                   and need a box that fits it. */
+                line-height: 1.2;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 image-rendering: pixelated;
                 -webkit-font-smoothing: none;
@@ -142,49 +202,66 @@ const PAD = {
                    a long move name ("Thunderbolt", or a wrapped "Hits allies")
                    grew the box with no ceiling until neighbouring spokes ran
                    into each other. Every spoke is now the same size and long
-                   names wrap inside it. */
-                width: 30%;
+                   names wrap inside it.
+
+                   'em' first, so the card is sized by the text it holds and
+                   grows with the magnification rather than with the monitor;
+                   the 32% ceiling is what keeps four of them clear of each
+                   other on a narrow screen (up/down span 34-66%, left and
+                   right 0-32% and 68-100%). */
+                width: min(11em, 32%);
                 box-sizing: border-box;
-                padding: clamp(4px, 1.1vmin, 12px) clamp(3px, 0.9vmin, 10px);
+                padding: 0.45em 0.5em;
                 background: var(--hud-panel-bg);
-                border: 2px solid #80d8ff;
-                border-radius: 8px;
+                border: max(2px, 0.06em) solid #80d8ff;
+                border-radius: 0.25em;
                 color: white;
                 text-align: center;
-                transform: translate(-50%, -50%);
                 display: flex;
                 flex-direction: column;
-                gap: 2px;
+                gap: 0.15em;
             }
             .spoke.empty {
                 border-color: rgba(255, 255, 255, 0.25);
                 opacity: 0.6;
             }
-            /* Spokes sit at 10%/90% of the wheel, so opposite centres are 80%
-               of its edge apart — a 30%-wide box clears its neighbours on
-               both axes at any size. */
+            /* Each spoke is anchored to an EDGE of the box rather than to a
+               percentage inside it (it used to be 10%/90% with a
+               translate(-50%, -50%), which pushed a 30%-wide box 5% past the
+               edge — harmless inside a 620px square floating in the middle of
+               the screen, off the screen once the box IS the screen). The
+               compass now spans the whole game area, and no spoke can be
+               clipped by its own width or by its own wrapped text. */
             .spoke.up {
                 left: 50%;
-                top: 10%;
+                top: 0;
+                transform: translateX(-50%);
             }
             .spoke.right {
-                left: 90%;
+                right: 0;
                 top: 50%;
+                transform: translateY(-50%);
             }
             .spoke.down {
                 left: 50%;
-                top: 90%;
+                bottom: 0;
+                transform: translateX(-50%);
             }
             .spoke.left {
-                left: 10%;
+                left: 0;
                 top: 50%;
+                transform: translateY(-50%);
             }
             .key {
-                font-size: clamp(10px, 1.9vmin, 16px);
+                /* Arrows and the circled pad letters (ⒶⒷⓍⓎ) are not in
+                   Pokemon-MD, so this line is drawn by the fallback face and
+                   states its own box. */
+                font-size: 0.8em;
+                line-height: 1.25;
                 color: var(--pmd-gold-bright);
             }
             .move {
-                font-size: clamp(12px, 2.2vmin, 19px);
+                font-size: 1em;
                 line-height: 1.15;
                 /* Long names wrap rather than widening the spoke. */
                 overflow-wrap: anywhere;
@@ -198,7 +275,7 @@ const PAD = {
             /* Room-wide moves hit teammates too (canon) — say so up front,
                and light it up when someone is actually in the blast. */
             .ally-warn {
-                font-size: clamp(9px, 1.5vmin, 13px);
+                font-size: 0.7em;
                 color: #ffcc80;
                 line-height: 1.15;
             }
@@ -207,7 +284,10 @@ const PAD = {
                 font-weight: bold;
             }
             .pp {
-                font-size: clamp(10px, 1.7vmin, 15px);
+                /* "12/20" is game-font text, but the slash sits next to the
+                   fallback-drawn key line above, so it states a box too. */
+                font-size: 0.75em;
+                line-height: 1.2;
                 opacity: 0.7;
             }
             .hint {
@@ -215,11 +295,14 @@ const PAD = {
                 left: 50%;
                 top: 50%;
                 transform: translate(-50%, -50%);
-                font-size: clamp(10px, 1.8vmin, 15px);
+                /* The middle of the compass is the one place a spoke never
+                   reaches; 30% keeps it clear of the left/right cards on the
+                   narrowest screen the app supports (320px). */
+                width: min(16em, 30%);
+                font-size: 0.8em;
+                line-height: 1.25;
                 color: rgba(255, 255, 255, 0.75);
                 text-align: center;
-                width: 40%;
-                line-height: 1.2;
             }
         `,
     ],

@@ -162,6 +162,8 @@ export class StatusBadgeRig {
     private readonly loose = new Set<Phaser.GameObjects.Sprite>();
     private marker: { kind: AggroMarker; sprite: Phaser.GameObjects.Sprite } | null = null;
     private destroyed = false;
+    /** See `setVisible` — the row rides its anchor's visibility, not only its alpha. */
+    private visible = true;
 
     /** The entity's live stats, or null when nobody handed us one. */
     private readonly readStats: (() => StatStageReading | null) | null;
@@ -194,6 +196,24 @@ export class StatusBadgeRig {
     /** The persistent stat-stage arrows currently drawn, by sheet key. */
     get statStageRow(): string[] {
         return this.badges.filter(badge => !isStatusId(badge.id)).map(badge => badge.key);
+    }
+
+    /**
+     * Hide or show the whole row without tearing it down.
+     *
+     * `layout()` already mirrors the anchor's ALPHA, which is enough for
+     * everything the rig was built for: a leader and an enemy are either on
+     * the display list or destroyed. A party ghost is the case that is
+     * neither — it is `setVisible(false)`'d while a boss intro stages a
+     * stand-in for the same teammate, and a row still floating over the spot
+     * they are standing in would be the one thing on screen insisting they
+     * are there. Statuses are kept (they are still true), so coming back is
+     * one flag rather than a rebuild with a second arrival flash.
+     */
+    setVisible(visible: boolean): void {
+        if (this.destroyed || this.visible === visible) return;
+        this.visible = visible;
+        this.layout();
     }
 
     /**
@@ -437,8 +457,12 @@ export class StatusBadgeRig {
             const x = badge.flashing ? head.x : head.x + this.slotOffset(index, count);
             badge.sprite.setPosition(x, head.y);
             badge.sprite.setAlpha(this.anchor.alpha);
+            badge.sprite.setVisible(this.visible);
         });
-        for (const sprite of this.glued) sprite.setPosition(head.x, head.y);
+        for (const sprite of this.glued) {
+            sprite.setPosition(head.x, head.y);
+            sprite.setVisible(this.visible);
+        }
     }
 
     private head(): { x: number; y: number } {

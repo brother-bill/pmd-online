@@ -107,6 +107,45 @@ export interface PeerMirrorPresence {
 }
 
 /**
+ * A teammate's presence `st` as engine statuses.
+ *
+ * `turnsLeft: -1` is deliberate and is the two-clocks rule (doc 10 §2.1) in
+ * one number: the OWNER ticks their own conditions and re-broadcasts the
+ * survivors, so a remote copy must never count down — it would expire a burn
+ * on our screen that the owner is still carrying. -1 means "as long as they
+ * say so", and the next presence tick is the only thing that removes it.
+ *
+ * Exported because two readers need the same answer and they must not drift:
+ * the grid mirror the host swings enemies at, and the status badges the party
+ * SEES over a teammate's ghost.
+ */
+export function peerPresenceStatuses(st: string | undefined): EntityStatus[] {
+    return (st ?? '')
+        .split(',')
+        .filter(Boolean)
+        .map(type => ({ type: type as StatusType, turnsLeft: -1 }));
+}
+
+/**
+ * A teammate's presence `stg` as a `{ stat: stage }` map, 0–20 clamped and
+ * dropping anything the sender named that this build has no stat for.
+ *
+ * Kept separate from the mirror write below so the badge row can read the
+ * same numbers without an entity to fold them onto — a downed teammate, or
+ * one waiting on the stairs, has no grid mirror at all but still has a ghost
+ * with a row over its head.
+ */
+export function peerPresenceStatStages(stg: string | undefined): Record<string, number> {
+    const stages: Record<string, number> = {};
+    for (const entry of (stg ?? '').split(',').filter(Boolean)) {
+        const [key, value] = entry.split(':');
+        const stage = Number(value);
+        if (key && Number.isFinite(stage)) stages[key] = Math.max(0, Math.min(20, stage));
+    }
+    return stages;
+}
+
+/**
  * Fold a teammate's presence onto their grid mirror (doc 10 §2.1 bucket 2).
  *
  * This is what the HOST's enemy AI swings at, so the mirror has to be the
@@ -135,16 +174,9 @@ export function applyPeerPresenceToMirror(
 
     // Statuses/stages: the host's combat resolution reads these, so a
     // Screech'd teammate really does take more damage on every screen
-    mirror.statuses = (peer.st ?? '')
-        .split(',')
-        .filter(Boolean)
-        .map(type => ({ type: type as StatusType, turnsLeft: -1 }));
-    for (const entry of (peer.stg ?? '').split(',').filter(Boolean)) {
-        const [key, value] = entry.split(':');
-        const stage = Number(value);
-        const stages = mirror.stats.statStages as unknown as Record<string, number>;
-        if (key in stages && Number.isFinite(stage)) {
-            stages[key] = Math.max(0, Math.min(20, stage));
-        }
+    mirror.statuses = peerPresenceStatuses(peer.st);
+    const stages = mirror.stats.statStages as unknown as Record<string, number>;
+    for (const [key, stage] of Object.entries(peerPresenceStatStages(peer.stg))) {
+        if (key in stages) stages[key] = stage;
     }
 }
