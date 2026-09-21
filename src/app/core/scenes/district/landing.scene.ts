@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
 import type { DistrictPropSet } from './district-props';
 import { ambientNpcPlacements, facingFor, mountMapDecorations } from './district-props';
-import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
+import { DISTRICT_DEPTHS, addPaintingFrame, sortMonByFeet } from './district-plumbing';
 import type { MountedAnimLayer } from './district-anim-layer';
 import { mountAnimLayer } from './district-anim-layer';
 import type { DistrictStationDef } from './district-stations';
@@ -13,6 +13,7 @@ import {
     SOUTH_DESCRIPTOR,
     SOUTH_SEA_PROPS,
     SOUTH_STATIONS,
+    pierPlankFrame,
 } from './landing-stations';
 import { belowTextureKey } from './district-descriptor';
 import { ChatService } from '../../services/chat/chat.service';
@@ -21,7 +22,7 @@ import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { ProgressService } from '../../services/progress/progress.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
@@ -185,11 +186,11 @@ export class LandingScene extends DistrictScene {
         // The painting is the whole repair: without it there is nothing to
         // cut a plank from, and the hole is the map's, not ours to invent.
         if (!texture || texture.key === '__MISSING') return;
-        const frame = `${key}-pier-plank`;
-        if (!texture.has(frame)) {
-            const { x, y, w, h } = PIER_DECK.slice;
-            texture.add(frame, 0, x, y, w, h);
-        }
+        // Through `addPaintingFrame`, never `texture.add` — the painting is
+        // drawn whole as well, and a raw cut redefines which frame "whole"
+        // means from the next visit onward (the 2026-09-21 black Landing).
+        const frame = pierPlankFrame(key);
+        addPaintingFrame(texture, frame, PIER_DECK.slice);
         const { deck, slice } = PIER_DECK;
         for (let y = deck.y; y < deck.y + deck.h; y += slice.h) {
             this.add
@@ -435,8 +436,10 @@ export class LandingScene extends DistrictScene {
             const species = String(npc.props['species']);
             try {
                 const info = getPMDSpriteInfo(species);
+                // Townsfolk on the beach stand where the map put them —
+                // no walk path, so no Walk atlas.
                 const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, info.name, {
-                    animations: HUB_NPC_ANIMATIONS,
+                    animations: HUB_STATION_ANIMATIONS,
                 });
                 if (!manager || !this.scene.isActive()) continue;
                 const driver = new PMDAnimationDriver(this, manager);

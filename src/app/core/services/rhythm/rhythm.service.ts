@@ -16,6 +16,7 @@ import {
 import {
     NO_LANES_HELD,
     laneStateFromPad,
+    quitHeldOnPad,
     risingEdges,
     type LaneHeld,
 } from '../../../shared/lib/minigames/rhythm/rhythm-input';
@@ -69,6 +70,8 @@ export class RhythmService {
     /** True once `music.play()` has been called for this run. */
     private musicStarted = false;
     private padState: LaneHeld = NO_LANES_HELD;
+    /** Was a pad's quit button down last frame? (Edge, like the lanes.) */
+    private padQuitDown = false;
     private readonly charts = new Map<string, Beatmap>();
     private settling = false;
 
@@ -131,6 +134,9 @@ export class RhythmService {
         this._chart.set(chart);
         this.machine = new RhythmMachine(chart, RHYTHM);
         this.padState = NO_LANES_HELD;
+        // A START still held from whatever launched the run must not leave it
+        // on frame one: the edge is re-armed here, not carried over.
+        this.padQuitDown = quitHeldOnPad(activeGamepad());
         this.musicStarted = false;
         this.settling = false;
         this.runStartedAt = this.now();
@@ -155,6 +161,22 @@ export class RhythmService {
      * Leave mid-song. The run is settled with whatever was earned so far —
      * walking out of a song you were doing well at should not confiscate the
      * money, and a player who quits after one note is paid for one note.
+     *
+     * THE one way out, for all four of them: Escape, the pad's START/SELECT
+     * (`quitHeldOnPad`, polled in `tick`), the overlay's on-screen Leave
+     * control, and a room tearing itself down (`abandon`). There is
+     * deliberately no second exit, because a second exit is a second payout
+     * rule nobody remembers to keep in step with this one.
+     *
+     * ## Safe against a double fire
+     *
+     * Two quits can genuinely land on one run — START tapped twice, or Leave
+     * tapped in the same frame the last note retires and the song settles
+     * itself. `settle()` already pays exactly once; what this guard adds is
+     * that the SECOND call does not then fall through to `close()` and dismiss
+     * the results panel the first one just earned. Dismissing results is
+     * `close()`'s job, and the panel's own Leave button and Escape-on-results
+     * call it directly.
      */
     async quit(): Promise<void> {
         if (this._phase() === 'idle') return;
@@ -162,6 +184,20 @@ export class RhythmService {
             await this.settle();
             return;
         }
+        // Already left: the results ARE the answer to "leave".
+        if (this.settling) return;
+        this.close();
+    }
+
+    /**
+     * The room is going away — settle whatever was earned, then take the
+     * overlay with it. The club's `onShutdown` path: a run must not outlive
+     * the scene it was started in, and `quit()` on its own leaves the results
+     * panel standing on purpose (see above), which over a scene change would
+     * be a panel floating on the next map.
+     */
+    async abandon(): Promise<void> {
+        await this.quit();
         this.close();
     }
 
@@ -169,6 +205,7 @@ export class RhythmService {
     close(): void {
         this.stopLoop();
         this.machine = null;
+        this.settling = false;
         this._phase.set('idle');
         this._notes.set([]);
         this._snapshot.set(null);
@@ -210,6 +247,22 @@ export class RhythmService {
         const chart = this._chart();
         if (!machine || !chart || !this.running()) return;
 
+        // The pad is sampled ONCE a frame and read twice — for the way out
+        // and for the lanes — so a START that arrives with an arrow cannot see
+        // two different pads.
+        const gamepad = activeGamepad();
+
+        // The way out, edge-detected like a lane and checked BEFORE the clock
+        // is read: leaving is the whole of this frame's business, and a frame
+        // a player left on must not also be a frame they were judged on.
+        const quitHeld = quitHeldOnPad(gamepad);
+        const quitPressed = quitHeld && !this.padQuitDown;
+        this.padQuitDown = quitHeld;
+        if (quitPressed) {
+            void this.quit();
+            return;
+        }
+
         const songMs = this.readClock(chart);
         this._songMs.set(songMs);
 
@@ -222,7 +275,7 @@ export class RhythmService {
 
         for (const event of machine.tick(songMs)) this.judge(event);
 
-        const pad = laneStateFromPad(activeGamepad());
+        const pad = laneStateFromPad(gamepad);
         for (const lane of risingEdges(this.padState, pad)) {
             this.judge(machine.press(lane, songMs));
         }

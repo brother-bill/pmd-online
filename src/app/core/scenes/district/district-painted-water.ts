@@ -5,7 +5,7 @@ import type { MountedAnimLayer } from './district-anim-layer';
 import type { PixelBuffer, WaterMaskSpec } from './district-water-mask';
 import { extractWaterMask } from './district-water-mask';
 import { waterShimmerFrame } from './district-water-shimmer';
-import { DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS, addPaintingFrame } from './district-plumbing';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 /** Water derived from the painting: glints change brightness, never position. */
@@ -107,7 +107,10 @@ export async function mountPaintedWater(
 
     const above = spec.above.map((rect, index) => {
         const name = `${key}-above-${index}`;
-        if (!painting.has(name)) painting.add(name, 0, rect.x, rect.y, rect.w, rect.h);
+        // The bridge is cut out of the painting the square is also drawn
+        // from, so the cut must leave `firstFrame` on the whole painting —
+        // see `addPaintingFrame`.
+        addPaintingFrame(painting, name, rect);
         return scene.add
             .image(rect.x, rect.y, spec.textureKey, name)
             .setOrigin(0, 0)

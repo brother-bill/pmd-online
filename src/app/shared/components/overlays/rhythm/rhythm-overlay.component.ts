@@ -7,9 +7,13 @@ import {
     inject,
     signal,
 } from '@angular/core';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import {
+    InputDeviceService,
+    padGlyph,
+} from '../../../../core/services/input/input-device.service';
 import { RhythmService } from '../../../../core/services/rhythm/rhythm.service';
 import {
     LANE_GLYPH,
@@ -22,6 +26,7 @@ import {
 import { prefersReducedMotion } from '../../../lib/motion/reduced-motion';
 import { comboMultiplier } from '../../../lib/minigames/rhythm/rhythm-scoring';
 import { laneForKey } from '../../../lib/minigames/rhythm/rhythm-input';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /** One judgement, frozen for the pop animation. A new `id` restarts it. */
 interface JudgementFlash {
@@ -133,8 +138,34 @@ interface JudgementFlash {
  * - **2.1.2 No Keyboard Trap.** Escape always leaves, in every phase.
  * - **2.5.8 Target Size.** The receptors are the touch path (below), and
  *   they are `56px` design-space minimum — 24 real px at the magnification
- *   floor, which is where a phone sits.
+ *   floor, which is where a phone sits. So is the Leave control (below).
  *
+ * ## Leaving, which a phone could not do at all (owner, 2026-09-21)
+ *
+ * *"On mobile, I couldn't leave the rhythm game until it was over. I was
+ * locked into it when I could leave on keyboard with escape or something."*
+ * Exactly right, and the hint in the corner had been PROMISING a way out
+ * (`Ⓑ to step off the floor`) that no code ever read. Three affordances now
+ * reach one `RhythmService.quit()` — never a second exit, because a second
+ * exit is a second payout rule:
+ *
+ * - **Escape**, which always worked, and now guards `event.repeat` so a held
+ *   key cannot settle the run and dismiss its results in one gesture.
+ * - **START / SELECT on a pad**, polled with the lanes in the gameplay input
+ *   world (`quitHeldOnPad`). NOT Ⓑ, which the hint used to name and which
+ *   every other screen in the app uses for back — in THIS game every face
+ *   button is a lane and Ⓑ is the right one, so quitting on it would eject a
+ *   player for playing an arrow. That argument, and the club's own precedent
+ *   for it, are written out in `rhythm-input.ts`.
+ * - **The Leave button in the topbar**, which is what the owner was actually
+ *   missing: a phone's virtual pad is off in a corner (portrait: off the
+ *   canvas entirely), so the only honest answer is a control on the game.
+ *   It sits in the topbar rather than near the floor of the highway because
+ *   the bottom of the highway is where the four lanes are tapped, and a quit
+ *   button within a thumb of the receptors is a quit button you hit by
+ *   accident at 1.6 notes a second.
+ *
+
  * ## Touch: the receptors ARE the buttons
  *
  * The virtual pad's face diamond already reaches the lanes — it writes a
@@ -151,6 +182,7 @@ interface JudgementFlash {
     selector: 'app-rhythm-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [AutoScrollOverflowDirective],
     template: `
         @if (rhythm.active()) {
             <div
@@ -179,14 +211,37 @@ interface JudgementFlash {
                 }
 
                 @if (rhythm.running()) {
-                    <header class="topbar" aria-hidden="true">
-                        <p class="song">{{ songName() }}</p>
-                        <div class="progress" [attr.title]="t('story.rhythm.ui.songProgress')">
+                    <!-- No aria-hidden on the header itself any more: the
+                         Leave control lives in it, and a focusable button
+                         inside an aria-hidden subtree is a control screen
+                         readers cannot name but a keyboard can still reach.
+                         The three decorative readouts carry their own. -->
+                    <header class="topbar">
+                        <p class="song" appAutoScrollLine aria-hidden="true">{{ songName() }}</p>
+                        <div
+                            class="progress"
+                            aria-hidden="true"
+                            [attr.title]="t('story.rhythm.ui.songProgress')"
+                        >
                             <div class="progress-fill" [style.width.%]="progressPct()"></div>
                         </div>
-                        <p class="clock">
-                            {{ t('story.rhythm.ui.timeLeft', { sec: secondsLeft() }) }}
-                        </p>
+                        <div class="topbar-end">
+                            <p class="clock" appAutoScrollLine aria-hidden="true">
+                                {{ t('story.rhythm.ui.timeLeft', { sec: secondsLeft() }) }}
+                            </p>
+                            <!-- The way out that needs no keyboard and no pad
+                                 (2.1.1 / 2.5.8) — see the class doc. A real
+                                 button, so Enter and Space work for free, and
+                                 a click rather than a pointerdown because
+                                 unlike a lane this is not judged on a frame. -->
+                            <button
+                                type="button"
+                                class="pmd-button action leave"
+                                (click)="leaveRun()"
+                            >
+                                {{ t('story.rhythm.ui.leave') }}
+                            </button>
+                        </div>
                     </header>
 
                     <div class="stage">
@@ -297,7 +352,11 @@ interface JudgementFlash {
                                     t('story.rhythm.ui.pad'),
                                     t('story.rhythm.ui.touch')
                                 ),
-                                leave: inputDevice.choose('Esc', 'Ⓑ', 'Ⓑ')
+                                leave: inputDevice.choose(
+                                    'Esc',
+                                    padGlyph(PAD.START),
+                                    t('story.rhythm.ui.leave')
+                                )
                             })
                         }}
                     </p>
@@ -403,7 +462,8 @@ interface JudgementFlash {
                    of drawing outside the canvas. */
                 --rh-highway-w: min(616px, calc(var(--rh-bw) * 0.52));
                 /* 250px is what the chrome around it measures (36 padding +
-                   62 topbar + 57 legend + 40 hint + three 10px gaps), so the
+                   68 topbar — 56 for the Leave control's 2.5.8 target plus its
+                   padding — + 57 legend + 40 hint + three 10px gaps), so the
                    highway takes the rest and the column never overflows the
                    box. Above ~890px of box the 640px authored height wins. */
                 --rh-highway-h: clamp(150px, calc(var(--rh-bh) - 250px), 640px);
@@ -451,7 +511,10 @@ interface JudgementFlash {
             /* ---------------------------------------------------- top bar */
             .topbar {
                 display: grid;
-                grid-template-columns: 1fr auto 1fr;
+                /* minmax(0, …), not a bare 1fr: an "auto" minimum would let
+                   the song title's or the Leave control's min-content push
+                   the bar wider than its own box on a narrow phone. */
+                grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
                 align-items: center;
                 gap: 20px;
                 width: min(1420px, 100%);
@@ -469,10 +532,21 @@ interface JudgementFlash {
                 text-align: left;
                 /* One line, always: a two-line title pushes the progress bar
                    out of the middle of a three-column grid, and the bar being
-                   centred is what makes it readable at a glance. */
+                   centred is what makes it readable at a glance. Not
+                   ellipsed, though — a long song title pans instead
+                   (appAutoScrollLine, which owns the overflow). */
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
+            }
+            /* The right-hand 1fr cell, holding the clock AND the Leave
+               control. Inside the cell rather than a fourth grid column on
+               purpose: the columns are 1fr auto 1fr, and that symmetry is
+               what keeps the progress bar in the middle of the bar. */
+            .topbar-end {
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 10px;
+                min-width: 0;
             }
             .clock {
                 margin: 0;
@@ -480,6 +554,25 @@ interface JudgementFlash {
                 line-height: 0.95;
                 text-align: right;
                 font-variant-numeric: tabular-nums;
+                /* The clock yields, the button never does: on a portrait
+                   phone's ~900px design box this cell is ~334px and the two
+                   together only just fit. Yielding must not mean losing the
+                   digits, so it pans (appAutoScrollLine, which owns the
+                   overflow) instead of ellipsing. */
+                min-width: 0;
+                white-space: nowrap;
+            }
+            /* The in-play way out. The shared "action" class below gives it
+               the results panel's 2.5.8 target (56 design px square, 24 real
+               px at the magnification floor) and the app's button chrome;
+               this adds only what the topbar needs. */
+            .leave {
+                flex: 0 0 auto;
+                white-space: nowrap;
+                /* :host is pointer-events: none — every control on this
+                   overlay opts itself back in, the receptors included. */
+                pointer-events: auto;
+                touch-action: manipulation;
             }
             .progress {
                 width: min(340px, calc(var(--rh-bw) * 0.24));
@@ -1169,6 +1262,9 @@ export class RhythmOverlayComponent {
 
     protected readonly lanes = RHYTHM_LANES;
     protected readonly reducedMotion = prefersReducedMotion();
+    /** For the hint's pad glyph — the table is `padGlyph`'s, not ours. */
+    protected readonly PAD = LibGamepadButton;
+    protected readonly padGlyph = padGlyph;
 
     protected readonly snapshot = this.rhythm.snapshot;
     protected readonly result = this.rhythm.result;
@@ -1408,12 +1504,35 @@ export class RhythmOverlayComponent {
         this.light(lane);
     }
 
+    /**
+     * The on-screen way out, and the one a phone has: the same
+     * `RhythmService.quit()` Escape and the pad's START reach, with no payout
+     * of its own (doc 26 §10.5b).
+     *
+     * Gated on `running()` so the press that ends a song can never also
+     * dismiss the results it produced — a tap that lands in the frame the last
+     * note retires finds the run already over and does nothing. The button is
+     * only rendered while the song is running; this is the guard for the frame
+     * between the phase changing and Angular taking it off screen.
+     */
+    protected leaveRun(): void {
+        if (!this.rhythm.running()) return;
+        void this.rhythm.quit();
+    }
+
     @HostListener('document:keydown', ['$event'])
     protected onKeyDown(event: KeyboardEvent): void {
         if (!this.rhythm.active()) return;
         if (event.key === 'Escape') {
             event.preventDefault();
-            void this.rhythm.quit();
+            // A HELD Escape must not settle the run and then dismiss the
+            // results in the same gesture — the repeats are the same press.
+            if (event.repeat) return;
+            // Mid-song this leaves and pays (`quit`); on the results panel, the
+            // loading notice or the error notice there is nothing to settle and
+            // it simply closes. 2.1.2 either way: Escape always leaves.
+            if (this.rhythm.running()) void this.rhythm.quit();
+            else this.rhythm.close();
             return;
         }
         if (!this.rhythm.running()) return;

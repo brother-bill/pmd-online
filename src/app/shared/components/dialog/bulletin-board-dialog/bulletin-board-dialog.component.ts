@@ -45,6 +45,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /**
  * One posting on the board, whichever tab pinned it up.
@@ -110,6 +111,7 @@ interface BoardRow {
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <app-pmd-dialog-frame label="Bulletin board" scroll="none">
@@ -173,8 +175,8 @@ interface BoardRow {
                     @for (slot of list.window(); track slot.item.id) { @let row = slot.item;
                     <li class="mission" [appPmdCursorRow]="slot">
                         <span class="lines">
-                            <span class="mission-title">{{ row.title }}</span>
-                            <span class="mission-detail">
+                            <span class="mission-title" appAutoScrollLine>{{ row.title }}</span>
+                            <span class="mission-detail" appAutoScrollLine>
                                 {{ row.detail }}
                                 <!-- The item a posting pays is rolled per posting
                                      (board-rewards.ts) — it is half of what makes
@@ -366,16 +368,17 @@ interface BoardRow {
                 min-width: 0;
             }
 
-            /* One line each, ellipsed. A wrapped line is a taller row, and
-               one taller row desynchronises the measured window from the rows
-               it measured. Both state their box rather than leaving 'normal'
+            /* One line each. A wrapped line is a taller row, and one taller
+               row desynchronises the measured window from the rows it
+               measured. Both state their box rather than leaving 'normal'
                to a font size the pane zoom varies: a posting carries ★ 🎁 🆘
-               ⛺ 📜, none of which Pokemon-MD has. */
+               ⛺ 📜, none of which Pokemon-MD has.
+               NOT ellipsed — a mission brief is the thing being read, and
+               half of one is worse than none. appAutoScrollLine pans it
+               and owns the overflow of both lines. */
             .mission-title,
             .mission-detail {
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 line-height: 1;
             }
 

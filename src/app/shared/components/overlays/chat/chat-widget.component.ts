@@ -33,6 +33,15 @@ import { BALANCE } from '../../../config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../../lib/chat/chat-transcript';
 import { CHAT_SELF } from '../../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../../lib/chat/chat-protocol';
+import { domOwnsKey } from '../../../lib/input/scope-phaser-keyboard';
+import {
+    CHAT_PANEL_NUDGE_FAST_MULTIPLIER,
+    CHAT_PANEL_NUDGE_PX,
+    clampChatPanelPosition,
+    readChatPanelPosition,
+    writeChatPanelPosition,
+    type ChatPanelPosition,
+} from '../../../lib/chat/chat-panel-position';
 /**
  * Scenes the pill belongs in: the ones you can be standing in with a party.
  * Boot/Preloader/MainMenu/PersonalityQuiz are pre-game, and a chat pill
@@ -41,8 +50,12 @@ import type { ChatEntry } from '../../../lib/chat/chat-protocol';
  * Derived from the scene registry rather than re-listed here (doc 32 §6): a
  * new district used to have to remember this file, and forgetting it meant a
  * map you could stand on with a party but not talk from.
+ *
+ * `sceneClaimsEnter` comes from the same table and answers the other
+ * question this widget has to ask about a scene: whether ENTER is already
+ * spoken for there (the hub's dungeon gate, the club's "use it").
  */
-import { WORLD_SCENES } from '../../../config/scene-registry';
+import { sceneClaimsEnter, WORLD_SCENES } from '../../../config/scene-registry';
 import { rankBadgeView } from '../../../config/rank.config';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 
@@ -78,6 +91,17 @@ const CHAT_TOGGLE_KEYS = ['t', 'y', '/'] as const;
 const CHAT_KEY_LABEL = CHAT_TOGGLE_KEYS[0].toUpperCase();
 
 /**
+ * The OTHER opener (owner, 2026-09-21: "Pressing 'Enter' when no menu is
+ * open (in game and in angular) … should open the chat input").
+ *
+ * It is not in `CHAT_TOGGLE_KEYS` because it is not a toggle — Enter only
+ * ever opens the composer, and inside the composer it SENDS. It is also the
+ * one opener that can be refused: three things have to be true before chat
+ * takes it, and `enterOpensComposer` below is the single place that decides.
+ */
+const CHAT_OPEN_KEY = 'Enter';
+
+/**
  * How close to the bottom still counts as "following the newest line".
  *
  * It used to be 1px, and that is why the log stopped auto-scrolling (owner,
@@ -93,17 +117,48 @@ const LOG_STICK_EPSILON_PX = 24;
 
 /**
  * Screen-space chat bar, shared with the dungeon's combat transcript.
- * T (also Y or /) TOGGLES typing; Escape also returns to gameplay. The
- * transcript is readable on demand; only peer chat gets a polite live
- * announcement. Shut and quiet for `BALANCE.chatIdleFadeMs`, the log fades
- * out and leaves the compact Chat button behind.
+ *
+ * ── Two states, and the resting one is nearly invisible ────────────────
+ *
+ * Owner, 2026-09-21: "The chat in the dungeon is still intrusive… The
+ * default state for the chat should be its transparent view, with no search
+ * input." So the panel has exactly two states and `chat.panelOpen()` is the
+ * flag that names them:
+ *
+ * - **resting** (`.resting`, the default) — history only. The backdrop is
+ *   gone entirely, every row carries its own scrim so the TEXT keeps its
+ *   1.4.3 contrast over an arbitrary tileset, nothing in it is focusable
+ *   and the whole panel is `pointer-events: none` except the one button
+ *   that opens the composer. It cannot be in the way because it is not
+ *   there to be hit — which also means it cannot be SCROLLED here, by a
+ *   pointer or by the keyboard. Reading back through the transcript is
+ *   what composing is for, and it is one key away (2.1.1 is satisfied by
+ *   that route, not by a tab stop into a log nothing can reach).
+ * - **composing** (`chat.panelOpen()`) — the panel as it has always been:
+ *   opaque enough to read against, input focused, rows clickable to mute.
+ *
+ * T (also Y or /) toggles between them, ENTER opens the composer where the
+ * scene has not already claimed the key (`enterOpensComposer`), SENDING
+ * returns to resting and hands focus back to the game, and Escape returns
+ * to resting without sending.
+ *
+ * The panel is also draggable and remembers where it was dropped
+ * (`chat-panel-position.ts`) — by pointer from the grip, or by arrow keys
+ * while the grip has focus, because a drag-only affordance fails 2.1.1.
+ *
+ * Only peer chat gets a polite live announcement. Resting and quiet for
+ * `BALANCE.chatIdleFadeMs`, the log fades out and leaves the compact Chat
+ * button behind.
  */
 @Component({
     selector: 'app-chat-widget',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameMenuComponent, ChatKeyboardComponent, RankBadgeComponent],
-    host: { '(document:keydown)': 'onDocumentKeydown($event)' },
+    host: {
+        '(document:keydown)': 'onDocumentKeydown($event)',
+        '(window:resize)': 'onViewportResize()',
+    },
     template: `
         @if (visible()) { @if (!chat.panelOpen() && !store.dungeonActive()) {
         <button
@@ -112,7 +167,7 @@ const LOG_STICK_EPSILON_PX = 24;
             class="chat-pill"
             [class.has-unread]="chat.unread() > 0"
             (click)="openPanel()"
-            [attr.aria-keyshortcuts]="keyLabel"
+            [attr.aria-keyshortcuts]="shortcutLabel()"
             [attr.title]="pillTitle()"
             [attr.aria-label]="pillLabel()">
             <!-- A bare 💬 was the entire affordance in T1, and in the
@@ -133,14 +188,46 @@ const LOG_STICK_EPSILON_PX = 24;
             #panelBox
             class="chat-panel"
             [class.with-keyboard]="keyboardOpen()"
-            [class.collapsed]="!chat.panelOpen()"
+            [class.resting]="!chat.panelOpen()"
+            [class.placed]="!!position()"
             [class.idle]="logIdle()"
+            [style.left.px]="position()?.x ?? null"
+            [style.top.px]="position()?.y ?? null"
+            [style.right]="position() ? 'auto' : null"
+            [style.bottom]="position() ? 'auto' : null"
             tabindex="-1"
             (keydown)="onPanelKeydown($event)"
             (focusin)="chat.setInputFocused(true)"
             (focusout)="onPanelFocusOut($event)"
             [attr.aria-label]="panelTitle()">
             <h2 class="panel-title sr-only">{{ panelTitle() }}</h2>
+            <!-- Move handle. Composing only, because resting deliberately
+                 takes no pointer events at all — the owner's "no input, out
+                 of the way" state cannot also be a drag target. One key
+                 (T or Enter) is the way to reach it. -->
+            @if (chat.panelOpen()) {
+            <div class="panel-header">
+                <button
+                    #dragGrip
+                    type="button"
+                    class="pmd-button drag-grip"
+                    [attr.aria-label]="t('story.chat.move.label')"
+                    [attr.title]="t('story.chat.move.hint')"
+                    [attr.aria-describedby]="moveHintId"
+                    (pointerdown)="onGripPointerDown($event)"
+                    (pointermove)="onGripPointerMove($event)"
+                    (pointerup)="onGripPointerUp($event)"
+                    (pointercancel)="onGripPointerUp($event)"
+                    (keydown)="onGripKeydown($event)">
+                    <span aria-hidden="true">⠿</span>
+                </button>
+                <!-- The keyboard path, spelled out where a screen reader
+                     lands on the grip: arrows move, Shift moves further,
+                     Home puts it back (WCAG 2.1.1, and 2.5.7's
+                     single-pointer alternative to the drag). -->
+                <p class="sr-only" [attr.id]="moveHintId">{{ t('story.chat.move.hint') }}</p>
+            </div>
+            }
             @if (quickOpen()) {
             <lib-game-menu
                 class="quick-menu"
@@ -161,22 +248,35 @@ const LOG_STICK_EPSILON_PX = 24;
                 role="log"
                 aria-live="off"
                 (scroll)="onLogScroll($event)"
-                tabindex="0"
+                [attr.tabindex]="chat.panelOpen() ? 0 : -1"
                 [attr.aria-label]="panelTitle()">
                 @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
                 <p class="message" [attr.aria-label]="line.message.text">
                     {{ line.message.text }}
                 </p>
                 } @else { @let entry = line.entry;
+                <!-- A row is a mute toggle while COMPOSING and a plain
+                     transcript line while resting: disabled takes it out of
+                     the tab order and off the pointer, which is what "no
+                     focus ring, does not eat clicks" means for the rows
+                     themselves. muteLabel drops the promise to match. -->
                 <button
                     type="button"
                     class="line"
                     [class.self]="entry.peerId === 'self'"
                     [class.muted]="isMutedEntry(entry)"
-                    [disabled]="entry.peerId === 'self'"
+                    [disabled]="entry.peerId === 'self' || !chat.panelOpen()"
                     (click)="toggleMute(entry)"
                     [attr.aria-label]="muteLabel(entry)">
-                    <app-rank-badge class="badge" [rank]="rankBadge(entry)" />
+                    <!-- Decorative HERE and only here: the row is a button
+                         with its own aria-label (muteLabel), which replaces
+                         everything inside it for a screen reader — so the
+                         badge cannot name itself and muteLabel says the tier
+                         instead. Every other surface names the badge. -->
+                    <app-rank-badge
+                        class="badge"
+                        [rank]="rankBadge(entry)"
+                        [decorative]="true" />
                     <span class="name">{{ entry.name }}</span>
                     <span class="text">{{ entry.text || entry.glyph }}</span>
                     @if (isMutedEntry(entry)) {
@@ -270,7 +370,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 type="button"
                 class="pmd-button dungeon-chat-open"
                 [class.has-unread]="chat.unread() > 0"
-                [attr.aria-keyshortcuts]="keyLabel"
+                [attr.aria-keyshortcuts]="shortcutLabel()"
                 (click)="openPanel()"
                 [attr.aria-label]="pillLabel()"
                 [attr.title]="pillTitle()">
@@ -477,6 +577,85 @@ const LOG_STICK_EPSILON_PX = 24;
                 max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
             }
 
+            /*
+             * ── The resting state ───────────────────────────────────────
+             *
+             * Owner, 2026-09-21: "The chat dialog should be much more
+             * transparent … The default state for the chat should be its
+             * transparent view, with no search input."
+             *
+             * The backdrop is not faded, it is GONE — and the contrast that
+             * the 0.78 fill above was buying moves onto the rows, which is
+             * the only way to keep 1.4.3 over a tileset whose colour this
+             * widget cannot know (see the scrim note on '.resting .line').
+             * Uniform opacity on the whole panel would have taken the text
+             * down with it; that is the thing this must not do.
+             *
+             * 'pointer-events: none' is the other half of "in the way":
+             * clicks, hovers and drags pass straight through to the game.
+             * The one exception is the button that opens the composer,
+             * because an affordance you cannot press is not one.
+             */
+            .chat-panel.resting {
+                pointer-events: none;
+                background: transparent;
+                border-color: transparent;
+                /* No padding to give back either — the rows carry their own
+                   box now, so the panel is pure layout. */
+                padding: 0;
+                gap: 0.12em;
+            }
+
+            .chat-panel.resting .dungeon-chat-open {
+                pointer-events: auto;
+            }
+
+            /*
+             * The per-line scrim, and the arithmetic that sets it.
+             *
+             * WORST CASE is a pure white floor tile showing through. At
+             * alpha 0.72 rgb(6,6,12) composites there to rgb(76,76,80),
+             * which gives body copy 8.5:1 and the '.name' blue (#80d8ff)
+             * 5.3:1 — both past 1.4.3 AA with room, and both only improve
+             * over a darker floor. Do not raise the transparency here
+             * without redoing those two numbers; the blue is the one that
+             * runs out first.
+             *
+             * The text-shadow is belt and braces for the anti-aliased edges
+             * (it earns nothing under the contrast formula, so the scrim is
+             * not allowed to lean on it).
+             *
+             * '.line.self' deliberately drops its blue tint while resting:
+             * tinting a scrim toward the same hue as '.name' is what takes
+             * that 5.3:1 under 4.5, and a resting row is read-only anyway —
+             * your own team name is what marks your own lines there.
+             */
+            .chat-panel.resting .line,
+            .chat-panel.resting .line.self,
+            .chat-panel.resting .message {
+                background: rgba(6, 6, 12, 0.72);
+                border-radius: 0.2em;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+                /*
+                 * The scrim hugs the TEXT, not the panel.
+                 *
+                 * A row is a flex item of a column '.chat-log', so it
+                 * stretches to the full reading measure by default — and
+                 * with the panel's own fill gone, that turned every line
+                 * into a 900px dark bar across the floor (measured at
+                 * 1600x900). "A small per-line scrim" is the whole point,
+                 * so resting rows shrink to their content instead.
+                 *
+                 * 'flex-end' rather than 'flex-start' because the panel is
+                 * anchored to the corner the Chat button lives in: hugging
+                 * the same edge keeps the resting log reading as one stack
+                 * under that button. A dragged panel keeps the same
+                 * measure, so the stack travels with it.
+                 */
+                align-self: flex-end;
+                max-width: 100%;
+            }
+
             .chat-help {
                 display: flex;
                 flex-wrap: wrap;
@@ -521,6 +700,46 @@ const LOG_STICK_EPSILON_PX = 24;
             .close-btn {
                 min-width: max(32px, 1.6em);
                 min-height: max(32px, 1.6em);
+            }
+
+            .panel-header {
+                display: flex;
+                align-items: center;
+            }
+
+            /*
+             * The move handle. Real px like every other target floor in this
+             * file — WCAG 2.2 SC 2.5.8 is a floor on the RENDERED size, and
+             * 32 rather than the bare 24 because this one is dragged rather
+             * than tapped, and a drag that starts 3px off the grip starts
+             * nothing at all.
+             *
+             * 'touch-action: none' is load-bearing on a phone: without it
+             * the browser claims the gesture for scrolling and the
+             * pointermove stream stops after the first few events.
+             */
+            .drag-grip {
+                min-width: max(32px, 1.6em);
+                min-height: max(32px, 1.6em);
+                line-height: 1;
+                touch-action: none;
+                cursor: grab;
+            }
+
+            .drag-grip:active {
+                cursor: grabbing;
+            }
+
+            /*
+             * A panel the player has parked somewhere. The inline
+             * left/top/right/bottom come from the component; the width does
+             * not, because both touch docking queries below hand it
+             * 'width: auto' off insets it is no longer measured against.
+             * Higher specificity than those, deliberately — a dragged panel
+             * keeps the desktop reading measure wherever it lands.
+             */
+            .chat-panel.placed {
+                width: min(30em, calc(100dvw - 16px));
             }
 
             /* Matches the pill's shape so the closed state reads the same in
@@ -624,7 +843,7 @@ const LOG_STICK_EPSILON_PX = 24;
              * affordance never disappears, which is the whole lesson of the
              * 2026-09-12 "no chat appears" report.
              */
-            .chat-panel.collapsed.idle {
+            .chat-panel.resting.idle {
                 background: transparent;
                 border-color: transparent;
                 /* Hug the button. The panel is already corner-anchored at a
@@ -635,7 +854,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 align-items: flex-end;
             }
 
-            .chat-panel.collapsed.idle .chat-log {
+            .chat-panel.resting.idle .chat-log {
                 opacity: 0;
                 visibility: hidden;
                 max-height: 0;
@@ -695,8 +914,15 @@ const LOG_STICK_EPSILON_PX = 24;
                 background: rgba(128, 216, 255, 0.12);
             }
 
+            /*
+             * A muted line is still TEXT, so 1.4.3 applies to it — the
+             * '.mute-chip' is what carries the state, not the fading. 0.5
+             * measured 3.9:1 on the composing panel and would have been
+             * 3.5:1 over the resting scrim; 0.62 is 5.1:1 and 5.0:1
+             * respectively, and still visibly a step back from a live line.
+             */
             .line.muted .text {
-                opacity: 0.5;
+                opacity: 0.62;
             }
 
             .name {
@@ -882,7 +1108,7 @@ const LOG_STICK_EPSILON_PX = 24;
                         visibility 0s;
                 }
 
-                .chat-panel.collapsed.idle .chat-log {
+                .chat-panel.resting.idle .chat-log {
                     transition:
                         opacity 400ms ease,
                         max-height 400ms ease,
@@ -956,10 +1182,29 @@ export class ChatWidgetComponent {
      */
     protected readonly noPartyReasonId = 'pmd-chat-no-party-reason';
 
+    /** `aria-describedby` target for the move grip, same reasoning. */
+    protected readonly moveHintId = 'pmd-chat-move-hint';
+
     private readonly talkInput = viewChild<ElementRef<HTMLInputElement>>('talkInput');
     private readonly logBox = viewChild<ElementRef<HTMLDivElement>>('logBox');
     private readonly panelBox = viewChild<ElementRef<HTMLElement>>('panelBox');
     private readonly pillButton = viewChild<ElementRef<HTMLButtonElement>>('pillButton');
+
+    /**
+     * Where the player parked the panel, or null for the stylesheet's own
+     * corner/touch docking. Seeded from localStorage at construction so the
+     * panel renders in the remembered spot rather than jumping there
+     * afterwards; re-clamped against the live viewport on every render and
+     * on resize (`chat-panel-position.ts`).
+     */
+    protected readonly position = signal<ChatPanelPosition | null>(
+        readChatPanelPosition(this.storage()),
+    );
+
+    /** Pointer currently dragging the grip, if any. */
+    private dragPointerId: number | null = null;
+    /** Grab point inside the panel, so the panel does not jump on grab. */
+    private dragOffset: ChatPanelPosition = { x: 0, y: 0 };
 
     /** Current Phaser scene key — the pill is world-scenes-only (WORLD_SCENES). */
     private readonly sceneKey = toSignal(
@@ -1000,6 +1245,50 @@ export class ChatWidgetComponent {
         return rankBadgeView(entry.rankTier, entry.badge);
     }
 
+    /**
+     * "Enter, when no menu is open" — the owner's sentence, as one
+     * predicate, used by BOTH input worlds.
+     *
+     * Three things have to hold, and each is a real collision that has been
+     * seen rather than a precaution:
+     *
+     * 1. **No menu.** `pickerBlocked()` is the app's existing answer to "is
+     *    some other surface holding input" — dialogs, the ground menu, the
+     *    move wheel, the emote wheel, the hub Tab menu. It is the same
+     *    predicate the pad shortcuts already obey, so Enter cannot disagree
+     *    with SELECT about whether a menu is open.
+     * 2. **The scene has not claimed Enter.** The hub opens the dungeon
+     *    gate with it and the club uses what is in front of you; that
+     *    ownership is declared once, in `scene-registry.ts`, because the
+     *    alternative is every call site guessing. On a claiming scene chat
+     *    ignores the key entirely — it does not preventDefault and it does
+     *    not stopPropagation — so the keystroke reaches Phaser's
+     *    window-level listener exactly as it did before.
+     * 3. **The widget is up at all** (`visible()`).
+     *
+     * What is NOT in here, because the keydown handler decides it per
+     * event rather than per state: whether the FOCUSED control owns Enter.
+     * That is `domOwnsKey()` from `scope-phaser-keyboard.ts` — the same
+     * function that stops Phaser cancelling a button's activation — so a
+     * player pressing Enter on a focused button activates the button, and
+     * chat stays out of it.
+     */
+    protected readonly enterOpensComposer = computed(
+        () =>
+            this.visible() &&
+            !this.pickerBlocked() &&
+            !sceneClaimsEnter(this.sceneKey() ?? ''),
+    );
+
+    /**
+     * `aria-keyshortcuts` for the way in. Space-separated per the spec, and
+     * derived from the same gate the handler uses so a scene that claims
+     * Enter never advertises it.
+     */
+    protected readonly shortcutLabel = computed(() =>
+        this.enterOpensComposer() ? `${CHAT_KEY_LABEL} ${CHAT_OPEN_KEY}` : CHAT_KEY_LABEL,
+    );
+
     /** The badge is decorative, so the accessible name also carries the count. */
     protected readonly pillLabel = computed(() => {
         const unread = this.chat.unread();
@@ -1034,13 +1323,15 @@ export class ChatWidgetComponent {
      * the pill it just tapped is the whole story, so it gets the plain
      * "tap the bubble" wording instead of a keyboard the device lacks.
      */
-    protected readonly hintText = computed(() =>
-        this.inputDevice.isTouch()
-            ? this.t('story.chat.hintTouch')
-            : this.t('story.chat.hintToggle', {
-                  key: this.inputDevice.choose(CHAT_KEY_LABEL, 'SELECT'),
-              }),
-    );
+    protected readonly hintText = computed(() => {
+        if (this.inputDevice.isTouch()) return this.t('story.chat.hintTouch');
+        const key = this.inputDevice.choose(CHAT_KEY_LABEL, 'SELECT');
+        // Only where the key is actually ours — a hub that teaches "or
+        // Enter" is teaching the dungeon gate (see enterOpensComposer).
+        return this.enterOpensComposer()
+            ? this.t('story.chat.hintToggleEnter', { key })
+            : this.t('story.chat.hintToggle', { key });
+    });
 
     /** The template's `aria-keyshortcuts`, from the same constant as the hint. */
     protected readonly keyLabel = CHAT_KEY_LABEL;
@@ -1163,6 +1454,28 @@ export class ChatWidgetComponent {
             if (box && this.followLatest) box.scrollTop = box.scrollHeight;
         });
 
+        // A remembered spot is never trusted as written. The window it was
+        // chosen in may be gone (a smaller monitor, a resized window, a
+        // phone rotated), and a panel parked off-screen takes the only way
+        // into the composer with it. Re-clamping on every render is what
+        // makes "survives a reload" safe to promise.
+        afterRenderEffect(() => {
+            const parked = this.position();
+            const panel = this.panelBox()?.nativeElement;
+            if (!parked || !panel) return;
+            const clamped = clampChatPanelPosition(
+                parked,
+                panel.getBoundingClientRect(),
+                this.viewport(),
+            );
+            // Converges because the guard compares VALUES: a re-clamp of an
+            // already-clamped spot writes nothing, so this cannot loop on
+            // its own signal.
+            if (clamped.x !== parked.x || clamped.y !== parked.y) {
+                untracked(() => this.position.set(clamped));
+            }
+        });
+
         // Track arrivals only: opening history must not re-announce old lines.
         effect(() => {
             const entries = this.chat.entries();
@@ -1250,6 +1563,17 @@ export class ChatWidgetComponent {
         }
         if (editable || event.repeat || this.store.groundMenuOpen() || this.store.moveWheelOpen())
             return;
+        if (event.key === CHAT_OPEN_KEY) {
+            // Enter OPENS, it never closes: inside the composer it sends,
+            // and a key that both sends and closes is a key that eats a
+            // message. `domOwnsKey` keeps it off a focused button or link —
+            // Enter there is that control's activation, not a chat opener.
+            if (this.chat.panelOpen() || !this.enterOpensComposer() || domOwnsKey(event)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            this.openPanel();
+            return;
+        }
         if ((CHAT_TOGGLE_KEYS as readonly string[]).includes(event.key.toLowerCase())) {
             event.preventDefault();
             event.stopPropagation();
@@ -1401,12 +1725,31 @@ export class ChatWidgetComponent {
         if (!this.keyboardOpen()) this.focusTalkInput();
     }
 
+    /**
+     * Send, then get out of the way.
+     *
+     * Owner, 2026-09-21: "once you send the input, it should close the text
+     * input and go back to the very transparent background view." So a
+     * successful send is also the end of the composing state, and
+     * `closePanel()` is what hands focus back to the canvas — otherwise the
+     * next SPACE is typed into a field the player thinks they have left.
+     *
+     * The on-screen keyboard is the one exception. It is a pad/touch text
+     * surface the player navigated INTO, several presses deep, and closing
+     * it out from under them after one line would make sending a second
+     * line cost the whole trip again. B (or the close button) is the way
+     * out of that one, exactly as it was.
+     *
+     * A REFUSED send (throttled, filtered, empty, Team Talk off) leaves the
+     * composer open with the draft intact — closing on a message that never
+     * went anywhere is how a player loses a line without being told.
+     */
     protected sendTeamTalk(text = this.talkInput()?.nativeElement.value ?? this.draft()): void {
-        if (this.chat.sendTeamTalk(text)) {
-            this.draft.set('');
-            const input = this.talkInput()?.nativeElement;
-            if (input) input.value = '';
-        }
+        if (!this.chat.sendTeamTalk(text)) return;
+        this.draft.set('');
+        const input = this.talkInput()?.nativeElement;
+        if (input) input.value = '';
+        if (!this.keyboardOpen()) this.closePanel();
     }
 
     protected toggleMute(entry: ChatEntry): void {
@@ -1419,11 +1762,144 @@ export class ChatWidgetComponent {
     }
 
     protected muteLabel(entry: ChatEntry): string {
-        if (entry.peerId === 'self') return `${entry.name}: ${entry.text}`;
+        // The tier, first, in the order the row draws it. The badge beside
+        // the name is an image inside a labelled button, so this string is
+        // the ONLY place a screen reader can learn the sender's rank.
+        const rank = this.rankBadge(entry)?.label;
+        const said = entry.text || entry.glyph;
+        const line = rank ? `${rank} ${entry.name}: ${said}` : `${entry.name}: ${said}`;
+        // A resting row is disabled (read-only history), so the name must
+        // not offer an action the row cannot perform — 4.1.2, and the same
+        // reason a self line never offers it either.
+        if (entry.peerId === 'self' || !this.chat.panelOpen()) return line;
         const action = this.chat.isMuted(entry.name)
             ? this.t('story.chat.unmute')
             : this.t('story.chat.mute');
-        return `${entry.name}: ${entry.text || entry.glyph} — ${action}`;
+        return `${line} — ${action}`;
+    }
+
+    // ─── moving the panel (drag + keyboard, WCAG 2.1.1 / 2.5.7 / 2.5.8) ───
+
+    /**
+     * localStorage, or nothing. Read through a getter rather than captured
+     * once so a jsdom spec that swaps the Storage between tests (the shared
+     * worker's `localStorage.clear()`, `worker-state.setup.ts`) is seen.
+     */
+    private storage(): Storage | null {
+        try {
+            return typeof localStorage === 'undefined' ? null : localStorage;
+        } catch {
+            /* blocked by the browser's storage policy */
+            return null;
+        }
+    }
+
+    /** The box a parked panel is clamped into. */
+    private viewport(): { width: number; height: number } {
+        return { width: window.innerWidth, height: window.innerHeight };
+    }
+
+    /**
+     * Move the panel to a viewport-relative top-left, clamped so it cannot
+     * leave the screen. `persist` is false for the automatic re-clamps
+     * (render, resize): those correct a spot the player did not choose, and
+     * writing them back would let one session on a small window
+     * permanently overwrite the spot picked on a big one.
+     */
+    private movePanelTo(next: ChatPanelPosition, persist = true): void {
+        const panel = this.panelBox()?.nativeElement;
+        if (!panel) return;
+        const clamped = clampChatPanelPosition(
+            next,
+            panel.getBoundingClientRect(),
+            this.viewport(),
+        );
+        this.position.set(clamped);
+        if (persist) writeChatPanelPosition(this.storage(), clamped);
+    }
+
+    /** Where the panel is right now, measured if it has never been moved. */
+    private currentPosition(): ChatPanelPosition | null {
+        const parked = this.position();
+        if (parked) return parked;
+        const rect = this.panelBox()?.nativeElement.getBoundingClientRect();
+        return rect ? { x: rect.left, y: rect.top } : null;
+    }
+
+    protected onGripPointerDown(event: PointerEvent): void {
+        // Primary button / touch / pen only: a right-click on the grip is a
+        // context menu, not a drag.
+        if (event.button !== 0) return;
+        const panel = this.panelBox()?.nativeElement;
+        const grip = event.currentTarget as HTMLElement | null;
+        if (!panel || !grip) return;
+        const rect = panel.getBoundingClientRect();
+        this.dragOffset = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        this.dragPointerId = event.pointerId;
+        // Capture on the GRIP, so a fast drag that outruns the pointer keeps
+        // delivering moves to us instead of to whatever is underneath.
+        grip.setPointerCapture?.(event.pointerId);
+        event.preventDefault();
+    }
+
+    protected onGripPointerMove(event: PointerEvent): void {
+        if (this.dragPointerId !== event.pointerId) return;
+        event.preventDefault();
+        this.movePanelTo(
+            {
+                x: event.clientX - this.dragOffset.x,
+                y: event.clientY - this.dragOffset.y,
+            },
+            // One write at the end of the gesture, not one per pointermove.
+            false,
+        );
+    }
+
+    protected onGripPointerUp(event: PointerEvent): void {
+        if (this.dragPointerId !== event.pointerId) return;
+        this.dragPointerId = null;
+        (event.currentTarget as HTMLElement | null)?.releasePointerCapture?.(event.pointerId);
+        const parked = this.position();
+        if (parked) writeChatPanelPosition(this.storage(), parked);
+    }
+
+    /**
+     * The keyboard half of the drag. A pointer gesture is not an
+     * alternative to itself (SC 2.1.1), so the grip moves the panel with
+     * the arrow keys while it has focus: Shift for a bigger stride, Home to
+     * give the spot back and return to the stylesheet's own dock.
+     */
+    protected onGripKeydown(event: KeyboardEvent): void {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+        if (event.key === 'Home') {
+            event.preventDefault();
+            event.stopPropagation();
+            this.position.set(null);
+            writeChatPanelPosition(this.storage(), null);
+            return;
+        }
+        const step = event.shiftKey
+            ? CHAT_PANEL_NUDGE_PX * CHAT_PANEL_NUDGE_FAST_MULTIPLIER
+            : CHAT_PANEL_NUDGE_PX;
+        let dx = 0;
+        let dy = 0;
+        switch (event.key) {
+            case 'ArrowLeft': dx = -step; break;
+            case 'ArrowRight': dx = step; break;
+            case 'ArrowUp': dy = -step; break;
+            case 'ArrowDown': dy = step; break;
+            default: return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        const from = this.currentPosition();
+        if (from) this.movePanelTo({ x: from.x + dx, y: from.y + dy });
+    }
+
+    /** A smaller window must not strand the panel off-screen. */
+    protected onViewportResize(): void {
+        const parked = this.position();
+        if (parked) this.movePanelTo(parked, false);
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

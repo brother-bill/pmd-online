@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, HostListener, inject, isDevMode } from '@angular/core';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /**
  * Dev-only damage tuning overlay (design doc 01 tuning workflow).
@@ -10,19 +11,20 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
     selector: 'app-dungeon-damage-trace',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [AutoScrollOverflowDirective],
     template: `
         @if (devMode && store.damageTraceEnabled()) {
         <div class="trace-panel" aria-hidden="true">
             <div class="trace-title">dmg trace (F3)</div>
             @for (trace of store.damageTraces(); track $index) {
-            <div class="trace-row" [class.tuned]="trace.rawDamage !== trace.tunedDamage">
+            <div class="trace-row" appAutoScrollLine [class.tuned]="trace.rawDamage !== trace.tunedDamage">
                 <span class="turn">T{{ trace.turn }}</span>
                 {{ trace.attacker }} → {{ trace.target }} · {{ trace.moveName }} ·
                 {{ trace.rawDamage }} → {{ trace.tunedDamage }} · HP
                 {{ trace.targetHpAfter }}/{{ trace.targetMaxHp }}
             </div>
             } @empty {
-            <div class="trace-row">no hits yet</div>
+            <div class="trace-row" appAutoScrollLine>no hits yet</div>
             }
         </div>
         }
@@ -53,10 +55,12 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
                 margin-bottom: 4px;
             }
 
+            /* One line per hit, panned rather than ellipsed
+               (appAutoScrollLine owns the overflow): the numbers at the
+               END of the line — raw → tuned, HP after — are the reason this
+               panel exists, and they are what the ellipsis was eating. */
             .trace-row {
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
 
             .trace-row.tuned {
