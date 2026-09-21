@@ -98,8 +98,9 @@ Two changes, both about being able to see the bug rather than about the bug:
 
 ## Where it stands
 
-- Unit suite green (4549), lint and `tsc` clean. `combat-replay.golden.spec.ts`
-  unchanged.
+- Unit suite green, lint and `tsc` clean. `combat-replay.golden.spec.ts`
+  unchanged. (4549 tests when the three defects were fixed; 4743 after the
+  merge with `main` below, which brings its own specs and none of ours.)
 - Harness, 340s, walking, two floor advances, with defects 1 and 2 fixed:
   **289 comparable ticks, 50 skipped, worst seq gap 3, one disagreement** —
   and that one was defect 3, `enemy-3 cannot step onto player at 19,4`.
@@ -111,3 +112,42 @@ Two changes, both about being able to see the bug rather than about the bug:
       ng serve --port 4201
       node scripts/mp-two-clients.mjs --headless --watch --dungeon \
           --walk --advance 110 --seconds 360
+
+## Merged with `main` (2026-09-21)
+
+`main` landed shared EXP (#231), darkness floors (#218) and the Secret
+Bazaar (#220) on four of the same files. One textual conflict, in
+`floor-host.ts`: both sides added a named import to the same
+`./floor-state` list — `enemyAt` (defect 3, here) and `defeatRoster` (the
+EXP roster, #231). Both kept.
+
+The rest merged clean and stays clean, because the two changes touch
+different halves of the same machinery and neither assumes the other:
+
+- **`floor-state.ts`** — #231 added the `enemyParticipants` ledger and
+  `trackParticipation` hooks in the reducer; `enemyAt` is a pure read over
+  `state.enemies`. They meet only in that both skip `pos.x < 0` and
+  `hp === 0`, which is the same "not on the board" predicate
+  `peersInDanger` already used.
+- **`floor-host.ts` `validate`** — the enemy-tile rejection lands in the
+  `move` case, the frozen roster in `defeatEnemy`. A rejected move is
+  simply never reduced, so it joins no enemy's fight, which is right.
+- **`floor-sync.service.ts` / `test-api.service.ts`** — #233 and #231
+  added queries beside `appliedSeq()` / `isReplayPending()`; nothing reads
+  the others.
+- **`dungeon.scene.ts` / `turn-engine.ts`** — #231's `creditSharedDefeat`
+  needs our live copy of the enemy *before* removal, which is a read; the
+  replicated-step fix changed when the step is *committed*. `onEnemyActed`
+  was already typed `void | Promise<void>` and `waitForEffect` already
+  early-returns on a falsy effect, so the synchronous move still unblocks
+  the ordered queue exactly as measured above.
+
+Two things worth knowing for the harness re-run, neither of them a
+regression:
+
+- `__pmdTestApi.dungeonState().enemies` is **not** filtered by the new
+  darkness visibility, so the desync diff still compares the whole board
+  and a dark floor cannot fake a disagreement.
+- Bazaar keepers are solid by tile flag (`hasBazaarStall`), not by being
+  enemies, and they never move — so they never enter `state.enemies` and
+  `enemyAt` never rejects a step near a stall.
