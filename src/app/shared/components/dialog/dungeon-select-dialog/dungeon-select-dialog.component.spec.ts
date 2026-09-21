@@ -57,7 +57,13 @@ const transStub = {
 };
 
 describe('DungeonSelectDialogComponent', () => {
-    const PARTY_LEVEL = 20;
+    /**
+     * At the raid's entry floor, so the default stub is a team that may
+     * enter it — the gate has its own describe block below, which lowers
+     * this per test rather than leaving every other assertion to run
+     * against a shut raid row.
+     */
+    const PARTY_LEVEL = BALANCE.raidMinLevel;
 
     const week = {
         weekKey: '2026-W37',
@@ -65,11 +71,32 @@ describe('DungeonSelectDialogComponent', () => {
         source: 'local' as const,
     };
 
+    /** A save whose active party is exactly these levels, leader first. */
+    function saveStub(levels: number[]) {
+        return {
+            getParty: async () =>
+                levels.map((level, slot) => ({
+                    id: `member-${slot}`,
+                    species: slot === 0 ? 'Piplup' : 'Turtwig',
+                    level,
+                    partySlot: slot,
+                })),
+            getBag: async () => [],
+            getBagCap: async () => 24,
+            getMissions: async () => [],
+            hasClaimedRaid: async () => false,
+        };
+    }
+
+    /** The dialog's own close spy, so a refused row can be shown to close nothing. */
+    let dialogRef: { close: ReturnType<typeof vi.fn> };
+
     beforeEach(async () => {
+        dialogRef = { close: vi.fn() };
         await TestBed.configureTestingModule({
             imports: [DungeonSelectDialogComponent],
             providers: [
-                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DialogRef, useValue: dialogRef },
                 { provide: TranslationService, useValue: transStub },
                 {
                     provide: ProgressService,
@@ -99,19 +126,7 @@ describe('DungeonSelectDialogComponent', () => {
                         whyThreadLocked: () => ({ kind: 'rank' as const, tier: 2 }),
                     },
                 },
-                {
-                    provide: SaveService,
-                    useValue: {
-                        getParty: async () => [
-                            { id: 'a', species: 'Piplup', level: PARTY_LEVEL, partySlot: 0 },
-                            { id: 'b', species: 'Turtwig', level: PARTY_LEVEL, partySlot: 1 },
-                        ],
-                        getBag: async () => [],
-                        getBagCap: async () => 24,
-                        getMissions: async () => [],
-                        hasClaimedRaid: async () => false,
-                    },
-                },
+                { provide: SaveService, useValue: saveStub([PARTY_LEVEL, PARTY_LEVEL]) },
                 {
                     provide: RaidScheduleService,
                     useValue: {
@@ -213,6 +228,104 @@ describe('DungeonSelectDialogComponent', () => {
             expect(row.querySelector('[aria-label]')).toBeNull();
             expect(row.textContent!.trim().length).toBeGreaterThan(0);
         }
+    });
+
+    /**
+     * The raid's entry gate (owner decision 2026-09-21): a flat
+     * `BALANCE.raidMinLevel` floor on every member of the party that would
+     * walk in. The Summit's Boon — the design that raised the whole team to
+     * the fight's level instead — is reverted (#207/#239), so this number is
+     * the only thing between a level-10 team and a level-78 boss.
+     *
+     * The row stays VISIBLE below the floor on purpose: a mode nobody can
+     * see is a mode nobody knows to level for.
+     */
+    describe('the raid asks the whole team for Lv50', () => {
+        const REASON = lookup('dungeon_select.raid_lock_level').replace(
+            '{{level}}',
+            String(BALANCE.raidMinLevel),
+        );
+
+        async function renderWithParty(levels: number[]): Promise<HTMLElement> {
+            TestBed.overrideProvider(SaveService, { useValue: saveStub(levels) });
+            return render();
+        }
+
+        it('opens the row when every member is at the floor', async () => {
+            const el = await renderWithParty([BALANCE.raidMinLevel, BALANCE.raidMinLevel]);
+            const raid = el.querySelector('.raid-row')!;
+            expect(raid.getAttribute('aria-disabled')).toBeNull();
+            expect(raid.classList.contains('locked')).toBe(false);
+            expect(raid.textContent).not.toContain(REASON);
+        });
+
+        it('opens it for a team above the floor', async () => {
+            const el = await renderWithParty([BALANCE.raidMinLevel + 30, 100]);
+            expect(el.querySelector('.raid-row')!.getAttribute('aria-disabled')).toBeNull();
+        });
+
+        it('shuts it one level under, and says why in words', async () => {
+            const el = await renderWithParty([
+                BALANCE.raidMinLevel - 1,
+                BALANCE.raidMinLevel - 1,
+            ]);
+            const raid = el.querySelector('.raid-row')!;
+            expect(raid.getAttribute('aria-disabled')).toBe('true');
+            // The reason is TEXT, not a dimmed colour (1.4.1) — and it names
+            // the number, so "level up" is an actionable next thing.
+            expect(raid.querySelector('.lock-reason')!.textContent).toContain(REASON);
+            expect(REASON).toContain(String(BALANCE.raidMinLevel));
+        });
+
+        /**
+         * The whole PARTY enters, so the whole party is asked: a level-100
+         * leader does not carry a level-9 partner past the door (they can
+         * still carry them through the fight).
+         */
+        it('shuts it when one partner is under, however strong the leader is', async () => {
+            const el = await renderWithParty([100, 9]);
+            const raid = el.querySelector('.raid-row')!;
+            expect(raid.getAttribute('aria-disabled')).toBe('true');
+            expect(raid.querySelector('.lock-reason')!.textContent).toContain(REASON);
+        });
+
+        it('keeps the shut row in the list, focusable, and refuses to enter it', async () => {
+            const el = await renderWithParty([10, 10]);
+            const raid = el.querySelector<HTMLButtonElement>('.raid-row')!;
+            // Still a row of the list, so index n stays row n — the reason
+            // `aria-disabled` is used rather than the button's `disabled`.
+            expect(raid.closest('.dungeon-list')).not.toBeNull();
+            expect(raid.disabled).toBe(false);
+            expect(raid.getAttribute('tabindex')).not.toBeNull();
+            // …and it still names the mode, so the player knows what to
+            // level FOR (the row is the only place the raid is advertised).
+            expect(raid.textContent).toContain(lookup('dungeon_select.raid_band'));
+            raid.click();
+            expect(dialogRef.close).not.toHaveBeenCalled();
+        });
+
+        /** The pit clamps its entrants, so the level floor is the raid's alone. */
+        it('leaves the pit row open to an under-levelled team', async () => {
+            const el = await renderWithParty([5, 5]);
+            const pit = el.querySelector<HTMLButtonElement>('.pit-row')!;
+            expect(pit.getAttribute('aria-disabled')).toBeNull();
+            pit.click();
+            expect(dialogRef.close).toHaveBeenCalled();
+        });
+
+        it('has an en/es/ja string for the reason it shows', () => {
+            for (const pack of ['en', 'es', 'ja']) {
+                const path = ['public/i18n', 'apps/pmd-online/public/i18n']
+                    .map(p => join(process.cwd(), p, `${pack}.json`))
+                    .find(existsSync)!;
+                const json = JSON.parse(readFileSync(path, 'utf-8')) as {
+                    dungeon_select: Record<string, string>;
+                };
+                const line = json.dungeon_select['raid_lock_level'];
+                expect(typeof line, pack).toBe('string');
+                expect(line, pack).toContain('{{level}}');
+            }
+        });
     });
 
     /**

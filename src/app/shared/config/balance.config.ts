@@ -255,6 +255,27 @@ export const BALANCE = {
 
     // ─── Weekly raids (raid-config) ───
     /**
+     * Entry floor for the weekly raid: every member of the party that walks
+     * in — leader and partners in the active slots — must be at least this
+     * level, and the gate is checked per client against that client's OWN
+     * team (the dungeon-select row, and the host's refusal of a runStart
+     * from an under-levelled peer).
+     *
+     * 50 because the raid is a flat endgame wall and not a scaling one:
+     * RAID_DUNGEON_LEVEL is 60, the floor ramp tops out eight above that and
+     * the boss another ten above THAT (raid-config). The design that lent
+     * every raider a floor level so a newcomer could be carried — doc 18 §4,
+     * the Summit's Boon — was reverted (#207/#239) and is not coming back, so
+     * the only thing standing between a level-10 team and a level-78 boss is
+     * this number. 50 is ten under the fight rather than level with it: a
+     * prepared team can still be carried by a veteran, an unprepared one
+     * cannot wander in.
+     *
+     * Raids ONLY. The pit clamps its entrants instead (PIT_ENTRY_LEVEL) and
+     * the dojo syncs to its ruleset cap, so neither reads this.
+     */
+    raidMinLevel: 50,
+    /**
      * Raid bosses are a different class of wall from story guardians. The
      * base multiplier is what a SOLO player faces; every extra body on the
      * floor adds raidBossHpPerExtraMember on top, so a full party fights a
@@ -273,63 +294,6 @@ export const BALANCE = {
      */
     raidBossEnrageAtHpFraction: 0.3,
     raidBossEnrageDamage: 1.4,
-    /**
-     * "The Summit's Boon" (doc 18 §4) — inside a raid ONLY, every team
-     * member is BUILT at max(real level, this). Not a stat multiplier: the
-     * level itself is raised before createEntityStats/getDefaultMoveset, so
-     * a level-20 Charmander enters as a level-55 Charmander with a level-55
-     * kit. Species and evolution stage are untouched — it is still your
-     * team, not a loaner.
-     *
-     * 55 is derived, not chosen. A guest stops taxing the party they joined
-     * exactly when their contribution reaches
-     * raidBossHpPerExtraMember / raidBossHpMultiplier = 4.0 / 8.0 = 0.5
-     * (boss HP is set by body count, so `(8 + 4n) / (1 + nc) <= 8` iff
-     * `c >= 0.5`, for every party size n). Level 54 is break-even for the
-     * reference species and 55 is the first integer that clears it, at
-     * c = 0.52. Deliberately five levels UNDER the 60–68 mob band: a boon'd
-     * player is worth about half a calibration-point (level-78) member, so
-     * raids stay a preparation check rather than becoming soloable by
-     * newcomers. **Retuning raidBossHpPerExtraMember means retuning this** —
-     * raid-boon.spec.ts asserts the relationship and goes red if it drifts.
-     */
-    raidBoonFloorLevel: 55,
-    /**
-     * Boon'd members also borrow the moveset they would know at the boon
-     * level. Load-bearing, not cosmetic (doc 18 §4): off, a level-20 team
-     * has a level-55 statline and four 40-BP moves, lands back under the 0.5
-     * break-even, and the derivation above collapses. Ship both halves or
-     * neither. Only members the boon actually RAISED borrow anything — a
-     * veteran at or above the floor keeps the four moves they chose.
-     */
-    raidBoonLendsMoveset: true,
-    /**
-     * The boon never lowers anyone — a level-80 leader fights at 80. Set > 0
-     * to also cap a raid team from above. 0 (shipped) = no cap; dragging
-     * veterans down is a different mechanic (doc 18 §3) and should be a
-     * deliberate choice.
-     */
-    raidBoonCeilingLevel: 0,
-    /**
-     * Whether a BOON'D member's run writes progression back to the roster.
-     * False (shipped): a boon'd member is a copy, exactly like a pit or dojo
-     * entrant — its level is lent, its moveset is lent, and persisting either
-     * would launder the boon into the save (and overwrite the four moves the
-     * player actually chose). The boon evaporates at the hub.
-     *
-     * This gates ONLY members the boon raised. A veteran the boon did not
-     * touch is playing their own team and their raid persists exactly as it
-     * does today.
-     *
-     * Doc 18 §8 sketches the other road — keep the XP and tame it with
-     * `raidXpUsesBoonLevel` + `raidMaxLevelsPerRun`, because a boon'd
-     * level-20 player farming level-68 mobs is the best XP/hour in the game.
-     * Half of that already falls out for free (xpYield's receiverLevel is the
-     * entity's level, which IS the boon level), but the per-run level cap
-     * does not exist yet, so flipping this to true without building it lets
-     * one raid skip a third of the main quest.
-     */
-    raidBoonWritesProgression: false,
     // ─── Marowak Dojo (dojo-config) ───
     /**
      * Tickets paid for a won bout — the dojo's currency, EARNED in the
@@ -770,6 +734,84 @@ export const BALANCE = {
      * the floor", so it is untimed by rule, not by tuning.
      */
     disableTurns: 6,
+
+    // ─── The exotic eight (status-engine, doc 30 §1.1 G4d) ───
+    /**
+     * Napping, in the shipped Rest description's own words: "falls asleep,
+     * then later awakens with all HP restored and status problems healed."
+     *
+     * The turns ARE the cost — the reward is unconditional, so the only knob
+     * that balances Rest is how long you are lying there for. Short on
+     * purpose: three turns asleep next to something that hits is already a
+     * gamble, and a longer nap would make the move unusable rather than
+     * risky. Waking early (a hit lands, a Wonder Tile, a Heal Seed) forfeits
+     * the whole reward — see `StatusEngine.wakeFromNap`.
+     */
+    nappingTurns: 3,
+    /**
+     * Nightmare: "incapable of action" (the shipped move description) plus
+     * the bleed the EoS state is named for. Deliberately SHORTER than sleep's
+     * 3–6 with damage on top, because unlike sleep it does not break when
+     * something hits the sleeper — a nightmare is slept through.
+     *
+     * `nightmareDamage` every `nightmareEveryTurns` ticks: 3 HP twice over
+     * four turns, so the state is worth about one weak hit plus the turns.
+     */
+    nightmareTurns: 4,
+    nightmareDamage: 3,
+    nightmareEveryTurns: 2,
+    /**
+     * Blinker: sight cut to `blinkerSightTiles` and no minimap at all, for
+     * this many turns. Long, because it costs no HP and the answer is in the
+     * bag (an Eyedrop Seed, a Heal Seed, a Wonder Tile) — a short blind would
+     * be an inconvenience rather than the "find your way out" problem EoS
+     * means it as.
+     *
+     * `blinkerSightTiles` is deliberately 1 and not 0: a viewer who cannot
+     * see the tile it is standing on has no legal step at all, and the
+     * darkness mask would draw a solid black screen with no player in it.
+     */
+    blinkerTurns: 15,
+    blinkerSightTiles: 1,
+    /**
+     * Terrified: the holder is too frightened to attack. Status moves still
+     * work, which is the exact inverse of Taunt and folds into the same gate.
+     * Short, because a Terrified team leader can do nothing but walk.
+     */
+    terrifiedTurns: 6,
+    /**
+     * Muzzled: cannot eat. Nothing else changes — the belly keeps falling on
+     * its own clock, which is what makes this dangerous rather than merely
+     * annoying. Timed rather than floor-long so a muzzle on a starving team
+     * is a race and not a death sentence.
+     */
+    muzzledTurns: 12,
+    /**
+     * Invisify Orb: the whole team drops out of every enemy's target search
+     * for this many turns. Team-wide like the All-Protect Orb, and shorter
+     * than Blinker for the same reason it is stronger.
+     */
+    invisibleTurns: 12,
+    /**
+     * Magnet Rise: Ground-type moves pass underneath the holder. Self-cast,
+     * so like Ingrain it is timed — a permanent type immunity bought with one
+     * turn would be the best move in the game.
+     */
+    magnetRiseTurns: 10,
+    /**
+     * Stench: the chance a Pokémon that just damaged the holder is Terrified
+     * by the smell. The shipped EoS description says 12%, and that is the
+     * number — this knob exists so the owner can move it without editing a
+     * transcribed description.
+     */
+    stenchTerrifyChance: 0.12,
+    /**
+     * Run Away: a non-leader that falls under this share of its max HP is
+     * Terrified. The leader is exempt by the ability's own description, which
+     * is also the only thing that keeps it from being a self-inflicted
+     * paralysis on the one Pokémon the player is steering.
+     */
+    runAwayHpFraction: 0.5,
 
     // ─── Floor loot (dungeon-state, dungeon-generator) ───
     /**
@@ -1292,6 +1334,25 @@ export const BALANCE = {
      */
     aiTormentScoreMatched: 0.4,
     aiDisableScoreMatched: 0.4,
+    /**
+     * The G4d exotics a MOVE can reach. Four of the eight are produced only
+     * by items and abilities, so no AI weight can apply to them — their rows
+     * in `STATUS_MOVE_SCORING` are `undefined` and this block has no knob for
+     * them, which is the honest shape rather than dead numbers.
+     *
+     * Rest (Napping) is Ingrain's shape and then some: the user is asleep,
+     * not merely rooted, so it needs to be hurt enough to be worth it AND
+     * have nothing next to it. The HP gate is lower than Ingrain's for that
+     * reason — a nap in front of a foe is a free kill for the foe.
+     */
+    aiNappingScore: 0.5,
+    aiNappingHpFraction: 0.35,
+    /** Nightmare: sleep plus a bleed, so it scores above a plain sleep. */
+    aiNightmareScore: 0.6,
+    /** Foresight / Odor Sleuth: nothing at all unless a Ghost is looking. */
+    aiExposedScoreMatched: 0.4,
+    /** Magnet Rise: worth a turn only against something carrying Ground. */
+    aiMagnetRiseScoreMatched: 0.5,
 
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
