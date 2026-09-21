@@ -7,8 +7,8 @@ ticket ledgers, tuning constants, grid/placement maths, paging.
 **This is an audit. No source, test, config or i18n file was changed.**
 The only file added is this one.
 
-Standard audited against: `apps/pmd-online/CLAUDE.md` § "Canonical helpers —
-never re-inline these" and `guidelines/PROJECT.md`.
+Standard audited against: `CLAUDE.md` § "Canonical helpers —
+never re-inline these" and `../../guidelines/PROJECT.md`.
 
 ---
 

@@ -757,14 +757,14 @@ ticket (§2.3) is separate and not part of T3.
 
 **Touches** (declare narrowly so T3 runs beside T1/T2a; the hub scene lease
 serialises with them, which is correct):
-`apps/pmd-online/src/app/core/scenes/hub-world/hub-world.scene.ts`,
-`apps/pmd-online/src/app/shared/lib/fishing/**`,
-`apps/pmd-online/src/app/shared/config/fishing.config.ts`,
-`apps/pmd-online/src/app/shared/config/fishing-pools.generated.ts`,
-`apps/pmd-online/scripts/generate-fishing-pools.ts`,
-`apps/pmd-online/src/app/shared/components/dialog/pond-dialog/**`,
-`apps/pmd-online/src/app/shared/components/overlays/fishing/**`,
-`apps/pmd-online/src/app/shared/config/balance.config.ts`,
+`src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`src/app/shared/lib/fishing/**`,
+`src/app/shared/config/fishing.config.ts`,
+`src/app/shared/config/fishing-pools.generated.ts`,
+`scripts/generate-fishing-pools.ts`,
+`src/app/shared/components/dialog/pond-dialog/**`,
+`src/app/shared/components/overlays/fishing/**`,
+`src/app/shared/config/balance.config.ts`,
 `apps/pmd-online/public/i18n/**`.
 
 **Acceptance criteria** (house format):

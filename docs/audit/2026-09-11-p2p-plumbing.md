@@ -56,8 +56,8 @@ Plus the consuming edges needed to answer "does this reach a save write":
 blocks of `dungeon.scene.ts` and `hub-world.scene.ts`, `yard-tickets.ts`,
 and `save.service.ts`'s bag/storage writers.
 
-Conventions audited against: `apps/pmd-online/CLAUDE.md` "Canonical helpers
-— never re-inline these", `guidelines/PROJECT.md` Definition of Done, and
+Conventions audited against: `CLAUDE.md` "Canonical helpers
+— never re-inline these", `../../guidelines/PROJECT.md` Definition of Done, and
 the design docs the code cites — doc 19 §1 (MP-1), doc 19 §5.1, doc 26 §5,
 doc 10 §2–§4.
 

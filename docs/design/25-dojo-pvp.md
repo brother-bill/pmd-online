@@ -815,13 +815,13 @@ thread; the dojo only inherits the belt.
 
 ### T5a — The Marowak Dojo: station, solo mazes, and the fair arena
 
-**touches:** `apps/pmd-online/src/app/shared/config/dojo.config.ts`,
-`apps/pmd-online/src/app/shared/config/balance.config.ts`,
-`apps/pmd-online/src/app/shared/lib/dungeon/dojo/**`,
-`apps/pmd-online/src/app/core/services/dungeon-run/**`,
-`apps/pmd-online/src/app/shared/components/dialog/dojo-dialog/**`,
-`apps/pmd-online/src/app/core/scenes/hub-world/**`,
-`apps/pmd-online/src/app/core/scenes/dungeon/dungeon.scene.ts`,
+**touches:** `src/app/shared/config/dojo.config.ts`,
+`src/app/shared/config/balance.config.ts`,
+`src/app/shared/lib/dungeon/dojo/**`,
+`src/app/core/services/dungeon-run/**`,
+`src/app/shared/components/dialog/dojo-dialog/**`,
+`src/app/core/scenes/hub-world/**`,
+`src/app/core/scenes/dungeon/dungeon.scene.ts`,
 `apps/pmd-online/public/i18n/**`
 
 **Build.** §2 (mode + ladder + rewards), §3 (builder), §6's Mazes and
@@ -847,13 +847,13 @@ authored line ("The mats are empty.") behind the tab so T5b has a home.
 for the lobby — if T4 has not landed, ship a minimal seat list inside the
 Spar tab on the party roster and say so in the PR.
 
-**touches:** `apps/pmd-online/src/app/shared/lib/multiplayer/**`,
-`apps/pmd-online/src/app/core/services/party/**`,
-`apps/pmd-online/src/app/shared/lib/dungeon/turn-system/remote-peer-entity.ts`,
-`apps/pmd-online/src/app/shared/lib/dungeon/turn-system/turn-engine.ts`,
-`apps/pmd-online/src/app/shared/components/overlays/dungeon-hud-overlay/party-sidebar.component.ts`,
-`apps/pmd-online/src/app/shared/components/dialog/dojo-dialog/**`,
-`apps/pmd-online/src/app/core/scenes/dungeon/dungeon.scene.ts`
+**touches:** `src/app/shared/lib/multiplayer/**`,
+`src/app/core/services/party/**`,
+`src/app/shared/lib/dungeon/turn-system/remote-peer-entity.ts`,
+`src/app/shared/lib/dungeon/turn-system/turn-engine.ts`,
+`src/app/shared/components/overlays/dungeon-hud-overlay/party-sidebar.component.ts`,
+`src/app/shared/components/dialog/dojo-dialog/**`,
+`src/app/core/scenes/dungeon/dungeon.scene.ts`
 
 **Build.** §4.3–4.6 (the lobby, `dojoStart`, teams, arena-mode engagement,
 `peerFainted`/`matchEnded`/`forfeit`, VFX parity, speed ordering, spectators,

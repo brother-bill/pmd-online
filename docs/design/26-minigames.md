@@ -646,13 +646,13 @@ dialog; **T4b** chess + Concentration + personas + prize wall + the
   its own action in the same `joinParty()` block) — declare it as a touch so
   the two serialize rather than merge-conflict; whichever lands second
   rebases one hunk.
-- **Touches:** `apps/pmd-online/src/app/shared/lib/minigames/**`,
-  `apps/pmd-online/src/app/shared/lib/multiplayer/seq-table.ts`,
-  `apps/pmd-online/src/app/shared/config/{minigame-registry,yard-props,yard-personas,yard-prizes}.ts`,
-  `apps/pmd-online/src/app/shared/components/dialog/table-dialog/**`,
-  `apps/pmd-online/src/app/core/services/party/**`,
-  `apps/pmd-online/src/app/core/scenes/hub-world/yard-opening-cutscene.ts`,
-  `apps/pmd-online/src/app/shared/config/balance.config.ts`,
+- **Touches:** `src/app/shared/lib/minigames/**`,
+  `src/app/shared/lib/multiplayer/seq-table.ts`,
+  `src/app/shared/config/{minigame-registry,yard-props,yard-personas,yard-prizes}.ts`,
+  `src/app/shared/components/dialog/table-dialog/**`,
+  `src/app/core/services/party/**`,
+  `src/app/core/scenes/hub-world/yard-opening-cutscene.ts`,
+  `src/app/shared/config/balance.config.ts`,
   `apps/pmd-online/public/i18n/**`.
 - **Does not touch:** `floor-state.ts`, `floor-host.ts`, `floor-sync.service.ts`
   (§3.1 — the golden guards those; `SeqTable` is a sibling, not a refactor).
