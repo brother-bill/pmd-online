@@ -10,7 +10,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { AssetService } from '../../../../core/services/asset.service';
@@ -19,7 +18,8 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PanelNotATabStopDirective } from '../panel-not-a-tab-stop.directive';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
+import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { ITEM_CONFIGS, ItemCategory } from '../../../types/dungeon-item-types';
@@ -35,6 +35,9 @@ import { slotsForQty } from '../../../lib/items/item-stacking';
  * furniture", not "show me only orbs".
  */
 type StorageKind = 'all' | 'dungeon' | 'held' | 'base';
+
+/** The two lists the dialog moves items between — one tab each. */
+type StorageSide = 'bag' | 'vault';
 
 const HELD_CATEGORIES = new Set<ItemCategory>([
     ItemCategory.Held,
@@ -109,12 +112,7 @@ interface StorageCell {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
-        Tabs,
-        TabList,
-        Tab,
-        TabPanel,
-        PanelNotATabStopDirective,
-        TabContent,
+        PmdTabStripComponent,
         Grid,
         GridRow,
         GridCell,
@@ -123,33 +121,20 @@ interface StorageCell {
         PmdCursorRailComponent,
     ],
     template: `
-        <app-pmd-dialog-frame
-            ngTabs
-            label="Kangaskhan Storage"
-            size="full"
-            scroll="none">
+        <app-pmd-dialog-frame label="Kangaskhan Storage" size="full" scroll="none">
             <h2 class="title" pmdDialogHeader>Kangaskhan Storage</h2>
 
             <!-- Tabs and the filter share ONE header row. Stacked, the
                  filter cost a whole row of icons at the desktop pane zoom of
                  3 — measured 12x3 before it and 12x2 after. -->
             <div class="head-row" pmdDialogHeader>
-            <div
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
                 class="tabs"
-                ngTabList
-                data-pmd-arrow-owner
-                [selectedTab]="side()"
-                (selectedTabChange)="selectSide($event)"
-                [attr.aria-label]="t('story.storage.lists')"
-                (keydown)="onTabKeydown($event)">
-                @for (tab of sides; track tab) {
-                <!-- Gamepad confirm dispatches click without a pointerdown. -->
-                <button type="button" ngTab [value]="tab" #tabControl="ngTab"
-                    class="pmd-button tab" (click)="tabControl.open()">
-                    {{ t(tab === 'bag' ? 'story.storage.bag' : 'story.storage.vault') }}
-                </button>
-                }
-            </div>
+                [tabs]="tabs"
+                [selected]="side()"
+                (selectedChange)="selectSide($event)"
+                [ariaLabel]="t('story.storage.lists')" />
 
             <!-- What the vault holds is two different kinds of thing, and
                  the owner's report is that they crowd each other out:
@@ -174,17 +159,20 @@ interface StorageCell {
             </label>
             </div>
 
-            @for (tab of sides; track tab) {
-            <!-- Not a tab stop: the panel's content is the grid's own roving
-                 cursor, so Tab from the strip lands on the cell, once. See
-                 appPanelNotATabStop for why the library says otherwise. -->
+            <!-- One panel at a time, and REBUILT per side: the loop plus the
+                 test is what destroys the old block and creates a new one,
+                 where a bare @if on the side value would keep the same block
+                 (and the same grid) alive. ngGrid owns its own active cell
+                 and exposes no way to move it, so a grid that survived the
+                 switch would keep its roving tabindex on the other side's
+                 cell — the highlight would come home and the next Tab into
+                 the grid would not. -->
+            @for (tab of sides; track tab) { @if (side() === tab) {
             <div
                 class="pane"
-                ngTabPanel
-                appPanelNotATabStop
-                [value]="tab"
-                [preserveContent]="false">
-                <ng-template ngTabContent>
+                role="tabpanel"
+                [id]="strip.panelId(tab)"
+                [attr.aria-labelledby]="strip.tabId(tab)">
                 @if (tab === 'vault') {
                 <h3 class="section">
                     {{ t('story.storage.vault') }} <span class="usage">{{ used() }}/{{ cap() }}</span>
@@ -300,9 +288,8 @@ interface StorageCell {
                     </div>
                 </div>
                 }
-                </ng-template>
             </div>
-            }
+            } }
 
             <div class="footer" pmdDialogFooter>
                 <!-- One ROW, not two stacked blocks. Every authored pixel of
@@ -357,24 +344,8 @@ interface StorageCell {
             }
 
             .tabs {
-                display: flex;
                 flex: 1 1 auto;
                 min-width: 0;
-                gap: 6px;
-            }
-
-            .tab {
-                flex: 1;
-                min-height: 24px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
-            .tab[aria-selected='true'] {
-                color: var(--pmd-gold-bright);
-                border-color: var(--pmd-gold-bright);
-                text-decoration: underline;
-                text-underline-offset: 3px;
             }
 
             .pane {
@@ -712,7 +683,7 @@ export class StorageDialogComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     protected readonly sides = ['bag', 'vault'] as const;
-    protected readonly side = signal<'bag' | 'vault'>('bag');
+    protected readonly side = signal<StorageSide>('bag');
 
     /**
      * What a stored thing IS, which is not the same question as what
@@ -758,8 +729,13 @@ export class StorageDialogComponent {
         this.panelCell.set(null);
     }
 
-    protected selectSide(value: unknown): void {
-        if (value !== 'bag' && value !== 'vault') return;
+    /** Labels resolved once: the strip prints strings, not keys. */
+    protected readonly tabs: readonly PmdTab<StorageSide>[] = [
+        { key: 'bag', label: this.t('story.storage.bag') },
+        { key: 'vault', label: this.t('story.storage.vault') },
+    ];
+
+    protected selectSide(value: StorageSide): void {
         this.side.set(value);
         this.panelCell.set(null);
         this.cursor.set(0);
@@ -775,14 +751,6 @@ export class StorageDialogComponent {
         event.preventDefault();
         event.stopPropagation();
         this.closePanel();
-    }
-
-    /** Aria owns Left/Right; Up/Down lets a controller leave the tab strip. */
-    protected onTabKeydown(event: KeyboardEvent): void {
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.dialog.walkFocus(event.key === 'ArrowDown' ? 1 : -1);
     }
 
     /**

@@ -1011,6 +1011,9 @@
         "common": {
             "castswap": {
                 "1": "Oh! You look different today. Still you, though — I'd know you anywhere."
+            },
+            "tabs": {
+                "hint": "Press {{prev}} for the previous tab and {{next}} for the next tab."
             }
         },
         "hub": {

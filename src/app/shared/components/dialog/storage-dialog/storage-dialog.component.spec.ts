@@ -374,20 +374,20 @@ describe('StorageDialogComponent', () => {
     });
 
     /**
-     * `@angular/aria` gives a visible tabpanel `tabindex="0"` whether or not
-     * its content is focusable; ours holds a roving grid, which is already
-     * its own single tab stop. This asserted the OLD fix — a `(focus)`
-     * handler that bounced focus off the pane — until the owner saw the
-     * bounce itself: "it focuses two elements very quick and its very
-     * jarring" (2026-09-21). The pane is out of the tab sequence now
-     * (`appPanelNotATabStop`), so Tab from the strip lands on the cursor cell
-     * and nothing has to bounce.
+     * A tabpanel is only a tab stop when it holds nothing focusable (APG);
+     * ours holds a roving grid, which is already its own single stop.
+     * `@angular/aria` said otherwise unconditionally and needed patching out
+     * (`appPanelNotATabStop`, #219); the shared strip's panel is a plain
+     * `<div role="tabpanel">` this dialog writes itself, so it is true by
+     * construction now — but it is exactly the kind of thing that comes back
+     * when somebody adds a `tabindex` to make scripted focus work, which is
+     * why the assertion stays.
      */
     it('keeps the tabpanel out of the tab sequence, leaving the grid as the tab stop', async () => {
         const el = await render();
-        const pane = el.querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')!;
+        const pane = el.querySelector<HTMLElement>('[role="tabpanel"]')!;
         expect(pane.querySelector('[role="grid"]')).not.toBeNull();
-        expect(pane.getAttribute('tabindex')).toBe('-1');
+        expect(pane.getAttribute('tabindex')).toBeNull();
 
         // One tab stop inside the pane, and it is the roving cursor's cell.
         const stops = [...pane.querySelectorAll<HTMLElement>('[tabindex="0"]')];
