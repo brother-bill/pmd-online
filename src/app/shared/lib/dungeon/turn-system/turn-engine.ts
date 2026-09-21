@@ -19,6 +19,7 @@ import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { ALL_OFFSETS, deltaToDir, dirToDelta, DIRECTION_OFFSETS, manhattan } from '../grid-util';
 import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
+import { visibleTiles, type VisibleArea } from '../visibility';
 import { isEnemy } from './entity-queries';
 import type {
     ConfusionRedirect,
@@ -253,6 +254,13 @@ export class TurnEngine implements TurnEngineContext {
     onRoundCompleted?: () => void;
     /** MP: the local session peer id — maps replicated hits to "my player". */
     localPeerId?: () => string;
+    /**
+     * MP: how many human teams share this enemy's EXP award (the shared
+     * floor's participation ledger). Only BALANCE.multiplayerXpShare ===
+     * 'split' reads it; on the default 'full' every participant's team is
+     * paid in full and the count never divides anything. Unset (solo) = 1.
+     */
+    xpParticipantCount?: (enemyId: string) => number;
     /**
      * MP spectator-down (doc 10 §5): true while at least one teammate is
      * still standing — our faint DOWNS us (hp 0, engine keeps running, we
@@ -1201,6 +1209,16 @@ export class TurnEngine implements TurnEngineContext {
             }
             return;
         }
+        // …and a STUCK held item can't be swapped out to make room for it
+        // (doc 30 §1.4). Refused before the bag is touched, so a refused
+        // give costs the player nothing but the message.
+        if (target.heldItemSticky && target.heldItem) {
+            const stuck = getItemDef(target.heldItem)?.name ?? target.heldItem;
+            this.addMessage(
+                `The ${stuck} is stuck to ${target.speciesName}! It won't come off.`,
+            );
+            return;
+        }
 
         const returned = target.heldItem ?? null;
         this.store.removeFromInventory(itemKey, 1);
@@ -1411,8 +1429,73 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
+        await this.tickAllyStatuses();
+
         this.applyNaturalRegen();
         return true;
+    }
+
+    /**
+     * The rest of the party's statuses, on the SAME beat and through the same
+     * `StatusEngine.tick` the leader and the enemies use (doc 30 §1.1). Until
+     * 2026-09-21 nothing ticked them at all: an ally's poison never hurt it,
+     * an enemy's Leech Seed on your partner drained nothing, and a status
+     * with a timer on an ally simply never ran out. Sleep, paralysis and
+     * confusion looked like they worked because those gate the ACTION, which
+     * the ally phase already asks about — the world-phase half was missing.
+     *
+     * Personal clock, not the shared one (doc 10 §3): an ally belongs to the
+     * body it follows, so it ages when its owner acts. Ticking the party on
+     * the floor's round clock would age a free-roamer's partner off a
+     * teammate's fight on the other side of the map.
+     *
+     * Owner-authoritative in MP by construction: `getAllAllies()` drops
+     * `isRemotePeer` mirrors, so a peer's partner is ticked on exactly one
+     * client — the one that owns it — and what peers see is the HP that
+     * client's presence carries. Nobody rolls the same poison twice.
+     */
+    private async tickAllyStatuses(): Promise<void> {
+        const party = this.getAllAllies();
+        if (party.length === 0) return;
+        let moved = false;
+        for (const ally of party) {
+            // Re-checked inside the loop: an earlier ally's Aftermath, or the
+            // seeder half of a drain, can move HP while we are walking it.
+            if (ally.stats.hp <= 0) continue;
+            const { damage } = this.statusEngine.tick(ally, m => this.addMessage(m), this);
+            if (damage <= 0) continue;
+
+            moved = true;
+            ally.stats.hp -= damage;
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: ally.id,
+                damage,
+                remainingHp: Math.max(0, ally.stats.hp),
+            });
+
+            if (ally.stats.hp <= 0) {
+                ally.stats.hp = 0;
+                this.addMessage(`${ally.speciesName} fainted!`);
+                // The ONE ally-defeat pipeline — the Reviver Seed prompt, the
+                // faint animation, removal, the annihilation check. A second
+                // death path here is how a revived partner ends up removed
+                // from the board anyway.
+                await this.defeatEntity(ally);
+            }
+        }
+        // Only when a bar actually moved — the HUD reads this snapshot every
+        // turn already, and an untouched party has nothing new to say.
+        if (moved) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * Per-body multiplier on status-tick damage (`StatusTickEnv`). The leader
+     * and the enemies are parity always; the party the player does not steer
+     * is what `BALANCE.allyStatusTickScale` softens.
+     */
+    tickDamageScale(entity: DungeonEntity): number {
+        if (!entity.isAlly || entity.isPlayer) return 1;
+        return BALANCE.allyStatusTickScale;
     }
 
     /**
@@ -2153,6 +2236,7 @@ export class TurnEngine implements TurnEngineContext {
             megaForme: this.playerAdapter.megaForme,
             statuses: (this.playerAdapter.statuses ?? []).map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
+            heldItemSticky: this.playerAdapter.heldItemSticky === true,
         });
 
         // Enemies
@@ -2196,6 +2280,7 @@ export class TurnEngine implements TurnEngineContext {
                 megaForme: ally.megaForme,
                 statuses: (ally.statuses ?? []).map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
+                heldItemSticky: ally.heldItemSticky === true,
             });
         }
 
@@ -3660,11 +3745,18 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * How long a grid step should take this round (grid-walk.ts).
      *
-     * The leader is integrated per frame and the followers tween, so the only
-     * way the party lands together is for the tween to be handed the leader's
-     * own remaining step. When he is not stepping — he swung, used an item,
-     * or an MP world tick is driving the round — there is nothing to match,
-     * and a walk is one orthogonal tile at the shared pace.
+     * NOT the length of a follower's walk tween. That is the whole of
+     * grid-walk.ts's header: a follower covers its OWN distance at the shared
+     * pace, and sizing its tween from the leader's remaining step instead
+     * (2026-09-20, reverted the same day) gave a speed that changed every
+     * round — shake, blur, and rounds that stopped converting presses on a
+     * slow box. Anything that starts reading this for a WALK is reintroducing
+     * that; `grid-walk.spec.ts` feeds an absurd 337 here so it fails loudly.
+     *
+     * What is left is the round-length question for callers that have no
+     * distance of their own. When the leader is not stepping — he swung, used
+     * an item, or an MP world tick is driving the round — there is nothing to
+     * match, and a step is one orthogonal tile at the shared pace.
      */
     stepDurationMs(): number {
         const running = this.isRunning();
@@ -3692,8 +3784,51 @@ export class TurnEngine implements TurnEngineContext {
     /** Rooms already fully revealed this floor (avoid per-step rescans). */
     private revealedRooms = new Set<number>();
 
+    /**
+     * What the leader can see from `pos` on a dark floor (doc 30 §1.3), or
+     * null on a floor with no darkness to apply. Built here rather than
+     * passed in: the engine already holds the two things the state needs —
+     * the store's floor flags and the tile data's room indices.
+     */
+    visibleArea(pos?: GridPosition): VisibleArea | null {
+        // Optional calls, like `isMpPuppet?.()` beside them: the engine is
+        // built over a duck-typed store in a dozen specs, and a floor flag
+        // that did not exist yesterday must read as "no darkness" there
+        // rather than throw into the walk loop.
+        const darkness = this.store.floorDarkness?.() ?? 'none';
+        if (darkness === 'none' || this.store.floorLit?.()) return null;
+        const terrain = this.store.terrainData();
+        if (!terrain) return null;
+        return visibleTiles(
+            {
+                darkness,
+                width: terrain.length,
+                height: terrain[0]?.length ?? 0,
+                roomIndexAt: (x, y) => this.dataManager.getTileAt(x, y)?.roomIndex ?? 0xff,
+            },
+            pos ?? this.playerAdapter.position,
+        );
+    }
+
     private markTilesAroundPlayer(pos?: GridPosition): void {
         pos = pos ?? this.playerAdapter.position;
+
+        // A dark floor remembers exactly what it SHOWED you: the minimap is
+        // fed the same set the mask erases, so "the map knows a room you
+        // walked past in the dark" cannot happen (doc 30 §1.3).
+        const area = this.visibleArea(pos);
+        if (area && !area.unlimited) {
+            this.store.markExplored(
+                [...area.tiles].map(key => {
+                    const [x, y] = key.split(',').map(Number);
+                    return { x, y };
+                }),
+            );
+            this.revealAdjacentHiddenStairs(pos);
+            this.syncMinimapPois();
+            return;
+        }
+
         const explored: { x: number; y: number }[] = [];
         for (let dx = -5; dx <= 5; dx++) {
             for (let dy = -5; dy <= 5; dy++) {
@@ -4285,11 +4420,50 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * XP on kill, PMD share rule: killer 100%, other party members 50%
+     * XP on OUR kill, PMD share rule: killer 100%, other party members 50%
      * (doc 03 §5). Level-ups recompute stats and learn level-up moves.
      */
     private async awardExperience(killer: DungeonEntity, defeated: DungeonEntity): Promise<void> {
         if (defeated.isPlayer || defeated.isAlly) return;
+        await this.grantPartyExperience(
+            { speciesName: defeated.speciesName, level: defeated.stats.level },
+            killer.id,
+            this.xpParticipantCount?.(defeated.id) ?? 1,
+        );
+    }
+
+    /**
+     * XP on a TEAMMATE's kill (owner report 2026-09-21: "it should be shared
+     * among party members … unless the player wasn't involved in the combat
+     * at all"). The host froze the roster of everyone who was in combat
+     * range of that enemy while it lived and fanned it out with the ordered
+     * `enemyDefeated`; a client that finds itself on the list pays its own
+     * team here, through the same path its own kills use — so the moves,
+     * the stat gains, the level-up line and the fanfare are the real ones.
+     *
+     * Our LEADER takes the killer's share: the kill was their fight too,
+     * and they are the only body on this client that was ever in it. Their
+     * allies take the classic 50%, exactly as on a local kill.
+     */
+    async awardSharedExperience(
+        defeated: { speciesName: string; level: number },
+        participants = 1,
+    ): Promise<void> {
+        if (!this.running) return;
+        await this.grantPartyExperience(defeated, null, participants);
+    }
+
+    /**
+     * The one XP payout. `killerId` names the local body that landed the
+     * blow, or null when the kill landed on a teammate's client and the
+     * leader stands in for them. `participants` is how many human teams the
+     * award is shared between — read only by BALANCE.multiplayerXpShare.
+     */
+    private async grantPartyExperience(
+        defeated: { speciesName: string; level: number },
+        killerId: string | null,
+        participants = 1,
+    ): Promise<void> {
         // Dojo bouts award nothing (dojo-config): the party on the mat is a
         // set of level-capped copies that are thrown away at the door, so
         // levelling them would be a lie told with a real level-up jingle.
@@ -4299,14 +4473,24 @@ export class TurnEngine implements TurnEngineContext {
         const bst = species
             ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0)
             : 300;
+        const shares =
+            BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;
         const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
         for (const member of party) {
+            // A body that is down earns nothing, including from a fight it
+            // was in before it fell — the fainted-player rule is the older
+            // one and it stays (the roster keeps their name; this is what
+            // declines to spend it).
             if (member.stats.hp <= 0) continue;
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
             // Scaled per recipient: each member's own level damps/boosts the yield.
-            const total = xpYield(bst, defeated.stats.level, member.stats.level);
+            const total = xpYield(bst, defeated.level, member.stats.level);
             // Exp. Go-Getter (×1.5) / Exp. Elite (×2) IQ skills boost the yield.
-            const gained = Math.round(shareXp(total, member.id === killer.id) * iqXpMultiplier(member));
+            const isKillersShare = killerId === null ? member.isPlayer === true : member.id === killerId;
+            const gained = Math.max(
+                1,
+                Math.round((shareXp(total, isKillersShare) * iqXpMultiplier(member)) / shares),
+            );
 
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the

@@ -21,6 +21,7 @@ export const AppEvents = {
     PEER_ITEM_HIT: 'peer-item-hit',
     PEER_ATTACK_HIT: 'peer-attack-hit',
     ITEM_GIVEN: 'item-given',
+    HELD_ITEM_STICKY: 'held-item-sticky',
     ITEM_DROPPED: 'item-dropped',
     ITEM_STAT_BOOST: 'item-stat-boost',
     ITEM_IQ_GAIN: 'item-iq-gain',
@@ -182,6 +183,18 @@ export interface EventMap {
         targetId: string;
         itemKey: string;
         returnedItemKey: string | null;
+    };
+    /**
+     * A held item got stuck, or came unstuck (doc 30 §1.4). The Sticky Trap
+     * and the Cleanse Orb both raise it and the scene persists the flag to
+     * the holder's roster entry, exactly like `ITEM_GIVEN` persists the item
+     * itself — that immediacy is what makes stickiness survive a reload, a
+     * collapse and a sync without a second field in the run quicksave.
+     */
+    [AppEvents.HELD_ITEM_STICKY]: {
+        /** 'player' for the leader, otherwise the ally's roster id. */
+        targetId: string;
+        sticky: boolean;
     };
     /** Full-bag swap dropped a stack onto a tile (doc 06 §3.1). */
     [AppEvents.ITEM_DROPPED]: {

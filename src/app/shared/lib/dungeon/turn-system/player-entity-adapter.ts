@@ -22,6 +22,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     moves: string[] = ['Tackle'];
     statuses?: EntityStatus[];
     heldItem?: string | null;
+    /** The leader's held item is stuck (Sticky Trap, doc 30 §1.4). */
+    heldItemSticky?: boolean;
     /** Mega forme suffix when mega-evolved via a held stone (2026-07-16). */
     megaForme?: string;
     /** Status badges / stat arrows above the leader (doc 30 §3.1, A2). */

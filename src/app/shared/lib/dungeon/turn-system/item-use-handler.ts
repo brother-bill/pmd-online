@@ -492,17 +492,23 @@ export class ItemUseHandler {
                 return true;
 
             case 'cleanse-sticky': {
-                // Cleanse Orb (doc 30 §1.4). Consumed even on an empty bag —
-                // the orb went off, and refunding it would let a player poll
-                // "am I sticky?" for free.
-                const freed = this.store.cleanseStickyItems();
+                // Cleanse Orb (doc 30 §1.4). Consumed even when nothing is
+                // stuck — the orb went off, and refunding it would let a
+                // player poll "am I sticky?" for free.
+                //
+                // It frees the TEAM as well as the bag: a Sticky Trap can
+                // glue a scarf to a Pokémon, and the orb is the only way off
+                // it, so an orb that cleaned only the bag would leave the
+                // trap's worse half with no counter at all.
+                const freed =
+                    this.store.cleanseStickyItems() + this.cleanseHeldItems(user, context);
                 context.addMessage(`${user.speciesName} used the ${name}!`);
                 context.addMessage(
                     freed > 0
-                        ? `A clean light washed over the bag! ${freed} item${
+                        ? `A clean light washed over the team! ${freed} item${
                               freed === 1 ? '' : 's'
                           } came unstuck.`
-                        : 'A clean light washed over the bag… nothing was stuck.',
+                        : 'A clean light washed over the team… nothing was stuck.',
                 );
                 return true;
             }
@@ -535,6 +541,33 @@ export class ItemUseHandler {
     }
 
     /**
+     * Cleanse Orb, held half (doc 30 §1.4): unstick what the TEAM is
+     * wearing and report how many came loose.
+     *
+     * The whole party, not just the user, for the same reason the bag half
+     * cleans every slot: one orb, one clean sweep. Enemies are untouched —
+     * their held items never stick in the first place.
+     *
+     * Each freed holder raises `HELD_ITEM_STICKY` so the scene clears the
+     * flag on its roster entry too; without that the orb would work for the
+     * rest of the run and the stickiness would be back at the door.
+     */
+    private cleanseHeldItems(user: DungeonEntity, context: TurnEngineContext): number {
+        const team = [user, ...(context.getAllAllies?.() ?? [])];
+        const seen = new Set<string>();
+        let freed = 0;
+        for (const member of team) {
+            if (seen.has(member.id)) continue;
+            seen.add(member.id);
+            if (!member.heldItemSticky) continue;
+            member.heldItemSticky = false;
+            freed++;
+            EventBus.emit(AppEvents.HELD_ITEM_STICKY, { targetId: member.id, sticky: false });
+        }
+        return freed;
+    }
+
+    /**
      * Raise one Pokémon to the item travel-speed level, animation included.
      * Returns false when it was already there — both the All-Mach Orb and
      * the Quick Seed go through here, so the two can never grant different
@@ -564,12 +597,22 @@ export class ItemUseHandler {
                     const tiles: { x: number; y: number }[] = [];
                     for (let x = 0; x < terrain.length; x++) {
                         for (let y = 0; y < terrain[x].length; y++) {
-                            if (terrain[x][y] !== 0) tiles.push({ x, y });
+                            // WALLS INCLUDED. The minimap draws explored
+                            // WALLS and nothing else (it is a glass overlay),
+                            // so the old `!== 0` filter revealed the whole
+                            // floor onto a map that then drew none of it.
+                            tiles.push({ x, y });
                         }
                     }
                     this.store.markExplored(tiles);
                 }
+                // …and on a darkness floor (doc 30 §1.3) the orb is a LAMP as
+                // well as a map: the field itself stays lit for the rest of
+                // the floor. Said separately, because "revealed" is about the
+                // minimap and this is about what you can see in front of you.
+                const lit = this.store.lightFloor?.() ?? false;
                 context.addMessage('The whole floor was revealed!');
+                if (lit) context.addMessage('The darkness lifted — the floor is lit!');
                 return true;
             }
             case 'confuse-foes':

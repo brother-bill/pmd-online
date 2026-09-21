@@ -43,6 +43,21 @@ export const INPUT_ACTIONS = {
     HOME_RESIDENTS: 'home.residents',
     /** Plot: talk / doors / "leave the house". */
     HOME_INTERACT: 'home.interact',
+    /**
+     * Dialogs: cycle the tab strip, from anywhere in the dialog
+     * (`PmdTabStripComponent`). The shoulders, because the owner asked for
+     * them by name — "pressing RB tabs to the right, and pressing LB tabs to
+     * the left" (2026-09-21).
+     */
+    DIALOG_TAB_PREV: 'dialog.tab-prev',
+    DIALOG_TAB_NEXT: 'dialog.tab-next',
+    /**
+     * Dialogs: turn the page of a windowed list or icon grid. The TRIGGERS,
+     * because the shoulders above took their old home — see the note on the
+     * defaults for why the triggers and not the d-pad.
+     */
+    DIALOG_PAGE_PREV: 'dialog.page-prev',
+    DIALOG_PAGE_NEXT: 'dialog.page-next',
 } as const;
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
@@ -76,6 +91,24 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_EDITOR]: { keys: ['f'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_RESIDENTS]: { keys: ['g'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.HOME_INTERACT]: { keys: ['e', ' '], buttons: [LibGamepadButton.X] },
+    // Q/E is the PC convention for "the shoulders", and both are free in a
+    // dialog: no dialog binds a bare letter, and the one surface that does
+    // (the home editor's r/p/f/g) is an overlay with no dialog open over it.
+    // The strip declines them on anything that takes typed text, so they are
+    // still letters in a team-name field (`acceptsTypedText`).
+    [INPUT_ACTIONS.DIALOG_TAB_PREV]: { keys: ['q'], buttons: [LibGamepadButton.LB] },
+    [INPUT_ACTIONS.DIALOG_TAB_NEXT]: { keys: ['e'], buttons: [LibGamepadButton.RB] },
+    // Paging moved OFF the shoulders when the tabs took them, and it could
+    // not move onto the d-pad: `DialogService.forwardToArrowOwner` already
+    // turns the d-pad into arrow keydowns for the focused grid, so a d-pad
+    // page binding would make one press both move the cursor and turn the
+    // page. The triggers are the free pair, and they are what the on-screen
+    // touch deck's L/R pills actually send (`touch-controls.component.ts`),
+    // so paging is reachable by finger for the first time. The grid ALSO
+    // pages when the cursor is pushed past the edge of a page, which is the
+    // d-pad answer the owner was asking for.
+    [INPUT_ACTIONS.DIALOG_PAGE_PREV]: { keys: ['PageUp'], buttons: [LibGamepadButton.LT] },
+    [INPUT_ACTIONS.DIALOG_PAGE_NEXT]: { keys: ['PageDown'], buttons: [LibGamepadButton.RT] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
@@ -111,6 +144,21 @@ export const PLOT_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_DOWN,
     INPUT_ACTIONS.HOME_LEFT,
     INPUT_ACTIONS.HOME_RIGHT,
+];
+
+/**
+ * The tab strip's pair, in the order its keyboard matcher resolves them.
+ * Every tabbed dialog shares these, so remapping once remaps all of them.
+ */
+export const DIALOG_TAB_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.DIALOG_TAB_PREV,
+    INPUT_ACTIONS.DIALOG_TAB_NEXT,
+];
+
+/** The windowed list/grid paging pair — the triggers and PageUp/PageDown. */
+export const DIALOG_PAGE_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.DIALOG_PAGE_PREV,
+    INPUT_ACTIONS.DIALOG_PAGE_NEXT,
 ];
 
 /**

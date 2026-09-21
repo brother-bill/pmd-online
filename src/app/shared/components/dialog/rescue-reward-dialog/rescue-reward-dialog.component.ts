@@ -5,6 +5,7 @@ import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.direct
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { describeItem } from '../../../config/item-registry';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /** One offerable item: where it comes from decides where it's deducted. */
 export interface RescueRewardOption {
@@ -51,6 +52,7 @@ export type RescueRewardResult = RescueRewardOption | null;
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <app-pmd-dialog-frame label="Attach a thank-you reward" scroll="none">
@@ -70,8 +72,8 @@ export type RescueRewardResult = RescueRewardOption | null;
                     @for (slot of list.window(); track slot.item.source + slot.item.itemKey) {
                     @let opt = slot.item;
                     <li class="row" [appPmdCursorRow]="slot">
-                        <span class="name">{{ opt.name }} <small>×{{ opt.count }}</small></span>
-                        <span class="source">{{ opt.source === 'run' ? 'satchel' : 'storage' }}</span>
+                        <span class="name" appAutoScrollLine>{{ opt.name }} <small>×{{ opt.count }}</small></span>
+                        <span class="source" appAutoScrollLine>{{ opt.source === 'run' ? 'satchel' : 'storage' }}</span>
                         <button
                             type="button"
                             class="pmd-button action"
@@ -170,17 +172,18 @@ export type RescueRewardResult = RescueRewardOption | null;
                 flex: 1;
                 /* A flex item's automatic minimum is min-content, which is
                    wide enough for the whole unbroken name — without this the
-                   ellipsis never engages and the row grows instead. */
+                   name never overflows at all and the ROW grows instead,
+                   which is the one thing a measured window cannot survive. */
                 min-width: 0;
             }
 
             /* One line each: a wrapped line is a taller row, and one taller
-               row desynchronises the measured window from what it measured. */
+               row desynchronises the measured window from what it measured.
+               Panned rather than ellipsed — appAutoScrollLine owns the
+               overflow of both, because the item name IS the choice here. */
             .name,
             .source {
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 line-height: 1;
             }
 

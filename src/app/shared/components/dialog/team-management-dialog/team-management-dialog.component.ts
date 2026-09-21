@@ -15,7 +15,7 @@ import type { WritableSignal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
@@ -25,6 +25,8 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
+import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import type { PmdCursorRailHost } from '../../cursor-list/pmd-cursor-list.directive';
 import {
@@ -41,6 +43,8 @@ import { rankProgress, xpForLevel } from '../../../lib/dungeon/progression';
 import type { RankProgress } from '../../../lib/dungeon/progression';
 import { getItemDef, describeItem } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { RosterQueryStore } from '../../../lib/roster/roster-query.store';
 import { activeFilterCount, originOf } from '../../../lib/roster/roster-query';
 import type { RosterSort } from '../../../lib/roster/roster-query';
@@ -60,6 +64,7 @@ import {
     pmdGenerations,
 } from '../../../lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 interface MemberMoveDetail {
     name: string;
@@ -194,6 +199,7 @@ const PAD = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
+        PmdTabStripComponent,
         RegisteredSealComponent,
         PmdCursorRailComponent,
         PmdGridWindowDirective,
@@ -202,6 +208,7 @@ const PAD = {
         GridRow,
         GridCell,
         GridCellWidget,
+        AutoScrollOverflowDirective,
     ],
     template: `
         <!-- List mode windows its rows and nothing scrolls (doc 29); the two
@@ -219,22 +226,13 @@ const PAD = {
             <div class="board-head" pmdDialogHeader>
                 <div class="head-row">
                     <h2 class="title">{{ t('story.register.title') }}</h2>
-                    <div
+                    <app-pmd-tab-strip
+                        #strip="pmdTabStrip"
                         class="tabs"
-                        role="tablist"
-                        [attr.aria-label]="t('story.register.tabs_label')">
-                        @for (tabKey of tabs; track tabKey) {
-                        <button
-                            type="button"
-                            class="pmd-button tab"
-                            role="tab"
-                            [class.active]="tab() === tabKey"
-                            [attr.aria-selected]="tab() === tabKey"
-                            (click)="selectTab(tabKey)">
-                            {{ tabLabel(tabKey) }}
-                        </button>
-                        }
-                    </div>
+                        [tabs]="tabs"
+                        [selected]="tab()"
+                        (selectedChange)="selectTab($event)"
+                        [ariaLabel]="t('story.register.tabs_label')" />
                 </div>
                 <div class="head-row">
                     @if (rank(); as r) {
@@ -280,6 +278,18 @@ const PAD = {
                 </div>
             </div>
 
+            <!-- The tab's panel, wrapping the sub-panels too: drilling into
+                 a Pokémon's details is still the Team tab's content, and a
+                 panel that came and went with panel() would leave the
+                 strip's aria-controls pointing at nothing half the time. A
+                 flex column that takes the body's leftover height, because
+                 that height is what the roster grid measures its window
+                 against (appPmdGridWindow host-binds flex: 1 1 0). -->
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(tab())"
+                [attr.aria-labelledby]="strip.tabId(tab())">
             @switch (panel()) { @case ('details') {
             <!-- Info, as a SUB-PANEL over the list rather than an expander
                  inside the row. The row keeps its fixed height (which is
@@ -545,18 +555,29 @@ const PAD = {
                                 }
                             </span>
                             <span class="lines">
-                                <span class="name">
+                                <span class="name" appAutoScrollLine>
                                     <span class="slot">{{ slotLabel(member.partySlot) }}</span>
                                     @if (member.shiny) {✨ } {{ member.species }}
                                     <small>Lv {{ member.level }}</small>
                                     @if (member.heldItem; as held) {
-                                    <small class="held">holds {{ itemName(held) }}</small>
+                                    <!-- A stuck held item (doc 30 §1.4) carries
+                                         the 🔒 AND the word, never colour alone
+                                         (WCAG 1.4.1) — the same marker the
+                                         dungeon bag uses. The row's own
+                                         aria-label says it too, via rowAria. -->
+                                    <small class="held" [class.stuck]="isHeldStuck(member)"
+                                        >holds {{ itemName(held) }}@if (isHeldStuck(member)) {
+                                        <span class="sticky-mark"
+                                            >🔒 {{ t('story.bag.sticky.marker') }}</span
+                                        >
+                                        }</small
+                                    >
                                     }
                                     <app-registered-seal
                                         class="seal"
                                         [registered]="member.registered === true" />
                                 </span>
-                                <span class="stats">{{
+                                <span class="stats" appAutoScrollLine>{{
                                     tab() === 'register'
                                         ? registerLine(member)
                                         : statLine(member)
@@ -572,6 +593,7 @@ const PAD = {
                 }
             </ul>
             }}
+            </div>
 
             <!-- The row's five actions, anchored to the row that opened
                  them. Declared ONCE, outside the @switch, and not per row:
@@ -706,20 +728,17 @@ const PAD = {
             }
 
             .tabs {
+                display: block;
+            }
+
+            /* Passes the body's leftover height straight through to the
+               roster grid, which was a direct flex child of the body before
+               this wrapper existed and measures its window against it. */
+            .tab-panel {
                 display: flex;
-                gap: 4px;
-            }
-
-            .tab {
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 6px 12px;
-                opacity: 0.7;
-            }
-
-            .tab.active {
-                opacity: 1;
-                border-color: var(--pmd-gold-bright);
-                color: var(--pmd-gold-bright);
+                flex-direction: column;
+                flex: 1 1 auto;
+                min-height: 0;
             }
 
             .rank-card {
@@ -967,21 +986,23 @@ const PAD = {
                 min-width: 0;
             }
 
-            /* One line each, ellipsised rather than wrapped — a wrapped line
-               is a taller row, and one taller row desynchronises the measured
-               window from the rows it measured (§6.1). Each states its own
-               box: the unitless 1.3 inherits as a FACTOR, so every line is
-               1.3 × its own font size and the sum above is font-metric-free.
-               Restated here rather than left to inheritance because that sum
-               is what the window rests on, and a reader checking it should
-               not have to find the factor two rules away. */
+            /* One line each rather than wrapped — a wrapped line is a taller
+               row, and one taller row desynchronises the measured window from
+               the rows it measured (§6.1). Each states its own box: the
+               unitless 1.3 inherits as a FACTOR, so every line is 1.3 × its
+               own font size and the sum above is font-metric-free. Restated
+               here rather than left to inheritance because that sum is what
+               the window rests on, and a reader checking it should not have
+               to find the factor two rules away.
+               NOT ellipsised: a member's line can run long (a shiny with a
+               held item and a long species name), and appAutoScrollLine
+               pans it instead of cutting it off — it owns the overflow of
+               both spans. */
             .name,
             .stats {
                 display: block;
                 line-height: 1.3;
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
 
             .anchor-lock {
@@ -1029,6 +1050,18 @@ const PAD = {
             .held {
                 color: var(--pmd-gold-bright);
                 margin-left: 6px;
+            }
+
+            /* Stuck (Sticky Trap): dimmed like every other item the player
+               cannot spend, with the lock glyph and the word carrying the
+               meaning so colour is never the only cue. */
+            .held.stuck {
+                opacity: 0.75;
+            }
+
+            .sticky-mark {
+                margin-left: 4px;
+                letter-spacing: 0.04em;
             }
 
             /* The two sub-panels. They replace the list rather than growing
@@ -1196,6 +1229,7 @@ export class TeamManagementDialogComponent {
     private readonly session = inject(PartySessionService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly trans = inject(TranslationService);
+    private readonly bindings = inject(InputBindingsService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -1207,7 +1241,10 @@ export class TeamManagementDialogComponent {
 
     protected readonly columnCount = COLUMN_COUNT;
 
-    protected readonly tabs: readonly TeamTab[] = ['team', 'register'];
+    /** Labels resolved once: the strip prints strings, not keys. */
+    protected readonly tabs: readonly PmdTab<TeamTab>[] = (['team', 'register'] as const).map(
+        key => ({ key, label: this.tabLabel(key) }),
+    );
     protected readonly types = filterableTypes();
     protected readonly origins = ['quiz', 'partner', 'wild', 'boss', 'raid', 'unfiled'] as const;
     protected readonly sealOptions = ['any', 'registered', 'unregistered'] as const;
@@ -1300,6 +1337,11 @@ export class TeamManagementDialogComponent {
      * which row you opened teaches nothing, and the reason an action is out
      * is worth reading. `disabled` here is soft — `aria-disabled` — so the
      * item still takes focus and still announces its hint.
+     *
+     * A STUCK held item (doc 30 §1.4) is the third of those refusals, and it
+     * uses the same vocabulary: Take keeps its label, goes soft-disabled,
+     * and the hint names the Cleanse Orb. `take()` keeps its own guard too —
+     * a refused menu item never reaches it, but the give panel does.
      */
     protected readonly rowMenuItems = computed<PmdRowMenuItem[]>(() => {
         const member = this.menuMember();
@@ -1307,6 +1349,7 @@ export class TeamManagementDialogComponent {
         const leader = member.partySlot === 0;
         const resting = member.partySlot === -1;
         const held = member.heldItem;
+        const stuck = this.isHeldStuck(member);
         return [
             {
                 id: 'info' satisfies RowAction,
@@ -1342,9 +1385,19 @@ export class TeamManagementDialogComponent {
                 label: held
                     ? this.t('story.register.menu.take', { item: this.itemName(held) })
                     : this.t('story.register.menu.give'),
+                // Stuck (doc 30 §1.4): refused the same way the leader's own
+                // two impossible actions are — soft-disabled, still focusable,
+                // still announced, with the hint carrying the reason. That is
+                // this menu's whole idiom for "no, and here is why", so a
+                // stuck held item says it in the same voice as the rest.
                 hint: this.t(
-                    held ? 'story.register.menu.take_hint' : 'story.register.menu.give_hint',
+                    stuck
+                        ? 'story.register.menu.take_refused'
+                        : held
+                          ? 'story.register.menu.take_hint'
+                          : 'story.register.menu.give_hint',
                 ),
+                disabled: stuck,
             },
             {
                 id: 'feed' satisfies RowAction,
@@ -1393,14 +1446,17 @@ export class TeamManagementDialogComponent {
         void this.refresh();
         void this.save.getProfile().then(p => this.rank.set(rankProgress(p.rankPoints)));
 
-        // Page turning from a controller: L1/R1, overlay-prefixed so the
-        // action ids can never collide with gameplay bindings (doc 10's two
-        // input worlds).
+        // Page turning from a controller: the TRIGGERS, read from the shared
+        // binding the cursor list and the icon grid also page on, so the
+        // register cannot drift from the rest of the game — and the shoulders
+        // are the tab strip's now (`PmdTabStripComponent`). Overlay-prefixed
+        // action ids, so they can never collide with gameplay bindings
+        // (doc 10's two input worlds).
         this.gamepad.registerAction(PAD.PAGE_PREV, {
-            gamepad: { buttons: [LibGamepadButton.LB] },
+            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)] },
         });
         this.gamepad.registerAction(PAD.PAGE_NEXT, {
-            gamepad: { buttons: [LibGamepadButton.RB] },
+            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)] },
         });
         const pad = this.gamepad.buttonEvents().subscribe(event => {
             if (event.type !== 'down') return;
@@ -1965,8 +2021,16 @@ export class TeamManagementDialogComponent {
                     ? 'story.register.seal.registered'
                     : 'story.register.seal.unregistered',
             ),
+            // The 🔒 in the row is aria-hidden along with the rest of the
+            // visual lines (an aria-label replaces the contents), so the
+            // stuck state has to be IN this string or it is sighted-only.
             held: member.heldItem
-                ? this.t('story.register.row.holding', { item: this.itemName(member.heldItem) })
+                ? this.t('story.register.row.holding', {
+                      item: this.itemName(member.heldItem),
+                  }) +
+                  (this.isHeldStuck(member)
+                      ? ` ${this.t('story.bag.sticky.marker')}.`
+                      : '')
                 : '',
         });
     }
@@ -2032,10 +2096,35 @@ export class TeamManagementDialogComponent {
         return getItemDef(itemId)?.name ?? itemId;
     }
 
+    /**
+     * A Sticky Trap glued this member's held item on (doc 30 §1.4). Every
+     * way OUT of a held item asks this first: it cannot be taken back,
+     * swapped for something else, or otherwise routed into the bag where
+     * the bag's own sticky rules would no longer apply to it.
+     */
+    protected isHeldStuck(member: PmdRosterEntry): boolean {
+        return member.heldItemSticky === true && !!member.heldItem;
+    }
+
+    /** Why a held item refused to come off, by name. One key, three sites. */
+    private stuckHeldRefusal(member: PmdRosterEntry): string {
+        return this.t('story.bag.sticky.heldBlocked', {
+            item: this.itemName(member.heldItem ?? ''),
+            pokemon: member.species,
+        });
+    }
+
     /** Give a held item from the bag (swapping any current one back in). */
     protected async give(itemId: string): Promise<void> {
         const member = this.panelMember();
         if (!member) return;
+        // Refused BEFORE the bag is touched: a swap is a removal of what is
+        // already held, and a stuck item does not come off (doc 30 §1.4).
+        if (this.isHeldStuck(member)) {
+            this.notice.set(this.stuckHeldRefusal(member));
+            this.closePanel();
+            return;
+        }
         const taken = await this.save.removeFromBag(itemId, 1);
         if (!taken) {
             this.notice.set('That item is no longer in the bag.');
@@ -2098,6 +2187,13 @@ export class TeamManagementDialogComponent {
 
     protected async take(member: PmdRosterEntry): Promise<void> {
         if (!member.heldItem) return;
+        // Stuck items don't come off (doc 30 §1.4). Refused by NAME rather
+        // than by a dead button, so the answer to "why can't I take this?"
+        // is on screen instead of being something the player has to infer.
+        if (this.isHeldStuck(member)) {
+            this.notice.set(this.stuckHeldRefusal(member));
+            return;
+        }
         // Cap-checked (2026-09-12) rather than cap-bypassing: refusing is
         // honest and recoverable — the item stays held — where silently
         // overfilling the bag was neither. Not a ledger grant: unequipping

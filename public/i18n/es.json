@@ -165,6 +165,9 @@
         "common": {
             "castswap": {
                 "1": "Oh! You look different today. Still you, though — I'd know you anywhere."
+            },
+            "tabs": {
+                "hint": "Pulsa {{prev}} para la pestaña anterior y {{next}} para la siguiente."
             }
         },
         "hub": {
@@ -1128,6 +1131,7 @@
                 "give_hint": "Elige uno de la mochila",
                 "take": "Quitar el {{item}}",
                 "take_hint": "De vuelta a la mochila",
+                "take_refused": "Bien pegado: solo un Orbe Limpieza lo despega",
                 "feed": "Dar una Gumi",
                 "feed_hint": "Aumenta el CI"
             },
@@ -2604,6 +2608,7 @@
             "sticky": {
                 "marker": "Pegado",
                 "blocked": "¡La {{item}} está pegada a tu bolsa! No se despega.",
+                "heldBlocked": "¡La {{item}} está pegada a {{pokemon}}! No se despega: busca un Orbe Limpieza.",
                 "cantDeposit": "Kangaskhan: «¡Ese está bien pegado a tu bolsa, cielo! Busca un Orbe Limpieza.»"
             }
         },

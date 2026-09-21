@@ -47,6 +47,7 @@
 
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PMDBeamShape } from '../pokemon-data';
+import type { PresenceLocation } from '../../config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
 
 export interface GridPos {
@@ -74,6 +75,27 @@ export interface RunStartPayload {
      * same seed + different boss is a split-brain fight.
      */
     raidWeekKey?: string;
+}
+
+/**
+ * "What are you doing right now?" — the answer a peer gives someone who has
+ * just (re)joined the party (owner, 2026-09-21: "If rejoining and the other
+ * player(s) are in a dungeon, it should load you into the dungeon again …
+ * if the players are in a hub world, it should just send them to the hub").
+ *
+ * Deliberately NOT derived from the joiner's own last scene: the party may
+ * have descended two floors or gone home while they were away, so where to
+ * go is a question for the people who are already there.
+ *
+ * Presence already carries `location`/`floor`, but presence cannot say which
+ * DUNGEON or on what SEED — the three things a follower needs to build an
+ * identical floor. So the dungeon answer is a `runStart` payload, which is
+ * exactly what `followPartyRun` already knows how to obey.
+ */
+export interface PartyWhereabouts {
+    location: PresenceLocation;
+    /** The run to follow; absent means "not in a dungeon" (go to the hub). */
+    run?: RunStartPayload;
 }
 
 /**
@@ -152,7 +174,14 @@ export type FloorIntent =
     | { kind: 'faint'; by?: string }
     /** Sparring: I give. Always accepted — leaving is never blocked. */
     | { kind: 'forfeit' }
-    | { kind: 'defeatEnemy'; enemyId: string }
+    /**
+     * My sim resolved this enemy's KO. `byPlayer` says whether one of MY
+     * bodies (leader or ally) did it, rather than a trap or another enemy
+     * — the host pays the floor's EXP roster only for a kill the team
+     * earned, which is the rule a solo run has always played by. Absent (an
+     * older peer) reads as a team kill, i.e. exactly what it meant before.
+     */
+    | { kind: 'defeatEnemy'; enemyId: string; byPlayer?: boolean }
     /** My hit landed on an enemy — the host applies it to the authoritative copy. */
     | { kind: 'damageEnemy'; enemyId: string; damage: number }
     /** My move inflicted status/stat-stage effects on an enemy — the host
@@ -238,7 +267,16 @@ export type FloorEventBody =
       }
     /** Sparring: the next game of a best-of series begins on this round. */
     | { kind: 'matchRestarted'; game: number; round: number }
-    | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string }
+    /**
+     * An enemy is dead, ordered (first claim wins). `participants` is the
+     * host's frozen EXP roster for that enemy — every peer who was ever in
+     * combat range of it while it lived, plus the killer. Each client pays
+     * its OWN leader (and that leader's allies) when it finds itself in the
+     * list; nobody else's XP crosses the wire. Optional only for a peer on
+     * an older build, whose events read as "the killer, and whoever this
+     * client noticed itself".
+     */
+    | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string; participants?: string[] }
     | {
           kind: 'enemyReinforced';
           enemyId: string;

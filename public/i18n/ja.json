@@ -165,6 +165,9 @@
         "common": {
             "castswap": {
                 "1": "Oh! You look different today. Still you, though — I'd know you anywhere."
+            },
+            "tabs": {
+                "hint": "{{prev}} で前のタブ、{{next}} で次のタブに切り替えます。"
             }
         },
         "hub": {
@@ -1128,6 +1131,7 @@
                 "give_hint": "バッグからえらぶ",
                 "take": "{{item}} をあずかる",
                 "take_hint": "バッグにもどす",
+                "take_refused": "くっついている。クリーンだまでしか はがせない",
                 "feed": "グミをあげる",
                 "feed_hint": "IQがあがる"
             },
@@ -2604,6 +2608,7 @@
             "sticky": {
                 "marker": "くっついた",
                 "blocked": "{{item}}がバッグにくっついている！ はがれない。",
+                "heldBlocked": "{{item}}が{{pokemon}}にくっついている！ はがれない。クリーンだまを さがそう。",
                 "cantDeposit": "ガルーラ：「それはバッグにくっついてるよ！ クリーンだまを さがしておいで。」"
             }
         },

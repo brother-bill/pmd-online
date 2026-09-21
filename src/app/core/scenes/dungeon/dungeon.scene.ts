@@ -52,7 +52,6 @@ import {
     EnemySpawner,
     TurnEngine,
     DungeonTurnStore,
-    DungeonPathfinder,
     EnemyEntity,
     RemotePeerEntity,
     applyPeerPresenceToMirror,
@@ -102,7 +101,7 @@ import {
 } from '../../../shared/lib/missions/run-missions';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
-import { weatherPoolFor } from '../../../shared/config/dungeon-registry';
+import { darknessForFloor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import type { RunResume } from '../../services/dungeon-run/dungeon-run.service';
@@ -113,6 +112,9 @@ import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-sta
 import { emitMoveVfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import { assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
+import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import { participantsFor } from '../../../shared/lib/multiplayer/floor-state';
+import { recallParty } from '../../services/party/remembered-party';
 import {
     BOSS_BATTLE_BGM,
     BOSS_CUTSCENE_BGM,
@@ -138,6 +140,7 @@ import {
     WeatherOverlayLayer,
     ensureWeatherTexture,
 } from '../../../shared/lib/dungeon/weather/weather-overlay';
+import { canTarget, DarknessLayer } from '../../../shared/lib/dungeon/visibility';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -383,7 +386,15 @@ export class DungeonScene extends BaseScene {
      * `enemyDefeated` echo — id → last time we reported it (see
      * reassertPendingDefeats).
      */
-    private pendingDefeatReports = new Map<string, number>();
+    private pendingDefeatReports = new Map<string, { lastSentAt: number; byPlayer: boolean }>();
+    /**
+     * Enemies whose EXP this client has already banked — our own kills
+     * (paid by the engine's local award) and teammates' kills we took a cut
+     * of. A defeat reaches us twice on purpose: once as the ordered event,
+     * again in any host snapshot that lists it, and the second one must not
+     * pay us a second time.
+     */
+    private creditedDefeats = new Set<string>();
 
     /** Same-floor party ghosts (doc 10 §2 presence), keyed by peer id. */
     private ghostSprites = new Map<
@@ -927,6 +938,12 @@ export class DungeonScene extends BaseScene {
             if (weather !== overlay.current()) void overlay.apply(weather);
             overlay.update(delta);
         });
+
+        // Darkness (doc 30 §1.3), in the same poll and for the same reason a
+        // scene is not an injection context. The mask redraws only when the
+        // visible SET changed, so an undarkened floor pays two signal reads a
+        // frame and a dark one pays one render-texture pass per step.
+        this.events.on('update', () => this.syncDarknessLayer());
     }
 
     /** Mirror committed player actions into the floor protocol (doc 10 §2). */
@@ -1128,14 +1145,16 @@ export class DungeonScene extends BaseScene {
             return;
         }
         const now = Date.now();
-        for (const [enemyId, lastSentAt] of [...this.pendingDefeatReports]) {
+        for (const [enemyId, report] of [...this.pendingDefeatReports]) {
             if (this.floorSync.isEnemyDefeatedShared(enemyId)) {
                 this.pendingDefeatReports.delete(enemyId);
                 continue;
             }
-            if (now - lastSentAt < DEFEAT_REASSERT_INTERVAL_MS) continue;
-            this.pendingDefeatReports.set(enemyId, now);
-            this.floorSync.reportEnemyDefeated(enemyId);
+            if (now - report.lastSentAt < DEFEAT_REASSERT_INTERVAL_MS) continue;
+            // Replayed verbatim, `byPlayer` included: a retry that forgot
+            // the team earned this kill would pay the party nothing.
+            this.pendingDefeatReports.set(enemyId, { ...report, lastSentAt: now });
+            this.floorSync.reportEnemyDefeated(enemyId, report.byPlayer);
         }
     }
 
@@ -1450,9 +1469,14 @@ export class DungeonScene extends BaseScene {
 
     /** Start arbitration only once arena tiles, spawns and local vitals exist. */
     private startMultiplayerFloor(): void {
+        // One-shot, consumed on the FIRST floor this run builds: it describes
+        // the arrival (we followed a party that was already underground), not
+        // the run. Every floor after this one is entered with the party.
+        const joiningInProgress = this.run.consumeJoiningInProgress();
         this.floorSync.startFloor(
             this.dungeonTurnStore.floorNumber(),
             this.run.sparring() ?? undefined,
+            { joiningInProgress },
         );
         // Round lockstep roster: every expected party member is seeded
         // at their deterministic spawn tile BEFORE anyone can act, so a
@@ -1482,6 +1506,9 @@ export class DungeonScene extends BaseScene {
         });
         this.floorSync.onMatchEnded = result => void this.showSparResult(result);
         this.floorSync.onMatchRestarted = () => this.restartSparGame();
+        // Cold join (doc 10 §2): the host handed us the floor the party is
+        // actually standing on, not the one the seed alone would build.
+        this.floorSync.onFloorAdopted = state => this.adoptSharedFloor(state);
     }
 
     private leaveSparArena(): void {
@@ -1965,6 +1992,10 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter.stats.xp = this.leaderEntry.xp;
         }
         this.playerAdapter.heldItem = this.leaderEntry?.heldItem ?? null;
+        // Stickiness rides in from the roster entry (doc 30 §1.4), so a
+        // stuck scarf is still stuck after a floor rebuild and after a
+        // parked run is resumed.
+        this.playerAdapter.heldItemSticky = this.leaderEntry?.heldItemSticky === true;
         this.applyHeldBonuses(this.playerAdapter);
         let carriedPlayerPp: number[] | undefined;
         if (this.carryOver) {
@@ -2199,36 +2230,24 @@ export class DungeonScene extends BaseScene {
         // A1-5 first-graypatch (doc 15): d3 f3, once per profile
         await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
 
-        // Z-targeting: enemies the player can currently see. Union of three
-        // tests (2026-07-21 — the old either/or missed doorway and corner
-        // cases): adjacent enemies ALWAYS count (Bresenham clips wall
-        // corners on diagonals, and a room-mouth tile is in no room), plus
-        // room-mates, plus line-of-sight enemies within zTargetSight (the
-        // room-mouth/corridor tile the player stands on has roomIndex 0xff,
-        // so the room test alone went blind exactly on "corner" tiles).
+        // Z-targeting: enemies the player can currently see. The rule itself
+        // is `canTarget` (visibility/target-sight.ts) — the darkness mask
+        // first, then the 2026-07-21 sight union it was lifted out of. The
+        // scene's job here is only to say what a wall is and where the rooms
+        // are; that split is what made the rule assertable in a spec.
         this.player.getVisibleEnemies = () => {
             const playerPos = this.player!.currentGridPosition;
-            const playerRoom = this.roomIndexAt(playerPos);
-            const isWalkable = (pos: GridPosition) => {
-                const tile = this.dungeonRenderer?.getDataManager().getTileAt(pos.x, pos.y);
-                return !!tile && tile.type !== 0;
+            const deps = {
+                isWalkable: (pos: GridPosition) => {
+                    const tile = this.dungeonRenderer?.getDataManager().getTileAt(pos.x, pos.y);
+                    return !!tile && tile.type !== 0;
+                },
+                roomIndexAt: (pos: GridPosition) => this.roomIndexAt(pos),
+                area: this.turnEngine?.visibleArea(playerPos) ?? null,
             };
             return this.enemies
                 .filter(e => e.stats.hp > 0 && !e.isAlly)
-                .filter(e => {
-                    const cheb = Math.max(
-                        Math.abs(e.position.x - playerPos.x),
-                        Math.abs(e.position.y - playerPos.y),
-                    );
-                    if (cheb <= 1) return true;
-                    if (playerRoom !== 0xff && this.roomIndexAt(e.position) === playerRoom) {
-                        return true;
-                    }
-                    return (
-                        cheb <= BALANCE.zTargetSight &&
-                        DungeonPathfinder.hasLineOfSight(playerPos, e.position, isWalkable)
-                    );
-                })
+                .filter(e => canTarget(playerPos, e.position, deps))
                 .map(e => ({ x: e.position.x, y: e.position.y }));
         };
 
@@ -2340,6 +2359,19 @@ export class DungeonScene extends BaseScene {
             }
         }
         this.dungeonTurnStore.setTerrainData(terrainData);
+
+        // Darkness (doc 30 §1.3). Declared per floor build, from the registry
+        // — which today says `none` for all 104 (the mechanic ships OFF, doc
+        // 30 §5). Never on a boss arena, a dojo mat or a secret room: all
+        // three are single rooms you are meant to read at a glance, and a
+        // fight whose opponent is off-screen is a different fight. (A lit
+        // room is lit whole anyway, so this is belt and braces — but it is
+        // also what stops a one-room floor from mounting a mask at all.)
+        this.dungeonTurnStore.setFloorDarkness(
+            bossFloor || this.dojoArena || this.secretRoom
+                ? 'none'
+                : darknessForFloor(this.run.dungeon(), this.dungeonTurnStore.floorNumber()),
+        );
 
         // Lock player input until turn engine grants it
         this.player.turnLocked = true;
@@ -2561,7 +2593,17 @@ export class DungeonScene extends BaseScene {
                     { ...enemy.position },
                     enemy.isShiny === true,
                 );
-            this.floorSync.onEnemyDefeated = enemyId => this.removeReplicatedEnemy(enemyId);
+            // A teammate's kill: bank our share BEFORE the body leaves the
+            // sim — the award reads the species and level off our own copy
+            // of the enemy, which is the one thing in this that never
+            // crossed the wire.
+            this.floorSync.onEnemyDefeated = (enemyId, _byPeerId, participants) => {
+                this.creditSharedDefeat(enemyId, participants);
+                this.removeReplicatedEnemy(enemyId);
+            };
+            // Only BALANCE.multiplayerXpShare 'split' reads this.
+            this.turnEngine.xpParticipantCount = enemyId =>
+                Math.max(1, this.floorSync.defeatParticipants(enemyId).length);
             // Floor turn limit (doc 30 §1.3): the counter is the shared floor
             // clock, so every client reaches the limit on the same round —
             // but only the host ORDERS the eject, and the rest settle their
@@ -2703,6 +2745,7 @@ export class DungeonScene extends BaseScene {
             this.lastEnemyHpSync.clear();
             this.enemyDriftStrikes.clear();
             this.pendingDefeatReports.clear(); // enemy ids don't outlive a floor
+            this.creditedDefeats.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
             this.session.onStairsVote = (payload, fromPeerId) => {
@@ -3238,12 +3281,22 @@ export class DungeonScene extends BaseScene {
         // Held-item equips persist to the roster docs (doc 06 §3.5), so
         // they survive floor rebuilds and the trip home
         this.onBus(AppEvents.ITEM_GIVEN, data => {
+            // An equip always arrives CLEAN: the engine refuses to swap a
+            // stuck item out, so the only item that can land here is one the
+            // bag was free to spend (doc 30 §1.4). Writing the flag off
+            // explicitly keeps the roster entry and the live entity agreeing
+            // about a slot that just changed hands.
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
-                    this.leaderEntry = { ...this.leaderEntry, heldItem: data.itemKey };
+                    this.leaderEntry = {
+                        ...this.leaderEntry,
+                        heldItem: data.itemKey,
+                        heldItemSticky: false,
+                    };
                     void this.saveService.updateRosterEntry(this.leaderEntry.id, {
                         heldItem: data.itemKey,
+                        heldItemSticky: false,
                     });
                 }
                 return;
@@ -3251,6 +3304,36 @@ export class DungeonScene extends BaseScene {
             if (this.allyRoster.has(data.targetId)) {
                 void this.saveService.updateRosterEntry(data.targetId, {
                     heldItem: data.itemKey,
+                    heldItemSticky: false,
+                });
+            }
+        });
+
+        // A held item got stuck (Sticky Trap) or came unstuck (Cleanse Orb):
+        // persisted the same instant, for the same reason as the equip above
+        // — it is what makes stickiness survive a reload and a collapse
+        // without any run-end path having to carry it (doc 30 §1.4).
+        //
+        // Gated on `isDojo` (doc 25 §5), unlike the equip: the arena lays its
+        // own traps (`BALANCE.dojoArenaTrapChance`), so without this a bout
+        // could glue a scarf onto a real roster Pokémon with no player action
+        // at all — a permanent cost out of the mode that promised to cost
+        // nothing. The bout's copies stay stuck for the rest of the fight;
+        // the roster never hears about it.
+        this.onBus(AppEvents.HELD_ITEM_STICKY, data => {
+            if (this.run.isDojo()) return;
+            if (data.targetId === 'player') {
+                if (this.leaderEntry) {
+                    this.leaderEntry = { ...this.leaderEntry, heldItemSticky: data.sticky };
+                    void this.saveService.updateRosterEntry(this.leaderEntry.id, {
+                        heldItemSticky: data.sticky,
+                    });
+                }
+                return;
+            }
+            if (this.allyRoster.has(data.targetId)) {
+                void this.saveService.updateRosterEntry(data.targetId, {
+                    heldItemSticky: data.sticky,
                 });
             }
         });
@@ -3710,14 +3793,26 @@ export class DungeonScene extends BaseScene {
             // Enemy lifecycle sync (doc 10 §2): our sim's KO is first-claim
             // arbitrated by the host so the enemy dies on every screen
             if (this.session.isActive() && isReplicatedEnemyId(data.entityId)) {
+                // Our own kill already paid us through the engine's local
+                // award — the ordered echo and any later snapshot must not
+                // pay for it twice.
+                this.creditedDefeats.add(data.entityId);
+                // Did the TEAM earn this one? A trap, a Destiny Bond, one
+                // enemy's Explosion taking another with it — none of those
+                // pay a solo player either, and the party's EXP fan-out
+                // hangs off this flag, so it must not pay one here.
+                const byPlayer = this.wasPlayerKill(data.defeatedBy);
                 // Remember it until the host's ordered `enemyDefeated` event
                 // comes back — intents are fire-and-forget, and a lost one
                 // used to leave the enemy dead here and alive everywhere else
                 // forever (see reassertPendingDefeats).
                 if (!this.floorSync.isHosting()) {
-                    this.pendingDefeatReports.set(data.entityId, Date.now());
+                    this.pendingDefeatReports.set(data.entityId, {
+                        lastSentAt: Date.now(),
+                        byPlayer,
+                    });
                 }
-                this.floorSync.reportEnemyDefeated(data.entityId);
+                this.floorSync.reportEnemyDefeated(data.entityId, byPlayer);
             }
             if (data.entityId.startsWith('escort-')) {
                 this.dungeonTurnStore.addMessage(
@@ -4948,6 +5043,7 @@ export class DungeonScene extends BaseScene {
         ally.isShiny = entry.shiny === true;
         ally.megaForme = mega?.forme;
         ally.heldItem = entry.heldItem ?? null;
+        ally.heldItemSticky = entry.heldItemSticky === true;
         this.applyHeldBonuses(ally);
         if (!this.entityGrid.add(ally)) {
             ally.destroy();
@@ -5265,6 +5361,167 @@ export class DungeonScene extends BaseScene {
     }
 
     /** A teammate's KO was ordered first — mirror the removal (doc 10 §2). */
+    /**
+     * Cold join (doc 10 §2): we built this floor from the shared run seed a
+     * moment ago and the host has just handed us what the party actually
+     * sees. The reducer half is already applied — this settles the half that
+     * lives in the SCENE, in the order a late arrival needs it:
+     *
+     * - items the party already took stop existing (the seed would otherwise
+     *   respawn every one of them under our feet — the same respawn a
+     *   quicksave resume suppresses with `markLooted`),
+     * - enemies the party already killed are removed rather than left for us
+     *   to fight alone,
+     * - reinforcements poured in before we arrived (a robbed shop's wave)
+     *   are spawned,
+     * - we step off any tile a teammate is standing on, because our spawn
+     *   ring was computed from a party roster the others no longer share —
+     *   our peer id changed when the page reloaded,
+     * - and we tell the host where we are, since it has never heard from us.
+     *
+     * Enemy POSITIONS and HP are deliberately not touched here: every one of
+     * them is already in the adopted state, and `reconcileReplicatedEnemies`
+     * is the one place that snaps a local copy to it.
+     */
+    private adoptSharedFloor(state: FloorSimState): void {
+        if (state.claimedItems.length > 0) {
+            this.dungeonState.markLooted([...state.claimedItems]);
+            this.itemManager?.clear();
+            this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        }
+        for (const enemyId of state.defeatedEnemies) {
+            const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
+            if (!enemy) continue;
+            // Upstream has no acks (doc 10 §4): a defeat event that never
+            // reached us would otherwise cost us the EXP of a fight we were
+            // in, permanently. The snapshot carries the frozen roster, so
+            // the kills we slept through still pay here — exactly once,
+            // `creditedDefeats` sees to that.
+            this.creditSharedDefeat(enemyId, participantsFor(state, enemyId));
+            enemy.stats.hp = 0;
+            this.turnEngine?.removeEntity(enemy);
+        }
+        this.enemies = (this.turnEngine?.getAllEnemies() ?? []) as EnemyEntity[];
+        for (const spawn of state.reinforcements) {
+            if (state.defeatedEnemies.includes(spawn.enemyId)) continue;
+            if (this.enemies.some(e => e.id === spawn.enemyId)) continue;
+            void this.spawnReplicatedReinforcement({
+                enemyId: spawn.enemyId,
+                species: spawn.species,
+                level: spawn.level,
+                at: { ...spawn.at },
+                shiny: spawn.shiny === true,
+            });
+        }
+        this.takeRememberedSpot(state);
+        this.stepOffOccupiedSpawn(state);
+        const pos = this.playerAdapter?.position;
+        if (pos) this.floorSync.reportMove({ x: pos.x, y: pos.y }, this.roomIndexAt(pos));
+        this.dungeonTurnStore.addMessage('You caught up with your team!');
+    }
+
+    /**
+     * "Try to put you back where you were" (owner, 2026-09-21).
+     *
+     * An AIM, not a promise, and it is checked three ways before it is
+     * honoured: the remembered floor has to be the floor we actually landed
+     * on (the party may have descended while we were away), the tile has to
+     * still be walkable, and nobody may be standing on it. Anything else and
+     * we keep the shared spawn — being a room away is a far smaller problem
+     * than being inside a wall.
+     */
+    private takeRememberedSpot(state: FloorSimState): void {
+        const spot = recallParty()?.spot;
+        if (!spot || spot.floor !== state.floor) return;
+        const tile = this.dungeonRenderer.getDataManager().getTileAt(spot.x, spot.y);
+        if (!tile || tile.type === 0) return;
+        if (Object.values(state.peers).some(p => p.pos.x === spot.x && p.pos.y === spot.y)) return;
+        const occupant = this.entityGrid?.getAt({ x: spot.x, y: spot.y });
+        if (occupant && occupant !== this.playerAdapter) return;
+        this.rollbackPlayerTo({ x: spot.x, y: spot.y });
+    }
+
+    /**
+     * Take a free tile if a teammate already holds ours (cold join).
+     *
+     * `assignSpawnTiles` is deterministic given the same party, and after a
+     * reload it is NOT the same party: our peer id is new, so our rank in
+     * the ring moved and the tile it gave us may be one a teammate has been
+     * standing on for ten rounds. Stepping aside here beats letting the host
+     * reject our first move — that rollback would snap us onto the tile we
+     * were trying to leave.
+     *
+     * The search is the spawn ring's own BFS, so it stays inside the room we
+     * arrived in instead of wandering.
+     */
+    private stepOffOccupiedSpawn(state: FloorSimState): void {
+        const adapter = this.playerAdapter;
+        if (!adapter || !this.entityGrid) return;
+        const taken = new Set(
+            Object.values(state.peers)
+                .filter(p => p.peerId !== this.session.selfId)
+                .map(p => `${p.pos.x},${p.pos.y}`),
+        );
+        const here = { ...adapter.position };
+        const occupied = (x: number, y: number) => {
+            if (taken.has(`${x},${y}`)) return true;
+            const entity = this.entityGrid?.getAt({ x, y });
+            return !!entity && entity !== adapter;
+        };
+        if (!occupied(here.x, here.y)) return;
+        const data = this.dungeonRenderer.getDataManager();
+        // Two ranks: rank 0 is the tile we are on, rank 1 the first free ring
+        // tile — exactly the "somebody else has my spawn" case this handles.
+        const free = assignSpawnTiles(['a', 'b'], here, (x, y) => {
+            const tile = data.getTileAt(x, y);
+            return !!tile && tile.type !== 0 && !occupied(x, y);
+        }).get('b');
+        if (!free || (free.x === here.x && free.y === here.y)) return;
+        this.rollbackPlayerTo(free);
+    }
+
+    /**
+     * Did one of OUR bodies land this kill — the leader, or an ally?
+     *
+     * The same question `defeatEntity` asks before it pays a local award
+     * (`killer.isPlayer || killer.isAlly`), asked from the defeat EVENT so
+     * the party's fan-out can ask it too. Everything else — a trap, a
+     * Destiny Bond, an enemy's Explosion catching its neighbour — earns the
+     * team nothing here exactly as it earns a solo player nothing.
+     */
+    private wasPlayerKill(defeatedBy: string): boolean {
+        if (!defeatedBy) return false;
+        if (defeatedBy === this.playerAdapter?.id) return true;
+        return this.entityGrid?.getAllAllies().some(ally => ally.id === defeatedBy) === true;
+    }
+
+    /**
+     * EXP fan-out (owner report 2026-09-21). A teammate landed the kill; if
+     * the host's frozen roster says we were in that fight, our team is paid
+     * for it here, on our own client, through the engine's normal award —
+     * so a level-up gained on a teammate's kill learns its moves, gains its
+     * stats, prints its line and plays its fanfare like any other.
+     *
+     * Three things make it safe to call from more than one place, which it
+     * is (the ordered event, and the snapshot back-stop for a client that
+     * missed it):
+     *  - `creditedDefeats` makes it exactly-once per enemy per floor,
+     *  - a kill we are not in the roster of pays nothing at all,
+     *  - and it needs our own live copy of the enemy for the species/level,
+     *    so it has to run before that copy is removed.
+     */
+    private creditSharedDefeat(enemyId: string, participants: readonly string[]): void {
+        if (!participants.includes(this.session.selfId)) return;
+        if (this.creditedDefeats.has(enemyId)) return;
+        const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
+        if (!enemy) return;
+        this.creditedDefeats.add(enemyId);
+        void this.turnEngine?.awardSharedExperience(
+            { speciesName: enemy.speciesName, level: enemy.stats.level },
+            participants.length,
+        );
+    }
+
     private removeReplicatedEnemy(enemyId: string): void {
         const engine = this.turnEngine;
         const enemy = engine?.getAllEnemies().find(e => e.id === enemyId);
@@ -6948,6 +7205,58 @@ export class DungeonScene extends BaseScene {
     private weatherOverlay?: WeatherOverlayLayer;
 
     /**
+     * The floor's darkness, drawn (doc 30 §1.3). Built per floor because its
+     * render texture is sized to that floor; polled in the same update tick
+     * as the weather, and a no-op on the 104 dungeons that ship undarkened.
+     */
+    private darknessLayer?: DarknessLayer;
+
+    /**
+     * Mount (or take down) the darkness mask for the floor just built. The
+     * store already holds the level — this only decides whether there is a
+     * texture to erase holes in.
+     */
+    /** The floor the live mask was sized for — `${w}x${h}`, or null. */
+    private darknessBuiltFor: string | null = null;
+
+    /**
+     * Keep the mask in step with the store, per frame. Built lazily rather
+     * than on floor build so the ONE thing that decides whether a floor is
+     * dark is the store signal: a floor that becomes dark mid-run (the
+     * owner's `__pmdTestApi.setFloorDarkness`, and whatever turns it on for
+     * real later) mounts a mask without a floor rebuild, and a floor that
+     * stops being dark takes its render texture down with it.
+     */
+    private syncDarknessLayer(): void {
+        const terrain = this.dungeonTurnStore.terrainData();
+        const dark = this.dungeonTurnStore.floorDarkness() !== 'none';
+        const size = terrain ? `${terrain.length}x${terrain[0]?.length ?? 0}` : null;
+
+        if (!dark || !terrain || !size) {
+            if (this.darknessLayer) {
+                this.darknessLayer.destroy();
+                this.darknessLayer = undefined;
+                this.darknessBuiltFor = null;
+            }
+            return;
+        }
+        if (!this.darknessLayer || this.darknessBuiltFor !== size) {
+            this.darknessLayer?.destroy();
+            this.darknessLayer = new DarknessLayer({
+                scene: this,
+                width: terrain.length,
+                height: terrain[0]?.length ?? 0,
+            });
+            this.darknessBuiltFor = size;
+        }
+
+        const player = this.player;
+        if (!player) return;
+        const viewer = player.currentGridPosition;
+        this.darknessLayer.update(this.turnEngine?.visibleArea(viewer) ?? null, viewer);
+    }
+
+    /**
      * Arm the first-graypatch beat (doc 15 A1-5) when this floor is Mt.
      * Thunder B3F on a real run and the beat hasn't been seen. Purely local
      * presentation + a local beat — party members each meet their own.
@@ -7490,6 +7799,9 @@ export class DungeonScene extends BaseScene {
         this.setGraypatch(false);
         this.weatherOverlay?.destroy();
         this.weatherOverlay = undefined;
+        this.darknessLayer?.destroy();
+        this.darknessLayer = undefined;
+        this.darknessBuiltFor = null;
         this.cleanupTurnSystem();
         // cleanupTurnSystem only halts the loop; leaving the scene ends the run
         this.dungeonTurnStore.endDungeon();

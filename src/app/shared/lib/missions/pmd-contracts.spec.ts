@@ -101,6 +101,54 @@ describe('@singularity/pmd-contracts (shared with api-time)', () => {
         ).toThrow();
     });
 
+    it('carries a stuck HELD item across the wire (doc 30 §1.4)', () => {
+        // `z.object` strips undeclared keys, so a stickiness the contract
+        // has not heard of is cleansed for free by the first cloud
+        // round-trip — and a Sticky Trap you can undo by syncing is not a
+        // trap. The client-side proof is in `sticky-held-items.save.spec`;
+        // this is the one that has to hold for api-time too, since both
+        // sides parse with this exact schema.
+        const blob = {
+            profile: {
+                id: 'main',
+                teamName: 'Team Test',
+                money: 0,
+                rankPoints: 0,
+                storyFlags: {},
+                updatedAt: '2026-09-21T00:00:00.000Z',
+            },
+            roster: [
+                {
+                    id: 'bulbasaur-1',
+                    species: 'Bulbasaur',
+                    dexNo: 1,
+                    level: 10,
+                    xp: 0,
+                    moves: ['Tackle'],
+                    heldItem: 'power_band',
+                    heldItemSticky: true,
+                    partySlot: 1,
+                    isBossRecruit: false,
+                    recruitedAt: '2026-09-21T00:00:00.000Z',
+                },
+            ],
+            bag: [],
+            progress: {
+                id: 'main',
+                highestUnlockedIndex: 1,
+                clearedIds: [],
+                updatedAt: '2026-09-21T00:00:00.000Z',
+            },
+            savedAt: '2026-09-21T00:00:00.000Z',
+            schemaVersion: SAVE_SCHEMA_VERSION,
+        };
+        const parsed = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(blob)));
+        expect(parsed.roster[0].heldItemSticky).toBe(true);
+        // Optional, so this is NOT a schema-version bump: a blob without the
+        // key is a blob with nothing stuck, which every older save is.
+        expect(SAVE_SCHEMA_VERSION).toBe(2);
+    });
+
     it('back-fills storage and missions on pre-storage blobs (doc 09 §2)', () => {
         const minimal = {
             profile: {
