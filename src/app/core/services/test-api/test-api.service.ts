@@ -1386,6 +1386,24 @@ export class TestApiService {
                 });
             },
 
+            /**
+             * Party ghosts in whatever SHARED ROOM is live — a district, the
+             * plot, or the Stadium (`PeerGhostLayer.snapshot`). `hubGhosts`
+             * above answers for the square and nothing else, which left every
+             * other shared room unaskable by the two-client harness; that is a
+             * good part of how the club came to ship with no ghosts in it at
+             * all (owner 2026-09-21).
+             *
+             *   __pmdTestApi.worldGhosts()
+             *   // [{ peerId, x, y, depth, direction, walking, species }]
+             */
+            worldGhosts: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugGhosts?: () => unknown[];
+                };
+                return scene?.debugGhosts?.() ?? [];
+            },
+
             /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
             isFloorHost: () => this.floorSync.isHosting(),
 

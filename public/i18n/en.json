@@ -3246,6 +3246,7 @@
                 "plot": "West Road",
                 "north": "Guild Grounds",
                 "south": "The Landing",
+                "club": "The Stadium",
                 "floor": "B{{floor}}F"
             },
             "in-scene": "🎬 in a scene",
