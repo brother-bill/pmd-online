@@ -290,13 +290,18 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                             <span class="level" appAutoScrollLine>{{ row.level }}</span>
                         </span>
                     </button>
-                    } @else {
+                    } @else if (row.kind === 'pit' || row.kind === 'raid') {
                     <!-- Same markup skeleton as a dungeon row, on purpose: it
                          is what keeps the rows pixel-uniform, which is what
                          pageSize="auto" measures. What tells a special row
                          apart is its own frame (.special-row), its glyph, and
                          WORDS — its name and its band both say what it is, so
-                         nothing here is carried by colour alone (1.4.1). -->
+                         nothing here is carried by colour alone (1.4.1).
+
+                         Tested POSITIVELY rather than left as a bare @else,
+                         which would be exhaustive but not NARROWING: the
+                         template checker would still see GroupRow here, and
+                         the lock fields below are SpecialRow's. -->
                     <button
                         type="button"
                         class="dungeon-row special-row"

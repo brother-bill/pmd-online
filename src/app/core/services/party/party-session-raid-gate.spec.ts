@@ -87,7 +87,7 @@ describe('raid entry floor on an incoming runStart', () => {
 
     /** Silence (and capture) the refusal log this gate is supposed to write. */
     function silenceWarn(): ReturnType<typeof vi.spyOn> {
-        const spy = silenceWarn();
+        const spy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         spies.push(spy);
         return spy;
     }
