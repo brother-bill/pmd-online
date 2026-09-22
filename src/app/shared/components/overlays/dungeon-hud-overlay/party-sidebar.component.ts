@@ -6,6 +6,7 @@ import {
     signal,
     type OnDestroy,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     PartySessionService,
@@ -17,6 +18,7 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
 import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
@@ -52,7 +54,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
     selector: 'app-party-sidebar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [RegisteredSealComponent, RankBadgeComponent],
+    imports: [NgTemplateOutlet, RegisteredSealComponent, RankBadgeComponent],
     template: `
         @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
         <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
@@ -64,6 +66,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 {{ t('story.party.exploring') }}
                 }
             </div>
+            <ng-container [ngTemplateOutlet]="statusEntry" />
         </aside>
         } @else if (session.isActive() && session.peers().length > 0) {
         <aside
@@ -122,6 +125,8 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 {{ t('story.party.waiting-on', { names: wait.names, seconds: wait.seconds }) }}
             </div>
             }
+            <!-- Readouts first, then the rail's two buttons -->
+            <ng-container [ngTemplateOutlet]="statusEntry" />
             @if (canForfeit()) {
             <!-- Bowing out is never blocked (doc 25 §6) and it is the one
                  way to end a match nobody has to wait for -->
@@ -204,6 +209,27 @@ import { locationKeyFor } from '../../../config/scene-registry';
             }
         </aside>
         }
+
+        <!--
+            The third way into the Status panel (doc 30 §3.1). It hangs off
+            the "exploring freely" rail because that banner is where a player
+            is already looking when they want to know why their Attack has an
+            arrow on it — and it is a SIBLING of the banner, never a child:
+            the banner is role="status", a live region, and a control inside
+            one gets its label read out again on every round change.
+
+            One template, rendered in both branches (solo and party), so the
+            two rails can never grow different entry points. Gated on a live
+            dungeon because the party rail also shows in town, where the hub
+            Tab menu is the way in.
+        -->
+        <ng-template #statusEntry>
+            @if (store.dungeonActive() && store.playerEntity()) {
+            <button type="button" class="pmd-button status-btn" (click)="openStatus()">
+                {{ t('story.status.open') }}
+            </button>
+            }
+        </ng-template>
     `,
     styles: [
         `
@@ -372,6 +398,14 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 font-size: calc(10px * var(--ui-font-scale, 1));
             }
 
+            /* Same escape from the rail's pointer-events: none as .forfeit —
+               the two controls on this rail both have to be clickable, and
+               nothing else on it may eat a click meant for the world. */
+            .status-btn {
+                pointer-events: auto;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
             .sr-only {
                 position: absolute;
                 width: 1px;
@@ -484,6 +518,18 @@ export class PartySidebarComponent implements OnDestroy {
             this.floorSync.seats().includes(this.session.selfId) &&
             !this.floorSync.isEliminated(this.session.selfId)
         );
+    }
+
+    /**
+     * The Status panel for the leader (doc 30 §3.1) — the HUD's own way in,
+     * beside the banner a player is already reading. Same shared opener the
+     * dungeon Tab menu uses, fed with the same leader and the same floor
+     * weather, so the two entry points cannot show two different panels.
+     */
+    protected openStatus(): void {
+        const leader = this.store.playerEntity();
+        if (!leader) return;
+        openStatusPanel(this.dialogService, leader, this.store.currentWeather());
     }
 
     protected async forfeit(): Promise<void> {
