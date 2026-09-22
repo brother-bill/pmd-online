@@ -97,7 +97,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   printed as diagnostics — if you are tempted to assert on one, read that
   spec's header first.
   - **…and a `waitForTimeout` is a wall-clock assertion with the assertion
-    left out.** There are twelve left in `e2e/`, every one of them a COMMAND
+    left out.** Thirty-four became NINE, and every survivor is a COMMAND
     ("hold this key for 220ms") with a comment saying so; nothing waits FOR
     anything on a timer. The replacements are the vocabulary to reuse:
     `takeTurn` (the engine's turn counter), `walkerRested` / `walkerSettled`
