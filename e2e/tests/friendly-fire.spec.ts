@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Friendly-fire warnings (doc 07 §3.5). Room-wide `target: 'all'` moves hit
@@ -11,27 +10,11 @@ import { APP_URL } from '../helpers/app-url';
  * assets are unreachable.
  */
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 test.describe('room-wide moves warn before they catch the team', () => {
     test('the ground menu tags Surf and confirms when a teammate is in range', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // Squirtle leader with a partner in tow, and Surf in slot 1

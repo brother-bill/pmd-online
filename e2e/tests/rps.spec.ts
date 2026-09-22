@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { openApp } from '../helpers/boot';
 
 /**
  * The hand game (doc 21 §4), DOM-only through the test-api hook — the same
@@ -19,14 +19,9 @@ import { APP_URL } from '../helpers/app-url';
  * only that the game reaches a decision and says so in words.
  */
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
 async function openHandGame(page: Page) {
-    await waitForTestApi(page);
+    await openApp(page);
     await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('rps'));
     const dialog = page.locator('app-rps-dialog');
     await expect(dialog).toBeVisible();

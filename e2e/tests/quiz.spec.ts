@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Personality quiz e2e (doc 11 §4): fresh profile → Play routes into the
@@ -17,29 +16,13 @@ import { APP_URL } from '../helpers/app-url';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 test.describe('personality quiz through the real scenes', () => {
     test('fresh profile takes the quiz, gets a starter, and never sees it again', async ({
         page,
     }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // Fresh profile: quiz pending, empty roster
@@ -123,7 +106,7 @@ test.describe('personality quiz through the real scenes', () => {
         );
 
         // Reload: quizCompletedAt persists, so Play skips the quiz entirely
-        await waitForTestApi(page);
+        await openApp(page);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(
             true,
         );

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Kecleon Wares moved to the west road (doc 32 §3, §6 H4).
@@ -40,23 +40,7 @@ function plotBase(page: Page): Promise<{
     return page.evaluate(() => (window as any).__pmdTestApi.plotBase());
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 function playerPos(page: Page): Promise<{ x: number; y: number } | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.playerPos());
@@ -100,7 +84,7 @@ async function approach(
 
 test.describe('Kecleon Wares on the west road (doc 32 §6 H4)', () => {
     test('walk up to the stall beside the homes and buy one row', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         await page.evaluate(() =>

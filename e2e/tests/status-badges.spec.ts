@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Status badges e2e (design doc 30 §3.1, ticket A2).
@@ -40,23 +40,7 @@ interface SpriteSnap {
     animFrames?: number;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('icon/Sleep.None.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Every live sprite drawn from an `icon/` strip. */
 async function badgeSprites(page: Page): Promise<SpriteSnap[]> {
@@ -67,8 +51,8 @@ test.describe('status badges (doc 30 §3.1)', () => {
     test('sleep puts a playing icon badge over the leader and a chip in the HUD', async ({
         page,
     }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await openApp(page);
+        test.skip(!(await assetsReachable(page, ['icon/Sleep.None.png'])), 'game asset CDN unreachable here');
 
         // Charmander leader (not sleep-immune), quiz skipped — same path into
         // Tiny Woods as dungeon-run.spec / status.spec.

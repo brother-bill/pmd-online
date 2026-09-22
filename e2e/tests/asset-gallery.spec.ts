@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * The hub asset gallery (design doc 30 §4, ticket A4).
@@ -38,22 +38,7 @@ interface SpriteSnap {
     animKey?: string;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function reachable(page: Page, path: string): Promise<boolean> {
-    return page.evaluate(async (rel: string) => {
-        try {
-            const res = await fetch((window as any).__pmdTestApi.assetUrl(rel), { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    }, path);
-}
 
 /** Quiz → Play → the square, the same way the other hub specs get there. */
 async function enterHub(page: Page): Promise<void> {
@@ -98,8 +83,8 @@ async function expectFramesAdvancing(page: Page, substr: string): Promise<void> 
 
 test.describe('asset gallery (doc 30 §4)', () => {
     test('plays an icon strip in the square, and the frames advance', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await reachable(page, 'icon/manifest.json')), 'icon/ manifest unreachable');
+        await openApp(page);
+        test.skip(!(await assetsReachable(page, ['icon/manifest.json'])), 'icon/ manifest unreachable');
 
         await enterHub(page);
 
@@ -143,9 +128,9 @@ test.describe('asset gallery (doc 30 §4)', () => {
     });
 
     test('composes a beam along the stage line, and the frames advance', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(
-            !(await reachable(page, 'beam/manifest.json')),
+            !(await assetsReachable(page, ['beam/manifest.json'])),
             'beam/ manifest not published yet',
         );
 

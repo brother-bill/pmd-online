@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Animated objects e2e (design doc 30 §3.2, ticket A6).
@@ -41,23 +41,7 @@ interface SpriteSnap {
     animKey?: string;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('objects/Flowers_Town_3.Flip.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Every live sprite drawn from an animated `objects/` strip. */
 async function flowerSprites(page: Page): Promise<SpriteSnap[]> {
@@ -68,8 +52,8 @@ async function flowerSprites(page: Page): Promise<SpriteSnap[]> {
 
 test.describe('animated objects (doc 30 §3.2)', () => {
     test('a bed of flowers on the plot plays, and not in lockstep', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await openApp(page);
+        test.skip(!(await assetsReachable(page, ['objects/Flowers_Town_3.Flip.png'])), 'game asset CDN unreachable here');
 
         await page.evaluate(() =>
             (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),

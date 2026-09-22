@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { openApp } from '../helpers/boot';
 
 /**
  * Hub stations e2e (doc 11 §4): shop buy/sell, storage deposit/withdraw,
@@ -14,15 +13,10 @@ import { APP_URL } from '../helpers/app-url';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
 test.describe('hub stations (doc 08)', () => {
     test('Kecleon shop: seeded money buys stock, the bag sells back', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
 
         // Seed money (test api) + a known sellable item
         await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(5000));
@@ -88,7 +82,7 @@ test.describe('hub stations (doc 08)', () => {
     test('Kangaskhan storage: items deposit into the vault and withdraw back', async ({
         page,
     }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         await page.evaluate(() => (window as any).__pmdTestApi.addToBag('oran_berry', 1));
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
@@ -141,7 +135,7 @@ test.describe('hub stations (doc 08)', () => {
     });
 
     test('Kecleon TM shop: the purple brother stocks only TMs', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(5000));
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('tmshop'));
@@ -172,7 +166,7 @@ test.describe('hub stations (doc 08)', () => {
     });
 
     test('Persian bank: deposits survive, withdrawals return to the bag', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(1000));
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('bank'));
@@ -199,7 +193,7 @@ test.describe('hub stations (doc 08)', () => {
     });
 
     test('team management: a quiz retake recruit can take the lead', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
 
         // Starter leads; a quiz retake adds a second member (doc 08 §6)
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
@@ -241,7 +235,7 @@ test.describe('hub stations (doc 08)', () => {
     });
 
     test('bulletin board: accepting a daily mission persists it', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
         const board = page.getByRole('dialog', { name: 'Bulletin board' });

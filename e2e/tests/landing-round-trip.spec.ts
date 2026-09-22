@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { Leg } from '../helpers/walk';
 import { playerPos, waitForPlayerControl, walkIntoExit, walkRoute } from '../helpers/walk';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * The south road goes both ways, and the pier is down it (doc 32 §2–§4, H3).
@@ -95,23 +95,7 @@ const TO_THE_OPENING: readonly Leg[] = [
     { point: { x: SPAWN_NORTH.x, y: 60 }, label: 'the north opening' },
 ];
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/district/south.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
@@ -131,8 +115,8 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         // `simSecondsPerSecond: 0.19` walks the same beach five times over,
         // which is more than the 90s every other test now lives inside.
         test.slow();
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await openApp(page);
+        test.skip(!(await assetsReachable(page, ['feature/district/south.png'])), 'game asset CDN unreachable here');
 
         await page.evaluate(() =>
             (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),

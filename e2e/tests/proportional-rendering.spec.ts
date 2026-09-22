@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser } from '@playwright/test';
 import {
     boxesAgree,
     isProportional,
@@ -7,7 +7,7 @@ import {
     type Box,
 } from '@pmd-app/shared/lib/rendering/proportional-rendering';
 import { MAX_UI_MAGNIFICATION } from '@pmd-app/shared/config/ui-scale.config';
-import { APP_URL } from '../helpers/app-url';
+import { openApp } from '../helpers/boot';
 
 /**
  * Proportional-rendering probe (epic: "the game renders equivalently at any
@@ -128,13 +128,6 @@ interface Sample {
     dialogLabelHeight: number;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P/WebSocket
-    // connections open indefinitely, so 'networkidle' never resolves here.
-    await page.goto(APP_URL, { waitUntil: 'load' });
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
-}
 
 /**
  * Boots the game in a fresh, isolated context at `width`x`height`, reaches a
@@ -152,7 +145,7 @@ async function measureAtSize(
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     try {
-        await waitForTestApi(page);
+        await openApp(page);
 
         // The main menu overlay is up as soon as the app boots — no quiz,
         // roster, or CDN-hosted sprite/tileset assets required, which keeps

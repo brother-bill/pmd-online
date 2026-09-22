@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
 import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Turn-pacing probe + regression guard.
@@ -54,23 +53,7 @@ interface PacingReport {
     boundMs: number;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 test.describe('turn pacing probe', () => {
     test('the ally phase stays responsive while walking with a partner', async ({ page }) => {
@@ -84,7 +67,7 @@ test.describe('turn pacing probe', () => {
             if (t.startsWith('PROBE') || t.startsWith('[Perf]')) console.log(t);
         });
 
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // A partner in the party is the point — the report is about the ally

@@ -88,23 +88,46 @@ export async function openApp(page: Page, params: Record<string, string> = {}): 
 }
 
 /**
- * Is the asset CDN answering? A canvas spec skips itself when it is not.
- *
- * One probe path for the whole suite. There used to be two — the hub png and
- * a district png — and a file that probed the one it did not need skipped for
- * the wrong reason. The hub sheet is the honest one: nothing in this suite
- * gets anywhere without the square.
+ * The square's own sheet — nothing in this suite gets anywhere without it,
+ * so it is what the shared fixture probes once per worker.
  */
-export async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
+export const HUB_ASSET = 'feature/hub-world/5327.png';
+
+/**
+ * …and the Tiny Woods floor. A box can reach the hub png and still 404 the
+ * dungeon atlas, which is a different skip with a different cause — both the
+ * dungeon-walking specs say so in their own headers.
+ */
+export const DUNGEON_ASSETS = [
+    HUB_ASSET,
+    'tilesets/TinyWoods/dungeon-atlas.png',
+    'tilesets/TinyWoods/dungeon-atlas.json',
+] as const;
+
+/**
+ * Is the asset CDN answering for everything this spec needs?
+ *
+ * Takes the paths rather than assuming one, because the forty-five copies
+ * this replaces did not agree: eight of them probed the hub png while
+ * asserting on a district map, a flower sheet or a status icon, so they
+ * passed the pre-flight and then failed on a 404 in the middle of the test.
+ * A spec names what it actually loads.
+ */
+export async function assetsReachable(
+    page: Page,
+    paths: readonly string[] = [HUB_ASSET],
+): Promise<boolean> {
+    return page.evaluate(async (wanted: string[]) => {
         try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
+            const api = (window as any).__pmdTestApi;
+            const res = await Promise.all(
+                wanted.map((path: string) => fetch(api.assetUrl(path), { method: 'HEAD' })),
+            );
+            return res.every((r: Response) => r.ok);
         } catch {
             return false;
         }
-    });
+    }, [...paths]);
 }
 
 /**

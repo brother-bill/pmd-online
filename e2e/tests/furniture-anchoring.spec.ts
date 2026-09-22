@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Furniture that reads like furniture (design doc 31 §2.3, ticket D2).
@@ -43,23 +43,7 @@ import { APP_URL } from '../helpers/app-url';
 /** World pixels per placement cell (`furniture-draw.ts`). */
 const CELL_PX = 16;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('objects/Statue_Guild.None.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /**
  * What the scene reports about the interact key and the cell under the hand
@@ -78,7 +62,7 @@ function homeInteract(page: Page): Promise<{
 
 /** Quiz → square → a cabin (tier 0 is a tent, which has no grid) → the plot. */
 async function standOnThePlot(page: Page): Promise<void> {
-    await waitForTestApi(page);
+    await openApp(page);
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForFunction(
@@ -149,7 +133,7 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
         page,
     }) => {
         await standOnThePlot(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        test.skip(!(await assetsReachable(page, ['objects/Statue_Guild.None.png'])), 'game asset CDN unreachable here');
 
         // Two statues, two rows apart, in the tier-1 cabin (8×6).
         const back = await place(page, 'statue_guild', 2, 1);
@@ -199,7 +183,7 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
 
     test('the yard draws what was placed in it, on the plot map', async ({ page }) => {
         await standOnThePlot(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        test.skip(!(await assetsReachable(page, ['objects/Statue_Guild.None.png'])), 'game asset CDN unreachable here');
 
         const placed = await place(page, 'statue_friend', 3, 2, 'yard');
         expect(placed.roomId, 'the yard room was not found').toBe('yard');
@@ -236,7 +220,7 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
         page,
     }) => {
         await standOnThePlot(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        test.skip(!(await assetsReachable(page, ['objects/Statue_Guild.None.png'])), 'game asset CDN unreachable here');
 
         const placed = await place(page, 'stump_chair_indoors', 3, 3);
         expect(placed.placed, `the stool was refused: ${placed.announcement}`).toBe(true);

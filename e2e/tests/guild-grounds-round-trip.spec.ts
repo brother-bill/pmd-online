@@ -8,7 +8,7 @@ import {
     walkRoute,
     walkTo,
 } from '../helpers/walk';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * The north road goes both ways, and the dojo is up it (doc 32 §2–§4, H2).
@@ -115,23 +115,7 @@ const SOUTH_LANE_X = 152;
  */
 const BELOW_THE_HUTS = { x: SOUTH_LANE_X, y: 640 };
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/district/north.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
@@ -144,8 +128,8 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         // default, because every walk below is bounded and fails inside 20s
         // with its trail (`helpers/walk.ts`). What is left to wait for is
         // staging.
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await openApp(page);
+        test.skip(!(await assetsReachable(page, ['feature/district/north.png'])), 'game asset CDN unreachable here');
 
         await page.evaluate(() =>
             (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),

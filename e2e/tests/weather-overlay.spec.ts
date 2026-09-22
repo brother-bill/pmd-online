@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Weather overlays, end to end (design doc 17, tickets A3 and A7).
@@ -39,23 +39,7 @@ interface SpriteSnap {
 /** Above entities (10) and effects (10.5), below throws (10 000). */
 const OVERLAY_DEPTH = 2000;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('bg/manifest.json');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /**
  * Every live weather layer on the display list.
@@ -104,8 +88,8 @@ test.describe('weather overlays (doc 17)', () => {
         // Over the 90s default: the quiz, hub staging, a dungeon tileset and
         // its sprites, and then a run — four real asset phases in one test.
         test.slow();
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await openApp(page);
+        test.skip(!(await assetsReachable(page, ['bg/manifest.json'])), 'game asset CDN unreachable here');
 
         await page.evaluate(() =>
             (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),

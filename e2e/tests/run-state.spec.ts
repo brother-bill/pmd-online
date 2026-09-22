@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { openApp } from '../helpers/boot';
 
 /**
  * Run-state quicksave e2e (doc 05 §4): the RxDB doc that powers
@@ -12,15 +11,10 @@ import { APP_URL } from '../helpers/app-url';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
 test.describe('run-state quicksave (doc 05 §4)', () => {
     test('a quicksave survives a reload and clears on demand', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
 
         // Fresh install: no frozen run
         expect(await page.evaluate(() => (window as any).__pmdTestApi.getRunState())).toBeNull();
@@ -39,7 +33,7 @@ test.describe('run-state quicksave (doc 05 §4)', () => {
         );
 
         // Reload — the "mid-run refresh" scenario the quicksave exists for
-        await waitForTestApi(page);
+        await openApp(page);
         const restored = await page.evaluate(() => (window as any).__pmdTestApi.getRunState());
         expect(restored).not.toBeNull();
         expect(restored.dungeonId).toBe('frosty-forest');
@@ -51,12 +45,12 @@ test.describe('run-state quicksave (doc 05 §4)', () => {
 
         // Resolution clears the doc
         await page.evaluate(() => (window as any).__pmdTestApi.clearRunState());
-        await waitForTestApi(page);
+        await openApp(page);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.getRunState())).toBeNull();
     });
 
     test('the awaiting-rescue freeze round-trips with its job id', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
 
         await page.evaluate(() =>
             (window as any).__pmdTestApi.saveRunState({
@@ -70,7 +64,7 @@ test.describe('run-state quicksave (doc 05 §4)', () => {
             }),
         );
 
-        await waitForTestApi(page);
+        await openApp(page);
         const frozen = await page.evaluate(() => (window as any).__pmdTestApi.getRunState());
         expect(frozen.status).toBe('awaiting-rescue');
         expect(frozen.rescueJobId).toBe(1337);

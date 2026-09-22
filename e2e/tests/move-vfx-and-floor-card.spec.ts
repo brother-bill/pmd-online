@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Presentation probes for doc 30 §1.7 — the two halves of "no swing is
@@ -42,23 +42,7 @@ interface SheetlessMove {
     fallbackKey: string;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Quiz → hub → Tiny Woods → B1F staged, with a live player entity. */
 async function enterDungeon(page: Page): Promise<void> {
@@ -94,7 +78,7 @@ async function enterDungeon(page: Page): Promise<void> {
 
 test.describe('doc 30 §1.7 presentation', () => {
     test('a move with no sheet renders its type fallback', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);
 
@@ -154,7 +138,7 @@ test.describe('doc 30 §1.7 presentation', () => {
     });
 
     test('the floor-entry card shows on arrival, then goes away', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);
 

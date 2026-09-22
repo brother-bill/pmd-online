@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Team Talk: legible on a 2K monitor, and honest about needing a party.
@@ -105,25 +105,7 @@ const MEASURED = {
 
 type MeasuredKey = keyof typeof MEASURED;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P/WebSocket
-    // connections open indefinitely, so 'networkidle' never resolves here.
-    await page.goto(APP_URL, { waitUntil: 'load' });
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /**
  * Boot into the square with the player's magnification preference already
@@ -136,7 +118,7 @@ async function enterSquare(page: Page, scalePref: number): Promise<void> {
         pref => localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, scale: pref })),
         scalePref,
     );
-    await waitForTestApi(page);
+    await openApp(page);
 
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     // Hub ENTRY cutscenes own the input while they run and would eat the
@@ -198,7 +180,7 @@ async function measurePass(
     {
         const live = await context.newPage();
         try {
-            await waitForTestApi(live);
+            await openApp(live);
             if (!(await assetsReachable(live))) return null;
             await enterSquare(live, scalePref);
 
