@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { test, expect } from '../helpers/fixtures';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * Presentation probes for doc 30 §1.7 — the two halves of "no swing is
@@ -42,60 +41,23 @@ interface SheetlessMove {
     fallbackKey: string;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
-/** Quiz → hub → Tiny Woods → B1F staged, with a live player entity. */
-async function enterDungeon(page: Page): Promise<void> {
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play$/i }).click();
 
-    // The hub binds Enter → dungeon select; scene creation is async, so
-    // keep knocking until the dialog answers
-    const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-    await expect(async () => {
-        await page.keyboard.press('Enter');
-        await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
-    await tinyWoods.click();
-    await page.getByRole('button', { name: /enter!/i }).click();
-
-    await page.waitForFunction(
-        () => {
-            const api = (window as any).__pmdTestApi;
-            const state = api.dungeonState();
-            // `playerPromptReady()`, not `phase === 'player'`: the store
-            // reads 'player' from the moment the run starts, which is before
-            // the scene has an engine — and `DungeonActionService` is a plain
-            // Subject, so a `useMove` submitted in that window goes to no
-            // subscriber and is gone for good. Measured: on a quiet box the
-            // swing landed, on a loaded one the probe waited 30s for a
-            // particle from a move that was never used (no log line, no turn).
-            return state.dungeonActive && state.player !== null && api.playerPromptReady();
-        },
-        { timeout: 60_000 },
-    );
-}
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
 
 test.describe('doc 30 §1.7 presentation', () => {
-    test('a move with no sheet renders its type fallback', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('a move with no sheet renders its type fallback', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
         await enterDungeon(page);
 
         // Which Fire move is still living on the fallback, as the LIVE
@@ -153,9 +115,9 @@ test.describe('doc 30 §1.7 presentation', () => {
         expect(requested.fallbackKey).toBe(FIRE_FALLBACK);
     });
 
-    test('the floor-entry card shows on arrival, then goes away', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('the floor-entry card shows on arrival, then goes away', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
         await enterDungeon(page);
 
         const card = page.locator('app-dungeon-floor-card .floor-card');

@@ -1,6 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { enterDungeon } from '../helpers/boot';
+import { takeTurn } from '../helpers/dungeon-turn';
 
 /**
  * Confusion movement e2e (doc 07 §1): a live dungeon run where the leader is
@@ -26,23 +27,7 @@ const KEY_DELTA: Record<StepKey, { dx: number; dy: number }> = {
     ArrowUp: { dx: 0, dy: -1 },
 };
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
     return page.evaluate(() => {
@@ -56,21 +41,12 @@ async function recentMessages(page: Page): Promise<string[]> {
 }
 
 test.describe('confusion redirects the leader (doc 07 §1)', () => {
-    test('a confused leader walks somewhere other than the pressed direction', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('a confused leader walks somewhere other than the pressed direction', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
-        // Main menu → hub → Tiny Woods, same path as status.spec
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => {
@@ -94,10 +70,12 @@ test.describe('confusion redirects the leader (doc 07 §1)', () => {
             const key = STEP_KEYS[step % STEP_KEYS.length];
             const before = await playerPosition(page);
 
-            await page.keyboard.down(key);
-            await page.waitForTimeout(600);
-            await page.keyboard.up(key);
-            await page.waitForTimeout(400);
+            // One TURN per step, on the engine's own counter. A hold-and-sleep
+            // could not tell "the round is slow" from "the press was dropped",
+            // and this loop counts steps.
+            await takeTurn(page, async () => {
+                await page.keyboard.press(key);
+            });
 
             const after = await playerPosition(page);
             for (const message of await recentMessages(page)) seenMessages.add(message);

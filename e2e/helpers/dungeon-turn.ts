@@ -25,6 +25,38 @@ export interface Tile {
  */
 const PRESS_ATTEMPTS = 6;
 
+/**
+ * ONE budget for reaching the player prompt, for the whole call.
+ *
+ * It used to be per attempt, and six attempts of 15s plus six landing waits
+ * of 3s meant a single `takeTurn` could legitimately spend 108 SECONDS —
+ * against a suite whose entire per-test budget is 90 (`playwright.config.ts`).
+ * A spec that walked ten tiles was carrying an eighteen-minute worst case
+ * nobody had ever priced, and the timeout it actually died on was the test's,
+ * which named the spec rather than the turn.
+ *
+ * The budget is not a stopwatch on the GAME, which is the thing this repo's
+ * rule is about (`apps/pmd-online/CLAUDE.md`: no e2e spec asserts wall-clock).
+ * Nothing here is asserted; these are the bounds on a retry loop, and what
+ * the caller counts is what the engine counts — `turnNumber`.
+ */
+const PROMPT_TIMEOUT = 15_000;
+
+/**
+ * …and how long a press gets to move the turn counter before it is re-pressed.
+ * Short on purpose: a press that was going to land has landed by the time the
+ * round resolves, and one that was dropped is cheaper to repeat than to wait
+ * on.
+ */
+const LANDED_TIMEOUT = 3_000;
+
+/**
+ * Re-checking the prompt between attempts is nearly free once it has been
+ * reached once — the phase flips back within a round — so later attempts get
+ * a short check rather than a share of the opening budget.
+ */
+const REPROMPT_TIMEOUT = 5_000;
+
 /** Where the leader is standing, in tiles. */
 export async function leaderTile(page: Page): Promise<Tile> {
     return page.evaluate(() => {
@@ -46,21 +78,53 @@ export async function leaderTile(page: Page): Promise<Tile> {
  * bound is a retry budget; what the caller counts is turns taken.
  */
 export async function takeTurn(page: Page, act: () => Promise<void>): Promise<boolean> {
-    const before = await page.evaluate(
-        () => (window as any).__pmdTestApi.dungeonState().turnNumber,
-    );
+    const state = await page.evaluate(() => {
+        const s = (window as any).__pmdTestApi.dungeonState();
+        return { turn: s.turnNumber, active: s.dungeonActive };
+    });
+    // Asked BEFORE the prompt wait, not after it times out. A caller walking
+    // a fixed number of steps — `confusion` takes twenty — keeps calling this
+    // after the leader has been finished off by something wild, and paying
+    // the re-prompt budget for each of the remaining steps put a 90-second
+    // test over its budget on a run that had ended at step four.
+    if (!state.active) return false;
+    const before = state.turn;
     for (let attempt = 0; attempt < PRESS_ATTEMPTS; attempt++) {
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
-            undefined,
-            { timeout: 15_000 },
-        );
+        // The first attempt may be waiting for the floor to finish opening;
+        // every later one is waiting for a round to resolve, which is orders
+        // of magnitude less. Spending the opening budget six times is what
+        // made this call's worst case longer than the test that contains it.
+        const prompted = await page
+            .waitForFunction(
+                () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
+                undefined,
+                { timeout: attempt === 0 ? PROMPT_TIMEOUT : REPROMPT_TIMEOUT },
+            )
+            .then(() => true)
+            .catch(() => false);
+        if (!prompted) {
+            // The prompt not coming back means one of two very different
+            // things, and the caller can only handle them apart if this says
+            // which. A run that ENDED under the last press — a wild Wingull
+            // finishing the leader mid-walk — is an ordinary outcome that
+            // `confusion` and `floor-turn-limit` both absorb, so it answers
+            // false. A live floor that stopped taking actions is the bug this
+            // helper exists to surface, so it throws and names itself.
+            const active = await page.evaluate(
+                () => (window as any).__pmdTestApi.dungeonState().dungeonActive,
+            );
+            if (!active) return false;
+            throw new Error(
+                'the floor is live but never returned to the player prompt — ' +
+                    'the engine is not taking actions',
+            );
+        }
         await act();
         const landed = await page
             .waitForFunction(
                 (t: number) => (window as any).__pmdTestApi.dungeonState().turnNumber > t,
                 before,
-                { timeout: 3_000 },
+                { timeout: LANDED_TIMEOUT },
             )
             .then(() => true)
             .catch(() => false);

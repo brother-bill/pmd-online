@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * Weather overlays, end to end (design doc 17, tickets A3 and A7).
@@ -39,23 +39,7 @@ interface SpriteSnap {
 /** Above entities (10) and effects (10.5), below throws (10 000). */
 const OVERLAY_DEPTH = 2000;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('bg/manifest.json');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /**
  * Every live weather layer on the display list.
@@ -98,29 +82,14 @@ async function expectOverlay(page: Page, texture: string): Promise<SpriteSnap> {
 }
 
 test.describe('weather overlays (doc 17)', () => {
-    test('forcing a sky mounts its bg/ layer, and changing it swaps the layer', async ({
-        page,
-    }) => {
+    test('forcing a sky mounts its bg/ layer, and changing it swaps the layer', async ({ game }) => {
         // Over the 90s default: the quiz, hub staging, a dungeon tileset and
         // its sprites, and then a run — four real asset phases in one test.
         test.slow();
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        const { page } = game;
+        await game.skipWithoutAssets(['bg/manifest.json']);
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-
-        // The hub binds Enter → dungeon select; scene creation is async, so
-        // keep knocking until the dialog answers.
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => {

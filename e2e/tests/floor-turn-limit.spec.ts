@@ -1,6 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { enterDungeon } from '../helpers/boot';
+import { takeTurn } from '../helpers/dungeon-turn';
 
 /**
  * The floor's clock, end to end (doc 30 §1.3).
@@ -30,23 +31,7 @@ const STEPS = [
     { key: 'ArrowUp', dx: 0, dy: -1 },
 ] as const;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
     return page.evaluate(() => {
@@ -63,10 +48,12 @@ async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
 async function stepOnce(page: Page): Promise<boolean> {
     for (const step of STEPS) {
         const before = await playerPosition(page);
-        await page.keyboard.down(step.key);
-        await page.waitForTimeout(600);
-        await page.keyboard.up(step.key);
-        await page.waitForTimeout(600);
+        // A turn, not 1.2 seconds: `takeTurn` presses at the player prompt
+        // and waits for the ENGINE's own turn counter to move, so a slow
+        // round costs time instead of costing a step.
+        await takeTurn(page, async () => {
+            await page.keyboard.press(step.key);
+        });
         const after = await playerPosition(page);
         if (after.x !== before.x || after.y !== before.y) return true;
         // The run may have ended under that step (that IS the assertion in
@@ -80,23 +67,12 @@ async function stepOnce(page: Page): Promise<boolean> {
 }
 
 test.describe('the floor turn limit and the wind (doc 30 §1.3)', () => {
-    test('the last warning reaches the HUD, and the limit turn collapses the run', async ({
-        page,
-    }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('the last warning reaches the HUD, and the limit turn collapses the run', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
-        // Main menu → hub → Tiny Woods, same path as trap-step.spec
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => {

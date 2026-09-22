@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * Trap e2e (doc 30 §1.2): lay a known trap next to the leader, walk onto it
@@ -39,23 +39,7 @@ import { APP_URL } from '../helpers/app-url';
 /** Presses allowed for one step, since a press mid-round is dropped. */
 const PRESS_ATTEMPTS = 6;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 interface Tile {
     x: number;
@@ -131,21 +115,12 @@ async function stepOnto(page: Page, key: string, target: Tile): Promise<boolean>
 }
 
 test.describe('a trap underfoot (doc 30 §1.2)', () => {
-    test('stepping onto a laid trap springs it and draws its sprite', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('stepping onto a laid trap springs it and draws its sprite', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
-        // Main menu → hub → Tiny Woods, same path as confusion.spec
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => {

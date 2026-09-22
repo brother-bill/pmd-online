@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Canvas-driven dungeon run e2e (doc 11 §4): the REAL flow — main menu →
@@ -10,33 +9,24 @@ import { APP_URL } from '../helpers/app-url';
  *
  * Requires the game asset CDN (tilesets/sprites); the whole suite skips
  * itself when assets are unreachable (e.g. CI without the asset host).
+ *
+ * COLD BOOT, deliberately — this is one of the few specs that opts out of
+ * the shared page in `helpers/fixtures.ts`. Its subject is the four screens
+ * between a cold start and a floor, so it has to start at the first of them:
+ * a page the fixture already walked to the square has nothing left for
+ * "main menu → hub" to prove. Everybody else asks for the floor
+ * (`enterDungeon`), and this file is what keeps the route they skip honest.
  */
 
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 test.describe('dungeon run through the real scenes', () => {
     test('main menu → hub → Tiny Woods: the run goes live and quicksaves', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // Arrange: skip the quiz so Play routes straight to the hub

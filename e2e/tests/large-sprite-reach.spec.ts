@@ -1,7 +1,11 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { requirePlayerPos, waitForPlayerControl, walkTo } from '../helpers/walk';
-import { APP_URL } from '../helpers/app-url';
+import {
+    requirePlayerPos,
+    waitForPlayerControl,
+    walkTo,
+    walkerRested,
+} from '../helpers/walk';
 
 /**
  * A LARGE Pokémon can walk up to Kecleon (fleet/job-1029).
@@ -48,23 +52,7 @@ const ALCOVE = { x: 293, y: 272 };
  */
 const BIG_FRAME_PX = 64;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 function hubStations(page: Page): Promise<{
     stations: { key: string; x: number; y: number }[];
@@ -95,12 +83,15 @@ async function leanInto(page: Page, key: string, label: string): Promise<{ x: nu
     for (let burst = 0; burst < MAX_BURSTS; burst++) {
         await page.keyboard.down(key);
         try {
+            // The hold is a COMMAND — 220ms of walking — not a wait on state.
             await page.waitForTimeout(220);
         } finally {
             await page.keyboard.up(key);
         }
-        await page.waitForTimeout(80);
-        const next = await requirePlayerPos(page, label);
+        // Read the walker at REST rather than 80ms after the key went up:
+        // the pause was a guess at the body's stopping distance, and in slow
+        // motion it reads a walker that is still moving (`walkerRested`).
+        const next = (await walkerRested(page)) ?? (await requirePlayerPos(page, label));
         trail.push(`(${next.x},${next.y})`);
         const moved = Math.hypot(next.x - at.x, next.y - at.y);
         at = next;
@@ -116,20 +107,14 @@ async function leanInto(page: Page, key: string, label: string): Promise<{ x: nu
 }
 
 test.describe('a large leader in the square (fleet/job-1029)', () => {
-    test('Articuno walks up to Kecleon and his body stays under his feet', async ({ page }) => {
+    test('Articuno walks up to Kecleon and his body stays under his feet', async ({ game }) => {
         test.setTimeout(150_000);
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        const { page } = game;
+        await game.skipWithoutAssets();
 
         // The biggest thing that can lead a team, rather than a starter: the
         // whole point is the frame size.
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Articuno'));
-        await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
+        await game.reset({ starter: { nature: 'Docile', species: 'Articuno' } });
         await page.waitForFunction(
             () =>
                 !!(window as any).__pmdTestApi.playerPos() &&

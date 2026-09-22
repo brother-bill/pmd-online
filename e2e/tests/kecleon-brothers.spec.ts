@@ -1,7 +1,12 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { requirePlayerPos, waitForPlayerControl, walkRoute, walkTo } from '../helpers/walk';
-import { APP_URL } from '../helpers/app-url';
+import {
+    requirePlayerPos,
+    waitForPlayerControl,
+    walkRoute,
+    walkTo,
+    walkerRested,
+} from '../helpers/walk';
 
 /**
  * Two Kecleons behind one counter, and Chansey back by the gate (doc 32 §3,
@@ -60,23 +65,7 @@ const ROAD_Y = 300;
  */
 const REGISTER_FRONT = { x: 773, y: 288 };
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** The square's live station points and the prompt it resolved this frame. */
 function hubStations(page: Page): Promise<{
@@ -117,12 +106,15 @@ async function leanInto(
     for (let burst = 0; burst < MAX_BURSTS; burst++) {
         await page.keyboard.down(key);
         try {
+            // The hold is a COMMAND — 220ms of walking — not a wait on state.
             await page.waitForTimeout(220);
         } finally {
             await page.keyboard.up(key);
         }
-        await page.waitForTimeout(80);
-        const next = await requirePlayerPos(page, label);
+        // Read the walker at REST rather than 80ms after the key went up:
+        // the pause was a guess at the body's stopping distance, and in slow
+        // motion it reads a walker that is still moving (`walkerRested`).
+        const next = (await walkerRested(page)) ?? (await requirePlayerPos(page, label));
         trail.push(`(${next.x},${next.y})`);
         const moved = Math.hypot(next.x - at.x, next.y - at.y);
         at = next;
@@ -137,28 +129,30 @@ async function leanInto(
     return at;
 }
 
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
+
 test.describe('the square after the owner corrections (doc 32 §3)', () => {
-    test('each Kecleon answers from his own side of the stall', async ({ page }) => {
+    test('each Kecleon answers from his own side of the stall', async ({ game }) => {
         // The square's painting and the leader's sheet off the CDN, on a
         // runner that renders in software — and still inside the suite's 90s
         // default, because every walk below is bounded and fails inside 20s
         // with its trail (`helpers/walk.ts`). What is left to wait for is
         // staging.
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
         // Act 1's opening beat owns the input on hub entry, and a probe
         // pressing into a cutscene stands still exactly like one pressing into
         // a wall (the pit spec, #606).
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
         await page.waitForFunction(
             () =>
                 !!(window as any).__pmdTestApi.playerPos() &&
@@ -230,19 +224,11 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         await expect(tmShop).toHaveCount(0);
     });
 
-    test('the Team Register is back on the east road, and walkable to', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('the Team Register is back on the east road, and walkable to', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
         await page.waitForFunction(
             () =>
                 !!(window as any).__pmdTestApi.playerPos() &&

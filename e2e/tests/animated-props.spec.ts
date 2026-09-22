@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
 
 /**
  * Animated objects e2e (design doc 30 §3.2, ticket A6).
@@ -41,23 +40,7 @@ interface SpriteSnap {
     animKey?: string;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('objects/Flowers_Town_3.Flip.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Every live sprite drawn from an animated `objects/` strip. */
 async function flowerSprites(page: Page): Promise<SpriteSnap[]> {
@@ -67,18 +50,10 @@ async function flowerSprites(page: Page): Promise<SpriteSnap[]> {
 }
 
 test.describe('animated objects (doc 30 §3.2)', () => {
-    test('a bed of flowers on the plot plays, and not in lockstep', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('a bed of flowers on the plot plays, and not in lockstep', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['objects/Flowers_Town_3.Flip.png']);
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
-        );
 
         // Chansey's model home is the one with the flower bed in it, and a
         // model home needs no peer and no network (doc 22 §6.3).

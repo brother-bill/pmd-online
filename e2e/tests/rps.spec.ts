@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { openApp } from '../helpers/boot';
 
 /**
  * The hand game (doc 21 §4), DOM-only through the test-api hook — the same
@@ -17,16 +17,14 @@ import { APP_URL } from '../helpers/app-url';
  * in a live region, and a set that actually settles. The set is opened with
  * no seed, so it is a different set every run; nothing here asserts WHO won,
  * only that the game reaches a decision and says so in words.
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): DOM-only,
+ * no canvas and no CDN, so the shared square would be pure overhead here.
  */
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
 async function openHandGame(page: Page) {
-    await waitForTestApi(page);
+    await openApp(page);
     await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('rps'));
     const dialog = page.locator('app-rps-dialog');
     await expect(dialog).toBeVisible();

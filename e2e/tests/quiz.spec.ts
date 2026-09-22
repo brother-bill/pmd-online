@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Personality quiz e2e (doc 11 §4): fresh profile → Play routes into the
@@ -11,35 +10,23 @@ import { APP_URL } from '../helpers/app-url';
  * Requires the game asset CDN (menu/quiz art + audio, hub tileset); the
  * whole suite skips itself when assets are unreachable (e.g. CI without
  * the asset host).
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the quiz
+ * is what Play routes into on a save that has never completed it, and the
+ * shared page is one that always has.
  */
 
  
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 test.describe('personality quiz through the real scenes', () => {
     test('fresh profile takes the quiz, gets a starter, and never sees it again', async ({
         page,
     }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // Fresh profile: quiz pending, empty roster
@@ -63,9 +50,22 @@ test.describe('personality quiz through the real scenes', () => {
             if (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())) {
                 break;
             }
-            // The menu re-renders between questions — a missed click just retries
+            // The menu re-renders between questions — a missed click just
+            // retries. Waiting for the LABEL to change rather than for 300ms
+            // is what makes that retry honest: a slow re-render used to be
+            // answered by clicking the previous question's button again.
+            const asked = await firstOption.textContent().catch(() => null);
             await firstOption.click({ timeout: 2000 }).catch(() => undefined);
-            await page.waitForTimeout(300);
+            await expect
+                .poll(
+                    async () =>
+                        (await firstOption.textContent().catch(() => null)) !== asked ||
+                        (await page.evaluate(() =>
+                            (window as any).__pmdTestApi.isQuizCompleted(),
+                        )),
+                    { timeout: 5_000 },
+                )
+                .toBeTruthy();
         }
         await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), {
             timeout: 15_000,
@@ -77,8 +77,20 @@ test.describe('personality quiz through the real scenes', () => {
         await expect(reveal).toBeVisible({ timeout: 15_000 });
         for (let i = 0; i < 8; i++) {
             if ((await reveal.count()) === 0) break;
+            // Each click either finishes the typing or advances the line, so
+            // the state to wait on is the line itself — the box's text, or the
+            // box going away. A fixed 350ms was long enough for neither on a
+            // loaded box and wasted on an idle one.
+            const line = await reveal.textContent().catch(() => null);
             await reveal.click({ timeout: 1500 }).catch(() => undefined);
-            await page.waitForTimeout(350);
+            await expect
+                .poll(
+                    async () =>
+                        (await reveal.count()) === 0 ||
+                        (await reveal.textContent().catch(() => null)) !== line,
+                    { timeout: 5_000 },
+                )
+                .toBeTruthy();
         }
 
         // First quiz continues into the one-time partner pick (doc 13 §2):
@@ -123,7 +135,7 @@ test.describe('personality quiz through the real scenes', () => {
         );
 
         // Reload: quizCompletedAt persists, so Play skips the quiz entirely
-        await waitForTestApi(page);
+        await openApp(page);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(
             true,
         );

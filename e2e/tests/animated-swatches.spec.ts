@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
 
 /**
  * Rooms that move — the e2e half (design doc 31 §2.2, ticket D3).
@@ -48,23 +47,7 @@ interface SpriteSnap {
     animKey?: string;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('objects/Sea_Cradle.None.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Every live cell drawn from the animated floor's atlas. */
 async function floorCells(page: Page): Promise<SpriteSnap[]> {
@@ -74,18 +57,10 @@ async function floorCells(page: Page): Promise<SpriteSnap[]> {
 }
 
 test.describe('animated swatches (doc 31 §2.2)', () => {
-    test('an animated floor plays, cell by cell, and carries its effects', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('an animated floor plays, cell by cell, and carries its effects', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['objects/Sea_Cradle.None.png']);
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
-        );
 
         // A room to stand in, and the swatch in the bag. Tier 0 is a tent —
         // no grid, no wallpaper — and buying the deed for real is 3,500

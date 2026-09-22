@@ -1,6 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { enterDungeon } from '../helpers/boot';
+import { takeTurn } from '../helpers/dungeon-turn';
 
 /**
  * Floor-advance input regression (stairs bug): after the stairs teardown →
@@ -18,23 +19,7 @@ import { APP_URL } from '../helpers/app-url';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
     return page.evaluate(() => {
@@ -48,26 +33,32 @@ async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
  * changes (any single direction can be blocked by a wall). Throws if the
  * player is immovable — the stuck-turnLocked symptom.
  *
- * Cycles the keys until a deadline rather than one pass: on a slow CI
- * runner (software GL, ~2fps) a single 600ms hold can span one Phaser
- * frame and never commit a step, which reads as "input locked" when the
- * loop is merely starved (the known slow-CDN/slow-shard signature).
+ * It used to cycle the keys against a 75-second deadline, on the reasoning
+ * that a slow CI runner (software GL, ~2fps) can span a 600ms hold in one
+ * Phaser frame and never commit a step. True, and the deadline was the wrong
+ * answer to it: `takeTurn` waits for the ENGINE's turn counter, so a frame
+ * that takes a second costs a second and a press that buys nothing is
+ * detected on its own terms.
  */
 async function expectPlayerCanMove(page: Page): Promise<void> {
     const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
     const start = await playerPosition(page);
-    // Liveness, not speed: this asserts input still reaches the player, so
-    // the budget must survive a slow round. Attackers animate sequentially by
-    // design (~800ms a round in a fight), and the suite runs several browsers
-    // against one dev server — 30s was not enough headroom for both at once.
-    const deadline = Date.now() + 75_000;
-    while (Date.now() < deadline) {
+    // Liveness, not speed, and now bounded by TURNS rather than by a 75-second
+    // deadline. The deadline was there because attackers animate sequentially
+    // (~800ms a round in a fight) and several browsers share one server — but
+    // a wall clock on a shared machine measures the machine
+    // (`apps/pmd-online/CLAUDE.md`), and what this test wants to know is
+    // whether a press still buys a turn. `takeTurn` waits on the engine's own
+    // counter, so a slow round costs time and a DEAD input costs three turns.
+    //
+    // Three passes over four directions: one to find a direction that is not
+    // a wall, and two more because a confused or pushed leader can spend a
+    // turn without moving.
+    for (let pass = 0; pass < 3; pass++) {
         for (const key of keys) {
-            // Hold long enough for a full tile step (turn commit + walk tween)
-            await page.keyboard.down(key);
-            await page.waitForTimeout(600);
-            await page.keyboard.up(key);
-            await page.waitForTimeout(400);
+            await takeTurn(page, async () => {
+                await page.keyboard.press(key);
+            });
             const pos = await playerPosition(page);
             if (pos.x !== start.x || pos.y !== start.y) return;
         }
@@ -78,27 +69,12 @@ async function expectPlayerCanMove(page: Page): Promise<void> {
 }
 
 test.describe('floor advance keeps player input alive', () => {
-    test('stairs → floor 2: dungeon stays active and the player can move', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('stairs → floor 2: dungeon stays active and the player can move', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        // Arrange: skip the quiz so Play routes straight to the hub
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
-        // Main menu is a DOM lib-game-menu — click Play
-        await page.getByRole('option', { name: /^play$/i }).click();
-
-        // The hub binds Enter → dungeon select; scene creation is async, so
-        // keep knocking until the dialog answers
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-
-        // Party-confirmation panel (doc 08 §1): party + bag summary → Enter!
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
 
         // Floor 1 builds and the first entity sync lands in the store
         await page.waitForFunction(

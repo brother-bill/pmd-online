@@ -40,6 +40,10 @@ import { APP_URL } from '../helpers/app-url';
  * Definition of Done step 5) — CI runs it at deploy time. By hand:
  *
  *   cd apps/pmd-online/e2e && npx playwright test main-menu-fit.spec.ts
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the
+ * probe loops over viewports and the menu is measured as the app CAME UP at
+ * each one — a resize after the fact is a different measurement.
  */
 
 const VIEWPORTS = [

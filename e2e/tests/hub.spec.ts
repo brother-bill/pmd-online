@@ -1,6 +1,4 @@
-import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { test, expect } from '../helpers/fixtures';
 
 /**
  * Hub stations e2e (doc 11 §4): shop buy/sell, storage deposit/withdraw,
@@ -14,15 +12,20 @@ import { APP_URL } from '../helpers/app-url';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
+
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
 
 test.describe('hub stations (doc 08)', () => {
-    test('Kecleon shop: seeded money buys stock, the bag sells back', async ({ page }) => {
-        await waitForTestApi(page);
+    test('Kecleon shop: seeded money buys stock, the bag sells back', async ({ game }) => {
+        const { page } = game;
 
         // Seed money (test api) + a known sellable item
         await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(5000));
@@ -85,10 +88,8 @@ test.describe('hub stations (doc 08)', () => {
         await expect(shop).toHaveCount(0);
     });
 
-    test('Kangaskhan storage: items deposit into the vault and withdraw back', async ({
-        page,
-    }) => {
-        await waitForTestApi(page);
+    test('Kangaskhan storage: items deposit into the vault and withdraw back', async ({ game }) => {
+        const { page } = game;
         await page.evaluate(() => (window as any).__pmdTestApi.addToBag('oran_berry', 1));
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
@@ -140,8 +141,8 @@ test.describe('hub stations (doc 08)', () => {
         );
     });
 
-    test('Kecleon TM shop: the purple brother stocks only TMs', async ({ page }) => {
-        await waitForTestApi(page);
+    test('Kecleon TM shop: the purple brother stocks only TMs', async ({ game }) => {
+        const { page } = game;
         await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(5000));
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('tmshop'));
@@ -171,8 +172,8 @@ test.describe('hub stations (doc 08)', () => {
         expect(bag.some((e: { itemId: string }) => e.itemId.startsWith('tm_'))).toBe(true);
     });
 
-    test('Persian bank: deposits survive, withdrawals return to the bag', async ({ page }) => {
-        await waitForTestApi(page);
+    test('Persian bank: deposits survive, withdrawals return to the bag', async ({ game }) => {
+        const { page } = game;
         await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(1000));
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('bank'));
@@ -198,11 +199,9 @@ test.describe('hub stations (doc 08)', () => {
         await expect(bank.getByRole('button', { name: 'Withdraw All' })).toBeDisabled();
     });
 
-    test('team management: a quiz retake recruit can take the lead', async ({ page }) => {
-        await waitForTestApi(page);
+    test('team management: a quiz retake recruit can take the lead', async ({ game }) => {
+        const { page } = game;
 
-        // Starter leads; a quiz retake adds a second member (doc 08 §6)
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Brave', 'Bulbasaur'));
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('team'));
@@ -240,8 +239,8 @@ test.describe('hub stations (doc 08)', () => {
         );
     });
 
-    test('bulletin board: accepting a daily mission persists it', async ({ page }) => {
-        await waitForTestApi(page);
+    test('bulletin board: accepting a daily mission persists it', async ({ game }) => {
+        const { page } = game;
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
         const board = page.getByRole('dialog', { name: 'Bulletin board' });

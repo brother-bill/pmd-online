@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { test, expect } from '../helpers/fixtures';
+import { openApp } from '../helpers/boot';
 
 /**
  * The Pit (endless mode, pit-config): entered from the Dungeon Gate once
@@ -10,34 +9,13 @@ import { APP_URL } from '../helpers/app-url';
  * the next registry dungeon every 5 floors.
  */
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 test.describe('the pit (endless mode)', () => {
-    test('level-5 copies descend, segments cycle, real progression untouched', async ({
-        page,
-    }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('level-5 copies descend, segments cycle, real progression untouched', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        // Arrange: a LEVELED leader (the pit must not see or touch this),
-        // and tiny-woods cleared so the gate lists the pit
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
         await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
         // …and Act 1's Team Alakazam beat already seen. `markCleared` above is
         // exactly what fires it (`A1-3: after Tiny Woods falls`), and
@@ -79,7 +57,6 @@ test.describe('the pit (endless mode)', () => {
         // `onCreate` publishes before it hands off to `onDistrictReady`, where
         // the gate key is installed — the retry loop below covers that last
         // hop, rather than being the whole wait.
-        await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.hubStations()?.promptReady === true,
             { timeout: 90_000 },
@@ -157,8 +134,13 @@ test.describe('the pit (endless mode)', () => {
         expect(segment2.dungeonId).toBe('frosty-forest');
 
         // Abandon via reload: the pit has NO quicksave, so the run is gone —
-        // and the real roster must be byte-identical to what went in
-        await waitForTestApi(page);
+        // and the real roster must be byte-identical to what went in.
+        //
+        // A real `goto` on the shared page, not `leaveDungeon`: "the run is
+        // gone" is a claim about what SURVIVED the browser, and the reset
+        // between tests puts the page back in the square either way (see
+        // `helpers/fixtures.ts`).
+        await openApp(page);
         const after = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             return {
