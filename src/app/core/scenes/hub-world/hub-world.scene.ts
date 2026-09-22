@@ -1770,6 +1770,7 @@ export class HubWorldScene extends DistrictScene {
                             director: this.sceneDirector!,
                             script,
                             say: lines => this.sayStory(lines),
+                            hold: work => this.storySay.hold(work),
                             waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
                             setPlayerVisible: v => this.setPlayerVisible(v),
                             playerSprite: this.player.sprite,
