@@ -39,10 +39,15 @@ window.__probe = {
         const n = v => Math.round(v);
         return { x: n(r.x), y: n(r.y), w: n(r.width), h: n(r.height), bottom: n(r.bottom), right: n(r.right) };
     },
-    /**
-     * The LAST `.grid` in the document, not the first: a station dialog can
+    /*
+     * The LAST ".grid" in the document, not the first: a station dialog can
      * still be unmounting when the next one opens, and measuring the stale
      * one reports the previous surface's numbers under the new one's name.
+     *
+     * No backticks in this comment, and none anywhere else in HELPERS: the
+     * whole block is a template literal (CLAUDE.md, the backtick rule), and
+     * one inside it ends the string and turns the rest of this file into
+     * syntax errors somewhere else entirely.
      */
     liveGrid() {
         return [...document.querySelectorAll('.grid')].pop() ?? null;
@@ -145,6 +150,10 @@ async function seed(page) {
 
             // …and the same behaviour on a second adopter, whose grid is
             // built by the same directive over a different shelf.
+            // TWICE, and that is the feature working: 1.4.13 Dismissible
+            // gives the first Escape to the popout and leaves the dialog
+            // under it alone. The second one closes the dialog.
+            await page.keyboard.press('Escape');
             await page.keyboard.press('Escape');
             // Gone, not merely closing: the two dialogs are both `.grid`
             // hosts and an unmounting one would be measured under the new
