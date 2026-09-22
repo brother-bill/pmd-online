@@ -174,6 +174,23 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // `swappable` on `DistrictStationDef`).
         swappable: true,
     },
+    // ── the Play Yard's three boards, and who is sitting at them ──
+    //
+    // The tables used to be empty every minute of the game except one: the
+    // opening cutscene staged Alakazam and Bidoof, then destroyed its whole
+    // cast on the way out (`yard-opening-cutscene.ts`), so a player walked
+    // away from the scene that promised "somebody is always playing here"
+    // into a lawn with three unattended boards on it.
+    //
+    // `sitter` is that cast made permanent (see `StationSitter`), and the
+    // cutscene now READS these seats rather than typing its own: the offsets
+    // below are the ones it used to carry, so the staging a player watched is
+    // exactly the tableau they are left with when the camera hands back.
+    //
+    // All three sit on the table's west side facing `right`, at the board's
+    // near corner — the chair PMDO's stump table already suggests, and the
+    // side that leaves the eastern approach (which is where a player arriving
+    // from the notice board walks in from) clear.
     {
         key: 'yard-chess',
         anchor: 'yard-chess',
@@ -181,6 +198,11 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         y: 256,
         labelKey: 'story.yard.station.chess',
         table: true,
+        // The wall you eventually want to hit (doc 26 §6) — three plies and a
+        // node ceiling, the yard's one hard persona, and the only seat in the
+        // yard whose occupant the opening scene bothers to introduce as a
+        // threat.
+        sitter: { npcId: '0065', npcName: 'Alakazam', dx: -24, dy: 8, facing: 'right' },
     },
     {
         key: 'yard-gummi',
@@ -189,6 +211,11 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         y: 336,
         labelKey: 'story.yard.station.gummi',
         table: true,
+        // The gentlest seat at the table and the one a new player should meet
+        // first (`yard-personas.ts`) — mid-game before the player ever says
+        // hello, which is the opening's whole argument staged rather than
+        // stated.
+        sitter: { npcId: '0399', npcName: 'Bidoof', dx: -22, dy: 8, facing: 'right' },
     },
     {
         key: 'yard-memory',
@@ -197,6 +224,23 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         y: 328,
         labelKey: 'story.yard.station.memory',
         table: true,
+        // Chatot, and the pick needs its sentence.
+        //
+        // The obvious choice was Wobbuffet: he is Concentration's authored
+        // third seat, "remembers about half of what he sees". He is also the
+        // quiz tent's keeper 170px north-west of this table — at zoom 3 both
+        // are on screen at once, which is precisely the duplicate the owner
+        // reported on 2026-09-20 ("some duplicate pokemon share dialog that
+        // doesn't make sense"). Munchlax fronts the notice board and Alakazam
+        // and Bidoof are seated above, so the last yard persona nobody else
+        // on this map wears is Chatot.
+        //
+        // He does not deal into Concentration (`YARD_PERSONAS` gives him
+        // chess and gummi), and that is fine for what this is: a sitter is
+        // scenery, not an opponent list. A loud bird leaning over somebody
+        // else's memory game, waiting for a seat, is in character for the one
+        // persona the yard describes as greedy and unable to keep quiet.
+        sitter: { npcId: '0441', npcName: 'Chatot', dx: -22, dy: 8, facing: 'right' },
     },
     // Meowth's casino, on the east edge of the Play Yard's existing tables.
     // This open lawn has eight approach directions and keeps prompts ≥64px apart.

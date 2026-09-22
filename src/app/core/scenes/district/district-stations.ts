@@ -1,5 +1,44 @@
 import type { TownFeatureId } from '../../../shared/config/town-features';
 import type { HubCastId } from '../../../shared/config/hub-chatter';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+
+/**
+ * A townsfolk SEATED at a station's table (doc 26 §2, doc 32 §3).
+ *
+ * The Play Yard's three boards had nobody at them: the opening cutscene
+ * staged Alakazam and Bidoof itself, and its closing `stage.destroyAll()`
+ * took them away with the camera — so the one time a player ever saw the
+ * yard being played was the one time they could not join in, and every visit
+ * afterwards was three empty tables.
+ *
+ * The seat is declared HERE, next to the table it belongs to, and the
+ * cutscene asks the station for it (`stationSitterPoint`). That is the whole
+ * point of the field: two places that both know where Alakazam sits will
+ * drift the first time a table moves, and this map's tables come off
+ * `north.json`'s own anchors, so they CAN move without anyone editing a
+ * number.
+ *
+ * Deliberately not spelled as `npcId` on the row itself, which is the other
+ * way this could have gone: `npcId` means KEEPER, and a keeper drags the
+ * whole counter along with it — the walk-up prompt's owner, the
+ * forgotten-tint pass, a chatter cast id, and `district-station-reach`'s
+ * both-ways rule that a keeper standing on walkable ground MUST declare
+ * `swappable`. PMDO cut a hole in the obstacle layer under every stump
+ * table, so that rule would have demanded the player be able to shove
+ * Alakazam out of his chair by walking into him. A sitter is scenery that
+ * happens to be a species.
+ */
+export interface StationSitter {
+    /** Padded dex id, the way a keeper's `npcId` is. */
+    npcId: string;
+    /** Species name, for the sprite loader's cache key. */
+    npcName: string;
+    /** Seat offset from the station's point, in map px. */
+    dx: number;
+    dy: number;
+    /** Which way they look while sitting — at the board, not at the player. */
+    facing: Direction8;
+}
 
 /**
  * One counter on an outdoor map, as data (doc 32 §3, H2/H3).
@@ -76,6 +115,8 @@ export interface DistrictStationDef<Key extends string = string> {
     swappable?: boolean;
     /** Draw a table prop here (the Play Yard's three games, doc 26 §2). */
     table?: boolean;
+    /** Somebody permanently sat at this table (see `StationSitter`). */
+    sitter?: StationSitter;
     /**
      * Town feature owning this station (doc 19). Declared, not enforced: a
      * station's real gate is the scene's `stationForgotten()`, which reads
@@ -104,3 +145,21 @@ export interface DistrictStationDef<Key extends string = string> {
 
 /** Forgotten-place keeper tint — the square's own (doc 19). */
 export const FORGOTTEN_TINT = 0x9aa0a8;
+
+/**
+ * Where a station's sitter sits, and which way they face — the ONE
+ * derivation, read by the scene that stages them and by the cutscene that
+ * stages its own cast on the same seats.
+ *
+ * `point` is the station's LIVE position (the map's anchor where it has one,
+ * the row's fallback where it does not), so a table that moves on the
+ * painting takes its chair with it.
+ */
+export function stationSitterPoint(
+    station: DistrictStationDef,
+    point: { x: number; y: number },
+): { x: number; y: number; facing: Direction8 } | null {
+    const sitter = station.sitter;
+    if (!sitter) return null;
+    return { x: point.x + sitter.dx, y: point.y + sitter.dy, facing: sitter.facing };
+}
