@@ -1,28 +1,24 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Presentation probes for doc 30 §1.7 — the two halves of "no swing is
  * invisible", driven through the real game rather than through a stub:
  *
- *  1. A move the particle manifest has NO sheet for still renders. The probe
- *     swings a move that is still on the fallback tier and asserts the scene
- *     resolved it to that move's TYPE burst. The assertion is on
- *     `particle-resolved`, not on the emitted PLAY_PARTICLE: the payload only
- *     says what was ASKED for, and what this is about is what got drawn.
+ *  1. A move the particle manifest has NO sheet for still renders. The
+ *     probe asks the running game for such a Fire move
+ *     (`__pmdTestApi.sheetlessMove`) and asserts the scene resolved it to
+ *     Fire's fallback burst. The assertion is on `particle-resolved`, not on
+ *     the emitted PLAY_PARTICLE: the payload only says what was ASKED for,
+ *     and what this is about is what got drawn.
  *
- *     **Which move is not this file's to decide (PR #221, 2026-09-21).** It
- *     used to hard-code Fire Punch — one of the 177 EoS moves that rendered
- *     nothing at all before doc 30 §1.7 — and then #221 authored 137 real
- *     particleKeys in a single pass, `firepunch` among them
- *     (`pmd-move-overrides.ts`). Fire Punch has had a sheet ever since, so
- *     `usedFallback` could never be true again and the probe asserted
- *     behaviour the product had deliberately stopped having. The move now
- *     comes from `__pmdTestApi.movesUsingFallback()` — the same `fallback`
- *     tier `pnpm run audit:move-vfx` counts, computed against the manifest
- *     THIS client loaded — so the next authoring pass moves the pick instead
- *     of breaking the spec. If that list ever empties, there is no fallback
- *     left to prove and the test says so and skips.
+ *     It used to NAME the move — Fire Punch, since #81. #221 then authored
+ *     137 real particleKeys, Fire Punch got one (`Fire_Fang_Hit`), and the
+ *     probe spent a day being called flaky for asserting that a move with a
+ *     sheet had used a fallback. The set of sheetless moves is the exact
+ *     thing this feature is about and it shrinks on purpose, so the probe
+ *     reads it off the live manifest instead of carrying a copy.
  *
  *  2. The floor-entry card appears on a floor advance and then goes away on
  *     its own. It is not a dialog, so there is nothing to dismiss — the
@@ -35,52 +31,19 @@ import type { Page } from '@playwright/test';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-/** One row of `__pmdTestApi.movesUsingFallback()`. */
-interface FallbackMove {
-    id: string;
-    name: string;
-    type: string;
-    category: string;
-    range: string;
-    animationType: string;
-    particleKey: string;
-    fallbackKey: string;
-    resolvedFallback: string;
-    beamKey?: string;
-    beamFallbackKey?: string;
-    charge: boolean;
-}
+/** The type whose fallback burst this probe asks for. */
+const FALLBACK_TYPE = 'Fire';
+const FIRE_FALLBACK = 'Ember.None';
 
-/**
- * The move this probe can swing, out of the ones still on a fallback.
- *
- * Four conditions, and each is a way the swing would render something other
- * than the type burst this test is about:
- *
- * - **melee at front-1** — with nothing in range the whiff still bursts, on
- *   the tile we swung at (`combat-vfx.ts`'s `melee` case). The probe does
- *   not place an enemy, so that is the path it takes; a `special`/`room`
- *   move's geometry is a different promise.
- * - **not Status** — a status move's VFX hang off its effect, not its swing.
- * - **not a charge move** — Bounce's first use spends the turn charging and
- *   emits nothing.
- * - **no beam** — an Electric miss draws `Lightning` INSTEAD of the burst
- *   (`play-particle-event.ts`), which is a different assertion than this one.
- */
-function pickProbeMove(rows: FallbackMove[]): FallbackMove | undefined {
-    return rows.find(
-        move =>
-            move.animationType === 'melee' &&
-            move.range === 'front-1' &&
-            move.category !== 'Status' &&
-            !move.charge &&
-            !move.beamKey &&
-            !move.beamFallbackKey,
-    );
+/** `__pmdTestApi.sheetlessMove()` — a move that still has no sheet. */
+interface SheetlessMove {
+    move: string;
+    key: string;
+    fallbackKey: string;
 }
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }
@@ -114,8 +77,16 @@ async function enterDungeon(page: Page): Promise<void> {
 
     await page.waitForFunction(
         () => {
-            const state = (window as any).__pmdTestApi.dungeonState();
-            return state.dungeonActive && state.player !== null;
+            const api = (window as any).__pmdTestApi;
+            const state = api.dungeonState();
+            // `playerPromptReady()`, not `phase === 'player'`: the store
+            // reads 'player' from the moment the run starts, which is before
+            // the scene has an engine — and `DungeonActionService` is a plain
+            // Subject, so a `useMove` submitted in that window goes to no
+            // subscriber and is gone for good. Measured: on a quiet box the
+            // swing landed, on a loaded one the probe waited 30s for a
+            // particle from a move that was never used (no log line, no turn).
+            return state.dungeonActive && state.player !== null && api.playerPromptReady();
         },
         { timeout: 60_000 },
     );
@@ -128,59 +99,59 @@ test.describe('doc 30 §1.7 presentation', () => {
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);
 
-        // The engine only takes an action at the player prompt
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
-            { timeout: 60_000 },
+        // Which Fire move is still living on the fallback, as the LIVE
+        // manifest sees it. Null means the type has none left — a real
+        // answer, and one nothing else in the suite would notice.
+        const sheetless: SheetlessMove | null = await page.evaluate(
+            type => (window as any).__pmdTestApi.sheetlessMove(type),
+            FALLBACK_TYPE,
         );
-
-        // The fallback tier as THIS client's manifest sees it. Null means the
-        // particle manifest never loaded, which would make an empty list read
-        // as "every move has art" — a false pass, so it is asserted apart.
-        const fallbacks: FallbackMove[] | null = await page.evaluate(() =>
-            (window as any).__pmdTestApi.movesUsingFallback(),
-        );
-        expect(fallbacks, 'the scene never loaded a particle manifest').not.toBeNull();
-
-        const probe = pickProbeMove(fallbacks!);
-        console.log(
-            `moves still on a type fallback: ${fallbacks!.length}` +
-                (probe ? ` — swinging ${probe.name} (${probe.type})` : ''),
-        );
-        test.skip(
-            !probe,
-            `no move is on a type fallback any more (${fallbacks!.length} listed, none swingable)` +
-                ' — nothing left for this probe to prove',
-        );
+        expect(
+            sheetless,
+            `no ${FALLBACK_TYPE} move is missing a sheet any more — every one of them ` +
+                'now has an authored particleKey, so this probe has nothing left to ' +
+                'prove the fallback with (pmd-move-overrides.ts, doc 30 §1.7)',
+        ).toBeTruthy();
+        expect(sheetless!.fallbackKey).toBe(FIRE_FALLBACK);
+        console.log(`VFX fallback probe: ${sheetless!.move} → ${sheetless!.key}`);
 
         await page.evaluate(() => (window as any).__pmdTestApi.clearParticleLog());
-        await page.evaluate(move => (window as any).__pmdTestApi.useMove(move), probe!.name);
+        await page.evaluate(
+            move => (window as any).__pmdTestApi.useMove(move),
+            sheetless!.move,
+        );
 
         // Whiff or hit, the swing renders: combat-vfx bursts on the tile we
         // swung at when nothing is in range, so this does not need a target.
+        //
+        // Waited for by KEY, not "any resolution": an enemy strike in the
+        // same round resolves its own particle into this log, and a wait for
+        // the first `particle-resolved` returns on THAT — then reads the log
+        // before our swing is in it and reports a move that rendered fine as
+        // never rendered.
         await page.waitForFunction(
             key =>
                 (window as any).__pmdTestApi
                     .particleLog()
                     .some((e: any) => e.event === 'particle-resolved' && e.key === key),
-            probe!.particleKey,
+            sheetless!.key,
             { timeout: 30_000 },
         );
 
         const log = await page.evaluate(() => (window as any).__pmdTestApi.particleLog());
         const resolved = log.filter((e: any) => e.event === 'particle-resolved');
-        const swing = resolved.find((e: any) => e.key === probe!.particleKey);
+        const swing = resolved.find((e: any) => e.key === sheetless!.key);
 
-        expect(swing, `the scene resolved a ${probe!.name} particle`).toBeTruthy();
+        expect(swing, `the scene resolved a ${sheetless!.move} particle`).toBeTruthy();
         expect(swing.usedFallback).toBe(true);
-        expect(swing.resolved).toEqual([probe!.resolvedFallback]);
+        expect(swing.resolved).toEqual([FIRE_FALLBACK]);
 
         // The request carried the fallback on the wire (what a PEER needs to
         // resolve the same miss against its own manifest)
         const requested = log.find(
-            (e: any) => e.event === 'particle' && e.key === probe!.particleKey,
+            (e: any) => e.event === 'particle' && e.key === sheetless!.key,
         );
-        expect(requested.fallbackKey).toBe(probe!.fallbackKey);
+        expect(requested.fallbackKey).toBe(FIRE_FALLBACK);
     });
 
     test('the floor-entry card shows on arrival, then goes away', async ({ page }) => {

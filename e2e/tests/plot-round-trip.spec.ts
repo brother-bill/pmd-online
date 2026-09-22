@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * The west road still goes both ways (doc 22 §2, doc 32 §6 H1, doc 33 §3 W5a).
@@ -37,7 +38,7 @@ const WEST_SPAWN = { x: 20, y: 306 };
 const CENTRE_SPAWN = { x: 300, y: 300 };
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

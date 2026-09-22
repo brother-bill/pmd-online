@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * E2E tests for Phaser canvas rendering
@@ -7,7 +8,7 @@ import { test, expect } from '@playwright/test';
  */
 test.describe('Phaser canvas rendering', () => {
     test('should render Phaser game canvas', async ({ page }) => {
-        await page.goto('/');
+        await page.goto(APP_URL);
 
         // Wait for the canvas element to appear
         const canvas = page.locator('canvas').first();

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { requirePlayerPos, waitForPlayerControl, walkTo } from '../helpers/walk';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Whiscash Pond is reachable ON FOOT (doc 08 / doc 27 / doc 32 §6 H3).
@@ -40,7 +41,7 @@ import { requirePlayerPos, waitForPlayerControl, walkTo } from '../helpers/walk'
 const STATION_RADIUS = 56;
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

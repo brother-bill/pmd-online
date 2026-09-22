@@ -99,7 +99,7 @@ window.__probe = {
 const GATE_HASH = 'eaa2bded32cc585d3f37c5319abe8890ad28a697ed66d5823f10536cc9c0fdb9';
 
 async function boot(page) {
-    await page.goto(BASE + '/?debug');
+    await page.goto(BASE + '/?debug&title=0');
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!window.__pmdTestApi, { timeout: 30000 });
     await page.evaluate(() => window.__pmdTestApi.completeQuiz('Docile', 'Charmander'));

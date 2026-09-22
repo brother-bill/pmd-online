@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
 import type { Tile } from '../helpers/dungeon-turn';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Ally tactics through the real chain (doc 30 §1.5): the ground menu's
@@ -62,7 +63,7 @@ interface AllyRow {
 }
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * A base on real ground (design doc 33 §3, W5a).
@@ -46,7 +47,7 @@ interface BaseReport {
 }
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }
@@ -152,6 +153,18 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
             // polling for it keeps the walk below off a half-built scene
             // rather than sleeping past one.
             expect(base?.house).toBeTruthy();
+            // …and `houseDrawn` is polled WITH it, not asserted after it.
+            // The two are a decision and a CDN fetch: `createStructure` sets
+            // `structure` (which is what `house` reports) synchronously and
+            // only flips `houseDrawn` after `sheetLoader.ensureLoaded` has
+            // pulled the sheet and the sprite is on the display list. On a
+            // runner whose clock reported `fps: 4` that gap is seconds long,
+            // and a bare `expect(base.houseDrawn).toBe(true)` below was
+            // asserting the fetch had finished rather than that it happened
+            // (CI run 35681506996, red on every retry, green here at 2 and 4
+            // workers). Polling asserts exactly the same fact and lets the
+            // fetch take the time it takes.
+            expect(base?.houseDrawn).toBe(true);
         }).toPass({ timeout: 40_000 });
 
         // The camp's own music, not the old west road's Rescue Team Base.
@@ -160,9 +173,9 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         // picker's copy is where the player is told where it went).
         expect(base.water).toBe(false);
         expect(Object.keys(base.anchors).sort()).toEqual(['door', 'sign', 'wares']);
-        // Tier 1 is a house, and its art came off the objects manifest.
+        // Tier 1 is a house, and its art came off the objects manifest
+        // (that it DREW is polled above, with the rest of the staging).
         expect(base.house).toBe('house');
-        expect(base.houseDrawn).toBe(true);
 
         // The yard is the ground AROUND the door: radius 2 at tier 1, so a
         // 5×5 grid whose middle cell is the door's.

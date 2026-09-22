@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Chat bubbles: crisp, and there at all when you are alone (W7a).
@@ -25,16 +26,10 @@ import type { Page } from '@playwright/test';
  * `worldTextRaster()` in `shared/lib/canvas-text/canvas-text.ts` has the
  * argument, and `canvas-text.spec.ts` pins the arithmetic.
  *
- * **Sending closes the composer (PR #201, 2026-09-21).** Owner: "once you
- * send the input, it should close the text input and go back to the very
- * transparent background view." So each Enter below returns the widget to its
- * resting state — which in the SQUARE is the pill, not a transparent panel
- * (the panel is only kept behind a dungeon run; see the template's
- * `!chat.panelOpen() && !store.dungeonActive()`). `sayOutLoud` already
- * re-opens before typing, so the two sends were unaffected; the tail of this
- * test was not, and is why it went red on `main` — it clicked the panel's
- * `summary` after the last send, by which time the panel had gone. It now
- * re-opens first, the same way a player would.
+ * **Every send closes the composer (#201, 2026-09-21)**, so the panel is not
+ * somewhere this file can stand between assertions: the tail used to click
+ * `.chat-panel summary` after the last send and went red the day that landed.
+ * `openComposer` / `sayOutLoud` below carry the rest of the rule.
  *
  * **Why both zoom 3 and zoom 4.** The square rasterises at its own camera
  * zoom, and a district runs at 3 while the square runs at 4 — 3 is the case
@@ -85,7 +80,7 @@ interface BubbleReadout {
 async function waitForTestApi(page: Page): Promise<void> {
     // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P/WebSocket
     // connections open indefinitely, so 'networkidle' never resolves here.
-    await page.goto('/', { waitUntil: 'load' });
+    await page.goto(APP_URL, { waitUntil: 'load' });
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
 }
@@ -131,16 +126,33 @@ async function enterSquare(page: Page): Promise<void> {
 }
 
 /**
- * Type a line into the widget's Team Talk field the way a player does.
+ * Open the composer the way a player does, and wait for the FIELD rather
+ * than for the panel.
  *
- * The open-if-closed step is not defensive: since PR #201 every send closes
- * the composer, so the second call here always arrives with it shut.
+ * In the square the two are the same element tree — `@if (!panelOpen())`
+ * renders the pill INSTEAD of `.chat-panel` — so there is nothing here to
+ * poll for a half-open panel. What there is, is the reverse of the rule
+ * below: `openPanel()` is what mounts `.talk-input` at all.
+ */
+async function openComposer(page: Page): Promise<void> {
+    if (await page.locator('.chat-panel').isVisible()) return;
+    await page.keyboard.press('y');
+    await expect(page.locator('.chat-panel'), 'Y opens the composer').toBeVisible();
+}
+
+/**
+ * Type a line into the widget's Team Talk field the way a player does — and
+ * leave the composer CLOSED behind it, which is what sending now does.
+ *
+ * Owner, 2026-09-21 (#201): "once you send the input, it should close the
+ * text input and go back to the very transparent background view." So the
+ * panel is not a place a probe can stand: every send takes it down, and the
+ * caller re-opens it (`openComposer`) for anything it wants to read out of
+ * the DOM afterwards. The close itself is asserted in the test body, AFTER
+ * the bubble read — see `readBubbles` for why nothing goes in front of that.
  */
 async function sayOutLoud(page: Page, line: string): Promise<void> {
-    if (!(await page.locator('.chat-panel').isVisible())) {
-        await page.keyboard.press('y');
-        await expect(page.locator('.chat-panel')).toBeVisible();
-    }
+    await openComposer(page);
     const input = page.locator('.talk-input');
     await expect(input, 'solo Team Talk must be a real field (W7a)').toBeEnabled();
     await input.fill(line);
@@ -297,17 +309,29 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
         );
         expect(log, 'every solo line is also a log line').toHaveLength(ZOOMS.length);
         expect(log.every(e => e.peerId === 'self' && e.kind === 't')).toBe(true);
+
+        // Sending put the composer away — the other half of #201, and the
+        // reason the solo-face assertions below re-open it rather than
+        // assuming the panel they typed into is still there.
+        await expect(
+            page.locator('.chat-panel'),
+            'a sent line closes the composer (#201)',
+        ).toBeHidden();
+        // What it went back TO, which the line above does not pin down: out
+        // here the template renders the pill INSTEAD of the panel
+        // (`!panelOpen() && !dungeonActive()`), so the transparent resting log
+        // is a dungeon-only state and there is no help disclosure on screen
+        // to click until `openComposer` puts one back.
+        await expect(
+            page.locator('.chat-pill'),
+            'resting in the square is the pill, not a faded panel',
+        ).toBeVisible();
+        await openComposer(page);
+
         // Nothing left this machine, because there was never a party to leave
         // it for: the panel is still wearing its solo face (the Start Party
         // button and the "talking to yourself" line only render with no
         // session) after both sends.
-        //
-        // The last send closed the composer (PR #201), so re-open it before
-        // reading the solo face off it — the resting state in the square is
-        // the pill and has no help disclosure to click.
-        await expect(page.locator('.chat-pill'), 'the last send left it resting').toBeVisible();
-        await page.keyboard.press('y');
-        await expect(page.locator('.chat-panel')).toBeVisible();
         await page.locator('.chat-panel summary').click();
         await expect(page.locator('.chat-panel .start-party')).toBeVisible();
         await expect(page.locator(`#${await page
