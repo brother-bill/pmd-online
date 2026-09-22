@@ -1,0 +1,58 @@
+import { pmdTownRecordsSchema } from './database.schema';
+import type { PmdHomeRecord, PmdTownRecords } from './database.service';
+import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
+import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
+import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
+import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
+
+/**
+ * Every field the `PmdTownRecords` type can carry must be declared in the
+ * RxDB schema, because the schema has `additionalProperties: false` and RxDB
+ * rejects the WHOLE document (error VD2) when a write carries a key the
+ * schema does not know.
+ *
+ * That is not hypothetical: the shop-refresh feature (a5dea3a) added
+ * `shopRefreshes` to the TypeScript type and to the dialog's write path, but
+ * not to this schema. Lint, tsc and every unit spec stayed green — the fake
+ * collections do not validate — and in production every refresh write was
+ * rejected, so the shop never refreshed (2026-09-22).
+ *
+ * `Required<PmdTownRecords>` forces this literal to name every field of the
+ * type. Adding a field to the type without adding it here fails typecheck;
+ * adding it here without adding it to the schema fails this spec. Values are
+ * irrelevant — only the keys are checked — so the nested records are cast.
+ */
+const everyField: Required<PmdTownRecords> = {
+    id: 'main',
+    tickets: {},
+    ticketDay: {},
+    quickChatUnlocked: [],
+    mutedPeers: [],
+    chatOptIn: false,
+    fishing: {} as PmdFishingRecord,
+    yard: {} as YardRecords,
+    dojo: {} as PmdDojoRecord,
+    daily: {} as PmdDailyRecord,
+    home: {} as PmdHomeRecord,
+    shopRefreshes: { dateUtc: '2026-09-22', counts: { items: 1 } },
+    pendingRegistrations: [],
+    pendingReleases: [],
+    pendingRunReports: [],
+    pendingPrizes: [],
+    collectedIds: [],
+    attestation: null,
+    updatedAt: '2026-09-22T00:00:00.000Z',
+};
+
+describe('pmdTownRecordsSchema', () => {
+    it('declares every field of PmdTownRecords, so no write is rejected as an additional property', () => {
+        const declared = new Set(Object.keys(pmdTownRecordsSchema.properties));
+        const missing = Object.keys(everyField).filter(key => !declared.has(key));
+        expect(missing).toEqual([]);
+    });
+
+    it('is at version 3, the bump that added shopRefreshes', () => {
+        expect(pmdTownRecordsSchema.version).toBe(3);
+        expect(pmdTownRecordsSchema.properties.shopRefreshes).toEqual({ type: 'object' });
+    });
+});

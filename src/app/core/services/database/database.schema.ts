@@ -763,7 +763,7 @@ export const pmdRunStateSchema = {
  * but not carried across a cloud restore.
  */
 export const pmdTownRecordsSchema = {
-    version: 2,
+    version: 3,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -820,6 +820,20 @@ export const pmdTownRecordsSchema = {
          * another version bump, the way `dojo`/`yard`/`fishing` already do.
          */
         home: {
+            type: 'object',
+        },
+        /**
+         * Kecleon shop refreshes taken today (doc 08 §3.1):
+         * `{ dateUtc, counts: { items?, tms?, megas?, wares? } }`, read and
+         * written by ShopRefreshService through the shop dialog. Opaque here
+         * for the same reason `dojo`/`yard`/`home` are.
+         *
+         * Added in v3. The feature shipped (a5dea3a) with the TypeScript type
+         * only; this schema has `additionalProperties: false`, so every
+         * refresh write was rejected with RxDB VD2 and the shop never
+         * refreshed in production (2026-09-22).
+         */
+        shopRefreshes: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */
