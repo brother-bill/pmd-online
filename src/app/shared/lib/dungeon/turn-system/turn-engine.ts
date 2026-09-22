@@ -909,12 +909,15 @@ export class TurnEngine implements TurnEngineContext {
                     );
                 } else {
                     // targetId: the party member the picker chose, or
-                    // undefined for the items that have no per-Pokémon target
+                    // undefined for the items that have no per-Pokémon target.
+                    // targetMove: the slot an Elixir was aimed at, picked in
+                    // the menu before this action was ever submitted.
                     await this.itemHandler.useItem(
                         playerAction.itemKey,
                         this.playerAdapter,
                         this,
                         playerAction.targetId,
+                        playerAction.targetMove,
                     );
                 }
                 this.store.syncEntities(this.snapshotEntities());
