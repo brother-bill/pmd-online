@@ -8,6 +8,7 @@ import type { WikiComment, WikiCommentPage } from '@singularity/pmd-contracts';
 import { WikiCommentsComponent } from './wiki-comments.component';
 import { WikiCommentsService } from './wiki-comments.service';
 import type { WikiCommentWrite } from './wiki-comments.service';
+import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 
 /**
@@ -55,7 +56,8 @@ function comment(overrides: Partial<WikiComment> = {}): WikiComment {
         topicId: null,
         parentId: null,
         rootId: null,
-        authorName: 'Chespin',
+        authorName: 'Brave Chespin #0042',
+        authorAvatar: 'Chespin',
         isMine: false,
         body: 'The Wonder Tile cure list is missing Cringe.',
         deleted: false,
@@ -77,9 +79,15 @@ function serviceStub(overrides: Record<string, unknown> = {}) {
         signedIn: false,
         listComments: vi.fn(async () => emptyPage),
         listReplies: vi.fn(async () => emptyPage),
-        postComment: vi.fn(async (): Promise<WikiCommentWrite> => ({ ok: false, reason: 'failed' })),
-        editComment: vi.fn(async (): Promise<WikiCommentWrite> => ({ ok: false, reason: 'failed' })),
-        deleteComment: vi.fn(async (): Promise<WikiCommentWrite> => ({ ok: false, reason: 'failed' })),
+        postComment: vi.fn(
+            async (): Promise<WikiCommentWrite> => ({ ok: false, reason: 'failed' }),
+        ),
+        editComment: vi.fn(
+            async (): Promise<WikiCommentWrite> => ({ ok: false, reason: 'failed' }),
+        ),
+        deleteComment: vi.fn(
+            async (): Promise<WikiCommentWrite> => ({ ok: false, reason: 'failed' }),
+        ),
         ...overrides,
     };
 }
@@ -104,15 +112,28 @@ async function flush(fixture: { detectChanges(): void }): Promise<void> {
  * The bound below is a give-up, not an assertion about speed: the test fails
  * on the expectation after it, never on the timing.
  */
-async function flushUntil(
-    fixture: { detectChanges(): void },
-    done: () => boolean,
-): Promise<void> {
+async function flushUntil(fixture: { detectChanges(): void }, done: () => boolean): Promise<void> {
     for (let i = 0; i < 200 && !done(); i++) {
         await new Promise(resolve => setTimeout(resolve, 5));
         fixture.detectChanges();
     }
 }
+
+/**
+ * The portrait loader, without the CDN.
+ *
+ * Every byline asks for one, so the real service would make this spec a
+ * network test — and the thing worth asserting is not the art, it is that the
+ * species the SERVER named is the species the component asks for.
+ */
+const portraitStub = {
+    getTraitsForVariant: vi.fn(async (id: string) => ({
+        variant: { id, traits: ['Normal'] },
+    })),
+    preloadTraits: vi.fn(async () => undefined),
+    buildImageUrl: (id: string, _variant: unknown, trait: string) =>
+        `https://cdn.test/portrait/${id}/${trait}.png`,
+};
 
 async function render(comments: ReturnType<typeof serviceStub>) {
     TestBed.resetTestingModule();
@@ -122,6 +143,7 @@ async function render(comments: ReturnType<typeof serviceStub>) {
             { provide: WikiCommentsService, useValue: comments },
             { provide: TranslationService, useValue: transStub },
             { provide: DialogService, useValue: dialogStub },
+            { provide: PortraitLoaderService, useValue: portraitStub },
         ],
     });
     const fixture = TestBed.createComponent(WikiCommentsComponent);
@@ -131,7 +153,11 @@ async function render(comments: ReturnType<typeof serviceStub>) {
 }
 
 /** A button by the words on it — a renamed key fails loudly, an id never did. */
-function button(host: HTMLElement, key: string, params?: Record<string, unknown>): HTMLButtonElement {
+function button(
+    host: HTMLElement,
+    key: string,
+    params?: Record<string, unknown>,
+): HTMLButtonElement {
     const label = transStub.instant(key, params);
     const found = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
         element => element.textContent!.trim() === label,
@@ -228,6 +254,85 @@ describe('WikiCommentsComponent', () => {
         });
     });
 
+    /**
+     * The byline (owner, 2026-09-22). What the server sends is a pseudonym and
+     * a species, never an account name — these assert the component renders
+     * the pair it is given rather than inventing either half.
+     */
+    describe('the byline', () => {
+        it('shows the pseudonym the server sent, with its portrait beside it', async () => {
+            const host = (
+                await render(
+                    serviceStub({
+                        listComments: vi.fn(async () =>
+                            page([
+                                comment({
+                                    authorName: 'Brave Charizard #4821',
+                                    authorAvatar: 'Charizard',
+                                }),
+                            ]),
+                        ),
+                    }),
+                )
+            ).nativeElement as HTMLElement;
+
+            expect(host.querySelector('.author')!.textContent!.trim()).toBe(
+                'Brave Charizard #4821',
+            );
+            const portrait = host.querySelector<HTMLImageElement>('img.author-portrait')!;
+            // Charizard is dex 6 → sprite id 0006; the component resolves the
+            // species the SERVER named, not one it guessed from the name.
+            expect(portrait.src).toContain('0006');
+            // Decorative: the species is already in the name next to it.
+            expect(portrait.alt).toBe('');
+        });
+
+        it('asks for one portrait per species, however many comments share it', async () => {
+            portraitStub.getTraitsForVariant.mockClear();
+            await render(
+                serviceStub({
+                    listComments: vi.fn(async () =>
+                        page([
+                            comment({
+                                authorName: 'Brave Charizard #1',
+                                authorAvatar: 'Charizard',
+                            }),
+                            comment({
+                                authorName: 'Merry Charizard #2',
+                                authorAvatar: 'Charizard',
+                            }),
+                            comment({ authorName: 'Jolly Riolu #3', authorAvatar: 'Riolu' }),
+                        ]),
+                    ),
+                }),
+            );
+
+            expect(portraitStub.getTraitsForVariant).toHaveBeenCalledTimes(2);
+        });
+
+        it('gives a tombstone no name and no face', async () => {
+            const host = (
+                await render(
+                    serviceStub({
+                        listComments: vi.fn(async () =>
+                            page([
+                                comment({
+                                    deleted: true,
+                                    authorName: '',
+                                    authorAvatar: null,
+                                    body: '',
+                                }),
+                            ]),
+                        ),
+                    }),
+                )
+            ).nativeElement as HTMLElement;
+
+            expect(host.querySelector('.author')).toBeNull();
+            expect(host.querySelector('img.author-portrait')).toBeNull();
+        });
+    });
+
     describe('the list', () => {
         it('is a list of articles, each labelled by its author, newest first', async () => {
             const comments = serviceStub({
@@ -259,9 +364,7 @@ describe('WikiCommentsComponent', () => {
         it('pages with the keyset cursor and appends rather than replacing', async () => {
             const first = page([comment({ authorName: 'Riolu' })], 'cursor-2');
             const second = page([comment({ authorName: 'Munchlax' })]);
-            const listComments = vi.fn(async (cursor?: string | null) =>
-                cursor ? second : first,
-            );
+            const listComments = vi.fn(async (cursor?: string | null) => (cursor ? second : first));
             const fixture = await render(serviceStub({ listComments }));
             const host = fixture.nativeElement as HTMLElement;
 
@@ -280,12 +383,13 @@ describe('WikiCommentsComponent', () => {
             const tombstone = comment({
                 deleted: true,
                 authorName: '',
+                authorAvatar: null,
                 body: '',
                 replyCount: 2,
             });
-            const host = (await render(
-                serviceStub({ listComments: vi.fn(async () => page([tombstone])) }),
-            )).nativeElement as HTMLElement;
+            const host = (
+                await render(serviceStub({ listComments: vi.fn(async () => page([tombstone])) }))
+            ).nativeElement as HTMLElement;
 
             expect(host.textContent).toContain(lookup('story.wiki.comments.deletedBody'));
             const article = host.querySelector('article.comment')!;
@@ -306,10 +410,12 @@ describe('WikiCommentsComponent', () => {
     describe('composing', () => {
         it('counts characters, refuses an over-long body, and posts the rest', async () => {
             const posted = comment({ authorName: 'You', isMine: true, body: 'Noted!' });
-            const postComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
-                ok: true,
-                comment: posted,
-            }));
+            const postComment = vi.fn(
+                async (): Promise<WikiCommentWrite> => ({
+                    ok: true,
+                    comment: posted,
+                }),
+            );
             const fixture = await render(serviceStub({ signedIn: true, postComment }));
             const host = fixture.nativeElement as HTMLElement;
 
@@ -355,10 +461,12 @@ describe('WikiCommentsComponent', () => {
             const mine = comment({ isMine: true, authorName: 'You' });
             const theirs = comment({ authorName: 'Riolu' });
             const tombstone = comment({ ...mine, deleted: true, body: '', authorName: '' });
-            const deleteComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
-                ok: true,
-                comment: { ...tombstone, id: mine.id },
-            }));
+            const deleteComment = vi.fn(
+                async (): Promise<WikiCommentWrite> => ({
+                    ok: true,
+                    comment: { ...tombstone, id: mine.id },
+                }),
+            );
             const fixture = await render(
                 serviceStub({
                     signedIn: true,
@@ -387,10 +495,12 @@ describe('WikiCommentsComponent', () => {
 
         it('edits my own comment in place', async () => {
             const mine = comment({ isMine: true, authorName: 'You', body: 'Frist' });
-            const editComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
-                ok: true,
-                comment: { ...mine, body: 'First', editedAt: '2026-09-20T12:30:00.000Z' },
-            }));
+            const editComment = vi.fn(
+                async (): Promise<WikiCommentWrite> => ({
+                    ok: true,
+                    comment: { ...mine, body: 'First', editedAt: '2026-09-20T12:30:00.000Z' },
+                }),
+            );
             const fixture = await render(
                 serviceStub({
                     signedIn: true,
@@ -480,10 +590,12 @@ describe('WikiCommentsComponent', () => {
                 parentId: root.id,
                 body: 'Answering myself.',
             });
-            const postComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
-                ok: true,
-                comment: answer,
-            }));
+            const postComment = vi.fn(
+                async (): Promise<WikiCommentWrite> => ({
+                    ok: true,
+                    comment: answer,
+                }),
+            );
             const fixture = await render(
                 serviceStub({
                     signedIn: true,
@@ -500,7 +612,10 @@ describe('WikiCommentsComponent', () => {
             fixture.detectChanges();
             expect(reply.getAttribute('aria-expanded')).toBe('true');
 
-            type(host.querySelector<HTMLTextAreaElement>(`#wc-reply-box-${root.id}`)!, 'Answering myself.');
+            type(
+                host.querySelector<HTMLTextAreaElement>(`#wc-reply-box-${root.id}`)!,
+                'Answering myself.',
+            );
             fixture.detectChanges();
             button(host, 'story.wiki.comments.replyPost').click();
             await flush(fixture);
@@ -521,10 +636,12 @@ describe('WikiCommentsComponent', () => {
 
     describe('refusals', () => {
         it('retires the composer when the lifetime cap is reached, and says so once', async () => {
-            const postComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
-                ok: false,
-                reason: 'comment_cap_reached',
-            }));
+            const postComment = vi.fn(
+                async (): Promise<WikiCommentWrite> => ({
+                    ok: false,
+                    reason: 'comment_cap_reached',
+                }),
+            );
             const fixture = await render(serviceStub({ signedIn: true, postComment }));
             const host = fixture.nativeElement as HTMLElement;
 
@@ -541,10 +658,12 @@ describe('WikiCommentsComponent', () => {
         });
 
         it('says try again later when the throttle answers, and keeps the draft', async () => {
-            const postComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
-                ok: false,
-                reason: 'throttled',
-            }));
+            const postComment = vi.fn(
+                async (): Promise<WikiCommentWrite> => ({
+                    ok: false,
+                    reason: 'throttled',
+                }),
+            );
             const fixture = await render(serviceStub({ signedIn: true, postComment }));
             const host = fixture.nativeElement as HTMLElement;
 
@@ -563,10 +682,12 @@ describe('WikiCommentsComponent', () => {
         });
 
         it('names the refusal it was given rather than a generic failure', async () => {
-            const postComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
-                ok: false,
-                reason: 'comment_html',
-            }));
+            const postComment = vi.fn(
+                async (): Promise<WikiCommentWrite> => ({
+                    ok: false,
+                    reason: 'comment_html',
+                }),
+            );
             const fixture = await render(serviceStub({ signedIn: true, postComment }));
             const host = fixture.nativeElement as HTMLElement;
             type(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!, '<b>hi</b>');
@@ -596,9 +717,7 @@ describe('WikiCommentsComponent', () => {
             await flush(fixture);
 
             expect(host.querySelector(`#wc-reply-box-${root.id}`)).toBeNull();
-            expect(document.activeElement).toBe(
-                host.querySelector(`#wc-reply-${root.id}`),
-            );
+            expect(document.activeElement).toBe(host.querySelector(`#wc-reply-${root.id}`));
         });
 
         it('returns focus to the reply control after a reply is posted', async () => {
@@ -609,10 +728,12 @@ describe('WikiCommentsComponent', () => {
                     signedIn: true,
                     listComments: vi.fn(async () => page([root])),
                     listReplies: vi.fn(async () => page([answer])),
-                    postComment: vi.fn(async (): Promise<WikiCommentWrite> => ({
-                        ok: true,
-                        comment: answer,
-                    })),
+                    postComment: vi.fn(
+                        async (): Promise<WikiCommentWrite> => ({
+                            ok: true,
+                            comment: answer,
+                        }),
+                    ),
                 }),
             );
             const host = fixture.nativeElement as HTMLElement;
@@ -629,9 +750,11 @@ describe('WikiCommentsComponent', () => {
 
         it('every control is a real button or field — nothing needs a mouse', async () => {
             const root = comment({ isMine: true, authorName: 'You', replyCount: 1 });
-            const host = (await render(
-                serviceStub({ signedIn: true, listComments: vi.fn(async () => page([root])) }),
-            )).nativeElement as HTMLElement;
+            const host = (
+                await render(
+                    serviceStub({ signedIn: true, listComments: vi.fn(async () => page([root])) }),
+                )
+            ).nativeElement as HTMLElement;
 
             for (const element of host.querySelectorAll('[role="button"], [onclick]')) {
                 throw new Error(`hand-rolled control: ${element.tagName}`);

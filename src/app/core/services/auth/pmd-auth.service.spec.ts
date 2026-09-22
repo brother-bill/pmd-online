@@ -28,7 +28,19 @@ const TOKENS = {
     accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.y`,
     refreshToken: 'refresh-token',
 };
-const USER = { id: 7, email: 'owner@example.com', name: 'Owner' };
+/**
+ * What `/auth/current-user` answers — `name` included, because it still does
+ * and other apps in the monorepo still render it.
+ */
+const CURRENT_USER = { id: 7, email: 'owner@example.com', name: 'Owner' };
+
+/**
+ * …and what this app is willing to hold on to (owner, 2026-09-22): no Google
+ * display name. A field that is never stored cannot be rendered by accident,
+ * which is the whole defence — the player's byline everywhere else is their
+ * pseudonym.
+ */
+const USER = { id: 7, email: 'owner@example.com' };
 
 function inject(): PmdAuthService {
     TestBed.resetTestingModule();
@@ -75,16 +87,16 @@ describe('PmdAuthService — what "signed in" means', () => {
 
             // The unresolved half — this is the frame the owner opened the
             // coin toss in, and the one the old predicate got wrong.
-            expect(auth.isSignedIn(), 'signed in the instant the session is read').toBe(
-                true,
-            );
+            expect(auth.isSignedIn(), 'signed in the instant the session is read').toBe(true);
             expect(auth.user(), 'the profile has not arrived yet').toBeNull();
             expect(auth.resolving()).toBe(true);
 
             // …and the resolved half, which the old predicate got right.
-            await answer(USER);
+            await answer(CURRENT_USER);
             expect(auth.isSignedIn()).toBe(true);
             expect(auth.user()).toEqual(USER);
+            // The name the endpoint sent is dropped on the floor, not stored.
+            expect(auth.user()).not.toHaveProperty('name');
             expect(auth.resolving()).toBe(false);
         });
 
