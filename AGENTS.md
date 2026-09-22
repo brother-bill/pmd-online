@@ -918,6 +918,36 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 
 - `combat-replay.golden.spec.ts` is the multiplayer-determinism guard: any
   combat/RNG refactor must keep it green with identical outputs.
+- **The e2e suite runs against a BUILT app, not `ng serve`.** Playwright's
+  `webServer` is `pnpm run e2e:serve` — `ng build --configuration e2e` into
+  `dist/apps/pmd-online-e2e` (deliberately not the production output the
+  deploy workflow publishes), then `http-server` on 4201 with a self-proxy
+  as the SPA fallback. A dev build shipped 34.7 MB of JavaScript over 100
+  requests per page load; the e2e build ships 7.4 MB over 44, and there are
+  ~120 page loads in a run.
+  - That build is optimised, so **`isDevMode()` is false inside it** — the
+    builder defines `ngDevMode: false` whenever script optimisation is on and
+    its own comment forbids defining it back. `environment.debugHooks` (only
+    `environment.e2e.ts` sets it) is what re-opens the two gates the suite
+    needs: `__pmdTestApi` and the F3 menu. `environment.spec.ts` pins that the
+    shipped build never carries it.
+  - Do **not** reach for `?debug` to fix a missing hook. It also rebinds
+    dungeon ESC to the generator dialog, paints district collider markers and
+    opens the fishing debug panel — the suite is supposed to play like a
+    player. Add the gate to `environment.debugHooks` instead.
+  - Everything still `isDevMode()`-only is therefore OFF for the suite:
+    arcade physics debug bodies, district collider outlines and the click
+    logger, the hub's dev zoom keys, the F3 damage trace. No spec asserts on
+    any of them; if you add one that needs one, the flag is the way in.
+- **One timeout, 90s, in `playwright.config.ts` — there are no
+  `test.setTimeout()` calls and new ones do not get added.** 66 of them
+  (211 minutes of declared budget, against a suite averaging 63s a test)
+  were deleted on 2026-09-22; every one had been raised by somebody whose
+  spec went red. A spec that cannot finish in 90s is a bug to file. The one
+  escape hatch is `test.slow()` (×3) with a comment naming why, and today
+  seven tests have it: `garden-breeding` (both), `landing-round-trip`,
+  `move-wheel`'s size probe, `secondary-terrain`, `turn-pacing-probe`,
+  `weather-overlay`. Each boots more than once or waits on a day roll.
 - No e2e spec asserts wall-clock. `turn-pacing-probe.spec.ts` used to
   (`rounds.max < 2000`) and failed on `main` whenever the box was busy;
   it now asserts the engine's own stall tally (`awaitAnimation` counts the
