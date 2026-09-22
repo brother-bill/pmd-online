@@ -12,10 +12,20 @@ import { environment } from '../../../../environments/environment';
  * environment.googleClientId is unset.
  */
 
+/**
+ * The signed-in player's own account, as this app is willing to hold it.
+ *
+ * **There is no `name`, on purpose** (owner, 2026-09-22). `/auth/current-user`
+ * still returns the Google profile's display name — other apps in the
+ * monorepo show it to their own users — and this service deliberately drops it
+ * on the floor, because a field that is never stored cannot be rendered by
+ * accident. Who the player is to OTHER players is their pseudonym
+ * (`PlayerAliasService`); who they are to themselves is the email below, on
+ * the account line of the sign-in dialog and nowhere else.
+ */
 export interface PmdUser {
     id: number;
     email: string;
-    name: string;
 }
 
 interface StoredTokens {
@@ -114,9 +124,7 @@ export class PmdAuthService {
             // Session restore: validate silently. A 401 signs out; a network
             // failure leaves the session standing, because it is not evidence.
             this._resolving.set(true);
-            this.sessionReady = this.fetchCurrentUser().finally(() =>
-                this._resolving.set(false),
-            );
+            this.sessionReady = this.fetchCurrentUser().finally(() => this._resolving.set(false));
         } else {
             this.sessionReady = Promise.resolve();
         }
@@ -245,8 +253,10 @@ export class PmdAuthService {
                 if (res.status === 401) this.signOut();
                 return;
             }
-            const user = (await res.json()) as PmdUser;
-            this._user.set({ id: user.id, email: user.email, name: user.name });
+            // Destructured rather than spread: whatever else the endpoint
+            // grows, only these two fields enter the app.
+            const { id, email } = (await res.json()) as PmdUser;
+            this._user.set({ id, email });
         } catch {
             /* offline — stay signed out until reachable */
         }
