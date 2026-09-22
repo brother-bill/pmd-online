@@ -1,0 +1,646 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import type { WikiComment, WikiCommentPage } from '@singularity/pmd-contracts';
+import { WikiCommentsComponent } from './wiki-comments.component';
+import { WikiCommentsService } from './wiki-comments.service';
+import type { WikiCommentWrite } from './wiki-comments.service';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
+
+/**
+ * The wiki's comment section (owner, 2026-09-21).
+ *
+ * Rendered against the REAL en.json, like the Trade Post's spec, so a renamed
+ * or dropped `story.wiki.comments.*` key fails here as well as in
+ * `validate:story-keys` — and so every assertion below reads the words a
+ * player reads rather than a class name that could drift off them.
+ *
+ * What is asserted is the contract of the ticket: a signed-out reader gets the
+ * list and one way in, a signed-in one gets a composer that pages, threads,
+ * and says exactly what happened when a write is refused. Gamepad is
+ * deliberately absent — `/wiki` is a web page outside the canvas, and the
+ * component header says why.
+ */
+
+const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
+    .map(path => join(process.cwd(), path))
+    .find(existsSync);
+const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+function lookup(key: string): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) {
+        node = (node as Record<string, unknown> | undefined)?.[part];
+    }
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node;
+}
+
+/** Minimal ngx-translate stand-in: real en.json strings, `{{x}}` params. */
+const transStub = {
+    getCurrentLang: () => 'en',
+    instant: (key: string, params?: Record<string, unknown>) =>
+        lookup(key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
+            String(params?.[name] ?? `{{${name}}}`),
+        ),
+};
+
+let nextId = 0;
+function comment(overrides: Partial<WikiComment> = {}): WikiComment {
+    return {
+        id: `id-${++nextId}`,
+        topicId: null,
+        parentId: null,
+        rootId: null,
+        authorName: 'Chespin',
+        isMine: false,
+        body: 'The Wonder Tile cure list is missing Cringe.',
+        deleted: false,
+        replyCount: 0,
+        createdAt: '2026-09-20T12:00:00.000Z',
+        editedAt: null,
+        ...overrides,
+    };
+}
+
+function page(items: WikiComment[], nextCursor: string | null = null): WikiCommentPage {
+    return { items, nextCursor, hasMore: nextCursor !== null };
+}
+
+const emptyPage = page([]);
+
+function serviceStub(overrides: Record<string, unknown> = {}) {
+    return {
+        signedIn: false,
+        listComments: vi.fn(async () => emptyPage),
+        listReplies: vi.fn(async () => emptyPage),
+        postComment: vi.fn(async (): Promise<WikiCommentWrite> => ({ ok: false, reason: 'failed' })),
+        editComment: vi.fn(async (): Promise<WikiCommentWrite> => ({ ok: false, reason: 'failed' })),
+        deleteComment: vi.fn(async (): Promise<WikiCommentWrite> => ({ ok: false, reason: 'failed' })),
+        ...overrides,
+    };
+}
+
+const dialogStub = { open: vi.fn() };
+
+/** Let the component's async reads settle, then re-render. */
+async function flush(fixture: { detectChanges(): void }): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        fixture.detectChanges();
+    }
+}
+
+/**
+ * Flush until something has happened, or give up.
+ *
+ * For the one action that waits on a CHUNK load rather than a resolved
+ * promise (`openSignIn`). A fixed flush count is a bet on how long esbuild's
+ * runtime takes to hand back a 170 kB module, and that bet loses on a busy
+ * runner — which is the wall-clock trap CLAUDE.md describes, in a unit spec.
+ * The bound below is a give-up, not an assertion about speed: the test fails
+ * on the expectation after it, never on the timing.
+ */
+async function flushUntil(
+    fixture: { detectChanges(): void },
+    done: () => boolean,
+): Promise<void> {
+    for (let i = 0; i < 200 && !done(); i++) {
+        await new Promise(resolve => setTimeout(resolve, 5));
+        fixture.detectChanges();
+    }
+}
+
+async function render(comments: ReturnType<typeof serviceStub>) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        imports: [WikiCommentsComponent],
+        providers: [
+            { provide: WikiCommentsService, useValue: comments },
+            { provide: TranslationService, useValue: transStub },
+            { provide: DialogService, useValue: dialogStub },
+        ],
+    });
+    const fixture = TestBed.createComponent(WikiCommentsComponent);
+    fixture.detectChanges();
+    await flush(fixture);
+    return fixture;
+}
+
+/** A button by the words on it — a renamed key fails loudly, an id never did. */
+function button(host: HTMLElement, key: string, params?: Record<string, unknown>): HTMLButtonElement {
+    const label = transStub.instant(key, params);
+    const found = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+        element => element.textContent!.trim() === label,
+    );
+    if (!found) throw new Error(`no button reading "${label}"`);
+    return found;
+}
+
+function buttons(host: HTMLElement, key: string): HTMLButtonElement[] {
+    const label = lookup(key);
+    return [...host.querySelectorAll<HTMLButtonElement>('button')].filter(
+        element => element.textContent!.trim() === label,
+    );
+}
+
+function type(box: HTMLTextAreaElement, text: string): void {
+    box.value = text;
+    box.dispatchEvent(new Event('input'));
+}
+
+describe('WikiCommentsComponent', () => {
+    /**
+     * `openSignIn` reaches the sign-in dialog through `import()` — the wiki is
+     * a public page and does not carry the game's dialog stack until someone
+     * asks for it. Warming that chunk here keeps the sign-in test to a couple
+     * of flushes instead of a couple of hundred; `flushUntil` is what makes it
+     * CORRECT either way, and the component's own destroyed-guard is what
+     * stops a late resolve landing in a torn-down TestBed.
+     */
+    beforeAll(async () => {
+        await import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component');
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+    beforeEach(() => dialogStub.open.mockReset());
+
+    describe('signed out', () => {
+        it('reads the list and offers the app’s own sign-in, not a second login', async () => {
+            const comments = serviceStub({
+                listComments: vi.fn(async () => page([comment({ authorName: 'Riolu' })])),
+            });
+            const fixture = await render(comments);
+            const host = fixture.nativeElement as HTMLElement;
+
+            // The list is public: no token, and still a comment on screen.
+            expect(host.textContent).toContain('Riolu');
+            expect(host.querySelector('textarea')).toBeNull();
+
+            const signIn = button(host, 'story.wiki.comments.signIn');
+            signIn.click();
+            await flushUntil(fixture, () => dialogStub.open.mock.calls.length > 0);
+            expect(dialogStub.open).toHaveBeenCalledTimes(1);
+            // The game's dialog pane zooms with the canvas; this page has no
+            // canvas, so it must be opened unscaled.
+            expect(dialogStub.open.mock.calls[0][2]).toEqual({ scaled: false });
+        });
+
+        it('says the list is empty rather than showing nothing at all', async () => {
+            const fixture = await render(serviceStub());
+            expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+                lookup('story.wiki.comments.empty'),
+            );
+        });
+
+        it('re-reads the list when the reader signs in, so their own rows gain controls', async () => {
+            const session = signal(false);
+            // `isMine` is computed per viewer, so the same row answers
+            // differently once there is a token on the read.
+            const listComments = vi.fn(async () =>
+                page([comment({ id: 'mine', authorName: 'You', isMine: session() })]),
+            );
+            const comments = serviceStub({ listComments });
+            Object.defineProperty(comments, 'signedIn', { get: () => session() });
+
+            const fixture = await render(comments);
+            const host = fixture.nativeElement as HTMLElement;
+            expect(buttons(host, 'story.wiki.comments.edit')).toHaveLength(0);
+
+            session.set(true);
+            await flush(fixture);
+
+            expect(listComments).toHaveBeenCalledTimes(2);
+            expect(buttons(host, 'story.wiki.comments.edit')).toHaveLength(1);
+        });
+
+        it('offers a retry when the comments could not be read', async () => {
+            const listComments = vi.fn(async () => null);
+            const fixture = await render(serviceStub({ listComments }));
+            const host = fixture.nativeElement as HTMLElement;
+            expect(host.textContent).toContain(lookup('story.wiki.comments.unreachable'));
+            button(host, 'story.wiki.comments.retry').click();
+            await flush(fixture);
+            expect(listComments).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('the list', () => {
+        it('is a list of articles, each labelled by its author, newest first', async () => {
+            const comments = serviceStub({
+                listComments: vi.fn(async () =>
+                    page([comment({ authorName: 'Riolu' }), comment({ authorName: 'Munchlax' })]),
+                ),
+            });
+            const host = (await render(comments)).nativeElement as HTMLElement;
+
+            const list = host.querySelector('ol.comment-list')!;
+            expect(list.children).toHaveLength(2);
+            const articles = [...host.querySelectorAll('article.comment')];
+            expect(articles).toHaveLength(2);
+            for (const article of articles) {
+                const label = article.getAttribute('aria-labelledby')!;
+                expect(article.ownerDocument.getElementById(label)).not.toBeNull();
+            }
+            // The order the server sent is the order on screen.
+            expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
+                'Riolu',
+                'Munchlax',
+            ]);
+            // A machine-readable stamp beside the human one.
+            expect(host.querySelector('time')!.getAttribute('datetime')).toBe(
+                '2026-09-20T12:00:00.000Z',
+            );
+        });
+
+        it('pages with the keyset cursor and appends rather than replacing', async () => {
+            const first = page([comment({ authorName: 'Riolu' })], 'cursor-2');
+            const second = page([comment({ authorName: 'Munchlax' })]);
+            const listComments = vi.fn(async (cursor?: string | null) =>
+                cursor ? second : first,
+            );
+            const fixture = await render(serviceStub({ listComments }));
+            const host = fixture.nativeElement as HTMLElement;
+
+            button(host, 'story.wiki.comments.loadMore').click();
+            await flush(fixture);
+
+            expect(listComments).toHaveBeenLastCalledWith('cursor-2');
+            expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
+                'Riolu',
+                'Munchlax',
+            ]);
+            expect(buttons(host, 'story.wiki.comments.loadMore')).toHaveLength(0);
+        });
+
+        it('renders a deleted comment as a tombstone that still holds its place', async () => {
+            const tombstone = comment({
+                deleted: true,
+                authorName: '',
+                body: '',
+                replyCount: 2,
+            });
+            const host = (await render(
+                serviceStub({ listComments: vi.fn(async () => page([tombstone])) }),
+            )).nativeElement as HTMLElement;
+
+            expect(host.textContent).toContain(lookup('story.wiki.comments.deletedBody'));
+            const article = host.querySelector('article.comment')!;
+            // Nobody to name, so the article is labelled rather than pointing
+            // at a byline that is not there.
+            expect(article.getAttribute('aria-labelledby')).toBeNull();
+            expect(article.getAttribute('aria-label')).toBe(
+                lookup('story.wiki.comments.deletedArticle'),
+            );
+            // Its thread is still reachable.
+            expect(
+                buttons(host, 'story.wiki.comments.deletedBody').length +
+                    host.querySelectorAll('[aria-expanded]').length,
+            ).toBeGreaterThan(0);
+        });
+    });
+
+    describe('composing', () => {
+        it('counts characters, refuses an over-long body, and posts the rest', async () => {
+            const posted = comment({ authorName: 'You', isMine: true, body: 'Noted!' });
+            const postComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
+                ok: true,
+                comment: posted,
+            }));
+            const fixture = await render(serviceStub({ signedIn: true, postComment }));
+            const host = fixture.nativeElement as HTMLElement;
+
+            const box = host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!;
+            // Labelled by wrapping, so the control has a name without an id
+            // contract between two elements.
+            expect(box.closest('label')!.textContent).toContain(
+                lookup('story.wiki.comments.compose.label'),
+            );
+            expect(box.getAttribute('aria-describedby')).toBe('wiki-comment-counter');
+
+            const post = button(host, 'story.wiki.comments.compose.post');
+            expect(post.disabled).toBe(true); // nothing typed yet
+
+            type(box, 'x'.repeat(2001));
+            fixture.detectChanges();
+            expect(host.querySelector('#wiki-comment-counter')!.textContent).toContain(
+                transStub.instant('story.wiki.comments.compose.counter', {
+                    count: 2001,
+                    max: 2000,
+                }),
+            );
+            expect(host.textContent).toContain(
+                transStub.instant('story.wiki.comments.compose.tooLong', { over: 1 }),
+            );
+            expect(button(host, 'story.wiki.comments.compose.post').disabled).toBe(true);
+            expect(postComment).not.toHaveBeenCalled();
+
+            type(box, 'Noted!');
+            fixture.detectChanges();
+            button(host, 'story.wiki.comments.compose.post').click();
+            await flush(fixture);
+
+            expect(postComment).toHaveBeenCalledWith('Noted!');
+            // Prepended, not refetched: a keyset page one would show it twice.
+            expect(host.querySelector('.author')!.textContent).toBe('You');
+            expect(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!.value).toBe('');
+            const live = host.querySelector('[role="status"]')!;
+            expect(live.textContent).toContain(lookup('story.wiki.comments.posted'));
+        });
+
+        it('shows Edit and Delete on my comments only, and delete asks first', async () => {
+            const mine = comment({ isMine: true, authorName: 'You' });
+            const theirs = comment({ authorName: 'Riolu' });
+            const tombstone = comment({ ...mine, deleted: true, body: '', authorName: '' });
+            const deleteComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
+                ok: true,
+                comment: { ...tombstone, id: mine.id },
+            }));
+            const fixture = await render(
+                serviceStub({
+                    signedIn: true,
+                    deleteComment,
+                    listComments: vi.fn(async () => page([mine, theirs])),
+                }),
+            );
+            const host = fixture.nativeElement as HTMLElement;
+
+            expect(buttons(host, 'story.wiki.comments.edit')).toHaveLength(1);
+            expect(buttons(host, 'story.wiki.comments.delete')).toHaveLength(1);
+
+            button(host, 'story.wiki.comments.delete').click();
+            fixture.detectChanges();
+            expect(host.textContent).toContain(lookup('story.wiki.comments.deleteConfirm'));
+            expect(deleteComment).not.toHaveBeenCalled();
+
+            button(host, 'story.wiki.comments.deleteYes').click();
+            await flush(fixture);
+            expect(deleteComment).toHaveBeenCalledWith(mine.id);
+            expect(host.textContent).toContain(lookup('story.wiki.comments.deletedBody'));
+            expect(host.querySelector('[role="status"]')!.textContent).toContain(
+                lookup('story.wiki.comments.removed'),
+            );
+        });
+
+        it('edits my own comment in place', async () => {
+            const mine = comment({ isMine: true, authorName: 'You', body: 'Frist' });
+            const editComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
+                ok: true,
+                comment: { ...mine, body: 'First', editedAt: '2026-09-20T12:30:00.000Z' },
+            }));
+            const fixture = await render(
+                serviceStub({
+                    signedIn: true,
+                    editComment,
+                    listComments: vi.fn(async () => page([mine])),
+                }),
+            );
+            const host = fixture.nativeElement as HTMLElement;
+
+            button(host, 'story.wiki.comments.edit').click();
+            fixture.detectChanges();
+            const box = host.querySelector<HTMLTextAreaElement>(`#wc-edit-box-${mine.id}`)!;
+            expect(box.value).toBe('Frist');
+            type(box, 'First');
+            fixture.detectChanges();
+            button(host, 'story.wiki.comments.save').click();
+            await flush(fixture);
+
+            expect(editComment).toHaveBeenCalledWith(mine.id, 'First');
+            expect(host.querySelector('.body')!.textContent).toContain('First');
+            expect(host.textContent).toContain(lookup('story.wiki.comments.editedFlag'));
+        });
+    });
+
+    describe('replies', () => {
+        it('expands a thread oldest-first under its root, with its own paging', async () => {
+            const root = comment({ authorName: 'Riolu', replyCount: 3 });
+            const early = comment({
+                authorName: 'Munchlax',
+                rootId: root.id,
+                parentId: root.id,
+                createdAt: '2026-09-20T13:00:00.000Z',
+            });
+            const later = comment({
+                authorName: 'Bidoof',
+                rootId: root.id,
+                parentId: early.id,
+                createdAt: '2026-09-20T14:00:00.000Z',
+            });
+            const listReplies = vi.fn(async (_rootId: string, cursor?: string | null) =>
+                cursor ? page([later]) : page([early], 'cursor-2'),
+            );
+            const fixture = await render(
+                serviceStub({
+                    listReplies,
+                    listComments: vi.fn(async () => page([root])),
+                }),
+            );
+            const host = fixture.nativeElement as HTMLElement;
+
+            const toggle = button(host, 'story.wiki.comments.showReplies', { count: 3 });
+            expect(toggle.getAttribute('aria-expanded')).toBe('false');
+            expect(toggle.getAttribute('aria-controls')).toBe(`wc-thread-${root.id}`);
+            toggle.click();
+            await flush(fixture);
+
+            const thread = host.querySelector(`#wc-thread-${root.id}`)!;
+            expect(thread.tagName).toBe('OL');
+            expect(thread.textContent).toContain('Munchlax');
+            expect(
+                button(host, 'story.wiki.comments.hideReplies', { count: 3 }).getAttribute(
+                    'aria-expanded',
+                ),
+            ).toBe('true');
+
+            button(host, 'story.wiki.comments.moreReplies').click();
+            await flush(fixture);
+            expect(listReplies).toHaveBeenLastCalledWith(root.id, 'cursor-2');
+            // Appended in the order a conversation reads, and a reply that
+            // answers another reply says whom, since the thread is flat.
+            expect([...thread.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
+                'Munchlax',
+                'Bidoof',
+            ]);
+            expect(thread.textContent).toContain(
+                transStub.instant('story.wiki.comments.inReplyTo', { name: 'Munchlax' }),
+            );
+        });
+
+        it('answers my own comment, and the thread it lands in is the root’s', async () => {
+            const root = comment({ isMine: true, authorName: 'You', replyCount: 0 });
+            const answer = comment({
+                id: 'answer',
+                isMine: true,
+                authorName: 'You',
+                rootId: root.id,
+                parentId: root.id,
+                body: 'Answering myself.',
+            });
+            const postComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
+                ok: true,
+                comment: answer,
+            }));
+            const fixture = await render(
+                serviceStub({
+                    signedIn: true,
+                    postComment,
+                    listComments: vi.fn(async () => page([root])),
+                    listReplies: vi.fn(async () => page([answer])),
+                }),
+            );
+            const host = fixture.nativeElement as HTMLElement;
+
+            const reply = host.querySelector<HTMLButtonElement>(`#wc-reply-${root.id}`)!;
+            expect(reply.getAttribute('aria-expanded')).toBe('false');
+            reply.click();
+            fixture.detectChanges();
+            expect(reply.getAttribute('aria-expanded')).toBe('true');
+
+            type(host.querySelector<HTMLTextAreaElement>(`#wc-reply-box-${root.id}`)!, 'Answering myself.');
+            fixture.detectChanges();
+            button(host, 'story.wiki.comments.replyPost').click();
+            await flush(fixture);
+
+            expect(postComment).toHaveBeenCalledWith('Answering myself.', root.id);
+            expect(host.querySelector(`#wc-thread-${root.id}`)!.textContent).toContain(
+                'Answering myself.',
+            );
+            // The root's count is the whole thread's, so it moved with it.
+            expect(host.textContent).toContain(
+                transStub.instant('story.wiki.comments.hideReplies', { count: 1 }),
+            );
+            expect(host.querySelector('[role="status"]')!.textContent).toContain(
+                lookup('story.wiki.comments.replyPosted'),
+            );
+        });
+    });
+
+    describe('refusals', () => {
+        it('retires the composer when the lifetime cap is reached, and says so once', async () => {
+            const postComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
+                ok: false,
+                reason: 'comment_cap_reached',
+            }));
+            const fixture = await render(serviceStub({ signedIn: true, postComment }));
+            const host = fixture.nativeElement as HTMLElement;
+
+            type(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!, 'One more.');
+            fixture.detectChanges();
+            button(host, 'story.wiki.comments.compose.post').click();
+            await flush(fixture);
+
+            const capLine = transStub.instant('story.wiki.comments.error.cap', { max: 100 });
+            expect(host.querySelector('[role="status"]')!.textContent).toContain(capLine);
+            expect(host.querySelector('.cap')!.textContent).toContain(capLine);
+            // Nothing left to type into, here or under any comment.
+            expect(host.querySelector('textarea')).toBeNull();
+        });
+
+        it('says try again later when the throttle answers, and keeps the draft', async () => {
+            const postComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
+                ok: false,
+                reason: 'throttled',
+            }));
+            const fixture = await render(serviceStub({ signedIn: true, postComment }));
+            const host = fixture.nativeElement as HTMLElement;
+
+            type(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!, 'Again!');
+            fixture.detectChanges();
+            button(host, 'story.wiki.comments.compose.post').click();
+            await flush(fixture);
+
+            expect(host.querySelector('[role="status"]')!.textContent).toContain(
+                lookup('story.wiki.comments.error.throttled'),
+            );
+            // The composer survives a throttle — only the cap retires it.
+            expect(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!.value).toBe(
+                'Again!',
+            );
+        });
+
+        it('names the refusal it was given rather than a generic failure', async () => {
+            const postComment = vi.fn(async (): Promise<WikiCommentWrite> => ({
+                ok: false,
+                reason: 'comment_html',
+            }));
+            const fixture = await render(serviceStub({ signedIn: true, postComment }));
+            const host = fixture.nativeElement as HTMLElement;
+            type(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!, '<b>hi</b>');
+            fixture.detectChanges();
+            button(host, 'story.wiki.comments.compose.post').click();
+            await flush(fixture);
+            expect(host.querySelector('[role="status"]')!.textContent).toContain(
+                lookup('story.wiki.comments.error.html'),
+            );
+        });
+    });
+
+    describe('the keyboard path', () => {
+        it('closes a reply box on Escape and hands focus back to the control that opened it', async () => {
+            const root = comment({ authorName: 'Riolu' });
+            const fixture = await render(
+                serviceStub({ signedIn: true, listComments: vi.fn(async () => page([root])) }),
+            );
+            const host = fixture.nativeElement as HTMLElement;
+
+            host.querySelector<HTMLButtonElement>(`#wc-reply-${root.id}`)!.click();
+            await flush(fixture);
+            const box = host.querySelector<HTMLTextAreaElement>(`#wc-reply-box-${root.id}`)!;
+            expect(box).not.toBeNull();
+
+            box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            await flush(fixture);
+
+            expect(host.querySelector(`#wc-reply-box-${root.id}`)).toBeNull();
+            expect(document.activeElement).toBe(
+                host.querySelector(`#wc-reply-${root.id}`),
+            );
+        });
+
+        it('returns focus to the reply control after a reply is posted', async () => {
+            const root = comment({ authorName: 'Riolu' });
+            const answer = comment({ rootId: root.id, parentId: root.id, body: 'Thanks!' });
+            const fixture = await render(
+                serviceStub({
+                    signedIn: true,
+                    listComments: vi.fn(async () => page([root])),
+                    listReplies: vi.fn(async () => page([answer])),
+                    postComment: vi.fn(async (): Promise<WikiCommentWrite> => ({
+                        ok: true,
+                        comment: answer,
+                    })),
+                }),
+            );
+            const host = fixture.nativeElement as HTMLElement;
+
+            host.querySelector<HTMLButtonElement>(`#wc-reply-${root.id}`)!.click();
+            await flush(fixture);
+            type(host.querySelector<HTMLTextAreaElement>(`#wc-reply-box-${root.id}`)!, 'Thanks!');
+            fixture.detectChanges();
+            button(host, 'story.wiki.comments.replyPost').click();
+            await flush(fixture);
+
+            expect(document.activeElement).toBe(host.querySelector(`#wc-reply-${root.id}`));
+        });
+
+        it('every control is a real button or field — nothing needs a mouse', async () => {
+            const root = comment({ isMine: true, authorName: 'You', replyCount: 1 });
+            const host = (await render(
+                serviceStub({ signedIn: true, listComments: vi.fn(async () => page([root])) }),
+            )).nativeElement as HTMLElement;
+
+            for (const element of host.querySelectorAll('[role="button"], [onclick]')) {
+                throw new Error(`hand-rolled control: ${element.tagName}`);
+            }
+            const controls = [...host.querySelectorAll('button, textarea')];
+            expect(controls.length).toBeGreaterThan(3);
+            for (const control of controls) {
+                expect(control.getAttribute('tabindex')).not.toBe('-1');
+            }
+        });
+    });
+});

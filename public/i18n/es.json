@@ -3040,6 +3040,62 @@
                     "sealed": "sealed"
                 }
             }
+        },
+        "wiki": {
+            "comments": {
+                "title": "Comentarios",
+                "intro": "Notas de otros jugadores sobre esta guía: consejos, correcciones y preguntas. Cualquiera puede leerlos; para publicar hace falta una cuenta de Google.",
+                "empty": "Todavía no hay comentarios. El tuyo sería el primero.",
+                "loading": "Cargando comentarios…",
+                "loadMore": "Cargar más comentarios",
+                "moreReplies": "Cargar más respuestas",
+                "unreachable": "No se han podido cargar los comentarios.",
+                "retry": "Reintentar",
+                "signIn": "Inicia sesión con Google para comentar",
+                "signInHint": "Cualquiera puede leerlos; iniciar sesión solo hace falta para publicar.",
+                "posted": "Comentario publicado.",
+                "replyPosted": "Respuesta publicada.",
+                "edited": "Comentario actualizado.",
+                "removed": "Comentario eliminado.",
+                "reply": "Responder",
+                "replyLabel": "Tu respuesta",
+                "replyPost": "Publicar respuesta",
+                "inReplyTo": "en respuesta a {{name}}",
+                "showReplies": "Ver respuestas ({{count}})",
+                "hideReplies": "Ocultar respuestas ({{count}})",
+                "edit": "Editar",
+                "editLabel": "Edita tu comentario",
+                "editedFlag": "editado",
+                "save": "Guardar cambios",
+                "cancel": "Cancelar",
+                "delete": "Eliminar",
+                "deleteConfirm": "¿Eliminar este comentario? Sus respuestas se quedan.",
+                "deleteYes": "Sí, eliminarlo",
+                "deletedBody": "[eliminado]",
+                "deletedArticle": "Comentario eliminado",
+                "compose": {
+                    "label": "Añadir un comentario",
+                    "placeholder": "Un consejo, una corrección o una pregunta.",
+                    "post": "Publicar comentario",
+                    "posting": "Publicando…",
+                    "counter": "{{count}} de {{max}} caracteres",
+                    "tooLong": "Te pasas por {{over}} caracteres."
+                },
+                "error": {
+                    "cap": "Has llegado al límite de {{max}} comentarios; gracias por todos ellos.",
+                    "throttled": "Son muchos comentarios en poco tiempo. Inténtalo de nuevo dentro de un rato.",
+                    "signedOut": "Tu sesión ha caducado. Vuelve a iniciar sesión para publicar.",
+                    "gone": "Ese comentario ya no está aquí.",
+                    "notYours": "Ese comentario no es tuyo.",
+                    "parentDeleted": "El comentario al que respondes se ha eliminado.",
+                    "alreadyDeleted": "Ese comentario ya se había eliminado.",
+                    "html": "Los comentarios son texto sin formato: quita las etiquetas HTML.",
+                    "empty": "Escribe algo primero.",
+                    "tooLong": "Ese comentario es demasiado largo.",
+                    "failed": "No ha funcionado. Inténtalo de nuevo en un momento.",
+                    "offline": "No ha llegado al servidor, así que no se ha publicado nada."
+                }
+            }
         }
     },
     "species": {
