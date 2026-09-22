@@ -17,6 +17,12 @@ import { BALANCE } from '../../config/balance.config';
 import { PmdHoverDetailPanelComponent } from './pmd-hover-detail-panel.component';
 import type { PmdHoverDetail } from './pmd-hover-detail-panel.component';
 import { PmdPointerMediaService } from './pmd-pointer-media.service';
+import {
+    hoverDetailPlacement,
+    hoverDetailPositions,
+    unionRect,
+} from './hover-detail-placement';
+import type { HoverDetailPlacement, HoverDetailPlacementInput } from './hover-detail-placement';
 
 export type { PmdHoverDetail } from './pmd-hover-detail-panel.component';
 
@@ -24,21 +30,19 @@ export type { PmdHoverDetail } from './pmd-hover-detail-panel.component';
 const DEFAULT_CELL_SELECTOR = '[role="gridcell"]';
 
 /**
- * Beside the cell first, above/below only as a fallback.
- *
- * Sideways is what keeps the popout out of the pointer's way: a player
- * reading a grid sweeps ALONG a row, so a card under the cell sits exactly
- * where the pointer is going next — it would be entered, then left, then
- * entered again, and the flicker reads as a bug. Beside the cell the pointer
- * only meets it on purpose, which is also what makes 1.4.13's "hoverable"
- * reachable rather than accidental.
+ * Where the card sits before anything has been measured — under the grid's
+ * top-left corner. Never what a player sees: `show()` overwrites this array
+ * before every open (see `positions`). It exists so that an open on a
+ * layout-less host (jsdom) hands CDK a valid position instead of an empty
+ * list, which `withPositions` rejects.
  */
-const HOVER_POSITIONS: ConnectedPosition[] = [
-    { originX: 'end', originY: 'top', overlayX: 'start', overlayY: 'top', offsetX: 8 },
-    { originX: 'start', originY: 'top', overlayX: 'end', overlayY: 'top', offsetX: -8 },
-    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 8 },
-    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -8 },
-];
+const UNMEASURED_POSITION: ConnectedPosition = {
+    originX: 'start',
+    originY: 'bottom',
+    overlayX: 'start',
+    overlayY: 'top',
+    offsetY: BALANCE.hoverDetailGapPx,
+};
 
 /**
  * The hover preview for a grid of icons (owner, 2026-09-22):
@@ -75,13 +79,27 @@ const HOVER_POSITIONS: ConnectedPosition[] = [
  * one surface a coarse pointer, a screen reader and a player who has not
  * moved the mouse can all read.
  *
+ * ## Where the card goes
+ *
+ * `hover-detail-placement.ts` owns all of it, and owns it as a pure
+ * function of measured rects so the arithmetic can be checked without a
+ * browser. The short version: UNDER the grid's cells (over the grid's own
+ * empty space, not down by the footer), above them when there is no room
+ * below, clamped horizontally into the grid and tracking the hovered
+ * column. Read that file before changing a number here — the reason it is
+ * not beside the cell any more is written out there.
+ *
  * ## The three WCAG 2.2 AA obligations (1.4.13)
  *
  * - **Dismissible** — Escape closes the popout and NOT the dialog under it
  *   (`onKeydown` consumes the key only while the popout is up).
  * - **Hoverable** — the pointer can travel off the cell and onto the card.
  *   `BALANCE.hoverDetailDismissGraceMs` is how long the crossing may take,
- *   and the card cancels the dismissal when the pointer arrives.
+ *   and the card cancels the dismissal when the pointer arrives. Leaving the
+ *   card starts that same grace rather than closing, so the trip BACK to a
+ *   cell re-anchors the popout instead of paying the open delay again —
+ *   browsing is fluid from any direction, which it is only because the card
+ *   is never over a cell to begin with.
  * - **Persistent** — nothing times the popout out; it stays until the
  *   pointer leaves, focus leaves, the content scrolls, or Escape.
  *
@@ -134,14 +152,39 @@ export class PmdHoverDetailDirective {
     private readonly media = inject(PmdPointerMediaService);
 
     private panel: ComponentRef<PmdHoverDetailPanelComponent> | null = null;
+    /**
+     * The card's parked position while no overlay is up — and, because it is
+     * in the document and laid out, the only place the card can be MEASURED.
+     * See `ensurePanel`.
+     */
+    private holder: HTMLElement | null = null;
     /** The cell the popout is currently anchored to, or being opened for. */
     private anchor: HTMLElement | null = null;
     private openTimer: ReturnType<typeof setTimeout> | null = null;
     private dismissTimer: ReturnType<typeof setTimeout> | null = null;
 
+    /**
+     * The candidate positions for the NEXT open, rewritten in place by
+     * `show()`.
+     *
+     * In place, and this array is a field rather than a literal in the config
+     * below, because `LibOverlayController` reads `config.positions` inside
+     * `open()` — so mutating this is how a freshly measured placement reaches
+     * an overlay the controller owns, without a second positioning mechanism
+     * or a lib change. Declared before `overlay`: class fields initialise in
+     * order, and the config below captures this reference.
+     */
+    private readonly positions: ConnectedPosition[] = [UNMEASURED_POSITION];
+
+    /**
+     * Where `show()` last decided to put the card, for specs and for anyone
+     * debugging a placement in the browser. Null while nothing is up.
+     */
+    private lastPlacement: HoverDetailPlacement | null = null;
+
     private readonly overlay = createLibOverlay({
         panelClass: 'pmd-hover-detail-pane',
-        positions: HOVER_POSITIONS,
+        positions: this.positions,
         // Decorative: it must never take focus, and it must never GIVE focus
         // back either — `restoreFocus` would yank the caret to a grid cell
         // every time a popout closed behind the player's back.
@@ -153,6 +196,11 @@ export class PmdHoverDetailDirective {
 
     /** Whether a popout is up. Read by specs and by the rare consumer. */
     readonly isOpen = this.overlay.isOpen;
+
+    /** Where the open popout was placed, or null. Read by specs. */
+    placement(): HoverDetailPlacement | null {
+        return this.isOpen() ? this.lastPlacement : null;
+    }
 
     constructor() {
         // Keep the card's content in step with the cursor. This is also what
@@ -177,6 +225,8 @@ export class PmdHoverDetailDirective {
                 this.panel.destroy();
                 this.panel = null;
             }
+            this.holder?.remove();
+            this.holder = null;
         });
     }
 
@@ -256,13 +306,56 @@ export class PmdHoverDetailDirective {
         if (this.detail() === null) return;
         if (!this.host.contains(cell)) return;
         const element = this.ensurePanel();
-        // `LibOverlayController.open` is a no-op while open, and the anchor is
-        // what changed — so a move is a close and an open. The element is
+        const input = this.measure(cell, element);
+        const next = hoverDetailPositions(input);
+        // A move that does not MOVE the card is not a move. Two cells in the
+        // same row land on the same placement whenever the clamp has taken
+        // over — the whole left half of a wide grid clamps to the grid's own
+        // left edge — and re-opening the overlay to put the card back exactly
+        // where it was is a detach, a re-attach and a repaint for nothing.
+        // The words still change: the `detail` effect owns those.
+        if (this.isOpen() && samePositions(this.positions, next)) return;
+        this.positions.splice(0, this.positions.length, ...next);
+        this.lastPlacement = hoverDetailPlacement(input);
+        // `LibOverlayController.open` is a no-op while open, and the placement
+        // is what changed — so a move is a close and an open. The element is
         // returned to its holder and lifted again inside one task, so the
         // browser paints it once, in its new place.
         if (this.isOpen()) this.overlay.close();
-        this.overlay.open({ trigger: cell, element });
+        // The GRID is the origin, not the cell: every length the placement
+        // math produced is measured from the grid's box, and CDK re-derives
+        // the position from its trigger's rect on the next frame and on every
+        // reposition. Handing it the cell would make those offsets nonsense.
+        this.overlay.open({ trigger: this.host, element });
         this.documentRef.addEventListener('scroll', this.onScroll, true);
+    }
+
+    /**
+     * Everything the placement math needs, read in one go.
+     *
+     * All reads and no writes, deliberately: the browser flushes layout once
+     * for the lot rather than once per `getBoundingClientRect`.
+     */
+    private measure(cell: HTMLElement, card: HTMLElement): HoverDetailPlacementInput {
+        const grid = this.host.getBoundingClientRect();
+        const cells = [...this.host.querySelectorAll<HTMLElement>(this.hoverDetailCell())].map(
+            element => element.getBoundingClientRect(),
+        );
+        const cardRect = card.getBoundingClientRect();
+        const view = this.documentRef.defaultView;
+        return {
+            grid,
+            cells: unionRect(cells, grid),
+            cell: cell.getBoundingClientRect(),
+            // The card's WIDTH is all this needs to be right about, and the
+            // width is stated in CSS (`20em`, capped) rather than grown by
+            // content — so measuring it against the item the card is still
+            // showing, one cursor move behind, is exact. Its height is a
+            // preference between two positions CDK will re-measure anyway.
+            card: { width: cardRect.width, height: cardRect.height },
+            viewport: { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 },
+            gap: BALANCE.hoverDetailGapPx,
+        };
     }
 
     protected scheduleDismiss(): void {
@@ -285,6 +378,7 @@ export class PmdHoverDetailDirective {
     dismiss(): void {
         this.clearTimers();
         this.anchor = null;
+        this.lastPlacement = null;
         this.overlay.close();
     }
 
@@ -305,11 +399,17 @@ export class PmdHoverDetailDirective {
     /**
      * The card, created on first use and reused thereafter.
      *
-     * Built imperatively into a DETACHED holder rather than written into
+     * Built imperatively into a holder of its own rather than written into
      * every consumer's template: `DomPortal` refuses an element with no
      * parent, and the holder is where the portal puts the card back when the
      * overlay closes. Lazy, so a phone — where this behaviour is off
      * entirely — never pays for the component at all.
+     *
+     * The holder is in the DOCUMENT and off-screen, where a detached `<div>`
+     * would have done before job 1042, because the card now has to be
+     * MEASURED before the overlay opens (`measure`) and a detached element
+     * has no box. Off-screen and `visibility: hidden` rather than hidden by
+     * `display`, which would take the layout away again.
      */
     private ensurePanel(): HTMLElement {
         if (this.panel) return this.panel.location.nativeElement as HTMLElement;
@@ -317,17 +417,29 @@ export class PmdHoverDetailDirective {
             environmentInjector: this.environment,
         });
         const element = ref.location.nativeElement as HTMLElement;
-        // The detached holder: `DomPortal` throws on an element with no
-        // parent, and this is where it puts the card back on close.
-        this.documentRef.createElement('div').appendChild(element);
+        const holder = this.documentRef.createElement('div');
+        holder.style.cssText =
+            'position:fixed;top:0;left:-10000px;visibility:hidden;pointer-events:none;';
+        holder.appendChild(element);
+        this.documentRef.body.appendChild(holder);
+        this.holder = holder;
         // Outside any view, so nothing would refresh it — attach it to the
         // application so its OnPush inputs actually render.
         this.appRef.attachView(ref.hostView);
         ref.setInput('detail', this.detail());
+        // Rendered NOW, not on the next cycle: the first `measure()` happens
+        // in this same task and an unrendered card has no width to read.
+        ref.changeDetectorRef.detectChanges();
         this.panel = ref;
-        // 1.4.13 Hoverable: reaching the card keeps it, leaving it ends it.
+        // 1.4.13 Hoverable: reaching the card keeps it.
         element.addEventListener('pointerenter', () => this.cancelDismiss());
-        element.addEventListener('pointerleave', () => this.dismiss());
+        // Leaving it is a GRACE, not a close. The card is never over a cell,
+        // so every trip from the card back into the grid is a real journey
+        // across the gap — closing on the way out would make the cell the
+        // pointer lands on pay the open delay again, and browsing a column
+        // would stutter once per direction change. `pointerover` on a cell
+        // cancels this; nothing else does.
+        element.addEventListener('pointerleave', () => this.scheduleDismiss());
         return element;
     }
 
@@ -349,4 +461,28 @@ export class PmdHoverDetailDirective {
         this.clearTimer('openTimer');
         this.clearTimer('dismissTimer');
     }
+}
+
+/**
+ * Whether two candidate lists would put the card in the same place.
+ *
+ * Field-by-field rather than a JSON compare: `ConnectedPosition` carries
+ * optional keys, so `{offsetX: 0}` and `{}` are the same position and
+ * `JSON.stringify` says they are not.
+ */
+function samePositions(a: readonly ConnectedPosition[], b: readonly ConnectedPosition[]): boolean {
+    return (
+        a.length === b.length &&
+        a.every((position, index) => {
+            const other = b[index];
+            return (
+                position.originX === other.originX &&
+                position.originY === other.originY &&
+                position.overlayX === other.overlayX &&
+                position.overlayY === other.overlayY &&
+                (position.offsetX ?? 0) === (other.offsetX ?? 0) &&
+                (position.offsetY ?? 0) === (other.offsetY ?? 0)
+            );
+        })
+    );
 }

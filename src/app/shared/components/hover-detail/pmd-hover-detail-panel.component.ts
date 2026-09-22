@@ -23,9 +23,19 @@ export interface PmdHoverDetail {
 }
 
 /**
- * The floating detail card `PmdHoverDetailDirective` anchors beside a hovered
- * grid cell. Created imperatively by the directive and lifted into a CDK
- * overlay pane — it is never written into a consumer's template.
+ * The floating detail card `PmdHoverDetailDirective` anchors UNDER the row a
+ * grid cell is in (`hover-detail-placement.ts` owns where exactly). Created
+ * imperatively by the directive and lifted into a CDK overlay pane — it is
+ * never written into a consumer's template.
+ *
+ * ## Its width is a contract, not a style
+ *
+ * `20em` off one magnified font size, and stated rather than grown by
+ * content: the directive measures this box to clamp the card inside the
+ * grid, and it measures it while the card is still showing the PREVIOUS
+ * item (see `PmdHoverDetailDirective.measure`). A width that depended on the
+ * text would make that measurement a frame stale and the clamp wrong at
+ * exactly the edges of the grid. Keep it content-independent.
  *
  * ## It is purely visual, and that is load-bearing
  *
