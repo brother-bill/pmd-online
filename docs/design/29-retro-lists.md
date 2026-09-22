@@ -331,8 +331,12 @@ consequences:
   game-font text and gets `0.625`.
 - **Target size.** Chevrons are authored at 44px min-width/height, the same
   box `board-grid.component.ts:110-113` already uses inside a zoomed pane.
-  That renders at 44 × magnification device px — ≥57 at the legibility
-  floor (`MIN_UI_MAGNIFICATION = 1.3`) and larger throughout the range.
+  That renders at 44 × magnification device px. The floor is
+  `uiMagnificationFloor(containerWidth)`, not a flat `MIN_UI_MAGNIFICATION`
+  — on a phone it is capped by the screen's layout budget
+  (`UI_LAYOUT_WIDTH`), bottoming out at 0.768 on the narrowest supported
+  320px container — so the worst case is 33.8 device px, still clear of SC
+  2.5.8's 24, and it is ≥57 from a 542px-wide container upward.
 - **The `pageSize` ceiling — the honest limitation.** The frame caps at
   `92dvh × --ui-dialog-zoom-inv` (dungeon-select asks for 70dvh), so at the
   top of the scale range or on a short viewport a too-large `pageSize`

@@ -24,9 +24,23 @@
 // not, .menu-region is the item that yields — overlap is not a case that has
 // to be tuned out of the layout, it is one the layout cannot express.
 //
-// `dock="above-description"` (the quiz) keeps its absolute layout: there the
-// two panels are stacked by construction — the options hang off the
-// description's own top edge — so they cannot overlap each other either.
+// ## Why `dock="above-description"` is the same column and not an exception
+//
+// It was left absolute when the default dock went flex, on the argument that
+// the two panels are stacked BY CONSTRUCTION there (the options hang off the
+// description's own top edge) so they cannot overlap each other. True, and
+// beside the point: not overlapping is only half of fitting. The pair grows
+// upward from `bottom: 24px` with nothing bounding the top, so on a box too
+// short to hold it the answers ran off the top of the design box instead of
+// onto the question — the personality quiz on a portrait phone, reported
+// 2026-09-22. Clipped off the top of the screen and overlapping the question
+// are the same bug with different debris.
+//
+// So both docks are one flex column now, and they differ only in where the
+// column packs (`space-between` vs `flex-end`) and how wide the answer panel
+// is. .menu-region carries the identical `flex: 0 1 auto; min-height: 0;
+// overflow-y: auto` in both, which is what turns "cannot fit" from a paint
+// bug into a scroll.
 
 :host {
     pointer-events: none;
@@ -38,9 +52,6 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-}
-
-.menu-overlay:not(.dock-above) {
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -88,12 +99,33 @@
     --lib-game-menu-bg: rgb(36 36 36);
     --lib-game-menu-color: #ffffff;
     --lib-game-menu-cursor-color: #ffffff;
-    // 8px top/bottom is a legibility AND a target-size number, not padding
-    // taste: it is what keeps a row 72 design px tall, which on a portrait
-    // phone (--ui-scale 0.39) is 28 CSS px — over SC 2.5.8's 24px minimum
-    // with margin to spare. Trimming it is the obvious way to buy height on
-    // a short box and it buys the height out of the tap target.
+    // 8px top/bottom is a legibility number, not padding taste: it is what
+    // gives a row its 62 design px of height around a 46px line box.
+    // Trimming it is the obvious way to buy height on a short box, and the
+    // height it buys comes out of the text.
     --lib-game-menu-item-padding: 8px 28px 8px 56px;
+    // SC 2.5.8 (24x24 CSS px), converted into design space.
+    //
+    // The padding above used to be what carried the target size, and it
+    // could not: a row's RENDERED height is its design height x --ui-scale,
+    // so a fixed 62 design px row is 62 CSS px on a desktop and 24.2 on a
+    // 390px phone — it cleared the minimum by 0.2px, by luck, at exactly one
+    // viewport, and any change to the phone magnification (there was one,
+    // 2026-09-22 — UI_LAYOUT_WIDTH in ui-scale.config.ts) pushed it under.
+    //
+    // Stating the requirement in the units the requirement is written in and
+    // dividing by the scale is what makes it hold at EVERY viewport instead.
+    // It is inert wherever the row is already tall enough — at --ui-scale 1
+    // this is 24 design px against a 62px row — so it costs the desktop menu
+    // nothing and only grows rows on the screens that need it.
+    //
+    // 24.5 and not 24: the height is DIVIDED by the scale here and
+    // MULTIPLIED back by it by the wrapper's transform, and the division
+    // snaps to a layout unit (1/64 px) in between. An exact 24 comes out at
+    // 23.9956 on a 390px phone — under the minimum it was written to clear,
+    // by a third of a device pixel. The half-pixel makes the floor hold
+    // instead of tie, and is itself far under a device pixel of cost.
+    --lib-game-menu-item-min-height: calc(24.5px / var(--ui-scale, 1));
     // Matches the original .menu-container radius. Without this the opaque
     // background fills the corner triangles outside the border-image's
     // rounded curve, so the 4 corners read as "solid colour" instead of
@@ -153,41 +185,72 @@
     justify-content: center;
 }
 
-// dock="above-description": question box bottom-center as usual, answers
-// riding its top-right edge — the speaker-portrait-over-dialog shape.
-// `display: contents` on .menu-region puts the menu back where these rules
-// expect it: a direct layout child of .dock.
-.menu-overlay.dock-above .menu-region {
-    display: contents;
+// dock="above-description": question box bottom-centre, answers riding its
+// top-right edge — the speaker-portrait-over-dialog shape.
+//
+// The outer column packs to the BOTTOM instead of spreading, because this
+// pair reads bottom-up: the question is the anchor and the answers stack on
+// it. Where the default dock's two panels want to be as far apart as the box
+// allows, these two want to be adjacent wherever the box puts them.
+.menu-overlay.dock-above {
+    justify-content: flex-end;
+    align-items: center;
+    // The pair is one box here (the answers belong to the question), so the
+    // gap between them lives on .dock and this one would only add a phantom
+    // 10px above a column that is already packed to the bottom.
+    gap: 0;
+    // ...and for the same reason the TOP inset buys nothing and costs the
+    // most exactly where height is scarcest. This column is bottom-packed,
+    // so the only thing that ever comes near the top of the box is the top
+    // of the answer stack — which is the thing the inset would push off. On
+    // a portrait phone 24 design px is 4% of the whole box, and it was the
+    // difference between the longest question fitting with 4px to spare and
+    // with 28. The default dock keeps its inset: there the options ARE
+    // top-anchored and it is what holds them off the edge.
+    padding-top: 0;
 }
 
+// The dock IS a box in this layout — the question and the answers are its
+// two rows. `min-height: 0` for the usual reason: without it a column flex
+// item refuses to shrink under its content, and the shrink is the whole
+// mechanism.
 .menu-overlay.dock-above .dock {
-    display: block;
-    position: absolute;
-    // 24px, matching the default dock's vertical inset. This pair grows
-    // UPWARD from here (answers stacked on the question), so on a short box
-    // every design px of bottom inset is one the top of the stack loses:
-    // at 50 the answer panel started 4.7 device px above the design box on
-    // a portrait phone.
-    bottom: 24px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 80%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    // The old `bottom: calc(100% + 12px)` offset, said as a gap.
+    gap: 12px;
+    // `width: 100%` + the cap, not the old `width: 80%`: at the design size
+    // the two are the same number (80% of 1920 IS 1536) so the desktop shape
+    // is unchanged, and on a phone — where the box is 1000 design px wide
+    // and every wrapped line of question costs 46px of the height the
+    // answers need — the question gets the full width instead of 80% of a
+    // box that is already short of it. Same reasoning as the default dock's
+    // max-width: past 1536 a longer line is not a more readable one.
+    width: 100%;
+    max-width: 1536px;
+    max-height: 100%;
+    min-height: 0;
     pointer-events: none;
 }
 
-.menu-overlay.dock-above .menu-overlay-menu {
-    position: absolute;
-    top: auto;
-    left: auto;
-    right: 0;
-    bottom: calc(100% + 12px);
+// Back to a real box from the default dock's `display: contents`, and
+// right-aligned: the answers ride the question's right edge. Everything else
+// it needs — `flex: 0 1 auto`, `min-height: 0`, `overflow-y: auto` — is the
+// shared .menu-region rule above, which is the point of putting both docks
+// in a column.
+.menu-overlay.dock-above .menu-region {
+    display: block;
+    align-self: flex-end;
 }
 
 .menu-overlay.dock-above .menu-overlay-description {
     width: auto;
     max-width: none;
     align-self: auto;
+    // flex: 0 0 auto is inherited from the shared rule — the QUESTION is
+    // never the thing that gets clipped, the answers scroll instead.
     pointer-events: auto;
     // Back to 24px here, and this is the one difference between the two
     // docks that is about MEANING rather than layout. In the default dock
