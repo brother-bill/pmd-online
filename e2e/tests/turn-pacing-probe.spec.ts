@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * Turn-pacing probe + regression guard.
@@ -56,59 +56,39 @@ interface PacingReport {
 
 
 test.describe('turn pacing probe', () => {
-    test('the ally phase stays responsive while walking with a partner', async ({ page }) => {
+    test('the ally phase stays responsive while walking with a partner', async ({ game }) => {
         // Generous, and deliberately so: the walk below is bounded by turns
         // taken, so a contended host makes this probe SLOWER rather than
         // redder. Time is what we spend to keep the result honest — which is
         // exactly the trade the 90s default refuses, so this one opts out.
         test.slow();
+
+        const { page } = game;
+        await game.skipWithoutAssets();
         page.on('console', m => {
             const t = m.text();
             if (t.startsWith('PROBE') || t.startsWith('[Perf]')) console.log(t);
         });
 
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
-
         // A partner in the party is the point — the report is about the ally
         // lagging, and ally decisions are part of the round we're timing.
-        await page.evaluate(async () => {
-            const api = (window as any).__pmdTestApi;
-            await api.completeQuiz('Docile', 'Charmander');
-            if (api.recruitPartner) await api.recruitPartner('Piplup');
-        });
+        await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Piplup'));
 
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        // Pin the run seed the party panel's "Enter!" is about to start the
-        // run with: floor layout, enemy species and spawn positions all
-        // derive from it, and without it every run measures a different
+        // Pinned, because floor layout, enemy species and spawn positions all
+        // derive from the seed and without it every run measures a different
         // fight — which made before/after numbers uncomparable.
         //
-        // The `startRun(id, seed)` this replaces pinned nothing: `launchRun`
-        // starts the run again on the click below with a seed of its own, so
-        // the numbers were never actually comparable (see
-        // `DungeonRunService.pinNextRunSeed`). The seed changed with it —
-        // 20260802, the one this probe asked for and never got, puts the
-        // stairs ONE tile east of the spawn, so the walk below ends the
-        // measurement window on its first press. What the new one buys, and
-        // the unit guard that keeps it true, are in
+        // The pin goes through `enterDungeon`'s `seed`, which is
+        // `pinNextRunSeed`, NOT `startRun(id, seed)`: the run is started by
+        // `launchRun` with a seed of its own, so a seed set on the service
+        // first is overwritten a moment later and the numbers were never
+        // actually comparable (see `DungeonRunService.pinNextRunSeed`). The
+        // seed changed with it — 20260802, the one this probe asked for and
+        // never got, puts the stairs ONE tile east of the spawn, so the walk
+        // below ends the measurement window on its first press. What the new
+        // one buys, and the unit guard that keeps it true, are in
         // `src/testing/e2e-floor-seeds.ts`.
-        await page.evaluate(
-            (seed: number) => (window as any).__pmdTestApi.pinNextRunSeed(seed),
-            TURN_PACING_RUN_SEED,
-        );
-        await page.getByRole('button', { name: /enter!/i }).click();
-
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.dungeonState().dungeonActive === true,
-            { timeout: 60_000 },
-        );
+        await enterDungeon(page, 'tiny-woods', { seed: TURN_PACING_RUN_SEED });
         // Wait for the floor to be live, rather than guessing with a sleep:
         // on a loaded host it is still opening 1.5s in, and presses before
         // that land on nothing. The signal is the ENGINE's registration, not

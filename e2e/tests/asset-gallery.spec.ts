@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * The hub asset gallery (design doc 30 §4, ticket A4).
@@ -42,7 +41,6 @@ interface SpriteSnap {
 
 /** Quiz → Play → the square, the same way the other hub specs get there. */
 async function enterHub(page: Page): Promise<void> {
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
@@ -81,10 +79,20 @@ async function expectFramesAdvancing(page: Page, substr: string): Promise<void> 
     }).toPass({ timeout: 30_000 });
 }
 
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
+
 test.describe('asset gallery (doc 30 §4)', () => {
-    test('plays an icon strip in the square, and the frames advance', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page, ['icon/manifest.json'])), 'icon/ manifest unreachable');
+    test('plays an icon strip in the square, and the frames advance', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['icon/manifest.json']);
 
         await enterHub(page);
 
@@ -127,12 +135,9 @@ test.describe('asset gallery (doc 30 §4)', () => {
         await expectFramesAdvancing(page, 'sheet:icon:Sleep.None');
     });
 
-    test('composes a beam along the stage line, and the frames advance', async ({ page }) => {
-        await openApp(page);
-        test.skip(
-            !(await assetsReachable(page, ['beam/manifest.json'])),
-            'beam/ manifest not published yet',
-        );
+    test('composes a beam along the stage line, and the frames advance', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['beam/manifest.json']);
 
         await enterHub(page);
         await page.evaluate(() => (window as any).__pmdTestApi.gallery.open('beams'));

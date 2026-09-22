@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * A base on real ground (design doc 33 §3, W5a).
@@ -92,7 +91,6 @@ async function approach(
 }
 
 async function reachHub(page: Page): Promise<void> {
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
@@ -108,10 +106,20 @@ async function openPlot(page: Page): Promise<void> {
     );
 }
 
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
+
 test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () => {
-    test('pick the forest, walk to the door, and put something in the yard', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page, ['feature/district/forest.png'])), 'game asset CDN unreachable here');
+    test('pick the forest, walk to the door, and put something in the yard', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/forest.png']);
 
         await reachHub(page);
 
@@ -237,9 +245,9 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         expect((await plotBase(page)).yard.blocked).toBeGreaterThan(0);
     });
 
-    test('visiting a base on another camp puts you on THEIR ground', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page, ['feature/district/forest.png'])), 'game asset CDN unreachable here');
+    test('visiting a base on another camp puts you on THEIR ground', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/forest.png']);
 
         await reachHub(page);
         await page.evaluate(async () => {

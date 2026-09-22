@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * Status badges e2e (design doc 30 §3.1, ticket A2).
@@ -48,25 +48,11 @@ async function badgeSprites(page: Page): Promise<SpriteSnap[]> {
 }
 
 test.describe('status badges (doc 30 §3.1)', () => {
-    test('sleep puts a playing icon badge over the leader and a chip in the HUD', async ({
-        page,
-    }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page, ['icon/Sleep.None.png'])), 'game asset CDN unreachable here');
+    test('sleep puts a playing icon badge over the leader and a chip in the HUD', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['icon/Sleep.None.png']);
 
-        // Charmander leader (not sleep-immune), quiz skipped — same path into
-        // Tiny Woods as dungeon-run.spec / status.spec.
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => {

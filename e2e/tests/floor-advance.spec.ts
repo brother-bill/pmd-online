@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * Floor-advance input regression (stairs bug): after the stairs teardown →
@@ -62,27 +62,12 @@ async function expectPlayerCanMove(page: Page): Promise<void> {
 }
 
 test.describe('floor advance keeps player input alive', () => {
-    test('stairs → floor 2: dungeon stays active and the player can move', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('stairs → floor 2: dungeon stays active and the player can move', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        // Arrange: skip the quiz so Play routes straight to the hub
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
-        // Main menu is a DOM lib-game-menu — click Play
-        await page.getByRole('option', { name: /^play$/i }).click();
-
-        // The hub binds Enter → dungeon select; scene creation is async, so
-        // keep knocking until the dialog answers
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-
-        // Party-confirmation panel (doc 08 §1): party + bag summary → Enter!
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
 
         // Floor 1 builds and the first entity sync lands in the store
         await page.waitForFunction(

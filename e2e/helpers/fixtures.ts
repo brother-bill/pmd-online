@@ -115,6 +115,16 @@ async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
             (window as any).__pmdTestApi.resetGame(args),
         { starter, beats: [...beats] },
     );
+    // `resetGame` walks home from a floor, a plot or a district, but it
+    // cannot walk in from the FRONT DOOR: a spec that reloaded the page (the
+    // pit's abandon-by-reload, the persistence pair) leaves the shared page
+    // on the main menu, where the way to the square is Play — and only after
+    // a starter exists, which the reset above has just re-stamped.
+    const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene());
+    if (scene !== 'HubWorldScene') {
+        const play = page.getByRole('option', { name: /^play$/i });
+        if (await play.isVisible().catch(() => false)) await play.click();
+    }
     await waitForHub(page, control);
 }
 

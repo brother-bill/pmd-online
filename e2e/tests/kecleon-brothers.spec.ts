@@ -1,7 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { requirePlayerPos, waitForPlayerControl, walkRoute, walkTo } from '../helpers/walk';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Two Kecleons behind one counter, and Chansey back by the gate (doc 32 §3,
@@ -121,19 +120,26 @@ async function leanInto(
     return at;
 }
 
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
+
 test.describe('the square after the owner corrections (doc 32 §3)', () => {
-    test('each Kecleon answers from his own side of the stall', async ({ page }) => {
+    test('each Kecleon answers from his own side of the stall', async ({ game }) => {
         // The square's painting and the leader's sheet off the CDN, on a
         // runner that renders in software — and still inside the suite's 90s
         // default, because every walk below is bounded and fails inside 20s
         // with its trail (`helpers/walk.ts`). What is left to wait for is
         // staging.
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
         // Act 1's opening beat owns the input on hub entry, and a probe
         // pressing into a cutscene stands still exactly like one pressing into
         // a wall (the pit spec, #606).
@@ -214,13 +220,10 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         await expect(tmShop).toHaveCount(0);
     });
 
-    test('the Team Register is back on the east road, and walkable to', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('the Team Register is back on the east road, and walkable to', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
         await page.getByRole('option', { name: /^play$/i }).click();
         await page.waitForFunction(

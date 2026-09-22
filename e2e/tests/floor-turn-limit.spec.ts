@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * The floor's clock, end to end (doc 30 §1.3).
@@ -64,23 +64,12 @@ async function stepOnce(page: Page): Promise<boolean> {
 }
 
 test.describe('the floor turn limit and the wind (doc 30 §1.3)', () => {
-    test('the last warning reaches the HUD, and the limit turn collapses the run', async ({
-        page,
-    }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('the last warning reaches the HUD, and the limit turn collapses the run', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
-        // Main menu → hub → Tiny Woods, same path as trap-step.spec
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => {

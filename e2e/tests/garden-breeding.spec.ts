@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { assetsReachable } from '../helpers/boot';
 
 /**
  * Flowers that breed (design doc 31 §2.1, ticket D4).
@@ -41,8 +41,6 @@ const MAX_NIGHTS = 40;
 
 /** Quiz → square → a cabin (tier 0 has no grid to place on) → the plot. */
 async function standOnThePlot(page: Page): Promise<void> {
-    await openApp(page);
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
@@ -115,10 +113,19 @@ async function plantAPair(page: Page): Promise<{ placed: number; roomId: string 
     });
 }
 
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
+
 test.describe('doc 31 D4 — genes, watering and the day roll', () => {
-    test('two watered blooms breed a seed overnight, and the Ledger remembers what opened', async ({
-        page,
-    }) => {
+    test('two watered blooms breed a seed overnight, and the Ledger remembers what opened', async ({ game }) => {
+        const { page } = game;
         // Over the 90s default: the plot has to stage off the CDN before a
         // single flower is planted, and then the whole point of the test is
         // the DAY ROLL — plant, water, sleep, re-read — which no amount of
@@ -273,9 +280,8 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         expect(ledger.wild).toEqual([]);
     });
 
-    test('the watering verb refuses without a can, and the seedling survives a reload', async ({
-        page,
-    }) => {
+    test('the watering verb refuses without a can, and the seedling survives a reload', async ({ game }) => {
+        const { page } = game;
         // Over the 90s default: the plot stages off the CDN, and then this
         // one RELOADS the page to prove the seedling survived — a second
         // full boot inside one test.

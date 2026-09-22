@@ -152,6 +152,30 @@ export class BaseScene extends Scene {
         this.transitionToKey(await this.addInjectableSceneIfNotExists(key, SceneClass), data);
     }
 
+    /**
+     * Back to the square from wherever this scene is (`__pmdTestApi.resetGame`).
+     *
+     * The e2e suite shares ONE page across the tests a worker runs
+     * (`e2e/helpers/fixtures.ts`), so the reset between two tests has to
+     * undo the last one's travel as well as its save. A dungeon has its own
+     * way out (`DungeonScene.leaveDebugRun`, which also stops the run); for
+     * a plot, a district or a house interior there is nothing to stop, and
+     * the honest reset is the transition the road home would have made.
+     *
+     * No `from` data, deliberately: an arrival spawn is a claim about where
+     * the player walked in, and a probe that did not walk anywhere should
+     * stand on the map's default spawn rather than at a road mouth.
+     *
+     * False when the square is not registered — that is the MAIN MENU, and
+     * getting to the hub from there is Play, not a transition.
+     */
+    returnToDebugHub(): boolean {
+        if (this.scene.key === Scenes.HubWorld) return true;
+        if (!this.scene.get(Scenes.HubWorld)) return false;
+        this.transitionToKey(Scenes.HubWorld);
+        return true;
+    }
+
     /** Transition to an already-registered scene key. */
     protected transitionToKey(target: string, data?: object): void {
         this.scene.transition({

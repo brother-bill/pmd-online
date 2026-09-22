@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
-import { assetsReachable } from '../helpers/boot';
+import { assetsReachable, enterDungeon } from '../helpers/boot';
 
 /**
  * Move wheel layout guard (hold Q).
@@ -12,25 +11,6 @@ import { assetsReachable } from '../helpers/boot';
  * until it collided with its neighbours — inside a wheel whose radius was
  * smaller than the boxes it held.
  */
-async function enterDungeon(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play$/i }).click();
-    const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-    await expect(async () => {
-        await page.keyboard.press('Enter');
-        await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
-    await tinyWoods.click();
-    await page.getByRole('button', { name: /enter!/i }).click();
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.dungeonState().dungeonActive === true,
-        { timeout: 60_000 },
-    );
-    await page.waitForTimeout(1200);
-}
 
 /**
  * The wheel only opens on the player's turn (tryOpen bails otherwise, with no
