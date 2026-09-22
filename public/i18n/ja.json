@@ -2357,6 +2357,7 @@
             "round": "ラウンド{{round}}",
             "your-move": "きみのばんだ！",
             "waiting": "{{names}}を まっています…",
+            "waiting-on": "⏳ {{names}}を まっています · のこり{{seconds}}びょう",
             "enemy-near": "⚔ てきが ちかい",
             "enemy-near-label": "てきが せんとうはんいに います",
             "mute": "{{name}}のチャットを ミュート",

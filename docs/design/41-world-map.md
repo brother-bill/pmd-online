@@ -2,7 +2,15 @@
 
 _Provenance: **written by a fleet job as a proposal**, not by the owner — fleet job #1047, 2026-09-22, from the owner's brief quoted below. **Design only: nothing under `src/` changes until the owner approves it and an implementation ticket exists.** Doc 18 is what happens when a fleet proposal is read as a work order. Three questions for the owner are at the end (§11)._
 
-**Status: design, not built.** Audited against `main` @ `39f4f21`.
+**Status: design, not built.** Audited against `main` @ `38110cd`.
+
+_Revised 2026-09-22 after merging `origin/main`, which landed
+`UI_OVERSIZE_TRACKING` (the design box is no longer clamped at 1920×1080 on
+a big monitor) and doc 29 §6e (where a detail card may sit). Both changed
+arithmetic this document depends on: §3.2's fit is no longer capped at 1,
+§6.3's target sizes were recomputed — an earlier draft reported 47 real px
+where the true figure is 24 on a portrait phone — and §3.3a moves the info
+card out of the southern band it was covering._
 
 Owner brief: *"make the game feel a lot nicer to progress through"* — replace
 the dungeon gate's list with a world map: scenery, one node per region, paths
@@ -11,9 +19,12 @@ opens that region's list.
 
 Companion reading: [doc 21 §2](21-progression-web.md) (regions, threads,
 gates — the data this map draws), [doc 29 §7a](29-retro-lists.md) (which
-roving model a surface picks, and why there is never a third),
-[doc 31 §3](31-decoration-objects.md) (the art pipeline and the sheet spec),
-[doc 32 §2](32-town-districts.md) (painted 1:1 maps at native 24 px, zoom 3),
+roving model a surface picks, and why there is never a third) and
+[§6e](29-retro-lists.md) (where a detail card may sit, and why "beside the
+thing you are reading" is the wrong answer), [doc 31 §3](31-decoration-objects.md)
+(the art pipeline and the sheet spec), [doc 32 §2](32-town-districts.md)
+(painted 1:1 maps at native 24 px, zoom 3), [doc 42 §2](42-art-backlog.md)
+(the house format for a generation prompt),
 `shared/config/ui-scale.config.ts` (design space vs screen space).
 
 ---
@@ -149,7 +160,12 @@ there. Edges are **derived**, not authored — `worldMapEdges()` walks
 4. no two node centres are closer than `WORLD_MAP.minNodeGap` (189 design px,
    §3.3), so a coordinate edit cannot silently overlap two hit boxes;
 5. every node's centre, plus its 120 px hit box, is inside 1920×1080;
-6. every `emblemKey` has an entry in the art table and vice versa.
+6. every `emblemKey` has an entry in the art table and vice versa;
+7. no node's hit box — nor its label box, on the side the table declares —
+   intersects `WORLD_MAP.cardRect` (§3.3a);
+8. at every supported container width, the derived on-screen node size and
+   gap satisfy SC 2.5.8 outright or by its spacing clause (§6.3's two
+   formulas, asserted rather than recited).
 
 ---
 
@@ -185,11 +201,33 @@ exists to avoid.
 
 The stage is a **fixed 1920×1080 design-px box** scaled by one factor to fit
 the design box — the DOM restatement of `Phaser.Scale.FIT`, which the canvas
-under it already does. `--map-fit` is `min(1, boxW/1920, boxH/1080)`, measured
+under it already does. `--map-fit` is `min(boxW/1920, boxH/1080)`, measured
 from the host element (CSS cannot divide two lengths) by an
 `afterRenderEffect` + `ResizeObserver`, exactly as `pageSize="auto"` measures
 its own box. Whatever the fit leaves over is filled with the scrim, so the
 letterbox reads as part of the map.
+
+**The fit is deliberately not capped at 1.** The design box is only
+1920×1080 on a container that size: above the design canvas
+`UI_OVERSIZE_TRACKING` (added 2026-09-22) splits the surplus, so a 2560×1440
+monitor computes magnification 3.46 and a **2217×1247** design box. A
+`min(1, …)` would pin the map at 1920×1080 inside that and letterbox it on
+every monitor better than the one it was authored on — the opposite of what
+the constant was changed to achieve.
+
+Uncapping it also buys an exact property. A source pixel lands on screen at
+`3 (the art's own ×3) × --map-fit × --ui-scale` device px, and since
+`--map-fit` is a box ratio and the box is `container / --ui-scale`, the
+scale **cancels**:
+
+```
+source pixel on screen = 3 × min(containerW/1920, containerH/1080)
+```
+
+— independent of magnification, of the player's preference, and of the
+tracking exponent. At 1920×1080 that is **3**, at 2560×1440 **4**, at 4K
+**6**: whole numbers on every common display, which is what keeps a pixel
+grid from shimmering. It is also the number §6.3's target sizes fall out of.
 
 Inside the stage, **do not multiply any length by `--map-fit`** — the
 transform already applied it. This is the same trap as `--ui-scale` inside
@@ -202,16 +240,23 @@ decided by a single question — *is it a picture, or is it words?*
 | Layer | Transform | Holds | Scales with the 1.4.4 preference? |
 |---|---|---|---|
 | **art** | `scale(--map-fit)` | backdrop, animated strips, the path SVG, node frames + emblems, the party marker | no — it always fills the container |
-| **chrome** | none (plain design space) | node **buttons** (hit box + short label + visually-hidden full name), the info card, the hint bar | yes — `calc(11px * var(--ui-font-scale))` etc. |
+| **chrome** | none (plain design space) | node **buttons** (hit box + short label + visually-hidden full name) and the info card, whose last line is the hint row | yes — `calc(11px * var(--ui-font-scale))` etc. |
 
 Chrome elements are positioned at `calc(var(--node-x) * var(--map-fit) +
 var(--map-ox))`, so a button sits exactly on its emblem while its *text* is
 free to grow. At the default preference both layers are at fit 1 and the
 distinction is invisible; at 2× on a 1080p screen the emblems stay 120 real
-px and the labels go from 33 to 66. Without the split, a map that always fills
-the screen would cancel the text-size preference outright — which is the
-accessibility failure this layout exists to avoid, and it is the reason the
-info card is chrome rather than something drawn on the stage.
+px (120 design px × fit 0.5 × scale 2) and the labels go from 33 to 66.
+Without the split, a map that always fills the screen would cancel the
+text-size preference outright — which is the accessibility failure this
+layout exists to avoid, and it is the reason the info card is chrome rather
+than something drawn on the stage.
+
+The same split is what lets the map benefit from `UI_OVERSIZE_TRACKING`
+without being redesigned for it: on a 1440p monitor the art goes from ×3 to
+×4 source pixels because the *container* grew, and the labels go from 33 to
+38 real px because `--ui-scale` grew. Two different mechanisms, and neither
+one has to know about the other.
 
 At `--map-fit < 0.75` the labels are the first thing that collides, so below
 that only the **focused** node shows one; the card carries every word at every
@@ -231,7 +276,7 @@ which is what keeps the two southern nodes' text off the bottom edge.
 | 3 | The Sealed Coast | 639, 945 | 213, 315 | above | grey shore, a sealed door in the cliff |
 | 4 | The Spine of the Sky | 891, 780 | 297, 260 | below | a ridge with weather *beneath* it |
 | 5 | The Riven Hours | 1119, 906 | 373, 302 | above | a plateau cracked into offset slabs |
-| 6 | The Northern Reach | 1425, 759 | 475, 253 | below | snowfield past a shifted boulder |
+| 6 | The Northern Reach | 1425, 759 | 475, 253 | **above** | snowfield past a shifted boulder |
 | 7 | The Lantern Marches | 1665, 531 | 555, 177 | below | wetland with lit lanterns |
 | 8 | The Riftfall Isles | 1431, 321 | 477, 107 | below | islands hanging over open water |
 | 9 | The Sunless Span | 1074, 405 | 358, 135 | below | flat country under permanent cloud |
@@ -243,43 +288,75 @@ No two road segments cross.
 
 Two decorative anchors, neither of them focusable: **Pokémon Square** at
 (225, 870) — the road's origin, so the map starts where the player is
-standing — and the **compass rose** at (1790, 960).
+standing — and the **compass rose** at (120, 1030), in the one corner
+nothing else claims.
+
+### 3.3a The card's rect is reserved, and the nodes are laid out around it
+
+The info card is fixed chrome in the **bottom-right**,
+`WORLD_MAP.cardRect = {x: 1360, y: 850, w: 540, h: 200}`, and no node's hit
+box may intersect it. That is a constraint on the *layout table above*, not
+a placement algorithm — which is the opposite of how the hover popout
+solves the same problem, and the difference is worth stating because the
+popout's reasoning is what rules out the obvious alternative.
+
+Doc 29 §6e settled it for a grid: a card **beside** a cell is where the next
+cell is, "because every neighbour of a cell in a grid is another cell", so
+the card leaves the cells entirely and anchors under the union of their
+rects — the empty band a grid always leaves at the bottom of its container.
+A map has no such band. Nodes are spread over the whole canvas on purpose;
+there is nowhere a following card could go that is not somewhere a node
+could be.
+
+So the map inverts it: **the card's rect is fixed first and the nodes are
+placed around it.** The original draft of this doc put the card across the
+bottom of the stage, which put it squarely on top of four nodes — the Pit,
+the Raid, the Sealed Coast and the Riven Hours, all of which live in the
+southern band by design, because that is where the road starts. Moving the
+card to the bottom-right clears all twelve: the nearest by x is the Riven
+Hours (right edge 1179, against the card's 1360) and the nearest by y is the
+Northern Reach (bottom edge 819, against the card's 850), whose label is
+flipped to `above` in the table so its *text* clears too.
+
+`world-map.config.spec.ts` asserts it (§2.4, item 7), which is the same
+assertion `hover-detail-placement.spec.ts` makes for the grid — "the card's
+rect intersects no cell's" — reached from the other end.
 
 ### 3.4 Sketch 1 — level one
 
 ```
  ┌──────────────────────── the stage: 1920 × 1080 design px ─────────────────────────┐
- │  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sky strip, 4 frames, drifting ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~   │
+ │ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sky strip, 4 frames, drifting ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~  │
  │                                                                                   │
- │   ◇World's Edge                                                                   │
- │     ╲                                                                             │
- │      ╲            ◆Hollow Crown                      ≈ ≈ ≈ ≈ ≈ ≈                  │
- │       ╲          ╱          ╲                      ≈ ◆Riftfall  ≈                 │
- │        `────────'            `────────◆Sunless Span  ≈   ╲    ≈                   │
- │                                                    ≈ ≈ ≈ ≈ ╲≈ ≈                   │
- │                                                             ╲                     │
- │                                                              ◆Lanterns            │
- │      ▲ ▲ ▲                                                  ╱ ·                   │
- │     ▲Sky Spine▲                            ●North Reach────'                      │
- │       ●             ╱ ╲                   ╱                                       │
- │  ╱───'  `───╲      ╱   `─────────────────'                                        │
- │ ●Hometown    ╲    ╱                                                               │
- │ │  ·          ●Riven Hours                                                        │
- │ │  ·                                                                              │
- │ ∞Pit    ●Sealed Coast                                                             │
- │   ╲    ╱                                                                          │
- │    ✦Raid   ≈ ≈ ≈ ≈ ≈ ≈ sea strip, 8 frames ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈       🧭     │
- ├───────────────────────────────────────────────────────────────────────────────────┤
- │ ┌── info card (chrome layer — scales with the text preference) ──────────────┐    │
- │ │ THE NORTHERN REACH                                    Region · Tiers 4–6   │    │
- │ │ 9 of 13 open · 1 route                                                     │    │
- │ │ ▸ You are here                                                             │    │
- │ └────────────────────────────────────────────────────────────────────────────┘    │
- │  A Open   B Back to the square   ←/→ Move along the road                          │
+ │              ◇World's Edge                                                        │
+ │                ╲                                                                  │
+ │                 `──────◆Hollow Crown                      ≈ ≈ ≈ ≈ ≈ ≈ ≈           │
+ │                              ╲                           ≈  ◆Riftfall  ≈          │
+ │                               `─────◆Sunless Span────────≈─'     ╲      ≈         │
+ │                                                          ≈ ≈ ≈ ≈ ╲≈ ≈ ≈           │
+ │                                                                   ╲               │
+ │                                                                    ◆Lanterns      │
+ │                                                                   ╱               │
+ │                     ▲ ▲ ▲                    North Reach●────────'                │
+ │                    ▲Sky Spine▲                         ╱                          │
+ │                       ●──────╲                        ╱                           │
+ │     ●Hometown────────╱        ╲                      ╱                            │
+ │     │  ·                       ●Riven Hours─────────'  ┌── info card ───────────┐ │
+ │    ∞Pit  `──────────●Sealed Coast                      │ THE NORTHERN REACH     │ │
+ │      ╲    ╱                                            │ Region · Tiers 4–6     │ │
+ │       ✦Raid  ≈ ≈ ≈ ≈ sea strip, 8 frames ≈ ≈ ≈ ≈ ≈ ≈   │ 9 of 13 open · 1 route │ │
+ │  🧭                                                     │ ▸ You are here         │ │
+ │                                                        │ A Open · B Back · ←/→  │ │
+ │                                                        └────────────────────────┘ │
  └───────────────────────────────────────────────────────────────────────────────────┘
 
    ● open   ◆ open, every dungeon cleared   ◇ shut   ∞ Pit   ✦ Raid
    ───── road between two arrived regions      ····· road to a shut region
+
+   The card is FIXED in the bottom-right and the nodes are laid out around it
+   (§3.3a) — it never follows the cursor, so it can never cover the node the
+   cursor is heading for. Its last line is the hint row; there is exactly one
+   chrome rect on this screen, which is the one the layout spec reserves.
 ```
 
 Focus order is the left column of §3.3, top to bottom: Pit, Raid, then the
@@ -543,11 +620,43 @@ pan would break the fixed correspondence between a hit box and the emblem
 under it, and there is nothing off-screen to pan to.
 
 Hit boxes are **120 × 120 design px**, centred on the node, never closer than
-189 px apart. At the smallest magnification the model can produce — a 390 px
-phone, floor 1.17, `--ui-scale` 0.39 — that is **47 × 47 real CSS px**,
-comfortably over SC 2.5.8's 24 × 24 minimum. (Stated as the measured number
-rather than claimed as "44 px": the emblem art is 120 design px, and the hit
-box is the emblem, so the two cannot drift.)
+189 design px apart — the emblem's own size and the layout's own minimum gap,
+so the target and the art cannot drift apart.
+
+On screen both of those are multiplied by `--map-fit × --ui-scale`, which
+§3.2 showed is just `min(containerW/1920, containerH/1080)`. So the real
+target size is **a fixed fraction of the container** and nothing else:
+
+```
+node   = containerW / 16      (width-bound; containerH / 9 when height-bound)
+gap    = containerW × 0.0984
+```
+
+| container | node | gap |
+|---|---|---|
+| 3840×2160 | 240 px | 378 px |
+| 1920×1080 | 120 px | 189 px |
+| 1366×768 | 85 px | 134 px |
+| 844×390 — landscape phone | 43 px | 68 px |
+| 390×844 — portrait phone | 24 px | 38 px |
+| 320×568 — narrowest supported | 20 px | 31 px |
+
+SC 2.5.8 asks 24 × 24 CSS px, and the node meets it outright on any
+container at least **384 px** wide. Below that it is carried by the same
+criterion's **spacing exception**: a 24 px circle centred on each node
+intersects no other node's circle for as long as the gap exceeds 24 px,
+which holds down to a 244 px container — comfortably under the 320 px the
+app supports at all. So the map passes at every size, by the criterion
+outright on all but the narrowest phones and by its spacing clause there.
+
+This corrects an earlier draft of this section, which multiplied 120 design
+px by `--ui-scale` alone and reported 47 px. That dropped `--map-fit`, and
+the fit is exactly the term that shrinks on a phone: the portrait design box
+is 1000 design px wide (`3 × UI_REFLOW_WIDTH / 0.96`, whatever the handset),
+so the stage is fitted to about half size before `--ui-scale` is applied at
+all. The real number is 24, not 47, and the difference is the whole margin —
+which is why the two lines above belong in `world-map.config.spec.ts` as an
+assertion over the supported container widths rather than in prose.
 
 ---
 
@@ -593,6 +702,16 @@ vice versa. One `panelClass` (`pmd-dialog-pane--dock-left` / `--dock-right`)
 sets the CDK position and a 160 ms `translateX` + fade; under reduced motion
 it is the fade alone. The map behind it dims to 55% and the chosen node keeps
 its focus ring, so closing the panel lands the cursor back where it was.
+
+**Why this panel may cover nodes when the info card may not** (§3.3a). Doc 29
+§6e's rule is about a card that appears while the pointer is *browsing*:
+there, anything adjacent is somewhere the cursor is about to be, so the card
+has to leave. This panel is modal — it dims the map, takes the arrows, and
+until it closes there is no next node to travel to. Covering half the
+continent costs nothing because nothing behind it is reachable. The only
+node that must stay visible is the one the player just pressed, which is
+exactly what choosing the far side guarantees. Same criterion, opposite
+answer, because the two surfaces appear at different moments.
 
 Closing carries the chosen `DungeonDef` — or nothing — back out through the
 map, which resolves the same promise `hub-world.scene.ts:2182` already
@@ -649,12 +768,15 @@ not as a dimmed colour"* — made specific.
 - **Contrast.** Labels are white on a painted backdrop, so each sits on an
   opaque `--hud-panel-bg` plate with 6 px of padding — the contrast is then a
   property of the plate, not of whatever the painter put under it, and it is
-  measurable once instead of per-pixel. Same for the card and the hint bar.
+  measurable once instead of per-pixel. Same for the card.
 - **Focus visible (2.4.7, 2.4.11).** The one shipped idiom: 2 px
   `--pmd-gold`, inset 3 px, with the hit box carrying `--pmd-ring-clearance`
   so the ring never lands on the emblem.
-- **Target size (2.5.8).** §6.3 — 120 design px, 47 real px at the worst
-  magnification the model produces.
+- **Target size (2.5.8).** §6.3 — the node is `containerW/16` real px, so it
+  meets 24 × 24 outright at 384 px of container and up, and is carried by the
+  criterion's spacing clause on the narrower phones (the gap never falls
+  under 24 px above a 244 px container). Both numbers are a spec assertion,
+  not prose.
 - **Reduced motion (2.3.3).** `prefers-reduced-motion: reduce` pins both
   animated strips to frame 0, stops the node idle cycle, replaces the
   travelling road highlight with a static brighter stroke, and turns the
@@ -678,7 +800,7 @@ whole chain was testable while `title-intro.mp4` did not exist.
 
 - `shared/config/world-map.config.ts` + `world-map.config.spec.ts` (§2.4).
 - `WorldMapOverlayComponent` in `.overlay-wrapper`: fitted stage, two layers,
-  SVG roads, node buttons, labels, info card, hint bar, scrim.
+  SVG roads, node buttons, labels, the info card (hint row included), scrim.
 - Placeholders are **drawn in CSS** — a flat two-tone landmass silhouette
   from the node positions, and a `border-radius` disc per node with the
   state silhouettes approximated. No network, no missing-asset path.
@@ -744,6 +866,16 @@ Operator-side, in `~/pokemon-assets`; `feature/` is hand-managed, so this is
 Judge at game scale before uploading: `serve-staging.sh` + `?assets=http://localhost:8788`
 puts them in the running game at ×3, which is the only size the judgement
 means anything at.
+
+**These seventeen files are a list, not yet a work order.** Doc 42 (written
+the same day, independently) is what a work order looks like once the design
+is agreed: §2 there fixes the prompt format — one ready-to-paste block per
+asset, with the grid, the footprint, the colour family and the one sentence
+of subject — and §9 the land-it order. Turning this table into that is a
+W2 task and should reuse doc 42's format verbatim rather than inventing a
+second one; the one thing doc 42's furniture rows do not have to say, and
+every row here does, is **where on the backdrop the motif must land**, which
+is §3.3's source-coordinate column.
 
 ---
 

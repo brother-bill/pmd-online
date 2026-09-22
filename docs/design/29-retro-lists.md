@@ -331,8 +331,12 @@ consequences:
   game-font text and gets `0.625`.
 - **Target size.** Chevrons are authored at 44px min-width/height, the same
   box `board-grid.component.ts:110-113` already uses inside a zoomed pane.
-  That renders at 44 × magnification device px — ≥57 at the legibility
-  floor (`MIN_UI_MAGNIFICATION = 1.3`) and larger throughout the range.
+  That renders at 44 × magnification device px. The floor is
+  `uiMagnificationFloor(containerWidth)`, not a flat `MIN_UI_MAGNIFICATION`
+  — on a phone it is capped by the screen's layout budget
+  (`UI_LAYOUT_WIDTH`), bottoming out at 0.768 on the narrowest supported
+  320px container — so the worst case is 33.8 device px, still clear of SC
+  2.5.8's 24, and it is ≥57 from a 542px-wide container upward.
 - **The `pageSize` ceiling — the honest limitation.** The frame caps at
   `92dvh × --ui-dialog-zoom-inv` (dungeon-select asks for 70dvh), so at the
   top of the scale range or on a short viewport a too-large `pageSize`
@@ -983,7 +987,10 @@ because a grid is a new way to overflow one.
 
 ---
 
-## §6d The hover popout: the pane, beside the cell (2026-09-22)
+## §6d The hover popout: the pane, at the cell (2026-09-22)
+
+> Where the card is placed moved the same day — §6e. This section is the
+> behaviour; that one is the geometry.
 
 The owner, after playing §6c:
 
@@ -1039,13 +1046,16 @@ construction: both read `cells()[cursor()]`.
 | obligation | how |
 |---|---|
 | Dismissible | Escape closes the popout — and is consumed ONLY while one is up, so Escape still closes the dialog the rest of the time |
-| Hoverable | positions put the card BESIDE the cell (a card below it sits where a row-sweep is going next), and leaving the grid starts a `BALANCE.hoverDetailDismissGraceMs` grace the card cancels when the pointer arrives |
+| Hoverable | the card is out of the cells entirely (§6e), so the trip onto it crosses a real gap: leaving the grid starts a `BALANCE.hoverDetailDismissGraceMs` grace the card cancels on arrival, and leaving the CARD starts the same grace, which a cell cancels on arrival |
 | Persistent | nothing times it out; it ends on pointer-leave, focus-leave, scroll, a press, or Escape |
 
 `BALANCE.hoverDetailOpenDelayMs` (150ms) is paid by the FIRST cell only —
 crossing a grid on the way to Close opens nothing, and moving cell to cell
 re-anchors in the same task, so a sweep is one card following the pointer
-rather than N of them flickering.
+rather than N of them flickering. The grace on the way OUT of the card is
+the other half of that: without it, the card closed the moment the pointer
+left it and the next cell paid the open delay again, so every change of
+direction stuttered once.
 
 ### Coarse pointers: nothing, and a pane that moved
 
@@ -1079,7 +1089,112 @@ The sweep that produced the adopter list:
 | Guild register (`team-management-dialog`) | `PmdGridWindowDirective` + a row MENU (§7c) | follow-up: its rows carry their own facts, so a popout would need a `PmdHoverDetail` per row rather than per cursor |
 
 So the pattern's home is the icon grid: three surfaces put an item's words in
-a footer, and all three now put them beside the item as well.
+a footer, and all three now put them next to the item as well.
+
+---
+
+## §6e Where the popout goes, and why not beside the cell (2026-09-22)
+
+§6d shipped with the card BESIDE the hovered cell — right-of-cell first,
+then left, then below — and the reasoning written into the position table
+was that a player reading a grid sweeps ALONG a row, so a card under the
+cell sits where the pointer is going next.
+
+That is true of the ROW and exactly wrong about the GRID. Beside a cell is
+where the next CELL is. Sweeping a row was a sweep straight into the card,
+and because the card is deliberately hoverable (1.4.13) it took the pointer
+events the cells wanted: reading three items in a row meant fighting the
+panel that existed to make reading them easy.
+
+There is no position adjacent to a cell that a browsing pointer does not run
+into, because **every neighbour of a cell in a grid is another cell.** So
+the card leaves the cells entirely.
+
+### The rule
+
+`shared/components/hover-detail/hover-detail-placement.ts`, a pure function
+of measured rects:
+
+| axis | anchored to | rule |
+|---|---|---|
+| y | the UNION of the grid's cell rects, clipped to the container | a `BALANCE.hoverDetailGapPx` gap BELOW it; above it when there is no room below; the side with more room when neither fits, clamped into the viewport |
+| x | the hovered CELL's centre | clamped into the grid CONTAINER, then into the viewport |
+
+Three things about that table are the whole design:
+
+- **The cells' union, not the container.** The container is the
+  `flex: 1 1 0` box `PmdIconGridDirective` host-binds, so it owns the rest
+  of the pane and its last row stops well short of its bottom edge.
+  Anchoring to the cells puts the card in that empty space — under the last
+  row, a row's height from the pointer — instead of down where the footer
+  pane it stands in for already is. Measured on the built app at 1920x1080
+  (`scripts/probe-hover-detail.cjs`): a 573px container holding 276px of
+  rows, so the card lands 153px above the container's own bottom edge and
+  250 above the footer.
+- **Clamped to the container, not to the cells.** A half-full grid still
+  lets the card travel the full width of the box, so it stays under the
+  column being read rather than bunching up under the occupied corner.
+- **x tracks and y does not.** Sweeping a row slides the card sideways and
+  never moves it up or down, which is what makes a sweep read as one card
+  following the pointer.
+
+And nothing the pointer can reach by moving from one cell to another is ever
+under the card — from any direction, not just along a row. That is what
+lets the trip back off the card be a re-anchor (§6d's 1.4.13 table) rather
+than a fight.
+
+### How it reaches CDK
+
+The function emits the two candidate `ConnectedPosition`s against the GRID
+HOST, preferred side first, and the directive rewrites
+`LibOverlayConfig.positions` in place before each open — the controller
+reads that array inside `open()`, so there is no second positioning
+mechanism and no change to `lib-overlay-controller.ts`.
+
+Both sides are emitted because the card is re-pointed at a new cell BEFORE
+the consumer's cursor has moved (§6d: `pointerover` beats `pointerenter`),
+so the height the math measured is the previous item's. CDK re-measures the
+real pane, takes the first position that completely fits, and
+`LibOverlayController` re-runs that on the next animation frame — by which
+time the new content has rendered. The function's side is the intent; CDK's
+choice between the two is the correction. Its WIDTH needs no correction and
+must not start needing one: the card states `20em` rather than growing to
+its text, which is what makes measuring it one cursor move behind exact.
+
+### What is measured, and where the numbers came from
+
+`hover-detail-placement.spec.ts` checks the math against 4xN grids at the
+three viewports §6.1 measures in, and **every rect in its fixture was measured
+on the built app** by `scripts/probe-hover-detail.cjs` rather than invented
+— a 660px card against 564px of cells, a container a third taller than its
+rows. The exhaustive assertion is the one the ticket is about: from every
+cell of a 4x3 grid, at every viewport, the card's rect intersects no cell's.
+
+| viewport | magnification | grid container | last row ends | card top |
+|---|---|---|---|---|
+| 1920x1080 | 3 | 234–807 | 510 | 518 |
+| 844x390 | 1.3 | 97–276 | 216 | 224 |
+| 390x844 | 1.17 | 147–727 | 367 | 375 |
+
+(Kangaskhan storage, 20 items; the Kecleon counter measures the same way on
+its own shelf. `cellsCovered` is 0 in all six.)
+
+`above` is rare in these dialogs and that is a property of the layout rather
+than an oversight — a grid starts just under its dialog's header, so the
+room above the cells is a header's worth while the room below them is the
+rest of the pane. It is rare enough that it was checked by FORCING it
+(`hoverDetailPositions` returning `[above, below]` for one build) rather
+than left to the first player who found it: card bottoms landed at 226, 89
+and 139 against cell tops of 234, 97 and 147 — the gap exactly, on all
+three. That is the one thing worth confirming in a browser here, because
+`overlayY: 'bottom'` pins an edge CDK computes as
+`originPoint.y - height + offsetY`, and getting that convention backwards
+would misplace the card by its own height with nothing else to notice.
+
+The case that actually bites is *neither* side: a full grid on a short
+viewport, where the card is clamped into the viewport and `placement.fits`
+is false. The overlap is then exactly the deficit, which is what CDK's own
+`withPush` would have done anyway.
 
 ---
 
