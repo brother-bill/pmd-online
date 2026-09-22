@@ -8,6 +8,10 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import { UnlockLedgerService } from '../unlock-ledger/unlock-ledger.service';
 import { decideSyncAction } from './sync-decision';
 import type { SyncAction } from './sync-decision';
+import { readLastSynced, stampForUser, writeLastSynced } from './last-synced';
+import type { LastSyncedStamp } from './last-synced';
+import { sameSaveContent, saveContentHash } from './save-content';
+import { ReconcileLease } from './reconcile-lease';
 
 /** Checkpoint pushes coalesce to at most one per this window (doc 09 §2). */
 const PUSH_THROTTLE_MS = 5 * 60 * 1000;
@@ -29,7 +33,7 @@ export interface SaveConflict {
 }
 
 export type SyncOutcome =
-    | { action: 'push' | 'restore-silent'; done: true }
+    | { action: 'push' | 'restore-silent' | 'in-sync'; done: true }
     | { action: 'offer-restore'; done: false; serverBlob: PmdSaveBlob }
     | { action: 'offline'; done: true };
 
@@ -63,6 +67,12 @@ export class SyncService {
 
     /** Reconciliation in flight; every push waits on it. See `pushSnapshot`. */
     private reconciling: Promise<unknown> | null = null;
+
+    /** The resolution pass itself, so a second caller joins it (`runResolve`). */
+    private resolvePass: Promise<SyncOutcome> | null = null;
+
+    /** This tab's claim on being THE reconciler for the device. */
+    private readonly lease = new ReconcileLease();
 
     private readonly _conflict = signal<SaveConflict | null>(null);
     /**
@@ -109,11 +119,32 @@ export class SyncService {
      * refresh token into a signed-out device, and reconciling against a
      * session the server has already rejected would push nothing and offer
      * nothing while still holding the push gate shut.
+     *
+     * Only one tab per device does this (`ReconcileLease`). A second tab
+     * waits for the first to finish — including for the player to ANSWER a
+     * prompt it raised — and then reconciles against a server that now holds
+     * the accepted snapshot, which resolves to `in-sync` and asks nothing.
+     * The push gate stays shut throughout, which is the point: a follower
+     * that pushed while the decision was open would be making it.
      */
     private async reconcileRestoredSession(): Promise<void> {
         await this.auth.sessionReady;
         if (!this.auth.isSignedIn()) return;
-        await this.runResolve();
+        if (!this.lease.acquire()) {
+            await this.lease.waitForRelease();
+            // Whether or not the retake succeeds (a third tab may have got
+            // there first) this pass now runs: its job after the wait is to
+            // RE-READ, and a re-read that finds nothing to ask costs one GET.
+            this.lease.acquire();
+        }
+        try {
+            await this.runResolve();
+        } finally {
+            // An unanswered offer keeps the lease — the question is still
+            // open, and it is the question no second tab may duplicate.
+            // `keepServerSave`/`keepLocalSave` release it with the answer.
+            if (!this._conflict()) this.lease.release();
+        }
     }
 
     /**
@@ -224,6 +255,12 @@ export class SyncService {
             }
             if (res.ok) {
                 this.lastPushAt = Date.now();
+                // The server now holds THIS blob, so this device has nothing
+                // to be asked about next boot. Recorded from the server's own
+                // echo when it sends one, because the stamp has to match what
+                // a later GET will report — and from the blob we sent
+                // otherwise, which is what api-time stores verbatim.
+                this.rememberSynced((await echoedSavedAt(res)) ?? blob.savedAt, blob);
                 // The unlock audit ledger rides the checkpoint (owner
                 // 2026-09-21). Here rather than on its own timer because a
                 // successful PUT is proof of the two things a flush needs — a
@@ -294,11 +331,25 @@ export class SyncService {
     }
 
     /**
-     * The resolution, gated. The gate closes BEFORE the first await, so a
-     * `markDirty()` timer firing in the same tick is already blocked.
+     * The resolution, gated and DEDUPED. The gate closes BEFORE the first
+     * await, so a `markDirty()` timer firing in the same tick is already
+     * blocked; the pass itself is shared, so a sign-in landing mid-boot joins
+     * the boot pass instead of opening a second one.
+     *
+     * That sharing is what the docblock above has always claimed and what the
+     * code did not do: two passes each pull, each raise an offer, and the
+     * second one's `_conflict.set` overwrites the first — so the answer the
+     * player gives resolves a conflict object nobody is holding, and the pass
+     * that raised the surviving one never learns it was answered.
      */
     private runResolve(): Promise<SyncOutcome> {
-        return this.hold(this.resolveNow());
+        if (this.resolvePass) return this.resolvePass;
+        const pass: Promise<SyncOutcome> = (this.resolvePass = this.hold(this.resolveNow()).finally(
+            () => {
+                if (this.resolvePass === pass) this.resolvePass = null;
+            },
+        ));
+        return pass;
     }
 
     private async resolveNow(): Promise<SyncOutcome> {
@@ -307,42 +358,82 @@ export class SyncService {
             this.save.getProfile(),
             this.save.isFreshInstall(),
         ]);
+        const stamp = this.acceptedStamp();
 
         const action: SyncAction = decideSyncAction({
             serverSavedAt: serverBlob?.savedAt ?? null,
             localUpdatedAt: profile.updatedAt,
             localIsFresh,
+            lastSyncedSavedAt: stamp?.savedAt ?? null,
         });
 
+        if (action === 'in-sync' && serverBlob) {
+            // The server holds the snapshot this device accepted. Nothing to
+            // ask — but there may still be something to SEND, so the local
+            // save is weighed against what it looked like when we accepted.
+            const local = await this.buildSaveBlob();
+            if (this.unchangedSinceSync(local, stamp, serverBlob)) {
+                return { action: 'in-sync', done: true };
+            }
+            // Played since: push, and do not spend a history slot otherwise
+            // (api-time rotates its history on every `savedAt` change).
+            return this.pushDuringResolve();
+        }
         if (action === 'push') {
-            const pushed = await this.putSnapshot();
-            // A 409 here means the pull lied to us — an unreachable GET reads
-            // as "no server save", and a stale tab or a slow clock gets past
-            // decideSyncAction on its own. The server caught what we did not,
-            // so ask rather than report a flat failure.
-            const raised = this._conflict();
-            if (raised) return { action: 'offer-restore', done: false, serverBlob: raised.server };
-            return pushed ? { action: 'push', done: true } : { action: 'offline', done: true };
+            return this.pushDuringResolve();
         }
         if (action === 'restore-silent' && serverBlob) {
             await this.restoreFromServer(serverBlob);
             return { action: 'restore-silent', done: true };
         }
         if (serverBlob) {
-            this._conflict.set({ server: serverBlob, local: await this.buildSaveBlob() });
+            const local = await this.buildSaveBlob();
+            // Belt and braces behind the stamp: a device with no stamp yet
+            // (first boot after this fix shipped, cleared storage, a second
+            // browser profile) can still be holding a byte-identical save,
+            // and an either/or between two identical saves is a question with
+            // no answer. Not the fix — `putSave`'s register reconciliation
+            // can legitimately alter what the server stores — but it costs
+            // one comparison and it removes a prompt nobody could answer.
+            if (sameSaveContent(local, serverBlob)) {
+                this.rememberSynced(serverBlob.savedAt, local);
+                return { action: 'in-sync', done: true };
+            }
+            this._conflict.set({ server: serverBlob, local });
             return { action: 'offer-restore', done: false, serverBlob };
         }
         return { action: 'offline', done: true };
+    }
+
+    /**
+     * The push half of a resolution, and the 409 it can come back with.
+     *
+     * A 409 here means the pull lied to us — an unreachable GET reads as "no
+     * server save", and a stale tab or a slow clock gets past
+     * decideSyncAction on its own. The server caught what we did not, so ask
+     * rather than report a flat failure.
+     */
+    private async pushDuringResolve(): Promise<SyncOutcome> {
+        const pushed = await this.putSnapshot();
+        const raised = this._conflict();
+        if (raised) return { action: 'offer-restore', done: false, serverBlob: raised.server };
+        return pushed ? { action: 'push', done: true } : { action: 'offline', done: true };
     }
 
     /** The prompt's "use the cloud save" branch. */
     async keepServerSave(): Promise<void> {
         const pending = this._conflict();
         if (!pending) return;
-        await this.restoreFromServer(pending.server);
-        // Cleared only after the import lands: a push racing in between would
-        // be pushing a half-replaced save.
-        this._conflict.set(null);
+        try {
+            await this.restoreFromServer(pending.server);
+            // Cleared only after the import lands: a push racing in between
+            // would be pushing a half-replaced save.
+            this._conflict.set(null);
+        } finally {
+            // Answered — another tab may now reconcile against the save this
+            // one just accepted.
+            this.lease.release();
+        }
     }
 
     /**
@@ -356,11 +447,69 @@ export class SyncService {
     async keepLocalSave(): Promise<boolean> {
         if (!this._conflict()) return false;
         this._conflict.set(null);
-        return this.putSnapshot({ fork: true });
+        try {
+            // The fork's own `savedAt` is what the server will hold from here,
+            // and `putSnapshot` records it — so the next boot recognises this
+            // device's save instead of offering the same fork again.
+            return await this.putSnapshot({ fork: true });
+        } finally {
+            this.lease.release();
+        }
     }
 
     async restoreFromServer(blob: PmdSaveBlob): Promise<void> {
         await this.save.importBlob(blob);
+        // Stamp AFTER the import, and stamp the save as it now reads locally
+        // rather than the blob as it arrived: `importBlob` normalises a few
+        // fields on the way in (a missing `heldItem` becomes null, `progress`
+        // gains its id), so hashing the incoming blob would make the very
+        // next boot see a local save that "differs" and spend a PUT saying
+        // nothing. `savedAt` is still the server's — it is the server's
+        // snapshot we are recognising.
+        this.rememberSynced(blob.savedAt, await this.localBlobOr(blob));
+    }
+
+    /** The local save as a blob, or `fallback` if it cannot be assembled. */
+    private async localBlobOr(fallback: PmdSaveBlob): Promise<PmdSaveBlob> {
+        try {
+            return await this.buildSaveBlob();
+        } catch {
+            return fallback;
+        }
+    }
+
+    // ─── "have we already agreed with this cloud save?" (doc 09 §2) ───
+
+    /** The local stamp, when it speaks for the account now signed in. */
+    private acceptedStamp(): LastSyncedStamp | null {
+        return stampForUser(readLastSynced(), this.auth.user?.()?.id ?? null);
+    }
+
+    private rememberSynced(savedAt: string, content: PmdSaveBlob): void {
+        writeLastSynced({
+            savedAt,
+            contentHash: saveContentHash(content),
+            userId: this.auth.user?.()?.id ?? null,
+        });
+    }
+
+    /**
+     * Has this device played since the snapshot it last synced?
+     *
+     * The stamp's content hash is the primary answer — it describes the LOCAL
+     * save at that moment, so it compares like with like. Falling back to the
+     * server blob covers a stamp written before there was a hash to write
+     * (or by a build that could not compute one): identical content is still
+     * nothing to send.
+     */
+    private unchangedSinceSync(
+        local: PmdSaveBlob,
+        stamp: LastSyncedStamp | null,
+        server: PmdSaveBlob,
+    ): boolean {
+        const hash = saveContentHash(local);
+        if (stamp?.contentHash && hash && stamp.contentHash === hash) return true;
+        return sameSaveContent(local, server);
     }
 
     /**
@@ -382,5 +531,20 @@ export class SyncService {
         } catch {
             /* offline — the local claim already went through */
         }
+    }
+}
+
+/**
+ * The `savedAt` api-time reports back for an accepted PUT, when it reports
+ * one. Null for every other answer — an older build, a proxy's HTML, a body
+ * already consumed — and the caller then trusts the stamp it sent, which is
+ * the value the server stores.
+ */
+async function echoedSavedAt(res: Response): Promise<string | null> {
+    try {
+        const body = (await res.json()) as { savedAt?: unknown };
+        return typeof body?.savedAt === 'string' ? body.savedAt : null;
+    } catch {
+        return null;
     }
 }
