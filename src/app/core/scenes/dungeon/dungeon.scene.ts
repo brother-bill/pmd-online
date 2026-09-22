@@ -237,6 +237,7 @@ import {
 import {
     getPMDSpriteInfo,
     getPMDMove,
+    pmdGenerations,
     getPMDSpecies,
     iqGroupFor,
     clampIq,
@@ -4837,6 +4838,51 @@ export class DungeonScene extends BaseScene {
     /** Is a trap/object sprite drawn on this tile? (probe assert). */
     trapSpriteAt(x: number, y: number): boolean {
         return this.objectManager?.hasObjectAt(x, y) ?? false;
+    }
+
+    /**
+     * A move of `type` that the LIVE particle manifest has no sheet for, so
+     * swinging it exercises the type fallback (doc 30 §1.7, and
+     * `__pmdTestApi.sheetlessMove`).
+     *
+     * Asked of the running game rather than hard-coded, because the set of
+     * such moves is the whole point of the fallback and it SHRINKS on
+     * purpose: #221 authored 137 real particleKeys and took Fire Punch —
+     * which `move-vfx-and-floor-card.spec.ts` had named since #81 — out of
+     * the set, so the probe was asserting that a move with a sheet used a
+     * fallback. It had nothing to do with the host's load. Returns null when
+     * the type has no unauthored move left, which is the one honest answer
+     * to "show me the fallback" at that point.
+     *
+     * Melee-and-damaging only: the spec swings at empty air and reads what
+     * burst on the tile, which a Status move does not do; and a type with a
+     * BEAM fallback (Electric) draws a bolt INSTEAD of the burst, so its
+     * moves would resolve nothing here.
+     */
+    debugSheetlessMove(
+        type: string,
+    ): { move: string; key: string; fallbackKey: string } | null {
+        for (const entry of pmdGenerations.get(9).moves) {
+            if (entry.type !== type || entry.category === 'Status') continue;
+            const move = getPMDMove(entry.name);
+            const { particleKey, particleFallbackKey } = move;
+            if (
+                !particleKey ||
+                !particleFallbackKey ||
+                move.beamKey ||
+                move.beamFallbackKey ||
+                move.animationType !== 'melee'
+            )
+                continue;
+            const resolved = this.particleLoader.resolveKeysWithFallback(
+                particleKey,
+                particleFallbackKey,
+            );
+            if (resolved.usedFallback) {
+                return { move: move.name, key: particleKey, fallbackKey: particleFallbackKey };
+            }
+        }
+        return null;
     }
 
     /**
