@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import type Phaser from 'phaser';
 import { vi } from 'vitest';
 import { ACCESSORIES } from '../../../config/accessories.config';
+import { BALANCE } from '../../../config/balance.config';
 import { PokemonAccessoryRig } from './pokemon-accessory-rig';
 import type { OffsetData } from './accessory-pose';
 import { PMDAnimationDriver } from './pmd-animation-driver';
@@ -35,8 +36,9 @@ function rigScene() {
     });
     let offsets: OffsetData | undefined = walkOffsets;
     const readOffsets = vi.fn(() => offsets);
-    const mount = (defs = [ACCESSORIES[0]]) => new PokemonAccessoryRig(
+    const mount = (defs = [ACCESSORIES[0]], depthOffset?: number) => new PokemonAccessoryRig(
         scene as unknown as Phaser.Scene, body as unknown as Phaser.GameObjects.Sprite, defs, readOffsets,
+        ...(depthOffset === undefined ? [] : [depthOffset]),
     );
     return { scene, body, events, images, mount, readOffsets, setOffsets: (value: OffsetData | undefined) => { offsets = value; } };
 }
@@ -165,6 +167,46 @@ describe('PokemonAccessoryRig', () => {
         driver.setAccessories([]);
         expect(f.events.listenerCount('postupdate')).toBe(0);
         expect(f.images[2].destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes the ROOM's depth bracket, and hands its images over to be mirrored", () => {
+        // A dungeon draws mons at a flat 10 with effects at 9.5/10.5, so the
+        // default 0.1 is a tenth of the nearest gap. A y-sorted room spends
+        // 0.01 of depth per 16px row, so the same bracket is a quarter of the
+        // club's whole floor — a hat drawn over every dancer between its
+        // wearer and the camera (owner 2026-09-22).
+        const f = rigScene();
+        const loose = f.mount();
+        expect(f.images[0].setDepth).toHaveBeenLastCalledWith(10 + BALANCE.accessoryDepthOffset);
+        const tight = f.mount([ACCESSORIES[0]], BALANCE.accessoryDepthOffsetSorted);
+        expect(f.images[1].setDepth).toHaveBeenLastCalledWith(
+            10 + BALANCE.accessoryDepthOffsetSorted,
+        );
+        // …and the club's polished floor needs the images themselves to
+        // mirror — a reflection of the body alone is a bare head.
+        expect(tight.images).toEqual([f.images[1]]);
+        loose.destroy();
+        tight.destroy();
+
+        // A room may say which bracket it wants before OR after the wardrobe
+        // lands (the club's ghosts set it at spawn, the walker when its sheet
+        // arrives), so a live rig has to move either way.
+        const scene = f.scene as unknown as Phaser.Scene;
+        const driver = new PMDAnimationDriver(scene, new PokemonSpriteManager(scene, '0025'));
+        driver.initSprites(0, 0);
+        driver.setAccessories(['straw-hat']);
+        expect(driver.accessoryImages()).toHaveLength(1);
+        const mounted = driver.accessoryImages()[0];
+        driver.setAccessoryDepthOffset(BALANCE.accessoryDepthOffsetSorted);
+        expect(mounted.destroy).toHaveBeenCalledTimes(1);
+        expect(driver.accessoryImages()[0]).not.toBe(mounted);
+        // Idempotent: the same offset must not churn the rig, because a room
+        // sets it on every spawn and every wardrobe change.
+        const rebuilt = driver.accessoryImages()[0];
+        driver.setAccessoryDepthOffset(BALANCE.accessoryDepthOffsetSorted);
+        expect(driver.accessoryImages()[0]).toBe(rebuilt);
+        driver.setAccessories([]);
+        expect(driver.accessoryImages()).toHaveLength(0);
     });
 
     it('reads offsets for the displayed variant instead of whichever variant just finished loading', () => {

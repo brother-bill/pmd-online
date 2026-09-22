@@ -9,11 +9,35 @@
  */
 import type { ClubFloorDef, SpotlightDef } from '../../../shared/config/rhythm.config';
 import { CLUB_PULSE } from '../../../shared/config/rhythm.config';
+import { selectAccessories } from '../../../shared/config/accessories.config';
 import {
     SHADOW_DEPTH_GAP,
     WALKER_FEET_DY,
     districtActorDepth,
 } from '../district/district-plumbing';
+
+/**
+ * What the club puts ON THE WIRE about what you are wearing (owner 2026-09-22:
+ * "Wardrobe items aren't reflected in the Stadium dance floor. Is it
+ * replicated to other players for them to see too?").
+ *
+ * The club's half of the answer was missing, and missing in a way that mostly
+ * worked: presence is a MERGE, so a dancer's hat survived only because the
+ * Guild Grounds had written the field on its way out (`DistrictScene`'s
+ * `applyLeaderAppearance`). Reload and rejoin from inside the room, join a
+ * party from inside it, or change leader or wardrobe while it is live, and the
+ * field was never written by anybody — the local avatar changed hat and every
+ * other client went on drawing the old one, or none.
+ *
+ * The same normalisation the wire applies on arrival (`parseAccessoryIds`),
+ * applied before it leaves: a room that broadcasts an id the catalogue does
+ * not have, or two hats, is a room whose peers all render something else. An
+ * empty list is the meaningful "nothing, deliberately" — see the no-leader
+ * branch in `ClubScene.bindWardrobe`.
+ */
+export function wardrobePresence(ids: readonly string[]): { accessories: string } {
+    return { accessories: selectAccessories(ids).map(def => def.id).join(',') };
+}
 
 /**
  * Where a spotlight points, in degrees from straight down.
