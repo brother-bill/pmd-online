@@ -476,12 +476,13 @@ export const STONE_TABLE = itemTable('Mega stones and evolution items',
 export const THROWABLE_TM_TABLE = itemTable('Ammunition and TMs',
     i => i.category === 'throwable' || i.category === 'tm');
 /**
- * The Key and the boxes (doc 30 §1.3.3–§1.3.4). Their own table because they
- * are the only items in the game that are spent somewhere other than the
- * bag — one at a door, the rest at a counter — and the catalogue spec
- * requires every non-furniture row to be listed exactly once.
+ * The Key, the boxes (doc 30 §1.3.3–§1.3.4) and the Link Box (owner,
+ * 2026-09-22). Their own table because they are the only items in the game
+ * that are spent somewhere other than the bag — one at a door, one on a pair
+ * of moves, the rest at a counter — and the catalogue spec requires every
+ * non-furniture row to be listed exactly once.
  */
-export const KEY_BOX_TABLE = itemTable('Keys and deposit boxes',
+export const KEY_BOX_TABLE = itemTable('Keys, deposit boxes and the Link Box',
     i => i.category === 'key' || i.category === 'box');
 
 /** The Specs, found by the flags the engine gates on — never by id. */
@@ -1038,8 +1039,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: STONE_TABLE,
             difference: 'Mega Evolution is a mode you enter the dungeon in, not a once-per-battle transformation. There is no Key Stone and no mid-fight button; you buy the stone in town, equip it, and it holds until you unequip it.',
             note: 'Wands are a category the game does not have at all. Boxes and the keys that open sealed chambers do exist now — they have their own table below.' },
-            { title: 'Keys and deposit boxes', paragraphs: [
+            { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
                 'A Key opens one sealed staircase and is then gone. Keys are found on dungeon floors, rarely, and no counter in town sells one: the sealed chamber is meant to be a thing you stumble into prepared, not a thing you buy your way into.',
+                'A Link Box joins one pair of moves and is then gone too, spent from the Link Moves page of the ground menu rather than from the bag. Unlike a Key it is ordinary stock: the green Kecleon sells them and dungeon floors drop them at the same modest rate. Breaking a link needs no box.',
                 'A deposit box cannot be opened where you find it. Carry it out of the dungeon and Xatu, in the south-east of the square, will open it for nothing and keep nothing. What is inside is one item drawn from the box’s tier: the nifty, heavy and dainty boxes hold something you can otherwise only buy or earn — a Max Reviver Seed, a vitamin, a ribbon, a band — and the rarer boxes hold an evolution item or a Mega stone.',
                 'Only the three plainest boxes turn up on dungeon floors. The rest are what a sealed chamber is for, which is also what a Key is for. A run that ends in a faint loses the box with everything else.',
             ], table: KEY_BOX_TABLE,
@@ -1072,7 +1074,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A move you forget is not gone. Electivire keeps a counter on the Guild Grounds and will give back any level-up move the Pokémon has already reached the level for, at ${BALANCE.relearnCost.toLocaleString('en')} Poké a move. Any team may use that page: it only hands back something the Pokémon already had.`,
                 `The same counter sells egg moves — the ones a line hatches knowing and can never learn at any level — at ${BALANCE.eggMoveCost.toLocaleString('en')} Poké each, to ${RANK_TIERS.find(t => t.tier === BALANCE.eggMoveRankTier)?.name ?? `tier ${BALANCE.eggMoveRankTier}`}-rank teams and up. They are read from the mainline egg list of the line's first form, so a Charizard is offered what a Charmander hatches with.`,
                 `Moves can be linked in the ground menu: up to ${BALANCE.maxLinkedMoves} adjacent slots chained together fire in sequence on a single turn, each paying its own PP. The whole chain is taxed ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy — every move in it, not just the later ones — though a move that never misses still never misses. A chain stops early if its user is knocked out partway through.`,
-            ], difference: 'Explorers of Sky has no egg moves at all, and its relearner is free. Egg moves here are read from the main-series egg learnset of the line’s first form, and both counters charge — the walk to the relearner is four seconds in this game, and a free one would make every move choice reversible for nothing.' },
+                'Linking in a dungeon costs a Link Box, and each link eats one: a two-move chain is one box, a three-move chain is two. Link Boxes are found on dungeon floors and sold by the green Kecleon in the square. Breaking a link gives nothing back and costs nothing, so a chain you regret is free to undo — and an empty bag still lets you take one apart.',
+            ], difference: 'Explorers of Sky has no egg moves at all, and its relearner is free. Egg moves here are read from the main-series egg learnset of the line’s first form, and both counters charge — the walk to the relearner is four seconds in this game, and a free one would make every move choice reversible for nothing. Linking costs an item here, which is Rescue Team’s rule rather than Sky’s: Sky arranges links at a counter in town, while this game arranges them out in the dungeon — and the Link Box is what doing it there costs.' },
             { title: 'Evolution', paragraphs: [
                 'Evolution happens at the Luminous Spring in town and never inside a dungeon. A member that meets its conditions is listed there with a preview of what it becomes.',
                 'Four kinds of condition are recognised, taken from the original games rather than from the main series: a level; an IQ threshold, which means Gummis; a specific item, which is consumed; or the catch-all Luminous Ribbon, which stands in for trade and friendship evolutions. Gender and known-move conditions are read too, so Burmy becomes Wormadam or Mothim as it should.',
@@ -1359,7 +1362,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'No item or skill reveals an unmet trap on the minimap. Traps you have already found are marked, and stay marked for the floor; the trap-spotting glasses of the original games are not in this one, and the X-Ray pair shows items and Pokémon only.',
                 'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',
                 'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
-                `Move linking arranges adjacent slots only, the way the original games draw it, and caps a chain at ${BALANCE.maxLinkedMoves} moves rather than a full moveset.`,
+                `Move linking arranges adjacent slots only, the way the original games draw it, and caps a chain at ${BALANCE.maxLinkedMoves} moves rather than a full moveset. Each link made in a dungeon spends a Link Box, an item the original games have too.`,
                 'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',
                 'The dungeon log speaks your language, but most of its lines have not been translated into Spanish or Japanese yet and fall back to the English text; and the names inside every line — a Pokémon, a move, an item, a trap — stay English whatever the sentence around them is in.',
             ] },
