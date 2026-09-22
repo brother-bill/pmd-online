@@ -47,7 +47,7 @@ test.describe('expedition loot comes home to the bag', () => {
         });
 
         await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
+        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
         await expect(async () => {
             await page.keyboard.press('Enter');
             await expect(tinyWoods).toBeVisible({ timeout: 1000 });

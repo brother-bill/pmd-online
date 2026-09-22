@@ -64,7 +64,7 @@ test.describe('confusion redirects the leader (doc 07 §1)', () => {
 
         // Main menu → hub → Tiny Woods, same path as status.spec
         await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
+        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
         await expect(async () => {
             await page.keyboard.press('Enter');
             await expect(tinyWoods).toBeVisible({ timeout: 1000 });
