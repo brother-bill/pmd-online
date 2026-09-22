@@ -53,6 +53,26 @@ import {
 /** `devices['Desktop Chrome']`'s own viewport — the project default. */
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 } as const;
 
+/**
+ * Tests a shared page may run before it is thrown away and re-booted.
+ *
+ * The one thing a per-test browser context was quietly buying besides
+ * isolation: a fresh renderer heap. A page that runs forty tests does not
+ * have one — every floor's tileset, every district's map and every sprite
+ * atlas passes through the same texture manager, `unloadAllExcept` frees a
+ * key only when its LAST holder goes, and the WebGL context, the audio graph
+ * and RxDB's own caches all grow with it. Measured here on a 32 GB box: a
+ * 95-test run at `--workers=2` put 2.5 GB into swap and then
+ * `chrome-headless-shell` took a SIGTRAP — eleven specs died at once with
+ * "Target crashed", none of them related and none of them at fault.
+ *
+ * Twelve is chosen against that: a worker in this suite runs ~48 tests, so
+ * it pays four boots instead of forty-eight, and the heap never gets near
+ * where it was when the renderer died. Lower it if a crash comes back; the
+ * number is a memory bound, not a schedule.
+ */
+const RECYCLE_AFTER_TESTS = 12;
+
 export interface GameFixture {
     /** The shared page, standing in the square with a fresh save. */
     readonly page: Page;
@@ -97,6 +117,8 @@ export interface ResetOptions {
 interface WorkerGame extends GameFixture {
     page: Page;
     assetsOk: boolean;
+    /** Tests run on the CURRENT page — see `RECYCLE_AFTER_TESTS`. */
+    served: number;
     /**
      * The context the page lives in — tracked because `resetOrReboot` can
      * replace BOTH after a test poisons the page, and a teardown that closed
@@ -154,17 +176,21 @@ async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
  * worker that earned it.
  */
 async function resetOrReboot(game: WorkerGame, opts: ResetOptions): Promise<void> {
-    try {
-        await resetTo(game.page, opts);
-        return;
-    } catch (cause) {
-        console.warn(`[fixtures] reset failed, re-booting the shared page: ${cause}`);
+    if (game.served < RECYCLE_AFTER_TESTS) {
+        try {
+            game.served++;
+            await resetTo(game.page, opts);
+            return;
+        } catch (cause) {
+            console.warn(`[fixtures] reset failed, re-booting the shared page: ${cause}`);
+        }
     }
     const browser = game.context.browser()!;
     await game.context.close();
     const replacement = await bootContext(browser, opts);
     game.context = replacement.context;
     game.page = replacement.page;
+    game.served = 1;
 }
 
 /** A context + a page already standing in the square. */
@@ -187,6 +213,7 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
                 page,
                 context,
                 assetsOk,
+                served: 0,
                 async skipWithoutAssets(paths?: readonly string[]) {
                     const ok = paths
                         ? this.assetsOk && (await assetsReachable(this.page, paths))
