@@ -12,8 +12,11 @@ import {
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { CLUB_WALK } from '../../../shared/config/rhythm.config';
-import { sortClubActor } from './club-stage';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { sortClubActor, wardrobePresence } from './club-stage';
 import { PeerGhostLayer } from '../district/peer-ghosts';
+import { SHADOW_DEPTH_GAP } from '../district/district-plumbing';
 import type { GhostSprite, PeerGhostOptions } from '../district/peer-ghosts';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
@@ -211,6 +214,67 @@ describe('the club in the scene registry', () => {
     });
 });
 
+// ───────────────────────────────────── the club broadcasts its OWN wardrobe
+
+describe('what the club says you are wearing', () => {
+    /**
+     * Owner 2026-09-22: "Wardrobe items aren't reflected in the Stadium dance
+     * floor. Is it replicated to other players for them to see too?"
+     *
+     * Every client already DRESSES its ghosts off presence (the block below),
+     * and the local avatar has been wardrobe-bound since it shipped. The
+     * missing half was in between: the club never wrote the field, so a hat
+     * reached the party only because the Guild Grounds wrote it on the way
+     * through and presence merges. `ClubScene.bindWardrobe` writes it now, and
+     * this is the value it writes.
+     */
+    it('is the wire form of the ids, so the other client parses back what we sent', () => {
+        const ids = ['straw-hat', 'gold-pendant'];
+        expect(wardrobePresence(ids)).toEqual({ accessories: 'straw-hat,gold-pendant' });
+        // The round trip is the contract: `PeerGhostLayer.step` parses this
+        // string, and a peer wearing something else is the bug.
+        expect(parseAccessoryIds(wardrobePresence(ids).accessories)).toEqual(ids);
+    });
+
+    it('says the empty string for a leader with nothing on — never nothing at all', () => {
+        // Presence is a MERGE. "Send no field" keeps whatever the last map
+        // said, so a bare-headed leader has to be stated to be heard.
+        expect(wardrobePresence([])).toEqual({ accessories: '' });
+        expect(parseAccessoryIds(wardrobePresence([]).accessories)).toEqual([]);
+    });
+
+    it('refuses an id the catalogue does not have, and a second hat', () => {
+        // The same normalisation the receiving end applies, applied before it
+        // leaves: whatever this room broadcasts is what every other client
+        // will draw, and there is no second chance to disagree.
+        expect(wardrobePresence(['not-a-hat']).accessories).toBe('');
+        expect(wardrobePresence(['straw-hat', 'ribbon-hat']).accessories).toBe('straw-hat');
+    });
+});
+
+// ─────────────────────────────── a hat belongs to ONE body, in a y-sorted room
+
+describe('where an accessory sorts on this floor', () => {
+    it('brackets its own body by less than the gap to its own shadow', () => {
+        // The club y-sorts every body into ~25.3–25.7 (`sortClubActor`), a
+        // hundredth of a depth per 16px row. The dungeon's 0.1 bracket — flat
+        // depths, mons at 10 — is a QUARTER of this whole room, so a hat
+        // wearing it sorts over every dancer between its wearer and the
+        // camera. See `BALANCE.accessoryDepthOffsetSorted`.
+        const floor = { y: 700, depth: 0, setDepth(d: number) { floor.depth = d; return floor; } };
+        const front = { y: 900, depth: 0, setDepth(d: number) { front.depth = d; return front; } };
+        sortClubActor(floor, undefined, CLUB_WALK.scale);
+        sortClubActor(front, undefined, CLUB_WALK.scale);
+
+        const band = front.depth - floor.depth;
+        expect(BALANCE.accessoryDepthOffset).toBeGreaterThan(band / 4);
+        expect(BALANCE.accessoryDepthOffsetSorted).toBeLessThan(band / 100);
+        // Under the shadow gap, so a `behind` hat still draws over its own
+        // body's shadow and can never reach the next body.
+        expect(BALANCE.accessoryDepthOffsetSorted).toBeLessThan(SHADOW_DEPTH_GAP);
+    });
+});
+
 // ────────────────────────── entering the club clears the outdoor presence ghost
 
 describe('entering the club clears the outdoor presence ghost', () => {
@@ -364,6 +428,43 @@ describe('a ghost on the dance floor', () => {
         expect(sorted.at(-1)!.depth).toBeGreaterThan(behind);
         // …and the label rode along instead of staying where it was built.
         expect(labels[0]!.y).toBeGreaterThan(800);
+    });
+
+    it('arrives DRESSED — the hat is on the first frame, not the second', async () => {
+        const layer = clubLayer();
+        // One render and one tick of the microtask queue: the sheet resolves
+        // and `spawn` builds the body. Deliberately NO second render, so the
+        // only thing that can have dressed this ghost is the spawn itself —
+        // a body that waits for the next `step` is drawn bare-headed for a
+        // frame, in a room whose whole point is being looked at.
+        layer.render([peer({ accessories: 'straw-hat,gold-pendant' })]);
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(layer.snapshot()[0]?.accessories).toEqual(['straw-hat', 'gold-pendant']);
+    });
+
+    it('arrives FACING where the peer says, because a facing can hide a hat', async () => {
+        // Both hats render `behind` the head for an up-facing and the pendant
+        // is hidden outright (`accessories.config`), so a ghost pinned to
+        // 'down' at spawn is a body wearing something nobody can see.
+        const layer = clubLayer();
+        layer.render([peer({ dir: 'left', accessories: 'straw-hat' })]);
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(layer.snapshot()[0]?.direction).toBe('left');
+    });
+
+    it('keeps a peer wearing what they changed into, and takes a hat off', async () => {
+        const layer = clubLayer();
+        await settle(layer, [peer({ accessories: 'straw-hat' })]);
+        expect(layer.snapshot()[0]?.accessories).toEqual(['straw-hat']);
+
+        layer.render([peer({ accessories: 'ribbon-hat' })]);
+        expect(layer.snapshot()[0]?.accessories).toEqual(['ribbon-hat']);
+
+        // …and the empty string is a real instruction, not a missing field.
+        layer.render([peer({ accessories: '' })]);
+        expect(layer.snapshot()[0]?.accessories).toEqual([]);
     });
 
     it('snaps rather than skates when a peer warps across the room', async () => {

@@ -33,6 +33,7 @@
  *   node scripts/mp-two-clients.mjs --headless --watch --seconds 90
  *   node scripts/mp-two-clients.mjs --dungeon --dupe-probe   # thrown-gift dupe
  *   node scripts/mp-two-clients.mjs --dungeon --revive       # co-op revive
+ *   node scripts/mp-two-clients.mjs --stadium       # + the wardrobe scenario
  *
  * Flags:
  *   --url <u>       default http://localhost:4201
@@ -40,6 +41,10 @@
  *   --watch         poll both clients and report only DISAGREEMENTS
  *   --dungeon       after pairing, take both into Tiny Woods
  *   --items         run the floor-item scenario (implies --dungeon)
+ *   --stadium       run the Stadium wardrobe scenario: A equips accessories,
+ *                   both walk to the dance floor, and what each client draws
+ *                   on the OTHER's body is compared — equipped outside,
+ *                   changed inside, and across a reload → rejoin
  *   --boss          run the boss-arena spawn scenario (implies --dungeon):
  *                   both jump to the arena, sit through the cutscene, and
  *                   the tiles they end up on are compared across clients
@@ -61,7 +66,7 @@
  *
  * This is a DEBUG harness, not a spec: it asserts nothing and fails nothing.
  * It exists so a human (or an agent) can watch two clients disagree — with
- * THREE exceptions, each of which drives a scenario end to end and exits
+ * the exceptions below, each of which drives a scenario end to end and exits
  * non-zero on a real result:
  *
  *  - `--dupe-probe` reproduces the thrown-gift duplication (see `dupeProbe`
@@ -73,6 +78,9 @@
  *    left them, which is the one bug a screenshot of ONE client cannot show.
  *  - `--revive` drives the co-op revive end to end (doc 10 §5): the notice,
  *    the bag picker, and the refund when the host refuses.
+ *  - `--stadium` asks whether a hat is replicated at all — what one client
+ *    wears against what the other one DRAWS, which is a question no single
+ *    browser can answer (owner 2026-09-22).
  */
 
 import { createRequire } from 'node:module';
@@ -133,6 +141,7 @@ const HEADLESS = flag('headless');
 const WATCH = flag('watch');
 const ITEMS = flag('items');
 const BOSS = flag('boss');
+const STADIUM = flag('stadium');
 const DUNGEON = flag('dungeon') || ITEMS || BOSS;
 const WALK = flag('walk');
 const ADVANCE = Number(opt('advance', '0'));
@@ -350,6 +359,181 @@ async function runItemScenario(host, guest) {
 }
 
 /**
+ * The Stadium wardrobe scenario (owner report 2026-09-22).
+ *
+ * "Wardrobe items aren't reflected in the Stadium dance floor. Is it
+ * replicated to other players for them to see too? We need that multiplayer
+ * feature working. Don't we have a peer multiplayer test script that might
+ * help us with this?" — this is that script, and this is that scenario.
+ *
+ * The question has two halves and they fail separately, which is why every
+ * step below asks BOTH clients:
+ *
+ *  - **Do I see it on me?** `sceneSprites('accessory:')` is the rig's own
+ *    images in the live scene (`PokemonAccessoryRig` names every one of them
+ *    `accessory:<id>`), with the properties that decide whether a player
+ *    actually saw it — `visible`, `alpha`, and the depth it sorted to.
+ *  - **Do they see it on me?** `worldGhosts()` is what the OTHER client's
+ *    dance floor is drawing, `accessories` being the ids that client's driver
+ *    accepted rather than the string that arrived on the wire.
+ *
+ * Three cases, and the ORDER is the argument. Walking in from the Guild
+ * Grounds is the one path that worked before this pass, because the district
+ * wrote `accessories` on its way out and presence is a merge — so it is the
+ * weakest check here, and the two after it are the ones that were broken:
+ *
+ *  1. equip outside → walk in: both clients agree on the hat.
+ *  2. equip INSIDE the club: the club has to broadcast its own wardrobe, or
+ *     the change reaches nobody (it used to update the local driver only).
+ *  3. reload → rejoin → walk back in: a client that never touched a district
+ *     after the refresh still has to arrive dressed.
+ *
+ * `equipAccessories` is used rather than `previewAccessories` on purpose: a
+ * preview is a scene-local push at one driver, saves nothing and broadcasts
+ * nothing, so a scenario built on it would pass with the feature entirely
+ * unbuilt.
+ */
+async function runStadiumScenario(a, b) {
+    const failures = [];
+    const check = (label, ok, detail = '') => {
+        console.log(`  ${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+        if (!ok) failures.push(label);
+    };
+
+    /** Equip for real — the save the wardrobe dialog writes. */
+    const equip = (c, ids) =>
+        c.page.evaluate(list => window.__pmdTestApi.equipAccessories(list), ids);
+    /** This client's own rig images, as the player would see them. */
+    const worn = c => c.page.evaluate(() => window.__pmdTestApi.sceneSprites('accessory:'));
+    /** What this client draws for everybody ELSE on its dance floor. */
+    const ghosts = c => c.page.evaluate(() => window.__pmdTestApi.worldGhosts());
+    const scene = c => c.page.evaluate(() => window.__pmdTestApi.currentScene());
+
+    /**
+     * Presence is a 50ms position tick and a 3s heartbeat, and a wardrobe save
+     * is broadcast the moment it lands — but a ghost is also a CDN sprite
+     * fetch. Poll; a fixed sleep here is either a flake or a tax.
+     */
+    const settles = async (fn, timeout = 20_000) => {
+        const deadline = Date.now() + timeout;
+        for (;;) {
+            if (await fn().catch(() => false)) return true;
+            if (Date.now() > deadline) return false;
+            await new Promise(r => setTimeout(r, 250));
+        }
+    };
+    /** Does `watcher` draw exactly `ids` on the one ghost it can see? */
+    const seesAccessories = (watcher, ids) => async () => {
+        const seen = await ghosts(watcher);
+        return seen.length === 1 && seen[0].accessories?.join(',') === ids.join(',');
+    };
+
+    /** Square → Guild Grounds → the Stadium, by the doors, on both clients. */
+    const walkIn = async c => {
+        await until(c.page, () => window.__pmdTestApi.currentScene() === 'HubWorldScene', {
+            label: `${c.tag} square`,
+            timeout: 90_000,
+        });
+        await c.page.evaluate(() => window.__pmdTestApi.openRoad('north'));
+        await until(
+            c.page,
+            () => window.__pmdTestApi.currentScene() === 'DistrictNorthScene',
+            { label: `${c.tag} Guild Grounds`, timeout: 90_000 },
+        );
+        await c.page.evaluate(() => window.__pmdTestApi.openDistrictStation('stadium'));
+        await until(c.page, () => window.__pmdTestApi.currentScene() === 'ClubScene', {
+            label: `${c.tag} dance floor`,
+            timeout: 90_000,
+        });
+    };
+
+    console.log('\n  ── the Stadium: is a hat replicated to the other player? ──\n');
+
+    // ── 1: equipped outside, worn inside, seen by the other client ──────────
+    const HAT = ['straw-hat', 'gold-pendant'];
+    const accepted = await equip(a, HAT);
+    check('A equips a hat and a pendant', accepted.join(',') === HAT.join(','), String(accepted));
+
+    await walkIn(a);
+    await walkIn(b);
+    check('both clients are on the dance floor', (await scene(a)) === 'ClubScene' && (await scene(b)) === 'ClubScene',
+        `A=${await scene(a)} B=${await scene(b)}`);
+
+    // On A's own body: the rig exists, and it is drawable. Named images, not
+    // a count — B is on this floor too, and a room where the OTHER player's
+    // hat is the one being counted would pass with A's missing.
+    const aWorn = await worn(a);
+    check(
+        'A is wearing both accessories in the room',
+        HAT.every(id => aWorn.some(s => s.name === `accessory:${id}`)),
+        aWorn.map(s => s.name).join(' ') || 'nothing',
+    );
+    check(
+        'and they are actually drawn (visible, not transparent)',
+        aWorn.length > 0 && aWorn.every(s => s.visible && s.alpha > 0),
+        aWorn.map(s => `${s.name} vis=${s.visible} a=${s.alpha} d=${s.depth}`).join(' | '),
+    );
+
+    // THE question. Before this pass B saw them only because the Guild
+    // Grounds had broadcast the field on the way through.
+    check('B sees them on A', await settles(seesAccessories(b, HAT)),
+        JSON.stringify(await ghosts(b)));
+
+    // A hat belongs to ONE body: it must sort within a hair of its wearer, or
+    // it draws over whoever is dancing between them (the club's y-sort band is
+    // ~25.3–25.7 for the whole floor).
+    // `sceneSprites` matches a SUBSTRING, and the shadow is named
+    // `club-avatar-shadow` — and is added first, so a bare [0] is the shadow.
+    const aBody = (
+        await a.page.evaluate(() => window.__pmdTestApi.sceneSprites('club-avatar'))
+    ).find(s => s.name === 'club-avatar');
+    check(
+        'the accessories sort with the body, not across the room',
+        !!aBody && aWorn.every(s => Math.abs(s.depth - aBody.depth) < 0.01),
+        aBody ? `body ${aBody.depth} vs ${aWorn.map(s => s.depth).join(', ')}` : 'no avatar',
+    );
+
+    // ── 2: the wardrobe CHANGES while the club is live ──────────────────────
+    const SWAP = ['ribbon-hat'];
+    await equip(a, SWAP);
+    check('A swaps hats without leaving the dance floor',
+        await settles(async () => (await worn(a)).length === SWAP.length));
+    // The gap this scenario exists for: the club's bind used to update its own
+    // driver and never touch presence, so this change reached nobody.
+    check('B sees the swap', await settles(seesAccessories(b, SWAP)),
+        JSON.stringify(await ghosts(b)));
+
+    // ── 3: A reloads and comes back ─────────────────────────────────────────
+    //
+    // A refresh drops every scene A was in, so nothing it did outdoors is
+    // standing any more: whatever B sees after this, the club said.
+    note('reloading A inside the club…');
+    await a.page.reload({ waitUntil: 'domcontentloaded' });
+    await until(a.page, () => window.__pmdTestApi !== undefined, {
+        label: 'A test api after reload',
+        timeout: 90_000,
+    });
+    await a.page.evaluate(() => {
+        window.__mpDebug = true;
+    });
+    await a.page.getByRole('option', { name: /^play$/i }).click();
+    const rejoined = await settles(
+        () => a.page.evaluate(() => window.__pmdTestApi.partyState().rejoin.status === 'rejoined'),
+        90_000,
+    );
+    check('A rejoins its party on its own', rejoined);
+    await walkIn(a);
+    check('B still sees the hat on the dancer who reloaded',
+        await settles(seesAccessories(b, SWAP)), JSON.stringify(await ghosts(b)));
+    // …and the other direction, which has never been asserted anywhere: B is
+    // wearing nothing, and A must draw exactly that rather than a stale hat.
+    check('A sees B, bare-headed', await settles(seesAccessories(a, [])),
+        JSON.stringify(await ghosts(a)));
+
+    return failures;
+}
+
+/**
  * The boss-arena spawn scenario (owner report 2026-09-21).
  *
  * "When we load into a boss cutscene, after the scene ends and the fight
@@ -506,6 +690,30 @@ async function main() {
         }
         const left = await c.page.locator('[role=dialog]').count();
         if (left) note(`${c.tag}: ${left} dialog(s) still open`);
+    }
+
+    // ── the Stadium ────────────────────────────────────────────────────────
+    //
+    // Before the dungeon block on purpose: this one is about the TOWN, and a
+    // party that has gone underground cannot walk to the dance floor.
+    if (STADIUM) {
+        const failures = await runStadiumScenario(a, b);
+        if (failures.length) {
+            console.log(`\n  ${failures.length} Stadium wardrobe step(s) FAILED\n`);
+            for (const f of failures) console.log(`      ${f}`);
+            await browser.close();
+            process.exit(1);
+        }
+        console.log('\n  all Stadium wardrobe steps passed\n');
+        // The scenario is the whole run only when nothing else was asked for
+        // (the `--items` rule, and its reason).
+        if (
+            !WATCH && SECONDS === 0 && !DUNGEON &&
+            !RELOAD && !KILL_HOST && !DUPE_PROBE && !REVIVE && !WALK && ADVANCE <= 0
+        ) {
+            await browser.close();
+            return;
+        }
     }
 
     if (DUNGEON) {
