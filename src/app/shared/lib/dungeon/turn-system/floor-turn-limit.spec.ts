@@ -129,6 +129,18 @@ describe('floor turn limit — the three warnings (doc 30 §1.3)', () => {
         }
     });
 
+    it('a warning is only a warning — the run is still live after the last one', async () => {
+        // Was the middle of `e2e/tests/floor-turn-limit.spec.ts`: 50 turns
+        // out, the banner is up and the floor goes on. Nothing is settled.
+        const { turnsLeft, key } = WARNINGS[WARNINGS.length - 1];
+        const { engine, banners, endReasons, isActive, stepFrom } = makeEngine();
+        await stepFrom(LIMIT - turnsLeft - 1);
+        expect(banners).toEqual([key]);
+        expect(endReasons).toEqual([]);
+        expect(isActive()).toBe(true);
+        expect((engine as never as { running: boolean }).running).toBe(true);
+    });
+
     it('warns once per floor, not once per turn past the threshold', async () => {
         const { turnsLeft, key } = WARNINGS[2];
         const { banners, stepFrom, tick } = makeEngine();
@@ -203,6 +215,16 @@ describe('floor turn limit — the counter across rebuilds and resumes', () => {
     it('a fresh engine starts the floor at zero (this is the floor-advance reset)', () => {
         const { engine } = makeEngine();
         expect(engine.getTurnsOnFloor()).toBe(0);
+    });
+
+    it('a fresh engine runs the shipped clock until a floor says otherwise', () => {
+        // The boss arena, the dojo mat and the Pit each call setFloorTurnLimit;
+        // a regular dungeon floor gets this default. (The browser smoke in
+        // `e2e/tests/dungeon-run.spec.ts` reads it back off a real Tiny Woods
+        // floor, which is the half that proves the scene did not zero it.)
+        const { engine } = makeEngine();
+        expect(engine.getFloorTurnLimit()).toBe(BALANCE.floorTurnLimit);
+        expect(engine.getFloorTurnLimit()).toBeGreaterThan(0);
     });
 
     it('setSpawnerContext still restarts the clock when a floor is built', () => {

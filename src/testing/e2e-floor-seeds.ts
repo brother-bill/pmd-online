@@ -56,6 +56,9 @@ export const SECONDARY_TERRAIN_RUN_SEED = 20260905;
  * east of the spawn, so the first press ends the measurement window and the
  * probe reports "the floor gave too small a window to measure". A pin that
  * works needs a floor worth pinning.
+ *
+ * `e2e/tests/dungeon-run.spec.ts` pins it too: its three-turn smoke needs an
+ * open tile beside the spawn, which the six clear tiles each way guarantee.
  */
 export const TURN_PACING_RUN_SEED = 20260987;
 

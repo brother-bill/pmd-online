@@ -134,6 +134,51 @@ describe('status badge rig (doc 30 §3.1, A2)', () => {
         ]);
     });
 
+    /*
+     * The three below were the live-scene half of `e2e/tests/status-badges.
+     * spec.ts`: nothing over a healthy head, sleep puts ONE visible, playing
+     * `Sleep.None` badge up, and the per-tick `updateStatusIndicator` storm
+     * does not stack a sprite per call. That the strip has more than one
+     * frame to play is `status-badge-icons.spec.ts` (the shipped manifest).
+     */
+    it('draws nothing over a head with nothing wrong with it', async () => {
+        rig.setStatuses([]);
+        await settle();
+
+        expect(fake.sprites).toEqual([]);
+        expect(fake.loads).toEqual([]);
+    });
+
+    it('sleep puts one visible, playing Sleep.None badge over the head', async () => {
+        expect(SLEEP).toBe('Sleep.None');
+        rig.setStatuses(statuses('sleep'));
+        await settle();
+
+        const [badge, ...rest] = live(fake);
+        expect(rest).toEqual([]);
+        expect(badge.texture).toBe('sheet:icon:Sleep.None');
+        // Visible, not a zero-alpha ghost
+        expect(badge.visible).toBe(true);
+        expect(badge.alpha).toBeGreaterThan(0);
+        // Playing: the arrival flash first, then the row's idle loop
+        expect(badge.played).toHaveLength(1);
+        expect(badge.played[0]).toContain('sheet:icon:Sleep.None:down@');
+        badge.emit('animationcomplete');
+        expect(badge.played[1]).toContain('sheet:icon:Sleep.None:down@');
+    });
+
+    it('one status, one badge — re-sending the same row every tick adds nothing', async () => {
+        for (let tick = 0; tick < 5; tick++) {
+            rig.setStatuses(statuses('sleep'));
+            await settle();
+        }
+
+        expect(live(fake)).toHaveLength(1);
+        expect(fake.sprites).toHaveLength(1);
+        expect(fake.loads).toHaveLength(1);
+        expect(rig.row).toEqual(['sleep']);
+    });
+
     it('flashes at full size over the head, then settles into the row', async () => {
         rig.setStatuses(statuses('sleep'));
         await settle();

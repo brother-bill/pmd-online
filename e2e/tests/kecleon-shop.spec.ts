@@ -8,9 +8,9 @@ import { enterDungeon } from '../helpers/boot';
  * check that the shopkeeper stops you — the pay-up sheet, and the bag still
  * holding something that is not yours.
  *
- * Driven through the keyboard, like `trap-step.spec.ts`: the hold and the
- * checkout boundary both fire from the tile handler on a COMMITTED step, so
- * a synthetic move would skip the part that carries the feature.
+ * Driven through the keyboard: the hold and the checkout boundary both fire
+ * from the tile handler on a COMMITTED step, so a synthetic move would skip
+ * the part that carries the feature.
  *
  * Requires the game asset CDN (tilesets/sprites); skips itself when the
  * assets are unreachable, like the rest of the suite.
@@ -30,8 +30,7 @@ import { enterDungeon } from '../helpers/boot';
  * BEFORE anything is pressed, and every wait is on state: the leader's tile,
  * the turn phase, the shop ledger. A press that lands mid-round is dropped by
  * design (turn-pacing-probe's header), so a step the floor has already agreed
- * to is pressed again rather than failed — the same contract
- * `trap-step.spec.ts` runs on.
+ * to is pressed again rather than failed.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -184,7 +183,7 @@ test.describe('a Kecleon shop underfoot (doc 30 §1.3)', () => {
                 // The ENGINE's registration, not just the store's flags:
                 // `startDungeon()` sets phase 'player' the moment the run
                 // starts, well before the scene has built a turn engine, and
-                // presses before that land on nothing (trap-step's header).
+                // presses before that land on nothing.
                 return state.dungeonActive && state.player !== null && api.turnPacing() !== null;
             },
             { timeout: 60_000 },

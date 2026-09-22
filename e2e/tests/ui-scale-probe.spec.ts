@@ -1,0 +1,380 @@
+import type { Page } from '@playwright/test';
+import { boxesAgree, parseCssPixels } from '@pmd-app/shared/lib/rendering/proportional-rendering';
+import { computeUiScaleVars, uiMagnificationFloor } from '@pmd-app/shared/config/ui-scale.config';
+import { assetsReachable, enterDungeon, openApp, playFromMenu } from '../helpers/boot';
+import { expect, test } from '../helpers/fixtures';
+
+/**
+ * The UI magnification model, in a real layout engine: one desktop, one
+ * portrait phone.
+ *
+ * Everything the model DECIDES is unit-tested as arithmetic in
+ * `src/app/shared/config/ui-scale.config.spec.ts` — the curve, the floor,
+ * the ceiling, the preference, HUD/dialog parity, the dialog caps, the chat
+ * widget's font sizes, the main menu's flex column — plus the stylesheets
+ * that consume it, read as source. What no unit spec can see is whether a
+ * browser actually lays the page out the way those numbers say: that the
+ * ResizeObserver publishes the model for the container it really measured,
+ * that the canvas and the design box really cover the same rect, that a
+ * `zoom`ed pane really stays on screen, and that two flex panels really do
+ * not overlap. That is all these two tests assert. They replace seven specs
+ * (chat-widget-scale, proportional-rendering, main-menu-fit,
+ * dialog-focus-ring, canvas-rendering, mobile-dialogs, chat-bubble-crispness)
+ * whose other assertions each have a unit home.
+ *
+ * - **Desktop, 2560x1440**, on the shared page (`{ game }`): above the design
+ *   size, where the oversize split engages and where the old 1920px canvas
+ *   cap would part the canvas from the HUD. A resize is a real thing a player
+ *   does, so measuring after `setViewportSize` is not a compromise — the
+ *   fixture puts the viewport back for the next test.
+ * - **Portrait phone, 390x844**: COLD BOOT (opts out of the shared page in
+ *   `helpers/fixtures.ts`). `isMobile`/`hasTouch` are CONTEXT options, and
+ *   the touch media queries they switch on are what shape the portrait
+ *   canvas into a device-aspect strip — the shared page is a desktop context
+ *   and cannot become one. The menu and a station dialog need no CDN; the
+ *   dungeon HUD it measures last does, and only that half skips without it.
+ */
+
+test.describe.configure({ mode: 'serial' });
+
+// NOTE: page.evaluate callbacks serialize into the browser — everything they
+// use is defined inside them, never in Node scope.
+
+/** The layout facts both probes read, in real CSS px. */
+const READ_LAYOUT = () => {
+    const rect = (selector: string) => {
+        const el = document.querySelector(selector);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { width: r.width, height: r.height };
+    };
+    const root = getComputedStyle(document.documentElement);
+    const widget = document.querySelector('app-chat-widget');
+    return {
+        canvas: rect('#game-container canvas'),
+        overlay: rect('.overlay-wrapper'),
+        uiScale: root.getPropertyValue('--ui-scale'),
+        uiMagnification: root.getPropertyValue('--ui-magnification'),
+        chatFontPx: widget ? Number.parseFloat(getComputedStyle(widget).fontSize) : null,
+    };
+};
+
+type Layout = ReturnType<typeof READ_LAYOUT>;
+
+/** How far a published property may sit from the model: float noise only. */
+const SCALE_TOLERANCE = 0.005;
+
+/** Canvas vs design box: two measurement paths, one CSS px of rounding each. */
+const BOX_TOLERANCE_PX = 2;
+
+/**
+ * Wait until the page has published the model for the container it actually
+ * has — after a boot or a resize, the ResizeObserver lands a frame or more
+ * after the layout does — and hand back that settled layout.
+ */
+async function settledLayout(page: Page, viewport: { width: number }): Promise<Layout> {
+    let layout = await page.evaluate(READ_LAYOUT);
+    await expect
+        .poll(
+            async () => {
+                layout = await page.evaluate(READ_LAYOUT);
+                if (!layout.canvas || !layout.uiMagnification) return 'nothing published yet';
+                if (Math.abs(layout.canvas.width - viewport.width) > BOX_TOLERANCE_PX) {
+                    return `canvas still ${layout.canvas.width}px wide`;
+                }
+                const model = computeUiScaleVars(layout.canvas.width, layout.canvas.height);
+                const expected = Number.parseFloat(model['--ui-magnification']);
+                const published = parseCssPixels(layout.uiMagnification);
+                return Math.abs(published - expected) / expected <= SCALE_TOLERANCE
+                    ? 'settled'
+                    : `--ui-magnification ${published}, model ${expected}`;
+            },
+            { message: 'the page never published the model for its container', timeout: 15_000 },
+        )
+        .toBe('settled');
+    return layout;
+}
+
+/** The model's properties agree with the page, and the two boxes are one. */
+function expectModelHonoured(layout: Layout): void {
+    const canvas = layout.canvas!;
+    const model = computeUiScaleVars(canvas.width, canvas.height);
+    for (const property of ['--ui-scale', '--ui-magnification'] as const) {
+        const published = parseCssPixels(
+            property === '--ui-scale' ? layout.uiScale : layout.uiMagnification,
+        );
+        const expected = Number.parseFloat(model[property]);
+        expect(
+            Math.abs(published - expected) / expected,
+            `${property} is ${published}, the model says ${expected}`,
+        ).toBeLessThanOrEqual(SCALE_TOLERANCE);
+    }
+    // The design box (.overlay-wrapper, --ui-box-w/h under the --ui-scale
+    // transform) covers the canvas exactly, so edge-anchored HUD lands on
+    // the canvas's real edges.
+    expect(
+        boxesAgree(canvas, layout.overlay!, BOX_TOLERANCE_PX),
+        `canvas ${JSON.stringify(canvas)} vs design box ${JSON.stringify(layout.overlay)}`,
+    ).toBe(true);
+}
+
+/**
+ * Open a station dialog through the test hook and return the SETTLED frame's
+ * rect. `pmd-dialog-in` animates the container `scale(0.96 -> 1)`; awaiting
+ * the container's own animations (not `document.getAnimations()`, which holds
+ * the page's indefinite ones) measures the layout rather than the transient.
+ */
+async function openDialogRect(page: Page, station: string) {
+    await page.evaluate(s => (window as any).__pmdTestApi.openHubStation(s), station);
+    await expect(page.locator('app-pmd-dialog-frame')).toBeVisible({ timeout: 15_000 });
+    return page.evaluate(async () => {
+        const container = document.querySelector('cdk-dialog-container');
+        await Promise.all(
+            (container?.getAnimations() ?? []).map(a => a.finished.catch(() => undefined)),
+        );
+        const r = document.querySelector('app-pmd-dialog-frame')!.getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    });
+}
+
+function expectOnScreen(
+    name: string,
+    box: { left: number; top: number; right: number; bottom: number },
+    viewport: { width: number; height: number },
+): void {
+    expect(box.left, `${name} runs off the left`).toBeGreaterThanOrEqual(-1);
+    expect(box.top, `${name} runs off the top`).toBeGreaterThanOrEqual(-1);
+    expect(box.right, `${name} runs off the right`).toBeLessThanOrEqual(viewport.width + 1);
+    expect(box.bottom, `${name} runs off the bottom`).toBeLessThanOrEqual(viewport.height + 1);
+}
+
+/**
+ * One step of the dialog cursor, taken the way DialogService.moveFocus()
+ * takes it (same selector, same visibility filter, same wrap), reporting the
+ * focused control's ring and every clipping ancestor it does not survive.
+ */
+const PAD_STEP = () => {
+    const pane = document.querySelector('.pmd-dialog-pane');
+    if (!pane) return null;
+    const items = Array.from(
+        pane.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), ' +
+                'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+    ).filter(el => el.offsetParent !== null && !el.classList.contains('cdk-visually-hidden'));
+    if (items.length === 0) return null;
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    items[(index + 1 + items.length) % items.length].focus();
+
+    const el = document.activeElement as HTMLElement;
+    const cs = getComputedStyle(el);
+    const width = parseFloat(cs.outlineWidth);
+    const offset = parseFloat(cs.outlineOffset);
+    const r = el.getBoundingClientRect();
+    const ring = {
+        left: r.left - offset - width,
+        top: r.top - offset - width,
+        right: r.right + offset + width,
+        bottom: r.bottom + offset + width,
+    };
+    // Ancestors clip to their PADDING box; half a device px of slack for the
+    // pane's fractional zoom.
+    const clippedBy: string[] = [];
+    for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+        const pcs = getComputedStyle(parent);
+        if (pcs.overflowX === 'visible' && pcs.overflowY === 'visible') continue;
+        const pr = parent.getBoundingClientRect();
+        const eps = 0.5;
+        if (
+            ring.left < pr.left + parseFloat(pcs.borderLeftWidth) - eps ||
+            ring.top < pr.top + parseFloat(pcs.borderTopWidth) - eps ||
+            ring.right > pr.right - parseFloat(pcs.borderRightWidth) + eps ||
+            ring.bottom > pr.bottom - parseFloat(pcs.borderBottomWidth) + eps
+        ) {
+            clippedBy.push(`${parent.tagName.toLowerCase()}.${String(parent.className).split(' ')[0]}`);
+        }
+    }
+    return {
+        label: (el.getAttribute('aria-label') || el.textContent || el.className || '').trim().slice(0, 32),
+        inPane: pane.contains(el),
+        outlineStyle: cs.outlineStyle,
+        outlineColor: cs.outlineColor,
+        width,
+        offset,
+        clippedBy,
+    };
+};
+
+/** styles.scss: --pmd-gold. */
+const GOLD = 'rgb(255, 215, 106)';
+
+test.describe('desktop, 2560x1440', () => {
+    const VIEWPORT = { width: 2560, height: 1440 };
+
+    test('the page publishes the model, the canvas is the HUD box, and a dialog fits and rings', async ({
+        game,
+    }) => {
+        await game.skipWithoutAssets();
+        const { page } = game;
+        await page.setViewportSize(VIEWPORT);
+
+        const layout = await settledLayout(page, VIEWPORT);
+        // Uncapped: the canvas fills a 16:9 viewport edge to edge.
+        expect(
+            boxesAgree(layout.canvas!, VIEWPORT, BOX_TOLERANCE_PX),
+            `canvas ${JSON.stringify(layout.canvas)} does not fill ${JSON.stringify(VIEWPORT)}`,
+        ).toBe(true);
+        expectModelHonoured(layout);
+
+        // The chat widget is a screen-space SIBLING of the overlay, where
+        // --ui-font-scale is the :root 1. It reads --ui-magnification itself,
+        // and this is the cascade actually delivering it there.
+        const magnification = parseCssPixels(layout.uiMagnification);
+        expect(layout.chatFontPx, 'app-chat-widget not mounted').not.toBeNull();
+        expect(layout.chatFontPx!).toBeCloseTo(Math.max(12, 12 * magnification), 0);
+
+        // One dialog, the one whose nested scroller clipped the ring worst.
+        const frame = await openDialogRect(page, 'log');
+        expectOnScreen('the log dialog', frame, VIEWPORT);
+
+        // The cursor is VISIBLE, not just audible (2.4.7 / 2.4.11): every
+        // control the pad lands on is ringed in the token, inset, unclipped.
+        // `:focus` rather than `:focus-visible` is what makes this hold on a
+        // page that has seen a keypress, so the shared page is fine here.
+        await expect
+            .poll(
+                () =>
+                    page.evaluate(() => !!document.activeElement?.closest('app-pmd-dialog-frame')),
+                { message: 'the dialog never took focus', timeout: 10_000 },
+            )
+            .toBe(true);
+        const seen = new Set<string>();
+        for (let step = 0; step < 6; step++) {
+            const ring = await page.evaluate(PAD_STEP);
+            expect(ring, 'no focusable control in the pane').not.toBeNull();
+            const where = `log step ${step} "${ring!.label}"`;
+            expect(ring!.inPane, `${where}: focus escaped the dialog`).toBe(true);
+            expect(ring!.outlineStyle, `${where}: no ring`).toBe('solid');
+            expect(ring!.outlineColor, `${where}: not --pmd-gold`).toBe(GOLD);
+            expect(ring!.width, `${where}: ring under 2px`).toBeGreaterThanOrEqual(2);
+            expect(ring!.offset, `${where}: ring outside the border box`).toBeLessThan(0);
+            expect(ring!.clippedBy, `${where}: ring clipped`).toEqual([]);
+            seen.add(ring!.label);
+        }
+        expect(seen.size, 'the cursor never moved').toBeGreaterThan(1);
+    });
+});
+
+test.describe('portrait phone, 390x844', () => {
+    const VIEWPORT = { width: 390, height: 844 };
+    test.use({ viewport: VIEWPORT, isMobile: true, hasTouch: true });
+
+    test('the floor holds, the main menu panels do not overlap, and a dialog stays on screen', async ({
+        page,
+    }) => {
+        await openApp(page);
+        // The main menu is up from boot — no quiz, no CDN — and its options
+        // render once i18n has loaded.
+        await expect(page.locator('lib-game-menu')).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('option', { name: /^play$/i })).toBeVisible({ timeout: 30_000 });
+
+        const layout = await settledLayout(page, VIEWPORT);
+        expectModelHonoured(layout);
+        // A phone is where the legibility floor, not the fit, decides.
+        expect(parseCssPixels(layout.uiMagnification)).toBeCloseTo(
+            uiMagnificationFloor(layout.canvas!.width),
+            3,
+        );
+
+        // The main menu: two flex panels in a ~1000x461 design box. Zero
+        // overlap, both wholly on screen (playtest 2026-09-21: the
+        // description was painted over half the options).
+        const panels = await page.evaluate(() => {
+            const rect = (selector: string) => {
+                const r = document.querySelector(selector)?.getBoundingClientRect();
+                return r ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
+            };
+            return {
+                menu: rect('.menu-overlay-menu'),
+                description: rect('.menu-overlay-description'),
+            };
+        });
+        expect(panels.menu, 'options panel not rendered').not.toBeNull();
+        expect(panels.description, 'description panel not rendered').not.toBeNull();
+        const { menu, description } = panels as {
+            menu: NonNullable<typeof panels.menu>;
+            description: NonNullable<typeof panels.description>;
+        };
+        const overlapX = Math.min(menu.right, description.right) - Math.max(menu.left, description.left);
+        const overlapY = Math.min(menu.bottom, description.bottom) - Math.max(menu.top, description.top);
+        expect(
+            overlapX > 0 && overlapY > 0 ? overlapX * overlapY : 0,
+            `menu ${JSON.stringify(menu)} overlaps description ${JSON.stringify(description)}`,
+        ).toBe(0);
+        expectOnScreen('the options panel', menu, VIEWPORT);
+        expectOnScreen('the description panel', description, VIEWPORT);
+
+        // Every option inside the (scrollable) region's own box, and a real
+        // tap target — SC 2.5.8's 24 CSS px.
+        expect(await page.getByRole('option').count()).toBeGreaterThanOrEqual(4);
+        const problems = await page.evaluate(() => {
+            const bounds = document.querySelector('.menu-region')?.getBoundingClientRect();
+            if (!bounds) return ['.menu-region missing'];
+            return [...document.querySelectorAll('[role="option"]')].flatMap(el => {
+                const r = el.getBoundingClientRect();
+                const label = (el.textContent ?? '').trim();
+                return [
+                    ...(r.top < bounds.top - 1 || r.bottom > bounds.bottom + 1
+                        ? [`"${label}" is scrolled out of the options panel`]
+                        : []),
+                    ...(r.height < 24 ? [`"${label}" is ${r.height.toFixed(1)}px tall`] : []),
+                ];
+            });
+        });
+        expect(problems, problems.join('; ')).toEqual([]);
+
+        // A fixed-width dialog x the pane zoom used to run 572px into a
+        // 390px screen. The frame's viewport cap keeps all of it on screen.
+        const frame = await openDialogRect(page, 'shop');
+        expectOnScreen('the shop dialog', frame, VIEWPORT);
+
+        // ─── the dungeon HUD, at the same size ───
+        // mobile-dialogs' portrait HUD case, folded in. Before the floor, a
+        // portrait strip rendered the status panel at 38x28, the minimap at
+        // 56x33 and the party rail at 28x15 — and the right rail anchored to
+        // a 1920-wide box off the phone's edge. Their sizes follow their
+        // CONTENT, so there is no formula for a unit spec to hold; this is
+        // the one place they are measured. It is the only half of this test
+        // that needs the CDN (the floor's tileset), so a dead asset host
+        // skips just this half, and says so.
+        if (!(await assetsReachable(page))) {
+            test.info().annotations.push({
+                type: 'partial',
+                description: 'asset CDN unreachable — the portrait dungeon HUD was not measured',
+            });
+            return;
+        }
+        await page.keyboard.press('Escape');
+        await expect(page.locator('app-pmd-dialog-frame')).toBeHidden();
+        await playFromMenu(page);
+        await enterDungeon(page);
+
+        const hud = await page.evaluate(() =>
+            ['app-dungeon-status-panel', 'app-dungeon-minimap', 'app-party-sidebar'].map(sel => {
+                const r = document.querySelector(sel)?.getBoundingClientRect();
+                return r
+                    ? { sel, left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height }
+                    : { sel, missing: true as const };
+            }),
+        );
+        for (const panel of hud) {
+            expect('missing' in panel, `${panel.sel} not rendered`).toBe(false);
+            const box = panel as Exclude<typeof panel, { missing: true }>;
+            expect(box.w, `${box.sel} too narrow to read`).toBeGreaterThan(60);
+            expect(box.h, `${box.sel} too short to read`).toBeGreaterThan(18);
+            // Left, top and right only: the old probe never held the bottom,
+            // and the rail may scroll below the fold by design.
+            expectOnScreen(box.sel, { ...box, bottom: Math.min(box.bottom, VIEWPORT.height) }, VIEWPORT);
+        }
+    });
+});

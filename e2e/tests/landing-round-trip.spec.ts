@@ -191,6 +191,15 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
                 { message: 'the Landing never built its walk-up prompt', timeout: 30_000 },
             )
             .toBe(true);
+        // Not offered from the top of the beach, so "it says pond" at the end
+        // of the walk is a prompt the scene RECOMPUTED on the way, not one
+        // that was never cleared. (Where on the beach each of the three is
+        // offered is geometry: `district-station-reach.spec.ts` and the
+        // pier walk in `district-lane-reach.spec.ts`, which took over from
+        // `landing-pond-reach.spec.ts`.)
+        expect(
+            await page.evaluate(() => (window as any).__pmdTestApi.districtStations()?.prompt),
+        ).not.toBe('pond');
         await waitForPlayerControl(page, 30_000);
 
         // ── down the beach to the end of the pier ──────────────────────────
@@ -209,6 +218,8 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         // ── cast once ──────────────────────────────────────────────────────
         await page.keyboard.press('KeyE');
         await expect(page.locator('app-pond-dialog')).toBeVisible({ timeout: 30_000 });
+        // …by its accessible name, which is what a screen reader announces.
+        await expect(page.getByRole('dialog', { name: 'Whiscash Pond' })).toBeVisible();
         // The minigame through its own hooks (doc 27): the rod resolves off
         // live progress, so a line in the water proves the Gate the station
         // reads and the one the service reads agree.

@@ -404,7 +404,7 @@ function round2(value: number): number {
  * 22 : 33 : 46 : 68 against viewport widths 1280 : 1920 : 2560 : 3840 is a
  * 4.5% spread — a dialog heading that does not track the viewport the way
  * every length around it does, which is what
- * `e2e/tests/proportional-rendering.spec.ts` caught. A unitless line-height
+ * the (since demoted) `proportional-rendering` e2e probe caught. A unitless line-height
  * is computed as `font-size x number` in layout units instead (1/64 px), so
  * it stays proportional to whatever the zoom is.
  *

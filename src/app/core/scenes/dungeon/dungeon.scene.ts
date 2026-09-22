@@ -96,6 +96,7 @@ import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, normalizeMoveLinks, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
+import { carryBagIntoRun } from './carry-bag';
 import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import {
@@ -2102,10 +2103,8 @@ export class DungeonScene extends BaseScene {
                         floor: joinFloor,
                     });
                 }
-                // Carry the persisted bag into the run (doc 08 §3/§4). The
-                // items MOVE with the team: with multiple parked runs, a
-                // home copy would duplicate on every exit-merge — so what
-                // was carried leaves the home bag until the run ends.
+                // Carry the persisted bag into the run (doc 08 §3/§4) — the
+                // items MOVE with the team (`carryBagIntoRun`).
                 //
                 // The dojo takes NO bag. Its rulesets each declare a fixed
                 // kit (empty everywhere today), which is the whole point:
@@ -2143,41 +2142,11 @@ export class DungeonScene extends BaseScene {
                     }
                 } else {
                     try {
-                        // Stack by stack (doc 30 §1.4): a saved row can be
-                        // several slots, and the run bag may run out of room
-                        // part-way through one — what LANDED is what leaves
-                        // the home bag, so nothing is duplicated or lost.
-                        const carried: { itemId: string; qty: number }[] = [];
-                        for (const entry of await this.saveService.getBag()) {
-                            let taken = 0;
-                            for (const stack of splitIntoStacks(
-                                entry.itemId,
-                                entry.qty,
-                                entry.stickyQty,
-                            )) {
-                                if (
-                                    !this.dungeonTurnStore.addInventoryStack(
-                                        stack.itemKey,
-                                        stack.count,
-                                        stack.sticky,
-                                    )
-                                ) {
-                                    break;
-                                }
-                                taken += stack.count;
-                            }
-                            if (taken > 0) carried.push({ itemId: entry.itemId, qty: taken });
-                        }
-                        if (this.run.isActive()) {
-                            for (const entry of carried) {
-                                // includeSticky: the stuck pile MOVES into
-                                // the run with the rest of the bag — it is
-                                // stuck to the bag, not to the hub
-                                await this.saveService.removeFromBag(entry.itemId, entry.qty, {
-                                    includeSticky: true,
-                                });
-                            }
-                        }
+                        await carryBagIntoRun(
+                            this.saveService,
+                            this.dungeonTurnStore,
+                            this.run.isActive(),
+                        );
                     } catch {
                         /* no bag yet */
                     }

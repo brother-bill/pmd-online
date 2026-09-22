@@ -210,6 +210,93 @@ describe('the regular attack obeys the side rule', () => {
 });
 
 /**
+ * The warning's DATA (was `e2e/tests/friendly-fire.spec.ts`, first half):
+ * the move slots the engine hands the HUD carry `hitsAllies` for a room-wide
+ * move and `alliesInBlast` for who is standing in it right now. The ground
+ * menu and the move wheel only READ these — the tag and the confirm are
+ * `dungeon-ground-menu-friendly-fire.spec.ts`.
+ */
+describe('the leader’s move slots say who a room-wide move would catch', () => {
+    /** A 7×5 room (roomIndex 1) walled off by nothing-at-all around it. */
+    const ROOM = {
+        getTileAt: (x: number, y: number) =>
+            x >= 0 && x < 7 && y >= 0 && y < 5 ? { type: 2, roomIndex: 1 } : null,
+    };
+
+    function surfer() {
+        const store = {
+            belly: () => 100,
+            currentWeather: () => null,
+            inventory: () => [],
+            allyTactic: () => 'normal',
+            addMessage: () => undefined,
+            syncEntities: vi.fn(),
+        };
+        const grid = new EntityGrid();
+        // Squirtle leader, Surf in slot 1 — the e2e's party
+        const leaderAdapter = {
+            id: 'player',
+            speciesName: 'Squirtle',
+            pokemonId: '0007',
+            position: { x: 3, y: 2 },
+            direction: 'right' as const,
+            stats: createEntityStats('Squirtle', 20),
+            moves: ['Surf', 'Tackle'],
+            isPlayer: true,
+            isAlly: false,
+            statuses: [],
+        };
+        const engine = new TurnEngine(
+            store as never,
+            grid,
+            ROOM as never,
+            leaderAdapter as never,
+            {} as never,
+        );
+        const internals = engine as never as {
+            ppTracker: { initEntity(id: string, moves: string[]): void };
+            snapshotEntities(): {
+                isPlayer: boolean;
+                moveSlots?: { name: string; hitsAllies?: boolean; alliesInBlast?: number }[];
+            }[];
+        };
+        // `runTurns` is what inits the leader's PP on a real floor.
+        internals.ppTracker.initEntity(leaderAdapter.id, leaderAdapter.moves);
+        const slot = (name: string) =>
+            internals
+                .snapshotEntities()
+                .find(entity => entity.isPlayer)!
+                .moveSlots!.find(s => s.name === name);
+        return { grid, slot };
+    }
+
+    it('tags Surf and counts the partner standing beside the leader', () => {
+        const { grid, slot } = surfer();
+        // The partner spawns beside the leader, so it starts in the blast
+        grid.add(partner({ id: 'ally-1', speciesName: 'Charmander', position: { x: 2, y: 2 } }));
+
+        expect(slot('Surf')).toMatchObject({ hitsAllies: true, alliesInBlast: 1 });
+        // An aimed move is not a friendly-fire risk and carries no tag
+        expect(slot('Tackle')?.hitsAllies).toBeUndefined();
+    });
+
+    it('still tags Surf with nobody in range, but arms nothing', () => {
+        const { slot } = surfer();
+        expect(slot('Surf')).toMatchObject({ hitsAllies: true, alliesInBlast: 0 });
+    });
+
+    it('does not count a foe, or a fainted partner, as a teammate in the blast', () => {
+        const { grid, slot } = surfer();
+        grid.add({ ...foe, position: { x: 4, y: 2 } } as DungeonEntity);
+        const fallen = partner({ position: { x: 2, y: 2 } });
+        fallen.stats.hp = 0;
+        grid.add(fallen);
+
+        expect(slot('Surf')?.alliesInBlast).toBe(0);
+    });
+});
+
+/**
  * Sparring (doc 25 §4): an opposing seat's mirror reports `isAlly: false`,
  * which makes `isEnemy()` true for it. That is exactly what points the
  * engine's faction rules at them — and exactly the trap for the enemy

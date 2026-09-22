@@ -19,7 +19,7 @@ import { waitForChatLayer } from '../helpers/boot';
  * over the right sprite. Every assertion below is on that seam.
  *
  * Canvas + CDN test (the square has to actually load), so it skips itself
- * when the asset host is unreachable, like `chat-bubble-crispness.spec.ts`.
+ * when the asset host is unreachable, like the rest of the canvas suite.
  * Fleet agent jobs are exempt from the e2e SUITE (guidelines/PROJECT.md);
  * this file is the one probe W7b asks to be run by hand:
  *
@@ -73,7 +73,25 @@ async function readBubbles(page: Page, why: string): Promise<BubbleReadout[]> {
  * One square for the whole file: seven tests used to boot the app FIFTEEN
  * times between them (each called `waitForTestApi` itself, and then again
  * from inside its own `enterSquare`). Serial, because the shared page is
- * worker-scoped and `mode: 'serial'` is what keeps these seven in one worker.
+ * worker-scoped and `mode: 'serial'` is what keeps these tests in one worker.
+ *
+ * Two tests now, not seven (2026-09-22). The five that went asserted the
+ * wheel's own bookkeeping, which the unit suite already pins without a
+ * browser — every one of them is listed where it lives:
+ *
+ *   - a fresh save owns the starter six and the wheel holds six of them:
+ *     `emote-slots.spec.ts` "fills a fresh wheel with the free starters…" and
+ *     "gives a brand-new save exactly the starters, with no record at all";
+ *     `emote-registry.spec.ts` "gives a brand-new save six free emotes…".
+ *   - the pad route: `emote-wheel.component.spec.ts` "completes the whole
+ *     loop on the pad alone" (it only ever called `playEmote` here — no pad).
+ *   - set a slot, clear it, read it back: `emote-slots.spec.ts` "clears a
+ *     slot with null" and "round-trips through the stored string…".
+ *   - Esc sends nothing: `emote-wheel.component.spec.ts` "Esc cancels: nothing
+ *     is sent, and the wheel closes" — and folded into the keyboard test
+ *     below, because the walker getting its keys back IS a seam.
+ *   - the anim emote and the ownership refusal were separate tests over one
+ *     service call each; they are one test below.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -93,29 +111,7 @@ async function square(game: { page: Page; skipWithoutAssets(): void }): Promise<
 }
 
 test.describe('emote wheel — solo in the square', () => {
-    test('a fresh save owns the starter six, and the wheel is holding them', async ({ game }) => {
-        const page = await square(game);
-
-        const state = await wheel(page);
-        // Six free, from a save with no dojo belt, no pond ticket and no
-        // flower (doc 23 §11.4). The point of deriving ownership is that
-        // this holds with no record having been written at all.
-        expect(state.owned, 'the starter set is free and needs no record').toEqual(
-            expect.arrayContaining([
-                'emoji.heart',
-                'emoji.sparkle',
-                'emoji.note',
-                'emoji.happy',
-                'emoji.question',
-                'anim.pose',
-            ]),
-        );
-        // ...and the wheel is USABLE on the first press, not empty.
-        expect(state.slots.filter(Boolean).length).toBe(6);
-        expect(state.open).toBe(false);
-    });
-
-    test('Happy: hold V, pick it, and it bubbles over your own Pokemon', async ({ game }) => {
+    test('hold V: Esc cancels, then Happy bubbles over your own Pokemon', async ({ game }) => {
         const page = await square(game);
 
         // Put Happy on a known spoke so the probe presses a slot rather than
@@ -123,11 +119,24 @@ test.describe('emote wheel — solo in the square', () => {
         await page.evaluate(() =>
             (window as any).__pmdTestApi.setEmoteSlot(0, 'emoji.happy'),
         );
+        const ring = page.getByRole('listbox', { name: /emote/i });
+        const logLength = () =>
+            page.evaluate(() => (window as any).__pmdTestApi.chatLog().length as number);
+
+        // Cancel first: Esc must send nothing and hand the walker its keys
+        // back — a wheel that stays "open" to the scene strands the player.
+        const before = await logLength();
+        await page.keyboard.down('v');
+        await expect(ring).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(ring).toBeHidden();
+        await page.keyboard.up('v');
+        expect(await logLength(), 'cancelling sends nothing').toBe(before);
+        expect((await wheel(page)).open, 'Esc gives the walker its input back').toBe(false);
 
         // The real gesture: hold V, and the ring is a listbox from that
         // moment (doc 23 §11.2).
         await page.keyboard.down('v');
-        const ring = page.getByRole('listbox', { name: /emote/i });
         await expect(ring, 'holding V opens the wheel').toBeVisible();
         expect((await wheel(page)).open, 'the wheel stands the walker down').toBe(true);
 
@@ -148,23 +157,7 @@ test.describe('emote wheel — solo in the square', () => {
         expect(log.at(-1).text, 'the log line names the emote').not.toBe('');
     });
 
-    test('the pad button emulation opens it and plays a slot', async ({ game }) => {
-        const page = await square(game);
-
-        await page.evaluate(() => (window as any).__pmdTestApi.setEmoteSlot(0, 'emoji.happy'));
-        // The brief asks for the pad route specifically. There is no real
-        // gamepad in a browser under test, so this drives the same
-        // LibGamepadService actions the pad raises — which is the seam the
-        // component actually listens on.
-        const played = await page.evaluate(() =>
-            (window as any).__pmdTestApi.playEmote('emoji.happy'),
-        );
-        expect(played, 'an owned emote plays').toBe(true);
-        const bubbles = await readBubbles(page, 'a pad-played emote must bubble too');
-        expect(bubbles.map(b => b.speakerId)).toContain('self');
-    });
-
-    test('an animation emote plays on the body, not in a bubble', async ({ game }) => {
+    test('an owned animation emote plays on the body; an unowned one is refused', async ({ game }) => {
         const page = await square(game);
 
         // anim.pose is a starter, and Charmander has Pose in its manifest —
@@ -179,51 +172,15 @@ test.describe('emote wheel — solo in the square', () => {
         const log = await page.evaluate(() => (window as any).__pmdTestApi.chatLog());
         expect(log.at(-1)).toMatchObject({ kind: 'e', phraseId: 'anim.pose' });
         expect(log.at(-1).text).not.toBe('');
-    });
-
-    test('an unowned emote is refused, wheel or no wheel', async ({ game }) => {
-        const page = await square(game);
 
         // anim.dance is the brown belt's, and this save has no belts.
-        const played = await page.evaluate(() =>
+        const refused = await page.evaluate(() =>
             (window as any).__pmdTestApi.playEmote('anim.dance'),
         );
-        expect(played, 'ownership gates SENDING (doc 23 §11.3)').toBe(false);
+        expect(refused, 'ownership gates SENDING (doc 23 §11.3)').toBe(false);
 
         // ...and it cannot be smuggled onto the wheel either.
         await page.evaluate(() => (window as any).__pmdTestApi.setEmoteSlot(1, 'anim.dance'));
         expect((await wheel(page)).slots[1]).not.toBe('anim.dance');
-    });
-
-    test('arranging a slot survives, and the wheel reads it back', async ({ game }) => {
-        const page = await square(game);
-
-        await page.evaluate(() => (window as any).__pmdTestApi.setEmoteSlot(7, 'emoji.note'));
-        expect((await wheel(page)).slots[7]).toBe('emoji.note');
-
-        // Clearing is a real operation, not an absence of one (§11.2).
-        await page.evaluate(() => (window as any).__pmdTestApi.setEmoteSlot(7, null));
-        expect((await wheel(page)).slots[7]).toBeNull();
-    });
-
-    test('Esc closes the wheel without sending anything', async ({ game }) => {
-        const page = await square(game);
-
-        const before = await page.evaluate(
-            () => (window as any).__pmdTestApi.chatLog().length as number,
-        );
-        await page.keyboard.down('v');
-        const ring = page.getByRole('listbox', { name: /emote/i });
-        await expect(ring).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(ring).toBeHidden();
-        await page.keyboard.up('v');
-
-        expect(
-            await page.evaluate(() => (window as any).__pmdTestApi.chatLog().length as number),
-            'cancelling sends nothing',
-        ).toBe(before);
-        // ...and the walker has input back — Esc must not leave it captured.
-        expect((await wheel(page)).open).toBe(false);
     });
 });

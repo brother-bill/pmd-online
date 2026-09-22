@@ -1,0 +1,165 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+    addRxPlugin,
+    createRxDatabase,
+    randomToken,
+    type RxCollection,
+    type RxDatabase,
+    type RxStorage,
+} from 'rxdb';
+import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
+import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
+import { DatabaseService, type PmdRunState } from './database.service';
+import { pmdRunStateSchema } from './database.schema';
+
+/**
+ * The run-state quicksave (doc 05 §4) — the RxDB doc behind refresh-resume
+ * and the awaiting-rescue freeze — through the REAL `DatabaseService`
+ * methods, the REAL schema and the same ajv validation wrapper the app
+ * opens its database with. Only the storage underneath differs: RxDB's
+ * memory storage stands in for Dexie/IndexedDB, which jsdom does not have.
+ *
+ * "Survives a reload" is modelled the way a reload actually happens to the
+ * database: the open RxDatabase is closed, and a brand-new one is opened by
+ * name over the same storage — so what comes back was READ BACK from the
+ * storage, not handed over by the object that wrote it. (That IndexedDB
+ * itself keeps bytes across a page load is the browser's promise, not ours.)
+ *
+ * This replaced `e2e/tests/run-state.spec.ts`, which asserted exactly these
+ * round-trips with two cold page boots each.
+ */
+
+type RunStateDb = RxDatabase<{ pmdRunState: RxCollection<PmdRunState> }>;
+
+// The app registers this in DatabaseService's constructor, which is skipped
+// here; a versioned collection will not open without it. `addRxPlugin` is
+// idempotent, so a second registration in the same worker is a no-op.
+addRxPlugin(RxDBMigrationSchemaPlugin);
+
+/** Identity steps v1…v9 — every run-state bump added an optional field. */
+const IDENTITY_MIGRATIONS = Object.fromEntries(
+    Array.from({ length: pmdRunStateSchema.version }, (_, i) => [i + 1, (d: unknown) => d]),
+);
+
+/** One storage per test, and a unique name: the memory storage's collection
+ *  states are module-level, so a shared name would leak rows across specs
+ *  that land in the same worker (see CLAUDE.md, "Specs share module
+ *  singletons"). `afterEach` removes the database, which drops them. */
+let open: RunStateDb | null = null;
+
+async function openDatabase(storage: RxStorage<unknown, unknown>, name: string) {
+    const db = (await createRxDatabase({
+        name,
+        storage: wrappedValidateAjvStorage({ storage }),
+        multiInstance: false,
+    })) as unknown as RunStateDb;
+    await db.addCollections({
+        pmdRunState: { schema: pmdRunStateSchema, migrationStrategies: IDENTITY_MIGRATIONS },
+    });
+    open = db;
+    return db;
+}
+
+/**
+ * The real service over an already-open database. Built WITHOUT its
+ * constructor, which would open Dexie; the run-state methods only read
+ * `ready` and `database`.
+ */
+function serviceOver(db: RunStateDb): DatabaseService {
+    const service = Object.create(DatabaseService.prototype) as DatabaseService;
+    Object.assign(service, { database: db, ready: Promise.resolve() });
+    return service;
+}
+
+function harness() {
+    const storage = getRxStorageMemory();
+    const name = `pmd_run_state_${randomToken(8)}`;
+    return {
+        /** First page load. */
+        boot: async () => serviceOver(await openDatabase(storage, name)),
+        /** Close the database and open it again by name — the reload. */
+        reload: async () => {
+            await open?.close();
+            return serviceOver(await openDatabase(storage, name));
+        },
+    };
+}
+
+afterEach(async () => {
+    if (open && !open.closed) await open.remove();
+    open = null;
+});
+
+describe('run-state quicksave (doc 05 §4)', () => {
+    it('a quicksave survives a reload and clears on demand', async () => {
+        const h = harness();
+        let db = await h.boot();
+
+        // Fresh install: no frozen run
+        expect(await db.getRunState()).toBeNull();
+
+        // The floor-boundary snapshot the dungeon scene writes
+        await db.saveRunState({
+            dungeonId: 'frosty-forest',
+            runSeed: 987654321,
+            floorNumber: 3,
+            belly: 72,
+            inventory: [{ itemKey: 'oran_berry', count: 2 }],
+            status: 'active',
+            rescueJobId: null,
+        });
+
+        // The mid-run refresh the quicksave exists for
+        db = await h.reload();
+        const restored = await db.getRunState();
+        expect(restored).not.toBeNull();
+        expect(restored!.dungeonId).toBe('frosty-forest');
+        expect(restored!.runSeed).toBe(987654321); // same seed → same floors
+        expect(restored!.floorNumber).toBe(3);
+        expect(restored!.belly).toBe(72);
+        expect(restored!.inventory).toEqual([{ itemKey: 'oran_berry', count: 2 }]);
+        expect(restored!.status).toBe('active');
+
+        // Resolution clears the doc — and it stays cleared across a reload
+        await db.clearRunState();
+        db = await h.reload();
+        expect(await db.getRunState()).toBeNull();
+    });
+
+    it('the awaiting-rescue freeze round-trips with its job id', async () => {
+        const h = harness();
+        let db = await h.boot();
+
+        await db.saveRunState({
+            dungeonId: 'miracle-sea',
+            runSeed: 42,
+            floorNumber: 4,
+            belly: 15,
+            inventory: [],
+            status: 'awaiting-rescue',
+            rescueJobId: 1337,
+        });
+
+        db = await h.reload();
+        const frozen = await db.getRunState();
+        expect(frozen!.status).toBe('awaiting-rescue');
+        expect(frozen!.rescueJobId).toBe(1337);
+
+        // A later quicksave upserts the same per-activity doc rather than
+        // parking a second one beside it
+        await db.saveRunState({
+            dungeonId: 'miracle-sea',
+            runSeed: 42,
+            floorNumber: 4,
+            belly: 15,
+            inventory: [],
+            status: 'active',
+            rescueJobId: null,
+        });
+        const thawed = await db.getRunState();
+        expect(thawed!.status).toBe('active');
+        expect(thawed!.rescueJobId).toBeNull();
+        expect(await db.listRunStates()).toHaveLength(1);
+    });
+});

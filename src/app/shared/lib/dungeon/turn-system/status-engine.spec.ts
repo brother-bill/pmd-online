@@ -1,3 +1,10 @@
+import { vi } from 'vitest';
+// TurnEngine (the leader-path block at the bottom) reaches the EventBus,
+// which wraps a Phaser emitter — stubbed from the ONE shared factory, never
+// re-inlined (see `src/testing/phaser.mock.ts`).
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
 import {
     StatusEngine,
     STATUS_META,
@@ -6,11 +13,13 @@ import {
     mapDexStatus,
     wonderTileCureLists,
 } from './status-engine';
-import { vi } from 'vitest';
 import type { DungeonEntity, StatusType } from './entity-types';
 import type { TypeName } from '@pkmn/data';
 import { logTexts, pushLog } from '../../../../../testing/log-text';
 import { toLogLine, type LogLine } from './log-line';
+import { TurnEngine } from './turn-engine';
+import { EntityGrid } from './entity-grid';
+import { createEntityStats } from './entity-stats-factory';
 
 function makeEntity(types: TypeName[] = ['Normal'], isBoss = false): DungeonEntity {
     return {
@@ -484,5 +493,77 @@ describe('status refusal feedback', () => {
         new StatusEngine().apply(target, 'burn', line => logged.push(toLogLine(line)));
         expect(logged).toEqual([{ key, params: { name: 'Testmon' } }]);
         expect(logTexts(logged)).toEqual(['Testmon is unaffected!']);
+    });
+});
+
+/**
+ * The leader's own path (was `e2e/tests/status.spec.ts` + the apply half of
+ * `status-badges.spec.ts`): a status landing through `TurnEngine.
+ * applyStatusToEntity` — the call `__pmdTestApi.applyStatusToPlayer`, a
+ * Sleep Seed and a Spore all make — logs the StatusEngine's line and hands
+ * the HUD a snapshot that carries it. What the HUD then DRAWS from that
+ * snapshot is `dungeon-status-panel.component.spec.ts`.
+ */
+describe('a status landing on the leader through the engine (doc 07)', () => {
+    function leaderEngine() {
+        const messages: string[] = [];
+        const store = {
+            belly: () => 100,
+            currentWeather: () => null,
+            inventory: () => [],
+            allyTactic: () => 'normal',
+            addMessage: pushLog(messages),
+            syncEntities: vi.fn(),
+        };
+        const leader = {
+            id: 'player',
+            speciesName: 'Charmander',
+            pokemonId: '0004',
+            position: { x: 1, y: 1 },
+            direction: 'right' as const,
+            stats: createEntityStats('Charmander', 5),
+            moves: ['Scratch'],
+            isPlayer: true,
+            isAlly: false,
+            statuses: [] as { type: string; turnsLeft: number }[],
+        };
+        const engine = new TurnEngine(
+            store as never,
+            new EntityGrid(),
+            { getTileAt: () => ({ type: 2 }) } as never,
+            leader as never,
+            {} as never,
+        );
+        /** The leader as the HUD was last told about it. */
+        const hudLeader = () =>
+            (store.syncEntities.mock.lastCall?.[0] as { isPlayer: boolean; statuses: { type: string }[] }[])
+                ?.find(entity => entity.isPlayer);
+        return { engine, leader: leader as unknown as DungeonEntity, messages, hudLeader };
+    }
+
+    it('poison sticks, says so in the log, and reaches the HUD snapshot', () => {
+        const { engine, leader, messages, hudLeader } = leaderEngine();
+
+        expect(engine.applyStatusToEntity(leader, 'poison')).toBe(true);
+
+        expect(hasStatus(leader, 'poison')).toBe(true);
+        expect(messages).toContain('Charmander was poisoned!');
+        expect(hudLeader()?.statuses.map(status => status.type)).toEqual(['poison']);
+    });
+
+    it('a second major status is refused while poison holds (PMD rule)', () => {
+        const { engine, leader, hudLeader } = leaderEngine();
+        engine.applyStatusToEntity(leader, 'poison');
+
+        expect(engine.applyStatusToEntity(leader, 'burn')).toBe(false);
+        expect(hasStatus(leader, 'burn')).toBe(false);
+        expect(hudLeader()?.statuses.map(status => status.type)).toEqual(['poison']);
+    });
+
+    it('sleep sticks on an unafflicted leader and reaches the HUD snapshot', () => {
+        const { engine, leader, hudLeader } = leaderEngine();
+
+        expect(engine.applyStatusToEntity(leader, 'sleep')).toBe(true);
+        expect(hudLeader()?.statuses.map(status => status.type)).toEqual(['sleep']);
     });
 });

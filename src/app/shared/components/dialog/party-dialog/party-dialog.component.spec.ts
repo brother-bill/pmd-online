@@ -1,0 +1,103 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { DialogRef } from '@angular/cdk/dialog';
+import { Subject } from 'rxjs';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { DojoSessionService } from '../../../../core/services/party/dojo-session.service';
+import { PartyDialogComponent } from './party-dialog.component';
+
+/**
+ * "Play together": creating a party is a LOCAL act.
+ *
+ * The chat widget's Start Party button opens this dialog, and the Team Talk
+ * probe used to walk it in a real browser to put the widget into its party
+ * face without a second player: Create a party -> the code is on screen ->
+ * Close. That walk is the whole of what this pins — `createParty` answers a
+ * share code synchronously (peers arrive later or never), so the dialog shows
+ * it the moment the button is pressed.
+ */
+
+/** Only the surface the dialog reads. */
+class FakeSession {
+    readonly shareCode = signal<string | null>(null);
+    readonly isActive = signal(false);
+    readonly unavailable = signal(false);
+    readonly peers = signal<unknown[]>([]);
+
+    createParty(): string {
+        this.shareCode.set('QK7PW3');
+        this.isActive.set(true);
+        return 'QK7PW3';
+    }
+
+    joinParty(): boolean {
+        return true;
+    }
+
+    leaveParty(): void {
+        this.shareCode.set(null);
+        this.isActive.set(false);
+    }
+}
+
+async function setup() {
+    const session = new FakeSession();
+    const close = vi.fn();
+    await TestBed.configureTestingModule({
+        imports: [PartyDialogComponent],
+        providers: [
+            { provide: PartySessionService, useValue: session },
+            { provide: DojoSessionService, useValue: { listen: vi.fn(), refreshTickets: vi.fn() } },
+            { provide: DialogRef, useValue: { close } },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => false } },
+            { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+            {
+                provide: LibGamepadService,
+                useValue: {
+                    registerAction: vi.fn(),
+                    unregisterAction: vi.fn(),
+                    buttonEvents: () => new Subject(),
+                },
+            },
+        ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(PartyDialogComponent);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const button = (name: string) =>
+        Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
+            b => (b.textContent ?? '').trim() === name,
+        );
+    return { fixture, root, session, close, button };
+}
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('PartyDialogComponent — Create a party', () => {
+    it('offers Create a party while there is no session', async () => {
+        const ui = await setup();
+        expect(ui.button('Create a party')).toBeDefined();
+        expect(ui.root.textContent).not.toContain('Party code:');
+    });
+
+    it('shows the share code the moment the party is created', async () => {
+        const ui = await setup();
+        ui.button('Create a party')!.click();
+        ui.fixture.detectChanges();
+
+        expect(ui.session.isActive()).toBe(true);
+        expect(ui.root.querySelector('.code-row')?.textContent).toContain('Party code:');
+        expect(ui.root.querySelector('.code')?.textContent).toBe('QK7PW3');
+        expect(ui.button('Create a party')).toBeUndefined();
+    });
+
+    it('closes from its own Close button', async () => {
+        const ui = await setup();
+        ui.button('Close')!.click();
+        expect(ui.close).toHaveBeenCalledTimes(1);
+    });
+});
