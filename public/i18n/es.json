@@ -1190,7 +1190,12 @@
                 "http_error": "El Registro del Gremio no pudo sincronizarse (HTTP {{status}}). Puedes seguir jugando con tus Pokémon; los sellos y las liberaciones pendientes se reintentarán en la próxima sincronización.",
                 "unavailable": "El Registro del Gremio no está disponible. Puedes seguir jugando con tus Pokémon; los sellos y las liberaciones pendientes se reintentarán en la próxima sincronización.",
                 "missing_context": "A un registro antiguo le falta la naturaleza del test o la semana de la incursión. Sigue pendiente; puedes seguir jugando con ese Pokémon sin sello.",
-                "invalid_response": "El Registro del Gremio no pudo confirmar este sello o esta liberación. Sigue pendiente; tus Pokémon locales no han cambiado."
+                "invalid_response": "El Registro del Gremio no pudo confirmar este sello o esta liberación. Sigue pendiente; tus Pokémon locales no han cambiado.",
+                "pending": "Registro del Gremio: quedan {{count}} por tramitar. Puedes seguir jugando con tus Pokémon; la próxima sincronización los tramitará.",
+                "pending_retry": "Registro del Gremio: quedan {{count}} por tramitar; próximo intento a las {{time}}. Puedes seguir jugando con tus Pokémon.",
+                "rate_limited": "El Registro del Gremio nos ha pedido que vayamos más despacio. Los sellos y las liberaciones pendientes esperarán su turno; puedes seguir jugando con tus Pokémon.",
+                "refused_mint": "El Registro del Gremio rechazó un registro pendiente (HTTP {{status}}), así que se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
+                "refused_release": "El Registro del Gremio rechazó una liberación pendiente (HTTP {{status}}), así que se ha retirado de la cola. Tus Pokémon locales no han cambiado."
             },
             "title": "Team & Guild Register",
             "tabs_label": "Team desk sections",

@@ -5,6 +5,8 @@ import { MarketService } from '../market/market.service';
 import { SaveService } from '../save/save.service';
 import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { PmdReadService } from '../pmd-read/pmd-read.service';
+import { REGISTRY } from '../../../shared/config/balance.config';
 import { FakeCollection } from '../database/database.testing';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
 
@@ -163,6 +165,23 @@ function setup(roster: PmdRosterEntry[], opts: { signedIn?: boolean } = {}) {
     };
 }
 
+/** `count` queued partner mints, each naming a roster entry that exists. */
+function queuedMints(count: number) {
+    return Array.from({ length: count }, (_, i) => ({
+        idempotencyKey: `mint-${i}`,
+        queuedAt: '2026-09-22T09:00:00.000Z',
+        body: {
+            localId: `local-${i}`,
+            species: 'Pikachu',
+            dexNo: 25,
+            level: 12,
+            shiny: false,
+            origin: 'partner' as const,
+            recruitedAt: '2026-09-01T00:00:00.000Z',
+        },
+    }));
+}
+
 describe('RegistryService — registration (doc 28 §1)', () => {
     afterEach(() => vi.unstubAllGlobals());
 
@@ -291,6 +310,203 @@ describe('RegistryService — replaying the queue (doc 28 §5)', () => {
         await registry.syncPending();
 
         expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
+    });
+});
+
+/**
+ * The prod 429 loop (2026-09-22), and the four things that end it.
+ *
+ * `drain()` used to POST every pending write on every hub entry against a
+ * 30/hour bucket and dequeue none of the failures, so one full queue spent
+ * the hour, earned a 429, kept the queue whole, and re-fired the identical
+ * burst the next time the player walked into the square.
+ */
+describe('RegistryService — drain pacing (prod 429 loop)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    /** A register that always mints, counting what it was asked. */
+    function mintingServer() {
+        const urls: string[] = [];
+        const fetchMock = vi.fn(async (url: string) => {
+            urls.push(String(url));
+            return new Response(
+                JSON.stringify({
+                    pokemon: pokemon(`uuid-${urls.length}`),
+                    alreadyMinted: false,
+                }),
+            );
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        return urls;
+    }
+
+    it('spends a bounded, spaced number of writes per drain and keeps the rest queued', async () => {
+        const urls = mintingServer();
+        const sleeps = vi.spyOn(globalThis, 'setTimeout');
+        const queue = queuedMints(REGISTRY.drainWriteBudget + 4);
+        const { registry, save } = setup(queue.map(q => entry({ id: q.body.localId })));
+        await save.updateTownRecords({ pendingRegistrations: queue });
+
+        await registry.syncPending();
+
+        expect(urls).toHaveLength(REGISTRY.drainWriteBudget);
+        expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(4);
+        expect(registry.syncStatus().pending).toBe(4);
+        // Spaced, not burst: one gap BETWEEN each pair of writes.
+        const spacing = sleeps.mock.calls.filter(([, ms]) => ms === REGISTRY.drainSpacingMs);
+        expect(spacing).toHaveLength(REGISTRY.drainWriteBudget - 1);
+        sleeps.mockRestore();
+
+        // And the remainder goes out on the next visit rather than being lost.
+        await registry.syncPending();
+        expect(urls).toHaveLength(REGISTRY.drainWriteBudget + 4);
+        expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
+        expect(registry.syncStatus().pending).toBe(0);
+    });
+
+    it('stops the drain on a 429, honours Retry-After, and does not re-fire on the next hub entry', async () => {
+        const urls: string[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => {
+                urls.push(String(url));
+                return new Response('{"statusCode":429}', {
+                    status: 429,
+                    headers: { 'Retry-After': '120' },
+                });
+            }),
+        );
+        const queue = queuedMints(3);
+        const { registry, save } = setup(queue.map(q => entry({ id: q.body.localId })));
+        await save.updateTownRecords({ pendingRegistrations: queue });
+
+        const before = Date.now();
+        await registry.syncPending();
+
+        // One refusal answers for the whole queue — the other two are not sent.
+        expect(urls).toHaveLength(1);
+        expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(3);
+        expect(registry.failure()).toEqual({
+            key: 'story.register.sync.rate_limited',
+            status: 429,
+        });
+        const { pending, retryAt } = registry.syncStatus();
+        expect(pending).toBe(3);
+        expect(retryAt).toBeGreaterThanOrEqual(before + 120_000);
+
+        // This is the loop the bug was: walking back in must send nothing.
+        await registry.syncPending();
+        await registry.syncPending();
+        expect(urls).toHaveLength(1);
+    });
+
+    it('parks a direct, player-initiated write too while the cooldown holds', async () => {
+        const urls: string[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => {
+                urls.push(String(url));
+                return new Response('{}', { status: 429 });
+            }),
+        );
+        const { registry, save } = setup([entry()]);
+
+        await registry.register(entry(), 'partner');
+        expect(urls).toHaveLength(1);
+        // The bucket is per ACCOUNT, so a different path is no more welcome.
+        await registry.release([entry({ id: 'uuid-9', registered: true })]);
+        expect(urls).toHaveLength(1);
+        const records = await save.getTownRecords();
+        expect(records.pendingRegistrations).toHaveLength(1);
+        expect(records.pendingReleases).toHaveLength(1);
+        expect(registry.syncStatus().pending).toBe(2);
+    });
+
+    it.each([
+        [400, 'dequeues', 0],
+        [422, 'dequeues', 0],
+        [401, 'keeps', 1],
+        [503, 'keeps', 1],
+    ])('a replayed mint answered %i %s the queue entry', async (status, _verb, left) => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response('{}', { status })),
+        );
+        const queue = queuedMints(1);
+        const { registry, save } = setup([entry({ id: 'local-0' })]);
+        await save.updateTownRecords({ pendingRegistrations: queue });
+
+        await registry.syncPending();
+
+        expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(left);
+        expect(registry.syncStatus().pending).toBe(left);
+        // Dropping it is a thing the player is told about, not a silent loss.
+        if (left === 0) {
+            expect(registry.failure()).toEqual({
+                key: 'story.register.sync.refused_mint',
+                status,
+            });
+        }
+        // The roster entry itself is untouched either way — it just has no seal.
+        expect((await TestBed.inject(SaveService).getRoster())[0].registered).toBeUndefined();
+    });
+
+    it('retires a release the register will never accept instead of asking forever', async () => {
+        const urls: string[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => {
+                urls.push(String(url));
+                return new Response('{}', { status: 404 });
+            }),
+        );
+        const { registry, save } = setup([]);
+
+        await registry.release([entry({ id: 'uuid-9', registered: true })]);
+        expect((await save.getTownRecords()).pendingReleases).toHaveLength(1);
+
+        await registry.syncPending();
+
+        expect(urls).toHaveLength(2);
+        expect((await save.getTownRecords()).pendingReleases).toEqual([]);
+        expect(registry.failure()).toEqual({
+            key: 'story.register.sync.refused_release',
+            status: 404,
+        });
+        // Retired means retired: a third visit asks nothing.
+        await registry.syncPending();
+        expect(urls).toHaveLength(2);
+    });
+
+    it('invalidates only the register reads a write changed', async () => {
+        const urls: string[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => {
+                urls.push(String(url));
+                return String(url).endsWith('/pmd/registry/partner')
+                    ? new Response(
+                          JSON.stringify({ pokemon: pokemon('uuid-1'), alreadyMinted: false }),
+                      )
+                    : new Response('{"ok":true}');
+            }),
+        );
+        const { registry } = setup([entry()]);
+        const reads = TestBed.inject(PmdReadService);
+        const count = (suffix: string) => urls.filter(u => u.endsWith(suffix)).length;
+
+        await reads.read('/pmd/vault', body => body);
+        await reads.read('/pmd/registry/attestation', body => body);
+        expect(count('/pmd/vault')).toBe(1);
+
+        await registry.register(entry(), 'partner');
+
+        await reads.read('/pmd/vault', body => body);
+        await reads.read('/pmd/registry/attestation', body => body);
+        // The Post's listings had nothing to do with a mint, and re-fetching
+        // them would spend the same budget the write just spent.
+        expect(count('/pmd/vault')).toBe(1);
+        expect(count('/pmd/registry/attestation')).toBe(2);
     });
 });
 
@@ -457,6 +673,39 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
         expect(registry.hasAttestation()).toBe(false);
     });
 
+    it('does not re-ask on every hub entry once an answer failed to verify', async () => {
+        // The register's public key is still unpublished, so every answer
+        // fails closed and NOTHING caches — which is how hub entry became an
+        // unconditional GET on every single walk into the square. The read
+        // cache cannot cover this on its own: a registry write clears it.
+        const fetchMock = vi.fn(
+            async () =>
+                new Response(
+                    JSON.stringify({
+                        payload: {
+                            playerId: 'p1',
+                            registeredCount: 1,
+                            issuedAt: '2026-09-22T09:00:00.000Z',
+                            expiresAt: '2026-09-22T21:00:00.000Z',
+                        },
+                        sig: 'c2ln',
+                    }),
+                ),
+        );
+        vi.stubGlobal('fetch', fetchMock);
+        const { registry } = setup([]);
+        const reads = TestBed.inject(PmdReadService);
+
+        await registry.refreshAttestation();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        for (let entryNo = 0; entryNo < 3; entryNo++) {
+            reads.invalidate();
+            await registry.refreshAttestation();
+        }
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(registry.hasAttestation()).toBe(false);
+    });
+
     it('leaves the hub with no attestation rather than an error when offline', async () => {
         const server = fakeRegister();
         server.install();
@@ -586,26 +835,29 @@ describe('RegistryService — shipped route contracts', () => {
         expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
     });
 
-    it.each(['mint', 'release', 'attestation'] as const)(
-        'exposes a %s 404 to the Register UI',
-        async operation => {
-            vi.stubGlobal(
-                'fetch',
-                vi.fn(async () => new Response('{}', { status: 404 })),
-            );
-            const { registry, save } = setup([entry()]);
-            if (operation === 'mint') await registry.register(entry(), 'partner');
-            if (operation === 'release') await registry.release([entry({ registered: true })]);
-            if (operation === 'attestation') await registry.refreshAttestation();
-            expect(registry.failure()).toEqual({
-                key: 'story.register.sync.http_error',
-                status: 404,
-            });
-            const records = await save.getTownRecords();
-            if (operation === 'mint') expect(records.pendingRegistrations).toHaveLength(1);
-            if (operation === 'release') expect(records.pendingReleases).toHaveLength(1);
-        },
-    );
+    // The KEY differs by operation because a write the server permanently
+    // refused says something a read's 404 does not: this one has been taken
+    // off the queue, so it is not coming back.
+    it.each([
+        ['mint', 'story.register.sync.refused_mint'],
+        ['release', 'story.register.sync.refused_release'],
+        ['attestation', 'story.register.sync.http_error'],
+    ] as const)('exposes a %s 404 to the Register UI', async (operation, key) => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response('{}', { status: 404 })),
+        );
+        const { registry, save } = setup([entry()]);
+        if (operation === 'mint') await registry.register(entry(), 'partner');
+        if (operation === 'release') await registry.release([entry({ registered: true })]);
+        if (operation === 'attestation') await registry.refreshAttestation();
+        expect(registry.failure()).toEqual({ key, status: 404 });
+        // A refusal on the DIRECT path still queues: the register may be
+        // mid-deploy, and the replay is where a second refusal retires it.
+        const records = await save.getTownRecords();
+        if (operation === 'mint') expect(records.pendingRegistrations).toHaveLength(1);
+        if (operation === 'release') expect(records.pendingReleases).toHaveLength(1);
+    });
 
     it.each([
         null,
@@ -648,7 +900,10 @@ describe('RegistryService — shipped route contracts', () => {
         const released = new Set<string>();
         const fetch = vi.fn(async (url: string) => {
             const id = url.split('/').at(-2)!;
-            if (id === 'uuid-2' && failSecond) return new Response('{}', { status: 404 });
+            // 503, not 404: this spec is about a batch that is INTERRUPTED and
+            // resumes, and a 404 now means "this row will never release",
+            // which retires the entry instead of replaying it.
+            if (id === 'uuid-2' && failSecond) return new Response('{}', { status: 503 });
             const alreadyReleased = released.has(id);
             released.add(id);
             return new Response(
@@ -666,7 +921,7 @@ describe('RegistryService — shipped route contracts', () => {
         ]);
         expect(released.size).toBe(1);
         expect((await save.getTownRecords()).pendingReleases).toHaveLength(1);
-        expect(registry.failure()?.status).toBe(404);
+        expect(registry.failure()?.status).toBe(503);
         failSecond = false;
         await registry.syncPending();
         expect(fetch.mock.calls.map(([url]) => url.split('/').at(-2))).toEqual([
