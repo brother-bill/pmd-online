@@ -2134,6 +2134,26 @@ export const MARKET = {
 } as const;
 
 /**
+ * Wiki comments client behaviour (owner, 2026-09-21; api-time #73).
+ *
+ * One number, and everything else is deliberately absent. The page size, the
+ * 2,000-character body, the 100-comment lifetime cap and the refusal codes all
+ * live in `WIKI_COMMENT_LIMITS` / `WIKI_COMMENT_ERRORS` in
+ * @singularity/pmd-contracts, because the server enforces those and a second
+ * copy here would be a promise this client cannot keep — a counter that says
+ * 2,500 is fine while the server refuses at 2,001.
+ */
+export const WIKI_COMMENTS = {
+    /**
+     * Give up on a comment request this fast. Longer than the Post's 6s: the
+     * wiki is a page a player is reading rather than a dungeon they are
+     * standing in, so a slow answer costs them nothing but a moment, and a
+     * comment they wrote is worth waiting a little longer to deliver.
+     */
+    requestTimeoutMs: 8_000,
+} as const;
+
+/**
  * Daily cycle client behaviour (doc 20 §8 / doc 21 §4).
  *
  * The CONTENT is deliberately not here: the visitor pool, the prize pot and
