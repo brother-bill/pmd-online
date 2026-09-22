@@ -119,12 +119,34 @@ async function enterSquare(page: Page): Promise<void> {
         .not.toBeNull();
 }
 
-/** Type a line into the widget's Team Talk field the way a player does. */
+/**
+ * Open the composer the way a player does, and wait for the FIELD rather
+ * than for the panel.
+ *
+ * In the square the two are the same element tree — `@if (!panelOpen())`
+ * renders the pill INSTEAD of `.chat-panel` — so there is nothing here to
+ * poll for a half-open panel. What there is, is the reverse of the rule
+ * below: `openPanel()` is what mounts `.talk-input` at all.
+ */
+async function openComposer(page: Page): Promise<void> {
+    if (await page.locator('.chat-panel').isVisible()) return;
+    await page.keyboard.press('y');
+    await expect(page.locator('.chat-panel'), 'Y opens the composer').toBeVisible();
+}
+
+/**
+ * Type a line into the widget's Team Talk field the way a player does — and
+ * leave the composer CLOSED behind it, which is what sending now does.
+ *
+ * Owner, 2026-09-21 (#201): "once you send the input, it should close the
+ * text input and go back to the very transparent background view." So the
+ * panel is not a place a probe can stand: every send takes it down, and the
+ * caller re-opens it (`openComposer`) for anything it wants to read out of
+ * the DOM afterwards. The close itself is asserted in the test body, AFTER
+ * the bubble read — see `readBubbles` for why nothing goes in front of that.
+ */
 async function sayOutLoud(page: Page, line: string): Promise<void> {
-    if (!(await page.locator('.chat-panel').isVisible())) {
-        await page.keyboard.press('y');
-        await expect(page.locator('.chat-panel')).toBeVisible();
-    }
+    await openComposer(page);
     const input = page.locator('.talk-input');
     await expect(input, 'solo Team Talk must be a real field (W7a)').toBeEnabled();
     await input.fill(line);
@@ -281,6 +303,16 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
         );
         expect(log, 'every solo line is also a log line').toHaveLength(ZOOMS.length);
         expect(log.every(e => e.peerId === 'self' && e.kind === 't')).toBe(true);
+
+        // Sending put the composer away — the other half of #201, and the
+        // reason the solo-face assertions below re-open it rather than
+        // assuming the panel they typed into is still there.
+        await expect(
+            page.locator('.chat-panel'),
+            'a sent line closes the composer (#201)',
+        ).toBeHidden();
+        await openComposer(page);
+
         // Nothing left this machine, because there was never a party to leave
         // it for: the panel is still wearing its solo face (the Start Party
         // button and the "talking to yourself" line only render with no

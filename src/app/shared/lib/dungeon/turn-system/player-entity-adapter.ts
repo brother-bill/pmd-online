@@ -168,6 +168,30 @@ export class PlayerEntityAdapter implements DungeonEntity {
         });
     }
 
+    /**
+     * Will an action submitted RIGHT NOW reach the round loop?
+     *
+     * `DungeonActionService` is a plain Subject — it replays nothing — so an
+     * action submitted before this adapter has ever subscribed is dropped on
+     * the floor and no amount of waiting brings it back. Once the buffer is
+     * up the answer is yes whether or not a prompt happens to be open: a live
+     * prompt takes it, and anything else parks it for the next one
+     * (`queuedMenuAction`).
+     *
+     * That distinction is invisible from the store. `phase` reads 'player'
+     * from the moment `startDungeon()` runs — before the scene has built an
+     * engine, let alone reached its first `waitForAction` — so a probe that
+     * gates on the phase and then submits a move is racing the floor build,
+     * and loses whenever the box is slow enough (measured: the move landed on
+     * a quiet host and vanished on a loaded one). `__pmdTestApi.playerPromptReady()`
+     * reports this instead; `lockInput()` takes it back down, which is what
+     * makes it also mean "the floor this engine owns is live" across a floor
+     * advance.
+     */
+    get acceptsActions(): boolean {
+        return !!this.menuBufferSub;
+    }
+
     /** Consume a parked menu action if one is valid for this prompt. */
     private takeQueuedMenuAction(movementOnly: boolean): EntityAction | null {
         const queued = this.queuedMenuAction;

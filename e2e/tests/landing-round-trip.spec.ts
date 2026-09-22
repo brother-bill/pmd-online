@@ -119,12 +119,18 @@ function currentScene(page: Page): Promise<string | null> {
 test.describe('the Landing round trip (doc 32 §6 H3)', () => {
     test('square → south road → the pier → a cast → back up to spawn-south', async ({ page }) => {
         // The quiz, two scene stagings and a painted map, off the CDN, on a
-        // runner that renders in software. Not 240s: every walk below is
-        // bounded and fails inside 20s with its trail (`helpers/walk.ts`), so
-        // what is left to wait for is staging — and three retries of it still
-        // have to fit in a shard (job-608: this spec and its neighbour cost
-        // shard 3 twelve of its 24.5 minutes).
-        test.setTimeout(150_000);
+        // runner that renders in software.
+        //
+        // Generous, and deliberately so — the same trade `turn-pacing-probe`
+        // makes. Every walk below is bounded by PROGRESS rather than by
+        // seconds (`helpers/walk.ts`, rule 2), so a contended host makes this
+        // spec slower rather than redder, and a blocked route still fails in
+        // a second or two with its trail. What the budget has to cover is
+        // therefore the honest worst case: a runner measured at
+        // `simSecondsPerSecond: 0.19` walks the same beach five times over.
+        // It was 150s, chosen when a leg could only cost its 20s deadline,
+        // and on that runner the walks alone outgrew it.
+        test.setTimeout(300_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
