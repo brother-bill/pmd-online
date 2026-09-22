@@ -7,6 +7,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../story-text-dialog/story-text-dialog.component';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import {
     LUMINOUS_RIBBON_ID,
     evolutionOptionsFor,
@@ -181,6 +182,7 @@ export class LuminousSpringDialogComponent {
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
     private readonly sync = inject(SyncService);
+    private readonly session = inject(PartySessionService);
 
     protected readonly rows = signal<EvolutionRow[]>([]);
     protected readonly ribbons = signal(0);
@@ -218,6 +220,12 @@ export class LuminousSpringDialogComponent {
         this.columnTimer = setTimeout(() => emitColumn('evolution-finish'), COLUMN_HOLD_MS);
         await this.save.applyEvolution(member.id, option.toSpecies, option.toDexNo);
         this.sync.markDirty();
+        // The spring changes a species, and when that species is the leader's
+        // it changes what presence advertises. Same hole as a leader change:
+        // join announces the identity once, so a teammate would keep dressing
+        // our ghost as the pre-evolution form. No-op when it wasn't the leader
+        // (the re-announce re-derives from the roster) or when solo.
+        await this.session.reannounceIdentity();
         await this.refresh();
 
         this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {

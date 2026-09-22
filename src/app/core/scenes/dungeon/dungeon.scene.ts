@@ -5449,6 +5449,11 @@ export class DungeonScene extends BaseScene {
                 // an ally and the new one stops being spawned as one.
                 await this.saveService.setLeader(allyId);
                 this.leaderEntry = (await this.saveService.getLeader()) ?? this.leaderEntry;
+                // Presence describes the leader, and only `loadLocalIdentity`
+                // ever writes its species — the 100ms status beat below cannot
+                // (see `updateLocalStatus`'s allowlist). Without this, peers
+                // whose mirror of us survives the switch keep the old sprite.
+                await this.session.reannounceIdentity();
             },
             rebuildLeader: async (pokemonId: string, at: GridPosition) => {
                 await this.rebuildLeaderSprite(pokemonId, { at, captureCarry: false });

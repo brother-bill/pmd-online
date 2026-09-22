@@ -26,6 +26,11 @@ import { APP_URL } from '../helpers/app-url';
  * `worldTextRaster()` in `shared/lib/canvas-text/canvas-text.ts` has the
  * argument, and `canvas-text.spec.ts` pins the arithmetic.
  *
+ * **Every send closes the composer (#201, 2026-09-21)**, so the panel is not
+ * somewhere this file can stand between assertions: the tail used to click
+ * `.chat-panel summary` after the last send and went red the day that landed.
+ * `openComposer` / `sayOutLoud` below carry the rest of the rule.
+ *
  * **Why both zoom 3 and zoom 4.** The square rasterises at its own camera
  * zoom, and a district runs at 3 while the square runs at 4 — 3 is the case
  * the old `Math.round(zoom × 0.5 × dpr)` got wrong (1.5 rounded to 2, so
@@ -185,7 +190,6 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
     test('a solo line floats over your Pokemon, pixel-exact at zoom 4 and 3', async ({
         page,
     }) => {
-        test.setTimeout(240_000);
         await page.setViewportSize(VIEWPORT);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
@@ -312,6 +316,15 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
             page.locator('.chat-panel'),
             'a sent line closes the composer (#201)',
         ).toBeHidden();
+        // What it went back TO, which the line above does not pin down: out
+        // here the template renders the pill INSTEAD of the panel
+        // (`!panelOpen() && !dungeonActive()`), so the transparent resting log
+        // is a dungeon-only state and there is no help disclosure on screen
+        // to click until `openComposer` puts one back.
+        await expect(
+            page.locator('.chat-pill'),
+            'resting in the square is the pill, not a faded panel',
+        ).toBeVisible();
         await openComposer(page);
 
         // Nothing left this machine, because there was never a party to leave

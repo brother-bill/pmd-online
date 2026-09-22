@@ -79,7 +79,6 @@ async function expectPlayerCanMove(page: Page): Promise<void> {
 
 test.describe('floor advance keeps player input alive', () => {
     test('stairs → floor 2: dungeon stays active and the player can move', async ({ page }) => {
-        test.setTimeout(180_000); // real asset loads (tileset + sprites) ×2 floors
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
