@@ -21,6 +21,7 @@ import { StoryStateService } from '../../services/story/story-state.service';
 import { ChatService } from '../../services/chat/chat.service';
 import { HubChatterService } from '../../services/story/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
@@ -42,7 +43,7 @@ import {
     mountDistrictMap,
 } from './district-descriptor';
 import type { DistrictStationDef } from './district-stations';
-import { FORGOTTEN_TINT } from './district-stations';
+import { FORGOTTEN_TINT, stationSitterPoint } from './district-stations';
 import type { ChatterHost } from './district-chatter';
 import { DistrictChatter, castWithinEarshot } from './district-chatter';
 import type { BubbleLike } from '../../../shared/lib/chat/chat-bubbles';
@@ -205,6 +206,16 @@ export abstract class DistrictScene extends BaseScene {
     /** Station keepers by key — cutscene reactions and chatter hang off these. */
     protected readonly stationNpcs = new Map<string, DistrictStationNpc>();
     /**
+     * The bodies SAT at a station's table, by station key (`StationSitter`).
+     *
+     * Kept apart from `stationNpcs` on purpose: everything that map reaches
+     * for — the chatter cast, the forgotten tint, the place-swap — is a
+     * keeper's business, and a sitter has none of it. The only thing anyone
+     * asks of this one is to look away while a cutscene stages its own cast
+     * on the same chairs.
+     */
+    protected readonly stationSitters = new Map<string, DistrictStationNpc>();
+    /**
      * The keepers a walk-in trades places with (`keeper-swap.ts`) — the ones
      * standing on ground the player walks over, which is every keeper the
      * painting does NOT put behind a counter.
@@ -352,6 +363,7 @@ export abstract class DistrictScene extends BaseScene {
         this.chatterLayer = undefined;
         this.stationPoints.clear();
         this.stationNpcs.clear();
+        this.stationSitters.clear();
         this.swappableKeepers.clear();
         this.keeperSwapping = false;
         this.resetVisitState();
@@ -799,8 +811,15 @@ export abstract class DistrictScene extends BaseScene {
 
         this.decorateStation(station, point);
 
-        if (!station.npcId) return;
-        if (forgotten && (station.forgottenAs ?? 'hidden') === 'hidden') return;
+        // A shut gate that renders `hidden` draws no cast at all — the
+        // keeper the square's closed dojo never had, and a sitter with it.
+        const castHidden = forgotten && (station.forgottenAs ?? 'hidden') === 'hidden';
+        if (!castHidden) {
+            await this.createStationSitter(station, point);
+            if (!this.scene.isActive()) return;
+        }
+
+        if (!station.npcId || castHidden) return;
         try {
             // Counter NPCs only idle — one atlas group, not the ~35 a full
             // variant load would fetch and not the Walk they never play.
@@ -834,6 +853,83 @@ export abstract class DistrictScene extends BaseScene {
             if (station.npcVariant) await manager.switchVariant('0000');
         } catch {
             /* the keeper's sprite is flavor — the station still works */
+        }
+    }
+
+    /**
+     * Sit this station's sitter down, if it declares one (`StationSitter`).
+     *
+     * Scenery that happens to be a species: one Idle group like every other
+     * body that only stands (a PMD sheet has no Sit, and `setIdle` falls back
+     * to Walk on a variant that lacks even Idle), y-sorted by its feet like
+     * everything else standing on an outdoor map (W8) so the board it is
+     * drawn against sorts the way a townsfolk beside it already does.
+     *
+     * What it deliberately is NOT: it takes no collider, claims no walk-up
+     * prompt and joins neither `swappableKeepers` nor the chatter cast. So it
+     * cannot be walked into, cannot be shoved out of its chair, and cannot
+     * stand between the player and the tile the table's `[E]` is asking them
+     * to stand on — the sitter is beside the board, and the approach is the
+     * same geometry `district-station-reach.spec.ts` already floods.
+     *
+     * Silent on failure, the way a keeper's sprite is: a table nobody could
+     * load a Chatot for is a table, not a broken station.
+     *
+     * Staged WITH the station rather than with the set dressing, and awaited
+     * like the keeper beside it, because that is what it is: the row says who
+     * is at this counter, and one body per row arrives before the map fades
+     * in. The map's own 29 townsfolk are the un-awaited ones — they are the
+     * town being busy, and nobody notices which second they turn up. These
+     * three are the thing the player came to the yard to see.
+     */
+    private async createStationSitter(station: DistrictStationDef, point: MapPoint): Promise<void> {
+        const sitter = station.sitter;
+        const seat = stationSitterPoint(station, point);
+        if (!sitter || !seat) return;
+        try {
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                sitter.npcId,
+                sitter.npcName,
+                { animations: HUB_STATION_ANIMATIONS },
+            );
+            if (!manager || !this.scene.isActive()) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(seat.x, seat.y);
+            driver.ensureAnimations();
+            driver.setIdle(seat.facing);
+            sortMonByFeet(sprites.sprite, sprites.shadow);
+            this.stationSitters.set(station.key, { ...sprites, driver });
+            // Staged mid-cutscene (the square's daily visitor arrives a
+            // round-trip late), this one joins the others in hiding.
+            if (this.cutsceneActive) {
+                sprites.sprite.setVisible(false);
+                sprites.shadow.setVisible(false);
+            }
+        } catch {
+            /* an empty chair is a quieter yard, never an error */
+        }
+    }
+
+    /**
+     * Where a station's sitter sits, and which way — what a cutscene stages
+     * its own cast on, so the tableau it plays and the tableau it leaves
+     * behind are the same one (the Play Yard's opening, doc 26 §6).
+     */
+    protected sitterAt(key: string): (MapPoint & { facing: Direction8 }) | null {
+        const station = this.districtStations().find(row => row.key === key);
+        return station ? stationSitterPoint(station, this.stationPoint(station)) : null;
+    }
+
+    /**
+     * The tables' permanent sitters step out while a scene stages its own
+     * cast — otherwise the Play Yard's opening spawns a second Alakazam into
+     * the chair the first one is already in.
+     */
+    protected setStationSittersVisible(visible: boolean): void {
+        for (const sitter of this.stationSitters.values()) {
+            sitter.sprite.setVisible(visible);
+            sitter.shadow.setVisible(visible);
         }
     }
 
@@ -1255,6 +1351,9 @@ export abstract class DistrictScene extends BaseScene {
         this.sceneStage = new CutsceneStage(this, this.pokemonLoader);
         this.cutsceneActive = true;
         this.player.inputLocked = true;
+        // A scene stages its OWN cast, on the same chairs the tables' sitters
+        // are in — both at once is two Alakazams at one chess board.
+        this.setStationSittersVisible(false);
         this.session.updateLocalStatus({ inCutscene: 1 });
         try {
             // Warm all portraits so emotion swaps never flash mid-dialogue
@@ -1278,6 +1377,8 @@ export abstract class DistrictScene extends BaseScene {
             this.cutsceneActive = false;
             this.player.inputLocked = false;
             this.setPlayerVisible(true);
+            // The cast is gone; the yard goes back to being played in.
+            this.setStationSittersVisible(true);
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.restoreCameraFollow();
         }
@@ -1346,6 +1447,7 @@ export abstract class DistrictScene extends BaseScene {
         this.chatterLayer?.destroy();
         this.chatterLayer = undefined;
         this.stationNpcs.clear();
+        this.stationSitters.clear();
         this.swappableKeepers.clear();
         this.keeperSwapping = false;
         this.ghostLayer?.reset();
