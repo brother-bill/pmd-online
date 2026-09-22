@@ -11,6 +11,9 @@ import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../sh
 import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../../shared/config/raid-config';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { REGIONS, THREADS } from '../../shared/config/regions.config';
+import {
+    RESCUE_CODE_GROUP_SIZE, RESCUE_CODE_LENGTH,
+} from '../../shared/lib/rescue-code/rescue-code';
 import { STORY_QUESTS } from '../../shared/config/story-quests';
 import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
 import { TOWN_FEATURES } from '../../shared/config/town-features';
@@ -706,8 +709,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Choose a dungeon at the gate, explore its floors, collect items and Poké, and find the stairs. Dungeon entries define their floors, enemies, bosses, and unlock requirements; not every destination has the same rules.',
                 'Movement, attacks, moves and item actions take turns. Position and facing matter: moves can target the tile ahead, lines, nearby tiles, or a room. Check the move’s range before spending PP.',
                 'Watch HP, Belly, and move PP. Food restores Belly; Elixirs restore PP. Your regular attack does not spend move PP.',
-                'A leader faint normally ends a solo run unless a Reviver Seed intervenes. In multiplayer, a downed player can spectate while teammates continue; a revive or reaching the next floor can bring them back.',
-                'The killer receives full knockout experience; other party members receive half. Level-ups can teach new moves.',
+                'A leader faint normally ends a solo run unless a Reviver Seed intervenes. In multiplayer nobody is sent home for falling: you lie where you fell and watch, the party is told, a teammate can stand you back up with a seed, and reaching the next floor brings you back on its own. Playing together has the whole rule.',
+                'A knockout you land pays your own team in full and your partner half. In a party it pays every player who was in that fight rather than only whoever swung last. Level-ups can teach new moves.',
             ] },
             { title: 'The shape of the main quest', paragraphs: [
                 `There are ${DUNGEON_REGISTRY.length} main-quest dungeons, each ending in a boss floor, and they run in National Dex order of their bosses rather than in order of difficulty of the place. Dungeon #1 is Tiny Woods and its boss is a pair of Bidoof; the last is level 100.`,
@@ -741,6 +744,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/dungeon/turn-system/terrain-traversal.ts',
             'src/app/shared/lib/dungeon/turn-system/tile-interaction-handler.ts',
             'src/app/shared/lib/dungeon/turn-system/enemy-ai.ts',
+            'src/app/shared/lib/dungeon/turn-system/dungeon-turn.store.ts',
             'src/app/core/scenes/dungeon/dungeon.scene.ts',
         ],
         topics: [
@@ -776,6 +780,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A move that hits everything in its range hits your own team too. The menu warns you before you fire one next to a partner.',
                 'Your allies carry their status conditions the way everything else does: a poisoned partner loses HP on the same beat you would, a seed on it drains into whoever planted it, a bind squeezes until its binder walks off, and everything with a timer runs out. An ally can faint to one, and you are asked before a Reviver Seed is spent on it.',
             ], note: 'An ally ages on ITS OWNER’S clock, not the floor’s: in a party your partner ticks when you act, so a teammate’s fight on the far side of the map never burns your partner’s poison down. Until 2026-09-21 allies did not tick at all.' },
+            { title: 'The log beside the floor', paragraphs: [
+                'Everything that happens is written down the side of the screen: hits and misses, damage, what a trap did, what a condition is doing to you, what an item was worth. It is the one place that tells you why a number was what it was.',
+                'The log speaks your language now. It used to be English wherever you played, because each line was written out as a finished English sentence the moment it happened; the log now records what happened rather than a sentence about it, and the words are chosen when the line is drawn. Switching language therefore re-reads the whole scrollback, including lines from twenty floors ago, instead of leaving old entries frozen in the language you were playing in.',
+            ], note: 'Two things are still English inside those sentences. Names — a Pokémon, a move, an item, a trap — come from the game\'s own registries and are not translated. And while every line now has a Spanish and a Japanese entry waiting for it, most of them are still holding the English text until they are written; the machinery is done, the translating is not.' },
         ],
     },
     {
@@ -1057,11 +1065,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A run that ends in collapse can be rescued by another player, or abandoned for the ordinary penalty. Either way the items you were carrying live in exactly one place at a time, so nothing is duplicated and nothing is silently dropped.',
             ] },
             { title: 'Experience and levels', paragraphs: [
-                'The killer takes full experience and every other party member takes half. Levelling uses one curve for every species — total experience is level cubed — so nothing gains levels faster than anything else by being a different species.',
+                'The killer takes full experience and every other party member takes half. That split is about your own allies; in a party of players it works differently, and Playing together explains how.',
+                'Levelling uses one curve for every species — total experience is level cubed — so nothing gains levels faster than anything else by being a different species.',
                 'The generation-9 data ships no experience yields, so a Pokémon’s worth is approximated from its base stat total, and a catch-up factor means an under-levelled recruit climbs quickly while an over-levelled one gains a trickle. That factor is the main-series one.',
                 'Level-ups can teach a move. When all four slots are full you are asked which to forget. Only moves the engine can actually perform are ever offered.',
-                'A move you forget is not gone. Electivire keeps a counter on the Guild Grounds and will give back any level-up move the Pokémon has already reached the level for, for a fee. He also sells egg moves — the ones a line hatches knowing and can never learn otherwise — at a higher price, to Silver-rank teams and up.',
-                'Moves can be linked in the ground menu: two or three adjacent slots chained together fire in sequence on a single turn, each paying its own PP, and every move in the chain is slightly less accurate for it. A chain that knocks its user out stops there.',
+                `A move you forget is not gone. Electivire keeps a counter on the Guild Grounds and will give back any level-up move the Pokémon has already reached the level for, at ${BALANCE.relearnCost.toLocaleString('en')} Poké a move. Any team may use that page: it only hands back something the Pokémon already had.`,
+                `The same counter sells egg moves — the ones a line hatches knowing and can never learn at any level — at ${BALANCE.eggMoveCost.toLocaleString('en')} Poké each, to ${RANK_TIERS.find(t => t.tier === BALANCE.eggMoveRankTier)?.name ?? `tier ${BALANCE.eggMoveRankTier}`}-rank teams and up. They are read from the mainline egg list of the line's first form, so a Charizard is offered what a Charmander hatches with.`,
+                `Moves can be linked in the ground menu: up to ${BALANCE.maxLinkedMoves} adjacent slots chained together fire in sequence on a single turn, each paying its own PP. The whole chain is taxed ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy — every move in it, not just the later ones — though a move that never misses still never misses. A chain stops early if its user is knocked out partway through.`,
             ], difference: 'Explorers of Sky has no egg moves at all, and its relearner is free. Egg moves here are read from the main-series egg learnset of the line’s first form, and both counters charge — the walk to the relearner is four seconds in this game, and a free one would make every move choice reversible for nothing.' },
             { title: 'Evolution', paragraphs: [
                 'Evolution happens at the Luminous Spring in town and never inside a dungeon. A member that meets its conditions is listed there with a preview of what it becomes.',
@@ -1116,6 +1126,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/dungeon/progression/rank-engine.ts',
             'src/app/shared/lib/missions/run-missions.ts',
             'src/app/shared/config/story-quests.ts',
+            'src/app/shared/lib/rescue-code/rescue-code.ts',
+            'src/app/core/services/rescue/rescue-code.service.ts',
         ],
         topics: [
             { title: 'The ladder', paragraphs: [
@@ -1134,7 +1146,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The rescue mission carries the team name, leader species, collapse floor and dungeon seed. The current mission adapter places a boss-floor collapse marker on the last regular floor (target floor capped at 5).',
                 'Rescue rewards include 30 rank points and a difficulty-based item, plus an optional thank-you item from the fallen player. The job can be open, claimed, rescued, or expired; the fallen player can cancel their own request.',
                 'You cannot rescue yourself, and a team awaiting rescue cannot start a new story expedition until the matter is settled — though the Pit stays open.',
-            ], note: 'Rescue codes — the passwords the original games used to pass a rescue between players who are not connected — do not exist. Wonder Mail does not exist either. Everything goes through the online job board.' },
+            ] },
+            { title: 'Rescue codes', paragraphs: [
+                `A fallen team can also hand out a code: ${RESCUE_CODE_LENGTH} letters and digits in ${RESCUE_CODE_LENGTH / RESCUE_CODE_GROUP_SIZE} groups of ${RESCUE_CODE_GROUP_SIZE}, read off the screen and passed to a friend any way you like. Type it in and the game builds the identical dungeon, the identical floor and the identical layout from the identical number, and you walk in to fetch them. No account, no connection and no board: a floor is a seed, and a code is that seed written down.`,
+                'There are four kinds: the call for help, the "we made it out" reply, the thank-you, and sharing a job you liked. A code can also name the species that fell, so a rescuer knows who they are looking for.',
+                'The alphabet leaves out the characters that get read wrong — there is no letter O and no digit 1 in a code — and a checksum rides along, so a mistyped code is refused as a mistyped code rather than quietly building some other dungeon. Case and dashes are ignored, so pasting works. Every code records which version of the floor builder minted it; if a later update changes how floors are made, an old code says so by name instead of dropping you into the wrong place.',
+                'A code rescue settles as an ordinary job: the rank points and the rescuer\'s reward item are paid when the run ends, offline included. The one piece that waits for a connection is the fallen player\'s own thank-you gift, which is held against their job on the board and catches up the next time you are both online.',
+            ], difference: 'This is not Wonder Mail. The original games\' passwords cannot be decoded from what is publicly known about them, and their fields were built around a much smaller Pokédex, so this is our own format rather than an imitation — wider species numbers, a stated version, and a checksum. Codes from the original games will not work here, and codes from here will not work there.' },
         ],
     },
     {
@@ -1142,8 +1160,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Rooms are peer to peer, the dungeon is shared by its seed, and your save is always yours.',
         sources: [
             'src/app/core/services/party/party-session.service.ts',
+            'src/app/core/services/party/party-rejoin.service.ts',
             'src/app/core/services/party/floor-sync.service.ts',
             'src/app/core/services/chat/chat.service.ts',
+            'src/app/shared/lib/multiplayer/floor-host.ts',
             'src/app/shared/lib/dungeon/rng.ts',
             'src/app/shared/lib/dungeon/turn-system/entity-types.ts',
             'src/app/core/services/database/database.service.ts',
@@ -1152,10 +1172,36 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'How a shared dungeon works', bullets: [
                 'Players connect to each other directly; there is no game server in the middle. One player hosts the floor.',
                 'The floor itself is generated from a seed, so every player builds the same map, the same items and the same traps from the same number rather than being sent a copy of it.',
-                'The host resolves the enemies: their HP, their knockouts and their turns are its answers, and everybody else is shown them. Things that are yours alone — your recruits, your bag, your IQ rolls — are decided on your own machine.',
-                'A downed player can watch while the others keep going, and comes back on a revive or at the next floor.',
+                'The host resolves the enemies: their HP, their knockouts, their turns and every step they take are its answers, and everybody else is shown them. Things that are yours alone — your recruits, your bag, your IQ rolls — are decided on your own machine.',
+                'Everyone who was in a fight is paid for it. Standing near an enemy while it is alive puts you on the list, and every name on that list takes the whole reward, exactly as if it had landed the final blow itself. Two teams clearing a floor together level like two teams clearing it alone. Somebody who never came near the fight gets nothing from it — and your own allies keep the ordinary split, full for the one that swung and half for the other.',
+                'On a boss floor every player gets a starting tile of their own, worked out from the shape of the arena and handed out in party order, so nobody spawns inside anybody and nobody is shoved somewhere else to make room. The stand-ins in the cutscene finish their walk on the same tiles the real players take.',
                 'Anything you can do alone you can do offline. Saving is local first and synced afterwards; no door in the game waits on a server answer.',
-            ], note: 'A Decoy cast by one player is invisible to the others. The knockout report a non-host sends has no acknowledgement and no retry, so a lost message can leave two players disagreeing about whether something died.' },
+            ], note: 'A Decoy cast by one player is invisible to the others. Reports that travel upstream — a knockout, an item claim — still have no acknowledgement, so they are repeated until the host\'s own answer comes back and the host\'s periodic snapshot repairs anything that went missing in between. The repeat is what keeps a lost message from becoming a permanent disagreement; it is not the same thing as a guarantee.' },
+            { title: 'Items on a shared floor', bullets: [
+                'First come, first served. The host settles every pickup, its own included, and the first claim it resolves wins: everybody else watches the item vanish and is told a teammate got there first.',
+                'Losing a race costs you nothing. The item leaves the tile, your bag is untouched, and the turn is not spent twice.',
+                'Drop something and everyone sees it land, so leaving a spare Oran on a tile for a friend works. A dropped item goes on the floor as its own thing, and can be claimed by whoever reaches it first — including you.',
+                'A thrown gift is the same: the first Pokémon to pick it up owns it. One throw is one item, so you cannot throw something to a friend and then collect it yourself.',
+                'Join a floor late and you see exactly the items still unclaimed, not the ones the party already took.',
+            ] },
+            { title: 'When a teammate goes down', paragraphs: [
+                'Falling in a party does not end your run and does not end theirs. You stay on the floor as a body, out of the turn order, watching — and the party is told at once: a line in the log, a banner, a hollow diamond on the minimap where you are lying, and a mark beside your name on the party rail. Nobody has to notice on their own any more.',
+                'A teammate brings you back by spending a Reviver Seed out of their own bag. There are three ways to spend it: walk onto the tile you are lying on, use a seed from the bag and pick you out of the list of fallen teammates it offers, or throw a seed at your body — a thrown seed breaks on the first body it reaches. The picker has no range limit; aiming it is the aim.',
+                'The seed that pays is the reviver\'s. It leaves their bag, not yours, and the plain Reviver Seed is always spent before a Max Reviver Seed. If the revive cannot be done — you are already back up, or another teammate beat them to it — the seed goes back in their bag rather than evaporating.',
+                'You stand back up with half your maximum HP, your conditions cleared and half your PP back, on your own tile or the nearest free one if somebody is standing on it. You can fall again on the same floor, and be picked up again.',
+                'If nobody reaches you, the team reaching the next floor brings you back by itself, at 1 HP. So a party is never stuck waiting for a seed it does not have.',
+            ], note: 'Your own Reviver Seed cannot save you here. It intercepts the hit that would have knocked you out — before you go down — and once you are down your bag is out of reach, because a body does not get to act. Carry seeds for your friends as much as for yourself.' },
+            { title: 'If you reload, or drop out', paragraphs: [
+                `Refreshing the page is no longer a way out of a party. The game remembers your party’s code for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes and tries it again when you next reach the square, with a banner that says what is happening and a way to cancel — because somebody who refreshed in order to leave should not be dragged back in.`,
+                'Once you are back it asks the party where they are rather than guessing from your own stale copy. Still in town and you stay in town; underground and you follow them into the dungeon, onto the floor they are on, by the same route a fresh invitation would take.',
+                'An old code does not fail loudly — it opens an empty room of that name and sits there — so a room with nobody in it after a few seconds is reported as gone and the code is cleared. A connection problem says so instead, and keeps the code.',
+                'If the player hosting the floor is the one who disappears, somebody else takes over and the floor carries on. Who it is, is worked out the same way on every machine rather than negotiated, so there is never an argument about it.',
+            ], note: 'The rejoin runs when you reach the hub, not at the title screen: reporting that you are standing in the square while the main menu is still up would draw a ghost of you for everyone else.' },
+            { title: 'The Stadium', paragraphs: [
+                'The Stadium behind Bellossom\'s doorway on the Guild Grounds is a shared room like any district. Your party sees each other on the dance floor, moving and facing where you actually are, and the room is your party\'s — never a hall full of strangers.',
+                'Walking in also takes your body out of the Guild Grounds. It used to leave one standing on the lawn, so from outside a dancing friend looked like somebody who had stopped responding; now they simply leave, and reappear on the lawn when they come back out.',
+                'Whatever you are wearing comes with you. Hats, pendants and the rest are broadcast from inside the room, so changing outfit or changing leader on the dance floor reaches everybody, and the polished floor reflects it.',
+            ] },
             { title: 'Talking', bullets: [
                 'Quick Chat is a fixed vocabulary of phrases, available everywhere, and your team rank unlocks more of them.',
                 'Team Talk is free typing, scoped to your party, and it is on whenever you are in a party.',
@@ -1170,6 +1216,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/core/services/home/home-editor.store.ts',
             'src/app/core/services/home/home-visit.store.ts',
+            'src/app/shared/lib/home/deed-recovery.ts',
             'src/app/shared/config/furniture-registry.ts',
             'src/app/shared/config/swatch-registry.ts',
             'src/app/shared/config/home.config.ts',
@@ -1182,6 +1229,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Growing the house', paragraphs: [
                 `Your plot starts as a tent and grows through tiers paid for with Persian’s loans — ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(n => n.toLocaleString('en')).join(', ')} Poké. Each tier adds placement slots inside and out, a bigger yard, and room for more residents.`,
+                'Buying a deed cannot cost you the money and leave you in the old house. The payment writes its own receipt in the same breath it takes the loan, so a tab closed, a crash or a machine losing power in the middle of the purchase leaves proof of what happened. The next time you walk into town the game reads the receipt against the house you actually live in and settles it: either the deed is finished, or the loan goes back into the vault. It never pays twice and never refunds twice.',
                 'Wallpapers and floors are chosen in the editor rather than placed; both come from the dungeon tilesets, so a room can be dressed as any place you have been.',
             ] },
         ],
@@ -1262,6 +1310,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/minigames/rock-paper-scissors.ts',
             'src/app/shared/config/yard-prizes.ts',
             'src/app/core/services/party/table-session.service.ts',
+            'src/app/core/scenes/club/club.scene.ts',
         ],
         topics: [
             { title: 'Tables in the Play Yard', bullets: [
@@ -1273,8 +1322,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Other things to do', bullets: [
                 'Munchlax plays rock-paper-scissors. One scored game a day; practise as much as you like. His bias for the day is fixed and identical for everybody, so his tell is honest.',
                 'The casino runs a coin toss and a hand of blackjack against the house, and a dig you may take once a day.',
+                'Bellossom keeps the Stadium on the Guild Grounds — a rave with a rhythm game in it. The dancing is yours alone, but the floor is shared with your party: you can see each other move, in whatever you happen to be wearing. On a phone there is a Leave control, and the pad\'s START does the same.',
                 `Sparring at the dojo caps the level and nothing else. Money staked on a spar is held in a pool for ${Math.round(BALANCE.casino.sparPoolLifetimeMs / 60000)} minutes and settled when the bout ends.`,
-            ], note: 'Games in this section are being worked on right now and this description is deliberately brief; it will be filled in once they settle.' },
+            ], note: 'The Stadium\'s rhythm game is yours alone even though the room is not: your party can watch you dance, but nobody plays the chart with you. That is the current scope, not a bug.' },
         ],
     },
     {
@@ -1311,16 +1361,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 'Move linking arranges adjacent slots only, the way the original games draw it, and caps a chain at three moves rather than a full moveset.',
                 'About four in ten moves play an approximate visual effect chosen by type rather than art drawn for that move. Nothing is ever invisible.',
-                'The dungeon log is translated, but the names inside it are not: a Pokémon, a move, an item or a trap is named in English whatever language the sentence around it is in.',
+                'The dungeon log speaks your language, but most of its lines have not been translated into Spanish or Japanese yet and fall back to the English text; and the names inside every line — a Pokémon, a move, an item, a trap — stay English whatever the sentence around them is in.',
             ] },
             { title: 'Around the game', bullets: [
                 `Dungeon unlocking is a web now — ${REGIONS.length} regions, ${THREADS.length} lateral routes, and gates on the same declarative predicate the town places use. What has not moved with it is difficulty: a dungeon's level and its floor count are still computed from its number in the list, so a region's tier band is a label rather than a promise, and the back half is still long.`,
                 'The story anchors above Act 1 are declared and inert. Where a door is meant to open because of an Act 2 or Act 3 beat, it currently opens on the clears or the rank that beat would have followed; the beat is already written into the table and takes over when the act is.',
                 'Revisits pay nothing yet. There are no gang tokens, so the one door the design opens with three of them takes its other route instead. (The Keys that open a sealed staircase are a different thing entirely: they are spent in the dungeon that drops them and no door in the web reads one.)',
-                'The weekly raid does not scale to the party. It is a flat endgame wall offered from your first clear.',
-                'Rescue codes and Wonder Mail passwords do not exist; rescues go through the online board.',
-                'Rank badges are emoji placeholders.',
-                'Some fishing prizes are recorded as owned without a placeable object behind them.',
+                `The weekly raid does not scale to anybody. It is a flat level-${RAID_DUNGEON_LEVEL} wall offered from your first clear, with no entry requirement and no adjustment for the team that walks in — two attempts at making it read the party were tried and both were withdrawn, so this is the deliberate state rather than an oversight.`,
+                'Rank badges have no art. Every tier is defined in one place and announced by name wherever it is drawn, so a screen reader is not left guessing — but the asset library carries no badge sprites, so each tier still shows as an emoji until a set is made.',
+                'Wonder Mail does not exist as such. Rescue codes do — they are this game\'s own format, and the original games\' passwords cannot be typed into it.',
             ], note: 'This list is generated from the same registries the rest of the guide reads, so the counts above move on their own as things are built. The prose beside them is maintained by hand and reviewed with the page.' },
         ],
     },
