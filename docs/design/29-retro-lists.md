@@ -1178,10 +1178,19 @@ its own shelf. `cellsCovered` is 0 in all six.)
 `above` is rare in these dialogs and that is a property of the layout rather
 than an oversight — a grid starts just under its dialog's header, so the
 room above the cells is a header's worth while the room below them is the
-rest of the pane. The case that actually bites is *neither*: a full grid on
-a short viewport, where the card is clamped into the viewport and
-`placement.fits` is false. The overlap is then exactly the deficit, which
-is what CDK's own `withPush` would have done anyway.
+rest of the pane. It is rare enough that it was checked by FORCING it
+(`hoverDetailPositions` returning `[above, below]` for one build) rather
+than left to the first player who found it: card bottoms landed at 226, 89
+and 139 against cell tops of 234, 97 and 147 — the gap exactly, on all
+three. That is the one thing worth confirming in a browser here, because
+`overlayY: 'bottom'` pins an edge CDK computes as
+`originPoint.y - height + offsetY`, and getting that convention backwards
+would misplace the card by its own height with nothing else to notice.
+
+The case that actually bites is *neither* side: a full grid on a short
+viewport, where the card is clamped into the viewport and `placement.fits`
+is false. The overlap is then exactly the deficit, which is what CDK's own
+`withPush` would have done anyway.
 
 ---
 
