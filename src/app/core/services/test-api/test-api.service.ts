@@ -322,6 +322,16 @@ export class TestApiService {
     }): Promise<void> {
         await this.db.clearRunState();
         await this.save.resetSave();
+        // `ProgressService` caches the cleared set in SIGNALS, and wiping the
+        // collection underneath it changes nothing it can see. That is not a
+        // tidiness point: the square's Team Alakazam gate reads
+        // `progress.isCleared('tiny-woods')` from that cache and the flag
+        // from the save, so a reset that wiped one and not the other left the
+        // square believing the dungeon was cleared AND the scene unseen —
+        // and the next test, whatever it was, opened on a cutscene that owned
+        // its input (`guild-grounds-round-trip`, "the walker never got its
+        // input back"). `reset()` re-reads and re-publishes both.
+        await this.progress.reset();
         await this.storyState.resetStory();
         for (const beat of opts?.beats ?? []) await this.storyState.markBeat(beat);
         if (opts?.starter) {
@@ -1191,6 +1201,13 @@ export class TestApiService {
                 // later, which is why the caller waits rather than this.
                 if (scene?.leaveDebugRun) scene.leaveDebugRun();
                 else scene?.returnToDebugHub?.();
+                // …and unconditionally, because a run's MODE outlives the
+                // floor it was fought on: a pit, a raid, a dojo bout and a
+                // spar all live on `DungeonRunService` and only `endRun`
+                // clears them. A test that Rested out of the pit ends in the
+                // square with nothing to `leaveDebugRun`, and the next one to
+                // enter a dungeon would inherit its mode.
+                this.run.endRun();
 
                 /*
                  * Park the render loop for the duration.
