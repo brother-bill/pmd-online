@@ -5,6 +5,8 @@ import {
     floorStateHash,
     initialFloorState,
     floorItemAt,
+    floorTrapAt,
+    floorTrapLedger,
     isItemClaimed,
     isSparring,
     peersInDanger,
@@ -14,6 +16,7 @@ import {
     startSparringMatch,
     stepSpendsAction,
     teamOf,
+    trapReportWatermark,
     upsertPeer,
     CO_OP_TEAM,
 } from './floor-state';
@@ -1530,5 +1533,229 @@ describe('a floor item is claimed exactly once (doc 10 §2, thrown-gift dupe)', 
         world.claim(HOST);
         expect(world.state.peers[HOST].spent).toBe(0);
         expect(world.state.peers[PEER].spent).toBe(0);
+    });
+});
+
+/**
+ * Traps on a shared floor (doc 30 §1.2 + doc 10 §2).
+ *
+ * `TurnEngine.resolveTrap` used to be local-only — its own comment said so.
+ * A trap revealed, sprang or was smashed on exactly ONE screen: half a party
+ * routed around a trap the other half could not see, and a Trap Buster's
+ * smash left an armed trap on every floor but the smasher's, which is the
+ * half a teammate walks into.
+ *
+ * The rule under test is the pair the protocol now carries. Every outcome
+ * travels, the fail-to-trigger ones included (`revealed`, `smashed`), and a
+ * report is applied EXACTLY once — which needs a dedupe key rather than a
+ * natural one, because a sprung trap stays armed (2026-09-22) and "same
+ * tile, same trap" therefore cannot tell a re-assert from a real second
+ * spring.
+ */
+describe('a trap resolves once and reveals everywhere (doc 30 §1.2)', () => {
+    const TILE = { x: 11, y: 7 };
+    const OTHER = { x: 12, y: 7 };
+
+    /** Host + reducer in one, keeping a log for the independent replay. */
+    function arena(start = seedState()) {
+        const host = new FloorHost(2, start.seq);
+        let state = start;
+        const log: FloorEvent[] = [];
+        return {
+            get state() {
+                return state;
+            },
+            get log() {
+                return log;
+            },
+            send(from: string, intent: Parameters<FloorHost['validate']>[2]): string[] {
+                const events = host.validate(state, from, intent);
+                for (const event of events) {
+                    log.push(event);
+                    state = applyEvent(state, event);
+                }
+                return events.map(e => e.body.kind);
+            },
+            trap(
+                from: string,
+                reportId: number,
+                outcome: 'sprung' | 'revealed' | 'smashed',
+                extra: Partial<Parameters<FloorHost['validate']>[2] & object> = {},
+            ): string[] {
+                return this.send(from, {
+                    kind: 'trapSprung',
+                    reportId,
+                    at: TILE,
+                    trapType: 'Slow',
+                    outcome,
+                    ...extra,
+                } as Parameters<FloorHost['validate']>[2]);
+            },
+        };
+    }
+
+    it('every outcome travels, and two independent sims land on the same floor', () => {
+        const world = arena();
+        expect(world.trap(PEER, 1, 'sprung')).toEqual(['trapResolved']);
+        expect(world.send(HOST, {
+            kind: 'trapSprung',
+            reportId: 1,
+            at: OTHER,
+            trapType: 'Mud',
+            outcome: 'revealed',
+        })).toEqual(['trapResolved']);
+
+        // Presence in the ledger IS "revealed" — an untouched trap needs no
+        // entry, because identity is a pure function of the seed and the tile
+        expect(floorTrapAt(world.state, TILE)).toEqual({ trapType: 'Slow', gone: undefined });
+        expect(floorTrapAt(world.state, OTHER)).toEqual({ trapType: 'Mud', gone: undefined });
+        expect(floorTrapAt(world.state, { x: 1, y: 1 })).toBeUndefined();
+
+        const simA = replay(world.log, seedState());
+        const simB = replay(world.log, seedState());
+        expect(floorStateHash(simA)).toBe(floorStateHash(simB));
+        expect(floorStateHash(simA)).toBe(floorStateHash(world.state));
+        expect(floorTrapLedger(simA)).toEqual([
+            { at: TILE, trap: { trapType: 'Slow', gone: undefined } },
+            { at: OTHER, trap: { trapType: 'Mud', gone: undefined } },
+        ]);
+    });
+
+    it('a re-asserted report is applied exactly once (the retry back-stop)', () => {
+        const world = arena();
+        expect(world.trap(PEER, 1, 'sprung')).toEqual(['trapResolved']);
+        const settled = world.state;
+
+        // The host answers a repeat with NOTHING: the original already
+        // advanced the watermark, and the downstream channel is ordered and
+        // gap-repaired, so the sender is merely behind on an event that is
+        // already coming. There is no losing claimant here to be told.
+        expect(world.trap(PEER, 1, 'sprung')).toEqual([]);
+        expect(world.state).toBe(settled);
+        expect(trapReportWatermark(world.state, PEER)).toBe(1);
+
+        // …and even if a duplicate somehow reached the reducer (a replayed
+        // history page), it is a no-op there too — which is what stops a
+        // re-assert springing the trap a second time on every screen.
+        const duplicate = world.log[world.log.length - 1];
+        const replayed = applyEvent(settled, { ...duplicate, seq: settled.seq + 1 });
+        expect(replayed.traps).toEqual(settled.traps);
+        expect(trapReportWatermark(replayed, PEER)).toBe(1);
+    });
+
+    it('a SECOND spring of the same trap is not a duplicate — traps stay armed', () => {
+        const world = arena();
+        world.trap(PEER, 1, 'sprung');
+        // Same tile, same trap, same reporter: only the report counter tells
+        // this apart from the retry above, which is the whole reason it exists
+        expect(world.trap(PEER, 2, 'sprung')).toEqual(['trapResolved']);
+        expect(trapReportWatermark(world.state, PEER)).toBe(2);
+        expect(floorTrapAt(world.state, TILE)?.gone).toBeUndefined();
+    });
+
+    it('a smashed trap leaves the floor, and nothing puts it back', () => {
+        const world = arena();
+        world.trap(PEER, 1, 'smashed');
+        expect(floorTrapAt(world.state, TILE)).toEqual({ trapType: 'Slow', gone: true });
+        // A stale report about the tile must not re-arm a destroyed trap
+        world.trap(HOST, 1, 'sprung');
+        expect(floorTrapAt(world.state, TILE)?.gone).toBe(true);
+    });
+
+    it('the state hash sees a client that missed a smash', () => {
+        const world = arena();
+        world.trap(PEER, 1, 'smashed');
+        const behind = replay(world.log.slice(0, -1), seedState());
+        expect(floorStateHash(behind)).not.toBe(floorStateHash(world.state));
+        // …and a floor nobody has touched a trap on hashes exactly what it
+        // always did, so a party on a mixed build still agrees until then
+        expect(floorStateHash(seedState())).toBe(
+            floorStateHash({ ...seedState(), traps: {}, trapReports: {} }),
+        );
+    });
+
+    it('the resolved effect on a SHARED enemy rides the event verbatim', () => {
+        const world = arena();
+        world.trap(HOST, 1, 'sprung', {
+            targetEnemyId: 'enemy-9',
+            status: ['sleep'],
+            boosts: { speed: -1 },
+        });
+        const event = world.log[world.log.length - 1];
+        expect(event.body).toEqual({
+            kind: 'trapResolved',
+            byPeerId: HOST,
+            reportId: 1,
+            at: TILE,
+            trapType: 'Slow',
+            outcome: 'sprung',
+            targetPeerId: undefined,
+            targetEnemyId: 'enemy-9',
+            status: ['sleep'],
+            boosts: { speed: -1 },
+        });
+    });
+
+    it('a report costs no action and never advances the round', () => {
+        const world = arena(seedCombat(seedState()));
+        world.trap(PEER, 1, 'sprung');
+        world.trap(PEER, 2, 'smashed');
+        expect(world.state.peers[PEER].spent).toBe(0);
+        expect(world.state.round).toBe(0);
+        expect(world.log.every(e => e.body.kind === 'trapResolved')).toBe(true);
+    });
+
+    it('a peer outside this floor roster cannot reveal or destroy its traps', () => {
+        const world = arena();
+        expect(world.send('ccc-stranger', {
+            kind: 'trapSprung',
+            reportId: 1,
+            at: TILE,
+            trapType: 'Slow',
+            outcome: 'smashed',
+        })).toEqual([]);
+        expect(world.state.traps).toEqual({});
+    });
+
+    it('leaving the floor prunes the watermark, so a rejoin is not muted', () => {
+        const world = arena();
+        world.trap(PEER, 1, 'sprung');
+        world.trap(PEER, 2, 'sprung');
+        expect(trapReportWatermark(world.state, PEER)).toBe(2);
+
+        const departed = applyEvent(world.state, {
+            seq: world.state.seq + 1,
+            floor: 2,
+            body: { kind: 'peerLeftFloor', peerId: PEER },
+        });
+        // Without the prune, the returning peer's report #1 would sit under
+        // a watermark of 2 and be deduped into silence for the whole floor
+        expect(trapReportWatermark(departed, PEER)).toBe(0);
+        const back = upsertPeer(departed, PEER, { x: 6, y: 5 }, 0);
+        const rejoined = arena(back);
+        expect(rejoined.trap(PEER, 1, 'sprung')).toEqual(['trapResolved']);
+    });
+
+    it('a migrated host inherits the dedupe table from its own reduced state', () => {
+        const world = arena();
+        world.trap(PEER, 1, 'sprung');
+        // The new host builds from `state.seq` and knows nothing but the
+        // state it reduced — which is exactly where the watermark lives
+        // (doc 39 §2.6), so no handshake is needed to refuse the retry.
+        const migrated = new FloorHost(2, world.state.seq);
+        expect(migrated.validate(world.state, PEER, {
+            kind: 'trapSprung',
+            reportId: 1,
+            at: TILE,
+            trapType: 'Slow',
+            outcome: 'sprung',
+        })).toEqual([]);
+        expect(migrated.validate(world.state, PEER, {
+            kind: 'trapSprung',
+            reportId: 2,
+            at: TILE,
+            trapType: 'Slow',
+            outcome: 'sprung',
+        }).map(e => e.body.kind)).toEqual(['trapResolved']);
     });
 });
