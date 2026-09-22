@@ -22,6 +22,7 @@ import { Scenes } from '../../../shared/enums/scenes';
 // through it resolves to `undefined` at construction time.
 import { DungeonScene } from '../dungeon/dungeon.scene';
 import { PersonalityQuizScene } from '../personality-quiz/personality-quiz.scene';
+import type { PersonalityQuizSceneData } from '../personality-quiz/quiz-return';
 import { ChatService } from '../../services/chat/chat.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { DatabaseService } from '../../services/database/database.service';
@@ -446,7 +447,14 @@ export class GuildGroundsScene extends DistrictScene {
             .then(async confirmed => {
                 this.dialogBusy = false;
                 if (!confirmed || !this.scene.isActive()) return;
-                await this.transitionTo(Scenes.PersonalityQuiz, PersonalityQuizScene);
+                // The return address, same idiom as the stadium below: a
+                // retake at the tent ends back AT the tent, not wherever the
+                // quiz's own first-run exit happens to point. The spawn name
+                // is this scene's key on the far side — `from` — so
+                // `NORTH_DESCRIPTOR.spawns` picks the pitch outside the tent.
+                await this.transitionTo(Scenes.PersonalityQuiz, PersonalityQuizScene, {
+                    returnTo: { scene: this.scene.key, spawn: Scenes.PersonalityQuiz },
+                } satisfies PersonalityQuizSceneData);
             });
     }
 

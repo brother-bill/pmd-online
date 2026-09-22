@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import NORTH_OBSTACLES from '../../../../testing/fixtures/north-obstacles.json';
 import SOUTH_OBSTACLES from '../../../../testing/fixtures/south-obstacles.json';
+import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { OCTANTS, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
+import { rosterBodies } from '../../../../testing/sprite-frames';
+import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
+import { Scenes } from '../../../shared/enums/scenes';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import {
     PIER_DECK,
@@ -53,6 +57,15 @@ const WEST_REACH = mapReach(FIXTURE, marker('entrance_west'));
  * quietly leaving the spec flooding from somewhere nobody spawns.
  */
 const SOUTH_REACH = mapReach(FIXTURE, marker(NORTH_DESCRIPTOR.spawns!['hub']));
+
+/**
+ * The frames every map here is re-flooded with — the roster's biggest walker,
+ * its smallest, and the widest frame any animation shows. See
+ * `walker-body.ts`: the walker's collider used to assume a 32×32 frame, so
+ * Articuno's 88px Walk put its body 28px off its own feet and large Pokémon
+ * could not reach a counter they were standing at.
+ */
+const BODIES = rosterBodies(FRAMES as SpriteFrameSizes);
 
 /** Every station point on the map, in map order, with its index for duplicates. */
 const STATIONS = (FIXTURE.stations ?? []).map((station, index) => ({ ...station, index }));
@@ -174,6 +187,35 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         expect(NORTH_STATIONS.find(s => s.key === 'megashop')!.swappable ?? false).toBe(false);
     });
 
+    describe.each(BODIES.map(body => [body.label, body] as const))(
+        'a walker on the %s',
+        (_label, body) => {
+            const reach = mapReach(FIXTURE, marker(NORTH_DESCRIPTOR.spawns!['hub']), body.box);
+
+            it.each(NORTH_STATIONS.map(station => [station.key, station] as const))(
+                'can walk up to %s from the south gate',
+                (_key, station) => {
+                    const point = marker(station.anchor);
+                    const { octants, closest } = reach.approach(point);
+                    expect(
+                        closest,
+                        `station '${station.key}' at (${point.x},${point.y}) is ` +
+                            `${closest.toFixed(0)}px from the nearest ground a ${body.id} ` +
+                            `(${body.frame[0]}×${body.frame[1]}px frame) can stand on, and ` +
+                            `the prompt needs ${STATION_RADIUS}px`,
+                    ).toBeLessThan(STATION_RADIUS);
+                    expect(octants.length, station.key).toBeGreaterThan(0);
+                },
+            );
+
+            it('arrives on ground, from every gate the map has', () => {
+                for (const spawn of STATIONS.filter(s => s.name.startsWith('entrance_'))) {
+                    expect(() => mapReach(FIXTURE, spawn, body.box), spawn.name).not.toThrow();
+                }
+            });
+        },
+    );
+
     it('every entrance marker is standable ground, not scenery', () => {
         // A spawn point inside a collider is the one failure that cannot be
         // walked off: `mapReach` throws on it, so flooding from each marker in
@@ -185,6 +227,34 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         expect(spawns.length).toBeGreaterThanOrEqual(4);
         for (const spawn of spawns) {
             expect(() => mapReach(FIXTURE, spawn), spawn.name).not.toThrow();
+        }
+    });
+
+    it.each([
+        ['stadium', Scenes.Club],
+        ['quiz', Scenes.PersonalityQuiz],
+    ] as const)('puts a player leaving %s down on ground, beside the door', (anchor, from) => {
+        // The two doors on this map lead into ROOMS, not onto roads, so their
+        // arrivals come off `spawnFallbacks` rather than a marker the map
+        // ships (`district-descriptor.ts`). A typed coordinate is exactly what
+        // `station-reach.ts` exists to stop being taken on trust: a point
+        // inside the tree line or the marquee's own footprint would drop the
+        // player into scenery and let Arcade shove them out sideways.
+        const back = NORTH_DESCRIPTOR.spawnFallbacks![from];
+        const door = marker(anchor);
+        for (const body of BODIES) {
+            const reach = mapReach(FIXTURE, marker(NORTH_DESCRIPTOR.spawns!['hub']), body.box);
+            expect(
+                reach.standable(back),
+                `leaving ${anchor} at (${back.x},${back.y}) puts a ${body.id} ` +
+                    `(${body.frame[0]}×${body.frame[1]}px frame) somewhere it cannot stand`,
+            ).toBe(true);
+            // …and standing there, the door is still offered: the walk-up
+            // prompt is how a player gets back IN.
+            expect(
+                Math.hypot(back.x - door.x, back.y - door.y),
+                `${anchor} is out of prompt range from where leaving it lands`,
+            ).toBeLessThan(STATION_RADIUS);
         }
     });
 });
@@ -321,6 +391,42 @@ describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
             );
         }
     });
+
+    describe.each(BODIES.map(body => [body.label, body] as const))(
+        'a walker on the %s',
+        (_label, body) => {
+            const reach = mapReach(
+                SOUTH_FIXTURE,
+                southMarker(SOUTH_DESCRIPTOR.spawns!['hub']),
+                body.box,
+            );
+
+            it.each(SOUTH_STATIONS.map(station => [station.key, station] as const))(
+                'can walk up to %s from the road down',
+                (_key, station) => {
+                    const point = southMarker(station.anchor);
+                    const { octants, closest } = reach.approach(point);
+                    expect(
+                        closest,
+                        `station '${station.key}' at (${point.x},${point.y}) is ` +
+                            `${closest.toFixed(0)}px from the nearest ground a ${body.id} ` +
+                            `(${body.frame[0]}×${body.frame[1]}px frame) can stand on, and ` +
+                            `the prompt needs ${STATION_RADIUS}px`,
+                    ).toBeLessThan(STATION_RADIUS);
+                    expect(octants.length, station.key).toBeGreaterThan(0);
+                },
+            );
+
+            it('reaches the end of the pier, where Whiscash is', () => {
+                // The station the whole harness exists for (playtest
+                // 2026-09-12), asked for the largest sprite in the game: the
+                // pier is one body wide with sea either side, so a collider
+                // that drifted with the frame would fall straight off it.
+                const ferry = SOUTH_STATIONS.find(station => station.key === 'pond')!;
+                expect(reach.approach(southMarker(ferry.anchor)).octants).toContain('N');
+            });
+        },
+    );
 
     it('floats the shimmer rings on the water and the pier deck on the pier', () => {
         // `hub-ambient-props.spec.ts`'s water rule, for the props that moved

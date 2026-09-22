@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { TestBed } from '@angular/core/testing';
 import type { Scene } from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { AssetService } from '../../core/services/asset.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../testing/phaser-scene.fake';
 import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-sprite-manager';
@@ -119,6 +120,36 @@ describe('HubWorldPlayer teardown', () => {
         expect(f.key.listenerCount('down')).toBe(1);
         expect(() => f.events.emit('update')).not.toThrow();
         f.player.destroy();
+    });
+
+    it('re-fits the feet box when the species swap brings a new frame', async () => {
+        // The bug this guards (`walker-body.ts`): both physics setups typed
+        // `setOffset(8,16)`, which is only the feet of a 32×32 frame. The
+        // fake's frames are 24px, so a body that still assumed 32 would write
+        // (8,16) here instead of the (4,12) that centres the box on the
+        // sprite — and on Articuno's 88px Walk it was out by 28px.
+        const f = mount();
+        await initialized(f);
+        const body = (): { setOffset: Mock; setSize: Mock } =>
+            f.player.sprite.body as unknown as { setOffset: Mock; setSize: Mock };
+        expect(body().setSize).toHaveBeenCalledWith(16, 16, false);
+        expect(body().setOffset).toHaveBeenCalledWith(4, 12);
+
+        // A tick on the same frame is a no-op; a wider frame re-fits — and
+        // it happens on 'preupdate', BEFORE Arcade steps on 'update'.
+        body().setOffset.mockClear();
+        f.events.emit('preupdate');
+        expect(body().setOffset).not.toHaveBeenCalled();
+        Object.assign(f.player.sprite, { displayOriginX: 44, displayOriginY: 44 });
+        f.events.emit('update');
+        expect(body().setOffset, 'the physics step must not be the fitter')
+            .not.toHaveBeenCalled();
+        f.events.emit('preupdate');
+        expect(body().setOffset).toHaveBeenCalledWith(36, 44);
+
+        // …and the new walker gets its own fit rather than the old one's.
+        await f.player.switchPokemon('0001');
+        expect(body().setOffset).toHaveBeenLastCalledWith(4, 12);
     });
 
     it('does not mount a replacement if shutdown wins the species-swap load', async () => {

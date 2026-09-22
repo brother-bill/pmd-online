@@ -43,6 +43,30 @@ import { DungeonConfig } from '../../config/dungeon.config';
  *
  * Do not go back to a flat duration, and do not go back to the leader's
  * remaining time. Both are recorded above with what each one broke.
+ *
+ * ── AND THE THIRD REPORT WAS NOT THIS FILE'S AT ALL (2026-09-22) ──
+ *
+ * "Allies look shaky/blurry while walking, idle is smooth" came back a third
+ * time with the durations above already shipped, so the next attempt measured
+ * instead of tuning. Per-frame SCREEN-space deltas, 60 frames of a walk
+ * (`pnpm run measure:camera-jitter`, and `__pmdTestApi.renderJitter(60)` for
+ * the live twin): the ally's series was `8 8 8 … 3 3 3 … 3 −2 3 −2`, with 31
+ * direction reversals — and the LEADER's series was identical, the same 31.
+ *
+ * That rules this file out. Both motion models were already producing the
+ * same constant world velocity; what was quantised was the CAMERA. Phaser's
+ * `roundPixels` floors the camera scroll to a whole WORLD pixel and lerps
+ * from the floored value next frame, so at zoom 5 the camera may only move in
+ * 5-screen-pixel steps while a walker covers 8 — every sprite in the frame
+ * absorbs the 3px difference, and it changes sign. The fix is in
+ * `rendering/camera-pixel-grid.ts` (scroll snaps to a SCREEN pixel, sprites
+ * stay snapped); that file carries the table and the two rejected candidates.
+ *
+ * So: a fourth report about the party looking shaky is a RENDER question
+ * until a measurement says otherwise. The tween durations here are already
+ * the leader's own arithmetic, and there is nothing left to tune in them —
+ * take the series first, and compare the ally's against the leader's before
+ * touching anything. If the two series match, the cause is not per-entity.
  */
 
 const TILE_PX = DungeonConfig.TILE.TILE_SIZE;
