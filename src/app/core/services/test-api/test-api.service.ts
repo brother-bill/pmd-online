@@ -1,4 +1,4 @@
-import { Injectable, inject, isDevMode } from '@angular/core';
+import { Injectable, Injector, inject, isDevMode } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
@@ -194,6 +194,14 @@ export class TestApiService {
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly gallery = inject(AssetGalleryService);
+    /**
+     * For services this file must NOT import statically. `ParticleLoaderService`
+     * pulls Phaser in, and the jsdom unit suites that (transitively) import
+     * `AppComponent` reach this file — the same rule the store/turn-system
+     * imports at the top of the file follow. `movesUsingFallback` resolves it
+     * through here after an `await import()`.
+     */
+    private readonly injector = inject(Injector);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -1644,6 +1652,78 @@ export class TestApiService {
              */
             particleLog: () => [...this.particleEvents],
             clearParticleLog: () => void (this.particleEvents.length = 0),
+
+            /**
+             * Every move that is STILL living on its type's fallback burst
+             * (doc 30 §1.7) — the `fallback` tier `pnpm run audit:move-vfx`
+             * counts, computed in the BROWSER against the manifest this
+             * client actually loaded.
+             *
+             * It exists because a probe for "a move with no sheet renders
+             * its type fallback" cannot name a move: PR #221 authored 137
+             * particleKeys in one pass and took Fire Punch — the move
+             * `move-vfx-and-floor-card.spec.ts` had hard-coded — off this
+             * list, so the spec asserted something the product had stopped
+             * doing. A caller picks from what this returns instead, and the
+             * next authoring pass moves the pick rather than breaking it.
+             *
+             * The rows carry what a caller needs to choose safely as well as
+             * what to assert: `animationType`/`range` because only a melee
+             * front-1 whiff is guaranteed to burst with nothing in range
+             * (combat-vfx.ts), `charge` because a two-turn move's first use
+             * spends the turn charging, and `beamFallbackKey` because an
+             * Electric miss draws a BEAM instead of the burst
+             * (play-particle-event.ts). Empty once every move has real art —
+             * which is the goal, not a failure.
+             */
+            movesUsingFallback: async () => {
+                const [{ PMD_MOVE_DATA }, adapter, { ParticleLoaderService }] = await Promise.all([
+                    import('../../../shared/lib/pokemon-data/pmd-move-data.generated'),
+                    import('../../../shared/lib/pokemon-data/pmd-move-adapter'),
+                    import('../../../shared/lib/dungeon/particle/particle-loader.service'),
+                ]);
+                const loader = this.injector.get(ParticleLoaderService);
+                // The manifest is loaded by the scene that renders particles;
+                // an empty list here would otherwise read as "every move has
+                // art" rather than "nothing was asked yet".
+                if (loader.list().length === 0) return null;
+                const rows = [];
+                for (const id of Object.keys(PMD_MOVE_DATA)) {
+                    const move = adapter.getPMDMove(id);
+                    if (!move.particleKey) continue;
+                    const { keys, usedFallback } = loader.resolveKeysWithFallback(
+                        move.particleKey,
+                        move.particleFallbackKey,
+                    );
+                    if (!usedFallback) continue;
+                    rows.push({
+                        id,
+                        name: move.name,
+                        type: move.type,
+                        category: move.category,
+                        range: move.range,
+                        animationType: move.animationType,
+                        /** What the swing ASKS for — the key on the wire. */
+                        particleKey: move.particleKey,
+                        /** The type burst that rides with it as the fallback. */
+                        fallbackKey: move.particleFallbackKey,
+                        /** What this client's manifest resolves that burst to. */
+                        resolvedFallback: keys[0],
+                        beamKey: move.beamKey,
+                        beamFallbackKey: move.beamFallbackKey,
+                        // `getPMDMove` walks generations back for moves gen 9
+                        // dropped (Cut); the dex flag has to walk with it.
+                        charge: (() => {
+                            for (let g = 9; g >= 3; g--) {
+                                const dex = adapter.pmdGenerations.get(g).moves.get(id);
+                                if (dex) return !!dex.flags.charge;
+                            }
+                            return false;
+                        })(),
+                    });
+                }
+                return rows.sort((a, b) => a.name.localeCompare(b.name));
+            },
 
             /** Rolling log of ENTITY_DAMAGED events — damage-number probes. */
             damageLog: () => [...this.damageEvents],
