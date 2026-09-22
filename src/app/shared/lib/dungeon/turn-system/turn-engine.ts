@@ -2594,6 +2594,15 @@ export class TurnEngine implements TurnEngineContext {
         return { awaits: this.animationAwaits, stalls, stallsByLabel, boundMs: ANIMATION_BOUND_MS };
     }
 
+    /**
+     * Is the leader's action channel live — i.e. would a `submitAction` right
+     * now be honoured rather than dropped? See `PlayerEntityAdapter.acceptsActions`
+     * for why the store's `phase` cannot answer this.
+     */
+    playerAcceptsActions(): boolean {
+        return this.playerAdapter.acceptsActions;
+    }
+
     // TurnEngineContext implementation
     getEntityAt(pos: GridPosition): DungeonEntity | undefined {
         return this.entityGrid.getAt(pos);

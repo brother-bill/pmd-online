@@ -326,6 +326,30 @@ export class TestApiService {
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
             /**
+             * Is the floor LIVE — will `useMove`/`waitTurn` reach the round
+             * loop, or be dropped on the floor?
+             *
+             * The gate every dungeon probe actually wants, and the one the
+             * store cannot give it. `dungeonState().phase` reads 'player'
+             * from the moment `startDungeon()` runs, which is before the
+             * scene has built a turn engine; `dungeonActive` and
+             * `floorNumber` flip mid-`advanceFloor`, while the engine is
+             * still being rebuilt. This is true only once the engine's own
+             * loop has reached the leader's prompt and taken up its action
+             * subscription (`PlayerEntityAdapter.acceptsActions`), and false
+             * again the moment a floor advance locks input.
+             *
+             * Two races it retires, both of which read as "the probe is
+             * flaky" and neither of which is:
+             *  - a move submitted into a Subject with no subscriber yet
+             *    (`move-vfx-and-floor-card`: the swing simply never happened);
+             *  - a second `advanceFloor()` issued into a rebuild that has
+             *    already bumped the store's floor number, which re-enters the
+             *    scene's advance and skips the floor the probe is waiting for
+             *    (`pit-mode`, under `--workers=4`).
+             */
+            playerPromptReady: () => this.turnEngine?.playerAcceptsActions() ?? false,
+            /**
              * The live floor tile at (x, y): its DmaType, which secondary
              * terrain this dungeon runs, and whether the LEADER may stand
              * there (doc 30 §1.3). Reads the engine's own predicate, so a
@@ -1644,6 +1668,29 @@ export class TestApiService {
              */
             particleLog: () => [...this.particleEvents],
             clearParticleLog: () => void (this.particleEvents.length = 0),
+
+            /**
+             * A move of `type` whose particle the LIVE manifest does NOT
+             * carry — i.e. one that still exercises the type fallback
+             * (doc 30 §1.7). `{ move, key, fallbackKey }`, or null once the
+             * type has no unauthored move left.
+             *
+             *   __pmdTestApi.sheetlessMove('Fire')
+             *   // { move: 'Fire Lash', key: 'Fire_Lash', fallbackKey: 'Ember.None' }
+             *
+             * Exists so a probe never carries a COPY of that set: it shrinks
+             * every time someone authors a `particleKey` (#221 authored 137
+             * at once), and a hard-coded move silently stops testing the
+             * fallback the day its sheet lands. Null outside a dungeon.
+             */
+            sheetlessMove: (type: string) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugSheetlessMove?: (
+                        type: string,
+                    ) => { move: string; key: string; fallbackKey: string } | null;
+                };
+                return scene?.debugSheetlessMove?.(type) ?? null;
+            },
 
             /** Rolling log of ENTITY_DAMAGED events — damage-number probes. */
             damageLog: () => [...this.damageEvents],
