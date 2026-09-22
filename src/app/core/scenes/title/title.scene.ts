@@ -62,23 +62,33 @@ export class TitleScene extends BaseScene {
         if (this.textures.exists(MENU_BACKGROUND_KEY)) {
             const bg = this.add.image(camera.centerX, camera.centerY, MENU_BACKGROUND_KEY);
             bg.setScale(Math.max(camera.width / bg.width, camera.height / bg.height));
-            // Darkened so the prompt clears 4.5:1 over any of the six
+            // Darkened so the text clears 4.5:1 over any of the six
             // paintings rather than over whichever one we happened to test.
+            // The paintings are pale watercolours and two of them are almost
+            // white at the horizon, which is exactly where the prompt sits.
             this.add
                 .rectangle(camera.centerX, camera.centerY, camera.width, camera.height, 0x000000)
-                .setAlpha(0.45);
+                .setAlpha(0.55);
         }
 
-        addWorldText(this, 1, camera.centerX, TITLE_Y, String(this.trans.instant('title.game')), 96, {
-            color: '#ffe9a8',
+        addWorldText(
+            this,
+            1,
+            camera.centerX,
+            TITLE_Y,
+            String(this.trans.instant('title.game')),
+            128,
+            { color: '#ffe9a8', align: 'center', stroke: '#1d1f3e', strokeThickness: 6 },
+        ).setOrigin(0.5);
+
+        // White on a heavy dark outline, not white on the painting: the
+        // stroke is what carries the contrast wherever the scrim above is
+        // not enough on its own.
+        this.prompt = addWorldText(this, 1, camera.centerX, PROMPT_Y, this.promptText(), 56, {
+            color: '#ffffff',
             align: 'center',
             stroke: '#1d1f3e',
             strokeThickness: 6,
-        }).setOrigin(0.5);
-
-        this.prompt = addWorldText(this, 1, camera.centerX, PROMPT_Y, this.promptText(), 48, {
-            color: '#ffffff',
-            align: 'center',
         }).setOrigin(0.5);
         this.blinkPrompt();
 
@@ -88,8 +98,8 @@ export class TitleScene extends BaseScene {
             camera.centerX,
             FOOTER_Y,
             String(this.trans.instant('title.footer')),
-            16,
-            { color: '#d8d8e4', align: 'center', strokeThickness: 2 },
+            24,
+            { color: '#d8d8e4', align: 'center', stroke: '#1d1f3e', strokeThickness: 4 },
         ).setOrigin(0.5);
 
         this.music.play(TITLE_BGM, { loop: true, fadeInMs: BALANCE.titleSequence.fadeMs });
