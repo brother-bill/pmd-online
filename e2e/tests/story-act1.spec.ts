@@ -7,6 +7,9 @@ import type { Locator, Page } from '@playwright/test';
  * hub entry once quiz + partner pick exist, records its tone choice in the
  * structured story record, and never replays. The F3 debug menu resets
  * story/progression/levels on demand.
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the cold
+ * open plays on the FIRST hub entry, which is the thing being asserted.
  */
 
 

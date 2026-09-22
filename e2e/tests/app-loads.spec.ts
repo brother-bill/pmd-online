@@ -4,6 +4,9 @@ import { APP_URL } from '../helpers/app-url';
 /**
  * Basic E2E smoke tests for pmd-online
  * These tests verify the app loads and basic functionality works
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): what
+ * this file asserts IS the load, so it has to do one.
  */
 test.describe('pmd-online application', () => {
     test('should load the application', async ({ page }) => {

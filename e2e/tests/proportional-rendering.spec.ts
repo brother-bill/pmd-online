@@ -63,6 +63,10 @@ import { openApp } from '../helpers/boot';
  * dialog-open state through window.__pmdTestApi (openHubStation), matching
  * hub.spec.ts's approach — no CDN-hosted game assets needed, so the probe
  * stays deterministic (no dungeon/hub Phaser scene load).
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): it opens
+ * its own context per resolution, because what it measures is the game as it
+ * came up at that size.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the

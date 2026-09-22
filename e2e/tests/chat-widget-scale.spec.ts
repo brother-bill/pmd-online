@@ -59,6 +59,10 @@ import { assetsReachable, openApp } from '../helpers/boot';
  * Done step 5); run this one by hand with:
  *
  *   cd apps/pmd-online/e2e && npx playwright test chat-widget-scale.spec.ts
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): each pass
+ * opens its own context so one pass's `--ui-magnification` and party state
+ * cannot carry into the next measurement.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the

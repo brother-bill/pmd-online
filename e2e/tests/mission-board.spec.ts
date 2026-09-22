@@ -1,7 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { openApp } from '../helpers/boot';
 
-/** Mission board e2e (doc 11 §4 hub flow, board slice). */
+/**
+ * Mission board e2e (doc 11 §4 hub flow, board slice).
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): "the same
+ * board across reloads" is a claim about reloads.
+ */
 
  
 // NOTE: page.evaluate callbacks serialize into the browser — reference the

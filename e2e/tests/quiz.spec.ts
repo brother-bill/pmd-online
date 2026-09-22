@@ -10,6 +10,10 @@ import { assetsReachable, openApp } from '../helpers/boot';
  * Requires the game asset CDN (menu/quiz art + audio, hub tileset); the
  * whole suite skips itself when assets are unreachable (e.g. CI without
  * the asset host).
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the quiz
+ * is what Play routes into on a save that has never completed it, and the
+ * shared page is one that always has.
  */
 
  
