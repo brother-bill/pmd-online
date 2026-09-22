@@ -322,8 +322,25 @@ export async function startFilm(page, { fps = 30, companions = [], quality = 92 
     await Promise.all(all.map(p => p.evaluate(() => window.__tcClock.freeze())));
     const step = 1000 / fps;
 
+    /** Frames where the game's loop did not step exactly one film frame. */
+    const offBeat = [];
+
     async function frame() {
-        await Promise.all(all.map(p => p.evaluate(ms => window.__tcClock.advance(ms), step)));
+        const [delta] = await Promise.all(
+            all.map((p, i) =>
+                p.evaluate(
+                    ([ms, main]) => {
+                        window.__tcClock.advance(ms);
+                        return main ? (window.__pmdTestApi.frameStats()?.rawDelta ?? null) : null;
+                    },
+                    [step, i === 0],
+                ),
+            ),
+        );
+        // The first step after a freeze measures from the last REAL frame.
+        if (shots.length > 0 && delta !== null && Math.abs(delta - step) > 1.5) {
+            offBeat.push({ frame: shots.length, delta });
+        }
         const { data } = await cdp.send('Page.captureScreenshot', {
             format: 'jpeg',
             quality,
@@ -394,9 +411,10 @@ export async function startFilm(page, { fps = 30, companions = [], quality = 92 
                 frames: shots.length,
                 seconds: shots.length / fps,
                 wallSeconds: (Date.now() - started) / 1000,
-                // On a frozen clock the loop sees exactly 1/fps per step, so
-                // this reads `fps` by construction — logged to prove it.
-                gameFpsMedian: sorted[Math.floor(sorted.length / 2)] ?? null,
+                // Phaser's own EMA — it lags any change by seconds, so it
+                // is logged, never judged. `offBeat` is the judged number.
+                gameFpsEma: sorted[Math.floor(sorted.length / 2)] ?? null,
+                offBeat,
             };
         },
     };
