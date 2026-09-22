@@ -8,6 +8,7 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { queueUiSfx } from '../../../shared/config/ui-sfx.config';
 import type { IntroScene, MainMenuScene, TitleScene } from '../index';
 import { AssetService } from '../../services/asset.service';
+import { AudioGraphService } from '../../services/audio-graph/audio-graph.service';
 import { MusicService } from '../../services/music/music.service';
 import { TitleVideoService } from '../../services/title-video/title-video.service';
 import { UiOverlayAssetLoaderService } from '../../services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
@@ -63,6 +64,7 @@ const GATE_Y = 800;
 export class PreloaderScene extends Scene {
     private readonly assetService = inject(AssetService);
     private readonly music = inject(MusicService);
+    private readonly audioGraph = inject(AudioGraphService);
     private readonly trans = inject(TranslationService);
     private readonly overlayAssets = inject(UiOverlayAssetLoaderService);
     private readonly video = inject(TitleVideoService);
@@ -275,13 +277,24 @@ export class PreloaderScene extends Scene {
             return;
         }
 
+        // Permission has two halves and this gate owns both: the browser
+        // letting an element `play()`, and the WebAudio graph every level
+        // in the app is written to being `running` rather than `suspended`
+        // (AudioGraphService — an element routed into a suspended context
+        // plays into nothing). A reload by a player who has already clicked
+        // may have the activation for it; if not, the retries below do.
+        await this.audioGraph.unlock();
+
         if (this.video.isReady()) {
             const state = await new AudioUnlockGate(() => this.video.play()).attemptPlayback();
             if (state === 'playing') return this.enter(true);
             if (state === 'blocked') {
                 return this.askForGesture(async () => {
                     // Called straight from the DOM event so the browser's
-                    // transient activation still covers it.
+                    // transient activation still covers it — which is also
+                    // why `unlock()` is fired and NOT awaited: an await here
+                    // would put `play()` outside the gesture that pays for it.
+                    void this.audioGraph.unlock();
                     await this.video.play().catch(() => undefined);
                     this.enter(true);
                 });
@@ -311,6 +324,7 @@ export class PreloaderScene extends Scene {
         const state = await new AudioUnlockGate(startTitleMusic).attemptPlayback();
         if (state === 'blocked') {
             return this.askForGesture(async () => {
+                void this.audioGraph.unlock(); // fired, not awaited — see above
                 await startTitleMusic().catch(() => undefined);
                 this.enter(false);
             });

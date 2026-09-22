@@ -1,0 +1,389 @@
+import { Injectable } from '@angular/core';
+import type { OnDestroy } from '@angular/core';
+
+/**
+ * The app's one WebAudio graph, and the only place a media element's LEVEL
+ * is allowed to come from.
+ *
+ * Why it exists: **`HTMLMediaElement.volume` is read-only on iOS.** Safari
+ * and every other iOS browser (they are all WebKit) accept the assignment,
+ * report it back as `1`, and change nothing — the hardware volume buttons
+ * are the only mixer Apple gives a page. So a music slider written as
+ * `el.volume = gain` is a no-op on every iPhone and iPad, and so is every
+ * fade built on it: the title theme would not duck, a crossfade would cut,
+ * and the Audio settings dialog looked broken (bug report, 2026-09-22).
+ *
+ * WebAudio has no such restriction. Routing the SAME element through
+ * `createMediaElementSource() → GainNode → destination` keeps everything
+ * the element is good at — streaming a multi-MB mp3 instead of decoding it
+ * whole, native looping, `currentTime` for the rhythm minigame — and moves
+ * the level onto a `GainNode`, which iOS honours.
+ *
+ * Two things this file is careful about, both of which turn music SILENT
+ * when got wrong, and neither of which announces itself:
+ *
+ * 1. **A suspended context swallows the sound.** An `AudioContext` created
+ *    before the page has been gestured at starts `suspended`; an element
+ *    routed into it plays (its `play()` even resolves) into nothing. So an
+ *    element is routed only once the context is actually `running` —
+ *    before that its handle stays on the `el.volume` fallback, and
+ *    {@link AudioGraphService.unlock} upgrades every waiting handle the
+ *    moment a gesture gets the context going.
+ * 2. **A tainted element outputs silence.** `createMediaElementSource` on a
+ *    cross-origin resource fetched without CORS produces a node that emits
+ *    zeroes rather than throwing. Our audio is all on the R2 CDN, so every
+ *    element MUST set `crossOrigin = 'anonymous'` *before* its `src` (the
+ *    attribute is read when resource selection starts — setting it after
+ *    assigning `src` is too late, which is how `MusicService.play` had it).
+ */
+@Injectable({ providedIn: 'root' })
+export class AudioGraphService implements OnDestroy {
+    /** null until first needed; `unsupported` once we know there is none. */
+    private context: AudioContext | null = null;
+    private unsupported = false;
+    /** One handle per element, for the life of the element. */
+    private readonly handles = new WeakMap<HTMLMediaElement, MediaVolume>();
+    /** Handles still on `el.volume`, waiting for a running context. */
+    private readonly waiting = new Set<MediaVolume>();
+
+    constructor() {
+        this.hookFirstGesture();
+    }
+
+    /**
+     * The handle that owns this element's level — always the same one for
+     * the same element, so callers can ask for it wherever they need it
+     * instead of threading it around.
+     *
+     * `route: false` keeps the element off the graph for good and its level
+     * on `el.volume`. One caller needs it: an element whose resource the
+     * CDN would not hand over CORS-clean is TAINTED, and tapping a tainted
+     * element yields silence — a level that cannot move (iOS) beats one
+     * that cannot be heard (everywhere).
+     */
+    volumeFor(el: HTMLMediaElement, opts: { route?: boolean } = {}): MediaVolume {
+        const existing = this.handles.get(el);
+        if (existing) return existing;
+        const handle = new MediaVolume(el);
+        this.handles.set(el, handle);
+        if (opts.route === false) {
+            handle.keepOnElement();
+            return handle;
+        }
+        const live = this.liveContext();
+        if (live) handle.route(live);
+        else this.waiting.add(handle);
+        return handle;
+    }
+
+    /**
+     * Let go of an element's nodes. Call it when the element is finished
+     * with (paused and `src` cleared) — the source and gain would otherwise
+     * stay connected to the destination for the life of the page, one pair
+     * per track ever played.
+     *
+     * A released element is NOT re-routable: `createMediaElementSource`
+     * accepts one tap per element and throws on the second, so a revived
+     * element falls back to `el.volume` (audible everywhere, level-locked
+     * on iOS). Nothing revives one today — `MusicService` discards what it
+     * silences — and this is the reason not to start.
+     */
+    release(el: HTMLMediaElement): void {
+        const handle = this.handles.get(el);
+        if (!handle) return;
+        handle.release();
+        this.waiting.delete(handle);
+    }
+
+    /**
+     * Get the graph running, and upgrade everything waiting on it.
+     *
+     * Safe to call at any time and resolves either way — `false` just means
+     * "not yet". Call it from INSIDE a user gesture where you can: iOS
+     * grants `resume()` only under transient activation, so the further
+     * this drifts from the tap, the likelier it stays suspended. The boot
+     * gate (doc 40 §2) is the app's designed-for-this moment and calls it
+     * on the same gesture it retries playback with; the window listener
+     * below is the backstop for every load that never needs that gate.
+     */
+    async unlock(): Promise<boolean> {
+        const ctx = this.ensureContext();
+        if (!ctx) return false;
+        if (ctx.state !== 'running') {
+            try {
+                await ctx.resume();
+            } catch {
+                /* refused outside a gesture — the next one tries again */
+            }
+        }
+        if (ctx.state !== 'running') return false;
+        for (const handle of [...this.waiting]) {
+            handle.route(ctx);
+            this.waiting.delete(handle);
+        }
+        return true;
+    }
+
+    /** `'unsupported'` where there is no WebAudio at all; else the state. */
+    state(): AudioContextState | 'unsupported' {
+        if (this.unsupported) return 'unsupported';
+        return this.context?.state ?? 'suspended';
+    }
+
+    ngOnDestroy(): void {
+        this.releaseGestureHook?.();
+        this.releaseGestureHook = undefined;
+    }
+
+    private liveContext(): AudioContext | null {
+        return this.context?.state === 'running' ? this.context : null;
+    }
+
+    private ensureContext(): AudioContext | null {
+        if (this.context) return this.context;
+        if (this.unsupported || typeof window === 'undefined') return null;
+        const ctor =
+            (window as WebAudioWindow).AudioContext ??
+            (window as WebAudioWindow).webkitAudioContext;
+        if (!ctor) {
+            this.unsupported = true;
+            return null;
+        }
+        try {
+            this.context = new ctor();
+        } catch {
+            // Safari caps how many contexts a page may hold; a refusal here
+            // means the fallback is all we get.
+            this.unsupported = true;
+            return null;
+        }
+        return this.context;
+    }
+
+    private releaseGestureHook?: () => void;
+
+    /**
+     * The backstop unlock: any gesture anywhere, until one works.
+     *
+     * Not `{ once: true }` — a `resume()` can be refused (a synthetic click,
+     * a gesture the browser does not count) and giving up after the first
+     * would leave the page on `el.volume` for good. Capture phase and
+     * passive so nothing a control does with the event can hide it from us
+     * and nothing we do here can block the control.
+     */
+    private hookFirstGesture(): void {
+        if (typeof window === 'undefined') return;
+        const events = ['pointerdown', 'keydown', 'touchend'] as const;
+        const stop = () => {
+            for (const type of events) window.removeEventListener(type, onGesture, true);
+        };
+        const onGesture = () => {
+            void this.unlock().then(live => {
+                if (live) stop();
+            });
+        };
+        for (const type of events) {
+            window.addEventListener(type, onGesture, { capture: true, passive: true });
+        }
+        this.releaseGestureHook = stop;
+    }
+}
+
+/**
+ * One element's level, however it is currently reachable.
+ *
+ * The mode is not the caller's problem: `set`/`fadeTo` write a `GainNode`
+ * once the element is routed and `el.volume` until then, and a handle
+ * switches over mid-life when {@link route} is called. Everything is
+ * clamped to 0..1 — a gain node would happily amplify past 1 and clip.
+ */
+export class MediaVolume {
+    /** The level asked for; the destination while a fade runs. */
+    private wanted = 1;
+    /** Where the level actually is (the fallback's `el.volume` is a lie on iOS). */
+    private reached = 1;
+    private gain: GainNode | null = null;
+    private source: MediaElementAudioSourceNode | null = null;
+    private fade: ActiveFade | null = null;
+    private released = false;
+    private routable = true;
+
+    constructor(private readonly el: HTMLMediaElement) {}
+
+    /** True once this element's output runs through a GainNode. */
+    get routed(): boolean {
+        return this.gain !== null;
+    }
+
+    /** True while a fade is in flight — the settings effect defers to it. */
+    get fading(): boolean {
+        return this.fade !== null;
+    }
+
+    /** The level asked for, 0..1 (a fade's target while one runs). */
+    get value(): number {
+        return this.wanted;
+    }
+
+    /** Jump to a level, abandoning any fade. */
+    set(value: number): void {
+        this.cancel();
+        this.wanted = clamp01(value);
+        this.write(this.wanted);
+    }
+
+    /**
+     * Ramp to a level over `ms`, resolving when it lands there.
+     *
+     * Routed, that is one `setTargetAtTime` on the audio thread rather than
+     * a `setInterval` writing volumes from the main thread — a fade that
+     * keeps its shape while the tab is busy. `setTargetAtTime` approaches
+     * its target exponentially and never quite arrives, so the time
+     * constant is sized to leave ~2% of the distance at `ms` (inaudible,
+     * and a fade-out is followed by a `pause()` anyway) and the level is
+     * pinned exactly when the timer lands.
+     *
+     * Resolves early if something cancels the fade — a caller waiting to
+     * stop a track must not be left hanging by the next `play()`.
+     */
+    fadeTo(value: number, ms: number): Promise<void> {
+        const to = clamp01(value);
+        const from = this.reached;
+        this.cancel();
+        this.wanted = to;
+        if (ms <= 0 || from === to) {
+            this.write(to);
+            return Promise.resolve();
+        }
+        return new Promise<void>(resolve => {
+            let stop = () => {};
+            const finish = () => {
+                stop();
+                this.fade = null;
+                this.write(to);
+                resolve();
+            };
+            const gain = this.gain;
+            if (gain) {
+                const now = gain.context.currentTime;
+                gain.gain.cancelScheduledValues(now);
+                gain.gain.setValueAtTime(from, now);
+                gain.gain.setTargetAtTime(to, now, ms / 1000 / FADE_TAU_DIVISOR);
+                const timer = setTimeout(finish, ms);
+                stop = () => clearTimeout(timer);
+            } else {
+                const steps = Math.max(1, Math.round(ms / FALLBACK_STEP_MS));
+                let step = 0;
+                const timer = setInterval(() => {
+                    step++;
+                    if (step >= steps) return finish();
+                    this.write(from + (to - from) * (step / steps));
+                }, FALLBACK_STEP_MS);
+                stop = () => clearInterval(timer);
+            }
+            this.fade = { stop: () => stop(), resolve };
+        });
+    }
+
+    /** Stop a fade where it is. Its promise resolves rather than hanging. */
+    cancel(): void {
+        const fade = this.fade;
+        if (!fade) return;
+        this.fade = null;
+        fade.stop();
+        const gain = this.gain;
+        if (gain) {
+            // Freeze the ramp at whatever it reached, or it keeps gliding
+            // toward a target nobody wants any more.
+            const now = gain.context.currentTime;
+            this.reached = clamp01(gain.gain.value);
+            gain.gain.cancelScheduledValues(now);
+            gain.gain.setValueAtTime(this.reached, now);
+        }
+        this.wanted = this.reached;
+        fade.resolve();
+    }
+
+    /**
+     * Move this element onto the graph. Called by {@link AudioGraphService}
+     * when the context is running — never before, or the element would play
+     * into a suspended context and be inaudible.
+     */
+    route(ctx: AudioContext): void {
+        if (this.gain || this.released || !this.routable) return;
+        const wanted = this.wanted;
+        try {
+            this.source = ctx.createMediaElementSource(this.el);
+            this.gain = ctx.createGain();
+            this.source.connect(this.gain);
+            this.gain.connect(ctx.destination);
+        } catch {
+            // Already tapped, or the context refused: stay on el.volume.
+            this.source = null;
+            this.gain = null;
+            return;
+        }
+        // A fallback fade writes `el.volume`, which the graph now ignores —
+        // land it on its target instead of leaving it half-applied.
+        this.cancel();
+        // The graph owns the level; leave the element wide open underneath,
+        // or a browser where `el.volume` DOES work applies the gain twice.
+        this.el.volume = 1;
+        this.wanted = wanted;
+        this.write(wanted);
+    }
+
+    /** Never route this one — see `volumeFor`'s `route: false`. */
+    keepOnElement(): void {
+        this.routable = false;
+    }
+
+    /** Disconnect — see {@link AudioGraphService.release}. */
+    release(): void {
+        this.cancel();
+        this.released = true;
+        try {
+            this.source?.disconnect();
+            this.gain?.disconnect();
+        } catch {
+            /* already gone */
+        }
+        this.source = null;
+        this.gain = null;
+    }
+
+    private write(value: number): void {
+        const level = clamp01(value);
+        this.reached = level;
+        const gain = this.gain;
+        if (gain) {
+            gain.gain.setValueAtTime(level, gain.context.currentTime);
+            return;
+        }
+        this.el.volume = level;
+    }
+}
+
+/**
+ * `setTargetAtTime`'s time constant is `ms / 1000 / this`: 4 time constants
+ * cover 98.2% of the distance, so a 600ms fade-out is ~-35dB at 600ms.
+ */
+const FADE_TAU_DIVISOR = 4;
+
+/** Fallback fades step `el.volume` by hand; 20fps is smooth enough for a fade. */
+const FALLBACK_STEP_MS = 50;
+
+interface ActiveFade {
+    stop(): void;
+    resolve(): void;
+}
+
+interface WebAudioWindow {
+    AudioContext?: new () => AudioContext;
+    /** iOS Safari before 14.1 — still a meaningful share of iPhones. */
+    webkitAudioContext?: new () => AudioContext;
+}
+
+function clamp01(value: number): number {
+    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+}
