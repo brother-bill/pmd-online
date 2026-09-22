@@ -128,6 +128,30 @@ interface RenderJitterReport {
 }
 
 /**
+ * What `__pmdTestApi.cameraFly()` takes. Points are WORLD px and name the
+ * centre of the view, not its top-left scroll.
+ */
+interface CameraFlyOptions {
+    fromX: number;
+    fromY: number;
+    toX: number;
+    toY: number;
+    /** Zoom at the END of the flight. Defaults to the camera's current zoom. */
+    zoom?: number;
+    /** Zoom at the START. Defaults to the camera's current zoom. */
+    fromZoom?: number;
+    ms: number;
+    /** Any Phaser ease name. */
+    ease?: string;
+    /**
+     * Hand the camera back to whatever it was following, at the zoom it had,
+     * once the flight lands. On by default; off leaves it parked where the
+     * flight ended (a still for the flip-book).
+     */
+    refollow?: boolean;
+}
+
+/**
  * Every name a display object can be found by in the scene census.
  *
  * `texture.key` is the obvious one and is what a Sprite or an Image
@@ -349,6 +373,53 @@ export class TestApiService {
      * samplers would be two definitions of "where is it", which is the bug
      * class this whole probe exists to measure.
      */
+    /**
+     * `__pmdTestApi.cameraFly` — a tween on the main camera's centre and
+     * zoom, with the follow parked for the flight.
+     *
+     * Zoom is interpolated geometrically (a constant RATIO per frame): a
+     * linear zoom from 1 to 3 does most of its visible change in the first
+     * third and then crawls, which reads as a lurch on film.
+     */
+    private cameraFly(opts: CameraFlyOptions): Promise<boolean> {
+        const scene = this.scenes.getCurrentScene();
+        const cam = scene?.cameras?.main;
+        if (!scene || !cam) return Promise.resolve(false);
+        // Phaser keeps the follow target private; the flight has to give it back.
+        const follow = (cam as unknown as { _follow: Parameters<typeof cam.startFollow>[0] | null })
+            ._follow;
+        const lerp = { x: cam.lerp.x, y: cam.lerp.y };
+        const homeZoom = cam.zoom;
+        const fromZoom = opts.fromZoom ?? cam.zoom;
+        const toZoom = opts.zoom ?? fromZoom;
+        const place = (t: number) => {
+            cam.setZoom(fromZoom * Math.pow(toZoom / fromZoom, t));
+            cam.centerOn(
+                opts.fromX + (opts.toX - opts.fromX) * t,
+                opts.fromY + (opts.toY - opts.fromY) * t,
+            );
+        };
+        cam.stopFollow();
+        place(0);
+        return new Promise(resolve => {
+            scene.tweens.addCounter({
+                from: 0,
+                to: 1,
+                duration: Math.max(0, opts.ms),
+                ease: opts.ease ?? 'Sine.easeInOut',
+                onUpdate: tween => place(tween.getValue() ?? 1),
+                onComplete: () => {
+                    place(1);
+                    if (opts.refollow !== false && follow) {
+                        cam.setZoom(homeZoom);
+                        cam.startFollow(follow, cam.roundPixels, lerp.x, lerp.y);
+                    }
+                    resolve(true);
+                },
+            });
+        });
+    }
+
     private cameraSample(): CameraSample | null {
         const scene = this.scenes.getCurrentScene() as unknown as {
             cameras?: {
@@ -1015,6 +1086,12 @@ export class TestApiService {
                 this.lastStarterSpecies = starter;
                 return this.save.completeQuiz(nature, starter);
             },
+            /**
+             * Rename the team — the name a peer's client floats over this
+             * player's head. Presence reads it when it broadcasts, so set it
+             * BEFORE creating or joining a party.
+             */
+            setTeamName: (name: string) => this.save.updateProfile({ teamName: name }),
             /** The one-time partner pick (doc 13 §13) without the dialog. */
             recruitPartner: (species: string) => this.save.recruitPartner(species),
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
@@ -1770,6 +1847,73 @@ export class TestApiService {
                 EventBus.emit(AppEvents.FLOOR_ADVANCED, {
                     floor: this.store.floorNumber() + 1,
                 });
+            },
+
+            /**
+             * Land on floor `floor` of the live run — anything past the last
+             * regular floor is the boss arena. `advanceFloor` from one floor
+             * short, so the arrival is the stairs path (and a party's stairs
+             * vote) rather than a rebuild nothing else takes; the arena lands
+             * exactly as the `G` debug hotkey lands it, without `?debug`.
+             * False off a dungeon floor, in the dojo, or without a run.
+             *
+             *   await __pmdTestApi.jumpToFloor(99)   // → the guardian's arena
+             *   __pmdTestApi.runState().onBossFloor  // true once it is built
+             */
+            jumpToFloor: async (floor: number) => {
+                const def = this.run.dungeon();
+                const onFloor = this.scenes.getCurrentScene()?.scene.key === Scenes.Dungeon;
+                if (!def || !onFloor || !this.run.isActive() || this.run.isDojo()) return false;
+                if (this.run.onBossFloor()) return false;
+                const target = Math.max(2, Math.min(Math.floor(floor), def.floors + 1));
+                this.store.jumpToFloor(target - 1);
+                const { EventBus } = await import('../../../shared/events/event-bus');
+                const { AppEvents } = await import('../../../shared/events/event-types');
+                EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor: target });
+                return true;
+            },
+
+            /**
+             * Fly the live scene's main camera from one world point to
+             * another, zooming as it goes — the one free camera there is.
+             * Every scene's camera is otherwise welded to the leader; this
+             * unhooks it for the flight and (by default) hands it back after.
+             * Resolves true when the flight lands, false with no scene.
+             * Used by `scripts/title-capture/` for the intro film's sky shot.
+             *
+             *   await __pmdTestApi.cameraFly({ fromX: 200, fromY: 150,
+             *       toX: 700, toY: 500, zoom: 1.5, ms: 3000 })
+             */
+            cameraFly: (opts: CameraFlyOptions) => this.cameraFly(opts),
+
+            /**
+             * The headline numbers, read from the registries the wiki reads
+             * (`features/wiki/wiki.content.ts`) — never a copy. The intro
+             * film's subtitles are built from this at capture time, so a
+             * count that moves in the game moves in the film on the next
+             * capture instead of going stale in a video file.
+             */
+            titleNumbers: async () => {
+                const wiki = await import('../../../features/wiki/wiki.content');
+                const { DUNGEON_REGISTRY } = await import('../../../shared/config/dungeon-registry');
+                const { allPokemonList } = await import('../../../shared/config/pokemon.config');
+                const { REGIONS } = await import('../../../shared/config/regions.config');
+                return {
+                    dungeons: DUNGEON_REGISTRY.length,
+                    regions: REGIONS.length,
+                    // '0000' is the sprite sheet's placeholder, not a species.
+                    pokemon: allPokemonList.filter(p => p.id !== '0000').length,
+                    moves: wiki.MOVE_SUPPORT.implemented,
+                    movesInData: wiki.MOVE_SUPPORT.total,
+                    items: wiki.ITEM_COUNTS.total,
+                    iqSkills: wiki.IQ_COUNTS.total,
+                    dungeonList: DUNGEON_REGISTRY.map(d => ({
+                        id: d.id,
+                        name: d.displayName,
+                        tileset: d.tileset,
+                        boss: d.boss.species,
+                    })),
+                };
             },
 
             /**
