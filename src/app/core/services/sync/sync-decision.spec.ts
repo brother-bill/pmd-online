@@ -46,4 +46,61 @@ describe('login sync resolution (doc 09 §2)', () => {
             }),
         ).toBe('offer-restore');
     });
+
+    /**
+     * The repeating-prompt bug (owner 2026-09-22) in one assertion. A cloud
+     * save is ALWAYS stamped later than the local profile it was built from —
+     * `savedAt` moves at push time, `updatedAt` only when a profile field
+     * changes — so on the clocks alone this is forever `offer-restore`, which
+     * is what the player saw on every single refresh.
+     */
+    it('recognises the snapshot this device already accepted', () => {
+        const accepted = '2026-07-04T12:00:00.000Z';
+        expect(
+            decideSyncAction({
+                serverSavedAt: accepted,
+                localUpdatedAt: '2026-07-04T00:00:00.000Z',
+                localIsFresh: false,
+                lastSyncedSavedAt: accepted,
+            }),
+        ).toBe('in-sync');
+    });
+
+    it('still offers when the server has moved on past the accepted snapshot', () => {
+        expect(
+            decideSyncAction({
+                serverSavedAt: '2026-07-05T09:00:00.000Z',
+                localUpdatedAt: '2026-07-04T00:00:00.000Z',
+                localIsFresh: false,
+                // Another device pushed after this one accepted: a genuine
+                // fork, and the one question worth asking.
+                lastSyncedSavedAt: '2026-07-04T12:00:00.000Z',
+            }),
+        ).toBe('offer-restore');
+    });
+
+    it('falls back to the clocks on a device that has never synced', () => {
+        expect(
+            decideSyncAction({
+                serverSavedAt: '2026-07-04T12:00:00.000Z',
+                localUpdatedAt: '2026-07-04T00:00:00.000Z',
+                localIsFresh: false,
+                lastSyncedSavedAt: null,
+            }),
+        ).toBe('offer-restore');
+    });
+
+    it('does not let a stale stamp outvote a fresh install', () => {
+        // Storage kept the stamp, the database did not keep the save (a
+        // cleared profile, a new browser profile). There is nothing here to
+        // protect, so the cloud save lands without a question.
+        expect(
+            decideSyncAction({
+                serverSavedAt: '2026-07-04T12:00:00.000Z',
+                localUpdatedAt: '2026-07-01T00:00:00.000Z',
+                localIsFresh: true,
+                lastSyncedSavedAt: '2026-07-04T12:00:00.000Z',
+            }),
+        ).toBe('restore-silent');
+    });
 });
