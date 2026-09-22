@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import OBSTACLES from '../../../../testing/fixtures/hub-obstacles.json';
+import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { OCTANTS, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
+import { rosterBodies } from '../../../../testing/sprite-frames';
+import { walkerBodyBox } from '../../../shared/class/walker-body';
+import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { HUB_DESCRIPTOR, SQUARE_ROADS, SQUARE_STATIONS, VISITOR_POINT } from './square-stations';
 
 /**
@@ -334,6 +338,80 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         expect(REACH.standable(plot.returnSpawn), 'spawn-west').toBe(true);
         expect(Math.abs(plot.returnSpawn.y - rectMid)).toBeLessThanOrEqual(8);
     });
+
+    it('measures the bug a frame-blind body was (Articuno vs Kecleon)', () => {
+        // The shipped body said `setOffset(8,16)` whatever the frame. Arcade
+        // reads that in texture space, so on Articuno's 88×88 Walk frame it
+        // put the 16×16 box at
+        //     body.x = sprite.x - 44 + 8  → centre 28px LEFT of the sprite
+        //     body.y = sprite.y - 44 + 16 → centre 20px ABOVE it (want +8)
+        // and the walk-up prompt measures from the SPRITE. The two disagreed
+        // by most of a tile, which is the whole ticket: the player stood in
+        // front of the stall and no prompt appeared.
+        const legacy = { dx: 8 - 44 + 8, dy: 16 - 44 + 8, halfWidth: 8, halfHeight: 8 };
+        expect([legacy.dx, legacy.dy]).toEqual([-28, -20]);
+        // How far off that is, on the square's own geometry: the walker's
+        // collider does not merely miss the counter, it starts the session
+        // inside the scenery north-west of the spawn medallion — which is
+        // also where "invisible hitboxes" came from, the box catching walls
+        // the sprite was nowhere near.
+        expect(() => mapReach(FIXTURE, HUB_DESCRIPTOR.spawnDefault, legacy)).toThrow(
+            /inside a collider/,
+        );
+        // Derived from the frame, the same 88×88 walker spawns on the
+        // medallion and reaches Kecleon like everybody else.
+        const articuno = mapReach(FIXTURE, HUB_DESCRIPTOR.spawnDefault, walkerBodyBox(88, 88));
+        const shop = SQUARE_STATIONS.find(station => station.key === 'shop')!;
+        expect(articuno.approach(shop).closest).toBeLessThan(STATION_RADIUS);
+    });
+
+    describe.each(rosterBodies(FRAMES as SpriteFrameSizes).map(body => [body.label, body] as const))(
+        'a walker on the %s',
+        (_label, body) => {
+            // The Articuno bug, asked of the square: a large Pokémon could not
+            // reach Kecleon because the walker's collider was pinned to a
+            // 32×32 frame, so where it could STAND and where the prompt
+            // measured from were a body-width apart. The box is derived from
+            // the frame now (`walker-body.ts`), and these runs are what keeps
+            // it frame-independent — a body that goes back to scaling with the
+            // frame moves the flood and the brothers' alcove with it.
+            const reach = mapReach(FIXTURE, HUB_DESCRIPTOR.spawnDefault, body.box);
+
+            it.each(ALL_STATIONS.map(station => [station.key, station] as const))(
+                'can walk up to %s',
+                (_key, station) => {
+                    const { octants, closest } = reach.approach(station);
+                    expect(
+                        closest,
+                        `station '${station.key}' at (${station.x},${station.y}) is ` +
+                            `${closest.toFixed(0)}px away for ${body.id} ` +
+                            `(${body.frame[0]}×${body.frame[1]}px frame), and the walk-up ` +
+                            `prompt needs ${STATION_RADIUS}px`,
+                    ).toBeLessThan(STATION_RADIUS);
+                    expect(octants.length, station.key).toBeGreaterThan(0);
+                },
+            );
+
+            it('splits the Kecleon alcove exactly where the 32px walker does', () => {
+                // The stall the ticket is about. Same two walls as the run
+                // above, because the feet box is the same box — and if it ever
+                // is not, the shop a large Pokémon can reach is not the shop a
+                // small one can, which is the bug in its purest form.
+                const y = 267;
+                expect(reach.standable({ x: 280, y }), 'west wall').toBe(true);
+                expect(reach.standable({ x: 279, y }), 'west of the west wall').toBe(false);
+                expect(reach.standable({ x: 303, y }), 'east wall').toBe(true);
+                expect(reach.standable({ x: 304, y }), 'east of the east wall').toBe(false);
+            });
+
+            it('takes every road out', () => {
+                for (const road of SQUARE_ROADS) {
+                    expect(() => mapReach(FIXTURE, road.returnSpawn, body.box), road.name)
+                        .not.toThrow();
+                }
+            });
+        },
+    );
 
     it('every road out starts and lands on ground a player can stand on', () => {
         // The other half of reachability: a road whose return spawn is inside

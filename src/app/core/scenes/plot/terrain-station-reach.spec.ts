@@ -6,8 +6,11 @@ import FOREST from '../../../../testing/fixtures/forest-obstacles.json';
 import GARDEN from '../../../../testing/fixtures/garden-obstacles.json';
 import SNOW from '../../../../testing/fixtures/snow-obstacles.json';
 import SPRING from '../../../../testing/fixtures/spring-obstacles.json';
+import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
+import { rosterBodies } from '../../../../testing/sprite-frames';
+import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
@@ -140,6 +143,37 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             ).toBeGreaterThanOrEqual(BALANCE.homeExteriorSlotsByTier[1]);
         },
     );
+
+    describe.each(
+        rosterBodies(FRAMES as SpriteFrameSizes).map(body => [body.label, body] as const),
+    )('a walker on the %s', (_label, body) => {
+        // Seven camps, re-flooded with the roster's real frame extremes. A
+        // camp is the tightest map in the game — the house, the stall and the
+        // sign sit in a clearing cut out of PMDO scenery — so this is where a
+        // collider that drifted with the sprite's frame would show first.
+        // See `walker-body.ts` for the bug it is guarding.
+        it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
+            '%s: the house, the stall and the sign are still walk-up-able',
+            (id, terrain) => {
+                const reach = mapReach(FIXTURES[id], marker(id, 'spawn'), body.box);
+                for (const name of ['house', 'wares', 'sign', ...(terrain.water ? ['pond'] : [])]) {
+                    const point = marker(id, name);
+                    const { octants, closest } = reach.approach(point);
+                    expect(
+                        closest,
+                        `'${name}' at (${point.x},${point.y}) on ${id} is ${closest.toFixed(0)}px ` +
+                            `from the nearest ground a ${body.id} (${body.frame[0]}×` +
+                            `${body.frame[1]}px frame) can stand on, and the prompt needs ` +
+                            `${STATION_RADIUS}px`,
+                    ).toBeLessThan(STATION_RADIUS);
+                    expect(octants.length, `${id} '${name}'`).toBeGreaterThan(0);
+                }
+                // …and the road home is still a road: the arrival spawn is
+                // ground, and the walk east to the exit trigger is clear.
+                expect(reach.standable(marker(id, 'spawn')), `${id} spawn`).toBe(true);
+            },
+        );
+    });
 
     it('puts the house in the middle of its own yard, on every camp', () => {
         // The door cell IS the centre of the grid (that is what a radius
