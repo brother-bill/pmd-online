@@ -2349,7 +2349,7 @@
             },
             "in-combat": "⚔ せんとうちゅう",
             "exploring": "🚶 たんさくちゅう — じゆうに うごけます",
-            "down": "💀 ひんし — げんきのタネか つぎのかいで ふっかつします",
+            "down": "💀 ひんし — なかまの げんきのタネか つぎのかいで ふっかつします",
             "round": "ラウンド{{round}}",
             "your-move": "きみのばんだ！",
             "waiting": "{{names}}を まっています…",
@@ -2419,6 +2419,15 @@
                     "foe-adjacent": "すぐ よこに てきが いる！",
                     "locked": "ここでは リーダーを かえられません。"
                 }
+            },
+            "peer-down": "💀 ひんし",
+            "peer-down-label": "ひんし — げんきのタネで ふっかつできます",
+            "peer-down-banner": "💀 {{name}}が ちか{{floor}}かいで たおれた！ げんきのタネで ふっかつできます。",
+            "peer-down-banner-unnamed": "💀 なかまが ちか{{floor}}かいで たおれた！ げんきのタネで ふっかつできます。",
+            "revive": {
+                "title": "だれを ふっかつさせる？",
+                "hint": "{{item}}を たおれた なかまに つかう。そばまで いかなくても いい。",
+                "where": "ちか{{floor}}かい ({{x}},{{y}}) · {{tiles}}マス"
             }
         },
         "settings": {
@@ -3538,7 +3547,7 @@
                 "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!"
             },
             "party": {
-                "leader-down": "You fainted! A Reviver Seed — or the team reaching the next floor — will bring you back.",
+                "leader-down": "ひんしに なった！ なかまの げんきのタネか チームが つぎのかいに つけば ふっかつできる。",
                 "leader-defeated": "You fainted! Your team was sent back...",
                 "a-teammate": "A teammate",
                 "plain-attack": "attack",
@@ -3558,7 +3567,10 @@
                 "woke-on-new-floor": "You came to on the new floor — 1 HP, tread carefully!",
                 "caught-up": "You caught up with your team!",
                 "peer-defeated": "A teammate defeated {{name}}!",
-                "onward": "Onward! The party moves to the next floor."
+                "onward": "Onward! The party moves to the next floor.",
+                "peer-down": "{{name}}が ちか{{floor}}かいで たおれた！ げんきのタネで ふっかつできます。",
+                "revive-refunded": "{{item}}は ひつようなかった — {{name}}は もう まっていない。バッグに もどした。",
+                "revive-refund-full": "{{item}}は ひつようなかったが バッグが いっぱいで もどせない！"
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",

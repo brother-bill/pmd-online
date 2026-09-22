@@ -898,8 +898,44 @@ describe('a defeated player leaves the board and leaves the round', () => {
             host.validate(state, PEER, { kind: 'wait' }).map(e => e.body.kind),
         ).toContain('peerWaited');
         // Reviving somebody who is already standing is refused, so two
-        // teammates racing to the same body don't both order one
-        expect(host.validate(state, HOST, { kind: 'reviveTeammate', targetPeerId: PEER })).toEqual([]);
+        // teammates racing to the same body don't both order one — and the
+        // refusal is an EVENT, because the loser has already spent a seed
+        expect(
+            host
+                .validate(state, HOST, { kind: 'reviveTeammate', targetPeerId: PEER })
+                .map(e => e.body.kind),
+        ).toEqual(['reviveRejected']);
+    });
+
+    it('refuses a revive out loud so the reviver can refund the seed', () => {
+        const host = new FloorHost(2);
+        const state = downPeer(host, seedCombat(seedState()));
+
+        // Nobody down under that id: a stranger, and a teammate who is up
+        for (const target of ['zzz-stranger', HOST]) {
+            const refusal = host.validate(state, PEER === target ? HOST : PEER, {
+                kind: 'reviveTeammate',
+                targetPeerId: target,
+            });
+            expect(refusal.map(e => e.body.kind)).toEqual(['reviveRejected']);
+            expect(refusal[0].body).toMatchObject({ peerId: target });
+        }
+
+        // A BODY cannot hand out seeds either — the downed peer aiming at
+        // itself (or at anyone) is refused rather than silently dropped
+        const fromBody = host.validate(state, PEER, {
+            kind: 'reviveTeammate',
+            targetPeerId: PEER,
+        });
+        expect(fromBody.map(e => e.body.kind)).toEqual(['reviveRejected']);
+        expect(fromBody[0].body).toMatchObject({ byPeerId: PEER });
+
+        // The refusal is ordered but changes nothing: it consumes a seq and
+        // leaves the floor byte-identical, so it can never desync a party
+        const before = floorStateHash(state);
+        const after = fromBody.reduce(applyEvent, state);
+        expect(floorStateHash(after)).toBe(before);
+        expect(after.downed).toEqual([PEER]);
     });
 
     it('a downed peer who leaves the floor leaves the downed list with it', () => {
