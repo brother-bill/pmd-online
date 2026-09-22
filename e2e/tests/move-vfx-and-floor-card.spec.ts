@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Presentation probes for doc 30 §1.7 — the two halves of "no swing is
@@ -28,7 +29,7 @@ const SHEETLESS_MOVE = 'Fire Punch';
 const FIRE_FALLBACK = 'Ember.None';
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

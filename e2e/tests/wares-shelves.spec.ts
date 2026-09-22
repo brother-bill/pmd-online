@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * The Wares counter's shelves, and a bought prop drawn from real art
@@ -61,7 +62,7 @@ const SHELVES = [
 const NOT_SHOPPING: readonly string[] = ['Ground', 'Emotes'];
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

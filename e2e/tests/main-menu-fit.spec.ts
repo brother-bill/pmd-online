@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * The main menu fits its design box — at every size, and on a phone in
@@ -79,7 +80,7 @@ for (const vp of VIEWPORTS) {
         test(`fit the design box (${vp.label})`, async ({ page }) => {
             test.setTimeout(150_000);
             await page.setViewportSize({ width: vp.width, height: vp.height });
-            await page.goto('/', { waitUntil: 'load' });
+            await page.goto(APP_URL, { waitUntil: 'load' });
             await page.waitForSelector('app-root', { state: 'attached', timeout: 60_000 });
             await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 30_000 });
 

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Basic E2E smoke tests for pmd-online
@@ -6,7 +7,7 @@ import { test, expect } from '@playwright/test';
  */
 test.describe('pmd-online application', () => {
     test('should load the application', async ({ page }) => {
-        await page.goto('/');
+        await page.goto(APP_URL);
 
         // Wait for Angular to bootstrap
         await page.waitForSelector('app-root');
@@ -16,7 +17,7 @@ test.describe('pmd-online application', () => {
     });
 
     test('should show game or landing page', async ({ page }) => {
-        await page.goto('/');
+        await page.goto(APP_URL);
 
         // Application should show either game UI or landing page — bootstrap
         // awaits the i18n load, so let Playwright wait rather than counting
