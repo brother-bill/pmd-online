@@ -6,7 +6,10 @@ import {
     parseCssPixels,
     type Box,
 } from '@pmd-app/shared/lib/rendering/proportional-rendering';
-import { MAX_UI_MAGNIFICATION } from '@pmd-app/shared/config/ui-scale.config';
+import {
+    MAX_UI_MAGNIFICATION,
+    computeUiScaleVars,
+} from '@pmd-app/shared/config/ui-scale.config';
 import { APP_URL } from '../helpers/app-url';
 
 /**
@@ -17,25 +20,30 @@ import { APP_URL } from '../helpers/app-url';
  * --ui-magnification and two representative rendered labels do the piecewise
  * thing the magnification model now asks of them.
  *
- * ## Why the UI half is piecewise (2026-09-21)
+ * ## Why the UI half is piecewise (2026-09-21, re-tuned 2026-09-22)
  *
- * It used to be linear all the way up, and it is linear no longer, because
- * `MAX_UI_MAGNIFICATION` caps it at the design size
- * (shared/config/ui-scale.config.ts — read the ceiling's doc before touching
- * the split below). The report that put it there:
+ * It used to be linear all the way up, and it is linear no longer
+ * (shared/config/ui-scale.config.ts — read `UI_OVERSIZE_TRACKING`'s doc
+ * before touching the split below). The report that broke the linear
+ * version:
  *
  * > "On my 1440p max width screen, I can only see 2 list items. I feel like
  * > font scaling is too large once reaching a lot of height."
  *
  * Linear magnification IS "the same UI, bigger" — the same rows, the same
- * columns, the same everything, on a monitor bought for more of it. So at
- * and above the design size the UI keeps its authored size and the DESIGN
- * BOX grows instead, which is what the (still linear, still asserted)
- * HUD-design-box check measures. The epic's claim is intact: what renders
- * equivalently at any resolution is the GAME, and the canvas is deliberately
- * still uncapped and still asserted linear — Phaser FIT-upscales its
- * internal 1920x1080 render, and the `max-width: 1920px` this spec was
- * written to catch is still a bug.
+ * columns, the same everything, on a monitor bought for more of it. The
+ * first fix pinned magnification at the authored size above the design
+ * canvas, and drew the opposite report a day later ("too small at 1440p"):
+ * pinned means a monitor 33% wider than the canvas gets 0% more text.
+ *
+ * So above the design size the surplus is now SPLIT — magnification keeps
+ * growing, sublinearly, and the design box grows for the rest. That is what
+ * the two-sided check below asserts: growth strictly greater than 1 and
+ * strictly less than the viewport's own ratio, at every sample above 1920.
+ * The epic's claim is intact: what renders equivalently at any resolution is
+ * the GAME, and the canvas is deliberately still uncapped and still asserted
+ * linear — Phaser FIT-upscales its internal 1920x1080 render, and the
+ * `max-width: 1920px` this spec was written to catch is still a bug.
  *
  * This spec HAS now been run (2026-09-11). Its first real execution found a
  * genuine defect — `line-height: normal` re-rounding to whole device pixels
@@ -281,12 +289,11 @@ test.describe('proportional rendering across resolutions', () => {
         // .overlay-wrapper), one dialog (Kecleon Shop's title, inside a CDK
         // pane scaled by --ui-magnification).
         //
-        // These are the four quantities MAX_UI_MAGNIFICATION bounds, so
-        // "proportional to viewport width" is now only half of what they do
-        // and the spec asserts both halves separately (see the header). Up to
-        // the design size they track the container; at and above it they are
-        // pinned, and the container buys design-box AREA instead — which the
-        // HUD-design-box check above is what verifies.
+        // These four are piecewise, so "proportional to viewport width" is
+        // only half of what they do and the halves are asserted separately
+        // (see the header). Up to the design size they track the container;
+        // above it UI_OVERSIZE_TRACKING splits the surplus between them and
+        // the design box, so they keep GROWING but SUBLINEARLY.
         const below = samples.filter(s => s.viewportWidth < 1920);
         const atOrAbove = samples.filter(s => s.viewportWidth >= 1920);
         expect(below.length, 'need a sub-design-size sample').toBeGreaterThan(0);
@@ -312,26 +319,54 @@ test.describe('proportional rendering across resolutions', () => {
             describe('HUD label height (up to the design size)', trackingLabels),
         ).toBe(true);
 
-        // At and above it: pinned. Not "roughly equal" — these come out of
-        // the same published number, so they are equal to float precision,
-        // and RATIO_TOLERANCE would hide a ceiling that leaked a few percent.
-        for (const [quantity, read, tolerance] of [
-            ['--ui-scale', (s: Sample) => s.uiScale, SCALE_TOLERANCE],
-            ['--ui-magnification', (s: Sample) => s.uiMagnification, SCALE_TOLERANCE],
-            ['HUD label height', (s: Sample) => s.hudLabelHeight, RATIO_TOLERANCE],
-            ['dialog label height', (s: Sample) => s.dialogLabelHeight, RATIO_TOLERANCE],
+        // Everywhere: the published properties are what the ONE model says
+        // for the container that was actually measured. Asserted against
+        // computeUiScaleVars() rather than against a curve restated here, so
+        // this cannot drift from the model the unit spec locks — what it adds
+        // is that the browser really received it, through a ResizeObserver on
+        // a real 16:9 container. (The canvas box is that container: the
+        // boxesAgree check below is what earns the right to use it.)
+        for (const sample of samples) {
+            const expected = Number.parseFloat(
+                computeUiScaleVars(sample.canvas.width, sample.canvas.height)[
+                    '--ui-magnification'
+                ],
+            );
+            expect(
+                Math.abs(sample.uiMagnification - expected) / expected,
+                `${sample.label}: --ui-magnification is ${sample.uiMagnification}, the model says ${expected}`,
+            ).toBeLessThanOrEqual(SCALE_TOLERANCE);
+        }
+
+        // Above the design size: still growing, and still sublinear. Both
+        // halves matter and each one alone is a shipped bug — pinned is "too
+        // small at 1440p" (2026-09-22), linear is "I can only see 2 list
+        // items" (2026-09-21).
+        for (const [quantity, read] of [
+            ['--ui-magnification', (s: Sample) => s.uiMagnification],
+            ['HUD label height', (s: Sample) => s.hudLabelHeight],
+            ['dialog label height', (s: Sample) => s.dialogLabelHeight],
         ] as const) {
-            const values = atOrAbove.map(read);
-            const first = values[0];
-            for (const [index, value] of values.entries()) {
-                expect(
-                    Math.abs(value - first) / first,
-                    `${quantity} grew past the ceiling at ${atOrAbove[index].label}: ` +
-                        atOrAbove.map((s, i) => `${s.label}=${values[i]}`).join(', '),
-                ).toBeLessThanOrEqual(tolerance);
+            const first = atOrAbove[0];
+            for (const sample of atOrAbove.slice(1)) {
+                const grew = read(sample) / read(first);
+                const widened = sample.viewportWidth / first.viewportWidth;
+                const context =
+                    `${quantity} ${first.label}=${read(first)} -> ${sample.label}=${read(sample)} ` +
+                    `(x${grew.toFixed(3)} against a x${widened.toFixed(3)} viewport)`;
+                expect(grew, `${quantity} stopped growing past the design size: ${context}`)
+                    .toBeGreaterThan(1 + RATIO_TOLERANCE);
+                expect(grew, `${quantity} grew linearly past the design size: ${context}`)
+                    .toBeLessThan(widened * (1 - RATIO_TOLERANCE));
             }
         }
-        expect(atOrAbove[0].uiMagnification).toBeCloseTo(MAX_UI_MAGNIFICATION, 6);
+        // ...and the ceiling is a backstop nothing here should be near: 4K
+        // is the widest sample and it must still be under it.
+        for (const sample of atOrAbove) {
+            expect(sample.uiMagnification, `${sample.label} hit the ceiling`).toBeLessThan(
+                MAX_UI_MAGNIFICATION,
+            );
+        }
 
         // Canvas and HUD design box must agree at every size — this is the
         // direct symptom of the 1920x1080 cap: the canvas box stays pinned
