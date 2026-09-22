@@ -25,11 +25,18 @@ import {
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     logLine,
+    translateLine,
 } from '../../../lib/dungeon/turn-system';
 import type { AllyTactic, InventoryItem, LogLine } from '../../../lib/dungeon/turn-system';
+import {
+    downedTargetRows,
+    itemNeedsPartyTarget,
+    itemRevivesTeammate,
+    partyTargetRows,
+} from '../../../lib/items/item-target';
+import type { PartyTargetMember, PartyTargetRow } from '../../../lib/items/item-target';
 import { megaEligibility } from '../../../lib/pokemon-data';
-import { canLinkAt } from '../../../lib/dungeon/progression';
-import { chebyshev } from '../../../lib/dungeon/grid-util';
+import { canLearnMove, canLinkAt } from '../../../lib/dungeon/progression';
 import { BALANCE } from '../../../config/balance.config';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -51,8 +58,20 @@ type MenuState =
     | 'throw'
     | 'item-action'
     | 'give-target'
-    /** Reviver Seed + a teammate down on this floor (doc 10 §5): who to use it on. */
-    | 'revive-target'
+    /**
+     * Who the item is used ON (owner, 2026-09-21). ONE picker, two lists,
+     * because there are exactly two answers to "who?" and no item asks both:
+     *
+     * - our own living party members, one row each, carrying the fact this
+     *   item makes relevant — for items that HAVE a per-Pokémon target, and
+     *   only when there is more than one member to choose between;
+     * - the teammates the host has DOWN on this floor, for a reviving item
+     *   (doc 10 §5) — that row spends the seed on somebody else's client.
+     *
+     * See `useSelectedItem` for which list opens, and `useTargets` for how
+     * one row type serves both.
+     */
+    | 'use-target'
     /** Party roster: one row per ally, showing its standing order. */
     | 'party'
     /** One ally: Tactics / Switch to them (doc 30 §1.5). */
@@ -321,21 +340,26 @@ const PAD_ACTIONS = {
                 {{ action }}
             </button>
             }
-            } @case ('revive-target') {
-            <!-- Doc 10 §5: no range requirement (owner, 2026-09-21 — "use and
-                 choose a teammate"), so the row carries WHERE they fell and
-                 how far that is instead of being greyed out for distance. -->
-            <div class="menu-title">{{ t('story.party.revive.title') }}</div>
-            @for (body of reviveTargets(); track body.peerId; let i = $index) {
+            } @case ('use-target') {
+            <!-- Body rows are never greyed out and never range-gated (doc 10
+                 §5, owner 2026-09-21 — "use and choose a teammate"): their
+                 fact carries WHERE the teammate fell and how far that is,
+                 which is information, not a refusal. -->
+            <div class="menu-title">{{ useTargetTitle() }}</div>
+            @for (row of useTargets(); track row.id; let i = $index) {
             <button
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
+                [class.refused]="row.disabled"
+                [attr.aria-disabled]="row.disabled ? 'true' : null"
+                [attr.aria-label]="targetAriaLabel(row)"
                 (mouseenter)="selectIndex(i)"
-                (click)="reviveTarget(body.peerId)">
-                <span class="item-name">💀 {{ body.name }}</span>
-                <span class="item-count">{{ body.where }}</span>
+                (click)="useOnTarget(row.id)">
+                <span class="item-name">{{ targetName(row) }}</span>
+                <span class="item-count">{{ targetFact(row) }}</span>
             </button>
-            } } @case ('give-target') {
+            }
+            } @case ('give-target') {
             <div class="menu-title">Give to…</div>
             @for (member of giveTargets(); track member.id; let i = $index) {
             <button
@@ -529,13 +553,15 @@ export class DungeonGroundMenuComponent {
             const item = this.inventoryItems()[idx];
             return item ? describeItem(item.itemKey) : '';
         }
-        if (state === 'item-action' || state === 'give-target') {
-            return describeItem(this.pendingItemKey());
-        }
-        if (state === 'revive-target') {
+        if (state === 'use-target' && this.pendingItemRevives()) {
+            // The body list says "no range requirement" out loud, because the
+            // seed reaching across the floor is the surprising part.
             return this.t('story.party.revive.hint', {
                 item: this.getItemName(this.pendingItemKey()),
             });
+        }
+        if (state === 'item-action' || state === 'give-target' || state === 'use-target') {
+            return describeItem(this.pendingItemKey());
         }
         if (state === 'tactics') {
             return this.t(allyTacticHintKey(this.tacticValues()[0]));
@@ -558,33 +584,9 @@ export class DungeonGroundMenuComponent {
      * item would otherwise be usable from the bag everywhere except on the
      * one thing it is for.
      */
-    protected readonly pendingItemRevives = computed(
-        () => getItemDef(this.pendingItemKey())?.effect.kind === 'revive',
+    protected readonly pendingItemRevives = computed(() =>
+        itemRevivesTeammate(getItemDef(this.pendingItemKey())),
     );
-
-    /**
-     * The bodies a Reviver Seed can be spent on from the bag: teammates the
-     * HOST has down on this floor (the store's list — see `DownedTeammate`).
-     *
-     * `where` is the floor, the tile, and the walk — the owner asked for a
-     * picker with no range requirement, so distance is information rather
-     * than a gate, and a player with two friends down picks the one they can
-     * actually reach afterwards.
-     */
-    protected readonly reviveTargets = computed(() => {
-        const me = this.store.playerEntity()?.position;
-        const floor = this.store.floorNumber();
-        return this.store.downedTeammates().map(body => ({
-            peerId: body.peerId,
-            name: body.name,
-            where: this.t('story.party.revive.where', {
-                floor,
-                x: body.x,
-                y: body.y,
-                tiles: me ? chebyshev(me, body) : 0,
-            }),
-        }));
-    });
 
     /** Give targets: the leader + living allies, with what they hold now. */
     protected readonly giveTargets = computed(() => {
@@ -622,6 +624,105 @@ export class DungeonGroundMenuComponent {
                 : 'holds nothing',
         }));
     });
+
+    // ─── Use on… : the item target picker (owner, 2026-09-21) ───
+
+    /**
+     * Who a used item may land on: the leader first, then every living ally.
+     *
+     * The store's snapshot is already the right list — it drops fainted
+     * allies and peer mirrors before the HUD ever sees them (doc 10 §2:
+     * a peer's Pokémon is theirs to feed, and throwing is still how you help
+     * one) — so this is a projection, never a second filter that could drift
+     * from the engine's.
+     */
+    protected readonly targetMembers = computed<PartyTargetMember[]>(() => {
+        const player = this.store.playerEntity();
+        const entities = [...(player ? [player] : []), ...this.store.allyEntities()];
+        return entities.map(entity => ({
+            id: entity.id,
+            name: entity.speciesName,
+            isLeader: entity.isPlayer === true,
+            stats: entity.stats,
+            moves: entity.moves,
+            moveSlots: entity.moveSlots,
+            statuses: entity.statuses,
+        }));
+    });
+
+    /**
+     * TM compatibility per member id, filled in by the dex read below.
+     * Cleared on every entry so a second TM never shows the first one's
+     * answers.
+     */
+    private readonly tmLearnable = signal<Record<string, boolean>>({});
+
+    /**
+     * The learnset read in flight, exposed for specs. The dex loads
+     * learnsets lazily, so the FIRST TM opened in a process is a real I/O
+     * wait rather than a microtask — the same trap `move-relearner-dialog`
+     * documents on its `stockLoad`. Awaiting this is what a caller does
+     * instead of guessing.
+     */
+    protected tmProbe: Promise<void> = Promise.resolve();
+
+    /**
+     * The picker's rows for the item whose action menu is open — ONE list,
+     * chosen by what the item does (doc 10 §5 merged into the target picker,
+     * 2026-09-22).
+     *
+     * A reviving item answers "who?" with the bodies the host has down; every
+     * other targeted item answers it with our own living party. The two are
+     * mutually exclusive by construction (`itemRevivesTeammate` is the one
+     * effect kind `itemNeedsPartyTarget` refuses), so this is a choice of
+     * list and never a merge — and everything downstream, from the cursor to
+     * the pad confirm to `useOnTarget`, sees one row type either way.
+     */
+    protected readonly useTargets = computed<PartyTargetRow[]>(() => {
+        const def = getItemDef(this.pendingItemKey());
+        if (!def) return [];
+        if (itemRevivesTeammate(def)) {
+            return downedTargetRows(
+                this.store.downedTeammates(),
+                this.store.floorNumber(),
+                this.store.playerEntity()?.position,
+            );
+        }
+        return partyTargetRows(def, this.targetMembers(), this.tmLearnable());
+    });
+
+    /** Whose list is open: "Use X on…" for the party, "Revive…" for a body. */
+    protected readonly useTargetTitle = computed(() =>
+        this.pendingItemRevives()
+            ? this.t('story.party.revive.title')
+            : this.t('story.bag.target.title', {
+                  item: this.getItemName(this.pendingItemKey()),
+              }),
+    );
+
+    /**
+     * "Pikachu (you)" — the leader is marked, as it is in the give list — and
+     * "💀 Charmander" for a fallen teammate, which is the one row whose target
+     * is not standing. The skull is decoration; `targetAriaLabel` leaves it
+     * out, because the row's fact already says where they fell.
+     */
+    protected targetName(row: PartyTargetRow): string {
+        return row.peerId ? `💀 ${row.name}` : this.plainTargetName(row);
+    }
+
+    private plainTargetName(row: PartyTargetRow): string {
+        return row.isLeader ? `${row.name} ${this.t('story.bag.target.you')}` : row.name;
+    }
+
+    /** The one relevant fact, translated (its stat-name param nests). */
+    protected targetFact(row: PartyTargetRow): string {
+        return translateLine(row.fact, (key, params) => this.t(key, params));
+    }
+
+    /** Name and fact in one string — a reader gets what the two columns say. */
+    protected targetAriaLabel(row: PartyTargetRow): string {
+        return `${this.plainTargetName(row)}, ${this.targetFact(row)}`;
+    }
 
     private readonly tacticList = viewChild<ElementRef<HTMLElement>>('tacticList');
 
@@ -1089,26 +1190,90 @@ export class DungeonGroundMenuComponent {
         }
     }
 
+    /**
+     * Use — and for the items that HAVE a target, ask who first (owner,
+     * 2026-09-21; the revive list folded in 2026-09-22).
+     *
+     * Two reasons to open the one picker, and the thresholds differ because
+     * the lists mean different things:
+     *
+     * - a per-Pokémon item with more than ONE member to pick. Skipped at one
+     *   row, which is every solo run: a one-row menu is not a choice, and Use
+     *   is the most pressed action in the game. With a partner along it costs
+     *   exactly one extra confirm, because the leader is row 0 and `pushMenu`
+     *   lands the cursor there.
+     * - a reviving item with ANY teammate down (doc 10 §5). No skip at one
+     *   row: the seed's ordinary meaning is "keep it for my own KO", so
+     *   spending it on somebody else is always a deliberate pick. With nobody
+     *   down it stays the old refusal line ("it activates when a team member
+     *   faints"), which is the honest answer in solo and on a floor where
+     *   everyone is standing.
+     */
     protected useSelectedItem(): void {
         if (!this.itemActions().includes('Use')) return;
-        // A Reviver Seed with somebody down asks WHO first (doc 10 §5). With
-        // nobody down it stays the old refusal line ("it activates when a
-        // team member faints"), which is the honest answer in solo and on a
-        // floor where everyone is standing.
-        if (this.pendingItemRevives() && this.reviveTargets().length > 0) {
-            this.pushMenu('revive-target');
+        const def = getItemDef(this.pendingItemKey());
+        if (def && this.pendingItemRevives()) {
+            if (this.useTargets().length > 0) {
+                this.openUseTargets(null);
+                return;
+            }
+        } else if (def && itemNeedsPartyTarget(def) && this.targetMembers().length > 1) {
+            this.openUseTargets(def.effect.kind === 'teach-move' ? def.effect.move : null);
             return;
         }
         this.actionService.submitAction({ type: 'useItem', itemKey: this.pendingItemKey() });
         this.closeMenu();
     }
 
-    /** Spend the pending seed on this body — host-ordered (doc 10 §5). */
-    protected reviveTarget(peerId: string): void {
+    private openUseTargets(tmMove: string | null): void {
+        this.tmLearnable.set({});
+        this.pushMenu('use-target');
+        this.tmProbe = tmMove ? this.loadLearnability(tmMove) : Promise.resolve();
+    }
+
+    /** Ask the dex, once per member, whether it can be taught this TM. */
+    private async loadLearnability(move: string): Promise<void> {
+        const members = this.targetMembers();
+        const answers = await Promise.all(
+            members.map(async member =>
+                [member.id, await canLearnMove(member.name, move)] as const,
+            ),
+        );
+        // Dropped if the player has already backed out of the picker — a
+        // late answer must not re-grey rows for the NEXT item opened.
+        if (this.menuState() !== 'use-target') return;
+        this.tmLearnable.set(Object.fromEntries(answers));
+    }
+
+    /**
+     * Commit the pick. A refused row says why in the message log rather than
+     * costing a turn — the same idiom `giveToTarget` uses for a stuck holder,
+     * and the reason is the row's OWN fact, so the line a player reads in the
+     * log is the line they read in the menu.
+     *
+     * The one place the two row flavours part ways: a body rides
+     * `targetPeerId` and is spent host-ordered on its owner's client (doc 10
+     * §5), a party member rides `targetId` into the engine's effect executor.
+     * Body rows are never `disabled`, so the refusal above is the party
+     * list's alone.
+     */
+    protected useOnTarget(targetId: string): void {
+        const row = this.useTargets().find(candidate => candidate.id === targetId);
+        if (!row) return;
+        if (row.disabled) {
+            this.store.addMessage(
+                logLine('story.bag.target.refused', {
+                    name: row.name,
+                    reason: row.fact,
+                }),
+            );
+            this.playSound('menuCancel');
+            return;
+        }
         this.actionService.submitAction({
             type: 'useItem',
             itemKey: this.pendingItemKey(),
-            targetPeerId: peerId,
+            ...(row.peerId ? { targetPeerId: row.peerId } : { targetId }),
         });
         this.closeMenu();
     }
@@ -1275,16 +1440,16 @@ export class DungeonGroundMenuComponent {
             case 'item-action':
                 if (this.itemActions()[idx]) this.selectItemAction(this.itemActions()[idx]);
                 break;
+            case 'use-target': {
+                const rows = this.useTargets();
+                if (rows[idx]) this.useOnTarget(rows[idx].id);
+                break;
+            }
             case 'give-target': {
                 const targets = this.giveTargets();
                 if (targets[idx]) {
                     this.giveToTarget(targets[idx].id);
                 }
-                break;
-            }
-            case 'revive-target': {
-                const body = this.reviveTargets()[idx];
-                if (body) this.reviveTarget(body.peerId);
                 break;
             }
         }
@@ -1325,10 +1490,10 @@ export class DungeonGroundMenuComponent {
             // while it is open, so it has no row count of its own.
             case 'tactics':
                 return 0;
+            case 'use-target':
+                return this.useTargets().length;
             case 'give-target':
                 return this.giveTargets().length;
-            case 'revive-target':
-                return this.reviveTargets().length;
             default:
                 return 0;
         }

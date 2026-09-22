@@ -168,15 +168,21 @@ export interface EntityAction {
     /** Auto-fired release of a two-turn charge move — PP was paid on the
      *  charge turn, so every PP check/deduction is skipped. */
     chargedRelease?: boolean;
-    /** giveItem: entity id of the receiving party member ('player' or ally id). */
+    /**
+     * The party member this action lands on ('player' or an ally id):
+     * giveItem's receiver, and useItem's EATER for the items that take a
+     * per-Pokémon target (`itemNeedsPartyTarget`). Absent on useItem means
+     * the user, which is every flow that predates the bag's target picker.
+     */
     targetId?: string;
     /**
-     * useItem: the MP teammate this use is aimed at (doc 10 §5) — set only by
-     * the bag's revive picker, where a Reviver Seed is spent on a chosen body
-     * instead of on the user. A peer id, not an entity id: a downed teammate
-     * has no grid mirror to name (the scene drops it the moment the host
-     * orders the faint), which is the whole reason this field is not
-     * `targetId`.
+     * useItem: the MP teammate this use is aimed at (doc 10 §5) — set by the
+     * bag's target picker when the row picked is a fallen teammate, where a
+     * Reviver Seed is spent on a chosen body instead of on the user. A peer
+     * id, not an entity id: a downed teammate has no grid mirror to name (the
+     * scene drops it the moment the host orders the faint), which is the
+     * whole reason this field is not `targetId`. The two are never both set —
+     * one picker, and a row is one flavour or the other.
      */
     targetPeerId?: string;
     /**

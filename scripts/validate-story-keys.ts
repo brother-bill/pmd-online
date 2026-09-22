@@ -235,7 +235,12 @@ for (const base of visitorBases) referenced.delete(base);
  * floor's weather pool. Neither is visible to the string scanner, so a new
  * stat or weather would ship with the raw key in a player's log.
  */
-const LOG_STAT_SLUGS = ['atk', 'def', 'spAtk', 'spDef', 'speed', 'accuracy', 'evasion'];
+// `maxHp` joined the list with the bag's item-target picker (2026-09-21):
+// it names the stat a Life Seed moves, and `permanent-stat` is the one
+// caller whose stat union reaches beyond the four combat stages.
+const LOG_STAT_SLUGS = [
+    'atk', 'def', 'spAtk', 'spDef', 'speed', 'maxHp', 'accuracy', 'evasion',
+];
 const LOG_WEATHER_FLAVORS = [
     'sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog',
 ];

@@ -7,8 +7,11 @@ import type {
     RoomEffect,
 } from '../../../config/item-registry';
 import { EventBus, AppEvents } from '../../../events';
-import { pmdGenerations } from '../../pokemon-data';
-import { applyLevelUps, xpForLevel } from '../progression';
+import { itemNeedsPartyTarget } from '../../items/item-target';
+// `pmdGenerations` is gone from here on purpose: the learnset read the TM
+// path used to do inline is `canLearnMove` now, so the bag menu's "can't
+// learn it" row and this file's refusal ask one function (doc 03 §5).
+import { applyLevelUps, canLearnMove, xpForLevel } from '../progression';
 import type { DownedTeammate, DungeonTurnStore } from './dungeon-turn.store';
 import type {
     DungeonEntity,
@@ -119,10 +122,16 @@ export class ItemUseHandler {
         this.statusEngine = engine;
     }
 
+    /**
+     * Use a bag item. `targetId` is the party member the bag menu picked
+     * (owner, 2026-09-21) — absent means the user, which is every flow that
+     * existed before the picker.
+     */
     async useItem(
         itemKey: string,
         entity: DungeonEntity,
         context: TurnEngineContext,
+        targetId?: string,
     ): Promise<boolean> {
         if (!this.hasItem(itemKey, context)) return false;
         const def = getItemDef(itemKey);
@@ -133,21 +142,35 @@ export class ItemUseHandler {
 
         if (isThrowOnlyItem(def)) return false;
 
+        const target = this.resolveUseTarget(def, entity, context, targetId);
+        if (!target) return false;
+
         // Muzzled (doc 30 §1.1, G4d): the one gate, on the one path that
         // means "put this in your mouth". Deliberately NOT in `throwItem`:
         // throwing a Sleep Seed at a foe is the foe eating it, and a muzzle
         // on your own face has nothing to say about that. Refused without
         // spending the item or the turn — `useItem`'s `false` is already the
         // "that did not happen" answer every caller handles.
-        if (EATEN_CATEGORIES.includes(def.category) && isMuzzled(entity)) {
+        //
+        // The muzzle checked is the EATER's, which is the target the bag menu
+        // picked and not necessarily the one holding the bag: "cannot eat" is
+        // a fact about a mouth, so a muzzled leader can still feed an Oran
+        // Berry to the partner, and a muzzled PARTNER refuses one held out to
+        // them. With no target picked the two are the same Pokémon, which is
+        // this gate exactly as it shipped.
+        if (EATEN_CATEGORIES.includes(def.category) && isMuzzled(target)) {
             context.addMessage('dungeon.log.status.muzzled.blocked', {
-                name: entity.speciesName,
+                name: target.speciesName,
                 item: def.name,
             });
             return false;
         }
 
-        const used = await this.execute(def.effect, def, entity, entity, context);
+        // The EATER is both user and target: `restore-pp`, `teach-move`,
+        // `iq-gain` and the rest read only `target`, and the two kinds that
+        // read `user` (`damage`'s facing tile, `escape`'s exit column) never
+        // take a party target, so for them this is still `entity, entity`.
+        const used = await this.execute(def.effect, def, target, target, context);
         if (used) {
             this.store.removeFromInventory(itemKey);
             // Orb flash etc. — the scene resolves and plays the particle
@@ -156,6 +179,39 @@ export class ItemUseHandler {
             }
         }
         return used;
+    }
+
+    /**
+     * Who eats it (owner, 2026-09-21).
+     *
+     * `itemNeedsPartyTarget` is the SAME predicate the bag menu asks before
+     * it offers a picker, so an id arriving for an item that has no
+     * per-Pokémon target is ignored rather than honoured — a Blast Seed
+     * still goes off in front of the user no matter what the action carried.
+     *
+     * A target that is no longer there is refused out loud and the item is
+     * NOT consumed: between opening the picker and the turn resolving, an
+     * ally can faint, be recruited away or leave with a departing peer, and
+     * silently feeding the Max Elixir to the leader instead would spend it
+     * on the one Pokémon the player just chose not to.
+     *
+     * A peer's Pokémon is never a candidate — it is a cosmetic mirror that
+     * presence re-clamps within a tick (doc 10 §2 owner authority), so any
+     * effect applied here would be a lie. Throwing is still how you help one.
+     */
+    private resolveUseTarget(
+        def: ItemDef,
+        user: DungeonEntity,
+        context: TurnEngineContext,
+        targetId?: string,
+    ): DungeonEntity | null {
+        if (!targetId || targetId === user.id || !itemNeedsPartyTarget(def)) return user;
+        const ally = (context.getAllAllies?.() ?? []).find(member => member.id === targetId);
+        if (!ally || ally.isRemotePeer || ally.stats.hp <= 0) {
+            context.addMessage('dungeon.log.item.target-gone');
+            return null;
+        }
+        return ally;
     }
 
     /**
@@ -925,7 +981,9 @@ export class ItemUseHandler {
             });
             return false;
         }
-        const compatible = await this.canLearn(target.speciesName, move);
+        // The SAME predicate the bag's target picker greys a row with, so
+        // "can't learn it" in the menu and the refusal here are one answer.
+        const compatible = await canLearnMove(target.speciesName, move);
         if (!compatible) {
             context.addMessage('dungeon.log.item.cannot-learn', {
                 name: target.speciesName,
@@ -1011,18 +1069,6 @@ export class ItemUseHandler {
             // thrown-item boss kill left a 0-HP boss on the board and hung the
             // run (music never stopped, room never cleared).
             await context.defeatEntity?.(target, attacker);
-        }
-    }
-
-    private async canLearn(speciesName: string, moveName: string): Promise<boolean> {
-        try {
-            const gen = pmdGenerations.get(9);
-            const learnset = await gen.learnsets.get(speciesName);
-            if (!learnset?.learnset) return false;
-            const moveId = moveName.toLowerCase().replace(/[^a-z0-9]/g, '');
-            return moveId in learnset.learnset;
-        } catch {
-            return false;
         }
     }
 }

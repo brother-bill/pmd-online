@@ -4,6 +4,7 @@ export type { LevelUpResult } from './level-up';
 export {
     movesLearnedAtLevel,
     relearnableMoves,
+    canLearnMove,
     eggMovesFor,
     eggMoveBaseSpecies,
 } from './move-learn';
