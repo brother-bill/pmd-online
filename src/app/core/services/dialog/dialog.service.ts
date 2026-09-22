@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import type { DialogRef, DialogConfig } from '@angular/cdk/dialog';
 import { Dialog } from '@angular/cdk/dialog';
@@ -164,6 +164,20 @@ export class DialogService {
 
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
+        // …and taken off again with the injector that owns this service.
+        //
+        // In the app that is the end of the page, so this changes nothing.
+        // In the SUITE it is the difference between one listener and one per
+        // spec file: a worker has ONE jsdom `document` and a fresh root
+        // injector per `TestBed.configureTestingModule`, so every file that
+        // reaches a dialog used to leave another live capture-phase handler
+        // on it — each of them still forwarding arrows to a pane from a
+        // TestBed that no longer exists. `dialog.service.spec.ts` saw an
+        // ArrowDown arrive four times under `PROBE_ORDER=seed:7`, and
+        // `chat-widget.component.spec.ts` saw its panel move twice as far.
+        inject(DestroyRef).onDestroy(() => {
+            this.documentRef.removeEventListener('keydown', this.onKeydown, true);
+        });
         this.gamepad.registerAction(PAD_ACTIONS.UP, {
             gamepad: { buttons: [LibGamepadButton.DPAD_UP] },
         });

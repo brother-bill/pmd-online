@@ -185,6 +185,8 @@ export abstract class DistrictScene extends BaseScene {
     protected nearestTarget: string | null = null;
     protected dialogBusy = false;
     protected departing = false;
+    /** Drops THIS visit's Tab-menu veto — identity-checked, see the service. */
+    private releaseHubMenuGate?: () => void;
     /**
      * The `from` this visit arrived with (the road we came down, 'dungeon'
      * for a team home from an expedition). Set before any hook runs.
@@ -367,6 +369,11 @@ export abstract class DistrictScene extends BaseScene {
         this.swappableKeepers.clear();
         this.keeperSwapping = false;
         this.resetVisitState();
+
+        // The Tab / START menu (doc 08) opens on every town map, not just the
+        // square — this is the map's own veto over it, and it is registered
+        // FIRST because a cutscene can start before the walker exists.
+        this.releaseHubMenuGate = this.hubMenu.setSceneGate(() => this.hubMenuAllowed());
 
         // Hold the scene invisible until staged (the hub's anti-pop-in).
         this.cameras.main.setAlpha(0);
@@ -709,6 +716,19 @@ export abstract class DistrictScene extends BaseScene {
         if (!this.player?.sprite && this.scene.isActive()) {
             throw new Error(`${this.descriptor.key} player sprite failed to initialize`);
         }
+    }
+
+    /**
+     * This map's veto over the Tab / START menu (`HubMenuService`).
+     *
+     * The same two reasons a station walk-up is refused: a scripted scene
+     * owns input, or a dialog of ours is mid-flight. Deliberately NOT
+     * `isUiCaptured()` — that one already answers "the menu is open", which
+     * would make this say no to the menu it is open for. A subclass with an
+     * overlay of its own ANDs it on here (the plot's placement editor).
+     */
+    protected hubMenuAllowed(): boolean {
+        return !this.cutsceneActive && !this.dialogBusy;
     }
 
     /** The shared input gate; a subclass ORs its own overlays onto it. */
@@ -1356,7 +1376,14 @@ export abstract class DistrictScene extends BaseScene {
         this.setStationSittersVisible(false);
         this.session.updateLocalStatus({ inCutscene: 1 });
         try {
-            // Warm all portraits so emotion swaps never flash mid-dialogue
+            // Warm the cast so emotion swaps never flash mid-dialogue. The
+            // dex numbers ARE the cutscene's portrait declaration — every
+            // emotion any of its lines can ask for gets fetched and decoded
+            // here, which is what lets the box paint a new face in the same
+            // tick the line changes (`applyPortraitSync`). Awaited on
+            // purpose, and before the first `say()`: a warm that is still in
+            // flight is no warm at all. `portrait-prefetch.spec.ts` pins the
+            // "every emotion" half of that.
             await this.portraits.preloadPortraitsFor(portraitDexNos);
 
             const leader = await this.save.getLeader();
@@ -1444,6 +1471,8 @@ export abstract class DistrictScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.releaseHubMenuGate?.();
+        this.releaseHubMenuGate = undefined;
         this.chatterLayer?.destroy();
         this.chatterLayer = undefined;
         this.stationNpcs.clear();

@@ -433,8 +433,9 @@ export class HubWorldScene extends DistrictScene {
             this.playGhostEmote(fromPeerId, moveName);
 
         // Hub Tab menu hooks (doc 08): the Angular overlay owns the menu;
-        // move picks flourish here and replicate to the party as an emote
-        this.hubMenu.canOpen = () => !this.cutsceneActive && !this.dialogBusy;
+        // move picks flourish here and replicate to the party as an emote.
+        // (The "may it open" gate is `DistrictScene`'s now — every town map
+        // has one since the menu stopped being the square's alone.)
         this.hubMenu.onUseMove = moveName => {
             const sprite = this.player?.sprite;
             if (sprite) {
@@ -1770,6 +1771,7 @@ export class HubWorldScene extends DistrictScene {
                             director: this.sceneDirector!,
                             script,
                             say: lines => this.sayStory(lines),
+                            hold: work => this.storySay.hold(work),
                             waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
                             setPlayerVisible: v => this.setPlayerVisible(v),
                             playerSprite: this.player.sprite,
@@ -2445,7 +2447,6 @@ export class HubWorldScene extends DistrictScene {
         this.river = undefined;
         this.session.onRunStart = undefined;
         this.session.onEmote = undefined;
-        this.hubMenu.canOpen = undefined;
         this.hubMenu.onUseMove = undefined;
         if (this.galleryStage) {
             this.galleryStage.clear();

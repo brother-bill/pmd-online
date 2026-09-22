@@ -1,0 +1,184 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { BALANCE } from '../../../config/balance.config';
+import { DEFAULT_PMD_STAT_STAGES } from '../../../lib/pokemon-data';
+import { StatusPanelDialogComponent } from './status-panel-dialog.component';
+import type { StatusPanelData } from './status-panel-dialog.component';
+
+/**
+ * The Status panel, rendered against the REAL en.json — so a row whose key
+ * was never written fails HERE as prose, not as `story.status.state.burn` in
+ * a player's panel.
+ *
+ * The panel exists because the HUD's two aggregated arrows say only that
+ * SOMETHING moved (`badges/status-badge-icons.ts`). So the assertions below
+ * are about the thing the arrows cannot say: the stat named, the number it
+ * moved by, the rule for a speed that is not 1, and each modifier family
+ * showing up with its own contribution.
+ */
+
+const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
+    .map(path => join(process.cwd(), path))
+    .find(existsSync);
+const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+function lookup(key: string): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) {
+        node = (node as Record<string, unknown> | undefined)?.[part];
+    }
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node;
+}
+
+const transStub = {
+    instant: (key: string, params?: Record<string, unknown>) =>
+        lookup(key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
+            String(params?.[name] ?? `{{${name}}}`),
+        ),
+};
+
+function render(data: StatusPanelData) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: DIALOG_DATA, useValue: data },
+            { provide: DialogRef, useValue: { close: () => undefined } },
+            { provide: TranslationService, useValue: transStub },
+        ],
+    });
+    const fixture = TestBed.createComponent(StatusPanelDialogComponent);
+    fixture.detectChanges();
+    return { fixture, text: () => (fixture.nativeElement as HTMLElement).textContent ?? '' };
+}
+
+const LEADER: StatusPanelData = {
+    subject: {
+        speciesName: 'Charmander',
+        stats: {
+            hp: 18,
+            maxHp: 44,
+            atk: 12,
+            def: 9,
+            spAtk: 14,
+            spDef: 10,
+            speed: 11,
+            level: 7,
+            travelSpeed: 2,
+            types: ['Fire'],
+            ability: 'Blaze',
+            iq: 0,
+            statStages: { ...DEFAULT_PMD_STAT_STAGES, atk: DEFAULT_PMD_STAT_STAGES.atk + 2 },
+        },
+        statuses: [{ type: 'burn', turnsLeft: 5 }],
+        heldItem: 'power_band',
+    },
+    weather: 'sandstorm',
+};
+
+describe('the Status panel', () => {
+    it('names the stat the arrow only hinted at, with its multiplier', () => {
+        const { fixture, text } = render(LEADER);
+        try {
+            expect(text()).toContain('Attack');
+            // +2 stages and what that is actually worth, from the PMD table.
+            expect(text()).toContain('+2 (x1.25)');
+            // The five neutral stats still have rows, and read as neutral.
+            expect(text()).toContain('normal');
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('spells the action-speed rule out in words', () => {
+        const { fixture, text } = render(LEADER);
+        try {
+            expect(text()).toContain('Speed level 2');
+            expect(text()).toContain(lookup('story.status.speed.double'));
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('writes the half-speed rule for a slowed leader', () => {
+        const slow = {
+            ...LEADER,
+            subject: { ...LEADER.subject, stats: { ...LEADER.subject.stats, travelSpeed: 0.5 } },
+        };
+        const { fixture, text } = render(slow);
+        try {
+            expect(text()).toContain('Speed level ½');
+            expect(text()).toContain(lookup('story.status.speed.half'));
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('shows every modifier family with the number it contributes', () => {
+        const { fixture, text } = render(LEADER);
+        try {
+            const body = text();
+            // Held item: the band, and the +10 it is worth.
+            expect(body).toContain('Power Band');
+            expect(body).toContain('Attack +10');
+            // Status: the burn, its clock and its two numbers.
+            expect(body).toContain('Burn');
+            expect(body).toContain('5 turns left');
+            expect(body).toContain(`${BALANCE.statusDot.burn.damage} HP every`);
+            expect(body).toContain(`x${BALANCE.burnPhysicalScalar}`);
+            // Weather: the chip, from the same knob the engine ticks with.
+            expect(body).toContain(`${BALANCE.damagingWeatherDamage} HP every`);
+            // Ability: its own PMD description, not a placeholder.
+            expect(body).toContain('Blaze');
+            expect(body).not.toContain(lookup('story.status.ability.unknown'));
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('renders a town leader with no dungeon-only sections', () => {
+        const town: StatusPanelData = {
+            subject: {
+                speciesName: 'Bulbasaur',
+                stats: {
+                    hp: 60,
+                    maxHp: 60,
+                    atk: 30,
+                    def: 30,
+                    spAtk: 35,
+                    spDef: 35,
+                    speed: 28,
+                    level: 20,
+                    ability: 'Overgrow',
+                },
+                heldItem: 'power_band',
+            },
+        };
+        const { fixture, text } = render(town);
+        try {
+            const body = text();
+            expect(body).toContain('Bulbasaur');
+            expect(body).toContain('Power Band');
+            expect(body).not.toContain(lookup('story.status.section.stages'));
+            expect(body).not.toContain(lookup('story.status.section.speed'));
+            expect(body).not.toContain(lookup('story.status.source.weather'));
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('leaves no raw i18n key on the panel', () => {
+        const { fixture, text } = render(LEADER);
+        try {
+            expect(text()).not.toMatch(/story\.status\./);
+            expect(text()).not.toMatch(/dungeon\.log\./);
+            expect(text()).not.toMatch(/\{\{\w+\}\}/);
+        } finally {
+            fixture.destroy();
+        }
+    });
+});

@@ -3634,6 +3634,9 @@
                 "tm-cannot": "can't learn {{move}}",
                 "tm-checking": "checking {{move}}…",
                 "refused": "{{name}}: {{reason}}."
+            },
+            "restore": {
+                "title": "Restore which move?"
             }
         },
         "shop": {
@@ -3955,6 +3958,123 @@
                 }
             }
         },
+        "status": {
+            "title": "Status",
+            "open": "Status",
+            "close": "Close",
+            "aria": "Status: stat stages, action speed and every active modifier",
+            "subtitle": "{{name}} · Lv {{level}}",
+            "hp": "{{hp}} / {{max}} HP",
+            "section": {
+                "stats": "Stats",
+                "stages": "Stat stages",
+                "speed": "Action speed",
+                "modifiers": "Active modifiers"
+            },
+            "stages": {
+                "none": "Every stat is at its normal level."
+            },
+            "stage": {
+                "up": "+{{stage}} (x{{multiplier}})",
+                "down": "-{{stage}} (x{{multiplier}})",
+                "neutral": "normal"
+            },
+            "speed": {
+                "level": "Speed level {{level}}",
+                "half": "Acts every other turn.",
+                "normal": "Acts once per turn.",
+                "double": "Acts twice per turn — the extra turn is movement only.",
+                "triple": "Acts three times per turn — the extra turns are movement only.",
+                "quad": "Acts four times per turn — the extra turns are movement only."
+            },
+            "modifiers": {
+                "none": "Nothing is affecting this Pokémon right now."
+            },
+            "turns": "{{turns}} turns left",
+            "turns-one": "1 turn left",
+            "source": {
+                "item": "Held item",
+                "status": "Statuses",
+                "weather": "Weather",
+                "ability": "Ability",
+                "iq": "IQ"
+            },
+            "item": {
+                "stat": "{{stat}} +{{amount}}",
+                "immune": "Blocks {{status}}.",
+                "recruit": "Recruit chance +{{percent}}%.",
+                "xp": "+{{amount}} XP for every point of damage taken.",
+                "reveal": "Reveals {{what}} on the map.",
+                "zoom": "The dungeon camera can be zoomed.",
+                "pierce": "Everything it throws travels the whole line.",
+                "none": "No passive effect while held.",
+                "sticky": "Stuck fast — only a Cleanse Orb gets it off."
+            },
+            "reveal": {
+                "items": "items",
+                "foes": "foes"
+            },
+            "weather": {
+                "sunny": "Fire moves hit harder; Water moves hit softer.",
+                "rain": "Water moves hit harder; Fire moves hit softer.",
+                "sandstorm": "{{damage}} HP every {{turns}} turns, unless Rock, Ground or Steel.",
+                "hail": "{{damage}} HP every {{turns}} turns, unless Ice.",
+                "snow": "{{damage}} HP every {{turns}} turns, unless Ice.",
+                "cloudy": "Every move that is not Normal deals x{{scalar}}.",
+                "fog": "Electric moves deal x{{scalar}}, and foes see half as far.",
+                "immune": "This type line shrugs off the chip damage."
+            },
+            "ability": {
+                "desc": "{{desc}}",
+                "unknown": "No battle effect in this engine."
+            },
+            "iq": {
+                "points": "{{iq}} IQ, group {{group}}.",
+                "points-ungrouped": "{{iq}} IQ.",
+                "brick-tough": "+{{amount}} max HP.",
+                "aggressor": "Attack and Sp. Atk x{{up}}; Defense and Sp. Def x{{down}}.",
+                "defender": "Defense and Sp. Def x{{up}}; Attack and Sp. Atk x{{down}}.",
+                "time-tripper": "+{{levels}} action-speed level.",
+                "all-terrain-hiker": "Crosses water and lava.",
+                "absolute-mover": "Walks through walls."
+            },
+            "state": {
+                "sleep": "Cannot act until it wakes.",
+                "poison": "{{damage}} HP every {{turns}} turns.",
+                "badPoison": "{{damage}} HP every {{turns}} turns.",
+                "burn": "{{damage}} HP every {{turns}} turns, and physical moves deal x{{scalar}}.",
+                "paralysis": "{{percent}}% chance to lose the turn.",
+                "freeze": "Cannot act until it thaws.",
+                "confusion": "{{percent}}% chance the chosen action goes somewhere else.",
+                "yawn": "Falls asleep when this runs out.",
+                "cringe": "Loses this turn.",
+                "recharging": "Loses this turn.",
+                "petrified": "Cannot act at all.",
+                "immobilized": "Cannot move away.",
+                "protect": "Blocks all damage and any status a move would inflict.",
+                "reflect": "Physical damage taken x{{scalar}}.",
+                "lightScreen": "Special damage taken x{{scalar}}.",
+                "safeguard": "No new major status can land.",
+                "mist": "Foes cannot lower its stat stages.",
+                "leechSeed": "{{damage}} HP to the seeder every {{turns}} turns while it stays close.",
+                "curse": "{{damage}} HP every {{turns}} turns.",
+                "taunt": "Damaging moves only — every status move is refused.",
+                "encore": "Locked into {{move}}.",
+                "infatuation": "{{percent}}% chance to skip the turn.",
+                "ingrain": "Rooted in place, and heals {{heal}} HP every {{turns}} turns.",
+                "perishSong": "Faints when the count reaches zero.",
+                "torment": "Cannot use the same move twice running.",
+                "disable": "{{move}} is sealed.",
+                "napping": "Asleep, and wakes at full HP with every status healed.",
+                "nightmare": "Asleep and bleeding {{damage}} HP every {{turns}} turns.",
+                "blinker": "Sees {{tiles}} tile around itself, and no map at all.",
+                "terrified": "Too frightened to attack — status moves only.",
+                "muzzled": "Cannot eat. Belly keeps falling.",
+                "exposed": "Seen — no longer walks through walls.",
+                "invisible": "Enemies cannot pick it as a target.",
+                "magnetRise": "Ground-type moves pass underneath."
+            }
+        },
         "wiki": {
             "comments": {
                 "title": "Comments",
@@ -4251,6 +4371,8 @@
                 "pp-all": "{{name}} drank the {{item}}! All PP restored!",
                 "pp-one": "{{name}} drank the {{item}}! {{move}}'s PP was restored.",
                 "pp-full": "All moves have full PP!",
+                "pp-move-full": "{{move}} already has full PP!",
+                "pp-move-gone": "{{name}} doesn't know {{move}} anymore!",
                 "ate-nothing": "{{name}} ate the {{item}}. Nothing happened.",
                 "used-nothing": "{{name}} used the {{item}}! Nothing happened.",
                 "warped": "{{name}} was warped away!",
