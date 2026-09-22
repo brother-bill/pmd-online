@@ -45,6 +45,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     add to the reset goes INSIDE that one call.
   - A multi-test file adds `test.describe.configure({ mode: 'serial' })`, or
     `fullyParallel` spreads it over workers and buys a boot per test.
+  - The shared page is **recycled every `RECYCLE_AFTER_TESTS` tests** (12).
+    That is the one thing a per-test context was quietly buying besides
+    isolation — a fresh renderer heap — and without the bound a 95-test run
+    at `--workers=2` put 2.5 GB into swap and `chrome-headless-shell` took a
+    SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
     `{ page }` and **says why in its header** (grep `COLD BOOT` — sixteen do:
     the reload specs, the viewport specs, `dungeon-run`, `quiz`,
