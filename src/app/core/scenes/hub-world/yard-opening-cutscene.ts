@@ -4,6 +4,7 @@ import type {
     CutsceneStage,
     StagePoint,
 } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,
@@ -22,6 +23,16 @@ export interface YardOpeningContext {
     say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
     /** Live position of a yard table station, or null if it isn't placed. */
     tableAt(stationKey: string): StagePoint | null;
+    /**
+     * The chair at a yard table — the station row's own seat
+     * (`stationSitterPoint`), or null if that table seats nobody.
+     *
+     * This scene used to type its staging offsets itself, which is why the
+     * yard emptied the moment it ended: the sitters it invented had nowhere
+     * to live afterwards. Now the STATION owns the seat, the district keeps
+     * somebody in it, and this scene borrows it for the length of the beat.
+     */
+    sitterAt(stationKey: string): (StagePoint & { facing: Direction8 }) | null;
     playerSprite: { x: number; y: number; displayHeight?: number };
     playSfx(key: string): void;
     restoreCamera(): void;
@@ -36,6 +47,21 @@ const CAST = {
     alakazam: { species: 'Alakazam', dexNo: 65 },
 } as const;
 
+/**
+ * Which table each of the two players is staged at.
+ *
+ * The seat itself — where the chair is and which way it faces — belongs to
+ * the station row (`StationSitter` in `district-stations.ts`), because
+ * somebody sits there when this scene is not running. What stays here is who
+ * this scene casts, and `station-sitters.spec.ts` holds the two to agree:
+ * the sitter a player walks up to afterwards has to be the one they just
+ * watched play.
+ */
+export const YARD_OPENING_SEATS = {
+    'yard-gummi': CAST.bidoof,
+    'yard-chess': CAST.alakazam,
+} as const;
+
 /** Portrait/sprite dex numbers for the caller's pre-warm. */
 export const YARD_OPENING_DEX_NOS = Object.values(CAST).map(member => member.dexNo);
 
@@ -47,7 +73,7 @@ export const YARD_OPENING_DEX_NOS = Object.values(CAST).map(member => member.dex
  * with Walk as `setIdle`'s fallback.
  *
  * All three are declared even though the two table-sitters are spawned
- * only when their table exists — every shipped station table has them, and
+ * only when their table has a seat — every shipped station table has one, and
  * a declaration for a species the scene skips costs one manager that is
  * never staged, which is what this scene already paid before it declared
  * anything.
@@ -84,7 +110,8 @@ export async function playYardOpening(ctx: YardOpeningContext): Promise<void> {
     });
 
     const gummiTable = ctx.tableAt('yard-gummi');
-    const chessTable = ctx.tableAt('yard-chess');
+    const gummiSeat = ctx.sitterAt('yard-gummi');
+    const chessSeat = ctx.sitterAt('yard-chess');
     const notice = ctx.tableAt('yard');
 
     // No staging without somewhere to stage: keep the beat, skip the show.
@@ -104,15 +131,15 @@ export async function playYardOpening(ctx: YardOpeningContext): Promise<void> {
         facing: 'down',
         depth: 40,
     });
-    const player = gummiTable
-        ? await stage.spawn(CAST.bidoof.species, { x: gummiTable.x - 22, y: gummiTable.y + 8 }, {
-              facing: 'right',
+    const player = gummiSeat
+        ? await stage.spawn(YARD_OPENING_SEATS['yard-gummi'].species, gummiSeat, {
+              facing: gummiSeat.facing,
               depth: 40,
           })
         : null;
-    const thinker = chessTable
-        ? await stage.spawn(CAST.alakazam.species, { x: chessTable.x - 24, y: chessTable.y + 8 }, {
-              facing: 'right',
+    const thinker = chessSeat
+        ? await stage.spawn(YARD_OPENING_SEATS['yard-chess'].species, chessSeat, {
+              facing: chessSeat.facing,
               depth: 40,
           })
         : null;
