@@ -2764,6 +2764,18 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * This client's traps, revealed or not — the twin of `floorItems` and
+     * for the same reason. A trap that sprang, revealed or was SMASHED on
+     * one screen and not another is invisible from inside one browser; two
+     * tabs comparing this is what shows it (`__pmdTestApi.floorTraps()`).
+     */
+    trapLocations(): { x: number; y: number; trapType: string; revealed: boolean }[] {
+        return this.dungeonState
+            .getTrapLocations()
+            .sort((a, b) => a.x - b.x || a.y - b.y);
+    }
+
+    /**
      * Where the remote-teammate mirrors stand (doc 10 §2).
      *
      * `RemotePeerEntity` is a sprite-less grid marker: it occupies a tile,
