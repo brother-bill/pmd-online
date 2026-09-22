@@ -322,7 +322,13 @@ describe('RegistryService — replaying the queue (doc 28 §5)', () => {
  * burst the next time the player walked into the square.
  */
 describe('RegistryService — drain pacing (prod 429 loop)', () => {
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        // The spacing test spies on the real `setTimeout`. Restoring it here
+        // rather than only on the happy path keeps the spy out of whichever
+        // spec file shares this worker (see CLAUDE.md on `isolate: false`).
+        vi.restoreAllMocks();
+    });
 
     /** A register that always mints, counting what it was asked. */
     function mintingServer() {
@@ -355,7 +361,6 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
         // Spaced, not burst: one gap BETWEEN each pair of writes.
         const spacing = sleeps.mock.calls.filter(([, ms]) => ms === REGISTRY.drainSpacingMs);
         expect(spacing).toHaveLength(REGISTRY.drainWriteBudget - 1);
-        sleeps.mockRestore();
 
         // And the remainder goes out on the next visit rather than being lost.
         await registry.syncPending();
