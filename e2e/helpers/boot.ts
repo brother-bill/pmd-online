@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { appUrl } from './app-url';
 import { waitForPlayerControl } from './walk';
 
@@ -287,6 +287,26 @@ export async function enterDungeon(
     );
     expect(launched, `the square refused to launch ${dungeonId}`).toBe(true);
     await waitForFloor(page, engine);
+}
+
+/**
+ * Open the dungeon gate the way a player does — Enter in the square — and
+ * wait for the world map (doc 41) to be up.
+ *
+ * Presses only until the map answers. Once it is up, Enter is the MAP's key
+ * (it opens the node under the cursor), so a press past that point is a
+ * different command rather than a harmless retry — which is exactly what the
+ * old press-until-a-row-shows loops would have become. The square binds its
+ * gate key in `onDistrictReady`, after staging, so the first press or two
+ * can land on nothing; that hop is what the loop covers.
+ */
+export async function openGateMap(page: Page): Promise<Locator> {
+    const map = page.locator('app-world-map section.world-map');
+    await expect(async () => {
+        if (!(await map.isVisible())) await page.keyboard.press('Enter');
+        await expect(map).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    return map;
 }
 
 /**

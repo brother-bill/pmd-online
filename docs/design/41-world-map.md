@@ -2,7 +2,22 @@
 
 _Provenance: **written by a fleet job as a proposal**, not by the owner — fleet job #1047, 2026-09-22, from the owner's brief quoted below. **Design only: nothing under `src/` changes until the owner approves it and an implementation ticket exists.** Doc 18 is what happens when a fleet proposal is read as a work order. Three questions for the owner are at the end (§11)._
 
-**Status: design, not built.** Audited against `main` @ `38110cd`.
+**Status: W1 built (fleet job #1074, 2026-09-22), on §11's three
+recommendations — the chain road, generated art later, the ten short keys —
+pending the owner's confirmation of each.** The art keys of §9 are wired
+behind a per-asset load check, so W2 is an upload, not a code change. Audited
+against `main` @ `38110cd`.
+
+What W1 shipped, and where: `shared/config/world-map.config.ts` (+ spec, all
+eight §2.4 items), `WorldMapOverlayComponent` in `.overlay-wrapper`,
+`WorldMapService` (the scene's side), `WorldMapArtService` (the load check),
+`DungeonSelectDialogComponent`'s `regionId` scope, and
+`e2e/helpers/boot.ts`'s `openGateMap`. Three things differ from the text
+below, each noted where it applies: the Pit sits at (138, 897), the Pit and
+Raid nodes appear only once `tiny-woods` is cleared (when their rows did),
+and the `?debug` flat-list escape hatch of §7.1 was not added — the flat list
+is still the component's behaviour with no `regionId`, but nothing in the
+shipped game opens it that way.
 
 _Revised 2026-09-22 after merging `origin/main`, which landed
 `UI_OVERSIZE_TRACKING` (the design box is no longer clamped at 1920×1080 on
@@ -270,7 +285,7 @@ which is what keeps the two southern nodes' text off the bottom edge.
 
 | Order | Node | x, y (design) | x, y (source) | Label | Terrain painted there |
 |---|---|---|---|---|---|
-| 0 | Pit | 141, 900 | 47, 300 | above | a shaft in the hillside west of town |
+| 0 | Pit | 138, 897 | 46, 299 | above | a shaft in the hillside west of town |
 | 1 | Raid | 300, 999 | 100, 333 | above | a star over the southern sea |
 | 2 | The Hometown Wilds | 420, 816 | 140, 272 | below | pine woods and low crags |
 | 3 | The Sealed Coast | 639, 945 | 213, 315 | above | grey shore, a sealed door in the cliff |
@@ -283,8 +298,10 @@ which is what keeps the two southern nodes' text off the bottom edge.
 | 10 | The Hollow Crown | 729, 300 | 243, 100 | below | a ring of pillars facing inward |
 | 11 | The World's Edge | 399, 189 | 133, 63 | below | the painting stops — unpainted void |
 
-Closest pair is Pit↔Raid at 189 design px; every other neighbour is ≥ 220.
-No two road segments cross.
+Closest pair is Pit↔Raid at 191 design px; every other neighbour is ≥ 218.
+No two road segments cross. (The first draft put the Pit at (141, 900),
+which is 187 px from the Raid — under the 189 the spec asserts. Found by
+that spec, item 4, and moved one source pixel up and left.)
 
 Two decorative anchors, neither of them focusable: **Pokémon Square** at
 (225, 870) — the road's origin, so the map starts where the player is

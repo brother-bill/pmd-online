@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -496,6 +496,71 @@ describe('DungeonSelectDialogComponent', () => {
             ]) {
                 expect(lookup(`dungeon_select.${key}`).length).toBeGreaterThan(0);
             }
+        });
+    });
+
+    /**
+     * The world map's second level (doc 41 §7.1): the SAME component, scoped
+     * to one region by `DialogConfig.data`. The specials are map nodes and
+     * the region is the panel's title, so both kinds of row are gone; what
+     * is left is the region's contents, built by the same code as the flat
+     * gate's.
+     */
+    describe('scoped to one region by the world map', () => {
+        async function renderScoped(regionId: string): Promise<HTMLElement> {
+            TestBed.overrideProvider(DIALOG_DATA, { useValue: { regionId } });
+            return render();
+        }
+
+        it('lists only that region: no Pit, no Raid, no region header', async () => {
+            const el = await renderScoped(OPEN_REGION);
+            expect(el.querySelector('.special-row')).toBeNull();
+            expect(el.querySelector('.region-row')).toBeNull();
+            const list = el.querySelector('.dungeon-list')!;
+            const spine = DUNGEON_REGISTRY.filter(d => {
+                const p = placementFor(d.id);
+                return p?.regionId === OPEN_REGION && !p.threadId;
+            });
+            // Spine dungeons, then one (folded, shut) header per route.
+            expect(list.querySelector('li')!.getAttribute('aria-setsize')).toBe(
+                String(spine.length + threadsInRegion(OPEN_REGION).length),
+            );
+            expect(el.querySelector('.dungeon-row')!.textContent).toContain(spine[0].displayName);
+        });
+
+        it('titles the panel with the region and says what its header row said', async () => {
+            const el = await renderScoped(OPEN_REGION);
+            expect(el.querySelector('h2.title')!.textContent).toContain(
+                lookup(`dungeon_select.region.${OPEN_REGION}.name`),
+            );
+            const note = el.querySelector('.region-note')!;
+            expect(note.textContent).toContain(lookup('dungeon_select.region_band'));
+            expect(note.classList.contains('shut')).toBe(false);
+            expect(el.querySelector('.dungeon-list')!.getAttribute('aria-label')).toContain(
+                lookup(`dungeon_select.region.${OPEN_REGION}.name`),
+            );
+        });
+
+        it('gives a shut region its rumour and the reason its gate gives, in words', async () => {
+            const el = await renderScoped('the-sealed-coast');
+            const note = el.querySelector('.region-note')!;
+            expect(note.classList.contains('shut')).toBe(true);
+            expect(note.textContent).toContain(lookup('dungeon_select.region_band_shut'));
+            expect(note.textContent).toContain(
+                lookup('dungeon_select.region.the-sealed-coast.rumour'),
+            );
+            // The stub's rank reason, as the list's own sentence.
+            expect(note.textContent).toContain('rank');
+        });
+
+        it('with no region, is the whole flat gate it always was', async () => {
+            TestBed.overrideProvider(DIALOG_DATA, { useValue: {} });
+            const el = await render();
+            expect(el.querySelector('.region-note')).toBeNull();
+            expect(el.querySelector('.special-row')).not.toBeNull();
+            expect(el.querySelector('.dungeon-list li')!.getAttribute('aria-setsize')).toBe(
+                String(ENTRIES),
+            );
         });
     });
 });

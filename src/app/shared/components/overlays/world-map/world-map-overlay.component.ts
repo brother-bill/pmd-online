@@ -251,6 +251,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                 @for (node of nodes(); track node.id) {
                 <div
                     [class]="'marker marker-' + node.state"
+                    [attr.data-node]="node.id"
                     [class.current]="node.current"
                     [class.framed]="!!frameUrl()"
                     [style.left.px]="node.def.x"

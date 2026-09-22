@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import { openApp } from '../helpers/boot';
+import { openApp, openGateMap } from '../helpers/boot';
 
 /**
  * The Pit (endless mode, pit-config): entered from the Dungeon Gate once
@@ -49,7 +49,8 @@ test.describe('the pit (endless mode)', () => {
         });
         expect(before.level).toBe(23);
 
-        // Enter through the real gate: hub → Enter → pit row (no confirm).
+        // Enter through the real gate: hub → Enter → the world map's Pit
+        // node (doc 41 §2.3 — a node now, and still no confirm).
         // Wait for the square to be STAGED first (#102's rule — engine state,
         // not a clock): `currentScene()` flips at scene START, which on a cold
         // CDN is a map read, a walker and eleven keepers before any key is
@@ -61,12 +62,8 @@ test.describe('the pit (endless mode)', () => {
             () => (window as any).__pmdTestApi.hubStations()?.promptReady === true,
             { timeout: 90_000 },
         );
-        const pitRow = page.getByRole('button', { name: /pit of \d+ trials/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(pitRow).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await pitRow.click();
+        const map = await openGateMap(page);
+        await map.getByRole('button', { name: /pit of \d+ trials/i }).click();
 
         // Floor 1: pit run live, wearing the FIRST registry dungeon, and
         // the player is a level-5 copy — not the level-23 original.
