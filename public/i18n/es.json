@@ -2,6 +2,7 @@
     "dungeon_select": {
         "level_range": "Nv. {{min}}–{{max}} · Jefe Nv. {{boss}}",
         "list": "Puerta de mazmorras, {{total}} entradas",
+        "list_region": "{{region}}, {{total}} entradas",
         "pit_blurb": "Sin fin · todos empiezan en Nv {{level}} · pruebas variocolor cada {{interval}}F",
         "pit_band": "Especial",
         "raid_blurb_unclaimed": "Incursión semanal · {{floors}}F · legendario variocolor · sin reclamar",
@@ -32,43 +33,53 @@
         "region": {
             "the-hometown-wilds": {
                 "name": "Tierras de Casa",
-                "rumour": "Los bosques y riscos a un día de la plaza."
+                "rumour": "Los bosques y riscos a un día de la plaza.",
+                "short": "Casa"
             },
             "the-sealed-coast": {
                 "name": "La Costa Sellada",
-                "rumour": "Los viajeros hablan de puertas selladas en una costa gris."
+                "rumour": "Los viajeros hablan de puertas selladas en una costa gris.",
+                "short": "Costa Sellada"
             },
             "the-spine-of-the-sky": {
                 "name": "El Espinazo del Cielo",
-                "rumour": "Una cresta tan alta que el clima ocurre debajo."
+                "rumour": "Una cresta tan alta que el clima ocurre debajo.",
+                "short": "Espinazo"
             },
             "the-riven-hours": {
                 "name": "Las Horas Rotas",
-                "rumour": "Donde dicen que el tiempo se descosió."
+                "rumour": "Donde dicen que el tiempo se descosió.",
+                "short": "Horas Rotas"
             },
             "the-northern-reach": {
                 "name": "El Confín del Norte",
-                "rumour": "Tras la roca que la banda Bidoof promete mover."
+                "rumour": "Tras la roca que la banda Bidoof promete mover.",
+                "short": "Confín Norte"
             },
             "the-lantern-marches": {
                 "name": "Las Marismas de los Faroles",
-                "rumour": "Humedales iluminados toda la noche sin encendedor conocido."
+                "rumour": "Humedales iluminados toda la noche sin encendedor conocido.",
+                "short": "Faroles"
             },
             "the-riftfall-isles": {
                 "name": "Las Islas de la Grieta",
-                "rumour": "Islas que llegaron, en vez de formarse."
+                "rumour": "Islas que llegaron, en vez de formarse.",
+                "short": "La Grieta"
             },
             "the-sunless-span": {
                 "name": "El Tramo Sin Sol",
-                "rumour": "Un país bajo nubes permanentes, y más viejo que ellas."
+                "rumour": "Un país bajo nubes permanentes, y más viejo que ellas.",
+                "short": "Sin Sol"
             },
             "the-hollow-crown": {
                 "name": "La Corona Hueca",
-                "rumour": "Ruinas dispuestas en anillo, mirando hacia dentro."
+                "rumour": "Ruinas dispuestas en anillo, mirando hacia dentro.",
+                "short": "Corona Hueca"
             },
             "the-worlds-edge": {
                 "name": "El Borde del Mundo",
-                "rumour": "Donde el mapa deja de ser un mapa."
+                "rumour": "Donde el mapa deja de ser un mapa.",
+                "short": "El Borde"
             }
         },
         "route": {
@@ -112,6 +123,26 @@
                 "name": "Los Tres Leales",
                 "blurb": "Respondieron por ella una vez. Ahora responden por sí mismos."
             }
+        }
+    },
+    "world_map": {
+        "title": "Mapa del mundo",
+        "list": "Mapa del mundo, {{total}} lugares",
+        "close": "Cerrar el mapa",
+        "routes": "{{count}} ruta(s)",
+        "node_name": ", {{name}}. {{details}}",
+        "short": {
+            "pit": "Pozo",
+            "raid": "Incursión"
+        },
+        "state": {
+            "current": "Estás aquí",
+            "cleared": "Todas las mazmorras superadas"
+        },
+        "hint": {
+            "open": "Intro/A: abrir",
+            "back": "Esc/B: volver",
+            "move": "Flechas/cruceta: mover"
         }
     },
     "story": {

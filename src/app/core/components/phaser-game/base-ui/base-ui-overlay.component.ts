@@ -13,6 +13,7 @@ import { FishingOverlayComponent } from '../../../../shared/components/overlays/
 import { RhythmOverlayComponent } from '../../../../shared/components/overlays/rhythm/rhythm-overlay.component';
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
 import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
+import { WorldMapOverlayComponent } from '../../../../shared/components/overlays/world-map/world-map-overlay.component';
 import { UI_SCALE_VARS, computeUiScaleVars } from '../../../../shared/config/ui-scale.config';
 import { UiSettingsService } from '../../../services/ui-settings/ui-settings.service';
 
@@ -31,6 +32,7 @@ import { UiSettingsService } from '../../../services/ui-settings/ui-settings.ser
         RhythmOverlayComponent,
         DebugMenuComponent,
         HomeEditorComponent,
+        WorldMapOverlayComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })

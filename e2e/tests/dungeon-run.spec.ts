@@ -1,14 +1,21 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { DUNGEON_ASSETS, assetsReachable, openApp, waitForFloor } from '../helpers/boot';
+import { DUNGEON_ASSETS, assetsReachable, openApp, openGateMap, waitForFloor } from '../helpers/boot';
 import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
 import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 
 /**
  * The one browser smoke of a dungeon run (doc 11 §4): the REAL flow — main
- * menu → hub → dungeon gate → Tiny Woods → three turns on floor 1 — driven
- * through the DOM menu, the CDK dungeon-select dialog, the party panel and
- * the Phaser scenes, asserted through window.__pmdTestApi instead of pixels.
+ * menu → hub → the gate's world map → the Hometown Wilds → Tiny Woods →
+ * three turns on floor 1 — driven through the DOM menu, the map overlay
+ * (doc 41), its region panel (the CDK dungeon-select dialog, scoped), the
+ * party panel and the Phaser scenes, asserted through window.__pmdTestApi
+ * instead of pixels.
+ *
+ * The map is walked by real keypresses: they reach it through the window,
+ * past Phaser's own capture, which is the seam a unit spec cannot stand in
+ * for. The pad's half of the same contract is in
+ * world-map-overlay.component.spec.ts.
  *
  * COLD BOOT, deliberately — this is one of the few specs that opts out of
  * the shared page in `helpers/fixtures.ts`. Its subject is the four screens
@@ -83,13 +90,30 @@ test.describe('dungeon run through the real scenes', () => {
         // Main menu is a DOM lib-game-menu — click Play
         await page.getByRole('option', { name: /^play$/i }).click();
 
-        // The hub binds Enter → dungeon select; scene creation is async, so
-        // keep knocking until the dialog answers
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
+        // The hub binds Enter → the gate's world map; scene creation is
+        // async, so knock until the map answers (and not once more — past
+        // that point Enter is the map's own key).
+        const map = await openGateMap(page);
+
+        // It opens where the player IS (doc 41 §6.2): a fresh save stands in
+        // the Hometown Wilds, and focus is already on that node.
+        const home = map.locator('button.node[aria-current="location"]');
+        await expect(home).toBeFocused();
+        await expect(home).toHaveAttribute('data-node', 'the-hometown-wilds');
+
+        // Walk the road by keypress and back: every arrow is "along the
+        // road", and the cursor list clamps rather than wraps.
+        await page.keyboard.press('ArrowRight');
+        await expect(map.locator('button.node[data-node="the-sealed-coast"]')).toBeFocused();
+        await page.keyboard.press('ArrowLeft');
+        await expect(home).toBeFocused();
+
+        // Enter opens the region's own list — the second level, a dialog.
+        await page.keyboard.press('Enter');
+        const tinyWoods = page
+            .locator('app-dungeon-select-dialog')
+            .getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
+        await expect(tinyWoods).toBeVisible();
         await tinyWoods.click();
 
         // Party-confirmation panel (doc 08 §1): party + bag summary → Enter!

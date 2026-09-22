@@ -49,6 +49,20 @@ const SHARED_KEYS = [
     'dungeon_select.lock.choice',
     'dungeon_select.lock.unknown',
     'dungeon_select.lock.or_other',
+    'dungeon_select.list_region',
+    // The world map (doc 41 §9 W1) — the gate's first screen now.
+    'world_map.title',
+    'world_map.list',
+    'world_map.close',
+    'world_map.routes',
+    'world_map.node_name',
+    'world_map.short.pit',
+    'world_map.short.raid',
+    'world_map.state.current',
+    'world_map.state.cleared',
+    'world_map.hint.open',
+    'world_map.hint.back',
+    'world_map.hint.move',
 ];
 
 /** The `{{param}}` names each templated key must keep in every locale. */
@@ -61,6 +75,10 @@ const PARAMS: Readonly<Record<string, readonly string[]>> = {
     'dungeon_select.lock.rank': ['rank'],
     'dungeon_select.lock.token': ['count'],
     'dungeon_select.lock.or_other': ['reason'],
+    'dungeon_select.list_region': ['region', 'total'],
+    'world_map.list': ['total'],
+    'world_map.routes': ['count'],
+    'world_map.node_name': ['name', 'details'],
 };
 
 describe.each(LOCALES)('%s.json — the progression web', locale => {
@@ -68,7 +86,9 @@ describe.each(LOCALES)('%s.json — the progression web', locale => {
 
     const required = [
         ...SHARED_KEYS,
-        ...REGIONS.flatMap(r => [`${r.keyBase}.name`, `${r.keyBase}.rumour`]),
+        // `.short` is the world map's node label (doc 41 §11 Q3): the full
+        // name collides with its neighbours at the map's label size.
+        ...REGIONS.flatMap(r => [`${r.keyBase}.name`, `${r.keyBase}.rumour`, `${r.keyBase}.short`]),
         ...THREADS.flatMap(t => [`${t.keyBase}.name`, `${t.keyBase}.blurb`]),
     ];
 

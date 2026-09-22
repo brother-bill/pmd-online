@@ -27,7 +27,6 @@ import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { PartyRejoinService } from '../../services/party/party-rejoin.service';
 import { ProgressService } from '../../services/progress/progress.service';
-import { DungeonSelectDialogComponent } from '../../../shared/components/dialog/dungeon-select-dialog/dungeon-select-dialog.component';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
@@ -1639,6 +1638,9 @@ export class HubWorldScene extends DistrictScene {
                 audioDialogOpen ||
                 this.dialogService.hasOpenDialogs() ||
                 this.hubMenu.open() || // ESC is closing the Tab menu right now
+                // ESC is closing the world map's region panel — the map
+                // itself prevents the Escape it answers, which Phaser skips
+                this.worldMap.isOpen() ||
                 // ESC is closing the chat input/panel — inputCaptured keeps a
                 // short grace after blur so the SAME keypress can't fall
                 // through here and open audio settings (doc 23 §4)
@@ -2188,15 +2190,33 @@ export class HubWorldScene extends DistrictScene {
         void this.changeScene();
     }
 
-    // ─── the dungeon gate (doc 08 §1) ───
+    // ─── the dungeon gate (doc 08 §1, doc 41) ───
 
     private selectOpen = false;
 
+    /**
+     * Every dialog AND the world map: a scene handoff (following a party
+     * member down) must not leave either gating input over the next scene.
+     * The map is an overlay, not a dialog, so closeAll alone misses it.
+     */
+    private closeGateUi(): void {
+        this.dialogService.closeAll();
+        if (this.worldMap.isOpen()) this.worldMap.close();
+    }
+
+    /**
+     * The gate opens the WORLD MAP (doc 41): a node per region, and the
+     * region's own list one press in. It resolves with exactly what the
+     * flat gate dialog closed with — a `DungeonDef`, the Pit/Raid sentinel,
+     * or nothing — so everything below the await is the launch path the
+     * gate always had (§7.2).
+     */
     private async openDungeonSelect(): Promise<void> {
         if (
             this.selectOpen ||
             this.cutsceneActive ||
             this.dialogService.hasOpenDialogs() ||
+            this.worldMap.isOpen() ||
             this.hubMenu.open() ||
             // Enter in the chat input SENDS — it must never open the gate
             this.chat.inputCaptured() ||
@@ -2206,12 +2226,10 @@ export class HubWorldScene extends DistrictScene {
         }
         this.selectOpen = true;
         await this.progress.whenLoaded();
-        const ref = this.dialogService.open<DungeonSelectDialogComponent>(
-            DungeonSelectDialogComponent,
-        );
-        ref.closed.subscribe(result => {
+        // Not awaited: this returns once the map is UP, as it did when it
+        // opened a dialog — `openStation` and the test hooks await it.
+        void this.worldMap.open().then(def => {
             this.selectOpen = false;
-            const def = result as DungeonDef | undefined;
             if (def?.id === PIT_ID) {
                 void this.launchPit();
             } else if (def?.id === RAID_ID) {
@@ -2250,7 +2268,7 @@ export class HubWorldScene extends DistrictScene {
         // Our team is down awaiting rescue: story follows are blocked, and
         // the pit follow is fine (copies never touch the collapsed team).
         if (payload.dungeonId !== PIT_ID && (await this.pendingSosState())) {
-            this.dialogService.closeAll();
+            this.closeGateUi();
             await this.sayStory([
                 `Your teammate set out for ${dungeonName} — but your team is still awaiting rescue.`,
                 'You stay behind until they are safe (the pit is always open).',
@@ -2265,7 +2283,7 @@ export class HubWorldScene extends DistrictScene {
             s => s.dungeonId === payload.dungeonId,
         );
         if (parked) {
-            this.dialogService.closeAll();
+            this.closeGateUi();
             const follow = await this.dialogService.confirm({
                 title: `Follow into ${dungeonName}?`,
                 body:
@@ -2285,7 +2303,7 @@ export class HubWorldScene extends DistrictScene {
             console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
             return;
         }
-        this.dialogService.closeAll();
+        this.closeGateUi();
         if (payload.dungeonId === PIT_ID) {
             this.run.startPitRun(payload.runSeed);
             // A resumed pit re-anchors depth scaling to the parked floor

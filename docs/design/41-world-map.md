@@ -2,7 +2,22 @@
 
 _Provenance: **written by a fleet job as a proposal**, not by the owner — fleet job #1047, 2026-09-22, from the owner's brief quoted below. **Design only: nothing under `src/` changes until the owner approves it and an implementation ticket exists.** Doc 18 is what happens when a fleet proposal is read as a work order. Three questions for the owner are at the end (§11)._
 
-**Status: design, not built.** Audited against `main` @ `38110cd`.
+**Status: W1 built (fleet job #1074, 2026-09-22). §11 answered by the owner
+the same day: Q1 keep the chain, Q3 keep the short labels, Q2 is the owner's
+art decision and needs no code.** The art keys of §9 are wired
+behind a per-asset load check, so W2 is an upload, not a code change. Audited
+against `main` @ `38110cd`.
+
+What W1 shipped, and where: `shared/config/world-map.config.ts` (+ spec, all
+eight §2.4 items), `WorldMapOverlayComponent` in `.overlay-wrapper`,
+`WorldMapService` (the scene's side), `WorldMapArtService` (the load check),
+`DungeonSelectDialogComponent`'s `regionId` scope, and
+`e2e/helpers/boot.ts`'s `openGateMap`. Three things differ from the text
+below, each noted where it applies: the Pit sits at (138, 897), the Pit and
+Raid nodes appear only once `tiny-woods` is cleared (when their rows did),
+and the `?debug` flat-list escape hatch of §7.1 was not added — the flat list
+is still the component's behaviour with no `regionId`, but nothing in the
+shipped game opens it that way.
 
 _Revised 2026-09-22 after merging `origin/main`, which landed
 `UI_OVERSIZE_TRACKING` (the design box is no longer clamped at 1920×1080 on
@@ -270,21 +285,23 @@ which is what keeps the two southern nodes' text off the bottom edge.
 
 | Order | Node | x, y (design) | x, y (source) | Label | Terrain painted there |
 |---|---|---|---|---|---|
-| 0 | Pit | 141, 900 | 47, 300 | above | a shaft in the hillside west of town |
+| 0 | Pit | 138, 897 | 46, 299 | above | a shaft in the hillside west of town |
 | 1 | Raid | 300, 999 | 100, 333 | above | a star over the southern sea |
 | 2 | The Hometown Wilds | 420, 816 | 140, 272 | below | pine woods and low crags |
 | 3 | The Sealed Coast | 639, 945 | 213, 315 | above | grey shore, a sealed door in the cliff |
 | 4 | The Spine of the Sky | 891, 780 | 297, 260 | below | a ridge with weather *beneath* it |
 | 5 | The Riven Hours | 1119, 906 | 373, 302 | above | a plateau cracked into offset slabs |
-| 6 | The Northern Reach | 1425, 759 | 475, 253 | **above** | snowfield past a shifted boulder |
+| 6 | The Northern Reach | 1425, 735 | 475, 245 | **above** | snowfield past a shifted boulder |
 | 7 | The Lantern Marches | 1665, 531 | 555, 177 | below | wetland with lit lanterns |
 | 8 | The Riftfall Isles | 1431, 321 | 477, 107 | below | islands hanging over open water |
 | 9 | The Sunless Span | 1074, 405 | 358, 135 | below | flat country under permanent cloud |
 | 10 | The Hollow Crown | 729, 300 | 243, 100 | below | a ring of pillars facing inward |
 | 11 | The World's Edge | 399, 189 | 133, 63 | below | the painting stops — unpainted void |
 
-Closest pair is Pit↔Raid at 189 design px; every other neighbour is ≥ 220.
-No two road segments cross.
+Closest pair is Pit↔Raid at 191 design px; every other neighbour is ≥ 218.
+No two road segments cross. (The first draft put the Pit at (141, 900),
+which is 187 px from the Raid — under the 189 the spec asserts. Found by
+that spec, item 4, and moved one source pixel up and left.)
 
 Two decorative anchors, neither of them focusable: **Pokémon Square** at
 (225, 870) — the road's origin, so the map starts where the player is
@@ -321,6 +338,23 @@ flipped to `above` in the table so its *text* clears too.
 `world-map.config.spec.ts` asserts it (§2.4, item 7), which is the same
 assertion `hover-detail-placement.spec.ts` makes for the grid — "the card's
 rect intersects no cell's" — reached from the other end.
+
+**As built (W1), the rect moved: `{x: 1500, y: 810, w: 400, h: 200}`, and
+the Northern Reach went up to (1425, 735).** The rect above ran to 30 design
+px off the bottom edge, and the chat pill — fixed, real px, drawn above the
+whole overlay — owns the bottom-right 56 px of every screen, so the first
+build drew the card's hint row underneath it. The card now ends 64 px
+(`WORLD_MAP.pillClearance`) above the edge on the design canvas, and lifts
+further on a smaller screen, where 64 real px is a larger share of the
+stage. Starting it right of every node in the southern half (x 1500,
+against the Northern Reach's right edge at 1485) is what makes that lift
+safe:
+`worldMapCardPlacement()` computes it and the spec (item 7c) walks every
+supported container and preference asserting the lifted rect lands on no
+hit box or label. Its lines pan rather than ellipse, so it never grows sideways; below
+half the design canvas on screen it drops the hint row. On a container whose
+letterbox under the stage is deep enough (a device-matched portrait canvas)
+it leaves the stage for the letterbox instead.
 
 ### 3.4 Sketch 1 — level one
 
@@ -717,6 +751,17 @@ Closing carries the chosen `DungeonDef` — or nothing — back out through the
 map, which resolves the same promise `hub-world.scene.ts:2182` already
 subscribes to. **The launch path does not change.**
 
+**As built (W1): the far side keeps an EDGE node in view, not every node.**
+The scoped panel is the gate dialog's own 440 px, zoomed by the
+magnification — about 69% of the screen's width at every size (1320 of 1920
+at 1080p, 880 of 1280 at 720p). So the far side keeps a node near either end
+of the continent fully clear, and a node in the middle third (the Sealed
+Coast, the Spine of the Sky) partly under the panel's leading edge. Nothing
+is lost in words — the panel's title is the region's name — but the promise
+above holds for the edges only. Closing it properly means a narrower scoped
+panel; the dialog's rows are sized for 440 px and that is a list-layout
+change this ticket did not make.
+
 ### 7.3 Sketch 2 — level two
 
 ```
@@ -899,6 +944,12 @@ Stated because a map looks like it should change more than it does:
 ---
 
 ## §11 Three questions for the owner
+
+**Answered by the owner, 2026-09-22:** "the world map is good as designed
+and can be improved or built on later." Q1 — (a), keep the single road.
+Q3 — (a), keep the ten short labels in en/es/ja. Q2 — the owner's decision
+when the art is made; no code change either way (the keys are wired and
+load-checked). The questions are kept below as they were asked.
 
 **Q1 — the road is a straight line. Keep it, or fork it?**
 Every region's `travel` gate names exactly its predecessor, so the ten regions

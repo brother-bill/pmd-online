@@ -1,6 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { enterDungeon } from '../helpers/boot';
+import { enterDungeon, openGateMap } from '../helpers/boot';
 
 /**
  * Expedition board (doc 05 §4 extension): Rest parks a run; several runs
@@ -52,12 +52,9 @@ test.describe('expedition board (multi-run parking)', () => {
         await board.getByRole('button', { name: /^later/i }).click();
 
         // Run 2: enter the pit, descend to floor 2, then Rest there too
-        const pitRow = page.getByRole('button', { name: /pit of \d+ trials/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(pitRow).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await pitRow.click();
+        // (The Pit is a node on the gate's world map — doc 41 §2.3.)
+        const map = await openGateMap(page);
+        await map.getByRole('button', { name: /pit of \d+ trials/i }).click();
         await waitForDungeonLive(page);
         await page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
         await page.waitForFunction(

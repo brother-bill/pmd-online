@@ -2,6 +2,7 @@
     "dungeon_select": {
         "level_range": "Lv. {{min}}〜{{max}} ・ ボス Lv. {{boss}}",
         "list": "ダンジョンゲート、全{{total}}件",
+        "list_region": "{{region}}、全{{total}}件",
         "pit_blurb": "エンドレス ・ 全員Lv {{level}}から ・ {{interval}}Fごとに色違いの試練",
         "pit_band": "特別",
         "raid_blurb_unclaimed": "週替わりレイド ・ {{floors}}F ・ 色違い伝説 ・ 未受取",
@@ -32,43 +33,53 @@
         "region": {
             "the-hometown-wilds": {
                 "name": "ふるさとの野",
-                "rumour": "広場から一日で行ける森と岩場。"
+                "rumour": "広場から一日で行ける森と岩場。",
+                "short": "ふるさと"
             },
             "the-sealed-coast": {
                 "name": "封じられた海岸",
-                "rumour": "灰色の浜に封じられた扉があると旅人は言う。"
+                "rumour": "灰色の浜に封じられた扉があると旅人は言う。",
+                "short": "封じの海岸"
             },
             "the-spine-of-the-sky": {
                 "name": "空の背骨",
-                "rumour": "天気がその下で起きるほど高い尾根。"
+                "rumour": "天気がその下で起きるほど高い尾根。",
+                "short": "空の背骨"
             },
             "the-riven-hours": {
                 "name": "裂けた刻",
-                "rumour": "時が縫い目からほどけたという場所。"
+                "rumour": "時が縫い目からほどけたという場所。",
+                "short": "裂けた刻"
             },
             "the-northern-reach": {
                 "name": "北の果て",
-                "rumour": "ビッパ一家が動かすと言い続けている岩の先。"
+                "rumour": "ビッパ一家が動かすと言い続けている岩の先。",
+                "short": "北の果て"
             },
             "the-lantern-marches": {
                 "name": "灯りの湿原",
-                "rumour": "一晩中灯る湿地。誰が灯したかは誰も言わない。"
+                "rumour": "一晩中灯る湿地。誰が灯したかは誰も言わない。",
+                "short": "灯りの湿原"
             },
             "the-riftfall-isles": {
                 "name": "裂け落ちの島々",
-                "rumour": "생まれたのではなく、来た島。"
+                "rumour": "생まれたのではなく、来た島。",
+                "short": "裂け落ち"
             },
             "the-sunless-span": {
                 "name": "陽のない地",
-                "rumour": "絶え間ない曇り空の下、その空よりも古い土地。"
+                "rumour": "絶え間ない曇り空の下、その空よりも古い土地。",
+                "short": "陽のない地"
             },
             "the-hollow-crown": {
                 "name": "うつろな王冠",
-                "rumour": "内を向いて輪に並ぶ遺跡。"
+                "rumour": "内を向いて輪に並ぶ遺跡。",
+                "short": "うつろ王冠"
             },
             "the-worlds-edge": {
                 "name": "世界の縁",
-                "rumour": "地図が地図でなくなる場所。"
+                "rumour": "地図が地図でなくなる場所。",
+                "short": "世界の縁"
             }
         },
         "route": {
@@ -112,6 +123,26 @@
                 "name": "忠義の三匹",
                 "blurb": "かつては彼女のために。今は自らのために。"
             }
+        }
+    },
+    "world_map": {
+        "title": "ワールドマップ",
+        "list": "ワールドマップ、全{{total}}か所",
+        "close": "マップを閉じる",
+        "routes": "ルート{{count}}本",
+        "node_name": "、{{name}}。{{details}}",
+        "short": {
+            "pit": "ピット",
+            "raid": "レイド"
+        },
+        "state": {
+            "current": "現在地",
+            "cleared": "すべてのダンジョンを踏破"
+        },
+        "hint": {
+            "open": "Enter/A：開く",
+            "back": "Esc/B：戻る",
+            "move": "矢印/十字キー：移動"
         }
     },
     "story": {
