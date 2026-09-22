@@ -599,6 +599,7 @@ export class GuildGroundsScene extends DistrictScene {
                                     this.storyState.speciesName(species),
                                 say: lines => this.sayStory(lines),
                                 tableAt: key => this.stationAt(key),
+                                sitterAt: key => this.sitterAt(key),
                                 playerSprite: this.player.sprite,
                                 playSfx: key => void this.battleSfx.play(key),
                                 restoreCamera: () => this.restoreCameraFollow(),
