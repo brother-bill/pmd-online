@@ -1270,8 +1270,29 @@ export class TeamManagementDialogComponent {
     protected readonly portraitUrls = signal(new Map<string, string>());
     protected readonly tab = signal<TeamTab>('team');
     protected readonly notice = signal('');
+    /**
+     * What the register is actually doing, in that order of usefulness.
+     *
+     * A bare "could not sync (HTTP 429)" told the player a number they could
+     * not act on and hid the only two facts they could: how much is still
+     * waiting, and when it will be tried again. So the queue state speaks
+     * first and the HTTP failure is the fallback for when there is nothing
+     * queued to describe.
+     */
     protected readonly registryNotice = computed(() => {
+        const { pending, retryAt } = this.registry.syncStatus();
         const failure = this.registry.failure();
+        if (pending > 0) {
+            return retryAt > Date.now()
+                ? this.t('story.register.sync.pending_retry', {
+                      count: pending,
+                      time: new Date(retryAt).toLocaleTimeString(undefined, {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                      }),
+                  })
+                : this.t('story.register.sync.pending', { count: pending });
+        }
         return failure ? this.t(failure.key, { status: String(failure.status ?? '') }) : '';
     });
     protected readonly announcement = signal('');
@@ -2252,6 +2273,9 @@ export class TeamManagementDialogComponent {
         );
         void this.loadPortraits(rows);
         this.prizes.set(await this.registry.pendingPrizes());
+        // The queue may have been filled by a previous session, so the notice
+        // cannot wait for this one to write something.
+        await this.registry.refreshSyncStatus();
         const bag = await this.save.getBag();
         this.bagHeldItems.set(
             bag
