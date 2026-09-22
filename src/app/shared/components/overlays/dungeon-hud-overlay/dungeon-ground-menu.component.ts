@@ -49,6 +49,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import {
     LINK_BOX_ITEM_ID,
@@ -175,11 +176,21 @@ const PAD_ACTIONS = {
                 (click)="openParty()">
                 Party
             </button>
-            @if (canRest()) {
+            <!-- The numbers behind the HUD's two arrows (doc 30 §3.1): every
+                 stage, the action-speed rule in words, and each active
+                 modifier with what it contributes. -->
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 6"
                 (mouseenter)="selectIndex(6)"
+                (click)="openStatus()">
+                {{ t('story.status.open') }}
+            </button>
+            @if (canRest()) {
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 7"
+                (mouseenter)="selectIndex(7)"
                 (click)="doRest()">
                 Rest (save & leave)
             </button>
@@ -538,9 +549,9 @@ export class DungeonGroundMenuComponent {
             !!megaEligibility(p.speciesName, p.heldItem, p.moves)
         );
     });
-    /** Menu index of the Mega Evolve entry (after Options / optional Rest). */
+    /** Menu index of the Mega Evolve entry (after Status / optional Rest). */
     protected megaIndex(): number {
-        return this.canRest() ? 7 : 6;
+        return this.canRest() ? 8 : 7;
     }
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
@@ -1280,6 +1291,19 @@ export class DungeonGroundMenuComponent {
         this.dialogService.open(AudioSettingsDialogComponent);
     }
 
+    /**
+     * The Status panel (doc 30 §3.1) for the LEADER — the Pokémon whose
+     * arrows the HUD is drawing, and the one whose stages the player is about
+     * to plan a turn around. `openStatusPanel` is shared with the HUD's own
+     * entry point so the two can never open a differently-fed panel.
+     */
+    protected openStatus(): void {
+        this.closeMenu();
+        const leader = this.store.playerEntity();
+        if (!leader) return;
+        openStatusPanel(this.dialogService, leader, this.store.currentWeather());
+    }
+
     /** Park the run on the expedition board and head home (doc 05 §4). */
     protected doRest(): void {
         this.closeMenu();
@@ -1594,7 +1618,8 @@ export class DungeonGroundMenuComponent {
                 else if (idx === 3) this.doWait();
                 else if (idx === 4) this.openAudioSettings();
                 else if (idx === 5) this.openParty();
-                else if (idx === 6 && this.canRest()) this.doRest();
+                else if (idx === 6) this.openStatus();
+                else if (idx === 7 && this.canRest()) this.doRest();
                 else if (idx === this.megaIndex() && this.canMega()) this.doMegaEvolve();
                 break;
             case 'party': {
@@ -1669,7 +1694,7 @@ export class DungeonGroundMenuComponent {
     private getItemCount(): number {
         switch (this.menuState()) {
             case 'main':
-                return (this.canRest() ? 7 : 6) + (this.canMega() ? 1 : 0);
+                return (this.canRest() ? 8 : 7) + (this.canMega() ? 1 : 0);
             case 'moves':
                 return this.moveSlots().length + (this.canArrangeLinks() ? 1 : 0);
             case 'link-moves':

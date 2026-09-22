@@ -12,13 +12,17 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
+import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { TeamManagementDialogComponent } from '../../dialog/team-management-dialog/team-management-dialog.component';
 import { TeamLogDialogComponent } from '../../dialog/team-log-dialog/team-log-dialog.component';
+import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
+import { rosterStatusSubject } from '../../../lib/status/describe-status';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
 import { describeMove } from '../../../lib/pokemon-data';
@@ -52,7 +56,7 @@ const PAD_ACTIONS = {
     BACK: 'hubMenuBack',
 } as const;
 
-const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
+const MAIN_ENTRIES = ['Bag', 'Moves', 'Status', 'Team', 'Team Log', 'Options'] as const;
 
 /**
  * Hub Tab menu (doc 08): the dungeon ground menu's sibling for the town.
@@ -152,24 +156,36 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
                 [disabled]="!canUseMoves()">
                 Moves
             </button>
+            <!-- The same panel the dungeon shows, fed from the roster: base
+                 stats and the held item, with no dungeon-only rows to be
+                 wrong about (there are no stages, no speed and no weather in
+                 town, so describeStatus simply has none to report). -->
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 2"
                 (mouseenter)="selectIndex(2)"
-                (click)="openTeam()">
-                Team
+                (click)="openStatus()"
+                [disabled]="!leader()">
+                {{ t('story.status.open') }}
             </button>
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 3"
                 (mouseenter)="selectIndex(3)"
-                (click)="openTeamLog()">
-                Team Log
+                (click)="openTeam()">
+                Team
             </button>
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 4"
                 (mouseenter)="selectIndex(4)"
+                (click)="openTeamLog()">
+                Team Log
+            </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 5"
+                (mouseenter)="selectIndex(5)"
                 (click)="openAudioSettings()">
                 Options
             </button>
@@ -305,6 +321,16 @@ export class HubMenuComponent {
     private readonly dialogService = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
+    /**
+     * The main page's five original entries are still inline English (a
+     * documented gap, not a new one). The Status entry is keyed because it is
+     * new copy, and the panel it opens is keyed throughout.
+     */
+    private readonly trans = inject(TranslationService);
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
 
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);
@@ -314,6 +340,14 @@ export class HubMenuComponent {
     protected readonly rankName = signal('');
     protected readonly bag = signal<{ itemId: string; qty: number }[]>([]);
     protected readonly moves = signal<string[]>([]);
+    /**
+     * The leader's roster row, kept whole rather than shredded into `moves`:
+     * the Status entry builds its subject from the species, level, vitamins,
+     * IQ and held item, and re-reading the save on the click would open the
+     * panel a frame late (and a tick out of date with the rest of this menu,
+     * which is a snapshot taken on open).
+     */
+    protected readonly leader = signal<PmdRosterEntry | undefined>(undefined);
 
     /**
      * The browse pages' cursor list. It owns the cursor, the window and the
@@ -534,6 +568,7 @@ export class HubMenuComponent {
             this.rankName.set(`${rank.name} Rank`);
             this.bag.set(bag);
             this.moves.set(leader?.moves ?? []);
+            this.leader.set(leader);
         } catch {
             /* menu still opens; lists stay empty */
         }
@@ -556,6 +591,19 @@ export class HubMenuComponent {
         this.menuState.set('moves');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
+    }
+
+    /**
+     * The Status panel for the leader, fed from the roster (doc 30 §3.1).
+     * Town has no stages, no travel speed and no weather, so `describeStatus`
+     * shows the base stats, the held item, the ability and the IQ — and no
+     * dungeon-only rows at all. Same dialog the dungeon opens.
+     */
+    protected openStatus(): void {
+        const leader = this.leader();
+        if (!leader) return;
+        this.closeMenu();
+        openStatusPanel(this.dialogService, rosterStatusSubject(leader));
     }
 
     protected openTeam(): void {
@@ -637,9 +685,10 @@ export class HubMenuComponent {
             const idx = this.selectedIndex();
             if (idx === 0) this.openItems();
             else if (idx === 1) this.openMoves();
-            else if (idx === 2) this.openTeam();
-            else if (idx === 3) this.openTeamLog();
-            else if (idx === 4) this.openAudioSettings();
+            else if (idx === 2) this.openStatus();
+            else if (idx === 3) this.openTeam();
+            else if (idx === 4) this.openTeamLog();
+            else if (idx === 5) this.openAudioSettings();
             return;
         }
         // Items are view-only — the info panel already describes the row the

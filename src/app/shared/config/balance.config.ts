@@ -397,6 +397,15 @@ export const BALANCE = {
      */
     damagingWeatherTickEvery: 3,
     /**
+     * HP a damaging weather takes off each tick from anyone its type line
+     * does not spare (`weatherChipImmune`). Lived as a bare `1` in four
+     * places inside the turn engine's weather tick; it is here because the
+     * Status panel prints the number this weather is costing you
+     * (`describe-status.ts`) and a second copy of it would be a second place
+     * for the two to disagree.
+     */
+    damagingWeatherDamage: 1,
+    /**
      * EoS weather modifiers the mainline calc has no field for (doc 17).
      * Fog weakens Electric; Cloudy weakens everything that is not Normal.
      * Both are applied once, in `calculatePMDDamage`.
