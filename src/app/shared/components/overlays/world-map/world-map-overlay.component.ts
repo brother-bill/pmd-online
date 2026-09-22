@@ -35,6 +35,7 @@ import {
     WORLD_MAP_NODES,
     WORLD_MAP_STRIPS,
     getWorldMapNode,
+    worldMapCardPlacement,
     worldMapCurrentRegion,
     worldMapEdges,
     worldMapEmblemPath,
@@ -43,6 +44,7 @@ import {
     worldMapRegionState,
 } from '../../../config/world-map.config';
 import { lockReasonLabel } from '../../../lib/progression/lock-reason-label';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import type { DungeonSelectDialogData } from '../../dialog/dungeon-select-dialog/dungeon-select-dialog.component';
@@ -169,7 +171,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
     selector: 'app-world-map',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdCursorListDirective, PmdCursorRowDirective],
+    imports: [PmdCursorListDirective, PmdCursorRowDirective, AutoScrollOverflowDirective],
     host: {
         '[class.open]': 'map.isOpen()',
     },
@@ -325,16 +327,27 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                  the cursor, so it can never cover the node the cursor is
                  heading for. Its last line is the hint row. -->
             @if (focused(); as node) {
-            <div class="card" aria-hidden="true" [style]="cardStyle()">
-                <p class="card-name">{{ node.name }}</p>
-                <p class="card-line">{{ node.band }}</p>
-                <p class="card-line">{{ node.progress }}</p>
+            <div
+                class="card"
+                aria-hidden="true"
+                [class.below]="cardPlacement().dock === 'below'"
+                [style]="cardStyle()">
+                <!-- Every line PANS rather than ellipsing (#211, as in the
+                     gate's own rows): a shut region's reason is the one line
+                     a stuck player opened the map to read. -->
+                <p class="card-name" appAutoScrollLine>{{ node.name }}</p>
+                <p class="card-line" appAutoScrollLine>{{ node.band }} · {{ node.progress }}</p>
                 @if (node.status) {
-                <p class="card-line card-status" [class.shut]="node.state === 'shut'">
+                <p
+                    class="card-line card-status"
+                    appAutoScrollLine
+                    [class.shut]="node.state === 'shut'">
                     {{ node.status }}
                 </p>
                 }
-                <p class="card-hints">{{ hints() }}</p>
+                @if (!compactCard()) {
+                <p class="card-hints" appAutoScrollLine>{{ hints() }}</p>
+                }
             </div>
             }
             <button
@@ -367,7 +380,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                 inset: 0;
                 overflow: hidden;
                 pointer-events: auto;
-                font-family: inherit;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: #fff;
             }
 
@@ -792,8 +805,8 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
             .card p {
                 margin: 0;
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
+                /* Stated: the separators and the arrows in these lines are
+                   glyphs the game font lacks, so 0.625 would clip them. */
                 line-height: 1.2;
             }
 
@@ -1174,23 +1187,39 @@ export class WorldMapOverlayComponent {
         return active || this.fit() >= WORLD_MAP.labelFitFloor;
     }
 
+    /** The design box's --ui-scale, measured alongside the box itself. */
+    private readonly uiScale = signal(1);
+
     /**
-     * The card, anchored at its reserved rect's bottom-right corner (§3.3a)
-     * and at least as big as the rect; it grows up and left with the text
-     * preference, since it is chrome and its words must be free to.
+     * Under half the design canvas on screen, the text (floored for
+     * legibility) is twice the size it is authored at relative to the stage,
+     * and a full card covers the road's far end. The hint row goes first: it
+     * is the one line that is a convenience rather than a fact, and a screen
+     * that small is a touch screen more often than not.
+     */
+    protected readonly compactCard = computed(() => this.fit() * this.uiScale() < 0.5);
+
+    /** Where the card goes — on the stage, or in the letterbox under it. */
+    protected readonly cardPlacement = computed(() =>
+        worldMapCardPlacement(this.boxW(), this.boxH(), this.uiScale()),
+    );
+
+    /**
+     * The card's box. On the stage it is exactly its reserved rect's width
+     * (its lines pan, so it never grows sideways onto a node) and grows
+     * UPWARD from the rect's bottom edge with the text preference, since it
+     * is chrome and its words must be free to.
      */
     protected readonly cardStyle = computed(() => {
-        const fit = this.fit();
-        const { x, y } = this.offset();
-        const rect = WORLD_MAP.cardRect;
-        const right = this.boxW() - ((rect.x + rect.w) * fit + x);
-        const bottom = this.boxH() - ((rect.y + rect.h) * fit + y);
+        const place = this.cardPlacement();
+        if (place.dock === 'below') {
+            return { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px` };
+        }
         return {
-            right: `${right}px`,
-            bottom: `${bottom}px`,
-            'min-width': `${rect.w * fit}px`,
-            'min-height': `${rect.h * fit}px`,
-            'max-width': `${Math.max(rect.w * fit, this.boxW() * 0.6)}px`,
+            left: `${place.left}px`,
+            bottom: `${place.bottom}px`,
+            width: `${place.width}px`,
+            'min-height': `${place.minHeight}px`,
         };
     });
 
@@ -1299,6 +1328,11 @@ export class WorldMapOverlayComponent {
         if (w > 0 && h > 0) {
             this.boxW.set(w);
             this.boxH.set(h);
+            // Layout px against rendered px: the wrapper's transform is the
+            // only thing between them, so this IS --ui-scale — read off the
+            // box rather than parsed back out of a custom property.
+            const rendered = element.getBoundingClientRect().width;
+            if (rendered > 0) this.uiScale.set(rendered / w);
         }
     }
 

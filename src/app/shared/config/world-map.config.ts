@@ -17,7 +17,8 @@
  * of the 640x360 painting presented at x3 (doc 41 §4.1). The Pit sits at
  * (138, 897), not the doc's first-draft (141, 900): the draft put it 187 px
  * from the Raid while claiming 189, and the spec that asserts the gap is the
- * one that noticed.
+ * one that noticed. The Northern Reach sits at (1425, 735), not (1425, 759),
+ * because the info card had to move off the chat pill (see `cardRect`).
  */
 import type { Gate } from '../lib/progression/gate';
 import type { RegionDef } from './regions.config';
@@ -115,10 +116,10 @@ export const WORLD_MAP_NODES: readonly WorldMapNodeDef[] = [
         id: 'the-northern-reach',
         kind: 'region',
         x: 1425,
-        y: 759,
+        y: 735,
         label: 'above',
         emblemKey: 'the-northern-reach',
-        spur: [75, 63],
+        spur: [84, 0],
         terrain: 'snowfield past a shifted boulder',
     },
     {
@@ -188,8 +189,31 @@ export const WORLD_MAP = {
     /**
      * The info card's reserved rect, bottom-right; no node's hit box nor its
      * label box may intersect it (§3.3a). Fixed first, nodes placed around.
+     *
+     * Not the doc's first-draft {1360, 850, 540, 200}: that ran to 30 design
+     * px off the bottom edge, and the chat pill (fixed, real px, above the
+     * whole overlay) sits in the bottom-right 56 px of every screen — its
+     * hint row was drawn under the pill. The card now ends `pillClearance`
+     * above the edge on the design canvas and starts right of every node in
+     * the southern half, so the extra lift a smaller screen gives it (see
+     * `worldMapCardPlacement`) never reaches one — spec item 7c walks every
+     * supported container to prove it.
      */
-    cardRect: { x: 1360, y: 850, w: 540, h: 200 },
+    cardRect: { x: 1500, y: 810, w: 400, h: 200 },
+    /**
+     * Real px the card keeps between itself and the bottom of the screen:
+     * the chat pill's 44 px floor plus its 12 px margin, plus 8. Real, not
+     * design, px — the pill does not scale — so the card converts it through
+     * --ui-scale and lifts further on a screen smaller than the canvas.
+     */
+    pillClearance: 64,
+    /**
+     * Design px of letterbox below the fitted stage at which the card moves
+     * OFF the stage and into it — a portrait phone, where the stage is a
+     * strip across the middle of the screen and a card on it would cover
+     * half the road.
+     */
+    cardDockBelowMin: 240,
     /**
      * The widest a label plate is budgeted at, at the default preference,
      * and its gap from the hit box — the box `world-map.config.spec.ts`
@@ -377,5 +401,47 @@ export function worldMapOffset(boxW: number, boxH: number): { x: number; y: numb
     return {
         x: (boxW - WORLD_MAP.stageW * fit) / 2,
         y: (boxH - WORLD_MAP.stageH * fit) / 2,
+    };
+}
+
+/** Where the info card goes, in design px of the box (doc 41 §3.3a). */
+export type WorldMapCardPlacement =
+    | { dock: 'stage'; left: number; width: number; minHeight: number; bottom: number }
+    | { dock: 'below'; left: number; width: number; top: number };
+
+/**
+ * The info card's placement for a design box and its `--ui-scale`.
+ *
+ * On the stage (every landscape screen) it sits in its reserved rect,
+ * anchored at the rect's bottom edge — lifted further only when the chat
+ * pill, which is real px and so a larger share of a smaller screen, would
+ * otherwise sit on its hint row. The rect is right of every node, and the
+ * spec asserts the largest lift any supported screen asks for still clears
+ * every hit box and label.
+ *
+ * Below the stage when the letterbox there is deep enough to hold it (a
+ * portrait phone): the stage is a strip across the middle of the screen,
+ * and a card on it would cover half the road it describes.
+ */
+export function worldMapCardPlacement(
+    boxW: number,
+    boxH: number,
+    uiScale: number,
+): WorldMapCardPlacement {
+    const fit = worldMapFit(boxW, boxH);
+    const offset = worldMapOffset(boxW, boxH);
+    const stageBottom = offset.y + WORLD_MAP.stageH * fit;
+    if (boxH - stageBottom >= WORLD_MAP.cardDockBelowMin) {
+        const width = Math.min(boxW - 48, 900);
+        return { dock: 'below', left: (boxW - width) / 2, width, top: stageBottom + 24 };
+    }
+    const rect = WORLD_MAP.cardRect;
+    const rectBottom = boxH - ((rect.y + rect.h) * fit + offset.y);
+    return {
+        dock: 'stage',
+        left: rect.x * fit + offset.x,
+        width: rect.w * fit,
+        minHeight: rect.h * fit,
+        bottom: Math.max(rectBottom, WORLD_MAP.pillClearance / (uiScale > 0 ? uiScale : 1)),
     };
 }

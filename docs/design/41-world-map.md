@@ -291,7 +291,7 @@ which is what keeps the two southern nodes' text off the bottom edge.
 | 3 | The Sealed Coast | 639, 945 | 213, 315 | above | grey shore, a sealed door in the cliff |
 | 4 | The Spine of the Sky | 891, 780 | 297, 260 | below | a ridge with weather *beneath* it |
 | 5 | The Riven Hours | 1119, 906 | 373, 302 | above | a plateau cracked into offset slabs |
-| 6 | The Northern Reach | 1425, 759 | 475, 253 | **above** | snowfield past a shifted boulder |
+| 6 | The Northern Reach | 1425, 735 | 475, 245 | **above** | snowfield past a shifted boulder |
 | 7 | The Lantern Marches | 1665, 531 | 555, 177 | below | wetland with lit lanterns |
 | 8 | The Riftfall Isles | 1431, 321 | 477, 107 | below | islands hanging over open water |
 | 9 | The Sunless Span | 1074, 405 | 358, 135 | below | flat country under permanent cloud |
@@ -338,6 +338,23 @@ flipped to `above` in the table so its *text* clears too.
 `world-map.config.spec.ts` asserts it (§2.4, item 7), which is the same
 assertion `hover-detail-placement.spec.ts` makes for the grid — "the card's
 rect intersects no cell's" — reached from the other end.
+
+**As built (W1), the rect moved: `{x: 1500, y: 810, w: 400, h: 200}`, and
+the Northern Reach went up to (1425, 735).** The rect above ran to 30 design
+px off the bottom edge, and the chat pill — fixed, real px, drawn above the
+whole overlay — owns the bottom-right 56 px of every screen, so the first
+build drew the card's hint row underneath it. The card now ends 64 px
+(`WORLD_MAP.pillClearance`) above the edge on the design canvas, and lifts
+further on a smaller screen, where 64 real px is a larger share of the
+stage. Starting it right of every node in the southern half (x 1500,
+against the Northern Reach's right edge at 1485) is what makes that lift
+safe:
+`worldMapCardPlacement()` computes it and the spec (item 7c) walks every
+supported container and preference asserting the lifted rect lands on no
+hit box or label. Its lines pan rather than ellipse, so it never grows sideways; below
+half the design canvas on screen it drops the hint row. On a container whose
+letterbox under the stage is deep enough (a device-matched portrait canvas)
+it leaves the stage for the letterbox instead.
 
 ### 3.4 Sketch 1 — level one
 
