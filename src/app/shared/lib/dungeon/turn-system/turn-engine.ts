@@ -40,9 +40,14 @@ import {
     disabledMove,
     encoredMove,
     hasStatus,
+    isAsleep,
+    isBlinded,
+    isExposed,
     isRooted,
     statusBeamKey,
+    statusUnaffectedMessage,
     tauntBlocksMove,
+    terrifiedBlocksMove,
     tormentBlocksMove,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../rng';
@@ -2063,12 +2068,18 @@ export class TurnEngine implements TurnEngineContext {
             animationHandled = true;
         } else {
             const moveName = playerAction.moveName!;
+            // Taunt and Terrified both refuse the cast by CATEGORY, and both
+            // say so by name the way the seal does — the leader has to be
+            // told WHICH rule ate the turn, and "you fell for the taunt" for
+            // a Pokémon that is frightened is worse than silence.
+            // `canEntityUseMove` merges the two because every gate downstream
+            // only needs a yes or a no; this is the one place that needs to
+            // know which.
+            const categoryRefusal = this.categoryRefusal(this.playerAdapter, moveName);
             if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
                 this.addMessage('dungeon.log.move.sealed', { move: moveName });
-            } else if (this.isMoveTaunted(this.playerAdapter.id, moveName)) {
-                // Taunt refuses the cast by name, the way the seal does —
-                // the leader has to be told WHICH rule ate the turn.
-                this.addMessage('dungeon.log.move.taunted', {
+            } else if (categoryRefusal) {
+                this.addMessage(categoryRefusal, {
                     name: this.playerAdapter.speciesName,
                     move: moveName,
                 });
@@ -2601,11 +2612,24 @@ export class TurnEngine implements TurnEngineContext {
      * airborne/Ghost, lava needs Fire/airborne/Ghost, walls need Ghost.
      * Which liquid a dungeon's secondary tiles are is set by the scene
      * (fire-themed → lava, everything else → water).
+     *
+     * Exposed (doc 30 §1.1, G4d) is the one STATUS that reaches terrain: a
+     * Ghost that has been seen stops phasing through walls. It is applied to
+     * the traversal here rather than written into `stats.traversal`, because
+     * that field is memoized off species and ability and is meant to outlive
+     * any one floor — a status must never be able to bake itself into it.
+     * Only `walls` moves; a Ghost keeps its water and its lava.
      */
     isWalkableFor(entity: DungeonEntity, pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
         if (!tile) return false;
-        return canEnterTile(tile.type, traversalOf(entity.stats), this.secondaryTerrain);
+        const traversal = traversalOf(entity.stats);
+        const seen = isExposed(entity) && traversal.walls;
+        return canEnterTile(
+            tile.type,
+            seen ? { ...traversal, walls: false } : traversal,
+            this.secondaryTerrain,
+        );
     }
 
     setSecondaryTerrain(kind: SecondaryTerrainKind): void {
@@ -3069,7 +3093,7 @@ export class TurnEngine implements TurnEngineContext {
 
     canEntityUseMove(entityId: string, moveName: string): boolean {
         if (this.isMoveSealed(entityId, moveName)) return false;
-        if (this.isMoveTaunted(entityId, moveName)) return false;
+        if (this.isMoveBlockedByCategory(entityId, moveName)) return false;
         if (this.isMoveLockedOut(entityId, moveName)) return false;
         return this.ppTracker.canUseMove(entityId, moveName);
     }
@@ -3099,21 +3123,46 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Shut by a Taunt (doc 30 §1.1, G4b): damaging moves only. Folded into
-     * `canEntityUseMove` rather than checked at the cast sites, because that
-     * one gate is already what the AI's move scoring, the ranged and setup
-     * pickers, the menu's greying and the player's own cast all ask — so
-     * Taunt reaches every one of them without a single Taunt branch in any
-     * of them. The regular attack carries no move name and is never shut.
+     * Shut by a Taunt (G4b) or a Terrified (G4d) — the two states that judge
+     * a move by its CATEGORY, and exact inverses of each other: Taunt keeps
+     * only the damaging moves, Terrified only the status ones.
+     *
+     * Folded into `canEntityUseMove` rather than checked at the cast sites,
+     * because that one gate is already what the AI's move scoring, the ranged
+     * and setup pickers, the menu's greying and the player's own cast all ask
+     * — so both reach every one of them without a branch in any of them.
+     *
+     * The regular attack carries no move name and never reaches here. For
+     * Taunt that is the rule (it shuts your options, never your swing); for
+     * Terrified it is the opposite, so the swing is refused in the combat
+     * resolver, the one place it exists.
      */
-    private isMoveTaunted(entityId: string, moveName: string): boolean {
+    private isMoveBlockedByCategory(entityId: string, moveName: string): boolean {
         const entity = this.getEntitiesById(entityId);
-        if (!entity) return false;
+        return !!entity && this.categoryRefusal(entity, moveName) !== null;
+    }
+
+    /**
+     * WHICH of the two category states refuses this move, as the log key that
+     * says so — or null when neither does.
+     *
+     * The gate above wants a boolean and the leader's cast path wants the
+     * reason, so the reason is the primitive and the boolean is derived from
+     * it. Taunt is tested first because the two can both be up at once and it
+     * is the one with a cure; between them they can silence a Pokémon
+     * completely, which is correct — it is two states, and each is
+     * answerable on its own.
+     */
+    private categoryRefusal(entity: DungeonEntity, moveName: string): string | null {
+        let category: string | undefined;
         try {
-            return tauntBlocksMove(entity, getPMDMove(moveName).category);
+            category = getPMDMove(moveName).category;
         } catch {
-            return false;
+            return null;
         }
+        if (tauntBlocksMove(entity, category)) return 'dungeon.log.move.taunted';
+        if (terrifiedBlocksMove(entity, category)) return 'dungeon.log.status.terrified.blocked';
+        return null;
     }
 
     /**
@@ -3366,6 +3415,16 @@ export class TurnEngine implements TurnEngineContext {
         source?: DungeonEntity,
         data?: EntityStatus['data'],
     ): boolean {
+        // Exposed (G4d) takes a Ghost's walls away, so it must never land on
+        // one that is standing INSIDE a wall: the tile it occupies is not
+        // re-validated by anything, but every step out of it would be, and a
+        // Ghost sealed in solid rock has no legal move for the rest of the
+        // floor. Refused out loud with the table's own "unaffected" line —
+        // the board question lives here because `StatusEngine` has no grid.
+        if (status === 'exposed' && !this.isWalkable(target.position)) {
+            this.addMessage(statusUnaffectedMessage(target));
+            return false;
+        }
         const applied = this.statusEngine.apply(
             target,
             status,
@@ -3517,6 +3576,15 @@ export class TurnEngine implements TurnEngineContext {
      * side included, which is what the PMD text says ("Pokémon in the
      * vicinity", not "foes").
      *
+     * G4d gave it a second half, and the two divide the work cleanly rather
+     * than stacking: an ordinary sleeper in range is turned INTO a Nightmare
+     * (doc 30 §1.1 names the ability as one of that state's two producers),
+     * and a Pokémon already having one is skipped, because the nightmare's
+     * own bleed is now doing exactly the job this aura used to do. Only the
+     * sleepers it cannot convert — the ones a boss cap or an immunity
+     * refused — keep taking the flat aura damage, so nobody is ever billed
+     * twice and nobody escapes by being unconvertible.
+     *
      * Deterministic (no RNG, a flat number, a fixed radius), so it costs the
      * seeded stream nothing. Host-authoritative for enemies by construction:
      * this runs in the world phase, which a puppet does not drive.
@@ -3536,11 +3604,18 @@ export class TurnEngine implements TurnEngineContext {
                     victim.id === holder.id ||
                     victim.stats.hp <= 0 ||
                     victim.isRemotePeer ||
-                    !hasStatus(victim, 'sleep') ||
+                    !isAsleep(victim) ||
                     chebyshev(holder.position, victim.position) > aura.radius
                 ) {
                     continue;
                 }
+                // Already dreaming: its own bleed is this aura's damage, and
+                // billing it again would double what the ability is worth.
+                if (hasStatus(victim, 'nightmare')) continue;
+                // Turn the sleep into the nightmare it deserves. Success is
+                // the whole effect for this tick — the flat damage below is
+                // only for a sleeper the state could not be laid on.
+                if (this.applyStatusToEntity(victim, 'nightmare', holder)) continue;
                 this.recordFatalDamage(victim, {
                     source: holder.speciesName,
                     move: 'Bad Dreams',
@@ -4435,12 +4510,21 @@ export class TurnEngine implements TurnEngineContext {
         // that did not exist yesterday must read as "no darkness" there
         // rather than throw into the walk loop.
         const darkness = this.store.floorDarkness?.() ?? 'none';
-        if (darkness === 'none' || this.store.floorLit?.()) return null;
+        // Blinker (doc 30 §1.1, G4d): the leader's own blindness overrides
+        // the FLOOR's darkness in both directions — it darkens a lit floor,
+        // and it survives a Luminous Orb, because the lamp is on and the eyes
+        // are shut. It is deliberately the leader's status and nobody else's:
+        // `visibleTiles` takes a single viewer position because the party
+        // sees what the leader sees, so a blinded ally has nothing to hide.
+        const blinded = isBlinded(this.playerAdapter);
+        if (!blinded && (darkness === 'none' || this.store.floorLit?.())) return null;
         const terrain = this.store.terrainData();
         if (!terrain) return null;
         return visibleTiles(
             {
                 darkness,
+                blinded,
+                lit: this.store.floorLit?.(),
                 width: terrain.length,
                 height: terrain[0]?.length ?? 0,
                 roomIndexAt: (x, y) => this.dataManager.getTileAt(x, y)?.roomIndex ?? 0xff,

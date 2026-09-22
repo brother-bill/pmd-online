@@ -18,6 +18,7 @@ import { initialTableState } from './seq-table';
 import { DOJO_DEFAULT_RULESET } from './dojo-ruleset';
 import { startSparringMatch } from './floor-state';
 import type { MoveVfxHit } from '../dungeon/turn-system/combat-vfx';
+import { STATUS_META } from '../dungeon/turn-system/status-engine';
 
 /**
  * F1 — the parse gate (doc 19 §1, MP-1).
@@ -181,6 +182,24 @@ describe('parse gate — floor intents', () => {
      * have been materialised on every floor, picked up, and written to the save
      * by `returnLootToBag`. Same rule `sanitizePlaced` uses for furniture.
      */
+    it('carries a status list as long as the table, and refuses a longer one', () => {
+        // `list` REFUSES rather than truncating, so a ceiling below the
+        // table's size does not trim a greedy message — it silently drops
+        // the whole hit, and the peer stops seeing a teammate's conditions.
+        // That is what a status list at the bound has to prove it survives.
+        const every = (Object.keys(STATUS_META) as string[]);
+        const hit = (status: string[]): FloorIntent => ({
+            kind: 'attackHitPeer',
+            targetPeerId: 'peer-b',
+            damage: 1,
+            moveName: 'Surf',
+            status,
+        });
+        expect(parseFloorIntent(JSON.parse(JSON.stringify(hit(every))))).toEqual(hit(every));
+        // And one past it is still a refusal — the bound is real.
+        expect(parseFloorIntent(JSON.parse(JSON.stringify(hit([...every, 'burn']))))).toBeNull();
+    });
+
     it('refuses an item key this build does not have', () => {
         expect(
             parseFloorIntent({ kind: 'dropItem', at: { x: 1, y: 1 }, itemKey: 'forged_mythic' }),

@@ -56,7 +56,9 @@ const BLINK_MS = 450;
              non-visual and non-colour signal that the map is showing more
              than you have walked is this line. role="status": it appears
              when the item is equipped, which is never mid-emergency. -->
-        @if (xrayNotice(); as notice) {
+        @if (blinderNotice(); as notice) {
+        <p class="xray-tag" role="status">{{ notice }}</p>
+        } @else if (xrayNotice(); as notice) {
         <p class="xray-tag" role="status">{{ notice }}</p>
         }
     `,
@@ -101,6 +103,31 @@ export class DungeonMinimapComponent implements OnDestroy {
         minimapRevealsFor(this.store.entities().find(e => e.isPlayer)?.heldItem),
     );
 
+    /**
+     * Blinker (doc 30 §1.1, G4d): the leader cannot see, so there is no map.
+     *
+     * Read off the LEADER's snapshot and nobody else's, the same rule
+     * `reveals` above follows and the same rule `visibleTiles` follows — the
+     * party sees what the leader sees, so a blinded partner hides nothing.
+     *
+     * Blanking the canvas is only half of it: the map is a canvas and a
+     * canvas has no accessible content, so the reason it went blank has to be
+     * said in TEXT as well (WCAG 1.1.1 / 1.4.1), exactly as the X-Ray notice
+     * beside it already is.
+     */
+    protected readonly blinded = computed(() =>
+        (this.store.entities().find(e => e.isPlayer)?.statuses ?? []).some(
+            status => status.type === 'blinker',
+        ),
+    );
+
+    /** The line that replaces the map while the leader is blinded. */
+    protected readonly blinderNotice = computed(() => {
+        if (!this.blinded()) return null;
+        const value = this.trans.instant('story.dungeon.status.blinker-map');
+        return typeof value === 'string' ? value : 'story.dungeon.status.blinker-map';
+    });
+
     /** The line beside the map when the Specs are on; null when they are not. */
     protected readonly xrayNotice = computed(() => {
         if (this.reveals().length === 0) return null;
@@ -132,13 +159,14 @@ export class DungeonMinimapComponent implements OnDestroy {
             const downed = this.store.downedTeammates();
             const blink = this.blinkOn();
             const reveals = this.reveals();
+            const blinded = this.blinded();
 
             const canvas = this.canvasRef()?.nativeElement;
             if (!canvas) return;
 
             this.render(
                 canvas, entities, exploredTiles, terrainData, stairs, items, traps, downed,
-                blink, reveals,
+                blink, reveals, blinded,
             );
         });
     }
@@ -162,6 +190,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         downed: readonly DownedTeammate[],
         blink: boolean,
         reveals: readonly MinimapReveal[],
+        blinded: boolean,
     ): void {
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
@@ -180,6 +209,13 @@ export class DungeonMinimapComponent implements OnDestroy {
 
         // Glass minimap: NOTHING is painted except explored walls + markers
         ctx.clearRect(0, 0, w, h);
+
+        // Blinker: the clear above is the whole render. Returning HERE rather
+        // than skipping the draw calls one by one is deliberate — it is the
+        // only shape in which "you cannot read the map" cannot be partially
+        // true, and the explored set is untouched, so the map you had comes
+        // straight back when the Blinker does.
+        if (blinded) return;
 
         const exploredSet = new Set(exploredTiles);
         const tilesWide = Math.min(floorW, Math.floor(w / PIXELS_PER_TILE));
