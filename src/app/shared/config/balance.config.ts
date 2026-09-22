@@ -1428,6 +1428,28 @@ export const BALANCE = {
      */
     iconGridColumns: 4,
     iconGridRows: 3,
+    /**
+     * How long a fine pointer must rest on a cell before the hover detail
+     * pops out (`appPmdHoverDetail`). Only the FIRST cell pays it — moving
+     * on while the popout is up re-anchors immediately, so sweeping a row
+     * reads as one panel following the cursor rather than N of them
+     * flickering.
+     *
+     * 150ms is the usual tooltip threshold: long enough that crossing a grid
+     * on the way to the Close button opens nothing, short enough that resting
+     * on an item feels like the panel was already there.
+     */
+    hoverDetailOpenDelayMs: 150,
+    /**
+     * Grace between the pointer leaving the grid and the popout closing.
+     *
+     * Not a flourish — WCAG 2.2 AA 1.4.13 requires hover content to be
+     * HOVERABLE, i.e. the pointer can travel off the trigger and onto the
+     * popout without it vanishing on the way. The popout is anchored beside
+     * the cell with an 8px offset, so the pointer crosses a gap of nothing to
+     * reach it; this is how long that crossing may take.
+     */
+    hoverDetailDismissGraceMs: 120,
     // ─── Play Yard (doc 26 §5.1) ───
     /**
      * Play tickets for winning a table. IDENTICAL against a persona and

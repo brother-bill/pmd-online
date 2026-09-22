@@ -1,7 +1,13 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { StorageDialogComponent } from './storage-dialog.component';
+import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
+import {
+    FINE_POINTER_QUERY,
+    PORTRAIT_DETAIL_QUERY,
+} from '../../hover-detail/pmd-pointer-media.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -28,10 +34,19 @@ const STORED = [
 ];
 
 describe('StorageDialogComponent', () => {
+    /**
+     * Desktop-landscape by default — every query answers false, which is what
+     * jsdom's own `matchMedia` would say anyway. The two tests that care
+     * about a mouse or a phone flip their query themselves.
+     */
+    let media: FakeMediaMatcher;
+
     beforeEach(async () => {
+        media = new FakeMediaMatcher();
         await TestBed.configureTestingModule({
             imports: [StorageDialogComponent],
             providers: [
+                media.provider(),
                 { provide: DialogRef, useValue: { close: vi.fn() } },
                 {
                     provide: TranslateService,
@@ -431,5 +446,72 @@ describe('StorageDialogComponent', () => {
         second.focus();
         fixture.detectChanges();
         expect(info()).toBe(preview);
+    });
+
+    /**
+     * The owner's ask (2026-09-22): "it should just automatically pop out the
+     * panel that appears when clicking on them… That is easier than looking
+     * at the bottom of the screen." So the words in the popout have to BE the
+     * words in the pane — both are derived from the one cursor, and this is
+     * the assertion that keeps them that way.
+     */
+    it('pops the cursor cell out beside it, saying exactly what the pane says', async () => {
+        media.set(FINE_POINTER_QUERY, true);
+        const el = await render();
+        const appRef = TestBed.inject(ApplicationRef);
+        vi.useFakeTimers();
+        try {
+            const button = cells(el)[1].querySelector<HTMLElement>('button')!;
+            button.dispatchEvent(new Event('pointerover', { bubbles: true }));
+            pointerEnter(button, 'mouse');
+            fixture.detectChanges();
+            appRef.tick();
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            fixture.detectChanges();
+            appRef.tick();
+
+            const card = document.querySelector<HTMLElement>('app-pmd-hover-detail-panel')!;
+            expect(card.closest('.cdk-overlay-pane')).not.toBeNull();
+            // The pane reads "<name> — <description>"; the card splits the
+            // same two facts over two lines and adds the count the cell's
+            // badge shows. Nothing in the pane is missing from the card.
+            const pane = el.querySelector('.info')!.textContent!;
+            const [name, description] = pane.split(' — ');
+            expect(card.textContent).toContain(name.trim());
+            expect(card.textContent).toContain(description.trim());
+            // Decorative only: the cell's own label is what AT reads, so the
+            // card must not be a second thing to announce.
+            expect(card.getAttribute('aria-hidden')).toBe('true');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    /**
+     * Portrait on a narrow screen: same pane, same words, one row above the
+     * grid instead of the length of a phone away in the footer — and ONE of
+     * them, because `role="note"` twice is two things to read.
+     */
+    it('moves the detail pane above the grid in portrait, and back for landscape', async () => {
+        const el = await render();
+        expect(el.querySelector('.foot-row .info')).not.toBeNull();
+        expect(el.querySelector('.pane .info-top')).toBeNull();
+
+        media.set(PORTRAIT_DETAIL_QUERY, true);
+        fixture.detectChanges();
+        const near = el.querySelector('.pane .info-top')!;
+        expect(near).not.toBeNull();
+        expect(el.querySelector('.foot-row .info')).toBeNull();
+        expect(el.querySelectorAll('[role="note"]')).toHaveLength(1);
+        expect(near.textContent).toContain('oran-berry');
+        // Above the grid, not below it — the point of the move.
+        expect(near.compareDocumentPosition(el.querySelector('.grid')!)).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+
+        media.set(PORTRAIT_DETAIL_QUERY, false);
+        fixture.detectChanges();
+        expect(el.querySelector('.foot-row .info')).not.toBeNull();
+        expect(el.querySelector('.pane .info-top')).toBeNull();
     });
 });
