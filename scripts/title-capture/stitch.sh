@@ -77,12 +77,12 @@ AUDIO="afade=t=out:st=$FADE_ST:d=$FADE_D,atrim=0:$DUR"
 
 "$FF" -hide_banner -loglevel error -y -i "$WORK/master.mp4" -i "$SONG" \
     -map 0:v -map 1:a -af "$AUDIO" -t "$DUR" \
-    -c:v libvpx-vp9 -crf 32 -b:v 3000k -row-mt 1 -deadline good -cpu-used 2 \
+    -c:v libvpx-vp9 -crf 32 -b:v 2400k -row-mt 1 -deadline good -cpu-used 2 \
     -pix_fmt yuv420p -r "$FPS" \
     -c:a libopus -b:a 160k \
     "$OUT/title-intro.webm"
 
-"$FF" -hide_banner -loglevel error -y -i "$WORK/master.mp4" -frames:v 1 -q:v 2 "$OUT/title-intro.jpg"
+"$FF" -hide_banner -loglevel error -y -i "$WORK/master.mp4" -frames:v 1 -q:v 3 "$OUT/title-intro.jpg"
 
 for f in title-intro.mp4 title-intro.webm title-intro.jpg; do
     printf '%-18s %8s bytes\n' "$f" "$(stat -c %s "$OUT/$f")"

@@ -115,7 +115,9 @@ const styles = [
     ['big', 118, '&H00FFFFFF', '&H00101828', '&H80000000', 1, 7, 3, 2, 192, 192, 150],
     ['name', 64, '&H0060D5FF', '&H00101828', '&H80000000', 1, 5, 2, 2, 192, 192, 130],
     ['line', 66, '&H00FFFFFF', '&H00101828', '&H80000000', 1, 5, 2, 1, 192, 192, 130],
-    ['stats', 44, '&H00FFFFFF', '&HB0141C2C', '&HB0141C2C', 3, 14, 0, 8, 192, 192, 120],
+    // a one-liner over a shot whose own dialog box owns the bottom of frame
+    ['lineTop', 66, '&H00FFFFFF', '&H00101828', '&H80000000', 1, 5, 2, 7, 192, 192, 120],
+    ['stats', 52, '&H00FFFFFF', '&HB0141C2C', '&HB0141C2C', 3, 14, 0, 8, 192, 192, 120],
 ];
 const ass = [
     '[Script Info]',
