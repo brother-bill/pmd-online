@@ -22,6 +22,9 @@ import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
+import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
+import type { PmdHoverDetail } from '../../hover-detail/pmd-hover-detail.directive';
+import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { getPMDSpecies, getPMDSpriteInfo } from '../../../lib/pokemon-data';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
@@ -87,6 +90,7 @@ type ResidentSide = 'here' | 'waiting';
     imports: [
         PmdDialogFrameComponent,
         PmdCursorRailComponent,
+        PmdHoverDetailDirective,
         PmdIconGridDirective,
         Grid,
         GridRow,
@@ -128,6 +132,15 @@ type ResidentSide = 'here' | 'waiting';
                 role="tabpanel"
                 [id]="strip.panelId(tab)"
                 [attr.aria-labelledby]="strip.tabId(tab)">
+                    <!-- Portrait, narrow: the same pane, ABOVE the grid,
+                         because the footer is a phone's length away down
+                         there (owner, 2026-09-22). One instance at a time —
+                         it carries role="note", and a second copy would be a
+                         second thing to read. Storage and the shop make the
+                         identical move. -->
+                    @if (nearDetail()) {
+                    <p class="info info-top" role="note">{{ infoText() }}</p>
+                    }
                     <ul
                         class="grid"
                         [class.here]="tab === 'here'"
@@ -138,6 +151,8 @@ type ResidentSide = 'here' | 'waiting';
                         colWrap="continuous"
                         #grid="appPmdIconGrid"
                         [appPmdIconGrid]="entries()"
+                        [appPmdHoverDetail]="hoverDetail()"
+                        [hoverDetailDisabled]="panelEntry() !== null"
                         [ariaLabel]="t(tabKey(tab))">
                         @for (row of grid.rows(); track row.index) {
                         <li class="grid-row" ngGridRow [rowIndex]="row.index">
@@ -252,7 +267,9 @@ type ResidentSide = 'here' | 'waiting';
                          not a live region: position is carried by the focused
                          cell's own label, and a region that spoke on every
                          arrow press would be a torrent (doc 29 §4). -->
+                    @if (!nearDetail()) {
                     <p class="info" role="note">{{ infoText() }}</p>
+                    }
                     <button
                         type="button"
                         class="pmd-button action close"
@@ -528,6 +545,11 @@ type ResidentSide = 'here' | 'waiting';
             .foot-row {
                 display: flex;
                 align-items: center;
+                /* Portrait moves the "info" pane out of this row; what is
+                   left belongs at the end, where it always was. With the
+                   pane present its "flex: 1 1 auto" fills the row and this
+                   has nothing to do. */
+                justify-content: flex-end;
                 gap: 8px;
                 margin-top: 4px;
                 padding-top: 4px;
@@ -549,6 +571,17 @@ type ResidentSide = 'here' | 'waiting';
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
                 opacity: 0.9;
+            }
+
+            /* Same pane, same reserved line, one row higher up: between the
+               tabs and the grid, so the words are beside the portraits
+               rather than a phone's-length away. "flex: 0 0 auto" keeps it
+               out of the grid's measurement (doc 29 §6.1). */
+            .info.info-top {
+                flex: 0 0 auto;
+                margin-bottom: 4px;
+                padding-bottom: 4px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.25);
             }
 
             .action {
@@ -587,6 +620,12 @@ export class HomeResidentsDialogComponent {
     private readonly portraits = inject(PortraitLoaderService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+    /**
+     * Tall and narrow: the info pane moves out of the footer and sits above
+     * the grid instead. Not a second pane — the footer's goes with it.
+     */
+    protected readonly nearDetail = inject(PmdPointerMediaService).portraitDetail;
 
     protected readonly sides = ['here', 'waiting'] as const;
     protected readonly side = signal<ResidentSide>('here');
@@ -715,6 +754,22 @@ export class HomeResidentsDialogComponent {
         const entry = this.entries()[this.cursor()];
         return entry ? this.summary(entry) : this.t('story.home.residents.hint');
     }
+
+    /**
+     * The cursor's resident, for the hover popout — off the SAME cursor as
+     * `infoText`, so the card and the pane cannot say different things
+     * (`PmdHoverDetailDirective`; the card is `aria-hidden`, so the cell's
+     * own label stays the only thing announced).
+     */
+    protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
+        const entry = this.entries()[this.cursor()];
+        if (!entry) return null;
+        return {
+            title: entry.species,
+            subtitle: this.summary(entry),
+            iconUrl: this.portraitUrls().get(entry.species),
+        };
+    });
 
     protected panelLabel(entry: PmdRosterEntry): string {
         return this.t('story.home.residents.actions-label', { item: entry.species });
