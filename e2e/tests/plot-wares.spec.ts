@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { walkerRested } from '../helpers/walk';
 
 /**
  * Kecleon Wares moved to the west road (doc 32 §3, §6 H4).
@@ -40,23 +40,7 @@ function plotBase(page: Page): Promise<{
     return page.evaluate(() => (window as any).__pmdTestApi.plotBase());
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 function playerPos(page: Page): Promise<{ x: number; y: number } | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.playerPos());
@@ -90,27 +74,20 @@ async function approach(
                   ? 'ArrowDown'
                   : 'ArrowUp';
         await page.keyboard.down(key);
+        // The hold is a COMMAND — 220ms of walking — not a wait on state.
         await page.waitForTimeout(220);
         await page.keyboard.up(key);
-        await page.waitForTimeout(60);
-        pos = (await playerPos(page)) ?? pos;
+        // At REST, not after a fixed pause — see `walkerRested`.
+        pos = (await walkerRested(page)) ?? pos;
     }
     return pos;
 }
 
 test.describe('Kecleon Wares on the west road (doc 32 §6 H4)', () => {
-    test('walk up to the stall beside the homes and buy one row', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('walk up to the stall beside the homes and buy one row', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
-        );
 
         // A cabin, because several wares shelves refuse an owner with no grid
         // to put anything on, and enough Poké for whatever today's roll is.

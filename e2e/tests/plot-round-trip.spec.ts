@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
 
 /**
  * The west road still goes both ways (doc 22 §2, doc 32 §6 H1, doc 33 §3 W5a).
@@ -37,23 +36,7 @@ const WEST_SPAWN = { x: 20, y: 306 };
 /** The square's own centre spawn, for the "it was NOT a cold start" check. */
 const CENTRE_SPAWN = { x: 300, y: 300 };
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
@@ -63,7 +46,13 @@ function playerPos(page: Page): Promise<{ x: number; y: number } | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.playerPos());
 }
 
-/** Hold a direction for a while, letting the scene's own update loop run. */
+/**
+ * Hold a direction for `ms`, letting the scene's own update loop run.
+ *
+ * The duration is a COMMAND — how long the key is held — not a wait for
+ * anything to happen, which is the distinction this suite draws (see
+ * `helpers/walk.ts`). Every caller reads the walker afterwards.
+ */
 async function walk(page: Page, key: string, ms: number): Promise<void> {
     await page.keyboard.down(key);
     await page.waitForTimeout(ms);
@@ -71,20 +60,10 @@ async function walk(page: Page, key: string, ms: number): Promise<void> {
 }
 
 test.describe('the plot round trip (doc 32 §6 H1)', () => {
-    test('hub → plot → hub, and the square catches the player at spawn-west', async ({
-        page,
-    }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('hub → plot → hub, and the square catches the player at spawn-west', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
-        );
 
         // Down the west road. The road's own gate is the hub's business and is
         // covered there; what matters here is that the plot comes up.

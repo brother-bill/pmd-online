@@ -1,27 +1,26 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { openApp } from '../helpers/boot';
 
-/** Mission board e2e (doc 11 §4 hub flow, board slice). */
+/**
+ * Mission board e2e (doc 11 §4 hub flow, board slice).
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): "the same
+ * board across reloads" is a claim about reloads.
+ */
 
  
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
 test.describe('daily mission board', () => {
     test('the board is deterministic across reloads (shared seeded gen)', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         const first = await page.evaluate(() => (window as any).__pmdTestApi.todaysBoard());
         expect(first.length).toBeGreaterThanOrEqual(8);
         expect(first.length).toBeLessThanOrEqual(12);
 
-        await waitForTestApi(page);
+        await openApp(page);
         const second = await page.evaluate(() => (window as any).__pmdTestApi.todaysBoard());
         expect(second.map((m: { id: string }) => m.id)).toEqual(
             first.map((m: { id: string }) => m.id),
@@ -29,7 +28,7 @@ test.describe('daily mission board', () => {
     });
 
     test('accepting a mission persists it and rejects duplicates', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
 
         const result = await page.evaluate(() => {
             const board = (window as any).__pmdTestApi.todaysBoard();
@@ -44,7 +43,7 @@ test.describe('daily mission board', () => {
         expect(result.first).toBe('accepted');
         expect(result.second).toBe('duplicate');
 
-        await waitForTestApi(page);
+        await openApp(page);
         const missions = await page.evaluate(() => (window as any).__pmdTestApi.getMissions());
         expect(
             missions.some(

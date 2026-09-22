@@ -1,37 +1,47 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * Act 1 story systems (doc 15): the awakening cold open plays on the first
  * hub entry once quiz + partner pick exist, records its tone choice in the
  * structured story record, and never replays. The F3 debug menu resets
  * story/progression/levels on demand.
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the cold
+ * open plays on the FIRST hub entry, which is the thing being asserted.
  */
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
+
+/**
+ * Advance a story box by a line, and wait for the LINE rather than the clock.
+ *
+ * Each press either finishes the typing or moves on, so the state that says
+ * the press landed is the box's own text — or the box going away. This
+ * replaced `waitForTimeout(250)` between presses, which on a loaded box was
+ * short enough to press into a line that had not started yet (the press is
+ * then swallowed and the loop spends another round) and on an idle one was
+ * pure waiting.
+ */
+async function advanceLine(page: Page, box: Locator, press: () => Promise<void>): Promise<void> {
+    const line = await box.textContent().catch(() => null);
+    await press();
+    await expect
+        .poll(
+            async () =>
+                !(await box.isVisible().catch(() => false)) ||
+                (await box.textContent().catch(() => null)) !== line,
+            { timeout: 5_000 },
+        )
+        .toBeTruthy();
 }
 
 test.describe('act 1 awakening scene', () => {
     test('plays on first hub entry, records the Anthony answer, marks the beat', async ({
         page,
     }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // Arrange: quiz + partner pick done (the awakening trigger state)
@@ -49,11 +59,9 @@ test.describe('act 1 awakening scene', () => {
         await expect(async () => {
             const option = page.locator('.choice-option').first();
             if (await option.isVisible()) {
-                await option.click();
-                await page.waitForTimeout(250);
+                await advanceLine(page, dialog, () => option.click());
             } else if (await dialog.isVisible()) {
-                await page.keyboard.press('Enter');
-                await page.waitForTimeout(250);
+                await advanceLine(page, dialog, () => page.keyboard.press('Enter'));
             }
             await expect(dialog).toBeHidden({ timeout: 2500 });
         }).toPass({ timeout: 120_000 });
@@ -79,7 +87,7 @@ test.describe('act 1 awakening scene', () => {
 
 test.describe('f3 debug menu', () => {
     test('toggles with F3 and resets story + progression', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
 
         // Arrange some state to reset
         await page.evaluate(async () => {

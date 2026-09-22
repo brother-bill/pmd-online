@@ -8655,6 +8655,26 @@ export class DungeonScene extends BaseScene {
         if (this.currentMapName) this.dungeonLoader.unload(this, this.currentMapName);
     }
 
+    /**
+     * Drop the run on the floor and stand back in the square
+     * (`__pmdTestApi.leaveDungeon`) — the shared-page reset between two e2e
+     * tests (`e2e/helpers/fixtures.ts`).
+     *
+     * The same three lines Rest uses (`AppEvents.REST_RUN` above), minus its
+     * three writes: no `persistLeader`, no `quicksaveRun`, no snapshot push.
+     * That is the whole point of a separate hook. A reset that parked the run
+     * would leave a quicksave under this dungeon's id, and the NEXT test to
+     * enter the same dungeon would be resumed into the parked expedition by
+     * `launchRun` instead of starting the floor it asked for — the failure
+     * would land in a spec that never mentioned the one that caused it.
+     */
+    leaveDebugRun(): void {
+        this.run.endRun();
+        this.cleanupTurnSystem();
+        this.dungeonTurnStore.endDungeon();
+        this.changeScene();
+    }
+
     changeScene() {
         // `from` tells the square this is an expedition coming home, which is
         // what it plays the white arrival column on (doc 30 §3.3, A5) — the

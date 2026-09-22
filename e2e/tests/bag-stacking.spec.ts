@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { test, expect } from '../helpers/fixtures';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * Bag stacking in a live run (doc 30 §1.4). Until this landed,
@@ -10,42 +9,15 @@ import { APP_URL } from '../helpers/app-url';
  * sixteen slots — with the ground menu showing both rows.
  */
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 test.describe('bag stacking (doc 30 §1.4)', () => {
-    test('120 Oran Berries land as two stacks, and a stuck one refuses to be used', async ({
-        page,
-    }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('120 Oran Berries land as two stacks, and a stuck one refuses to be used', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
-        // Enter Tiny Woods through the real flow
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
         await page.waitForFunction(
             () => {
                 const api = (window as any).__pmdTestApi;

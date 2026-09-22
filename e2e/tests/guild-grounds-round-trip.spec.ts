@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
+import type { Locator, Page } from '@playwright/test';
 import {
     INPUT_STEP_PX,
     playerPos,
@@ -8,7 +8,6 @@ import {
     walkRoute,
     walkTo,
 } from '../helpers/walk';
-import { APP_URL } from '../helpers/app-url';
 
 /**
  * The north road goes both ways, and the dojo is up it (doc 32 §2–§4, H2).
@@ -115,50 +114,49 @@ const SOUTH_LANE_X = 152;
  */
 const BELOW_THE_HUTS = { x: SOUTH_LANE_X, y: 640 };
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/district/north.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
 
+/**
+ * Advance a story box by a line, and wait for the LINE rather than the clock.
+ *
+ * Each press either finishes the typing or moves on, so the state that says
+ * the press landed is the box's own text — or the box going away. This
+ * replaced `waitForTimeout(250)` between presses, which on a loaded box was
+ * short enough to press into a line that had not started yet (the press is
+ * then swallowed and the loop spends another round) and on an idle one was
+ * pure waiting.
+ */
+async function advanceLine(page: Page, box: Locator, press: () => Promise<void>): Promise<void> {
+    const line = await box.textContent().catch(() => null);
+    await press();
+    await expect
+        .poll(
+            async () =>
+                !(await box.isVisible().catch(() => false)) ||
+                (await box.textContent().catch(() => null)) !== line,
+            { timeout: 5_000 },
+        )
+        .toBeTruthy();
+}
+
 test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
-    test('square → north road → the dojo → back down to spawn-north', async ({ page }) => {
+    test('square → north road → the dojo → back down to spawn-north', async ({ game }) => {
         // Quiz, two scene stagings and a painted map off the CDN, on a runner
         // that renders in software — and still inside the suite's 90s
         // default, because every walk below is bounded and fails inside 20s
         // with its trail (`helpers/walk.ts`). What is left to wait for is
         // staging.
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/north.png']);
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
         // Act 1's opening beat owns the input on hub entry, and a probe
         // pressing into a cutscene stands still exactly like one pressing into
         // a wall (the pit spec, #606).
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
 
         // Open the dojo's Gate before we get there (doc 19 §3.1 row 5 — Act 1,
         // or Silver rank). Otherwise the walk-up is the closed line, which is
@@ -233,8 +231,7 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         // e2e do: a line can wrap to more than one box.
         await expect(async () => {
             if (await story.isVisible()) {
-                await page.keyboard.press('Enter');
-                await page.waitForTimeout(250);
+                await advanceLine(page, story, () => page.keyboard.press('Enter'));
             }
             expect(await story.isVisible()).toBe(false);
         }).toPass({ timeout: 30_000 });

@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable } from '../helpers/boot';
 
 /**
  * Flowers that breed (design doc 31 §2.1, ticket D4).
@@ -37,33 +37,10 @@ import { APP_URL } from '../helpers/app-url';
 /** Nights the spec will sleep through waiting for one pair to breed. */
 const MAX_NIGHTS = 40;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('objects/Flowers_Town_3.Flip.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Quiz → square → a cabin (tier 0 has no grid to place on) → the plot. */
 async function standOnThePlot(page: Page): Promise<void> {
-    await waitForTestApi(page);
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-        { timeout: 90_000 },
-    );
     await page.evaluate(async () => {
         await (window as any).__pmdTestApi.setHomeTier(1);
     });
@@ -131,17 +108,26 @@ async function plantAPair(page: Page): Promise<{ placed: number; roomId: string 
     });
 }
 
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
+
 test.describe('doc 31 D4 — genes, watering and the day roll', () => {
-    test('two watered blooms breed a seed overnight, and the Ledger remembers what opened', async ({
-        page,
-    }) => {
+    test('two watered blooms breed a seed overnight, and the Ledger remembers what opened', async ({ game }) => {
+        const { page } = game;
         // Over the 90s default: the plot has to stage off the CDN before a
         // single flower is planted, and then the whole point of the test is
         // the DAY ROLL — plant, water, sleep, re-read — which no amount of
         // faster booting shortens.
         test.slow();
         await standOnThePlot(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        test.skip(!(await assetsReachable(page, ['objects/Flowers_Town_3.Flip.png'])), 'game asset CDN unreachable here');
 
         const planted = await plantAPair(page);
         expect(planted.roomId, 'the yard room was not found').toBe('yard');
@@ -289,15 +275,14 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         expect(ledger.wild).toEqual([]);
     });
 
-    test('the watering verb refuses without a can, and the seedling survives a reload', async ({
-        page,
-    }) => {
+    test('the watering verb refuses without a can, and the seedling survives a reload', async ({ game }) => {
+        const { page } = game;
         // Over the 90s default: the plot stages off the CDN, and then this
         // one RELOADS the page to prove the seedling survived — a second
         // full boot inside one test.
         test.slow();
         await standOnThePlot(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        test.skip(!(await assetsReachable(page, ['objects/Flowers_Town_3.Flip.png'])), 'game asset CDN unreachable here');
 
         // A flower and no can: the verb exists, and says what is missing.
         const refusal = await page.evaluate(async () => {
@@ -333,6 +318,11 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         // same genotype. This is the half of the seam the unit specs cannot
         // reach — a `state` the editor writes but never persists would have
         // passed every assertion above.
+        // A real reload, on the shared page. It lands on the main menu, so
+        // this walks back in through the front door — the only place in a
+        // fixture spec where Play is still clicked, and it is clicked because
+        // the RELOAD is the assertion (see `helpers/fixtures.ts`, which puts
+        // the page back in the square for whatever test runs next).
         await page.reload();
         await page.waitForSelector('app-root');
         await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });

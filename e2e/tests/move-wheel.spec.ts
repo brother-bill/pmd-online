@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, bootToHub, enterDungeon } from '../helpers/boot';
+import { nextFrame } from '../helpers/walk';
 
 /**
  * Move wheel layout guard (hold Q).
@@ -10,26 +11,11 @@ import { APP_URL } from '../helpers/app-url';
  * cause was `min-width` with no ceiling — a long move name grew its spoke
  * until it collided with its neighbours — inside a wheel whose radius was
  * smaller than the boxes it held.
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): it opens
+ * its own contexts at phone and desktop sizes, and the wheel is measured
+ * against the magnification the app resolved on load.
  */
-async function enterDungeon(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play$/i }).click();
-    const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-    await expect(async () => {
-        await page.keyboard.press('Enter');
-        await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
-    await tinyWoods.click();
-    await page.getByRole('button', { name: /enter!/i }).click();
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.dungeonState().dungeonActive === true,
-        { timeout: 60_000 },
-    );
-    await page.waitForTimeout(1200);
-}
 
 /**
  * The wheel only opens on the player's turn (tryOpen bails otherwise, with no
@@ -52,19 +38,6 @@ async function openWheel(page: Page): Promise<void> {
     }).toPass({ timeout: 45_000 });
 }
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const res = await fetch(
-                (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png'),
-                { method: 'HEAD' },
-            );
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Rendered rects of the four spokes, in real screen pixels. */
 async function spokeRects(page: Page) {
@@ -88,8 +61,9 @@ function overlaps(
 
 test.describe('move wheel layout', () => {
     test('spokes sit in four directions without overlapping', async ({ page }) => {
-        await enterDungeon(page);
+        await bootToHub(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await enterDungeon(page);
 
         await openWheel(page);
         const rects = await spokeRects(page);
@@ -117,8 +91,9 @@ test.describe('move wheel layout', () => {
 
     test('fills the screen and stays on it at phone size', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await enterDungeon(page);
+        await bootToHub(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await enterDungeon(page);
 
         await openWheel(page);
         const wheel = await page.locator('.wheel').boundingBox();
@@ -235,8 +210,9 @@ async function measureWheel(
             pref => localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, scale: pref })),
             scalePref,
         );
-        await enterDungeon(page);
+        await bootToHub(page);
         if (!(await assetsReachable(page))) return null;
+        await enterDungeon(page);
         await openWheel(page);
 
         const measurement = await page.evaluate(() => {
@@ -428,8 +404,9 @@ test.describe('move wheel on touch', () => {
 
     test('tapping the L pill then a spoke casts that move', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await enterDungeon(page);
+        await bootToHub(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
@@ -441,8 +418,12 @@ test.describe('move wheel on touch', () => {
         // Tap (not hold) the L pill — on touch this LATCHES the wheel open.
         await tapOpenWheel(page);
 
-        // It must stay open after the finger lifts — that is the latch.
-        await page.waitForTimeout(400);
+        // It must stay open after the finger lifts — that is the latch. The
+        // thing to let happen is the POINTERUP being processed, which is a
+        // frame, not 400ms: a hold would have closed the wheel on that frame
+        // and a latch does not.
+        await nextFrame(page);
+        await nextFrame(page);
         await expect(page.locator('.wheel')).toBeVisible();
 
         // Every spoke must be fully on screen — a magnified wheel used to
@@ -476,8 +457,9 @@ test.describe('move wheel on touch', () => {
 
     test('tapping outside the spokes cancels without casting', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await enterDungeon(page);
+        await bootToHub(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.dungeonState().phase === 'player',

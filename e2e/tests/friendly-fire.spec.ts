@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { test, expect } from '../helpers/fixtures';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * Friendly-fire warnings (doc 07 §3.5). Room-wide `target: 'all'` moves hit
@@ -11,33 +10,17 @@ import { APP_URL } from '../helpers/app-url';
  * assets are unreachable.
  */
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 test.describe('room-wide moves warn before they catch the team', () => {
-    test('the ground menu tags Surf and confirms when a teammate is in range', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('the ground menu tags Surf and confirms when a teammate is in range', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
         // Squirtle leader with a partner in tow, and Surf in slot 1
+        await game.reset({ starter: { nature: 'Docile', species: 'Squirtle' } });
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
-            await api.completeQuiz('Docile', 'Squirtle');
             await api.recruitPartner('Charmander');
             const leader = (await api.getRoster()).find(
                 (r: { partySlot: number }) => r.partySlot === 0,
@@ -45,14 +28,7 @@ test.describe('room-wide moves warn before they catch the team', () => {
             await api.updateRosterEntry(leader.id, { moves: ['Surf', 'Tackle'] });
         });
 
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => {

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser } from '@playwright/test';
 import {
     boxesAgree,
     isProportional,
@@ -10,7 +10,7 @@ import {
     MAX_UI_MAGNIFICATION,
     computeUiScaleVars,
 } from '@pmd-app/shared/config/ui-scale.config';
-import { APP_URL } from '../helpers/app-url';
+import { openApp } from '../helpers/boot';
 
 /**
  * Proportional-rendering probe (epic: "the game renders equivalently at any
@@ -71,6 +71,10 @@ import { APP_URL } from '../helpers/app-url';
  * dialog-open state through window.__pmdTestApi (openHubStation), matching
  * hub.spec.ts's approach — no CDN-hosted game assets needed, so the probe
  * stays deterministic (no dungeon/hub Phaser scene load).
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): it opens
+ * its own context per resolution, because what it measures is the game as it
+ * came up at that size.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -136,13 +140,6 @@ interface Sample {
     dialogLabelHeight: number;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P/WebSocket
-    // connections open indefinitely, so 'networkidle' never resolves here.
-    await page.goto(APP_URL, { waitUntil: 'load' });
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
-}
 
 /**
  * Boots the game in a fresh, isolated context at `width`x`height`, reaches a
@@ -160,7 +157,7 @@ async function measureAtSize(
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     try {
-        await waitForTestApi(page);
+        await openApp(page);
 
         // The main menu overlay is up as soon as the app boots — no quiz,
         // roster, or CDN-hosted sprite/tileset assets required, which keeps

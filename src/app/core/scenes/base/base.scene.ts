@@ -3,7 +3,7 @@ import { Subject } from 'rxjs';
 import { inject } from '@angular/core';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
-import type { Scenes } from '../../../shared/enums/scenes';
+import { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
 import { EventBus } from '../../../shared/events';
 import type { EventMap } from '../../../shared/events';
@@ -150,6 +150,62 @@ export class BaseScene extends Scene {
         data?: object,
     ): Promise<void> {
         this.transitionToKey(await this.addInjectableSceneIfNotExists(key, SceneClass), data);
+    }
+
+    /**
+     * Back to the square from wherever this scene is (`__pmdTestApi.resetGame`).
+     *
+     * The e2e suite shares ONE page across the tests a worker runs
+     * (`e2e/helpers/fixtures.ts`), so the reset between two tests has to
+     * undo the last one's travel as well as its save. A dungeon has its own
+     * way out (`DungeonScene.leaveDebugRun`, which also stops the run); for
+     * a plot, a district or a house interior there is nothing to stop, and
+     * the honest reset is the transition the road home would have made.
+     *
+     * No `from` data, deliberately: an arrival spawn is a claim about where
+     * the player walked in, and a probe that did not walk anywhere should
+     * stand on the map's default spawn rather than at a road mouth.
+     *
+     * False when the square is not registered — that is the MAIN MENU, and
+     * getting to the hub from there is Play, not a transition.
+     */
+    returnToDebugHub(): boolean {
+        if (this.scene.key === Scenes.HubWorld) return true;
+        if (!this.scene.get(Scenes.HubWorld)) return false;
+        this.transitionToKey(Scenes.HubWorld);
+        return true;
+    }
+
+    /**
+     * Rebuild this scene from the save (`__pmdTestApi.resetGame`).
+     *
+     * A scene reads the save ONCE, in `onCreate`: the square builds its
+     * walker from the leader and never looks again. So an e2e that shares a
+     * page (`e2e/helpers/fixtures.ts`) and changes the leader between tests
+     * gets a square drawing the PREVIOUS leader — which is invisible when
+     * both are 32px Charmanders and very visible when one of them is
+     * Articuno, whose whole point is that its frame is 64 (`large-sprite-
+     * reach.spec.ts` failed on exactly that: "the leader never loaded a real
+     * frame — expected >= 64, received 32").
+     *
+     * `restart()` rather than a transition, because the target is this scene:
+     * Phaser fires SHUTDOWN (so `handleShutdown` runs the normal teardown)
+     * and then `init`/`preload`/`create` again.
+     *
+     * Resolves on that CREATE, and the caller must await it. `currentScene()`
+     * does NOT change across a restart, so a caller that polled the scene key
+     * would be told the square was ready while it was being torn down — which
+     * is how a rebuild produced a blank page and `enterDungeon` launching a
+     * run into a scene that no longer had a `launchRun` to call. `create()`
+     * returning is not the end of the story either (`onCreate` is async and
+     * the leader's sheet is a CDN fetch), so the caller still waits for the
+     * walker afterwards; this is the part only Phaser can report.
+     */
+    rebuildDebugScene(): Promise<void> {
+        return new Promise<void>(resolve => {
+            this.events.once(Phaser.Scenes.Events.CREATE, () => resolve());
+            this.scene.restart();
+        });
     }
 
     /** Transition to an already-registered scene key. */

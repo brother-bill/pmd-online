@@ -1032,6 +1032,33 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
+     * Launch a run without the Dungeon Gate dialog (`__pmdTestApi.enterDungeon`).
+     *
+     * Twenty-three specs used to reach a floor by pressing Enter in a
+     * thirty-second retry loop until the gate answered, clicking a row, and
+     * clicking "Enter!" — three DOM round trips whose only purpose was to
+     * arrive somewhere. This is the SAME `launchRun` the row's click calls, so
+     * the SOS refusal, the parked-expedition resume, the claimed-rescue seed
+     * and the party broadcast all still happen; only the dialog is skipped.
+     * `dungeon-run.spec.ts` is the spec that is about that dialog and still
+     * clicks every part of it.
+     *
+     * A seed goes through `__pmdTestApi.pinNextRunSeed` BEFORE this call, not
+     * through a parameter here: `launchRun` starts the run itself, so a seed
+     * set on `DungeonRunService` beforehand would be overwritten a moment
+     * later (`DungeonRunService.pinNextRunSeed`).
+     *
+     * False for an unknown dungeon id — a probe must not sit through a 90s
+     * scene wait to learn it typo'd one.
+     */
+    async openDebugRun(dungeonId: string): Promise<boolean> {
+        const def = getDungeonById(dungeonId);
+        if (!def) return false;
+        await this.launchRun(def);
+        return true;
+    }
+
+    /**
      * The wayfinding sign at a road (doc 32 §4): what is down there, and —
      * in WORDS, never by colour — which of it is still shut.
      *

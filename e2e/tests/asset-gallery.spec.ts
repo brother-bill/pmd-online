@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
 
 /**
  * The hub asset gallery (design doc 30 §4, ticket A4).
@@ -38,32 +37,7 @@ interface SpriteSnap {
     animKey?: string;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function reachable(page: Page, path: string): Promise<boolean> {
-    return page.evaluate(async (rel: string) => {
-        try {
-            const res = await fetch((window as any).__pmdTestApi.assetUrl(rel), { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    }, path);
-}
-
-/** Quiz → Play → the square, the same way the other hub specs get there. */
-async function enterHub(page: Page): Promise<void> {
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-        { timeout: 90_000 },
-    );
-}
 
 async function sprites(page: Page, substr: string): Promise<SpriteSnap[]> {
     return page.evaluate((needle: string) => {
@@ -96,12 +70,20 @@ async function expectFramesAdvancing(page: Page, substr: string): Promise<void> 
     }).toPass({ timeout: 30_000 });
 }
 
-test.describe('asset gallery (doc 30 §4)', () => {
-    test('plays an icon strip in the square, and the frames advance', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await reachable(page, 'icon/manifest.json')), 'icon/ manifest unreachable');
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
 
-        await enterHub(page);
+test.describe('asset gallery (doc 30 §4)', () => {
+    test('plays an icon strip in the square, and the frames advance', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['icon/manifest.json']);
 
         // Open the panel the way F3 does, and check it actually rendered:
         // the gallery is DOM chrome over a Phaser preview, and half of it
@@ -142,14 +124,10 @@ test.describe('asset gallery (doc 30 §4)', () => {
         await expectFramesAdvancing(page, 'sheet:icon:Sleep.None');
     });
 
-    test('composes a beam along the stage line, and the frames advance', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(
-            !(await reachable(page, 'beam/manifest.json')),
-            'beam/ manifest not published yet',
-        );
+    test('composes a beam along the stage line, and the frames advance', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['beam/manifest.json']);
 
-        await enterHub(page);
         await page.evaluate(() => (window as any).__pmdTestApi.gallery.open('beams'));
         await expect(page.locator('app-debug-asset-gallery')).toBeVisible();
 

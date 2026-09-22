@@ -261,6 +261,86 @@ export class TestApiService {
     }
 
     /**
+     * The persisted half of `resetGame` — every write, and nothing that
+     * needs a frame.
+     *
+     * Split out because the caller runs it with Phaser's loop asleep and a
+     * `finally` that wakes it: a `try` block that is one call is a `try`
+     * block nobody can accidentally add a `waitFor` to.
+     *
+     * Order matters twice over. The save is wiped BEFORE the stores that
+     * cache it are refreshed, or they cache the save that is about to
+     * vanish. And the beats are re-stamped HERE rather than by the caller a
+     * CDP round trip later: the square reacts to the save, so between a
+     * `resetStory` that un-spends `act1.awakening` and a `markStoryBeat`
+     * that spends it again there is a window in which the scene can decide
+     * to play the awakening — which then owns the input for the length of a
+     * cutscene, in a test that asked for none.
+     */
+    /**
+     * Walk an in-flight cutscene to its end, a line at a time.
+     *
+     * There is no abort: a cutscene is an await chain — `runStoryScene` →
+     * `sayStory` → the managed story box — and the only thing that advances
+     * it is the box closing. So this closes it, repeatedly, and each close
+     * resolves the `say()` the script is sitting on. Its `finally` then gives
+     * the walker its input back, restores the camera and puts the station
+     * sitters back, which is why this is better than tearing the scene down
+     * underneath it.
+     *
+     * Runs with Phaser's loop AWAKE (see the caller): a script's staging
+     * beats are Phaser timers and tweens, and they cannot resolve on a parked
+     * loop.
+     *
+     * Bounded by lines rather than by seconds; the longest authored beat is
+     * well inside this, and a cutscene that is somehow unkillable falls
+     * through to the fixture's reboot-the-page path rather than hanging.
+     */
+    /**
+     * The starter `resetGame` last stamped — what decides whether the live
+     * scene is still drawing the right leader. Null before the first reset,
+     * so the first one rebuilds; that is correct, not a rounding error, since
+     * the page was booted by a different code path.
+     */
+    private lastStarterSpecies: string | null = null;
+
+    private async endAnyCutscene(): Promise<void> {
+        const live = () =>
+            (this.scenes.getCurrentScene() as unknown as { cutsceneActive?: boolean } | undefined)
+                ?.cutsceneActive === true;
+        for (let line = 0; line < 400 && live(); line++) {
+            this.dialogs.closeAll();
+            // One task per line — a macrotask, so the close lands after every
+            // microtask the awaiting script is made of.
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+    }
+
+    private async resetPersistedState(opts?: {
+        starter?: { nature: string; species: string } | null;
+        beats?: readonly string[];
+    }): Promise<void> {
+        await this.db.clearRunState();
+        await this.save.resetSave();
+        // `ProgressService` caches the cleared set in SIGNALS, and wiping the
+        // collection underneath it changes nothing it can see. That is not a
+        // tidiness point: the square's Team Alakazam gate reads
+        // `progress.isCleared('tiny-woods')` from that cache and the flag
+        // from the save, so a reset that wiped one and not the other left the
+        // square believing the dungeon was cleared AND the scene unseen —
+        // and the next test, whatever it was, opened on a cutscene that owned
+        // its input (`guild-grounds-round-trip`, "the walker never got its
+        // input back"). `reset()` re-reads and re-publishes both.
+        await this.progress.reset();
+        await this.storyState.resetStory();
+        for (const beat of opts?.beats ?? []) await this.storyState.markBeat(beat);
+        if (opts?.starter) {
+            await this.save.completeQuiz(opts.starter.nature, opts.starter.species);
+        }
+        await this.progression.refresh();
+    }
+
+    /**
      * One unrounded render sample: the camera, the leader and every living
      * local ally, in world AND screen space.
      *
@@ -821,6 +901,13 @@ export class TestApiService {
                 return this.chat.sendTeamTalk(input, true);
             },
             /** The session chat log (ordered, capped) — two-peer e2e asserts. */
+            /**
+             * Would the next line be accepted, or is the send throttle
+             * (`BALANCE.chatRateLimitMs`) still shut? Reading it does not
+             * spend the budget, so a probe spacing two lines can wait on
+             * this instead of out-sleeping the interval.
+             */
+            chatReady: () => this.chat.canSend(),
             chatLog: () =>
                 this.chat.entries().map(e => ({
                     peerId: e.peerId,
@@ -919,8 +1006,15 @@ export class TestApiService {
             highestUnlockedIndex: () => this.progress.highestUnlockedIndex(),
 
             // ─── setup shortcuts (deterministic e2e arrangement) ───
-            completeQuiz: (nature: string, starter: string) =>
-                this.save.completeQuiz(nature, starter),
+            completeQuiz: (nature: string, starter: string) => {
+                // Remembered, so the first `resetGame` of a worker does not
+                // rebuild a square that is already drawing the right leader.
+                // The BOOT stamps the starter through this hook, and without
+                // the note `lastStarterSpecies` would still be null and the
+                // very first reset would restart the scene for nothing.
+                this.lastStarterSpecies = starter;
+                return this.save.completeQuiz(nature, starter);
+            },
             /** The one-time partner pick (doc 13 §13) without the dialog. */
             recruitPartner: (species: string) => this.save.recruitPartner(species),
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
@@ -971,6 +1065,40 @@ export class TestApiService {
              * click; it is consumed by the next run start.
              */
             pinNextRunSeed: (seed: number) => this.run.pinNextRunSeed(seed),
+            /**
+             * Start a run from the square without the Dungeon Gate dialog —
+             * the hub's own `launchRun`, so the SOS refusal, the parked
+             * expedition, the claimed-rescue seed and the party broadcast all
+             * still happen (`HubWorldScene.openDebugRun`).
+             *
+             * This is what `e2e/helpers/boot.ts` uses. `startRun` above is
+             * NOT an entry: it sets the run on the service and changes no
+             * scene at all, so a probe that called it sat in the square with
+             * a run it could not see.
+             *
+             * Pin a seed with `pinNextRunSeed` BEFORE calling this; a seed
+             * handed to `startRun` would be overwritten by the launch.
+             * False when the square is not the live scene, or the id is not
+             * in the registry.
+             */
+            enterDungeon: async (dungeonId: string) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugRun?: (id: string) => Promise<boolean>;
+                };
+                return (await scene?.openDebugRun?.(dungeonId)) ?? false;
+            },
+            /**
+             * Abandon the floor and stand back in the square, parking
+             * nothing (`DungeonScene.leaveDebugRun`). False off a floor.
+             */
+            leaveDungeon: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    leaveDebugRun?: () => void;
+                };
+                if (!scene?.leaveDebugRun) return false;
+                scene.leaveDebugRun();
+                return true;
+            },
             /** Endless mode (pit-config): arm a pit run before entering. */
             startPitRun: (seed?: number) => this.run.startPitRun(seed),
             /** EventBus listener count for an event name (wiring debug). */
@@ -1008,6 +1136,134 @@ export class TestApiService {
              * e.g. resetStory('act1'); no arg wipes everything story.
              */
             resetStory: (scope?: string) => this.storyState.resetStory(scope),
+            /**
+             * Everything a page RELOAD used to buy an e2e test, without the
+             * reload (`e2e/helpers/fixtures.ts`).
+             *
+             * The Playwright suite paid for its isolation in browser
+             * contexts: a fresh context is a fresh IndexedDB, so every spec
+             * got a clean save and paid an Angular bootstrap, an RxDB open
+             * and a full Phaser boot for it — ~120 of those for 92 tests,
+             * and most of a 63-second average test. One shared page can have
+             * the same clean save for the price of this call.
+             *
+             * The order is the whole content of this hook:
+             *
+             *  1. **Nothing owns the input.** A dialog left open by a failed
+             *     test eats the next test's first keypress, and "the wheel
+             *     did not open" is a very expensive way to learn that.
+             *  2. **Off the floor.** `leaveDebugRun` parks nothing — see its
+             *     own doc for why a quicksave here would surface as a
+             *     failure in some later, unrelated spec.
+             *  3. **Wipe, then re-derive.** The save goes first because
+             *     every store below reads it: refresh them in the other
+             *     order and they cache the save that is about to vanish.
+             *
+             * What this does NOT do is put the caller back in the square —
+             * `leaveDebugRun` starts the transition and Phaser finishes it a
+             * frame later, so the CALLER waits on `currentScene()` (which is
+             * a predicate the fixture already owns) rather than this
+             * resolving on a guess.
+             */
+            resetGame: async (opts?: {
+                starter?: { nature: string; species: string } | null;
+                beats?: readonly string[];
+                /** Force (or refuse) the scene rebuild the leader check makes. */
+                rebuild?: boolean;
+            }) => {
+                // A cutscene FIRST, and with the loop still running: it owns
+                // the input for as long as its lines take, and one
+                // `closeAll()` does not stop it — closing a line resolves the
+                // `say()` the cutscene is awaiting and it opens the next one.
+                // A test that ends mid-beat (Team Alakazam plays on hub entry
+                // once tiny-woods is cleared) would otherwise hand the NEXT
+                // test a square whose walker never gets its keys back, and
+                // the failure lands in a spec that never mentioned story.
+                await this.endAnyCutscene();
+
+                this.dialogs.closeAll();
+                // …and the two overlays that are NOT CDK dialogs, so
+                // `closeAll()` cannot see them. Both cover the screen and
+                // swallow pointer events, and `.click()` has no default
+                // timeout — so a gallery left open by `asset-gallery.spec.ts`
+                // surfaced as `bag-stacking` sitting on a click for the full
+                // 90 seconds, with no hint of which test had caused it.
+                this.gallery.setOpen(false);
+                this.homeEditor.close();
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    leaveDebugRun?: () => void;
+                    returnToDebugHub?: () => boolean;
+                    game?: { loop?: { sleep(): void; wake(): void } };
+                };
+                // A floor has its own way out — it also has a RUN to stop —
+                // and everything else (a plot, a district, a house) just
+                // walks home. Both start a transition Phaser finishes a frame
+                // later, which is why the caller waits rather than this.
+                if (scene?.leaveDebugRun) scene.leaveDebugRun();
+                else scene?.returnToDebugHub?.();
+                // …and unconditionally, because a run's MODE outlives the
+                // floor it was fought on: a pit, a raid, a dojo bout and a
+                // spar all live on `DungeonRunService` and only `endRun`
+                // clears them. A test that Rested out of the pit ends in the
+                // square with nothing to `leaveDebugRun`, and the next one to
+                // enter a dungeon would inherit its mode.
+                this.run.endRun();
+
+                /*
+                 * Park the render loop for the duration.
+                 *
+                 * This is not an optimisation, it is the difference between
+                 * the reset being viable at all. Every write below is an
+                 * IndexedDB transaction, and IndexedDB is serviced between
+                 * tasks on the same thread Phaser's RAF loop is saturating:
+                 * measured on a 24-core box, ONE profile upsert costs 3ms
+                 * with the square still staging and 550ms once it is
+                 * standing (the square settles at ~14fps). A reset is a
+                 * dozen of those, so it cost 12 seconds — three times the
+                 * page load it was meant to replace.
+                 *
+                 * Asleep, the same reset is tens of milliseconds. `sleep()`
+                 * stops the RAF and `wake()` restarts it with its own delta
+                 * cool-down, which is the same pair Phaser uses for a
+                 * backgrounded tab, so nothing downstream sees a frame that
+                 * lasted a second.
+                 */
+                const loop = scene?.game?.loop;
+                loop?.sleep();
+                try {
+                    await this.resetPersistedState(opts);
+                } finally {
+                    loop?.wake();
+                }
+
+                this.bindings.reset();
+                this.chat.resetSession();
+                await this.emotes.refresh();
+
+                // A scene reads the save once, in `onCreate`. If the LEADER
+                // changed, the square is still drawing the old one — which
+                // matters the moment two tests want different species (see
+                // `BaseScene.rebuildDebugScene`). Rebuilt only when it did
+                // change, because a rebuild is a scene's whole create cycle
+                // and most resets do not need one.
+                const wanted = opts?.starter?.species ?? null;
+                if (opts?.rebuild ?? wanted !== this.lastStarterSpecies) {
+                    this.lastStarterSpecies = wanted;
+                    await (
+                        this.scenes.getCurrentScene() as unknown as {
+                            rebuildDebugScene?: () => Promise<void>;
+                        }
+                    )?.rebuildDebugScene?.();
+                }
+                return true;
+            },
+            /**
+             * The save wipe on its own (`SaveService.resetSave`) — every
+             * persisted collection back to fresh-install empty, with nothing
+             * else touched. `resetGame` above is what a test harness wants;
+             * this is for a probe that is measuring the wipe itself.
+             */
+            resetSave: () => this.save.resetSave(),
             /** Dungeon-unlock reset: back to dungeon 1, nothing cleared. */
             resetProgress: async () => {
                 await this.progress.reset();

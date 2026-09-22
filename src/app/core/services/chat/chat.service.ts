@@ -326,6 +326,37 @@ export class ChatService {
         return entry !== null;
     }
 
+    /**
+     * Would the next line be accepted, or is the throttle still shut
+     * (e2e — `__pmdTestApi.chatReady`)? Asking does not spend the budget.
+     */
+    canSend(): boolean {
+        return this.chatEnabled && this.throttle.ready(Date.now());
+    }
+
+    /**
+     * Wipe the session's chat state (e2e only — `__pmdTestApi.resetGame`).
+     *
+     * The same four things joining or leaving a party wipes (the effect in
+     * the constructor), plus the send THROTTLE, which that effect does not
+     * touch because a party change is not a reason to forgive a spammer.
+     *
+     * A page reload used to be how the suite got a clean chat: the log is
+     * session-only by design (doc 23) and never persisted, so nothing here
+     * is reachable through the save wipe. Once the suite started sharing a
+     * page, that left two things crossing between tests — a scrollback the
+     * next spec's `chatLog().at(-1)` would read, and a one-second budget
+     * that silently refused the next spec's first emote.
+     */
+    resetSession(): void {
+        this.log.clear();
+        this._entries.set([]);
+        this._unread.set(0);
+        this.pending.clear();
+        this.throttle.reset();
+        this.panelOpen.set(false);
+    }
+
     // ─── receiving ───
 
     private receive(payload: ChatPayload, fromPeerId: string): void {

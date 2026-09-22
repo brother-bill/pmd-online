@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { walkerRested } from '../helpers/walk';
 
 /**
  * A base on real ground (design doc 33 §3, W5a).
@@ -46,23 +46,7 @@ interface BaseReport {
     yard: { origin: { x: number; y: number }; w: number; h: number; blocked: number; placed: number };
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/district/forest.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 function playerPos(page: Page): Promise<{ x: number; y: number } | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.playerPos());
@@ -99,21 +83,15 @@ async function approach(
                   ? 'ArrowDown'
                   : 'ArrowUp';
         await page.keyboard.down(key);
+        // The hold is a COMMAND — 220ms of walking — not a wait on state.
         await page.waitForTimeout(220);
         await page.keyboard.up(key);
-        await page.waitForTimeout(60);
-        pos = (await playerPos(page)) ?? pos;
+        // Read the body once it has come to REST, never after a fixed pause:
+        // a pause is a guess about the host, and in the slow motion a
+        // software renderer produces it reads a walker that is still moving.
+        pos = (await walkerRested(page)) ?? pos;
     }
     return pos;
-}
-
-async function reachHub(page: Page): Promise<void> {
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-        { timeout: 90_000 },
-    );
 }
 
 async function openPlot(page: Page): Promise<void> {
@@ -124,12 +102,20 @@ async function openPlot(page: Page): Promise<void> {
     );
 }
 
-test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () => {
-    test('pick the forest, walk to the door, and put something in the yard', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
 
-        await reachHub(page);
+test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () => {
+    test('pick the forest, walk to the door, and put something in the yard', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/forest.png']);
 
         // A cabin, so there is a house to walk into and a yard to decorate —
         // and the forest, picked the way the Wares row picks it.
@@ -253,11 +239,10 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         expect((await plotBase(page)).yard.blocked).toBeGreaterThan(0);
     });
 
-    test('visiting a base on another camp puts you on THEIR ground', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('visiting a base on another camp puts you on THEIR ground', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/forest.png']);
 
-        await reachHub(page);
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             await api.setHomeTier(1);

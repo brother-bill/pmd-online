@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * Beams in play (design doc 30 §3.3, ticket A5), driven through the real
@@ -36,45 +36,8 @@ const SHEETLESS_ELECTRIC = 'Thunder Shock';
 /** A `beam`-animation move: the shaft draws whether or not a sheet exists. */
 const BEAM_MOVE = 'Ice Beam';
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
-/** Quiz → hub → Tiny Woods → B1F staged, with a live player entity. */
-async function enterDungeon(page: Page): Promise<void> {
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play$/i }).click();
-
-    const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-    await expect(async () => {
-        await page.keyboard.press('Enter');
-        await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
-    await tinyWoods.click();
-    await page.getByRole('button', { name: /enter!/i }).click();
-
-    await page.waitForFunction(
-        () => {
-            const state = (window as any).__pmdTestApi.dungeonState();
-            return state.dungeonActive && state.player !== null;
-        },
-        { timeout: 60_000 },
-    );
-}
 
 /** The engine only takes an action at the player prompt. */
 async function atPlayerPhase(page: Page): Promise<void> {
@@ -90,10 +53,20 @@ async function beamsInLog(page: Page): Promise<{ key: string; column?: boolean }
     );
 }
 
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
+
 test.describe('doc 30 §3.3 beams', () => {
-    test('an Electric move with no sheet draws the Lightning beam', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('an Electric move with no sheet draws the Lightning beam', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
         await enterDungeon(page);
         await atPlayerPhase(page);
 
@@ -131,9 +104,9 @@ test.describe('doc 30 §3.3 beams', () => {
         expect(shock.resolved).toEqual(['Lightning']);
     });
 
-    test('a beam move casts its shaft from the attacker', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('a beam move casts its shaft from the attacker', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
         await enterDungeon(page);
         await atPlayerPhase(page);
 
@@ -158,9 +131,9 @@ test.describe('doc 30 §3.3 beams', () => {
         expect(shaft.to).not.toEqual(shaft.from);
     });
 
-    test('a floor advance plays a white arrival column', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('a floor advance plays a white arrival column', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
         await enterDungeon(page);
         await atPlayerPhase(page);
 

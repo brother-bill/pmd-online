@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Chat bubbles: crisp, and there at all when you are alone (W7a).
@@ -44,6 +44,10 @@ import { APP_URL } from '../helpers/app-url';
  * the one probe W7a asks to be run by hand:
  *
  *   cd apps/pmd-online/e2e && npx playwright test chat-bubble-crispness.spec.ts
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the
+ * bubbles are rastered at the size the canvas was CREATED at, so the
+ * viewport has to be set before the page loads.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -77,28 +81,10 @@ interface BubbleReadout {
     metrics: BubbleMetrics | null;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P/WebSocket
-    // connections open indefinitely, so 'networkidle' never resolves here.
-    await page.goto(APP_URL, { waitUntil: 'load' });
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 async function enterSquare(page: Page): Promise<void> {
-    await waitForTestApi(page);
+    await openApp(page);
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     // Hub ENTRY cutscenes own the input while they run and would eat the
     // keyboard shortcuts under test; spend them first (hub-station-reach's
@@ -191,7 +177,7 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
         page,
     }) => {
         await page.setViewportSize(VIEWPORT);
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
         await enterSquare(page);
 
@@ -260,9 +246,18 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
                 clip: { x: 0, y: 0, width: VIEWPORT.width, height: VIEWPORT.height },
             });
 
-            // The throttle is 1000ms and it applies solo too; wait it out
-            // rather than have the next send silently refuse.
-            await page.waitForTimeout(1200);
+            // The chat throttle (BALANCE.chatRateLimitMs) applies solo too,
+            // and a refused send is SILENT — `sendChat` just answers false,
+            // and the next zoom would then measure the PREVIOUS zoom's bubble.
+            // So ask the engine whether it would take another line rather than
+            // out-sleeping the interval: `chatReady` reads the throttle
+            // without spending it, which a throwaway send would not.
+            await expect
+                .poll(() => page.evaluate(() => (window as any).__pmdTestApi.chatReady()), {
+                    message: 'the chat throttle never reopened',
+                    timeout: 10_000,
+                })
+                .toBe(true);
         }
 
         console.log(
