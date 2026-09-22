@@ -53,9 +53,6 @@ import {
 /** `devices['Desktop Chrome']`'s own viewport — the project default. */
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 } as const;
 
-/** Below this the box is contended and timings mean nothing (see CLAUDE.md). */
-const HEALTHY_FPS = 50;
-
 export interface GameFixture {
     /** The shared page, standing in the square with a fresh save. */
     readonly page: Page;
@@ -92,6 +89,13 @@ export interface ResetOptions {
 interface WorkerGame extends GameFixture {
     page: Page;
     assetsOk: boolean;
+    /**
+     * The context the page lives in — tracked because `resetOrReboot` can
+     * replace BOTH after a test poisons the page, and a teardown that closed
+     * the context it captured at boot would close an already-closed one and
+     * leak the live one.
+     */
+    context: BrowserContext;
 }
 
 /**
@@ -145,9 +149,11 @@ async function resetOrReboot(game: WorkerGame, opts: ResetOptions): Promise<void
     } catch (cause) {
         console.warn(`[fixtures] reset failed, re-booting the shared page: ${cause}`);
     }
-    await game.page.context().close();
-    const { page } = await bootContext(game.page.context().browser()!, opts);
-    game.page = page;
+    const browser = game.context.browser()!;
+    await game.context.close();
+    const replacement = await bootContext(browser, opts);
+    game.context = replacement.context;
+    game.page = replacement.page;
 }
 
 /** A context + a page already standing in the square. */
@@ -168,6 +174,7 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
             const assetsOk = await assetsReachable(page);
             const game: WorkerGame = {
                 page,
+                context,
                 assetsOk,
                 async skipWithoutAssets(paths?: readonly string[]) {
                     const ok = paths
@@ -185,7 +192,7 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
                 },
             };
             await use(game);
-            await context.close();
+            await game.context.close();
         },
         { scope: 'worker' },
     ],
@@ -203,4 +210,4 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
     },
 });
 
-export { expect, devices, HEALTHY_FPS };
+export { expect, devices };
