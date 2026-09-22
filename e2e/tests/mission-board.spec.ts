@@ -4,8 +4,12 @@ import { openApp } from '../helpers/boot';
 /**
  * Mission board e2e (doc 11 §4 hub flow, board slice).
  *
- * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): "the same
- * board across reloads" is a claim about reloads.
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): "an
+ * accepted mission survives a reload" is a claim about reloads.
+ *
+ * The board itself (8–12 missions, the same ids for the same date) is a pure
+ * function of the date, and `pmd-contracts.spec.ts` pins it — generator,
+ * determinism and golden — without a browser.
  */
 
  
@@ -14,19 +18,6 @@ import { openApp } from '../helpers/boot';
 
 
 test.describe('daily mission board', () => {
-    test('the board is deterministic across reloads (shared seeded gen)', async ({ page }) => {
-        await openApp(page);
-        const first = await page.evaluate(() => (window as any).__pmdTestApi.todaysBoard());
-        expect(first.length).toBeGreaterThanOrEqual(8);
-        expect(first.length).toBeLessThanOrEqual(12);
-
-        await openApp(page);
-        const second = await page.evaluate(() => (window as any).__pmdTestApi.todaysBoard());
-        expect(second.map((m: { id: string }) => m.id)).toEqual(
-            first.map((m: { id: string }) => m.id),
-        );
-    });
-
     test('accepting a mission persists it and rejects duplicates', async ({ page }) => {
         await openApp(page);
 

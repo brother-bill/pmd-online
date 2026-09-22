@@ -9,10 +9,21 @@ vi.mock('phaser', async () =>
 import { Subject } from 'rxjs';
 import { CombatResolver } from './combat-resolver';
 import { PlayerEntityAdapter } from './player-entity-adapter';
-import { setGameplayRng, resetGameplayRng } from '../rng';
+import { TurnEngine } from './turn-engine';
+import { EntityGrid } from './entity-grid';
+import { setGameplayRng, resetGameplayRng, seedGameplayRng } from '../rng';
 import { createEntityStats } from './entity-stats-factory';
-import type { ConfusionRedirect, DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
-import type { DungeonPlayer } from '../dungeon-player/dungeon-player';
+import type {
+    ConfusionRedirect,
+    DungeonEntity,
+    EntityAction,
+    EntityStatus,
+    TurnEngineContext,
+} from './entity-types';
+import { DungeonPlayer } from '../dungeon-player/dungeon-player';
+import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import { DIRECTION_OFFSETS } from '../grid-util';
+import { pushLog } from '../../../../../testing/log-text';
 import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 
 function makeEntity(
@@ -179,5 +190,170 @@ describe('confusion redirects menu-selected moves before they animate', () => {
         // The step and the spacebar swing commit inside DungeonPlayer — it
         // needs the same hook the adapter uses for menu moves.
         expect(player.confusionRedirect).toBe(redirect);
+    });
+});
+
+/**
+ * The leader's confusion roll, made at INPUT time (was
+ * `e2e/tests/confusion.spec.ts`). The e2e walked a confused leader twenty
+ * keypresses and asserted it stepped somewhere it was not pointed at least
+ * once, and that the log said "is confused!". That splits into the two
+ * halves below: the engine's roll (`playerConfusionRedirect`, handed to the
+ * input layer by `runTurns` via the adapter — wiring pinned above), and the
+ * input layer committing its step to wherever the roll said.
+ */
+describe('the leader’s confusion roll (doc 07 §1)', () => {
+    const STEPS: Direction8[] = ['right', 'down', 'left', 'up'];
+
+    /** A TurnEngine whose floor is open everywhere except `walls`. */
+    function confusedLeader(confused = true, walls: (x: number, y: number) => boolean = () => false) {
+        const messages: string[] = [];
+        const store = {
+            belly: () => 100,
+            currentWeather: () => null,
+            inventory: () => [],
+            allyTactic: () => 'normal',
+            addMessage: pushLog(messages),
+            syncEntities: vi.fn(),
+        };
+        const leader = {
+            id: 'player',
+            speciesName: 'Charmander',
+            pokemonId: '0004',
+            position: { x: 5, y: 5 },
+            direction: 'right' as const,
+            stats: createEntityStats('Charmander', 5),
+            moves: ['Scratch'],
+            isPlayer: true,
+            isAlly: false,
+            statuses: (confused ? [{ type: 'confusion', turnsLeft: 5 }] : []) as EntityStatus[],
+        };
+        const engine = new TurnEngine(
+            store as never,
+            new EntityGrid(),
+            // DmaType 2 is floor (1 is secondary terrain — water, for a Charmander)
+            { getTileAt: (x: number, y: number) => ({ type: walls(x, y) ? 0 : 2 }) } as never,
+            leader as never,
+            { getTileStateAt: () => null } as never,
+        );
+        const redirect = (engine as never as { playerConfusionRedirect: ConfusionRedirect })
+            .playerConfusionRedirect;
+        return { redirect, messages };
+    }
+
+    it('a confused leader is sent somewhere other than the pressed direction', () => {
+        // Twenty steps like the e2e, on a pinned stream instead of a live one
+        seedGameplayRng(20260922);
+        const { redirect, messages } = confusedLeader();
+        let redirected = 0;
+        for (let step = 0; step < 20; step++) {
+            const pressed = STEPS[step % STEPS.length];
+            const result = redirect('move', pressed);
+            // A redirect is never "the key you pressed" — that comes back null
+            expect(result).not.toBe(pressed);
+            if (result !== null && result !== 'hold') redirected++;
+        }
+
+        expect(redirected).toBeGreaterThan(0);
+        expect(messages.some(m => /is confused!/i.test(m))).toBe(true);
+        expect(messages).toContain('Charmander is confused!');
+    });
+
+    it('an unconfused leader goes where it is pointed, and nothing is logged', () => {
+        seedGameplayRng(20260922);
+        const { redirect, messages } = confusedLeader(false);
+        for (let step = 0; step < 20; step++) {
+            expect(redirect('move', STEPS[step % STEPS.length])).toBeNull();
+        }
+        expect(messages).toEqual([]);
+    });
+
+    it('a redirect into a wall spends the turn holding, not a free re-roll', () => {
+        setGameplayRng(() => 0); // confused roll lands, first direction picked
+        const { redirect } = confusedLeader(true, (x, y) => !(x === 5 && y === 5));
+        expect(redirect('move', 'right')).toBe('hold');
+    });
+});
+
+/**
+ * The input layer's half: `DungeonPlayer`'s movement stream asks the hook
+ * BEFORE the tween starts and commits the step to the redirected tile, so
+ * the sprite and the grid agree on where the leader actually went. Built
+ * over the prototype (as `dungeon-player-appearance.spec` does) because the
+ * constructor mounts Phaser sprites; only the stream's own fields are real.
+ */
+describe('the input layer steps where the confusion roll says', () => {
+    function walker(redirect: ConfusionRedirect | undefined) {
+        const decided: EntityAction[] = [];
+        const player = Object.assign(Object.create(DungeonPlayer.prototype) as object, {
+            destroy$: new Subject<void>(),
+            input$: new Subject<{ dx: number; dy: number; timestamp: number }>(),
+            update$: new Subject<{ time: number; delta: number }>(),
+            keyTaps: { beginFrame: vi.fn() },
+            // The scene's frame event feeds `update$`; this spec ticks it itself
+            scene: { events: { on: vi.fn(), off: vi.fn() } },
+            // No `scene` yet: the frame tick below bails before any polling
+            sprite: {} as { scene?: unknown },
+            shadow: {} as { scene?: unknown },
+            isMoving: false,
+            isAttacking: false,
+            currentGridPosition: { x: 5, y: 5 },
+            currentDirection: 'down',
+            canMoveToWithDiagonalChecks: () => true,
+            startWalkAnimation: vi.fn(),
+            confusionRedirect: redirect,
+            onTurnActionDecided: (action: EntityAction) => decided.push(action),
+        }) as unknown as {
+            input$: Subject<{ dx: number; dy: number; timestamp: number }>;
+            update$: Subject<{ time: number; delta: number }>;
+            destroy$: Subject<void>;
+            sprite: { scene?: unknown };
+            shadow: { scene?: unknown };
+            setupRxJS(): void;
+        };
+        player.setupRxJS();
+        // One frame for `withLatestFrom`, then the sprites are "mounted".
+        player.update$.next({ time: 0, delta: 16 });
+        player.sprite.scene = {};
+        player.shadow.scene = {};
+        return {
+            press(dx: number, dy: number) {
+                player.input$.next({ dx, dy, timestamp: 0 });
+            },
+            decided,
+            teardown: () => player.destroy$.next(),
+        };
+    }
+
+    it('an unconfused press steps onto the pressed tile', () => {
+        const view = walker(() => null);
+        view.press(1, 0);
+        expect(view.decided).toEqual([
+            { type: 'move', direction: 'right', targetPosition: { x: 6, y: 5 } },
+        ]);
+        view.teardown();
+    });
+
+    it('a redirected press steps onto the REDIRECTED tile, facing it', () => {
+        const asked: [string, string][] = [];
+        const view = walker((kind, intended) => {
+            asked.push([kind, intended]);
+            return 'up-left';
+        });
+        view.press(1, 0);
+
+        expect(asked).toEqual([['move', 'right']]);
+        const { x, y } = DIRECTION_OFFSETS['up-left'];
+        expect(view.decided).toEqual([
+            { type: 'move', direction: 'up-left', targetPosition: { x: 5 + x, y: 5 + y } },
+        ]);
+        view.teardown();
+    });
+
+    it("a 'hold' roll spends the turn standing still", () => {
+        const view = walker(() => 'hold');
+        view.press(1, 0);
+        expect(view.decided).toEqual([{ type: 'wait', confused: true }]);
+        view.teardown();
     });
 });

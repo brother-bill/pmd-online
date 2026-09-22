@@ -723,7 +723,7 @@ advantage.
   is rejected by construction (no intent exists).
 - **e2e** (deploy-time only; fleet jobs skip Playwright): walk west → plot →
   tent → return; open editor with keyboard and with `hasTouch` (the
-  `mobile-dialogs.spec.ts` pattern); airplane-mode directory shows the model
+  `ui-scale-probe.spec.ts` phone pattern); airplane-mode directory shows the model
   homes.
 
 ## Definition of done
@@ -732,7 +732,7 @@ advantage.
 - [ ] `feature/plot/west-road.{json,png}` on the CDN with the three model homes; `validate:content` checks it
 - [ ] Interim primitive interior with the `?debug`-only label; tier props for 0–4
 - [x] `pmdHome` collection + Zod `PmdHomeSchema` in `pmd-contracts`; `home?` on the save blob after M-A — shipped (`libs/pmd-contracts/src/home.ts:183`)
-- [x] `'furniture'` category; `FURNITURE_REGISTRY`; `'wares'` shop kind with seeded daily stock; swatches gated on cleared dungeons — shipped (`furniture-registry.ts`, `swatch-registry.ts`, `e2e/tests/plot-wares.spec.ts`)
+- [x] `'furniture'` category; `FURNITURE_REGISTRY`; `'wares'` shop kind with seeded daily stock; swatches gated on cleared dungeons — shipped (`furniture-registry.ts`, `swatch-registry.ts`, `e2e/tests/wares-shelves.spec.ts`)
 - [x] Editor: cursor + palette, all five operations, undo, validator with the door-path rule, autosave + `markDirty` — shipped (`core/services/home/home-editor.store.ts`, `shared/components/overlays/home-editor/`)
 - [ ] All three input worlds, no drag-only operation
 - [ ] Residents from storage-slot roster entries; lines keyed with species variants

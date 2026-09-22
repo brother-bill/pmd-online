@@ -29,8 +29,10 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
  * holds the wiring — that the four column sites inside the turn system
  * actually fire, with the right colour, on the right tile. The remaining
  * sites live in scenes and cutscenes (dungeon entry, the rescue, Lugia and
- * Mewtwo, the hub's two) and are not constructible under jsdom; the floor
- * advance is covered end-to-end instead by `e2e/tests/beam-vfx.spec.ts`.
+ * Mewtwo, the hub's two) and a whole scene is not constructible under jsdom;
+ * the dungeon-entry column (first entry AND every floor advance) is driven
+ * through the scene's own method instead, in
+ * `core/scenes/dungeon/floor-advance.spec.ts`.
  */
 
 interface Beam {

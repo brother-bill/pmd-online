@@ -32,8 +32,7 @@ interface SpriteSnap {
     alpha?: number;
     // The census FLATTENS the animation component — `animPlaying`/`animKey`,
     // not a nested `anims.currentAnim` (see `sceneSprites` in
-    // test-api.service.ts, and the same two fields in `status-badges` and
-    // `asset-gallery`). Reading the Phaser-shaped path here got `undefined`
+    // test-api.service.ts, and the same two fields in `asset-gallery`). Reading the Phaser-shaped path here got `undefined`
     // and `toMatch(undefined)` throws a TypeError rather than failing an
     // assertion, which is why this read as "the flowers never played".
     animPlaying?: boolean;

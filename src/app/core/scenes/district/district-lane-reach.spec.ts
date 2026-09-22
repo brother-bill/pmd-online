@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import NORTH_OBSTACLES from '../../../../testing/fixtures/north-obstacles.json';
 import SOUTH_OBSTACLES from '../../../../testing/fixtures/south-obstacles.json';
-import { OCTANTS, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
-import type { Entrance, ObstacleFixture } from '../../../../testing/station-reach';
+import {
+    INTENT_FACING,
+    OCTANTS,
+    STATION_RADIUS,
+    mapReach,
+} from '../../../../testing/station-reach';
+import type {
+    Entrance,
+    MapReach,
+    ObstacleFixture,
+    PromptTarget,
+    Walk,
+} from '../../../../testing/station-reach';
 import { edgeFacing } from './district-map';
 import type { ColliderSpec } from './district-map';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
@@ -30,14 +41,16 @@ import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
  * is NOT an invariant every station holds: the Guild Grounds' juice bar, music
  * shop and locator are behind the guildhall from every door the map has, and
  * walking round a painted building is the route, not a bug. So this file does
- * three separate jobs instead of one blanket assertion:
+ * separate jobs instead of one blanket assertion:
  *
  * 1. the derived entrance directions are right, and are the ones the scenes
  *    spawn at;
  * 2. the oracle catches the 2026-09-20 wall — re-run against the map as it
  *    actually shipped, `approach` green and `lane` red on the same spot;
  * 3. the lane each mounted station HAS is written down, so an obstacle that
- *    lands in one later flips a named station and says where the walk stops.
+ *    lands in one later flips a named station and says where the walk stops;
+ * 4. the routes two e2e specs used to walk with arrow keys, leg for leg, now
+ *    that the browser warps past them (see the last describe).
  */
 
 const NORTH = NORTH_OBSTACLES as ObstacleFixture;
@@ -282,5 +295,147 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
             const point = marker(NORTH, station.anchor);
             expect(reach.approach(point).octants.length, station.key).toBeGreaterThan(0);
         }
+    });
+});
+
+/**
+ * The walks the browser suite no longer takes (2026-09-22).
+ *
+ * Two e2e specs used to cross these maps with arrow keys to reach a dialog:
+ * `guild-grounds-round-trip` walked to the dojo and back to the south
+ * opening, and `landing-pond-reach` walked past the spring onto the pier, off
+ * it and back. Neither walk was the spec's subject — the round trip now warps
+ * out with `openRoad` and opens the dojo with `openDistrictStation`, and the
+ * pond spec was deleted as a subset of `landing-round-trip` (which still
+ * walks, because the walk is ITS subject). What those walks proved about the
+ * maps is proved here instead, leg for leg, with the same waypoints and the
+ * same tolerances the e2e used, so a collider that lands on one of these
+ * routes names the leg it broke.
+ *
+ * A leg is `MapReach.walk`: the stick held at the waypoint, sliding along
+ * what it meets, never routing round. That is stricter than the e2e's
+ * closed-loop `walkTo`, which re-aims every burst; a route green here is one
+ * a player holding the obvious direction gets down.
+ */
+describe('the walks the browser suite no longer takes (2026-09-22)', () => {
+    interface Leg {
+        to: { x: number; y: number };
+        label: string;
+        within?: number;
+    }
+
+    /** Walk the legs in order; every one has to arrive. Returns the end. */
+    function walkLegs(reach: MapReach, from: { x: number; y: number }, legs: Leg[]): Walk {
+        let walked: Walk = { arrived: true, reason: 'arrives', end: from };
+        for (const leg of legs) {
+            walked = reach.walk(walked.end, leg.to, leg.within);
+            expect(
+                walked.arrived,
+                `${leg.label}: ${walked.reason} at ` +
+                    `(${walked.end.x.toFixed(0)},${walked.end.y.toFixed(0)})`,
+            ).toBe(true);
+        }
+        return walked;
+    }
+
+    describe('the Guild Grounds, spawn-south → the dojo → the road home', () => {
+        const spawn = marker(NORTH, NORTH_DESCRIPTOR.spawns!['hub']);
+        const reach = mapReach(NORTH, spawn);
+        const dojo = marker(NORTH, NORTH_STATIONS.find(s => s.key === 'dojo')!.anchor);
+        const targets: PromptTarget[] = NORTH_STATIONS.map(station => ({
+            key: station.key,
+            ...marker(NORTH, station.anchor),
+        }));
+        const home = NORTH_DESCRIPTOR.exits['hub'];
+        /**
+         * The e2e's lanes: x 152 threads the 48px gap between the mission
+         * hut (ends x 128) and the market's west wall (starts x 176); y 360
+         * is clear from x 112 to x 840 and passes north of the hedge row at
+         * y 384–408 that sits between the plaza and the west lane.
+         */
+        const SOUTH_LANE_X = 152;
+        const CROSS_LANE_Y = 360;
+
+        it('walks up the south lane and along the cross lane to the dojo, prompt up', () => {
+            const atDojo = walkLegs(reach, spawn, [
+                { to: { x: SOUTH_LANE_X, y: 560 }, label: 'up the south lane' },
+                { to: { x: SOUTH_LANE_X, y: CROSS_LANE_Y }, label: 'the cross lane' },
+                { to: dojo, label: 'the dojo', within: 40 },
+            ]);
+            // Pressing E there opened Marowak — the prompt has to name him.
+            expect(reach.promptAt(atDojo.end, targets)).toBe('dojo');
+        });
+
+        it('walks back off the plaza, west, and down through the gap into the road home', () => {
+            const belowTheHuts = walkLegs(reach, dojo, [
+                { to: { x: dojo.x, y: CROSS_LANE_Y }, label: 'north off the plaza' },
+                { to: { x: SOUTH_LANE_X, y: CROSS_LANE_Y }, label: 'the west end of the cross lane' },
+                { to: { x: SOUTH_LANE_X, y: 640 }, label: 'down the south lane, through the gap' },
+            ]);
+            // y 640 with the huts behind it is only reachable through the gap.
+            expect(belowTheHuts.end.y).toBeGreaterThan(600);
+            const out = reach.walkInto(
+                belowTheHuts.end,
+                home.rect!,
+                INTENT_FACING[home.intent!],
+            );
+            expect(out.arrived, `stopped at (${out.end.x},${out.end.y})`).toBe(true);
+        });
+
+        it('lands arrivals already inside the road home, so one held key leaves', () => {
+            // Why the round trip can go home without the walk above: the
+            // square's road puts the player down INSIDE the exit rect, and
+            // standing in it does not depart (`maybeDepart` wants intent),
+            // so holding the intent key from the arrival is the whole leg.
+            const out = reach.walkInto(spawn, home.rect!, INTENT_FACING[home.intent!]);
+            expect(out.arrived).toBe(true);
+            expect(out.end).toEqual(spawn);
+        });
+    });
+
+    describe('the Landing, the spring → the pier → off it → back on', () => {
+        const spawn = marker(SOUTH, SOUTH_DESCRIPTOR.spawns!['hub']);
+        const reach = mapReach(SOUTH, spawn);
+        const targets: PromptTarget[] = SOUTH_STATIONS.map(station => ({
+            key: station.key,
+            ...marker(SOUTH, station.anchor),
+        }));
+        const at = (key: string) => targets.find(target => target.key === key)!;
+
+        it('names the spring beside its plinth, then the pond at the end of the pier', () => {
+            const spring = at('spring');
+            const pond = at('pond');
+            // Arriving, the pier is a real walk away and nothing is offered.
+            expect(Math.hypot(spawn.x - pond.x, spawn.y - pond.y)).toBeGreaterThan(
+                STATION_RADIUS,
+            );
+            expect(reach.promptAt(spawn, targets)).toBeNull();
+
+            // East of the plinth first (a 24² collider under the spring),
+            // then up against it: the prompt names the spring.
+            const bySpring = walkLegs(reach, spawn, [
+                { to: { x: spring.x + 40, y: spring.y }, label: 'east of the spring plinth', within: 24 },
+                { to: spring, label: 'up to the spring', within: 40 },
+            ]);
+            expect(reach.promptAt(bySpring.end, targets)).toBe('spring');
+
+            // Out onto the boards: the prompt names the pond.
+            const onPier = walkLegs(reach, bySpring.end, [
+                { to: pond, label: 'the end of the pier', within: 40 },
+            ]);
+            expect(reach.promptAt(onPier.end, targets)).toBe('pond');
+
+            // Back up the beach: out of the pond's reach…
+            const offPier = walkLegs(reach, onPier.end, [
+                { to: { x: pond.x, y: pond.y - 120 }, label: 'back up the beach', within: 32 },
+            ]);
+            expect(reach.promptAt(offPier.end, targets)).not.toBe('pond');
+
+            // …and out again, which is the walk a player actually makes.
+            const again = walkLegs(reach, offPier.end, [
+                { to: pond, label: 'the pier again', within: 40 },
+            ]);
+            expect(reach.promptAt(again.end, targets)).toBe('pond');
+        });
     });
 });

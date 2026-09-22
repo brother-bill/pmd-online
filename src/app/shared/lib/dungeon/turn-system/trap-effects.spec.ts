@@ -29,6 +29,10 @@ import { PPTracker } from './pp-tracker';
 import { StatusEngine, hasStatus } from './status-engine';
 import { TileInteractionHandler } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
+import { TurnEngine } from './turn-engine';
+import { EntityGrid } from './entity-grid';
+import { Tile, TerrainType } from '../../dungeon-mystery';
+import type { EntityAction } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
 
 /** A floor whose every tile carries a trap (one `f_trap` per tile). */
@@ -458,6 +462,44 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
     });
 
     /**
+     * The leader walking onto a trap laid next to it (was `e2e/tests/
+     * trap-step.spec.ts`, which laid it with `placeTrap` → `setTrapAt`, the
+     * same call as here). The log names what sprang, and TRAP_TRIGGERED
+     * carries the tile to the scene, which draws the sprite there —
+     * `src/app/core/scenes/dungeon/trap-draw.spec.ts` is that half. That the
+     * leader's committed step REACHES `checkTile` is the engine-loop block
+     * at the bottom of this file.
+     */
+    it('the leader stepping onto a laid Mud Trap springs it and asks for its sprite', () => {
+        const { handler, context, messages, store } = floor(TrapType.Mud);
+        const leader = entity({ id: 'player', isPlayer: true, speciesName: 'Charmander' });
+        leader.stats.types = ['Fire']; // grounded — nothing to float it over
+        const emit = vi.spyOn(EventBus, 'emit');
+
+        const result = handler.checkTile(leader, { x: 2, y: 2 }, context);
+
+        expect(result).toEqual({ type: 'trap', trapType: TrapType.Mud });
+        expect(messages.some(line => /Mud Trap/.test(line))).toBe(true);
+        expect(emit).toHaveBeenCalledWith(AppEvents.TRAP_TRIGGERED, {
+            x: 2,
+            y: 2,
+            trapType: TrapType.Mud,
+        });
+        // …and the effect it names lands on the stepper
+        new TrapEffectHandler(store as never, new StatusEngine(() => 0.5)).applyTrapEffect(
+            result.trapType!,
+            leader,
+            context,
+        );
+        expect(
+            (['atk', 'def', 'spAtk', 'spDef'] as const).some(
+                key => leader.stats.statStages[key] < DEFAULT_PMD_STAT_STAGES[key],
+            ),
+        ).toBe(true);
+        emit.mockRestore();
+    });
+
+    /**
      * Springing a trap does not use it up (owner report 2026-09-22). A
      * `revealed` trap used to return `none` here, which made the first step
      * onto one the only one that ever counted: the Slow Trap you had just
@@ -604,5 +646,113 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
     it('names what it sprang the way the log prints it', () => {
         expect(trapDisplayName(TrapType.Slumber)).toBe('Slumber Trap');
         expect(trapDisplayName(TrapType.WonderTile)).toBe('Wonder Tile');
+    });
+});
+
+/**
+ * The same trap through the real run loop (was `e2e/tests/trap-step.spec.ts`,
+ * whose point was that the trap fires from the tile handler on a COMMITTED
+ * step, not from a synthetic call). The leader's prompt answers one move onto
+ * the laid tile, exactly the action `DungeonPlayer.startMovement` publishes
+ * off a keypress (`confusion.spec.ts` pins that half); everything after it —
+ * commit, `checkTile`, `resolveTrap` — is the engine's own movement branch.
+ */
+describe('a committed leader step springs the trap underfoot (engine loop)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /** A 6×3 corridor, row 1 walkable, one Mud Trap laid at (2,1). */
+    function corridor() {
+        const tiles: Tile[][] = [];
+        for (let x = 0; x < 6; x++) {
+            tiles[x] = [];
+            for (let y = 0; y < 3; y++) {
+                const tile = new Tile();
+                tile.terrain_flags.terrain_type =
+                    y === 1 ? TerrainType.TERRAIN_NORMAL : TerrainType.TERRAIN_WALL;
+                tile.room_index = 0xff;
+                tiles[x][y] = tile;
+            }
+        }
+        const state = new DungeonStateManager();
+        state.processGenerationResult(tiles);
+        // What `DungeonScene.placeDebugTrap` (the e2e's `placeTrap`) does
+        state.setTrapAt(2, 1, TrapType.Mud);
+        return state;
+    }
+
+    it('logs what sprang, draws it, and the Mud lands on the leader', async () => {
+        let turns = 0;
+        const messages: string[] = [];
+        const store = {
+            dungeonActive: () => turns < 1,
+            turnNumber: () => turns,
+            advanceTurn: () => {
+                turns++;
+            },
+            floorNumber: () => 1,
+            belly: () => 100,
+            depleteBelly: vi.fn(),
+            currentWeather: () => null,
+            tickWeather: vi.fn(() => null),
+            inventory: () => [],
+            setMaxBelly: vi.fn(),
+            markExplored: vi.fn(),
+            setMinimapPois: vi.fn(),
+            syncEntities: vi.fn(),
+            setPhase: vi.fn(),
+            terrainData: () => null,
+            addMessage: pushLog(messages),
+        };
+        const leader = {
+            id: 'player',
+            speciesName: 'Charmander',
+            pokemonId: '0004',
+            position: { x: 1, y: 1 },
+            direction: 'right' as const,
+            stats: createEntityStats('Charmander', 10),
+            moves: ['Scratch'],
+            isPlayer: true,
+            isAlly: false,
+            statuses: [] as { type: string; turnsLeft: number }[],
+            setConfusionRedirect: vi.fn(),
+            waitForAction: () =>
+                Promise.resolve<EntityAction>({
+                    type: 'move',
+                    direction: 'right',
+                    targetPosition: { x: 2, y: 1 },
+                }),
+            executeAction: () => Promise.resolve(),
+            tickIdleWait: () => false,
+            lockInput: vi.fn(),
+        };
+        const grid = new EntityGrid();
+        grid.add(leader as never);
+        const engine = new TurnEngine(
+            store as never,
+            grid,
+            { getTileAt: (_x: number, y: number) => ({ type: y === 1 ? 2 : 0, roomIndex: 0xff }) } as never,
+            leader as never,
+            corridor() as never,
+        );
+        vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame')
+            .mockResolvedValue();
+        vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs')
+            .mockResolvedValue();
+        const emit = vi.spyOn(EventBus, 'emit');
+
+        await engine.run();
+
+        expect(leader.position).toEqual({ x: 2, y: 1 });
+        expect(messages.some(line => /Mud Trap/.test(line))).toBe(true);
+        expect(emit).toHaveBeenCalledWith(AppEvents.TRAP_TRIGGERED, {
+            x: 2,
+            y: 1,
+            trapType: TrapType.Mud,
+        });
+        expect(
+            (['atk', 'def', 'spAtk', 'spDef'] as const).some(
+                key => leader.stats.statStages[key] < DEFAULT_PMD_STAT_STAGES[key],
+            ),
+        ).toBe(true);
     });
 });

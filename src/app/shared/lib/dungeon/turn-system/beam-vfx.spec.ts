@@ -6,8 +6,14 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import { beamGeometryFor, emitMoveVfx, vfxHitsFromResults } from './combat-vfx';
+import { getPMDMove } from '../../pokemon-data/pmd-move-adapter';
+import { playParticleEvent } from '../particle/play-particle-event';
+import type { PlayParticleEvent } from '../particle/play-particle-event';
+import { ParticleLoaderService } from '../particle/particle-loader.service';
+import type { ParticleManifest } from '../particle/particle-loader.service';
 import { EventBus, AppEvents } from '../../../events';
 import { tileToWorld } from '../../../config/dungeon.config';
 import { BEAM_HOLD_MS, BEAM_WHIFF_TILES } from '../../../config/beam-vfx.config';
@@ -269,5 +275,125 @@ describe('A5 — the geometry is replayable on the wire', () => {
         expect(beamGeometryFor({})).toBeNull();
         expect(beamGeometryFor({ attacker: { x: 1, y: 1 } })).toBeNull();
         expect(beamGeometryFor({ beamShape: 'column', attacker: { x: 1, y: 1 } })).toBeNull();
+    });
+});
+
+/**
+ * A move as the move TABLE authors it, whiffed by an attacker facing
+ * `right` from (4,6) — the result the combat resolver hands the VFX layer
+ * (`moveVfx` + `attackerPosition`), with nothing in range to name a target.
+ */
+function whiffed(moveName: string): CombatResult[] {
+    const move = getPMDMove(moveName);
+    return [
+        {
+            hit: false,
+            damage: 0,
+            messages: [],
+            targetDefeated: false,
+            particleKey: move.particleKey,
+            particleFallbackKey: move.particleFallbackKey,
+            animationType: move.animationType,
+            beamKey: move.beamKey,
+            beamFallbackKey: move.beamFallbackKey,
+            beamShape: move.beamShape,
+            attackerPosition: { x: 4, y: 6 },
+        },
+    ] as unknown as CombatResult[];
+}
+
+const CASTER = { x: 4, y: 6 };
+
+/**
+ * These two were `e2e/tests/beam-vfx.spec.ts`, which cast the moves through
+ * `__pmdTestApi.useMove` on a live floor and read the scene's particle log.
+ * Every step of that path below the scene's EventBus subscription is a pure
+ * function, so it is walked here end to end instead: move table → combat
+ * result → `vfxHitsFromResults` (the wire) → `emitMoveVfx` → the render-time
+ * resolution in `playParticleEvent`, which is what fed the log's
+ * `particle-resolved` rows.
+ *
+ * What is NOT here, deliberately: whether the LIVE CDN manifest lacks a
+ * `Thunder_Shock` sheet. That is a fact about the asset host, not the code —
+ * `type-particle-fallback.ts` records the audit — and the manifest below is
+ * the hand-made one every particle spec uses.
+ */
+describe('A5 — Thunder Shock, table to render (was e2e beam-vfx)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    it('asks for its own sheet first, carrying the Lightning fallback on the request', () => {
+        const events = captured(() => emitMoveVfx(vfxHitsFromResults(whiffed('Thunder Shock')), 'right'));
+        const requested = particles(events).find(p => p['key'] === 'Thunder_Shock');
+        expect(requested, 'the move asked for its own sheet first').toBeDefined();
+        expect((requested!['beamFallback'] as { key: string }).key).toBe('Lightning');
+        // Whiff or hit, the cast renders: no beam is drawn up front — the
+        // fallback is decided at render time, per client.
+        expect(beams(events)).toEqual([]);
+    });
+
+    it("renders the Lightning beam, reported under the beam's key, when the sheet is missing", async () => {
+        const [request] = particles(
+            captured(() => emitMoveVfx(vfxHitsFromResults(whiffed('Thunder Shock')), 'right')),
+        ) as unknown as PlayParticleEvent[];
+
+        TestBed.configureTestingModule({});
+        const loader = TestBed.inject(ParticleLoaderService);
+        // The type burst is there; `Thunder_Shock` is not.
+        const manifest: ParticleManifest = {
+            version: 'spec',
+            count: 1,
+            particles: [
+                {
+                    key: 'Spark.None',
+                    name: 'Spark',
+                    image: 'Spark.None.png',
+                    json: 'Spark.None.json',
+                    rows: 1,
+                    frames_per_row: 4,
+                    frame_width: 32,
+                    frame_height: 32,
+                    row_directions: ['down'],
+                    flip_hint: false,
+                },
+            ],
+        };
+        (loader as unknown as { manifest: ParticleManifest }).manifest = manifest;
+        const playTo = vi.spyOn(loader, 'playTo').mockResolvedValue(undefined as never);
+        const playOnceAt = vi.spyOn(loader, 'playOnceAt').mockResolvedValue(undefined as never);
+
+        const resolved: { key: string; keys: string[]; usedFallback: boolean }[] = [];
+        const drawn: Record<string, unknown>[] = [];
+        const listener = (data: Record<string, unknown>) => void drawn.push(data);
+        EventBus.on(AppEvents.PLAY_BEAM, listener);
+        try {
+            await playParticleEvent({} as never, loader, request, { x: 0, y: 0 }, {
+                onResolved: (key, keys, usedFallback) => resolved.push({ key, keys, usedFallback }),
+            });
+        } finally {
+            EventBus.off(AppEvents.PLAY_BEAM, listener);
+        }
+
+        expect(resolved).toEqual([{ key: 'Thunder_Shock', keys: ['Lightning'], usedFallback: true }]);
+        expect(drawn.map(b => b['key'])).toEqual(['Lightning']);
+        // The beam stands in for the burst; the puff is not also played.
+        expect(playTo).not.toHaveBeenCalled();
+        expect(playOnceAt).not.toHaveBeenCalled();
+    });
+});
+
+describe('A5 — Ice Beam casts its shaft from the attacker (was e2e beam-vfx)', () => {
+    it('one line cast, starting on the caster tile and running away from it', () => {
+        const shafts = beams(
+            captured(() => emitMoveVfx(vfxHitsFromResults(whiffed('Ice Beam')), 'right')),
+        ).filter(b => b['key'] === 'Beam');
+        expect(shafts).toHaveLength(1);
+        const [shaft] = shafts;
+        // A cast, not a column: it starts on the attacker's own tile.
+        expect(shaft['column']).toBe(false);
+        expect(tileAt(shaft, 'from')).toEqual(CASTER);
+        expect(tileAt(shaft, 'to')).not.toEqual(CASTER);
     });
 });

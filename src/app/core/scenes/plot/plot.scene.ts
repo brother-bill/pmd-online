@@ -1783,25 +1783,41 @@ export class PlotScene extends DistrictScene {
             });
             return;
         }
-        switch (this.nearestTarget) {
+        if (this.nearestTarget && this.openAnchor(this.nearestTarget)) return;
+        // Outside, with no anchor in reach: the yard's own furniture answers.
+        this.dispatch(this.yardInteraction, this.yardOrigin);
+    }
+
+    /**
+     * What walking up to one of the camp's own points and pressing E does —
+     * `DistrictScene`'s hook, so `__pmdTestApi.openDistrictStation` runs the
+     * plot's real handler (the wares e2e opens the stall this way) instead of
+     * the base class's no-op.
+     */
+    protected override async openStation(key: string): Promise<void> {
+        this.openAnchor(key);
+    }
+
+    /** Open the anchor named `key`; false when it is not one of the camp's. */
+    private openAnchor(key: string): boolean {
+        switch (key) {
             case 'door':
                 void this.enterInterior();
-                return;
+                return true;
             case 'sign':
                 void this.openVisitDialog();
-                return;
+                return true;
             case 'pond':
                 void this.sayLines(['story.home.plot.pond.1']);
-                return;
+                return true;
             case 'wares':
                 // The furniture counter, opened with the same `kind` the
                 // square's row opened (doc 32 §3 moved the stall, not the
                 // shop): ten category shelves of decoration stock.
                 this.openHomeDialog(KecleonShopDialogComponent, { kind: 'wares' });
-                return;
+                return true;
         }
-        // Outside, with no anchor in reach: the yard's own furniture answers.
-        this.dispatch(this.yardInteraction, this.yardOrigin);
+        return false;
     }
 
     // ─── the walk-up verbs (doc 31 §2.3, D2) ───
