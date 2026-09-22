@@ -59,7 +59,7 @@ function withTimeout(label, promise, ms) {
 
 async function boot(page) {
     say('booting…');
-    await page.goto(BASE + '/?debug');
+    await page.goto(BASE + '/?debug&title=0');
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!window.__pmdTestApi, { timeout: 30000 });
     say('test api up');

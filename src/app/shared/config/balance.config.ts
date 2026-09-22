@@ -150,6 +150,35 @@ export const BALANCE = {
      */
     multiplayerXpShare: 'full' as 'full' | 'split',
 
+    /**
+     * The front door (doc 40): loading screen → intro film → title screen.
+     *
+     * Every number here is presentation or a give-up bound; none of it is
+     * balance, and none of it may become a gate. The caps in particular are
+     * the rule that a slow CDN costs a player a bounded wait and then the
+     * next screen — never an indefinite bar.
+     */
+    titleSequence: {
+        /**
+         * How long the intro `<video>` gets to reach `canplay` before the
+         * loading screen gives up and goes to the title instead. The file is
+         * ~19s of 16:9 video, so a cold fetch on a poor connection genuinely
+         * can miss this — which is the outcome the fallback is FOR.
+         */
+        videoReadyCapMs: 8000,
+        /** Bound on the font + translations waits — both are normally instant. */
+        assetReadyCapMs: 8000,
+        /** Bound on warming the three front-door tracks to `canplaythrough`. */
+        bgmReadyCapMs: 6000,
+        /** Intro→title and title→menu fades, and the title BGM's fade-out. */
+        fadeMs: 400,
+        /** Prompt blink period; steady at full alpha under reduced motion. */
+        blinkMs: 800,
+        blinkMinAlpha: 0.25,
+        /** The "Skip ▸" hint appears this long into the film, not at 0. */
+        skipHintDelayMs: 1000,
+    },
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).

@@ -8,6 +8,7 @@ import {
     walkRoute,
     walkTo,
 } from '../helpers/walk';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * The north road goes both ways, and the dojo is up it (doc 32 §2–§4, H2).
@@ -115,7 +116,7 @@ const SOUTH_LANE_X = 152;
 const BELOW_THE_HUTS = { x: SOUTH_LANE_X, y: 640 };
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { Leg } from '../helpers/walk';
 import { playerPos, waitForPlayerControl, walkIntoExit, walkRoute } from '../helpers/walk';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * The south road goes both ways, and the pier is down it (doc 32 §2–§4, H3).
@@ -95,7 +96,7 @@ const TO_THE_OPENING: readonly Leg[] = [
 ];
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

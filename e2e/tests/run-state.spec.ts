@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Run-state quicksave e2e (doc 05 §4): the RxDB doc that powers
@@ -12,7 +13,7 @@ import type { Page } from '@playwright/test';
 // hook via window inside each callback, never via Node-scope helpers.
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

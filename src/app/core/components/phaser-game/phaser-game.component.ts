@@ -1,10 +1,19 @@
 import Phaser from 'phaser';
 import { SparArenaEntryService } from '../../services/party/spar-arena-entry.service';
 import { PartyRejoinService } from '../../services/party/party-rejoin.service';
-import type { OnDestroy, OnInit } from '@angular/core';
-import { ChangeDetectionStrategy, Component, effect, inject, isDevMode } from '@angular/core';
+import type { AfterViewInit, ElementRef, OnDestroy, OnInit } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    effect,
+    inject,
+    isDevMode,
+    viewChild,
+} from '@angular/core';
 import { BootScene } from '../../scenes';
 import { PreloaderScene } from '../../scenes';
+import { IntroScene } from '../../scenes';
+import { TitleScene } from '../../scenes';
 import { CommonModule } from '@angular/common';
 import { BaseUiOverlayComponent } from './base-ui/base-ui-overlay.component';
 import { SceneService } from '../../services/scene/scene.service';
@@ -26,6 +35,7 @@ import { PartyRejoinBannerComponent } from '../../../shared/components/overlays/
 import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser-gamepad';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
+import { TitleVideoService } from '../../services/title-video/title-video.service';
 
 @Component({
     selector: 'app-phaser-game',
@@ -43,7 +53,7 @@ import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PhaserGameComponent implements OnInit, OnDestroy {
+export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly touchDevice = inject(TouchDeviceService);
     private readonly injectableService = inject(InjectableService);
     private readonly sceneService = inject(SceneService);
@@ -51,6 +61,10 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
     private readonly uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
     private readonly assetService = inject(AssetService);
     private readonly audioSettings = inject(AudioSettingsService);
+    private readonly titleVideo = inject(TitleVideoService);
+
+    /** The intro film's layer (doc 40 §3) — above the canvas, below nothing. */
+    protected readonly introLayer = viewChild<ElementRef<HTMLDivElement>>('introLayer');
 
     //  https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
     private config: Phaser.Types.Core.GameConfig = {
@@ -128,9 +142,14 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
                 map(s => s.status !== 'loading'), // "true" once attempt is done
             ),
         ]).pipe(
+            // Order follows the combineLatest above: scene, TRANSLATIONS,
+            // FONT, border. The middle two were named the other way round
+            // until 2026-09-22 — harmless only because the gate ANDs all
+            // four, and exactly the kind of thing that stops being harmless
+            // the first time someone reads one of them on its own.
             map(
-                ([sceneReady, fontReady, translationReady, borderReady]) =>
-                    sceneReady && fontReady && translationReady && borderReady,
+                ([sceneReady, translationReady, fontReady, borderReady]) =>
+                    sceneReady && translationReady && fontReady && borderReady,
             ),
         );
     }
@@ -169,14 +188,35 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
         clearTimeout(this.resizeDebounce);
     }
 
+    /**
+     * The intro film's layer is DECLARED in this component's template (one
+     * place to read what sits above the canvas) and OWNED by the service,
+     * whose element outlives three Phaser scenes — see TitleVideoService.
+     *
+     * Attached here rather than in `ngOnInit` because a `viewChild` is not
+     * resolved yet at that point. Angular runs this in the same synchronous
+     * change-detection pass, and Phaser boots its first scene a frame later
+     * (`SceneManager.bootQueue` waits on the game's READY event), so the
+     * preloader always finds the host.
+     */
+    ngAfterViewInit() {
+        const layer = this.introLayer()?.nativeElement;
+        if (layer) this.titleVideo.attach(layer);
+    }
+
     ngOnInit() {
         if (this.touchDevice.isTouchDevice()) {
             window.addEventListener('resize', this.onViewportResize);
         }
-        const preloader = new PreloaderScene(
+        // The front door, in the order it happens (doc 40): Boot → Preloader
+        // → Intro → Title → MainMenu. Every one of them is DI-constructed so
+        // its `inject()` calls resolve; the preloader registers the three it
+        // is handed and decides which of them the player actually sees.
+        const preloader = this.injectableService.createInjectableClass(PreloaderScene, [
+            this.injectableService.createInjectableClass(IntroScene),
+            this.injectableService.createInjectableClass(TitleScene),
             this.injectableService.createInjectableClass(MainMenuScene),
-            this.assetService,
-        );
+        ]);
         this.config.scene = new BootScene(preloader, this.assetService);
         patchPhaserGamepadPlugin();
         this.game = new Phaser.Game({ ...this.config });

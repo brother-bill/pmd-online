@@ -3696,5 +3696,32 @@
                 "called-help": "{{name}} called for help!"
             }
         }
+    },
+    "title": {
+        "game": "PMD Online",
+        "footer": "Fan project · Pokémon © Nintendo / Creatures / GAME FREAK",
+        "boot": {
+            "assets": "Loading…",
+            "text": "Reading the guidebook…",
+            "font": "Setting the type…",
+            "music": "Tuning the instruments…",
+            "video": "Threading the film…",
+            "ready": "Ready"
+        },
+        "gate": {
+            "keyboard": "Press any key",
+            "gamepad": "Press START",
+            "touch": "Tap to begin"
+        },
+        "intro": {
+            "skip": "Skip",
+            "skip_aria": "Skip the intro: press Enter, Escape, the A or START button, or tap the screen",
+            "aria": "Opening film"
+        },
+        "prompt": {
+            "keyboard": "Press Enter",
+            "gamepad": "Press START",
+            "touch": "Tap to start"
+        }
     }
 }
