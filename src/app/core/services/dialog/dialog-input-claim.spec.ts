@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { DialogService } from './dialog.service';
 
@@ -121,6 +121,67 @@ describe('DialogService.claimInput — a panel that takes the pad', () => {
         padDown(PAD.DOWN);
         padDown(PAD.UP);
         expect(keys).toEqual(['ArrowDown', 'ArrowUp']);
+    });
+
+    it('drives a claim with NO dialog under it — the Stadium results panel', () => {
+        // The other claimant in the app is opened from inside a dialog, which
+        // is why both bridges used to stand down on "no dialog is open" and
+        // nobody noticed. `RhythmOverlayComponent`'s results panel is inline
+        // on the canvas overlay: there is no pane, so the claim is the only
+        // thing saying a menu is up, and without this the d-pad walked
+        // nothing and Ⓑ did nothing at all.
+        // jsdom pins `offsetParent` to null, and the roving walk filters its
+        // ring by it — left alone the panel reads as having no controls and
+        // the walk below would pass vacuously. Restored at the end: a
+        // prototype patch is worker-wide, and specs share workers.
+        const descriptor = Object.getOwnPropertyDescriptor(
+            HTMLElement.prototype,
+            'offsetParent',
+        );
+        Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+            configurable: true,
+            get(this: HTMLElement) {
+                return this.parentElement;
+            },
+        });
+        onTestFinished(() => {
+            if (descriptor) {
+                Object.defineProperty(HTMLElement.prototype, 'offsetParent', descriptor);
+            } else {
+                delete (HTMLElement.prototype as unknown as Record<string, unknown>)[
+                    'offsetParent'
+                ];
+            }
+        });
+
+        const cancel = vi.fn();
+        const clicked = vi.fn();
+        panelButton.addEventListener('click', clicked);
+        // The row menu's attribute would send the d-pad to the panel's own
+        // keydown handler; this panel has none and wants the roving walk.
+        panel.removeAttribute('data-pmd-arrow-owner');
+        const second = document.createElement('button');
+        second.type = 'button';
+        panel.appendChild(second);
+
+        const release = service.claimInput({ element: panel, cancel });
+
+        panelButton.focus();
+        padDown(PAD.DOWN);
+        expect(document.activeElement).toBe(second);
+        padDown(PAD.UP);
+        expect(document.activeElement).toBe(panelButton);
+        padDown(PAD.CONFIRM);
+        expect(clicked).toHaveBeenCalledTimes(1);
+        padDown(PAD.CANCEL);
+        expect(cancel).toHaveBeenCalledTimes(1);
+
+        // …and with the claim gone there is nothing to drive again.
+        release();
+        padDown(PAD.CANCEL);
+        padDown(PAD.CONFIRM);
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(clicked).toHaveBeenCalledTimes(1);
     });
 
     it('is a stack: the innermost claim answers B, and releasing restores the one under it', () => {
