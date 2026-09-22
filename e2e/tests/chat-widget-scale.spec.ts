@@ -33,6 +33,21 @@ import { APP_URL } from '../helpers/app-url';
  *    rendered DOM plus its accessibility wiring (4.1.2). The bubble-crispness
  *    half of the same playtest lives in `chat-bubble-crispness.spec.ts`.
  *
+ * 3. **Sending closes the composer (#201, 2026-09-21).** Owner: "once you
+ *    send the input, it should close the text input and go back to the very
+ *    transparent background view." The widget has two states now — composing
+ *    and RESTING — and `sendTeamTalk` ends the composing one
+ *    (`chat-widget.component.ts`, `onInputKeydown` → `sendTeamTalk` →
+ *    `closePanel`). In the SQUARE, resting is the PILL: the panel only keeps
+ *    a transparent log behind it while a dungeon run is active
+ *    (`!chat.panelOpen() && !store.dungeonActive()` in the template), so
+ *    after Enter there is no `.chat-log` on screen to read the sent line out
+ *    of. This file used to assert the line straight off the still-open panel
+ *    and went red the day #201 landed; it asserts the composer CLOSED now,
+ *    then re-opens it with the same key a player would and reads the
+ *    transcript there — which is also where `logEntry` is measured, the one
+ *    state that renders a chat row at all in the hub.
+ *
  * Also confirmed here, unchanged: a sent line bubbles over your own Pokemon
  * in the square (hub-world.scene.ts's CHAT_BUBBLE handler). The bubbles are
  * timed canvas text, so it is read through `__pmdTestApi.chatBubbleCount()`,
@@ -299,6 +314,15 @@ async function measurePass(
             // a player would — the line is in the transcript either way, and
             // the transcript is what the last measurement needs on screen.
             await expect(panel, 'a sent line closes the composer (#201)').toBeHidden();
+            // ...and name what resting IS here, because the square's answer is
+            // not the dungeon's: the template renders the pill INSTEAD of the
+            // panel outside a run (`!panelOpen() && !dungeonActive()`), so the
+            // transparent log #201 describes is a dungeon-only state. A panel
+            // that merely went transparent would pass the line above.
+            await expect(
+                live.locator('.chat-pill'),
+                'resting in the square is the pill, not a faded panel',
+            ).toBeVisible();
             await live.keyboard.press('y');
             await expect(panel).toBeVisible();
 
