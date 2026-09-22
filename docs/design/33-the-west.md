@@ -1,5 +1,7 @@
 # 33 — The West: a base on real ground, a house you walk through
 
+_Provenance: **written by the owner** (PR #109, 2026-09-15, from the owner's playtest of the same day). Fleet jobs have since edited it in place as each part shipped._
+
 _2026-09-15. The owner, after the north and south districts landed: "I want
 to completely redo the West map that houses the base building and
 decoration. The stone house in the north map could be a nicer base for

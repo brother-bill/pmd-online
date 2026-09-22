@@ -272,6 +272,71 @@ describe('useItem — targets that must not be honoured', () => {
     });
 });
 
+/**
+ * Muzzled (doc 30 §1.1, G4d) meets the target picker.
+ *
+ * The two features landed on the same six lines of `useItem` and compose on
+ * one question: whose mouth is the muzzle on? "Cannot eat" is a fact about
+ * the EATER, so the gate moved onto the resolved target — a muzzled leader
+ * can still feed the partner, a muzzled partner refuses what is held out to
+ * them, and with no target picked the two are the same Pokémon, which is the
+ * gate exactly as it shipped.
+ */
+describe('useItem — a muzzle belongs to the eater, not the bag', () => {
+    const muzzle = (entity: DungeonEntity) => {
+        entity.statuses = [{ type: 'muzzled', turnsLeft: 5 } as never];
+    };
+
+    it('still refuses a muzzled leader eating for themself (the shipped gate)', async () => {
+        const { leader, ally } = makeParty();
+        muzzle(leader);
+        leader.stats.hp = 5;
+        const h = makeHarness(['oran_berry'], [ally], leader);
+
+        expect(await h.handler.useItem('oran_berry', leader, h.context)).toBe(false);
+        expect(h.keys()).toContain('dungeon.log.status.muzzled.blocked');
+        expect(leader.stats.hp).toBe(5);
+        expect(h.count('oran_berry')).toBe(1);
+    });
+
+    it('lets a muzzled leader feed the berry to an unmuzzled partner', async () => {
+        const { leader, ally } = makeParty();
+        muzzle(leader);
+        ally.stats.hp = 5;
+        const h = makeHarness(['oran_berry'], [ally], leader);
+
+        expect(await h.handler.useItem('oran_berry', leader, h.context, 'ally-1')).toBe(true);
+        expect(ally.stats.hp).toBe(ally.stats.maxHp);
+        expect(h.keys()).not.toContain('dungeon.log.status.muzzled.blocked');
+        expect(h.count('oran_berry')).toBe(0);
+    });
+
+    it('refuses a muzzled PARTNER by name, and keeps the berry', async () => {
+        const { leader, ally } = makeParty();
+        muzzle(ally);
+        ally.stats.hp = 5;
+        const h = makeHarness(['oran_berry'], [ally], leader);
+
+        expect(await h.handler.useItem('oran_berry', leader, h.context, 'ally-1')).toBe(false);
+        expect(h.logged).toContainEqual({
+            key: 'dungeon.log.status.muzzled.blocked',
+            params: { name: 'Bulbasaur', item: 'Oran Berry' },
+        });
+        expect(ally.stats.hp).toBe(5);
+        expect(h.count('oran_berry')).toBe(1);
+    });
+
+    it('a TM is not eaten — a muzzled partner still learns from the disc', async () => {
+        const { leader, ally } = makeParty();
+        muzzle(ally);
+        const h = makeHarness(['tm_energy_ball'], [ally], leader);
+
+        expect(await h.handler.useItem('tm_energy_ball', leader, h.context, 'ally-1')).toBe(true);
+        expect(ally.moves).toContain('Energy Ball');
+        expect(h.keys()).not.toContain('dungeon.log.status.muzzled.blocked');
+    });
+});
+
 describe('TMs — the chosen Pokémon learns it, and picks what to forget', () => {
     // Energy Ball: the dex gives it to Bulbasaur (the ally) and to neither
     // Charmander (the leader) nor Geodude, so one disc exercises "learns it",

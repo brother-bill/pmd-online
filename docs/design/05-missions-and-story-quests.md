@@ -1,5 +1,7 @@
 # 05 — Missions & Story Quests
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 Three quest surfaces, one shared runtime:
 
 1. **Daily bulletin board** — procedurally generated rescue missions, reset daily (server-seeded).
@@ -52,7 +54,9 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
   range plus 1–2 bonus-pool dungeons (doc 02 §6).
 - **Offline/guest fallback:** client generates the identical board locally
   from the same seed function (shared pure code in
-  `shared/lib/missions/board-gen.ts`) — server and client literally run the
+  **`libs/pmd-contracts/src/board-gen.ts`** — the superproject package, NOT
+  `shared/lib/missions/`, so both the client and api-time import the one
+  copy) — server and client literally run the
   same function; the server call exists for completion validation + RP award
   integrity, not for the data.
 - Completion: client marks done → syncs `POST /api/pmd/board/complete`
@@ -121,11 +125,18 @@ different times) — exactly the split chosen in the persistence decision.
 
 ## §5 Runtime pieces to build
 
-- `shared/lib/missions/` — `mission-runtime.ts` (accept/track/complete state
+- `shared/lib/missions/` — **shipped as one file, `run-missions.ts`**, not the
+  three proposed here. The accept/track/complete machine and the per-type
+  objective handlers are both in it (`board-rewards.spec.ts` and
+  `run-missions.spec.ts` are the guards); the seeded daily generator went to
+  `libs/pmd-contracts/src/board-gen.ts` so the server runs the same code.
+  `mission-runtime.ts` and `mission-objectives.ts` never existed — do not
+  grep for them.
+  _(Original proposal: `mission-runtime.ts` (accept/track/complete state
   machine, listens to EventBus: FLOOR_ADVANCED, entity-defeated, item-picked),
   `board-gen.ts` (seeded daily generator, shared client/server),
   `mission-objectives.ts` (per-type objective handlers feeding
-  `MissionDestinationInfo` into `DungeonGenerator`).
+  `MissionDestinationInfo` into `DungeonGenerator`).)_
 - Bulletin board UI in the hub (doc 08) + "active missions" panel in the
   dungeon HUD.
 - **Expedition results dialog** (2026-07-11, implemented): end-of-run
@@ -138,8 +149,10 @@ different times) — exactly the split chosen in the persistence decision.
 
 ## Definition of done (M6 + M8 slice)
 
-- [ ] Mission runtime with all 5 launch types resolving in-dungeon
-- [ ] Seeded daily board, identical client/server output (golden test, doc 11)
-- [ ] Accept/turn-in loop in hub with RP + rewards
-- [ ] Story quest engine + first quest arc playable end-to-end
-- [ ] Rescue job lifecycle: post on collapse → accept → same-seed run → rescue → continue-from-floor
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] Mission runtime with all 5 launch types resolving in-dungeon
+- [x] Seeded daily board, identical client/server output (golden test, doc 11)
+- [x] Accept/turn-in loop in hub with RP + rewards
+- [x] Story quest engine + first quest arc playable end-to-end
+- [x] Rescue job lifecycle: post on collapse → accept → same-seed run → rescue → continue-from-floor

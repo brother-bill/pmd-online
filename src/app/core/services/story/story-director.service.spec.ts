@@ -3,6 +3,8 @@ import { StoryDirectorService } from './story-director.service';
 import { StoryStateService } from './story-state.service';
 import { SaveService } from '../save/save.service';
 import { ProgressService } from '../progress/progress.service';
+import { DatabaseService } from '../database/database.service';
+import { fakeDatabaseService } from '../database/database.testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     clearStoryCampaigns,
@@ -48,8 +50,14 @@ function configure(profile: FakeProfile, cleared: string[] = []) {
         },
     };
 
+    // `markBeat` now also writes an unlock-audit row (owner 2026-09-21), and
+    // `UnlockLedgerStore` injects the real `DatabaseService` unless something
+    // says otherwise — which in jsdom never opens, so every beat would spend
+    // the store's whole 2s budget waiting for it.
+    const db = fakeDatabaseService();
     TestBed.configureTestingModule({
         providers: [
+            { provide: DatabaseService, useValue: db.service },
             { provide: SaveService, useValue: saveProfile },
             {
                 provide: ProgressService,
@@ -66,6 +74,7 @@ function configure(profile: FakeProfile, cleared: string[] = []) {
         director: TestBed.inject(StoryDirectorService),
         storyState: TestBed.inject(StoryStateService),
         read: () => state.profile,
+        unlockRows: db.collections.pmdUnlockLedger.rows,
     };
 }
 
@@ -167,12 +176,19 @@ describe('StoryDirectorService (doc 35 §2)', () => {
     });
 
     it('playing a beat marks it and never re-offers it', async () => {
-        const { director, read } = configure({ rankPoints: 0, storyFlags: {} });
+        const { director, read, unlockRows } = configure({ rankPoints: 0, storyFlags: {} });
         const first = await director.moment(HUB);
         await director.played(first.due!);
 
         const story = read().story as { beats: Record<string, boolean> };
         expect(story.beats['spine.act1.awakening']).toBe(true);
+        // …and exactly one audit row for it (owner 2026-09-21). Beats gate
+        // regions, dungeons and town features, so a beat IS an unlock — but
+        // `markBeat` is idempotent and several flows re-call it, so only the
+        // first time counts. A ledger full of repeats buries the one row that
+        // meant something.
+        expect(unlockRows.filter(row => row['kind'] === 'story-beat')).toHaveLength(1);
+        expect(unlockRows[0]).toMatchObject({ unlockId: 'act1.awakening' });
         // The flat legacy mirror still happens — nothing about the push model
         // changed how a beat is recorded (doc 35 §8).
         expect(read().storyFlags['act1-awakening']).toBe(true);

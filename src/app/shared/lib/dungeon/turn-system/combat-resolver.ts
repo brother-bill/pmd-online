@@ -14,6 +14,7 @@ import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
 import { logLine, type AddMessage, type LogLine } from './log-line';
 import {
+    floatsOverGround,
     hasAfflictingStatus,
     hasStatus,
     isMoveProof,
@@ -74,6 +75,7 @@ import {
     CURSE_MOVE,
     DECOY_MOVE,
     DEFENSIVE_STATUS_MOVES,
+    NAPPING_MOVE,
     NON_GHOST_CURSE_BOOSTS,
     PERISH_SONG_MOVE,
     WEATHER_SETTING_MOVES,
@@ -328,6 +330,28 @@ export class CombatResolver {
         // resistance, and — unlike Tackle the move — Ghosts are not immune.
         const isRegularAttack = !action.moveName;
         const moveName = action.moveName ?? REGULAR_ATTACK_MOVE;
+
+        // Terrified (doc 30 §1.1, G4d): the regular attack's half of the gate.
+        // Every MOVE is refused by `canEntityUseMove` — the one gate Taunt,
+        // Torment and Disable already fold into — but the swing carries no
+        // move name and never reaches it, so it is refused here, the one
+        // place the regular attack exists. The turn is still spent: this is
+        // fright, not a free retry.
+        if (isRegularAttack && hasStatus(attacker, 'terrified')) {
+            const scared = logLine('dungeon.log.status.terrified.blocked', {
+                name: attacker.speciesName,
+            });
+            context.addMessage(scared);
+            return [
+                {
+                    hit: false,
+                    damage: 0,
+                    messages: [scared],
+                    targetDefeated: false,
+                    attackerPosition: { ...attacker.position },
+                },
+            ];
+        }
 
         // Encore's memory (doc 30 §1.1, G4b). Recorded at the TOP of resolve
         // so every cast counts — a miss, a Protect, a move that hit nothing.
@@ -1429,6 +1453,33 @@ export class CombatResolver {
         const screenedDamage =
             screenScalar === 1 ? damage : Math.max(1, Math.floor(damage * screenScalar));
 
+        // Magnet Rise (doc 30 §1.1, G4d): "levitates and can't be hit by
+        // Ground-type moves". Read as the type immunity it is — the same
+        // `no-effect` line a 0× matchup prints, so nothing downstream has to
+        // learn a second word for "that did not land".
+        //
+        // Checked HERE, beside the absorbers, rather than before the crit
+        // roll: every draw above has already happened either way, so a
+        // levitating target costs the seeded stream exactly what a grounded
+        // one does and the determinism golden is unmoved.
+        if (floatsOverGround(target, effectType)) {
+            const floated = logLine('dungeon.log.status.magnetRise.floated', {
+                name: target.speciesName,
+            });
+            messages.push(floated);
+            for (const msg of messages) context.addMessage(msg);
+            return {
+                hit: true,
+                damage: 0,
+                messages,
+                targetDefeated: false,
+                targetId: target.id,
+                ...moveVfx(move),
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+            };
+        }
+
         // Type-absorbing abilities (Volt/Water Absorb, Flash Fire, Lightning
         // Rod, Storm Drain): a matching-type hit is negated; the holder heals
         // by the would-be damage and/or gains Sp. Atk stages.
@@ -1861,7 +1912,16 @@ export class CombatResolver {
             boostDeltas = this.applyStatStages(target, moveData.boosts, messages, attacker);
         }
 
-        if (moveData?.status) {
+        // Rest (doc 30 §1.1, G4d): the dex would sleep the user AND heal it to
+        // full on this turn. EoS's Rest lays a Napping and pays the heal out
+        // when the nap ENDS, so this branch replaces both dex fields — see
+        // NAPPING_MOVE for why it is a name and not a shape test.
+        if (moveName === NAPPING_MOVE) {
+            attempted = true;
+            if (context.applyStatusToEntity?.(target, 'napping', attacker)) {
+                statusApplied.push('napping');
+            }
+        } else if (moveData?.status) {
             attempted = true;
             const status = mapDexStatus(moveData.status);
             if (status && context.applyStatusToEntity?.(target, status, attacker)) {
@@ -1880,7 +1940,9 @@ export class CombatResolver {
             }
         }
 
-        if (moveData?.heal) {
+        // `moveName !== NAPPING_MOVE`: Rest's dex heal is the nap's payout and
+        // is paid by the status engine when the nap runs out, never here.
+        if (moveData?.heal && moveName !== NAPPING_MOVE) {
             attempted = true;
             const [num, den] = moveData.heal;
             const missing = target.stats.maxHp - target.stats.hp;

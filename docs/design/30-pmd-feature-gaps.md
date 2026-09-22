@@ -1,11 +1,28 @@
 # 30 — PMD mechanics still missing, and the assets that unlock them
 
+_Provenance: written by the owner (PR #72, 2026-09-14 — a real owner
+description, no fleet-runner footer), then extended by many fleet jobs as
+each row shipped._
+
 _Audited 2026-09-14 against the code, not the docs. Supersedes the "Current
 state (verified 2026-07-04)" block in [README.md](README.md), which had gone
 stale: statuses (12), items (~110 defs), IQ skills (54/63), recruitment,
-evolution, mega, raids and the dojo all shipped after it was written. Traps
-and weather are genuinely still at 5 each. Doc 17 (weather overlays) is the
-only doc that is accurate about its own subject: "NOT IMPLEMENTED"._
+evolution, mega, raids and the dojo all shipped after it was written._
+
+> **Re-audited 2026-09-21** ([docs passthrough](../audit/2026-09-21-docs-passthrough.md)).
+> The 2026-09-14 framing sentence — "traps and weather are genuinely still at
+> 5 each. Doc 17 is the only doc that is accurate about its own subject:
+> 'NOT IMPLEMENTED'" — is **no longer true in either half**: traps are 21 of
+> ~25 plus the Wonder Tile (§1.2), weather is **seven** types with overlays
+> shipped, and doc 17 now opens with "WEATHER OVERLAYS SHIPPED 2026-09-14".
+> Corrected rows this pass: weather types, weather in the calc, weather
+> visuals in §1.7, egg/relearn/link moves, §1.6's missing list, and the A1/A2
+> and G2/G5/G6/G7/G8 bullets in §5, which had shipped but were never struck.
+>
+> **Amended 2026-09-22**, after PRs #216 and #241 landed on `main` under this
+> branch: §1.1's heading and four of its rows (22 → **34** of ~39), §1.4's
+> three new items, and §5's G4c/G4d bullets. `GENERATOR_VERSION` is **4**
+> now, not 3.
 
 This doc is the ledger for the **dungeon-fidelity** pass that runs before the
 story/decorating/base-building work deepens. Each row names the evidence so
@@ -16,10 +33,23 @@ the next audit can diff against it rather than re-read the tree.
 Status key: **done** · **partial** · **missing**. Evidence is a file, and a
 line where it helps.
 
-### 1.1 Status conditions (22 of ~35)
+### 1.1 Status conditions (34 of ~39)
 
 _The count is `StatusType` rows: the 12 the launch engine had, plus G4a's
-five defensive states and G4b's five utility ones._
+five defensive states, G4b's five utility ones, **G4c's four (#216) and
+G4d's eight (#241)**. Recounted 2026-09-22 against
+`entity-types.ts` — `StatusType` has 34 members. The heading read "22 of
+~35" until then, which was two whole passes out of date._
+
+_The denominator moved too, and upward: G4d's audit of the shipped move
+descriptions named **three EoS conditions nobody had listed** — Whiffer
+(Smokescreen), Embargo (Embargo) and Sleepless (Uproar, Worry Seed) — all
+genuinely absent. It also corrected two entries this table had wrong:
+Smokescreen causes Whiffer, not Blinker, and Embargo is its own condition,
+not Muzzled, so neither move was pressed into service for a state it does
+not cause. Still missing, then: **Cross-Eyed, Transformed, Whiffer, Embargo,
+Sleepless** — five, two of which (Cross-Eyed, Transformed) G4d withheld
+rather than half-build because it could not find them a producer._
 
 | Condition | Status | Evidence |
 |---|---|---|
@@ -31,9 +61,10 @@ five defensive states and G4b's five utility ones._
 | Mega | done | `entity-types.ts:170`; 47 stones |
 | Protect, Reflect, Light Screen, Safeguard, Mist | done | G4a, 2026-09-14: `STATUS_META` rows + `DEFENSIVE_STATUS_MOVES` (`move-support.ts`) as the one source of truth; guard/halving hooks in `combat-resolver.ts`, Safeguard gate in `StatusEngine.apply`, Mist in `applyStatStages`; boss caps + `beneficial` flag; `defensive-statuses.spec.ts` |
 | Leech Seed, Curse, Infatuation, Decoy/Substitute, Taunt, Encore | done | G4b, 2026-09-14: four of the six unhid themselves through `mapDexStatus` (the volatile map IS the whitelist); Curse and Substitute are branched in `combat-resolver.ts` because the dex can't describe them (`CURSE_MOVE` / `DECOY_MOVE` in `move-support.ts`). Drains/bleeds in `StatusEngine.tick` behind a `StatusTickEnv`, Taunt through the ONE `canEntityUseMove` gate, Encore through `applyEncore` + `mustStruggle`, gender in `turn-system/gender.ts`, the decoy body in `decoy-entity.ts`; `utility-statuses.spec.ts`, `utility-moves-offered.spec.ts` |
-| Ingrain, Perish Song | **missing** | still blocked by `move-support.ts`; `move-support.spec.ts` pins them |
-| Torment, Disable | **missing** | their dex volatiles look exactly like Taunt's and Encore's, which is why `mapDexStatus` is a whitelist and not a passthrough |
-| Nightmare, Napping, Blinker, Cross-Eyed, Terrified, Invisible, Exposed, Muzzled, Magnet Rise, Transformed | **missing** | not in `StatusType` |
+| Ingrain, Perish Song | done (corrected 2026-09-22 — **#216**, G4c) | `move-support.ts` unhid them and `move-support.spec.ts` now pins them the other way; `'ingrain'` / `'perishSong'` are `StatusType` rows |
+| Torment, Disable | done (corrected 2026-09-22 — **#216**, G4c) | `'torment'` / `'disable'` are `StatusType` rows. The whitelist reasoning below still stands and is why they needed a pass of their own: their dex volatiles look exactly like Taunt's and Encore's, which is why `mapDexStatus` is a whitelist and not a passthrough |
+| Nightmare, Napping, Blinker, Terrified, Invisible, Exposed, Muzzled, Magnet Rise | done (**#241**, G4d, 2026-09-21) | Eight `StatusType` rows, each shipped **with the producer it was missing** — the shipped PMD move descriptions turned out to be the specification (Rest → Napping, Nightmare → Nightmare, Foresight/Odor Sleuth → Exposed, Magnet Rise → Magnet Rise), and where no move caused the state a new item does: the **Blinker Seed** and its answer the **Eyedrop Seed**, and the **Invisify Orb** (§1.4). Knobs in `balance.config.ts` (`nappingTurns`, `nightmareTurns`/`nightmareDamage`, `blinkerTurns`/`blinkerSightTiles`, `terrifiedTurns`, `muzzledTurns`, `invisibleTurns`, `magnetRiseTurns`, `stenchTerrifyChance`, `runAwayHpFraction`) + AI weights; `exotic-statuses.spec.ts` |
+| Cross-Eyed, Transformed | **missing** | the two G4d **withheld** rather than half-build: no producer was found for either, and a state nothing can cause is a badge with no path to it |
 | **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts`. **2026-09-20:** a stat away from neutral now also keeps a PERSISTENT arrow in the same row for as long as it is away — the rising arrow says "this just changed", the badge says "this is still true", and PMD shows both. Aggregated to at most one arrow per DIRECTION (shape is the signal, WCAG 1.4.1; the colour then names the stat that has moved furthest), because four simultaneous debuffs would be wider than the head. It is polled off the entity's live `stats` on `postupdate` (`persistentStatArrows`), not pushed, so it clears on whatever put the stat back — turns expiring, the Wonder Tile, the stairs — without each of those writers having to announce itself |
 
 `move-support.ts` enforces the gaps that remain by making the unmodelled
@@ -108,8 +139,8 @@ and the scene now queues them from the table rather than a literal list.
 | Feature | Status | Evidence |
 |---|---|---|
 | Weather: 5 types, per-floor roll, chip damage, ability setters | done | `dungeon.scene.ts:2261-2297`; `turn-engine.ts:1150-1180` |
-| Weather in the damage calc | partial | `pmd-damage.ts:79-92`; **fog is unmapped** and has no effect |
-| Weather: Cloudy, Snow | missing | `dungeon-turn.store.ts:17` |
+| Weather in the damage calc | done (corrected 2026-09-21) | `pmd-damage.ts` — fog IS mapped: it scales Electric moves by `BALANCE.fogElectricScalar` (`:315`) and cuts HOSTILE sight range by `BALANCE.fogSightScalar` (`weather-rules.ts:59`). Fog and cloudy have no mainline counterpart, so they are EoS rules rather than calc multipliers, which is what the old "unmapped" row was reading |
+| Weather: Cloudy, Snow | done (corrected 2026-09-21) | Both are in `WeatherType` (`dungeon-turn.store.ts:77-85`), and Snow is in `DAMAGING_WEATHER` alongside sandstorm/hail (`weather-rules.ts:25`) — deliberately NOT folded into Hail; `weather-rules.ts` says why. Cloudy is the one type with no numeric effect (EoS: it suppresses type boosts), so **seven** types ship, not five |
 | Weather visuals | done | A3 + A7, 2026-09-14: seven skies from `bg/` through `SheetLoaderService`, doc 17 |
 | Monster Houses | done | generated, armed, sprung, MP-safe (`monster-house.spec.ts`) |
 | Monster House presentation | done | ambush BGM + white flash + HUD banner + the wave falls in from above — see §1.7.1 |
@@ -292,7 +323,8 @@ a transaction, and the consumed box IS its record.
 | Category | Status | Evidence |
 |---|---|---|
 | Food, gummis (+IQ), berries, seeds, drinks, orbs (8), held items, TMs (10), throwables with arc | done, with behaviour | `item-registry.ts`; `item-use-handler.ts` |
-| Wands / Wonder Orbs family | missing | no category |
+| Wands / Wonder Orbs family | missing | no category. Still true after G4d added an *orb* (below): orbs have always existed (8 at launch), and this row is about the **wand** family, of which there is not one — `grep -i wand src/app/shared/config/item-registry.ts` returns nothing |
+| Blinker Seed, Eyedrop Seed, Invisify Orb | done (**#241**, G4d, 2026-09-21) | The producers G4d's statuses needed (§1.1). All three carry `floorLoot: true`, which grew `FLOOR_LOOT_POOL` and therefore remapped every seeded loot draw — **that is why `GENERATOR_VERSION` is now 4** (`generator-version.ts`; `floor-purity.spec.ts` pins it, and `fingerprintDigest` confirmed only item names moved: tiles, stairs, spawn tiles, traps and the rng stream were untouched) |
 | Boxes, keys | done | G9, 2026-09-21: two new item categories (`key`, `box`) — §1.3.3 and §1.3.4. Doc 06 §2's deferral is spent |
 | **Stacking** | done (G5, 2026-09-14) | `shared/lib/items/item-stacking.ts` — 99/stack (`BALANCE.itemStackCap`), overflow opens a slot, non-stackables one per slot; the home bag's cap counts stacks |
 | **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships. The Sticky Trap (§1.2) is the producer and is wired: the trap sticks one SLOT off the seeded stream (`stickableSlots()` + `makeInventorySlotSticky()`). A stuck Kecleon ware can't be put back either — it stays owed (`kecleon-shop.ts`) |
@@ -305,7 +337,7 @@ a transaction, and the consumed box IS its record.
 | IQ skills | partial 57/62 | `iq-skills.ts`; the "No-Charger — no charge system" note is gone (2026-09-21): charge moves shipped, so No-Charger is wired and fires the move the turn you pick it for a second PP. Five are still genuinely inert (`IQ_SKILLS_INERT` in `wiki.content.ts`: Escapist, Collector, Item Master, Item Catcher, Nature Gifter) and three more — Course Checker, Exclusive Move-User, Status Checker — unlock and change nothing because the ally AI already behaved that way, which is a different thing from unbuilt and is counted separately (`IQ_COUNTS.alreadyCovered`) |
 | Recruitment (EoS rates, bands, Friend Bow, on-defeat) | done | `progression/recruitment.ts` |
 | Evolution, level-up learning, keep-4 prompt | done | `progression/evolution.ts`, `move-learn.ts` |
-| Egg moves, relearn NPC, link moves | missing | `isLinked` is a stub (`pmd-move-adapter.ts:19,194`) |
+| Egg moves, relearn NPC, link moves | done (2026-09-21, **#222**) | `progression/move-links.ts` (one boolean per GAP, rides the save as a `boolean[]` parallel to `moves`), `progression/move-learn.ts` `eggMovesFor` / `eggMoveBaseSpecies`, `move-relearner-dialog/`, the relearner NPC on the Guild Grounds (`guild-grounds-stations.ts`). `move-relearn.spec.ts`, `linked-moves.spec.ts`. The `isLinked: false` left in `pmd-move-adapter.ts` is the per-MOVE dex flag, which is not how linking is modelled — do not "fix" it |
 | Ally tactics | done (7, per ally) | `ally-tactics.ts`; gates in `enemy-ai.ts`, orders in `dungeon-turn.store.ts` |
 | Leader switch mid-dungeon | done | `leader-switch.ts` + `dungeon.scene.ts` `leaderSwitchHost()` |
 | Wonder Mail / rescue codes | done (our own format) | 2026-09-21: `shared/lib/rescue-code/` (20 glyphs, CRC-16, 11-bit dex) over `GENERATOR_VERSION` + `floor-purity.spec.ts`; offline SOS → all-clear loop in `rescue-code.service.ts`. Mission-type taxonomy for the board is still the unbuilt half of doc 16 §SOS |
@@ -315,7 +347,9 @@ a transaction, and the consumed box IS its record.
 Done and tested: accuracy/evasion, crits, PMD type chart, STAB, damage
 formula (doc 01), min damage, ranges with corner-cutting, friendly fire,
 multi-hit, charge/recharge, self-destruct, drain/recoil, dex secondaries,
-PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
+PP, Struggle, determinism golden, **move linking** (2026-09-21, #222 —
+`progression/move-links.ts`, `linked-moves.spec.ts`). Missing: OHKO
+(intentional).
 
 ### 1.7 Presentation
 
@@ -325,7 +359,7 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 | Hit feedback, damage numbers, SFX by effectiveness | done | `dungeon.scene.ts:2313-2330` |
 | Status icons | done | A2: `icon/` badges + arrows + aggro markers (see §1.1) |
 | Floor-entry title card, impact feedback, Monster House ambush BGM | done (G7, 2026-09-14; shake removed 2026-09-17; the wave drops in 2026-09-20) | `screen-flash.ts` (explosion/ambush flashes, reduced-motion veto), `BattleSfxService` (super-effective and critical cues), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM`, `monster-house-drop.ts` — full account in §1.7.1 |
-| Weather visuals | missing | doc 17 |
+| Weather visuals | done (corrected 2026-09-21 — this row contradicted §1.3's own "done" row for months) | A3 + A7, 2026-09-14: `shared/lib/dungeon/weather/weather-overlay.ts`, seven skies from `bg/` through `SheetLoaderService`. Doc 17 A3/A7 |
 | Combat log i18n | done (2026-09-21) | The store carries `{ key, params }` and the HUD resolves at RENDER time, so a language switch re-translates scrollback instead of freezing it — `log-line.ts`, `dungeon.log.*` in all three packs. Two guards: `log-i18n.spec.ts` greps `turn-system/` for a sentence and asserts every key has a row in en/es/ja, and `validate:story-keys` scans `dungeon.log.*` alongside `story.*`. Still English by design: the PARAM values — species, move, item and trap names come from the registries |
 
 #### 1.7.1 The Monster House ambush, end to end
@@ -710,12 +744,17 @@ asserts the frame index ADVANCES between two reads of the display list._
 
 Asset track (A1 is the seam every other asset ticket needs):
 
-- **A1** asset-base runtime override (`?assets=` / localStorage) + one
+- ~~**A1** asset-base runtime override (`?assets=` / localStorage) + one
   `SheetLoaderService` for `icon/`, `objects/`, `bg/`, `beam/` manifests
   (particle loader idiom, 404-tolerant) + `BeamRenderer` (head/body/tail
-  along a line) + `audit-item-assets.ts` blocks for the new registries.
-- **A2** status badges, stat-stage popups and aggro markers from `icon/`
-  (replaces the emoji text; HUD chips use the same frames). Depends A1.
+  along a line) + `audit-item-assets.ts` blocks for the new registries.~~
+  Done 2026-09-14 — `shared/lib/dungeon/sheets/` (`beam-renderer.service.ts`,
+  `beam-layout.ts`); A2–A7 all shipped on top of it, so the unstruck bullet
+  here was a leftover, corrected 2026-09-21.
+- ~~**A2** status badges, stat-stage popups and aggro markers from `icon/`
+  (replaces the emoji text; HUD chips use the same frames). Depends A1.~~
+  Done 2026-09-14 (+ persistent stat arrows 2026-09-20) —
+  `shared/lib/dungeon/badges/status-badge-rig.ts`, see §1.1.
 - ~~**A3** weather overlays from `bg/` per doc 17, fog mapped in the calc.~~
   Done 2026-09-14 — doc 17.
 - ~~**A4** the hub debug gallery.~~ Done 2026-09-14 — see §4. **Left**: the
@@ -744,8 +783,9 @@ Asset track (A1 is the seam every other asset ticket needs):
 Gap track (pure code, can run now):
 
 - ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; sticky-item ENFORCEMENT landed with G5 (bag) and G5b (held). ~~Grudge~~ done 2026-09-21, with seen-trap minimap markers — the trap track is closed.
-- **G2** hidden stairs on + secondary terrain generation on (with the dojo's
-  water-placement guard rails).
+- ~~**G2** hidden stairs on + secondary terrain generation on (with the dojo's
+  water-placement guard rails).~~ Done 2026-09-14 — §1.3, §1.3.1. (Unstruck
+  here until 2026-09-21 even though §1.3 and §2 item 6/7 both said done.)
 - ~~**G3** in-dungeon Kecleon shop: consume `f_in_kecleon_shop`, shopkeeper
   entity, pay-on-exit, thievery.~~ Done 2026-09-14. What it does NOT do yet,
   deliberately: the posse is floor-scoped (the stairs still lose them, and a
@@ -760,15 +800,29 @@ Gap track (pure code, can run now):
   deliberately: allies still tick no statuses at all (a pre-existing gap that
   predates Leech Seed — see §1.1), decoys do not replicate to peers, Rivalry
   stays unmodelled, and the move menu does not grey a Taunted move.
-- **G5** stacking cap 99, non-stackable enforcement, sticky items + Cleanse Orb.
+- ~~**G5** stacking cap 99, non-stackable enforcement, sticky items + Cleanse Orb.~~
+  Done 2026-09-14 — §1.4.
 - ~~**G5b** sticky HELD items: the trap can glue a worn item on, nothing takes
   it off, the Cleanse Orb frees it, and it survives the save.~~ Done
   2026-09-21 — see §1.4. Enemies' held items stay out of scope.
-- **G6** floor turn limit with the three wind warnings and the eject.
-- **G7** VFX fallback burst by type, screen shake, floor-entry card, Monster
-  House ambush BGM.
-- **G8** ally tactics menu (~6) + mid-dungeon leader switch.
+- ~~**G6** floor turn limit with the three wind warnings and the eject.~~
+  Done 2026-09-14 — §1.3, §2 item 5.
+- ~~**G7** VFX fallback burst by type, screen shake, floor-entry card, Monster
+  House ambush BGM.~~ Done 2026-09-14 — §1.7, §1.7.1. Screen shake was
+  removed again on 2026-09-17 (see §2 "cheap polish").
+- ~~**G8** ally tactics menu (~6) + mid-dungeon leader switch.~~ Done
+  2026-09-14 — §1.5. Allies also tick their own statuses now (#212).
 
+- ~~**G4c** Ingrain, Perish Song, Torment, Disable.~~ Done 2026-09-21
+  (**#216**) — §1.1.
+- ~~**G4d** the eight exotic statuses, each with a producer: Napping,
+  Nightmare, Blinker, Terrified, Muzzled, Exposed, Invisible, Magnet
+  Rise.~~ Done 2026-09-21 (**#241**) — §1.1. What it does NOT do,
+  deliberately: Cross-Eyed and Transformed are withheld for want of a
+  producer, and the three conditions its audit newly named (Whiffer,
+  Embargo, Sleepless) are recorded in §1.1 but not built. It also bumped
+  `GENERATOR_VERSION` to **4**, because its three new floor-loot items
+  remapped the seeded loot draw (§1.4).
 - **G9** the Secret Bazaar, sealed chambers + keys, deposit boxes. Done
   2026-09-21 — §1.3.2–§1.3.4. What it does NOT do, deliberately: a bazaar
   cannot be revisited (its exit staircase is the only way out, as the
@@ -777,8 +831,11 @@ Gap track (pure code, can run now):
   the rate a box turns up at — so the Collector IQ skill is still inert, for
   a narrower reason than before (§1.5).
 
-Parked with the owner: Wonder Mail codes (doc 16 tier 3), link moves, wands,
-egg moves/relearner.
+Parked with the owner: ~~Wonder Mail codes (doc 16 tier 3)~~ (shipped
+2026-09-21 as our own rescue-code format, **#217** — §1.5), ~~link moves~~ and
+~~egg moves/relearner~~ (both shipped 2026-09-21, **#222** — §1.5/§1.6).
+**Still parked: wands / the Wonder Orb family** (§1.4 — no item category for
+them), and the Mystery Part / Secret Slab, which stay enum-only on purpose.
 
 **Chests/keys came off this list on 2026-09-21** (G9) with the EoS defaults
 behind `balance.config.ts` knobs, per the brief's "do not park on it" rule —
