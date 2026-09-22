@@ -14,16 +14,51 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 
-function render(itemKey: string, onCarpet = false) {
+/**
+ * A party member as the store's entity snapshot carries it — enough for the
+ * item-target picker to read PP, HP, level and moveset off.
+ */
+function member(over: Partial<Record<string, unknown>> = {}) {
+    return {
+        id: 'player', speciesName: 'Charmander', isPlayer: true,
+        moves: ['Scratch'], moveSlots: [{ name: 'Scratch', currentPp: 5, maxPp: 35 }],
+        statuses: [],
+        stats: {
+            hp: 20, maxHp: 40, level: 12, atk: 10, def: 10, spAtk: 10, spDef: 10,
+            speed: 10, travelSpeed: 1, iq: 0,
+        },
+        ...over,
+    } as never;
+}
+
+/** A teammate the host has down on this floor — the store's `DownedTeammate`. */
+interface Body {
+    peerId: string;
+    name: string;
+    x: number;
+    y: number;
+}
+
+function render(
+    itemKey: string,
+    onCarpet = false,
+    party: { leader?: unknown; allies?: unknown[]; downed?: Body[] } = {},
+) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
+    const addMessage = vi.fn();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: {
-                inventory: signal([{ itemKey, count: 2 }]), playerEntity: signal(null),
-                allyEntities: signal([]), isPlayerTurn: () => true, moveWheelOpen: () => false,
+                inventory: signal([{ itemKey, count: 2 }]),
+                playerEntity: signal(party.leader ?? null),
+                allyEntities: signal(party.allies ?? []),
+                downedTeammates: signal(party.downed ?? []),
+                floorNumber: signal(3),
+                addMessage,
+                isPlayerTurn: () => true, moveWheelOpen: () => false,
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(onCarpet), shopHostile: signal(false),
             } },
             { provide: DungeonActionService, useValue: { submitAction } },
@@ -52,9 +87,17 @@ function render(itemKey: string, onCarpet = false) {
     key('Tab');
     click('Items');
     key('Enter');
-    return { fixture, key, click, pad, submitAction,
+    return { fixture, key, click, pad, submitAction, addMessage,
         labels: () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.menu-item')]
             .map(b => b.textContent?.trim()),
+        rows: () => [
+            ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.menu-item'),
+        ],
+        /** The learnset read the TM picker kicks off (see `tmProbe`'s doc). */
+        settle: async () => {
+            await (fixture.componentInstance as unknown as { tmProbe: Promise<void> }).tmProbe;
+            fixture.detectChanges();
+        },
     };
 }
 
@@ -88,5 +131,244 @@ describe('ground item actions', () => {
         expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
         view.key('Enter');
         expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'blast_seed' });
+    });
+});
+
+/**
+ * "Use on…" — the party-member picker (owner, 2026-09-21).
+ *
+ * The keyboard path is asserted end to end here because it IS the
+ * accessibility contract (WCAG 2.2 AA, doc 29 §3.2): the cursor opens on the
+ * LEADER so the common case is one extra Enter, Escape/Backspace leaves
+ * without spending anything, and a row the item cannot apply to is
+ * `aria-disabled` — still focusable, still announced — rather than removed.
+ */
+describe('ground menu — Use on… (the item target picker)', () => {
+    const LEADER = member();
+    const ALLY = () =>
+        member({
+            id: 'ally-1', speciesName: 'Bulbasaur', isPlayer: false,
+            moves: ['Tackle'], moveSlots: [{ name: 'Tackle', currentPp: 35, maxPp: 35 }],
+        });
+
+    /** Items with no per-Pokémon target must not grow a step. */
+    it('a Blast Seed still uses in one confirm, party or not', () => {
+        const view = render('blast_seed', false, { leader: LEADER, allies: [ALLY()] });
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'blast_seed',
+        });
+    });
+
+    it('a solo leader skips the picker — a one-row menu is not a choice', () => {
+        const view = render('elixir', false, { leader: LEADER, allies: [] });
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'elixir' });
+    });
+
+    it('an Elixir with a partner asks who, opening on the leader', () => {
+        const view = render('elixir', false, { leader: LEADER, allies: [ALLY()] });
+        view.key('Enter');
+        // Leader first, marked as you; the ally's full PP greys its row.
+        expect(view.labels()).toEqual([
+            'Charmander story.bag.target.youstory.bag.target.pp',
+            'Bulbasaurstory.bag.target.pp-full',
+        ]);
+        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+
+        // …and Enter takes the row the cursor is already on: one extra confirm
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'elixir', targetId: 'player',
+        });
+    });
+
+    it('arrowing to a thirsty partner uses it on THEM', () => {
+        const thirsty = member({
+            id: 'ally-1', speciesName: 'Bulbasaur', isPlayer: false,
+            moves: ['Tackle'], moveSlots: [{ name: 'Tackle', currentPp: 1, maxPp: 35 }],
+        });
+        const view = render('max_elixir', false, { leader: LEADER, allies: [thirsty] });
+        view.key('Enter');
+        view.key('ArrowDown');
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'max_elixir', targetId: 'ally-1',
+        });
+    });
+
+    it('a refused row is announced, not removed, and spends no turn', () => {
+        const view = render('elixir', false, { leader: LEADER, allies: [ALLY()] });
+        view.key('Enter');
+        const allyRow = view.rows()[1];
+        expect(allyRow.getAttribute('aria-disabled')).toBe('true');
+        expect(allyRow.getAttribute('aria-label')).toBe(
+            'Bulbasaur, story.bag.target.pp-full',
+        );
+
+        allyRow.click();
+        view.fixture.detectChanges();
+        expect(view.submitAction).not.toHaveBeenCalled();
+        expect(view.addMessage).toHaveBeenCalledWith({
+            key: 'story.bag.target.refused',
+            params: { name: 'Bulbasaur', reason: { key: 'story.bag.target.pp-full' } },
+        });
+    });
+
+    it('Escape leaves the picker without using anything', () => {
+        const view = render('elixir', false, { leader: LEADER, allies: [ALLY()] });
+        view.key('Enter');
+        expect(view.rows()).toHaveLength(2);
+        view.key('Escape');
+        expect(view.submitAction).not.toHaveBeenCalled();
+        expect(view.rows()).toHaveLength(0);
+    });
+
+    it('Backspace steps back to the item actions, cursor on Use', () => {
+        const view = render('elixir', false, { leader: LEADER, allies: [ALLY()] });
+        view.key('Enter');
+        view.key('Backspace');
+        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+        expect(view.submitAction).not.toHaveBeenCalled();
+    });
+
+    it('a TM says who can learn it and greys who cannot', async () => {
+        // Energy Ball: Bulbasaur can, Charmander cannot.
+        const view = render('tm_energy_ball', false, { leader: LEADER, allies: [ALLY()] });
+        view.key('Enter');
+        await view.settle();
+
+        expect(view.labels()).toEqual([
+            'Charmander story.bag.target.youstory.bag.target.tm-cannot',
+            'Bulbasaurstory.bag.target.tm-can',
+        ]);
+        expect(view.rows()[0].getAttribute('aria-disabled')).toBe('true');
+        expect(view.rows()[1].getAttribute('aria-disabled')).toBeNull();
+
+        view.key('ArrowDown');
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'tm_energy_ball', targetId: 'ally-1',
+        });
+    });
+
+    it('a TM greys whoever already knows the move, before the dex answers', () => {
+        const knows = member({
+            id: 'ally-1', speciesName: 'Bulbasaur', isPlayer: false,
+            moves: ['Energy Ball'],
+            moveSlots: [{ name: 'Energy Ball', currentPp: 10, maxPp: 10 }],
+        });
+        const view = render('tm_energy_ball', false, { leader: LEADER, allies: [knows] });
+        view.key('Enter');
+        // Synchronous: knowing the move is read off the moveset, not the dex
+        expect(view.labels()[1]).toBe('Bulbasaurstory.bag.target.tm-knows');
+        expect(view.rows()[1].getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('the gamepad walks the picker and A confirms', () => {
+        const thirsty = member({
+            id: 'ally-1', speciesName: 'Bulbasaur', isPlayer: false,
+            moves: ['Tackle'], moveSlots: [{ name: 'Tackle', currentPp: 1, maxPp: 35 }],
+        });
+        const view = render('oran_berry', false, { leader: LEADER, allies: [thirsty] });
+        view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
+        view.pad.next({ type: 'down', action: 'dungeonGroundMenuDown' });
+        view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'oran_berry', targetId: 'ally-1',
+        });
+    });
+});
+
+/**
+ * The SAME picker, other list: a reviving item aimed at a fallen teammate
+ * (doc 10 §5, merged into the target picker 2026-09-22).
+ *
+ * #245 shipped this as its own `revive-target` menu state; it is one
+ * `use-target` now, so what these assert is that folding cost the revive
+ * flow nothing — the rows, the `targetPeerId` action, the no-range hint and
+ * the "nobody is down" passthrough all still behave — and that the one thing
+ * that genuinely differs between the two lists (which field the action
+ * carries) still differs.
+ */
+describe('ground menu — Use on… (a fallen teammate)', () => {
+    const LEADER = member();
+    const BODY: Body = { peerId: 'peer-7', name: 'Totodile', x: 4, y: 9 };
+
+    it('a Reviver Seed with nobody down uses as it always did', () => {
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [] });
+        view.key('Enter');
+        // No picker, no targetId: the engine prints the passive-seed line.
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'reviver_seed',
+        });
+    });
+
+    it('lists the bodies the host has down, with where they fell', () => {
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY] });
+        view.key('Enter');
+        expect(view.labels()).toEqual(['💀 Totodilestory.party.revive.where']);
+        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+    });
+
+    it('asks even with one body — spending it on somebody else is a choice', () => {
+        // The party-member list skips a one-row picker; this one must not,
+        // because the seed's default meaning is "keep it for my own KO".
+        const view = render('max_reviver_seed', false, { leader: LEADER, downed: [BODY] });
+        view.key('Enter');
+        expect(view.rows()).toHaveLength(1);
+        expect(view.submitAction).not.toHaveBeenCalled();
+    });
+
+    it('confirming a body rides targetPeerId, never targetId', () => {
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY] });
+        view.key('Enter');
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'reviver_seed', targetPeerId: 'peer-7',
+        });
+        expect(view.submitAction.mock.calls[0][0]).not.toHaveProperty('targetId');
+    });
+
+    it('a body row is never greyed out — distance informs, it does not gate', () => {
+        const far: Body = { peerId: 'peer-8', name: 'Chikorita', x: 40, y: 40 };
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY, far] });
+        view.key('Enter');
+        for (const row of view.rows()) {
+            expect(row.getAttribute('aria-disabled')).toBeNull();
+        }
+        // …and the skull stays out of what a reader hears; the fact says it.
+        expect(view.rows()[0].getAttribute('aria-label')).toBe(
+            'Totodile, story.party.revive.where',
+        );
+    });
+
+    it('arrowing picks the second body', () => {
+        const other: Body = { peerId: 'peer-8', name: 'Chikorita', x: 6, y: 1 };
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY, other] });
+        view.key('Enter');
+        view.key('ArrowDown');
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'reviver_seed', targetPeerId: 'peer-8',
+        });
+    });
+
+    it('Escape leaves the body list without spending the seed', () => {
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY] });
+        view.key('Enter');
+        view.key('Escape');
+        expect(view.submitAction).not.toHaveBeenCalled();
+        expect(view.rows()).toHaveLength(0);
+    });
+
+    it('the gamepad walks the body list and A confirms', () => {
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY] });
+        view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
+        view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'reviver_seed', targetPeerId: 'peer-7',
+        });
     });
 });

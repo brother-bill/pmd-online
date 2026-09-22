@@ -231,8 +231,12 @@ const noEffect = (target: DungeonEntity): LogLine =>
  * sentence around it. Both stage scales feed in here: the mainline dex keys
  * (`spa`/`spd`/`spe`) and the PMD stage keys the replication path carries
  * (`spAtk`/`spDef`/`speed`), which is why the map holds both spellings.
+ *
+ * Exported because the bag's item-target picker names the stat a vitamin
+ * moves (`item-target.ts`), and a second table of stat names would be a
+ * second place for `maxHp` to be missing from.
  */
-function statLabel(stat: string): LogLine {
+export function statLabel(stat: string): LogLine {
     const slug: Record<string, string> = {
         atk: 'atk',
         def: 'def',
@@ -242,6 +246,7 @@ function statLabel(stat: string): LogLine {
         spAtk: 'spAtk',
         spDef: 'spDef',
         speed: 'speed',
+        maxHp: 'maxHp',
         accuracy: 'accuracy',
         evasion: 'evasion',
     };

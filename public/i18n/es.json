@@ -2724,6 +2724,27 @@
                 "blocked": "¡La {{item}} está pegada a tu bolsa! No se despega.",
                 "heldBlocked": "¡La {{item}} está pegada a {{pokemon}}! No se despega: busca un Orbe Limpieza.",
                 "cantDeposit": "Kangaskhan: «¡Ese está bien pegado a tu bolsa, cielo! Busca un Orbe Limpieza.»"
+            },
+            "target": {
+                "title": "Usar {{item}} en…",
+                "you": "(tú)",
+                "hp": "PS {{current}}/{{max}}",
+                "hp-full": "PS ya al máximo",
+                "pp": "{{current}}/{{max}} PP",
+                "pp-full": "PP ya al máximo",
+                "status": "{{count}} por curar",
+                "status-none": "nada que curar",
+                "stat": "{{stat}} {{value}}",
+                "level": "Nv {{level}}",
+                "level-min": "Nv 1 — no puede bajar más",
+                "iq": "CI {{iq}}",
+                "speed-normal": "velocidad normal",
+                "speed-already": "ya es rápido",
+                "tm-can": "puede aprender {{move}}",
+                "tm-knows": "ya conoce {{move}}",
+                "tm-cannot": "no puede aprender {{move}}",
+                "tm-checking": "comprobando {{move}}…",
+                "refused": "{{name}}: {{reason}}."
             }
         },
         "shop": {
@@ -3322,7 +3343,8 @@
                     "spDef": "Sp. Def",
                     "speed": "Speed",
                     "accuracy": "accuracy",
-                    "evasion": "evasion"
+                    "evasion": "evasion",
+                    "maxHp": "PS máx."
                 }
             },
             "item": {
@@ -3371,7 +3393,8 @@
                 "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
                 "traded-held": "{{name}} traded the {{returned}} for the {{item}}!",
                 "gave-held": "Gave the {{item}} to {{name}}.",
-                "revived": "The {{item}} activated! {{name}} was revived!"
+                "revived": "The {{item}} activated! {{name}} was revived!",
+                "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!"
             },
             "status": {
                 "poison": {

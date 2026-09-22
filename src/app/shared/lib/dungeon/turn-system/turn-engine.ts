@@ -854,6 +854,10 @@ export class TurnEngine implements TurnEngineContext {
 
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
+                // The bag's one target picker answers WHO, in two flavours the
+                // engine has to keep apart: a local party member rides
+                // `targetId` into the effect executor, a fallen teammate
+                // rides `targetPeerId` out to their own client.
                 if (playerAction.targetPeerId) {
                     // Aimed at a fallen teammate (doc 10 §5): the seed acts
                     // on somebody else's client, so it never goes through
@@ -866,10 +870,13 @@ export class TurnEngine implements TurnEngineContext {
                         this,
                     );
                 } else {
+                    // targetId: the party member the picker chose, or
+                    // undefined for the items that have no per-Pokémon target
                     await this.itemHandler.useItem(
                         playerAction.itemKey,
                         this.playerAdapter,
                         this,
+                        playerAction.targetId,
                     );
                 }
                 this.store.syncEntities(this.snapshotEntities());

@@ -112,6 +112,36 @@ export async function relearnableMoves(
 }
 
 /**
+ * Is this species COMPATIBLE with this move at all — the TM question
+ * (doc 03 §5).
+ *
+ * Deliberately every source the dex lists (level-up, TM, tutor, egg) and not
+ * just the level-up table: a TM's whole point is teaching something the
+ * curve never offers, so `relearnableMoves`' "could already have known" rule
+ * is the wrong one here.
+ *
+ * Both the bag's target picker and `ItemUseHandler.teachMove` ask through
+ * this one function, so the row that says "can't learn it" and the engine
+ * that refuses the disc can never disagree. Any failure — unknown species, a
+ * dex read that throws — reads as "no", never as an exception: a TM that
+ * cannot be verified must not be spent.
+ */
+export async function canLearnMove(
+    speciesName: string,
+    moveName: string,
+    genNum = 9,
+): Promise<boolean> {
+    try {
+        const gen = pmdGenerations.get(genNum);
+        const learnset = await gen.learnsets.get(speciesName);
+        if (!learnset?.learnset) return false;
+        return moveId(moveName) in learnset.learnset;
+    } catch {
+        return false;
+    }
+}
+
+/**
  * The egg moves this Pokémon can be taught (doc 30 §1.5).
  *
  * Explorers of Sky has no egg moves at all, so there is no EoS table to

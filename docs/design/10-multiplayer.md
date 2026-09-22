@@ -322,6 +322,11 @@ narration.
    the bodies on this floor (name, tile, distance). **No range requirement**
    (owner: "use and choose a teammate"); the distance is shown because it
    tells you who you can reach afterwards, not because it gates anything.
+   It is the bag's ONE target picker (#976's, `use-target`), asking the same
+   question of its other list: an Elixir's rows are our own living party, a
+   seed's rows are the bodies, no item offers both (`revive` is the one effect
+   kind `itemNeedsPartyTarget` refuses), and the only thing that differs
+   downstream is whether the action carries `targetId` or `targetPeerId`.
 3. *Throw it at the body* — a downed teammate is on nobody's entity grid, so
    the flight path is asked about the downed list separately and the seed
    breaks on the first body it reaches. A miss lands as loot like any throw.
