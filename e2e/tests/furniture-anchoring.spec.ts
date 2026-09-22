@@ -62,11 +62,6 @@ function homeInteract(page: Page): Promise<{
 
 /** Quiz → square → a cabin (tier 0 is a tent, which has no grid) → the plot. */
 async function standOnThePlot(page: Page): Promise<void> {
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-        { timeout: 90_000 },
-    );
     await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
         await api.setHomeTier(1);

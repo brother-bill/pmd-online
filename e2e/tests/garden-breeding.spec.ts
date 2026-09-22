@@ -41,11 +41,6 @@ const MAX_NIGHTS = 40;
 
 /** Quiz → square → a cabin (tier 0 has no grid to place on) → the plot. */
 async function standOnThePlot(page: Page): Promise<void> {
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-        { timeout: 90_000 },
-    );
     await page.evaluate(async () => {
         await (window as any).__pmdTestApi.setHomeTier(1);
     });
@@ -323,6 +318,11 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         // same genotype. This is the half of the seam the unit specs cannot
         // reach — a `state` the editor writes but never persists would have
         // passed every assertion above.
+        // A real reload, on the shared page. It lands on the main menu, so
+        // this walks back in through the front door — the only place in a
+        // fixture spec where Play is still clicked, and it is clicked because
+        // the RELOAD is the assertion (see `helpers/fixtures.ts`, which puts
+        // the page back in the square for whatever test runs next).
         await page.reload();
         await page.waitForSelector('app-root');
         await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });

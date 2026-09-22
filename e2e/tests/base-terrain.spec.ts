@@ -94,14 +94,6 @@ async function approach(
     return pos;
 }
 
-async function reachHub(page: Page): Promise<void> {
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-        { timeout: 90_000 },
-    );
-}
-
 async function openPlot(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
     await page.waitForFunction(
@@ -124,8 +116,6 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
     test('pick the forest, walk to the door, and put something in the yard', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/forest.png']);
-
-        await reachHub(page);
 
         // A cabin, so there is a house to walk into and a yard to decorate —
         // and the forest, picked the way the Wares row picks it.
@@ -253,7 +243,6 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/forest.png']);
 
-        await reachHub(page);
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             await api.setHomeTier(1);
