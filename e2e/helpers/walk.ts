@@ -192,8 +192,61 @@ export async function requirePlayerPos(
                     `${await diagnostics(page)}`,
             );
         }
-        await page.waitForTimeout(100);
+        // Re-read on the next rendered FRAME, not on a timer: a walker
+        // appears when the scene's async `onCreate` gets far enough to build
+        // it, and frames are what carry that forward. On a host in slow
+        // motion a 100ms timer spins uselessly; a frame wait costs exactly
+        // one frame however long the frame is.
+        await nextFrame(page);
     }
+}
+
+/**
+ * Where the walker came to REST — the public face of `walkerSettled`, for the
+ * specs that drive their own bursts instead of going through `walkTo`.
+ *
+ * Null when there is no walker at all (a scene that has none, or one still
+ * building its leader), which is exactly what `playerPos` answers and what
+ * those call sites already handle.
+ */
+export async function walkerRested(page: Page): Promise<Point | null> {
+    if (!(await playerPos(page))) return null;
+    return walkerSettled(page, 'a resting walker');
+}
+
+/** One rendered frame of the real game loop — the suite's unit of "later". */
+export async function nextFrame(page: Page): Promise<void> {
+    await page.evaluate(
+        () => new Promise<void>(resolve => requestAnimationFrame(() => resolve())),
+    );
+}
+
+/**
+ * Wait for the walker to STOP, and say where it stopped.
+ *
+ * This replaced `waitForTimeout(50)` after a burst's `keyboard.up`. That sleep
+ * was a guess at how long the body takes to come to rest, and it is the wrong
+ * shape twice over: on a healthy box it is longer than the walker needs, and
+ * in the slow motion a software renderer puts the clock into (`frameStats`'s
+ * `simSecondsPerSecond: 0.19`) it is far too short — so the loop read a
+ * position the walker was still moving away from, rated the burst off it, and
+ * learned a speed that was never true.
+ *
+ * Two consecutive equal reads IS the predicate: `playerPos` rounds to whole
+ * pixels, so a body still carrying velocity cannot produce them.
+ *
+ * The bound is a runaway guard, not a budget — a walker that never settles
+ * (a conveyor, a scripted push) returns its last reading rather than throwing,
+ * because the caller's own no-progress bound is the honest place to give up.
+ */
+async function walkerSettled(page: Page, label: string, bound = 40): Promise<Point> {
+    let last = await requirePlayerPos(page, label);
+    for (let read = 0; read < bound; read++) {
+        const now = await requirePlayerPos(page, label);
+        if (now.x === last.x && now.y === last.y) return now;
+        last = now;
+    }
+    return last;
 }
 
 /** The active scene's key — a walk's own map, and what a leg is pinned to. */
@@ -381,13 +434,19 @@ export async function walkTo(
         const from = at;
         try {
             for (const key of keys) await page.keyboard.down(key);
+            // The ONE duration in this file, and it is a COMMAND rather than
+            // a wait: "hold this key for `burst` ms" is what a burst is, and
+            // the length was computed above from the rate the walker was
+            // measured moving at. Nothing is being waited ON here — the
+            // reading that follows is `walkerSettled`.
             await page.waitForTimeout(burst);
         } finally {
             // A leg that throws must not leave a key held into the next one.
             for (const key of keys) await page.keyboard.up(key);
         }
-        await page.waitForTimeout(50);
-        const to = await requirePlayerPos(page, label);
+        // …and let the body come to rest before reading it. A fixed pause
+        // here measured the machine; `walkerSettled` measures the walker.
+        const to = await walkerSettled(page, label);
         // Per AXIS (chebyshev), not radial: the walker's body takes a
         // velocity on each axis, so a diagonal burst covers `moved` on BOTH
         // of them and its hypotenuse is √2 times what either key achieved.

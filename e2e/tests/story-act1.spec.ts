@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { assetsReachable, openApp } from '../helpers/boot';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * Act 1 story systems (doc 15): the awakening cold open plays on the first
@@ -9,6 +10,29 @@ import { assetsReachable, openApp } from '../helpers/boot';
  */
 
 
+
+/**
+ * Advance a story box by a line, and wait for the LINE rather than the clock.
+ *
+ * Each press either finishes the typing or moves on, so the state that says
+ * the press landed is the box's own text — or the box going away. This
+ * replaced `waitForTimeout(250)` between presses, which on a loaded box was
+ * short enough to press into a line that had not started yet (the press is
+ * then swallowed and the loop spends another round) and on an idle one was
+ * pure waiting.
+ */
+async function advanceLine(page: Page, box: Locator, press: () => Promise<void>): Promise<void> {
+    const line = await box.textContent().catch(() => null);
+    await press();
+    await expect
+        .poll(
+            async () =>
+                !(await box.isVisible().catch(() => false)) ||
+                (await box.textContent().catch(() => null)) !== line,
+            { timeout: 5_000 },
+        )
+        .toBeTruthy();
+}
 
 test.describe('act 1 awakening scene', () => {
     test('plays on first hub entry, records the Anthony answer, marks the beat', async ({
@@ -32,11 +56,9 @@ test.describe('act 1 awakening scene', () => {
         await expect(async () => {
             const option = page.locator('.choice-option').first();
             if (await option.isVisible()) {
-                await option.click();
-                await page.waitForTimeout(250);
+                await advanceLine(page, dialog, () => option.click());
             } else if (await dialog.isVisible()) {
-                await page.keyboard.press('Enter');
-                await page.waitForTimeout(250);
+                await advanceLine(page, dialog, () => page.keyboard.press('Enter'));
             }
             await expect(dialog).toBeHidden({ timeout: 2500 });
         }).toPass({ timeout: 120_000 });

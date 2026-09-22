@@ -327,6 +327,14 @@ export class ChatService {
     }
 
     /**
+     * Would the next line be accepted, or is the throttle still shut
+     * (e2e — `__pmdTestApi.chatReady`)? Asking does not spend the budget.
+     */
+    canSend(): boolean {
+        return this.chatEnabled && this.throttle.ready(Date.now());
+    }
+
+    /**
      * Wipe the session's chat state (e2e only — `__pmdTestApi.resetGame`).
      *
      * The same four things joining or leaving a party wipes (the effect in

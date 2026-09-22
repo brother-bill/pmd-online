@@ -46,9 +46,22 @@ test.describe('personality quiz through the real scenes', () => {
             if (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())) {
                 break;
             }
-            // The menu re-renders between questions — a missed click just retries
+            // The menu re-renders between questions — a missed click just
+            // retries. Waiting for the LABEL to change rather than for 300ms
+            // is what makes that retry honest: a slow re-render used to be
+            // answered by clicking the previous question's button again.
+            const asked = await firstOption.textContent().catch(() => null);
             await firstOption.click({ timeout: 2000 }).catch(() => undefined);
-            await page.waitForTimeout(300);
+            await expect
+                .poll(
+                    async () =>
+                        (await firstOption.textContent().catch(() => null)) !== asked ||
+                        (await page.evaluate(() =>
+                            (window as any).__pmdTestApi.isQuizCompleted(),
+                        )),
+                    { timeout: 5_000 },
+                )
+                .toBeTruthy();
         }
         await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), {
             timeout: 15_000,
@@ -60,8 +73,20 @@ test.describe('personality quiz through the real scenes', () => {
         await expect(reveal).toBeVisible({ timeout: 15_000 });
         for (let i = 0; i < 8; i++) {
             if ((await reveal.count()) === 0) break;
+            // Each click either finishes the typing or advances the line, so
+            // the state to wait on is the line itself — the box's text, or the
+            // box going away. A fixed 350ms was long enough for neither on a
+            // loaded box and wasted on an idle one.
+            const line = await reveal.textContent().catch(() => null);
             await reveal.click({ timeout: 1500 }).catch(() => undefined);
-            await page.waitForTimeout(350);
+            await expect
+                .poll(
+                    async () =>
+                        (await reveal.count()) === 0 ||
+                        (await reveal.textContent().catch(() => null)) !== line,
+                    { timeout: 5_000 },
+                )
+                .toBeTruthy();
         }
 
         // First quiz continues into the one-time partner pick (doc 13 §2):

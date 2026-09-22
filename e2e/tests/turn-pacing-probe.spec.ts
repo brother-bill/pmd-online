@@ -176,6 +176,12 @@ test.describe('turn pacing probe', () => {
         while (presses < PRESS_BUDGET && roundsWalked < TARGET_ROUNDS) {
             for (let i = 0; i < POLL_EVERY && presses < PRESS_BUDGET; i++) {
                 const key = presses % 8 < 4 ? 'ArrowRight' : 'ArrowLeft';
+                // The two durations in this file are the probe's press
+                // CADENCE — commands, not waits. A pacing probe has to press
+                // at a rate a player could press at, and then measure what
+                // the engine did with it; waiting on engine state between
+                // presses would be waiting for the very stalls it exists to
+                // count (see this file's header, and `__pmdTestApi.turnPacing`).
                 await page.keyboard.down(key);
                 await page.waitForTimeout(90);
                 await page.keyboard.up(key);

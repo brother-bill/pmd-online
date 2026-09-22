@@ -1,7 +1,11 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { APP_URL } from '../helpers/app-url';
-import { assetsReachable } from '../helpers/boot';
+import {
+    assetsReachable,
+    bootToHub as bootSquare,
+    waitForFloor,
+} from '../helpers/boot';
 
 /**
  * Mobile dialog fit (portrait + landscape).
@@ -27,12 +31,9 @@ const LANDSCAPE = { width: 844, height: 390 };
 test.use({ hasTouch: true, isMobile: true });
 
 async function bootToHub(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await page.waitForTimeout(1500);
+    // The shared boot: it ends on the walker owning its input, where this
+    // used to end on a 1.5s guess at how long the square takes.
+    await bootSquare(page);
 }
 
 
@@ -123,11 +124,11 @@ test.describe('portrait HUD fits and stays legible', () => {
         }).toPass({ timeout: 30_000 });
         await tinyWoods.click();
         await page.getByRole('button', { name: /enter!/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.dungeonState().dungeonActive === true,
-            { timeout: 60_000 },
-        );
-        await page.waitForTimeout(1500);
+        // The floor, and the ENGINE behind it: `dungeonActive` flips the
+        // moment the run starts, well before the scene has built a turn
+        // engine or the HUD has anything to measure. That gap is what the
+        // 1.5s sleep here was covering.
+        await waitForFloor(page);
 
         const panels = await page.evaluate(() =>
             ['app-dungeon-status-panel', 'app-dungeon-minimap', 'app-party-sidebar'].map(sel => {

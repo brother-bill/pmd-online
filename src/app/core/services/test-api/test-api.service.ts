@@ -852,6 +852,13 @@ export class TestApiService {
                 return this.chat.sendTeamTalk(input, true);
             },
             /** The session chat log (ordered, capped) — two-peer e2e asserts. */
+            /**
+             * Would the next line be accepted, or is the send throttle
+             * (`BALANCE.chatRateLimitMs`) still shut? Reading it does not
+             * spend the budget, so a probe spacing two lines can wait on
+             * this instead of out-sleeping the interval.
+             */
+            chatReady: () => this.chat.canSend(),
             chatLog: () =>
                 this.chat.entries().map(e => ({
                     peerId: e.peerId,

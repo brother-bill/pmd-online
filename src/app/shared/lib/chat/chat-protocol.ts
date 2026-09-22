@@ -122,6 +122,18 @@ export class ChatSendThrottle {
 
     constructor(private readonly intervalMs = BALANCE.chatRateLimitMs) {}
 
+    /**
+     * Would a send be allowed at `now`? Asks WITHOUT consuming the slot.
+     *
+     * A refused send is silent — `sendChat` just answers false — so an e2e
+     * that needs to space two lines used to sleep for longer than the
+     * interval and hope. `__pmdTestApi.chatReady()` lets it wait on this
+     * instead, and reading it must not be the thing that spends the budget.
+     */
+    ready(now: number): boolean {
+        return now - this.lastSendAt >= this.intervalMs;
+    }
+
     /** True (and consumes the slot) when a send is allowed at `now`. */
     tryAcquire(now: number): boolean {
         if (now - this.lastSendAt < this.intervalMs) return false;

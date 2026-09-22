@@ -242,9 +242,18 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
                 clip: { x: 0, y: 0, width: VIEWPORT.width, height: VIEWPORT.height },
             });
 
-            // The throttle is 1000ms and it applies solo too; wait it out
-            // rather than have the next send silently refuse.
-            await page.waitForTimeout(1200);
+            // The chat throttle (BALANCE.chatRateLimitMs) applies solo too,
+            // and a refused send is SILENT — `sendChat` just answers false,
+            // and the next zoom would then measure the PREVIOUS zoom's bubble.
+            // So ask the engine whether it would take another line rather than
+            // out-sleeping the interval: `chatReady` reads the throttle
+            // without spending it, which a throwaway send would not.
+            await expect
+                .poll(() => page.evaluate(() => (window as any).__pmdTestApi.chatReady()), {
+                    message: 'the chat throttle never reopened',
+                    timeout: 10_000,
+                })
+                .toBe(true);
         }
 
         console.log(
