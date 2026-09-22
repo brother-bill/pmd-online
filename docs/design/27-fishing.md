@@ -736,7 +736,7 @@ are invisible to CI.
 
 ## Definition of done
 
-- [x] `pond` station, gray prop and closed line; unlock gate in `town-features.ts` as §1.2 — shipped (the pond now lives on the Landing, doc 32; `e2e/tests/landing-pond-reach.spec.ts`)
+- [x] `pond` station, gray prop and closed line; unlock gate in `town-features.ts` as §1.2 — shipped (the pond now lives on the Landing, doc 32; `e2e/tests/landing-round-trip.spec.ts`, with the pier walk in `district-lane-reach.spec.ts`)
 - [x] `fishing.config.ts` (spots, rods, junk table, prices) + `fishing-pools.generated.ts` + the generator script with its spec — shipped (`scripts/generate-fishing-pools.ts`, `fishing-pools.spec.ts`, `fishing.config.spec.ts`)
 - [x] ~~`FishingSession`~~ phases with the seeded five-draw roll; Patient fishing and Simple reel settings — shipped as `FishingService` + `FishingPhase` / `FishingUiPhase` (`core/services/fishing/fishing.service.ts`); there is no `FishingSession` type
 - [ ] Freed-Keeper rule enforced by a local `cleared` check; the eight Water Keepers verified against the registry in a spec

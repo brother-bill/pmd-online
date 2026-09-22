@@ -32,6 +32,9 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
         it('charges a 120-berry row two slots, not one', async () => {
             const { save } = harness({ bag: [{ itemId: 'oran_berry', qty: 120 }] });
             const cap = await save.getBagCap();
+            // The rank-1 cap has room beyond the split at all — without this
+            // a cap of 2 would pass the loop below vacuously (zero fillers)
+            expect(cap).toBeGreaterThan(2);
             // 120 berries = 99 + 21 = two of the sixteen rank-1 slots, so
             // there is room for cap-2 more distinct items and no more
             const fillers = cap - 2;

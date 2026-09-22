@@ -944,14 +944,28 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     at `--workers=2` put 2.5 GB into swap and `chrome-headless-shell` took a
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
-    `{ page }` and **says why in its header** (grep `COLD BOOT` — sixteen do:
-    the reload specs, the viewport specs, `dungeon-run`, `quiz`,
-    `dialog-focus-ring`). Every one of those is a page load back on the bill.
+    `{ page }` and **says why in its header** (grep `COLD BOOT` — eight do:
+    the reload specs, `move-wheel`'s viewports, `ui-scale-probe`'s phone,
+    `dungeon-run`, `quiz`). Every one of those is a page load back on the bill.
   - `enterDungeon()` is `HubWorldScene.launchRun` without the gate dialog —
     the SOS refusal, the parked expedition and the rescue seed all still
     happen. Seeds go through its `seed` option (`pinNextRunSeed`), never
     `startRun`, which pins nothing. `dungeon-run.spec.ts` still clicks every
-    screen, because that path is its subject.
+    screen, because that path is its subject — and it is the ONE dungeon
+    smoke left (enter Tiny Woods, take three turns).
+- **A browser test has to need a browser.** On 2026-09-22 the suite went
+  from 98 tests to 52: every spec that only read `__pmdTestApi.dungeonState()`
+  or a bag/run-state store, or measured a CSS number `ui-scale.config.spec.ts`
+  already derives, became a unit spec, and the PR body maps each deleted
+  assertion to where it lives now. Before adding one, ask whether the thing
+  asserted is the engine's (unit spec, the same seed) or the seam's (real
+  input through Phaser's window listeners, a real reload, real layout, a
+  CDN atlas on a real clock). Layout is two probes in `ui-scale-probe.spec.ts`
+  — one desktop, one portrait phone — and a new layout fact goes in one of
+  them, not a new file. Only `landing-round-trip` walks a route, because
+  reachability is its subject; every other spec warps (`enterRoad`,
+  `openHubStation`, `openDistrictStation`) and the route it skipped is proved
+  standable in `src/testing/station-reach.ts`.
 - **The e2e suite runs against a BUILT app, not `ng serve`.** Playwright's
   `webServer` is `pnpm run e2e:serve` — `ng build --configuration e2e` into
   `dist/apps/pmd-online-e2e` (deliberately not the production output the
@@ -990,7 +1004,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   printed as diagnostics — if you are tempted to assert on one, read that
   spec's header first.
   - **…and a `waitForTimeout` is a wall-clock assertion with the assertion
-    left out.** Thirty-four became NINE, and every survivor is a COMMAND
+    left out.** Thirty-four became nine, then SIX when the walks became
+    warps (2026-09-22), and every survivor is a COMMAND
     ("hold this key for 220ms") with a comment saying so; nothing waits FOR
     anything on a timer. The replacements are the vocabulary to reuse:
     `takeTurn` (the engine's turn counter), `walkerRested` / `walkerSettled`

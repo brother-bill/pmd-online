@@ -1,5 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
+import { enterPlot } from '../helpers/boot';
+import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
  * The west road still goes both ways (doc 22 §2, doc 32 §6 H1, doc 33 §3 W5a).
@@ -7,18 +9,21 @@ import type { Page } from '@playwright/test';
  * H1 moved the plot's whole map layer onto `DistrictScene`; W5a moved the
  * ground itself onto one of PMD's friend-area camps, chosen by the player. In
  * both cases the promise is the same: the road home still works. The unit
- * specs cover the numbers; what they cannot cover is the handoff, because it
- * is a Phaser camera fade, a scene transition and a spawn point picked from
- * arrival data — and after W5a it is also a MAP chosen from a save read
- * between `preload` and the first `add.image`.
+ * specs cover the numbers — including, on every camp, that holding the road
+ * home's own intent key from the arrival point carries the walker's body into
+ * the `hub` rect (`terrain-station-reach.spec.ts`). What they cannot cover is
+ * the handoff, because it is a Phaser camera fade, a scene transition and a
+ * spawn point picked from arrival data — and after W5a it is also a MAP chosen
+ * from a save read between `preload` and the first `add.image`.
  *
- * So this walks it: down the road, across the camp, INTO its `hub` rect, and
- * checks the square catches the player at `spawn-west` rather than at the
- * square's middle. Deliberately a walk and not a hook — `openPlot()` is how
- * the player gets OUT here (the road itself is the hub's, already covered),
- * but coming home has to be the real trigger, since "walked into the rect
- * with intent" is exactly the rule a rebase could drop while every other
- * assertion stayed green.
+ * So this takes the road out with `openRoad` (the hub's side of the handoff
+ * is `landing-round-trip`'s, which walks it), then holds the key INTO the
+ * camp's `hub` rect and checks the square catches the player at `spawn-west`
+ * rather than at the square's middle. Coming home has to be the real trigger,
+ * since "walked into the rect with intent" is exactly the rule a rebase could
+ * drop while every other assertion stayed green — and a scene that never
+ * transitions cannot pass it the way a frozen one could, because
+ * `maybeDepart` also wants a MOVING body.
  *
  * Canvas + CDN test, so it skips itself when the asset host is unreachable,
  * like the rest of the canvas suite.
@@ -36,27 +41,8 @@ const WEST_SPAWN = { x: 20, y: 306 };
 /** The square's own centre spawn, for the "it was NOT a cold start" check. */
 const CENTRE_SPAWN = { x: 300, y: 300 };
 
-
-
 function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
-}
-
-function playerPos(page: Page): Promise<{ x: number; y: number } | null> {
-    return page.evaluate(() => (window as any).__pmdTestApi.playerPos());
-}
-
-/**
- * Hold a direction for `ms`, letting the scene's own update loop run.
- *
- * The duration is a COMMAND — how long the key is held — not a wait for
- * anything to happen, which is the distinction this suite draws (see
- * `helpers/walk.ts`). Every caller reads the walker afterwards.
- */
-async function walk(page: Page, key: string, ms: number): Promise<void> {
-    await page.keyboard.down(key);
-    await page.waitForTimeout(ms);
-    await page.keyboard.up(key);
 }
 
 test.describe('the plot round trip (doc 32 §6 H1)', () => {
@@ -67,11 +53,7 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
 
         // Down the west road. The road's own gate is the hub's business and is
         // covered there; what matters here is that the plot comes up.
-        await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'PlotScene',
-            { timeout: 60_000 },
-        );
+        await enterPlot(page);
 
         // The camp's own spawn point, off its "Stations" layer. Which camp
         // that is belongs to the save, so this reads the base rather than
@@ -102,38 +84,32 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
         );
         expect(hub, 'the camp declares a way home').toBeTruthy();
         const toward = hub.x + hub.w / 2 > base.spawn.x ? 'ArrowRight' : 'ArrowLeft';
-        const away = toward === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';
-
-        // Walking AWAY does not depart, and the walker is actually walking —
-        // otherwise a scene that never transitions would pass the same way a
-        // frozen one does.
-        await walk(page, away, 500);
-        const off = await playerPos(page);
-        expect(Math.abs(off!.x - base.spawn.x)).toBeGreaterThan(8);
         expect(await currentScene(page)).toBe('PlotScene');
 
-        // Now back, INTO the exit: the fade-out runs and the square takes
-        // over. (The other half of the rule — standing IN the rect without
-        // walking must not depart — cannot be staged from here: the rect is
-        // the only way out, so every body that reaches it walked in. It is
-        // the base class's `maybeDepart` intent check, and the plot's `[E]`
-        // prompt spec is where the rest of that gate is covered.)
-        await walk(page, toward, 2500);
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
+        // INTO the exit: the fade-out runs and the square takes over. Held
+        // until the scene changes, and bounded — never a timed hold. (The
+        // other half of the rule — standing IN the rect without walking must
+        // not depart — cannot be staged from here: the rect is the only way
+        // out, so every body that reaches it walked in. It is the base
+        // class's `maybeDepart` intent check, which `guild-grounds-round-trip`
+        // holds to: its arrival point is inside the road home.)
+        await waitForPlayerControl(page, 30_000);
+        await walkIntoExit(page, toward, 'HubWorldScene');
 
         // The arrival spawn — the whole point of `{ from: 'plot' }` surviving
         // the rebase. Measured with a tolerance because the walker keeps its
         // last input for a step or two after the transition.
-        const back = await playerPos(page);
-        expect(back).not.toBeNull();
-        expect(Math.abs(back!.x - WEST_SPAWN.x)).toBeLessThan(48);
-        expect(Math.abs(back!.y - WEST_SPAWN.y)).toBeLessThan(48);
-        // …and emphatically not the cold-start spawn in the middle of the square.
-        expect(Math.hypot(back!.x - CENTRE_SPAWN.x, back!.y - CENTRE_SPAWN.y)).toBeGreaterThan(
-            100,
-        );
+        // Polled: the scene key flips before the walker exists (the leader's
+        // sheet is a CDN fetch), so `playerPos()` is null for a beat.
+        await expect(async () => {
+            const back = await playerPos(page);
+            expect(back).not.toBeNull();
+            expect(Math.abs(back!.x - WEST_SPAWN.x)).toBeLessThan(48);
+            expect(Math.abs(back!.y - WEST_SPAWN.y)).toBeLessThan(48);
+            // …and emphatically not the cold-start spawn in the middle of the square.
+            expect(
+                Math.hypot(back!.x - CENTRE_SPAWN.x, back!.y - CENTRE_SPAWN.y),
+            ).toBeGreaterThan(100);
+        }).toPass({ timeout: 30_000 });
     });
 });

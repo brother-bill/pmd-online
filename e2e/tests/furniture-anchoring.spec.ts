@@ -15,7 +15,8 @@ import { assetsReachable } from '../helpers/boot';
  *  1. a statue drawn at 16×16 instead of 32×32 is not an error, it is a
  *     squashed picture, and only a human looking at the screen ever noticed;
  *  2. a yard that draws nothing looks exactly like a yard you never
- *     decorated;
+ *     decorated (that seam is `base-terrain.spec.ts`'s now — see the note
+ *     where its test used to be);
  *  3. an `interact` verb with no handler is a key that does nothing, which
  *     is precisely the state doc 31 §1 found the game in.
  *
@@ -183,41 +184,12 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
         }).toPass({ timeout: 60_000 });
     });
 
-    test('the yard draws what was placed in it, on the plot map', async ({ game }) => {
-        const { page } = game;
-        await standOnThePlot(page);
-        test.skip(!(await assetsReachable(page, ['objects/Statue_Guild.None.png'])), 'game asset CDN unreachable here');
-
-        const placed = await place(page, 'statue_friend', 3, 2, 'yard');
-        expect(placed.roomId, 'the yard room was not found').toBe('yard');
-        expect(placed.placed, `the yard refused it: ${placed.announcement}`).toBe(true);
-
-        // No door to open and no scene to change: the yard IS the outside,
-        // and the commit watcher redraws it where the player is standing.
-        await expect(async () => {
-            const sprites = await page.evaluate(() =>
-                (window as any).__pmdTestApi.sceneSprites('furniture-statue_friend'),
-            );
-            expect(sprites.length, 'nothing was drawn in the yard').toBe(1);
-            expect(sprites[0].visible).toBe(true);
-            expect(sprites[0].originY, 'yard art is feet-anchored too').toBe(1);
-            expect(sprites[0].w).toBe(32);
-        }).toPass({ timeout: 60_000 });
-
-        // It stands where the yard grid says, not at some scene default.
-        const { origin, sprite } = await page.evaluate(() => {
-            const api = (window as any).__pmdTestApi;
-            return {
-                origin: api.homeInteract().yardOrigin,
-                sprite: api.sceneSprites('furniture-statue_friend')[0],
-            };
-        });
-        expect(sprite.x).toBe(origin.x + 3.5 * CELL_PX);
-        expect(sprite.y).toBe(origin.y + 3 * CELL_PX);
-        // The hub's ambient band, not the interior overlay's 7500s.
-        expect(sprite.depth).toBeGreaterThanOrEqual(25);
-        expect(sprite.depth).toBeLessThan(26);
-    });
+    // The yard case ("the yard draws what was placed in it") was demoted on
+    // 2026-09-22: its geometry — feet-anchored, 32px wide, at the yard grid's
+    // cell, inside the hub's ambient band — is `yard-set.spec.ts` "draws the
+    // piece the player placed, at the yard origin" and "sits in the hubs
+    // ambient band, sorted by row", and the scene drawing a placed yard piece
+    // at all is `base-terrain.spec.ts` (`yard.placed > 0` after the editor).
 
     test('sitting on a stump stool holds the leader, and any key stands them up', async ({ game }) => {
         const { page } = game;

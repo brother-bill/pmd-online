@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import type { Page } from '@playwright/test';
+import { DUNGEON_ASSETS, assetsReachable, openApp, waitForFloor } from '../helpers/boot';
+import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
+import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 
 /**
- * Canvas-driven dungeon run e2e (doc 11 §4): the REAL flow — main menu →
- * hub → dungeon gate → Tiny Woods — driven through the DOM menu, the CDK
- * dungeon-select dialog, and the Phaser scenes, asserted through
- * window.__pmdTestApi instead of pixels.
- *
- * Requires the game asset CDN (tilesets/sprites); the whole suite skips
- * itself when assets are unreachable (e.g. CI without the asset host).
+ * The one browser smoke of a dungeon run (doc 11 §4): the REAL flow — main
+ * menu → hub → dungeon gate → Tiny Woods → three turns on floor 1 — driven
+ * through the DOM menu, the CDK dungeon-select dialog, the party panel and
+ * the Phaser scenes, asserted through window.__pmdTestApi instead of pixels.
  *
  * COLD BOOT, deliberately — this is one of the few specs that opts out of
  * the shared page in `helpers/fixtures.ts`. Its subject is the four screens
@@ -16,21 +16,69 @@ import { assetsReachable, openApp } from '../helpers/boot';
  * a page the fixture already walked to the square has nothing left for
  * "main menu → hub" to prove. Everybody else asks for the floor
  * (`enterDungeon`), and this file is what keeps the route they skip honest.
+ *
+ * What it is NOT: the place for engine behaviour. Everything that only reads
+ * deterministic engine state lives in the unit suite now — the floor advance
+ * (`core/scenes/dungeon/floor-advance.spec.ts`), the floor clock and wind
+ * (`floor-turn-limit.spec.ts`, `dungeon-floor-banner.component.spec.ts`),
+ * ally orders (`ally-tactics.spec.ts`, `dungeon-ground-menu-party.spec.ts`)
+ * and beams (`beam-vfx.spec.ts`). What stays here is what only a browser
+ * has: the real screens, the real tileset off the CDN, a keypress reaching
+ * the walker, and the quicksave landing in IndexedDB.
+ *
+ * Requires the game asset CDN (tilesets/sprites); skips itself when the
+ * assets are unreachable (e.g. CI without the asset host).
  */
-
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
+/** How many turns the smoke takes on floor 1. */
+const TURNS = 3;
 
+/**
+ * An arrow key that will buy a turn from here: an open tile no foe stands
+ * on. A press into a wall or a foe spends nothing (and `takeTurn` would sit
+ * out its re-press budget on it), so the floor is asked, not guessed. The
+ * pinned floor has clear ground both ways off the spawn
+ * (`TURN_PACING_RUN_SEED`, guarded by `e2e-floor-seeds.spec.ts`); this only
+ * picks the side a wandering foe is not standing on.
+ */
+async function openStep(page: Page): Promise<string | null> {
+    return page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const state = api.dungeonState();
+        const at = state.player.position;
+        const foes = new Set(state.enemies.map((e: any) => `${e.x},${e.y}`));
+        const steps: [string, number, number][] = [
+            ['ArrowRight', 1, 0],
+            ['ArrowLeft', -1, 0],
+            ['ArrowDown', 0, 1],
+            ['ArrowUp', 0, -1],
+        ];
+        for (const [key, dx, dy] of steps) {
+            const x = at.x + dx;
+            const y = at.y + dy;
+            if (foes.has(`${x},${y}`)) continue;
+            if (api.tileAt(x, y)?.walkableForLeader) return key;
+        }
+        return null;
+    });
+}
 
 test.describe('dungeon run through the real scenes', () => {
-    test('main menu → hub → Tiny Woods: the run goes live and quicksaves', async ({ page }) => {
+    test('main menu → hub → Tiny Woods, then three turns on floor 1', async ({ page }) => {
         await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        test.skip(!(await assetsReachable(page, DUNGEON_ASSETS)), 'game asset CDN unreachable here');
 
         // Arrange: skip the quiz so Play routes straight to the hub
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
+        // A floor with room to walk. Pinned BEFORE the click: the gate's own
+        // launch consumes it, so the dialog path below is still the real one.
+        await page.evaluate(
+            (seed: number) => (window as any).__pmdTestApi.pinNextRunSeed(seed),
+            TURN_PACING_RUN_SEED,
+        );
 
         // Main menu is a DOM lib-game-menu — click Play
         await page.getByRole('option', { name: /^play$/i }).click();
@@ -47,30 +95,24 @@ test.describe('dungeon run through the real scenes', () => {
         // Party-confirmation panel (doc 08 §1): party + bag summary → Enter!
         await page.getByRole('button', { name: /enter!/i }).click();
 
-        // The dungeon scene builds floor 1 and the turn engine's first
-        // entity sync lands the player in the store snapshot
-        await page.waitForFunction(
-            () => {
-                const api = (window as any).__pmdTestApi;
-                return (
-                    api.runState().dungeonId === 'tiny-woods' &&
-                    api.dungeonState().dungeonActive &&
-                    api.dungeonState().player !== null
-                );
-            },
-            { timeout: 60_000 },
-        );
+        // The dungeon scene builds floor 1 off the CDN tileset and the turn
+        // engine registers — the same wait every floor spec uses
+        await waitForFloor(page);
 
-        const dungeon = await page.evaluate(() => (window as any).__pmdTestApi.dungeonState());
-        expect(dungeon.floorNumber).toBe(1);
-        expect(dungeon.belly).toBe(100);
-        expect(dungeon.player).not.toBeNull();
-        expect(dungeon.player.stats.hp).toBeGreaterThan(0);
-        expect(dungeon.player.speciesName).toBe('Charmander');
-
-        const run = await page.evaluate(() => (window as any).__pmdTestApi.runState());
-        expect(run.onBossFloor).toBe(false);
-        expect(typeof run.runSeed).toBe('number');
+        const entry = await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return { dungeon: api.dungeonState(), run: api.runState(), clock: api.floorClock() };
+        });
+        expect(entry.run.dungeonId).toBe('tiny-woods');
+        expect(entry.run.onBossFloor).toBe(false);
+        expect(entry.run.runSeed).toBe(TURN_PACING_RUN_SEED);
+        expect(entry.dungeon.floorNumber).toBe(1);
+        expect(entry.dungeon.belly).toBe(100);
+        expect(entry.dungeon.player.speciesName).toBe('Charmander');
+        expect(entry.dungeon.player.stats.hp).toBeGreaterThan(0);
+        // A regular floor runs the shipped clock — the scene did not zero it
+        // the way it does for a boss arena or a dojo mat (doc 30 §1.3)
+        expect(entry.clock?.limit).toBeGreaterThan(0);
 
         // The floor-boundary quicksave (doc 05 §4) went to IndexedDB.
         // (Poll with toPass — an async waitForFunction predicate returns a
@@ -81,7 +123,31 @@ test.describe('dungeon run through the real scenes', () => {
         }).toPass({ timeout: 15_000 });
         const quicksave = await page.evaluate(() => (window as any).__pmdTestApi.getRunState());
         expect(quicksave.floorNumber).toBe(1);
-        expect(quicksave.runSeed).toBe(run.runSeed);
+        expect(quicksave.runSeed).toBe(entry.run.runSeed);
         expect(quicksave.status).toBe('active');
+
+        // ── three turns, by keypress ──
+        // Counted in the ENGINE's turns (`turnNumber`), never in seconds.
+        const start = await leaderTile(page);
+        for (let turn = 0; turn < TURNS; turn++) {
+            const key = await openStep(page);
+            expect(key, 'the leader is boxed in on a floor pinned for its open ground').not.toBeNull();
+            const spent = await takeTurn(page, () => page.keyboard.press(key!));
+            expect(spent, `turn ${turn + 1}: the press never bought a turn`).toBe(true);
+        }
+
+        const after = await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return { dungeon: api.dungeonState(), clock: api.floorClock() };
+        });
+        expect(after.dungeon.turnNumber - entry.dungeon.turnNumber).toBe(TURNS);
+        // The keyboard reached the walker: the leader is somewhere else…
+        expect(after.dungeon.player.position).not.toEqual(start);
+        // …the steps drove the floor's clock, not just the turn counter…
+        expect(after.clock.turnsOnFloor).toBeGreaterThan(entry.clock.turnsOnFloor);
+        // …and the run is still very much live.
+        expect(after.dungeon.dungeonActive).toBe(true);
+        expect(after.dungeon.endReason).toBeNull();
+        expect(after.dungeon.floorNumber).toBe(1);
     });
 });

@@ -11,7 +11,8 @@ import { APP_URL } from '../helpers/app-url';
  * ## Why it happened here and not on the main menu
  *
  * The main menu had the same class of bug in the same component and was fixed
- * for the DEFAULT dock (`main-menu-fit.spec.ts` is that guard). The quiz uses
+ * for the DEFAULT dock (the phone probe in `ui-scale-probe.spec.ts` is that
+ * guard, with the flex column pinned in `ui-scale.config.spec.ts`). The quiz uses
  * `<app-menu-overlay dock="above-description">`, and that dock was
  * deliberately left absolutely positioned — the argument being that its two
  * panels are stacked by construction (the answers hang off the question's own
@@ -22,7 +23,7 @@ import { APP_URL } from '../helpers/app-url';
  * it the answers left the top of the design box rather than landing on the
  * question. Clipped off the top and painted over each other are the same bug
  * with different debris, which is why this file asserts the same two things
- * main-menu-fit.spec.ts does — zero overlap AND every panel fully on screen —
+ * the main-menu guard does — zero overlap AND every panel fully on screen —
  * rather than just the one that was reported.
  *
  * This is DESIGN space (shared/config/ui-scale.config.ts): the box is the

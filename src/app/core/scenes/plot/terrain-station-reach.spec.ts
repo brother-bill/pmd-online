@@ -7,8 +7,8 @@ import GARDEN from '../../../../testing/fixtures/garden-obstacles.json';
 import SNOW from '../../../../testing/fixtures/snow-obstacles.json';
 import SPRING from '../../../../testing/fixtures/spring-obstacles.json';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
-import { STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
-import type { ObstacleFixture } from '../../../../testing/station-reach';
+import { INTENT_FACING, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
+import type { ObstacleFixture, PromptTarget } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -59,6 +59,20 @@ function marker(id: TerrainId, name: string): { x: number; y: number } {
     const point = FIXTURES[id].stations?.find(station => station.name === name);
     if (!point) throw new Error(`${id}.json no longer has a '${name}' point`);
     return { x: point.x, y: point.y };
+}
+
+/**
+ * What the plot scene hands its walk-up prompt (`PlotScene.promptTargets`):
+ * the camp's own points, `house` renamed `door`, and `pond` only on a camp
+ * the registry says has water (`onMapRead`).
+ */
+function promptTargets(id: TerrainId, water: boolean): PromptTarget[] {
+    return [
+        { key: 'door', ...marker(id, 'house') },
+        { key: 'sign', ...marker(id, 'sign') },
+        { key: 'wares', ...marker(id, 'wares') },
+        ...(water ? [{ key: 'pond', ...marker(id, 'pond') }] : []),
+    ];
 }
 
 describe('every camp can be lived on (doc 33 §3, W5a)', () => {
@@ -114,6 +128,71 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             expect(reach.standable({ x: exit!.x + exit!.w, y: spawn.y })).toBe(false);
         },
     );
+
+    it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
+        '%s: every walk-up point is OFFERED somewhere the player can stand',
+        (id, terrain) => {
+            // Reachable is not the same as offered. The prompt names the
+            // NEAREST target in reach, so a stall whose whole radius is
+            // nearer the tent than the stall is a stall the player walks up
+            // to and is offered the tent. This is the half of
+            // `plot-wares.spec.ts` (walk to the stall, read the prompt, press
+            // E) that was about the map rather than the browser.
+            const reach = mapReach(FIXTURES[id], marker(id, 'spawn'));
+            const targets = promptTargets(id, terrain.water);
+            for (const target of targets) {
+                expect(
+                    reach.promptSpot(target.key, targets),
+                    `${id}: nowhere reachable does the prompt name '${target.key}'`,
+                ).not.toBeNull();
+            }
+        },
+    );
+
+    it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
+        '%s: holding the road-home key from the arrival crosses into the hub rect',
+        (id, terrain) => {
+            // `plot-round-trip.spec.ts`'s last leg: arrive, hold the exit's
+            // own intent key, and the body overlaps the trigger — which is
+            // what `maybeDepart` fires on. The spec still holds the key in the
+            // browser (the handoff is its subject); this is what says the
+            // key it holds leads there on every camp, not just the one a
+            // fresh save stands on.
+            const spawn = marker(id, 'spawn');
+            const exit = FIXTURES[id].exits?.find(rect => rect.name === 'hub');
+            const intent = terrain.descriptor.exits['hub']?.intent;
+            expect(exit, `${id}.json 'hub' exit`).toBeDefined();
+            expect(intent, `${id} road home intent`).toBeDefined();
+            const walked = mapReach(FIXTURES[id], spawn).walkInto(
+                spawn,
+                exit!,
+                INTENT_FACING[intent!],
+            );
+            expect(
+                walked.arrived,
+                `${id}: holding ${intent} from the spawn stopped at ` +
+                    `(${walked.end.x},${walked.end.y}) short of the road home`,
+            ).toBe(true);
+        },
+    );
+
+    it("forest, a fresh save's camp: the walk plot-wares took ends at the stall, prompt up", () => {
+        // The route `plot-wares.spec.ts` walked before it was folded into
+        // `wares-shelves.spec.ts` (which now opens the counter without the
+        // walk): along the road to the stall's column, then at the stall.
+        // The first leg stops short — the camp's clearing narrows at x 208 —
+        // which the e2e never asserted either; what it asserted was the end:
+        // inside the walk-up radius, with the prompt naming the WARES rather
+        // than the tent next door. (A straight diagonal from the spawn ends
+        // with the tent's prompt up, which is why the route is an L.)
+        const spawn = marker('forest', 'spawn');
+        const wares = marker('forest', 'wares');
+        const reach = mapReach(FIXTURES.forest, spawn);
+        const road = reach.walk(spawn, { x: wares.x, y: spawn.y });
+        const atStall = reach.walk(road.end, wares, STATION_RADIUS);
+        expect(atStall.arrived, `stopped at (${atStall.end.x},${atStall.end.y})`).toBe(true);
+        expect(reach.promptAt(atStall.end, promptTargets('forest', false))).toBe('wares');
+    });
 
     it.each(TERRAINS.map(terrain => [terrain.id] as const))(
         '%s: a tier-1 yard has room for everything tier 1 grants',

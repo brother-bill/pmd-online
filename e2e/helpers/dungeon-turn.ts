@@ -6,8 +6,9 @@ import type { Page } from '@playwright/test';
  * `walk.ts` is the overworld's closed-loop walk — pixels, bursts and a wall
  * clock. A dungeon floor is turn-based, so none of that applies: a press
  * either buys a turn or it does not, and the only honest bound is turns
- * taken. `ally-tactics` grew this first and `secondary-terrain` needed the
- * same thing; this is the one copy.
+ * taken. `ally-tactics` grew this first (it is a unit spec now), and
+ * `secondary-terrain` and `dungeon-run` need the same thing; this is the one
+ * copy.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -83,7 +84,7 @@ export async function takeTurn(page: Page, act: () => Promise<void>): Promise<bo
         return { turn: s.turnNumber, active: s.dungeonActive };
     });
     // Asked BEFORE the prompt wait, not after it times out. A caller walking
-    // a fixed number of steps — `confusion` takes twenty — keeps calling this
+    // a fixed number of steps — `confusion` took twenty — keeps calling this
     // after the leader has been finished off by something wild, and paying
     // the re-prompt budget for each of the remaining steps put a 90-second
     // test over its budget on a run that had ended at step four.
@@ -107,7 +108,7 @@ export async function takeTurn(page: Page, act: () => Promise<void>): Promise<bo
             // things, and the caller can only handle them apart if this says
             // which. A run that ENDED under the last press — a wild Wingull
             // finishing the leader mid-walk — is an ordinary outcome that
-            // `confusion` and `floor-turn-limit` both absorb, so it answers
+            // `secondary-terrain`'s walk absorbs, so it answers
             // false. A live floor that stopped taking actions is the bug this
             // helper exists to surface, so it throws and names itself.
             const active = await page.evaluate(

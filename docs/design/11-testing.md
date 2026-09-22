@@ -64,13 +64,15 @@ targets and the shared infrastructure.
 
 - `quiz.spec` — fresh profile → quiz → starts as quiz-selected starter →
   reload → quiz skipped, hub loads.
-- `dungeon-run.spec` — enter dungeon 1, walk, fight, pick up item, use item,
-  advance 5 floors (seeded), Bidoof×4 boss, clear → dungeon 2 unlocked.
+- `dungeon-run.spec` — the one dungeon smoke: the gate's real screens into
+  Tiny Woods (seeded), then three turns. Floors, fights, items, statuses and
+  the floor clock are unit specs beside the turn engine (2026-09-22).
 - `hub.spec` — shop buy/sell, storage deposit/withdraw, party edit, board
   accept.
 - `persistence.spec` — save → wipe IndexedDB → (mock-auth) restore.
-- `status.spec` — seeded encounter where the player gets poisoned/slept;
-  assert log messages + HUD chips via test api.
+- (`status.spec` — poisoned/slept log lines + HUD chips — was demoted on
+  2026-09-22 to `status-engine.spec.ts`, `status-badge-rig.spec.ts` and
+  `dungeon-status-panel.component.spec.ts`.)
 - `multiplayer.spec` — two browser contexts, one Trystero room (local
   signaling stub or mocked strategy), joint floor, room combat lock turn
   order, host-drop migration. (Playwright multi-context makes this cheap.)

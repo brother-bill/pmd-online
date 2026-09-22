@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import OBSTACLES from '../../../../testing/fixtures/hub-obstacles.json';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
-import { OCTANTS, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
-import type { ObstacleFixture } from '../../../../testing/station-reach';
+import {
+    INTENT_FACING,
+    OCTANTS,
+    STATION_RADIUS,
+    mapReach,
+} from '../../../../testing/station-reach';
+import type { ObstacleFixture, PromptTarget } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import { walkerBodyBox } from '../../../shared/class/walker-body';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
@@ -133,6 +138,38 @@ describe('hub stations are reachable on foot (doc 08)', () => {
             }
             expect([...octants].sort(), station.key).toEqual([...OCTANTS].sort());
         }
+    });
+
+    it('offers every station somewhere a player can stand', () => {
+        // Reachable is not offered: the prompt names the NEAREST target in
+        // reach (`nearestWithin`), so a station nearer to a neighbour than to
+        // itself from every spot in its radius is never named. This asks the
+        // scene's own rule at every cell the spawn reaches — the two Kecleon
+        // brothers 20–24px apart included, which is the case it bites on.
+        const targets: PromptTarget[] = ALL_STATIONS.map(({ key, x, y }) => ({ key, x, y }));
+        for (const target of targets) {
+            expect(
+                REACH.promptSpot(target.key, targets),
+                `nowhere reachable does the prompt name '${target.key}'`,
+            ).not.toBeNull();
+        }
+    });
+
+    it('walks from the spawn to the north road and up into it', () => {
+        // The first leg of `guild-grounds-round-trip.spec.ts`, which now takes
+        // the road with `openRoad` (the Landing's road is still walked by
+        // `landing-round-trip`). East to the road's lane first, then up — the
+        // e2e's two legs, held the obvious way. The mouth pinches between the
+        // fence posts (sprite x 488–518 on 2026-09-22's fixture), and x 504
+        // is the column the e2e walked up.
+        const north = SQUARE_ROADS.find(road => road.name === 'north')!;
+        const lane = REACH.walk(HUB_DESCRIPTOR.spawnDefault, {
+            x: 504,
+            y: HUB_DESCRIPTOR.spawnDefault.y,
+        });
+        expect(lane.arrived, `stopped at (${lane.end.x},${lane.end.y})`).toBe(true);
+        const out = REACH.walkInto(lane.end, north.exit.rect, INTENT_FACING[north.exit.intent]);
+        expect(out.arrived, `stopped at (${out.end.x},${out.end.y})`).toBe(true);
     });
 
     it('keeps the remaining stations from stacking their prompts', () => {

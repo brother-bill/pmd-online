@@ -3,7 +3,7 @@ import NORTH_OBSTACLES from '../../../../testing/fixtures/north-obstacles.json';
 import SOUTH_OBSTACLES from '../../../../testing/fixtures/south-obstacles.json';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { OCTANTS, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
-import type { ObstacleFixture } from '../../../../testing/station-reach';
+import type { ObstacleFixture, PromptTarget } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -142,6 +142,24 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
                 continue;
             }
             expect([...octants].sort(), station.key).toEqual([...OCTANTS].sort());
+        }
+    });
+
+    it('offers every station it mounts somewhere a player can stand', () => {
+        // `approach` says the ground is there; this says the PROMPT ever
+        // names the station on it — the scene's own `nearestWithin` over
+        // every mounted target, asked at every cell the south gate reaches.
+        // A station nearer to a neighbour than to itself from every spot in
+        // its radius is one the player walks up to and is offered the other.
+        const targets: PromptTarget[] = NORTH_STATIONS.map(station => ({
+            key: station.key,
+            ...marker(station.anchor),
+        }));
+        for (const target of targets) {
+            expect(
+                SOUTH_REACH.promptSpot(target.key, targets),
+                `nowhere reachable does the prompt name '${target.key}'`,
+            ).not.toBeNull();
         }
     });
 
@@ -336,6 +354,35 @@ describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
             // has his back to it: the walk-up comes off the path.
             expect(octants.length, station.key).toBeGreaterThanOrEqual(5);
         }
+    });
+
+    it('offers all three somewhere a player can stand — the pond from the pier', () => {
+        // The Landing's half of `landing-pond-reach.spec.ts`, which walked
+        // past the spring and out onto the pier to watch the prompt name
+        // each. The WALK is still `landing-round-trip`'s; which station the
+        // prompt names where is geometry, and this is it.
+        const targets: PromptTarget[] = SOUTH_STATIONS.map(station => ({
+            key: station.key,
+            ...southMarker(station.anchor),
+        }));
+        for (const target of targets) {
+            expect(
+                SOUTH_REACH_FROM_ROAD.promptSpot(target.key, targets),
+                `nowhere reachable does the prompt name '${target.key}'`,
+            ).not.toBeNull();
+        }
+        // …and the nearest spot the pond is offered from is ON the boards —
+        // the walker's feet inside the deck patch, north of the elder — which
+        // is the walk out along the pier the deleted spec made.
+        const pond = targets.find(target => target.key === 'pond')!;
+        const onPier = SOUTH_REACH_FROM_ROAD.promptSpot('pond', targets)!;
+        const feet = { x: onPier.x, y: onPier.y + 8 };
+        const deck = PIER_DECK.deck;
+        expect(onPier.y).toBeLessThan(pond.y);
+        expect(feet.x).toBeGreaterThanOrEqual(deck.x);
+        expect(feet.x).toBeLessThanOrEqual(deck.x + deck.w);
+        expect(feet.y).toBeGreaterThanOrEqual(deck.y);
+        expect(feet.y).toBeLessThanOrEqual(deck.y + deck.h);
     });
 
     it('keeps the moved stations from stacking their prompts', () => {

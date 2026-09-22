@@ -526,6 +526,11 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         const panel = ui.panel();
         expect(ui.root.querySelectorAll('[role="log"]')).toHaveLength(1);
         expect(panel?.textContent).toContain('Pikachu used Thunder Shock!');
+        // The line is NAMED by its own text (what the retired status e2e
+        // located a poison line by), not by a generic "message" label.
+        expect(ui.root.querySelector('.message')?.getAttribute('aria-label')).toBe(
+            'Pikachu used Thunder Shock!',
+        );
         expect(ui.input()).toBeNull();
         ui.press('t');
         await new Promise(resolve => setTimeout(resolve));

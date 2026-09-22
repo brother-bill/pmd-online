@@ -129,6 +129,23 @@ describe('run bag — stacking + sticky (doc 30 §1.4)', () => {
         });
     });
 
+    describe('a Sticky Trap on a split item', () => {
+        // The e2e this replaced (bag-stacking.spec.ts) sprang the trap on
+        // a bag holding nothing but a 99 + 21 berry split: stickiness is a
+        // property of a SLOT, so exactly one of the two piles is glued and
+        // the other stays spendable.
+        it('glues exactly one of the two stacks, not the item id', () => {
+            store.addToInventory('oran_berry', 120);
+            expect(store.makeRandomItemSticky()).toBe('oran_berry');
+            const stacks = store.inventory();
+            expect(stacks.filter(i => i.sticky)).toHaveLength(1);
+            expect(stacks.filter(i => !i.sticky)).toHaveLength(1);
+            // Nothing merged, nothing lost: still two slots, still 120
+            expect(store.inventorySlots()).toBe(2);
+            expect(store.inventoryCount()).toBe(120);
+        });
+    });
+
     describe('Cleanse Orb', () => {
         it('unsticks the whole bag and re-merges the split piles', () => {
             store.addToInventory('oran_berry', 40);

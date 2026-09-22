@@ -141,9 +141,18 @@ export async function assetsReachable(
  * second wait.
  */
 export async function bootToHub(page: Page, opts: BootOptions = {}): Promise<void> {
-    const { params = {}, starter = DEFAULT_STARTER, beats = HUB_ENTRY_BEATS, control = true } = opts;
+    await openApp(page, opts.params ?? {});
+    await playFromMenu(page, opts);
+}
 
-    await openApp(page, params);
+/**
+ * `bootToHub` without the page load: a page already standing on the main
+ * menu stamps the starter, spends the beats and presses Play — for a cold-boot
+ * spec that measured the menu first (`ui-scale-probe`'s phone).
+ */
+export async function playFromMenu(page: Page, opts: BootOptions = {}): Promise<void> {
+    const { starter = DEFAULT_STARTER, beats = HUB_ENTRY_BEATS, control = true } = opts;
+
     if (starter) {
         await page.evaluate(
             ([nature, species]: [string, string]) =>
@@ -202,8 +211,9 @@ export async function waitForChatLayer(page: Page): Promise<void> {
  * Take one of the square's roads without walking it (doc 32 §4).
  *
  * `openRoad` fires the hub's own transition, so the district comes up exactly
- * as it does in play. The two round-trip specs deliberately WALK instead —
- * the walk is their subject — and they do not call this.
+ * as it does in play. `landing-round-trip` deliberately WALKS instead — the
+ * walk is its subject — and the routes the other round trips used to walk
+ * are proved standable by `src/testing/station-reach.ts`.
  */
 export async function enterRoad(page: Page, road: string, sceneKey: string): Promise<void> {
     await page.evaluate(

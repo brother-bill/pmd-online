@@ -508,9 +508,10 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         // The proportionality half of the pane's contract. `zoom` multiplies
         // the USED font size, and `line-height: normal` is re-resolved (and
         // re-rounded to whole device pixels) at every used size — so without
-        // an explicit ratio the heading's height does not track the viewport,
-        // which is what proportional-rendering.spec.ts asserts. Why the
-        // heading and not the whole pane: UI_FONT_LINE_HEIGHT's doc comment.
+        // an explicit ratio the heading's height does not track the viewport
+        // (measured 22/33/46/68 against 22/33/44/66 by the retired
+        // proportional-rendering probe). Why the heading and not the whole
+        // pane: UI_FONT_LINE_HEIGHT's doc comment.
         const declared = /\.pmd-dialog-pane\s+h2\.title\s*\{[^}]*line-height:\s*([\d.]+)\s*;/.exec(
             globalStyles,
         )?.[1];
@@ -1077,5 +1078,176 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
         // never a round number someone nudged upward to make a row fit.
         expect(dock.optionTargetPx).toBeGreaterThanOrEqual(24);
         expect(dock.optionTargetPx).toBeLessThan(25);
+    });
+});
+
+/**
+ * What the retired browser probes measured, as the formulas they measured.
+ *
+ * Seven Playwright specs used to boot the game at a list of viewports and
+ * read a rendered number back — a font size, a rect, a box width — that was
+ * decided by a declaration plus this model's arithmetic. The declaration is a
+ * source fact and the arithmetic is `computeUiScaleVars`, so both are pinned
+ * here; `e2e/tests/ui-scale-probe.spec.ts` keeps one desktop and one portrait
+ * phone measurement to prove a real layout engine still honours them.
+ */
+describe('UI magnification — the formulas behind the retired browser probes', () => {
+    /** Every declaration of `property` in a stylesheet, comments stripped. */
+    const declarations = (source: string, property: string): string[] =>
+        [
+            ...source
+                .replace(/\/\*[\s\S]*?\*\//g, '')
+                .matchAll(new RegExp(`[;{\\s]${property}:\\s*([^;]+);`, 'g')),
+        ].map(match => match[1].trim());
+
+    describe('the chat widget, a screen-space overlay sibling', () => {
+        const widget = read('src/app/shared/components/overlays/chat/chat-widget.component.ts');
+        const styles = widget.slice(widget.indexOf('styles: ['));
+        const fontSizes = declarations(styles, 'font-size');
+        const HOST_FONT = /^max\(12px,\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)$/;
+        /** `Xem`, or `max(12px, Xem)` — a length relative to the host font. */
+        const RELATIVE = /^(max\(12px,\s*)?([\d.]+)em\)?$/;
+
+        /** The host font's used size, in CSS px, at this magnification. */
+        const hostPx = (magnification: number) => Math.max(12, 12 * magnification);
+        /** Every font-size but the host's own. */
+        const relative = fontSizes.filter(value => !HOST_FONT.test(value));
+        /** Every text's used size — each declaration resolved off the host. */
+        const textPx = (magnification: number) =>
+            relative.map(value => {
+                const [, floored, em] = RELATIVE.exec(value)!;
+                const px = Number(em) * hostPx(magnification);
+                return floored ? Math.max(12, px) : px;
+            });
+
+        it('sizes every text off ONE magnified host font, in em', () => {
+            // The 2026-09-14 bug was a `calc(13px * var(--ui-font-scale, 1))`
+            // per text, each resolving the :root 1 out here. One px length
+            // that reads the model, and em for the rest, is what makes every
+            // text track the setting — a px size anywhere would sit still.
+            expect(fontSizes.filter(value => HOST_FONT.test(value))).toHaveLength(1);
+            for (const value of relative) {
+                expect(value, `font-size: ${value} does not follow the host`).toMatch(RELATIVE);
+            }
+            expect(fontSizes.length, 'the audit found the widget styles').toBeGreaterThan(4);
+        });
+
+        it('lets the field and the log rows inherit it, not the UA default', () => {
+            // Form controls do not inherit font by default; the field once
+            // reached a `.chat-panel` with no size and drew the UA's 13px.
+            for (const selector of ['.talk-input', '.line']) {
+                const start = styles.indexOf(`\n            ${selector} {`);
+                expect(start, `${selector} rule`).toBeGreaterThan(-1);
+                const body = styles.slice(start, styles.indexOf('}', start));
+                expect(body, selector).toMatch(/font:\s*inherit;/);
+            }
+        });
+
+        it('is >= 12px and tracks the setting 1:1 on a 1440p monitor', () => {
+            // What chat-widget-scale.spec measured at 2560x1440, at the
+            // default and one notch up: nothing under 12px, and 1.5x the
+            // setting is 1.5x every text (the old widget scored 1.0).
+            const at1x = num(computeUiScaleVars(2560, 1440, 1), '--ui-magnification');
+            const at15 = num(computeUiScaleVars(2560, 1440, 1.5), '--ui-magnification');
+            expect(hostPx(at15) / hostPx(at1x)).toBeCloseTo(1.5, 10);
+            const small = textPx(at1x);
+            const large = textPx(at15);
+            for (let i = 0; i < small.length; i++) {
+                expect(small[i], relative[i]).toBeGreaterThanOrEqual(12);
+                expect(large[i] / small[i], `${relative[i]} stopped tracking`).toBeCloseTo(1.5, 10);
+            }
+        });
+
+        it('holds the 12px floor wherever the model publishes its flat floor', () => {
+            // Every container from 434px wide up floors at MIN_UI_MAGNIFICATION
+            // (see 'caps the floor at the width' above), and at the smallest
+            // preference too. NARROWER than that the floor itself drops under
+            // 1.3 and an unfloored `0.85em` lands under 12px (11.9 at 390px
+            // wide) — a known gap, reported rather than asserted here.
+            for (const { name, w, h } of VIEWPORTS.filter(v => v.w >= 434)) {
+                for (const preference of UI_SCALE_PREF_STEPS) {
+                    const magnification = num(computeUiScaleVars(w, h, preference), '--ui-magnification');
+                    for (const px of textPx(magnification)) {
+                        expect(px, `${name} @ ${preference}x`).toBeGreaterThanOrEqual(12);
+                    }
+                }
+            }
+        });
+    });
+
+    it('caps every dialog frame at the real viewport, whatever width it asks for', () => {
+        // mobile-dialogs.spec: a 440px dialog x the 1.3 pane zoom rendered at
+        // 572 CSS px on a 390px phone. The cap is `96dvw x --ui-dialog-zoom-inv`
+        // on the frame, and 'undoes the pane zoom exactly' above is what turns
+        // that into 96% of the real viewport at every magnification.
+        const frame = read(
+            'src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts',
+        );
+        const width = new RegExp(
+            `max-width:\\s*calc\\(${UI_DIALOG_WIDTH_FRACTION * 100}dvw \\* var\\(--ui-dialog-zoom-inv, ([\\d.]+)\\)\\)`,
+        ).exec(frame);
+        expect(width, 'frame :host max-width cap').not.toBeNull();
+        expect(frame).toMatch(/max-height:\s*calc\(92dvh \* var\(--ui-dialog-zoom-inv, [\d.]+\)\)/);
+        // The pre-measurement fallback is the design size's own inverse.
+        expect(Number(width![1])).toBeCloseTo(1 / UI_DESIGN_FONT_SCALE, 3);
+
+        // max-width beats a consumer's `width`, but a min-width beats
+        // max-width — so no dialog may demand more than the reflow width.
+        const wide: string[] = [];
+        for (const file of readdirSync(join(APP_ROOT, DIALOG_DIR), { recursive: true }).map(String)) {
+            if (!file.endsWith('.component.ts')) continue;
+            for (const value of declarations(read(join(DIALOG_DIR, file)), 'min-width')) {
+                const px = /^(\d+(?:\.\d+)?)px$/.exec(value);
+                if (px && Number(px[1]) > UI_REFLOW_WIDTH) wide.push(`${file}: min-width ${value}`);
+            }
+        }
+        expect(wide).toEqual([]);
+    });
+
+    it('lays the main menu out as one flex column the two panels cannot overlap in', () => {
+        // main-menu-fit.spec: at 390x844 the options ran 21.7 -> 146.5 and the
+        // description 64.9 -> 158.5 device px — two absolute boxes in a
+        // 461-design-px box. The default dock's half of the layout (the
+        // above-description dock's is pinned in the matrix block above).
+        const menu = read('src/app/shared/components/menu/menu-overlay/menu-overlay.component.scss');
+        const rule = (selector: string) => {
+            const start = menu.indexOf(`\n${selector} {`);
+            expect(start, `${selector} rule`).toBeGreaterThan(-1);
+            return menu.slice(start, menu.indexOf('\n}', start));
+        };
+        expect(rule('.menu-overlay')).toMatch(/display:\s*flex;/);
+        expect(rule('.menu-overlay')).toMatch(/flex-direction:\s*column;/);
+        // The default dock wrapper hands both panels to that column.
+        expect(rule('.dock')).toMatch(/display:\s*contents;/);
+        // The description never yields; the options region does, by scrolling.
+        expect(rule('.menu-overlay-description')).toMatch(/flex:\s*0 0 auto;/);
+        for (const selector of ['.menu-region', '.menu-overlay-menu', '.menu-overlay-description']) {
+            expect(rule(selector), `${selector} must stay in flow`).not.toMatch(/position:\s*absolute/);
+        }
+    });
+
+    it('lets the canvas fill its container, uncapped, so it stays the HUD box', () => {
+        // proportional-rendering.spec's first catch: `max-width: 1920px` on
+        // the canvas pinned it while the HUD (sized from the container) kept
+        // growing, 640-1920px apart at 1440p/4K.
+        const game = read('src/app/core/components/phaser-game/phaser-game.component.scss');
+        const canvas = /#game-container canvas\s*\{([^}]*)\}/.exec(game);
+        expect(canvas, '#game-container canvas rule').not.toBeNull();
+        expect(canvas![1]).toMatch(/width:\s*100%;/);
+        expect(canvas![1]).toMatch(/height:\s*100%;/);
+        expect(game.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/max-(width|height):/);
+    });
+
+    it('keeps the dungeon status panel readable on a portrait phone', () => {
+        // mobile-dialogs.spec's HUD half: at the 390x180 portrait strip the
+        // raw fit scale was 0.167 and the panel rendered 38px wide. The floor
+        // makes its authored minimum width a readable one.
+        const panel = read(
+            'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-status-panel.component.ts',
+        );
+        const minWidth = /\.status-panel\s*\{[^}]*min-width:\s*(\d+)px/.exec(panel);
+        expect(minWidth, '.status-panel min-width').not.toBeNull();
+        const scale = num(computeUiScaleVars(390, 180), '--ui-scale');
+        expect(Number(minWidth![1]) * scale).toBeGreaterThan(60);
     });
 });
