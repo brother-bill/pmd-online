@@ -894,9 +894,13 @@ Run `guidelines/frontend/update-guidelines.sh` to update Angular docs
 # pmd-online — app instructions
 
 Multiplayer Pokémon Mystery Dungeon game: Angular 21 zoneless + Phaser 3,
-Trystero P2P multiplayer (no backend), assets from the R2 CDN
+Trystero P2P multiplayer (**no backend in the live session loop** — there IS
+a backend, api-time, for durable cross-player state: `pmd/save` snapshots,
+the daily board, `pmd/registry` (the Guild Register), the Post Vault market
+and parcels, raid claims, rescues, home layouts. "No server" in this repo's
+docs always means "no server in THIS loop"), assets from the R2 CDN
 (assets.tahatime.com). Monorepo-wide rules (WCAG 2.2 AA, Definition of
-Done) live in `guidelines/PROJECT.md` — this file adds the app-specific
+Done) live in `../../guidelines/PROJECT.md` — this file adds the app-specific
 parts.
 
 ## Verification checklist (run before calling anything done)
@@ -1056,7 +1060,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (constant font size + `transform`), so this is not a rule there.
   `UI_FONT_LINE_HEIGHT` (0.625 — the shipped font's own `(576+64)/1024`) is
   the value for game-font text, and styles.scss applies it to `h2.title`,
-  the dialog-heading idiom all 23 dialogs share. Read that constant's doc
+  the dialog-heading idiom every dialog shares (`pmdDialogHeader`; the "23
+  dialogs" in `styles.scss:114` was a count taken on 2026-09-17 and is 29
+  files today — don't trust either number, grep the directive). Read that
+  constant's doc
   before widening it: a line whose text contains a glyph Pokemon-MD lacks
   (`💰 × · 🎟 ✨`) is currently sized by the *fallback* face and needs a
   bigger box, which is why this is not declared pane-wide.
