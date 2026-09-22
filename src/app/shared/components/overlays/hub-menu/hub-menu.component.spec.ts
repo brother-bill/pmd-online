@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HubMenuComponent } from './hub-menu.component';
@@ -9,29 +9,60 @@ import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.serv
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { Scenes } from '../../../enums/scenes';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
+
+/**
+ * The scene the overlay thinks it is standing on. A `BehaviorSubject`, like
+ * the real `SceneService`, so the component's scene signal has a value the
+ * moment it is created — and so a test can walk from one map to the next.
+ */
+function sceneStream(key: string | undefined) {
+    return new BehaviorSubject<unknown>(key ? { scene: { key } } : undefined);
+}
+
+function harness(options: {
+    scene: BehaviorSubject<unknown>;
+    pad?: Subject<{ type: string; action: string }>;
+    hubMenu?: Partial<HubMenuService>;
+    hasOpenDialogs?: () => boolean;
+}) {
+    const pad = options.pad ?? new Subject<{ type: string; action: string }>();
+    TestBed.configureTestingModule({ providers: [
+        { provide: SaveService, useValue: {
+            getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
+            getBag: async () => [{ itemId: 'oran-berry', qty: 1 }],
+            getLeader: async () => ({ moves: MOVES }),
+        } },
+        { provide: HubMenuService, useValue: {
+            setOpen: vi.fn(), sceneAllows: () => true, ...options.hubMenu,
+        } },
+        { provide: SceneService, useValue: {
+            getCurrentScene: () => options.scene.value,
+            getSceneChanges: () => options.scene,
+        } },
+        { provide: DialogService, useValue: {
+            hasOpenDialogs: options.hasOpenDialogs ?? (() => false),
+        } },
+        { provide: LibGamepadService, useValue: {
+            registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
+        } },
+        { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+        { provide: TranslationService, useValue: { instant: (key: string) => key } },
+    ] });
+    return TestBed.createComponent(HubMenuComponent);
+}
 
 describe('hub move menu', () => {
     it('shows all four moves with one roving cursor and supports keyboard, pad, and pointer selection', async () => {
         const pad = new Subject<{ type: string; action: string }>();
         const useMove = vi.fn();
-        TestBed.configureTestingModule({ providers: [
-            { provide: SaveService, useValue: {
-                getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
-                getBag: async () => [{ itemId: 'oran-berry', qty: 1 }],
-                getLeader: async () => ({ moves: MOVES }),
-            } },
-            { provide: HubMenuService, useValue: { setOpen: vi.fn(), onUseMove: useMove } },
-            { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
-            { provide: LibGamepadService, useValue: {
-                registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
-            } },
-            { provide: LibSoundFxService, useValue: { play: vi.fn() } },
-            { provide: TranslationService, useValue: { instant: (key: string) => key } },
-        ] });
-        const fixture = TestBed.createComponent(HubMenuComponent);
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            pad,
+            hubMenu: { onUseMove: useMove },
+        });
         const root = fixture.nativeElement as HTMLElement;
         const key = (value: string) => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
@@ -69,6 +100,188 @@ describe('hub move menu', () => {
             await open();
             (root.querySelectorAll('.item-entry')[3] as HTMLButtonElement).click();
             expect(useMove).toHaveBeenLastCalledWith('Quick Attack');
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('disables Moves on a map with no flourish hook, and keeps the rest of the menu', async () => {
+        // Off the square nothing registers `onUseMove` (the VFX ride the
+        // hub's particle manifest), so the row would confirm and do nothing.
+        const fixture = harness({ scene: sceneStream(Scenes.Plot) });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const row = (label: string) =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')]
+                    .find(b => b.textContent?.trim() === label)!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(row('Bag').disabled).toBe(false);
+            });
+            expect(row('Moves').disabled).toBe(true);
+            expect(row('Team').disabled).toBe(false);
+            expect(row('Options').disabled).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The menu is mounted ONCE for the whole game (`base-ui-overlay`), so which
+ * scene it opens on is a question this component answers rather than a
+ * question the overlay's switch answered for it — the bug being that the
+ * switch answered "the square, and nowhere else".
+ */
+describe('hub menu — where Tab opens it', () => {
+    const townSide = [
+        Scenes.HubWorld,
+        Scenes.DistrictNorth,
+        Scenes.DistrictSouth,
+        Scenes.Club,
+        Scenes.Plot,
+        Scenes.HomeRoom,
+    ];
+    // The dungeon's Tab is the ground menu's (dungeon-ground-menu.component),
+    // and the pre-game scenes have no bag, team or leader to show.
+    const elsewhere = [Scenes.Dungeon, Scenes.MainMenu, Scenes.PersonalityQuiz, Scenes.Title];
+
+    it('opens on every town-side scene', () => {
+        for (const key of townSide) {
+            const fixture = harness({ scene: sceneStream(key) });
+            try {
+                fixture.detectChanges();
+                expect(fixture.componentInstance.canOpen(), key).toBe(true);
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('stays shut on the dungeon floor, the pre-game scenes and an unknown key', () => {
+        for (const key of [...elsewhere, 'SomeSceneThatDoesNotExist', undefined]) {
+            const fixture = harness({ scene: sceneStream(key) });
+            const root = fixture.nativeElement as HTMLElement;
+            try {
+                fixture.detectChanges();
+                expect(fixture.componentInstance.canOpen(), String(key)).toBe(false);
+                // …and Tab is passed on rather than swallowed: the key still
+                // has to move focus wherever this menu does not exist.
+                const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+                fixture.componentInstance.onGlobalKeydown(event);
+                fixture.detectChanges();
+                expect(event.defaultPrevented, String(key)).toBe(false);
+                expect(root.querySelector('.ground-menu'), String(key)).toBeNull();
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('refuses while the scene vetoes (a cutscene, a staging dialog, a rhythm run)', () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.DistrictNorth),
+            hubMenu: { sceneAllows: () => false },
+        });
+        try {
+            fixture.detectChanges();
+            expect(fixture.componentInstance.canOpen()).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('refuses while a dialog owns the keyboard, and leaves Tab to it', () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            hasOpenDialogs: () => true,
+        });
+        try {
+            fixture.detectChanges();
+            expect(fixture.componentInstance.canOpen()).toBe(false);
+            const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+            fixture.componentInstance.onGlobalKeydown(event);
+            expect(event.defaultPrevented).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('drops the menu when the player leaves the map it was opened on', async () => {
+        // The panel is a snapshot of the bag and the leader taken on open. It
+        // used to fall with the component (the overlay destroyed it on every
+        // scene change); mounted once, it has to be closed deliberately —
+        // otherwise it floats over the next map, dungeon included.
+        const open = vi.fn();
+        const scene = sceneStream(Scenes.HubWorld);
+        const fixture = harness({ scene, hubMenu: { setOpen: open } });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).not.toBeNull();
+            expect(open).toHaveBeenLastCalledWith(true);
+
+            scene.next({ scene: { key: Scenes.Dungeon } });
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            // …and the scene-side flag with it: a stuck `open` freezes the
+            // walker on the map we just arrived on.
+            expect(open).toHaveBeenLastCalledWith(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The pad's START is the same door as Tab (doc 08) — it goes through the same
+ * `toggleMenu`, so the gate has to hold for a pad player too.
+ */
+describe('hub menu — START on a pad', () => {
+    const press = (pad: Subject<{ type: string; action: string }>) =>
+        pad.next({ type: 'down', action: 'hubMenuToggle' });
+
+    it('opens and closes the menu on a town map', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const fixture = harness({ scene: sceneStream(Scenes.DistrictSouth), pad });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            press(pad);
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).not.toBeNull();
+            press(pad);
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).toBeNull();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('does nothing on the dungeon floor, where the ground menu owns START', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const fixture = harness({ scene: sceneStream(Scenes.Dungeon), pad });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            press(pad);
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).toBeNull();
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
