@@ -8,6 +8,7 @@ import { getPMDMove } from '../lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padVector } from '../lib/input/gamepad-poll';
 import { PlayerLifetime } from './player-lifetime';
+import { fitWalkerBody } from './walker-body';
 
 export class HubWorldPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
@@ -34,6 +35,9 @@ export class HubWorldPlayer {
      * whose 'animationcomplete' never fires can't freeze the player forever.
      */
     private oneShotAnimUntil = 0;
+
+    /** Last offset `fitBody()` wrote — see it and `walker-body.ts`. */
+    private bodyOffset?: { x: number; y: number };
 
     /**
      * The animation names this walker loads (see sprite-animation-sets).
@@ -95,8 +99,7 @@ export class HubWorldPlayer {
         // Setup physics
         this.scene.physics.add.existing(this.sprite);
         const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-        body.setSize(16, 16);
-        body.setOffset(8, 16);
+        this.fitBody();
         body.setCollideWorldBounds(true);
 
         // Setup controls
@@ -118,6 +121,22 @@ export class HubWorldPlayer {
 
     public isReady(): boolean {
         return this.isInitialized && this.sprite !== undefined;
+    }
+
+    /**
+     * Put the 16×16 feet box under the frame the sprite is showing now.
+     *
+     * Re-run every update rather than once at creation, because the frame it
+     * sits on changes twice over: the atlas arrives AFTER `initialize()` has
+     * already given Phaser's `__MISSING` frame a body, and from then on every
+     * animation brings its own `FrameWidth` (a PMDO sprite's Attack frame is
+     * routinely half again its Walk). `walker-body.ts` has the arithmetic and
+     * the story; `bodyOffset` is its memo, so the common frame costs a compare.
+     */
+    private fitBody(): void {
+        const body = this.sprite?.body as Phaser.Physics.Arcade.Body | undefined;
+        if (!body) return;
+        this.bodyOffset = fitWalkerBody(this.sprite, body, this.bodyOffset);
     }
 
     private setupControls() {
@@ -178,6 +197,10 @@ export class HubWorldPlayer {
             return;
         }
         if (!this.sprite.body) return;
+        // Before anything reads the body: a frame change (an attack's wider
+        // frame, or the atlas simply having arrived) moves where Arcade puts
+        // it, and a cutscene animates through the locked branch below too.
+        this.fitBody();
 
         if (this.inputLocked || this.isUiCaptured?.()) {
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
@@ -377,8 +400,8 @@ export class HubWorldPlayer {
         // Re-setup physics
         this.scene.physics.add.existing(this.sprite);
         const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-        body.setSize(16, 16);
-        body.setOffset(8, 16);
+        this.bodyOffset = undefined;
+        this.fitBody();
         body.setCollideWorldBounds(true);
 
         this.bindSprite();
