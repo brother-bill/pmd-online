@@ -42,13 +42,18 @@ const ABILITY_TUNING = BALANCE.abilities;
  *
  * `none` means "some OTHER system owns this" and is down to Levitate alone
  * (terrain traversal). Everything this engine will not model carries
- * `kind: 'declined'` WITH a reason, which the wiki prints: nine abilities,
- * for three kinds of reason — no Terrified state (Run Away, Stench), no live
- * per-entity typing or ability in the damage path (Color Change, Forecast,
- * Trace), no synchronous spawn path (Illuminate), and the three whose own
- * Explorers of Sky description reads "Effectively useless" (Anticipation,
- * Forewarn, Frisk). A reader can tell "not built yet" from "will not be
- * built, here is why" without leaving the table.
+ * `kind: 'declined'` WITH a reason, which the wiki prints: seven abilities,
+ * for three kinds of reason — no live per-entity typing or ability in the
+ * damage path (Color Change, Forecast, Trace), no synchronous spawn path
+ * (Illuminate), and the three whose own Explorers of Sky description reads
+ * "Effectively useless" (Anticipation, Forewarn, Frisk). A reader can tell
+ * "not built yet" from "will not be built, here is why" without leaving the
+ * table.
+ *
+ * Run Away and Stench used to make nine, both declined for want of a
+ * Terrified condition. G4d built one (doc 30 §1.1), so both now fire — which
+ * is the shape this list is meant to have: a declined reason names a missing
+ * PIECE, and building the piece is what takes the row off the list.
  *
  * Abilities absent from this table (e.g. Technician, No Guard, Sniper, Iron
  * Fist, Adaptability, Mold Breaker — gen-5+ or gen-4 mons not covered by the
@@ -70,8 +75,8 @@ export type PMDAbilityMechanic =
      * on purpose, because X" is an answer, and the wiki prints `reason`
      * verbatim beside the ability instead of counting it as a gap. Use it for
      * the two honest cases only:
-     *  - the engine has no system the effect could act on (no Terrified state,
-     *    no live per-entity typing in the damage path);
+     *  - the engine has no system the effect could act on (no live per-entity
+     *    typing in the damage path);
      *  - the effect is meaningless here, including the several whose own
      *    Explorers of Sky description reads "Effectively useless."
      */
@@ -171,7 +176,19 @@ export type PMDAbilityMechanic =
     /** Sleeping entities within `radius` bleed every turn (Bad Dreams). */
     | { kind: 'sleepAura'; damage: number; radius: number }
     /** An empty-handed holder finds a floor item on entry (Pickup). */
-    | { kind: 'floorEntryPickup' };
+    | { kind: 'floorEntryPickup' }
+    /**
+     * Run Away: taking a hit that leaves the holder under `hpFraction` of its
+     * maximum makes it Terrified (doc 30 §1.1, G4d). Its own description
+     * exempts the team LEADER, and so does the engine — the one Pokémon the
+     * player is steering must never have its attack taken away by an ability
+     * it did not choose to bring.
+     *
+     * A kind of its own rather than a `contactStatus` aimed at the holder:
+     * that one rolls a chance against the ATTACKER, and this is a certainty
+     * about the DEFENDER. Sharing the row would have made both unreadable.
+     */
+    | { kind: 'pinchTerrify'; hpFraction: number };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -545,14 +562,13 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Run Away': {
         name: 'Run Away',
         pmdDesc: 'When this Pokémon has less than 50% HP, provided it is not the team leader, it becomes Terrified.',
-        // Terrified is a real Explorers of Sky state — the victim runs from
-        // everything instead of choosing an action — and this engine has no
-        // such state and no fleeing AI to hang it on. Mapping it to an
-        // existing status would be a different ability wearing this name.
-        mechanic: {
-            kind: 'declined',
-            reason: 'There is no Terrified condition in this game — nothing flees — so there is nothing for it to inflict on its holder.',
-        },
+        // Declined until G4d, for want of the state this line needs. Terrified
+        // exists now (doc 30 §1.1) and means the half of EoS's condition this
+        // engine can express — too frightened to attack. It does not flee:
+        // there is still no fleeing AI, and inventing one would be a second
+        // ticket wearing this ability's name. The description above is the
+        // shipped EoS text and is unchanged, because it describes what lands.
+        mechanic: { kind: 'pinchTerrify', hpFraction: BALANCE.runAwayHpFraction },
     },
     'Sand Stream': {
         name: 'Sand Stream',
@@ -639,10 +655,13 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Stench: {
         name: 'Stench',
         pmdDesc: 'When another Pokémon deals damage to this Pokémon, the attacker has a 12% chance to become Terrified.',
-        /** Same missing state as Run Away: nothing here can be Terrified. */
+        // Terrified landed with G4d, and this needed no new mechanic at all:
+        // "roll a chance to inflict a status on whoever hit me" is exactly
+        // Static's and Poison Point's row, with a different status in it.
         mechanic: {
-            kind: 'declined',
-            reason: 'There is no Terrified condition in this game — nothing flees — so the 12% has nothing to inflict.',
+            kind: 'contactStatus',
+            status: 'terrified',
+            chance: BALANCE.stenchTerrifyChance,
         },
     },
     'Sticky Hold': {

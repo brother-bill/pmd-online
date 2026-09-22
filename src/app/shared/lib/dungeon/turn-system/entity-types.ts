@@ -24,6 +24,16 @@ export interface GridPosition {
  * (G4c) is the four the DEX could already describe — their volatiles were
  * mapped by nothing, so `move-support.ts` hid their moves; see `mapDexStatus`
  * for why that switch stays a whitelist now that they are in it.
+ *
+ * The fifth (G4d) is the EXOTIC half of doc 30 §1.1's "not in StatusType"
+ * list: states with no dex volatile to whitelist, so each needed its own
+ * producer as well as its own state. Three ride a dex volatile after all
+ * (`nightmare`, `foresight`, `magnetrise` — they were simply unmapped), one
+ * is a move the resolver branches by name (Rest → `napping`), and the rest
+ * are produced by ITEMS and ABILITIES this ticket wired: a Blinker Seed, an
+ * Invisify Orb, Grimy Food, Run Away and Stench. Two of doc 30's ten are
+ * still absent on purpose — see `UNMODELLED_STATUSES` in the wiki for which
+ * and why.
  */
 export type StatusType =
     | 'sleep'
@@ -66,7 +76,23 @@ export type StatusType =
     /** Torment: whatever the holder last cast is refused — never twice running. */
     | 'torment'
     /** Disable: one named move (`data.moveName`) sealed for a few turns. */
-    | 'disable';
+    | 'disable'
+    /** Napping (Rest): asleep, and wakes whole — full HP, nothing wrong. */
+    | 'napping'
+    /** Nightmare: asleep and bleeding; it does not wake until the dream ends. */
+    | 'nightmare'
+    /** Blinker: sees one tile around itself, and no map at all. */
+    | 'blinker'
+    /** Terrified: too frightened to attack — status moves only. */
+    | 'terrified'
+    /** Muzzled: cannot eat. Belly keeps falling; the bag's food is no answer. */
+    | 'muzzled'
+    /** Exposed: a Ghost that has been seen — no more walking through walls. */
+    | 'exposed'
+    /** Invisible: enemies cannot pick this one as a target. */
+    | 'invisible'
+    /** Magnet Rise: levitating — Ground-type moves pass underneath. */
+    | 'magnetRise';
 
 export interface EntityStatus {
     type: StatusType;

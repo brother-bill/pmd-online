@@ -1,6 +1,11 @@
 import { getItemDef, isThrowOnlyItem } from '../../../config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
-import type { ItemDef, ItemEffect, RoomEffect } from '../../../config/item-registry';
+import type {
+    ItemCategoryId,
+    ItemDef,
+    ItemEffect,
+    RoomEffect,
+} from '../../../config/item-registry';
 import { EventBus, AppEvents } from '../../../events';
 import { pmdGenerations } from '../../pokemon-data';
 import { applyLevelUps, xpForLevel } from '../progression';
@@ -13,7 +18,7 @@ import type {
 } from './entity-types';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
-import { statusBeamKey } from './status-engine';
+import { isMuzzled, statusBeamKey } from './status-engine';
 import {
     iqHealMultiplier,
     iqSurvivalist,
@@ -21,7 +26,7 @@ import {
     iqPierceHurler,
     iqGapProber,
 } from './iq-skills';
-import { chance } from '../rng';
+import { chance, pick } from '../rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import { DIRECTION_OFFSETS } from '../grid-util';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
@@ -49,6 +54,27 @@ const ROOM_STATUS: Record<'confuse-foes' | 'hold-foes' | 'sleep-foes', StatusTyp
     'hold-foes': 'petrified',
     'sleep-foes': 'sleep',
 };
+
+/**
+ * What a mouthful of Grimy Food can leave behind (doc 30 §1.2). One draw
+ * from this list, whatever its length — see the call site for why that
+ * matters to the seeded stream.
+ */
+const GRIMY_STATUSES: readonly StatusType[] = ['poison', 'sleep', 'muzzled'];
+
+/**
+ * The bag categories a Muzzled Pokémon cannot get to its mouth (doc 30
+ * §1.1, G4d): food, berries, seeds, drinks and Gummis. An ORB is not eaten
+ * and a TM is not eaten, so both still work — Muzzled is "cannot eat", not
+ * "cannot use items", and the difference is the whole reason it is a
+ * separate state from the Embargo the shipped move data names elsewhere.
+ *
+ * By CATEGORY rather than by effect kind, because the question is what the
+ * thing IS: a Reviver Seed heals nobody and is still a seed you swallow,
+ * and an Escape Orb restores belly to nobody and is still an orb you smash.
+ * Gummis are filed under `food`, so they are covered without a row.
+ */
+const EATEN_CATEGORIES: readonly ItemCategoryId[] = ['food', 'berry', 'seed', 'drink'];
 
 /**
  * Does this Pokémon's held item make everything it throws pierce?
@@ -106,6 +132,20 @@ export class ItemUseHandler {
         }
 
         if (isThrowOnlyItem(def)) return false;
+
+        // Muzzled (doc 30 §1.1, G4d): the one gate, on the one path that
+        // means "put this in your mouth". Deliberately NOT in `throwItem`:
+        // throwing a Sleep Seed at a foe is the foe eating it, and a muzzle
+        // on your own face has nothing to say about that. Refused without
+        // spending the item or the turn — `useItem`'s `false` is already the
+        // "that did not happen" answer every caller handles.
+        if (EATEN_CATEGORIES.includes(def.category) && isMuzzled(entity)) {
+            context.addMessage('dungeon.log.status.muzzled.blocked', {
+                name: entity.speciesName,
+                item: def.name,
+            });
+            return false;
+        }
 
         const used = await this.execute(def.effect, def, entity, entity, context);
         if (used) {
@@ -277,6 +317,11 @@ export class ItemUseHandler {
      * nothing was spent: no such item, not a reviving one, or that teammate
      * is not on the store's downed list (the bag menu only offers bodies that
      * are, so this is the race-with-a-revive guard rather than the UI's).
+     *
+     * Deliberately NOT gated by Muzzled (doc 30 §1.1), on the same reading
+     * `throwItem` already takes: the seed goes in the TEAMMATE's mouth, and a
+     * muzzle on your own face has nothing to say about that. `useItem` is the
+     * path that means "eat this yourself", and that is where the gate lives.
      */
     useReviveOnTeammate(
         itemKey: string,
@@ -379,7 +424,14 @@ export class ItemUseHandler {
                 // AND the eater has the skill, so non-holders keep the stream.
                 if (effect.grimyRisk && chance(BALANCE.grimyStatusChance)) {
                     if (!(iqSurvivalist(target) && chance(0.5))) {
-                        const status = chance(0.5) ? 'poison' : 'sleep';
+                        // Muzzled joins poison and sleep here (doc 30 §1.1,
+                        // G4d). It is the one G4d state EoS gives no producer
+                        // at all — no move, no trap, no item — and rotten
+                        // food is where it belongs: a mouthful so foul the
+                        // eater will not face another. `pick` draws exactly
+                        // one number, the same as the `chance(0.5)` it
+                        // replaces, so the seeded stream keeps its shape.
+                        const status = pick(GRIMY_STATUSES);
                         this.statusEngine?.apply(target, status, (key, params) =>
                             context.addMessage(key, params),
                         );
@@ -791,6 +843,30 @@ export class ItemUseHandler {
                 const team = [user, ...(context.getAllAllies?.() ?? [])];
                 for (const member of team) this.raiseTravelSpeed(member);
                 context.addMessage('dungeon.log.item.team-sped-up');
+                return true;
+            }
+            case 'team-invisible': {
+                // Invisify Orb (doc 30 §1.1, G4d). Built exactly like the
+                // All-Protect Orb below it and for the same two reasons: the
+                // state it grants is the same one nothing else has to know
+                // about, and the team is owner-authoritative, so this is
+                // honest on a puppet with no host round-trip.
+                const team = [user, ...(context.getAllAllies?.() ?? [])];
+                let affected = false;
+                for (const member of team) {
+                    if (
+                        this.statusEngine?.apply(member, 'invisible', (key, params) =>
+                            context.addMessage(key, params),
+                        )
+                    ) {
+                        affected = true;
+                    }
+                }
+                context.addMessage(
+                    affected
+                        ? 'story.dungeon.item.team-invisible'
+                        : 'story.dungeon.item.orb-no-effect',
+                );
                 return true;
             }
             case 'team-protect': {

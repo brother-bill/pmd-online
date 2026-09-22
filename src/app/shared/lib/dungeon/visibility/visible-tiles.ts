@@ -42,6 +42,22 @@ export interface VisibilityState {
     height: number;
     /** A Luminous Orb has lit this floor for the rest of it. */
     lit?: boolean;
+    /**
+     * The VIEWER has the Blinker status (doc 30 §1.1, G4d) — a fourth rule,
+     * and the only one that is about the Pokémon rather than the floor.
+     *
+     * It outranks everything else here in both directions: it darkens a floor
+     * with no darkness at all, and it survives `lit`, because a Luminous Orb
+     * lights the dungeon and Blinker shuts the eyes. The sight box shrinks to
+     * `BALANCE.blinkerSightTiles` and the lit-room rule is off — a blinded
+     * Pokémon standing in a room does not get the room.
+     *
+     * It lives HERE rather than as a fourth `DarknessLevel` because it is not
+     * a property of the floor: `darknessForFloor` would have to be able to
+     * return it, the dungeon registry would have to be able to declare it,
+     * and neither is ever true.
+     */
+    blinded?: boolean;
     /** Room id at a tile; `HALL_ROOM_INDEX` (or ≥ 0xf0) for a hall. */
     roomIndexAt(x: number, y: number): number;
 }
@@ -84,9 +100,16 @@ function unlimited(room: number): VisibleArea {
 
 export function visibleTiles(state: VisibilityState, viewer: GridPosition): VisibleArea {
     const room = state.roomIndexAt(viewer.x, viewer.y) ?? HALL_ROOM_INDEX;
-    if (state.darkness === 'none' || state.lit) return unlimited(room);
+    if (!state.blinded && (state.darkness === 'none' || state.lit)) return unlimited(room);
 
-    const radius = BALANCE.darknessSightTiles[state.darkness] ?? 0;
+    // Blinker wins the radius outright, even on a pitch-dark floor: it is
+    // already the smallest box there is, and `darknessSightTiles` has no row
+    // for `none` — a blinded Pokémon on an undarkened floor would index it
+    // and find nothing.
+    const radius =
+        state.blinded || state.darkness === 'none'
+            ? BALANCE.blinkerSightTiles
+            : BALANCE.darknessSightTiles[state.darkness];
     const tiles = new Set<string>();
     const roomTiles = new Set<string>();
 
@@ -104,7 +127,8 @@ export function visibleTiles(state: VisibilityState, viewer: GridPosition): Visi
     // The room you are standing in, whole, plus its wall ring. Scanned over
     // the whole floor because a room id is the only thing that names a room —
     // once per STEP INTO a room's worth of tiles, on a 56×32 grid.
-    if (!isHall(room)) {
+    // Blinded skips it: you cannot take in a room you cannot see across.
+    if (!state.blinded && !isHall(room)) {
         for (let x = 0; x < state.width; x++) {
             for (let y = 0; y < state.height; y++) {
                 if (state.roomIndexAt(x, y) !== room) continue;
