@@ -79,8 +79,20 @@
  *     `fingerprintDigest` again showed only the item names changing: tiles,
  *     stairs, spawn tiles, traps and the rng stream were untouched. A v3
  *     code's floor promised a different bag of loot on the same squares.
+ *
+ * 5 — the Link Box (owner, 2026-09-22) joined the registry with
+ *     `floorLoot: true` and a weight of 2, so `FLOOR_LOOT_POOL` grew by two
+ *     entries and every `FLOOR_LOOT_POOL[floor(rng * length)]` draw remapped.
+ *     The v2/v4 mechanism exactly, one row further along; the LAYOUT is
+ *     untouched (terrain, stairs, traps, spawn tiles and the rng stream are
+ *     all identical), and what moved is which item is lying on which square.
+ *     Only Sky Tower's hash moved of the three floors pinned in
+ *     `floor-purity.spec.ts` — the other two dungeons' draws happened to stay
+ *     inside their runs, which is what a loot-pool shift looks like (a layout
+ *     change moves all three). A v4 code still promised the old bag of loot on
+ *     those squares, so it is refused by name.
  */
-export const GENERATOR_VERSION = 4;
+export const GENERATOR_VERSION = 5;
 
 /** Widest version the 8-bit `generator` field of a code can carry. */
 export const MAX_GENERATOR_VERSION = 255;

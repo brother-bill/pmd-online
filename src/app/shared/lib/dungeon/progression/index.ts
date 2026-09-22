@@ -13,11 +13,12 @@ export {
     chainForMove,
     chainFrom,
     linkAccuracyScale,
+    linkBoxRequiredAt,
     linksAfterAppend,
     normalizeMoveLinks,
     toggleMoveLink,
 } from './move-links';
-export type { MoveLinks } from './move-links';
+export type { LinkSite, MoveLinks } from './move-links';
 export { recruitBase, recruitLevelBand, wildRecruitChance, bossRecruitChance } from './recruitment';
 export { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
 export {

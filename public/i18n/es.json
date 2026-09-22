@@ -3053,8 +3053,12 @@
                 "linked": "Linked",
                 "unlinked": "Not linked",
                 "too-long": "A chain can hold at most {{max}} moves.",
+                "cost": "Each new link spends one {{item}} — you have {{count}}. Breaking a link is free.",
+                "needs-box": "Needs a {{item}}",
+                "no-box": "There is no {{item}} in the bag to link with.",
                 "aria": {
                     "chain": "Chain {{first}} into {{second}}",
+                    "needs-box": "Chain {{first}} into {{second}} — needs a {{item}}",
                     "break": "Break the chain between {{first}} and {{second}}",
                     "in-chain": "part of a linked chain",
                     "sealed": "sealed"
@@ -3377,6 +3381,7 @@
                 "held-at-hub": "The {{item}} should be given to a team member in the hub.",
                 "sealed-key": "The {{item}} fits a sealed staircase. Step onto one and it will turn.",
                 "deposit-box": "The {{item}} is locked tight. Xatu at the guild can open it.",
+                "link-box": "The {{item}} is spent in the Moves menu, on the two moves you link.",
                 "unusable": "Can't use the {{item}} right now.",
                 "map-revealed": "The whole floor was revealed!",
                 "floor-lit": "The darkness lifted — the floor is lit!",
@@ -3567,7 +3572,9 @@
                 "encored": "{{name}} must use {{move}} again!",
                 "learned": "{{name}} learned {{move}}!",
                 "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
-                "linked-chain": "{{name}} unleashed a linked {{chain}}!"
+                "linked-chain": "{{name}} unleashed a linked {{chain}}!",
+                "link-box-spent": "The {{item}} clicks shut — {{first}} now chains into {{second}}!",
+                "link-no-box": "You need a {{item}} to link moves together."
             },
             "bag": {
                 "full-stepped-over": "Your bag is full! You stepped over the {{item}}.",
