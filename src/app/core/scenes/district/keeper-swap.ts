@@ -1,4 +1,5 @@
 import type { MapPoint } from './district-map';
+import { WALKER_BODY_PX } from '../../../shared/class/walker-body';
 
 /**
  * Trading places with a station keeper (owner, 2026-09-20: "You should be
@@ -45,14 +46,14 @@ import type { MapPoint } from './district-map';
  */
 
 /**
- * The walker's Arcade body: 16×16 (`HubWorldPlayer` — `setSize(16,16)` at
- * `setOffset(8,16)` on a 32px frame). A keeper is measured with the same
- * footprint rather than its own sprite size, for the reason
- * `WALKER_FEET_DY` gives: PMD frame sizes differ per species AND per
- * animation, so a measured footprint would make "am I touching them" depend
- * on which frame a keeper's idle was showing.
+ * The walker's Arcade body: `WALKER_BODY_PX` square, wherever its frame size
+ * puts it (`shared/class/walker-body.ts`). A keeper is measured with the same
+ * footprint rather than its own sprite size, for the reason `WALKER_FEET_DY`
+ * gives: PMD frame sizes differ per species AND per animation, so a measured
+ * footprint would make "am I touching them" depend on which frame a keeper's
+ * idle was showing.
  */
-export const SWAP_BODY_PX = 16;
+export const SWAP_BODY_PX = WALKER_BODY_PX;
 
 /** One thing standing on an outdoor map, for the purposes of a swap. */
 export interface SwapCandidate {
