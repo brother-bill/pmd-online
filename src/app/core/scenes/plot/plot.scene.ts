@@ -567,6 +567,15 @@ export class PlotScene extends DistrictScene {
         return super.isUiCaptured() || this.editor.open();
     }
 
+    /**
+     * …and the editor vetoes the Tab menu for the same reason: it owns the
+     * keyboard and the pad while it is up (doc 22 §5.5), so a second menu
+     * over it would answer the same arrows.
+     */
+    protected override hubMenuAllowed(): boolean {
+        return super.hubMenuAllowed() && !this.editor.open();
+    }
+
     protected override async onDistrictCreate(): Promise<void> {
         if (this.roomScene) {
             this.cameras.main.setBackgroundColor('#0a0c14');

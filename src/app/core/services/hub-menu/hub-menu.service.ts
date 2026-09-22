@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 
 /**
  * Hub Tab-menu state bridge (doc 08): the Angular overlay owns the menu;
- * the Phaser hub scene reads `open` to gate walking/interaction input and
+ * the town scene reads `open` to gate walking/interaction input and
  * registers the hooks so menu picks act inside the scene.
  */
 @Injectable({ providedIn: 'root' })
@@ -14,8 +14,46 @@ export class HubMenuService {
         this._open.set(open);
     }
 
-    /** Scene gate: cutscenes/busy dialogs veto opening the menu. */
-    canOpen?: () => boolean;
-    /** Scene hook: flourish the leader's move animation (replicated to the party). */
+    /**
+     * The scene's own veto (a cutscene is staging, a dialog is mid-flight, a
+     * rhythm run is up). The SCENE half of the gate only — which scenes have
+     * the menu at all is `sceneHasHubMenu` in the scene registry, and open
+     * dialogs are the component's own check.
+     */
+    private gate?: () => boolean;
+
+    /**
+     * Register this scene's veto and get back the disposer.
+     *
+     * The disposer is identity-checked on purpose: a Phaser handoff CREATES
+     * the next scene before it SHUTS DOWN the last one, so a plain
+     * `gate = undefined` in shutdown would throw away the gate the INCOMING
+     * scene has already registered and leave the menu openable over its
+     * arrival cutscene. (Same ordering the sprite-eviction sweep is written
+     * around — see CLAUDE.md, "Sprite loads".)
+     */
+    setSceneGate(gate: () => boolean): () => void {
+        this.gate = gate;
+        return () => {
+            if (this.gate === gate) this.gate = undefined;
+        };
+    }
+
+    /**
+     * Does the scene we are standing in allow the menu to open right now? A
+     * scene that registered no gate is a scene with nothing to say — the menu
+     * is gated by the registry and by open dialogs regardless.
+     */
+    sceneAllows(): boolean {
+        return this.gate?.() ?? true;
+    }
+
+    /**
+     * Scene hook: flourish the leader's move animation (replicated to the
+     * party). Only the square registers one — the move VFX ride the hub's own
+     * particle manifest, and the square is the only map that preloads it —
+     * so the menu's Moves page is disabled where this is missing rather than
+     * offering a pick that would do nothing.
+     */
     onUseMove?: (moveName: string) => void;
 }
