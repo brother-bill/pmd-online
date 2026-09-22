@@ -35,7 +35,7 @@ const opt = (n, d) => {
     const i = argv.indexOf(`--${n}`);
     return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
-const VALUE_FLAGS = new Set(['--out', '--app', '--url', '--retakes', '--only']);
+const VALUE_FLAGS = new Set(['--out', '--app', '--url', '--retakes', '--only', '--mp-players', '--mp-skip']);
 const positional = argv.filter((a, i) => !a.startsWith('--') && !VALUE_FLAGS.has(argv[i - 1]));
 
 const EDIT = JSON.parse(readFileSync(join(HERE, 'edit.json'), 'utf8'));
@@ -72,7 +72,7 @@ const MAX_OFF_BEAT = 3;
 
 const BEATS = {
     ...singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log }),
-    ...multiplayerBeats({ EDIT, FPS, CAPTURE, log, maxOffBeat: MAX_OFF_BEAT }),
+    ...multiplayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat: MAX_OFF_BEAT }),
 };
 
 // ─── driver ──────────────────────────────────────────────────────────────
