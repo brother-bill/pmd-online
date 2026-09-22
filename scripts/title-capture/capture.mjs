@@ -16,28 +16,18 @@
  * real-time recording on a software-GL box is a slideshow.
  *
  * Flags:
- *   --out <dir>     where `capture/` goes (default: <app>/local-assets/video)
+ *   --out <dir>     where `capture/` goes (default: local-assets/video in the
+ *                   TOP-LEVEL checkout, even when run from a worktree)
  *   --app <dir>     a built app to serve (default: the e2e build under dist/)
  *   --url <u>       use an already-running app instead of serving one
  *   --headed        show the browser
  *   --retakes <n>   takes allowed per beat when the frame-clock check fails (2)
  */
 
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import {
-    APP_DIR,
-    HERE,
-    closeDialogs,
-    nextFrames,
-    loadChromium,
-    openClient,
-    serveStatic,
-    setHudHidden,
-    sleep,
-    startFilm,
-    until,
-} from './lib.mjs';
+import { singlePlayerBeats } from './beats.mjs';
+import { APP_DIR, HERE, TOP_APP_DIR, launchBrowser, loadChromium, openClient, serveStatic } from './lib.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => {
@@ -49,7 +39,7 @@ const positional = argv.filter((a, i) => !a.startsWith('--') && !VALUE_FLAGS.has
 
 const EDIT = JSON.parse(readFileSync(join(HERE, 'edit.json'), 'utf8'));
 const FPS = EDIT.fps;
-const OUT = resolve(opt('out', join(APP_DIR, 'local-assets', 'video')));
+const OUT = resolve(opt('out', join(TOP_APP_DIR, 'local-assets', 'video')));
 const CAPTURE = join(OUT, 'capture');
 const APP_BUILD = resolve(opt('app', join(APP_DIR, '..', '..', 'dist', 'apps', 'pmd-online-e2e', 'browser')));
 const RETAKES = Number(opt('retakes', '2'));
@@ -65,127 +55,8 @@ const log = msg => console.log(`+${((Date.now() - t0) / 1000).toFixed(1).padStar
 // map) happens on the REAL clock; only what is on film is stepped.
 
 const BEATS = {
-    hub,
-    dungeons,
+    ...singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log }),
 };
-
-/**
- * 0–3 s: the sky over the square. A camera flight from high over the
- * painting's north-west down onto the fountain, with the HUD hidden so it is
- * just the town — NPCs wandering and the map's own animations playing.
- */
-async function hub({ browser, url }) {
-    const { page } = await openClient(browser, url, { starter: 'Pikachu', name: 'Pikachu', log });
-    await setHudHidden(page, true);
-    // The square fades in from black on arrival; let that finish off camera.
-    await sleep(2500);
-    const shot = EDIT.shots.hub;
-    const film = await startFilm(page, { fps: FPS });
-    await film.during(() => page.evaluate(o => window.__pmdTestApi.cameraFly(o), { ...shot.flight, refollow: false }));
-    await film.frames(Math.round((shot.tailSeconds ?? 0) * FPS));
-    return { film, page };
-}
-
-/**
- * 3–8 s: every dungeon in the registry, first floor, one still each. The
- * flip-book itself is assembled by `stitch.sh` from `edit.json`, so which
- * dungeons are held longer is an edit decision, not a re-capture.
- *
- * Stills are PLAIN screenshots (no stepped clock): nothing moves in one.
- * The leader holds Farsight Specs, the item that unlocks the dungeon camera —
- * without it the scene pins the zoom back to ×5 every frame, and ×5 shows a
- * room, not a map. `--only a,b` re-shoots just those ids.
- */
-const BLANK_STILL_BYTES = 25_000;
-
-async function dungeons({ browser, url }) {
-    const shot = EDIT.shots.dungeons;
-    const dir = join(CAPTURE, 'dungeons');
-    mkdirSync(dir, { recursive: true });
-    const { page } = await openClient(browser, url, { starter: 'Pikachu', name: 'Pikachu', log });
-    const roster = await page.evaluate(() => window.__pmdTestApi.getRoster());
-    for (const member of roster.filter(m => m.partySlot >= 0)) {
-        await page.evaluate(
-            ([id, item]) => window.__pmdTestApi.updateRosterEntry(id, { heldItem: item }),
-            [member.id, 'farsight_specs'],
-        );
-    }
-    const list = (await page.evaluate(() => window.__pmdTestApi.titleNumbers())).dungeonList;
-    const only = opt('only', '').split(',').filter(Boolean);
-    const shots = [];
-    for (const [i, d] of list.entries()) {
-        if (only.length && !only.includes(d.id)) continue;
-        const file = join(dir, `${String(i + 1).padStart(3, '0')}-${d.id}.jpg`);
-        const started = Date.now();
-        await until(page, () => window.__pmdTestApi.currentScene() === 'HubWorldScene', {
-            label: 'the square', timeout: 90_000,
-        });
-        if (!(await page.evaluate(id => window.__pmdTestApi.enterDungeon(id), d.id))) {
-            throw new Error(`enterDungeon refused ${d.id}`);
-        }
-        await until(
-            page,
-            () => {
-                const s = window.__pmdTestApi.dungeonState();
-                return s.dungeonActive && !!s.player && window.__pmdTestApi.playerPromptReady();
-            },
-            { label: `${d.id} floor`, timeout: 90_000 },
-        );
-        await setHudHidden(page, true);
-        // The floor fades in and the enemies' sheets arrive after the tiles.
-        await sleep(shot.settleMs);
-        const [x, y] = await dungeonFraming(page, shot.zoom);
-        await page.evaluate(
-            ([cx, cy, zoom]) =>
-                window.__pmdTestApi.cameraFly({ fromX: cx, fromY: cy, toX: cx, toY: cy, zoom, ms: 0, refollow: false }),
-            [x, y, shot.zoom],
-        );
-        await nextFrames(page, 3);
-        await page.screenshot({ path: file, type: 'jpeg', quality: 95 });
-        // A floor whose tiles have not painted yet is one flat colour, and a
-        // flat 1080p JPEG is a few KB where a real floor is 150+. Wait and
-        // shoot again rather than put a blank page in the flip-book.
-        for (let retry = 0; retry < 4 && statSync(file).size < BLANK_STILL_BYTES; retry++) {
-            log(`   ${d.id}: still looks blank (${statSync(file).size} B), waiting`);
-            await sleep(2000);
-            await nextFrames(page, 3);
-            await page.screenshot({ path: file, type: 'jpeg', quality: 95 });
-        }
-        await setHudHidden(page, false);
-        await page.evaluate(() => window.__pmdTestApi.leaveDungeon());
-        shots.push({ id: d.id, name: d.name, file });
-        log(`   ${String(i + 1).padStart(3)} ${d.id} (${((Date.now() - started) / 1000).toFixed(1)}s)`);
-    }
-    // An `--only` re-shoot merges into the manifest instead of replacing it.
-    const manifest = join(dir, 'stills.json');
-    const previous = only.length && existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : [];
-    const merged = [...previous.filter(p => !shots.some(s => s.id === p.id)), ...shots].sort((a, b) =>
-        a.file.localeCompare(b.file),
-    );
-    writeFileSync(manifest, `${JSON.stringify(merged, null, 2)}\n`);
-    return { stills: shots.length };
-}
-
-/**
- * Where to point a zoomed-out dungeon camera: on the leader, but slid back
- * inside the map, so a spawn near the edge does not frame the black beyond
- * it. The map's size is walked off `tileAt` (null past the last column/row),
- * because floors range from 56×32 to 136×78 tiles.
- */
-async function dungeonFraming(page, zoom) {
-    return page.evaluate(z => {
-        const api = window.__pmdTestApi;
-        const TILE = 24;
-        let w = 0;
-        while (w < 400 && api.tileAt(w, 0)) w++;
-        let h = 0;
-        while (h < 400 && api.tileAt(0, h)) h++;
-        const me = api.cameraSample();
-        const fit = (v, size, view) =>
-            size * TILE <= view ? (size * TILE) / 2 : Math.min(Math.max(v, view / 2), size * TILE - view / 2);
-        return [fit(me.x, w, innerWidth / z), fit(me.y, h, innerHeight / z)];
-    }, zoom);
-}
 
 // ─── the frame-clock check ───────────────────────────────────────────────
 
@@ -234,10 +105,8 @@ async function main() {
     for (const name of wanted) {
         let done = false;
         for (let take = 1; take <= RETAKES + 1 && !done; take++) {
-            const browser = await chromium.launch({
-                headless: !HEADED,
-                args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'],
-            });
+            // One browser per take, closed before the next: see launchBrowser.
+            const browser = await launchBrowser(chromium, { headed: HEADED });
             try {
                 log(`── ${name} (take ${take})`);
                 if (name === 'numbers') {

@@ -61,6 +61,44 @@
             "flight": { "fromX": 330, "fromY": 250, "toX": 480, "toY": 400, "fromZoom": 2.05, "zoom": 3.2, "ms": 3200, "ease": "Sine.easeInOut" },
             "tailSeconds": 0.2
         },
-        "dungeons": { "zoom": 2, "settleMs": 1400 }
+        "dungeons": { "zoom": 2, "settleMs": 1400 },
+        "casino": { "seconds": 2.5 },
+        "coin": { "seconds": 2.5 },
+        "stadium": {
+            "walk": [
+                { "keys": ["ArrowRight"], "seconds": 1.0 },
+                { "keys": ["ArrowRight", "ArrowUp"], "seconds": 0.8 },
+                { "keys": [], "seconds": 0.4 }
+            ]
+        },
+        "boss": {
+            "dungeon": "sky-tower",
+            "lineBefore": "YOU WILL PAY",
+            "roarSeconds": 1.4,
+            "afterSeconds": 0.8
+        },
+        "fishing": { "catchSeconds": 1.8 },
+        "dojo": { "zoom": 3, "seconds": 3.0 },
+        "post": {
+            "seconds": 1.6,
+            "staged": true,
+            "listings": [
+                { "seller": "Team Ember", "item": "reviver_seed",   "qty": 2, "price": 450 },
+                { "seller": "Team Tide",  "item": "max_elixir",     "qty": 1, "price": 900 },
+                { "seller": "Team Bloom", "item": "farsight_specs", "qty": 1, "price": 1200 },
+                { "seller": "Team Volt",  "item": "sitrus_berry",   "qty": 5, "price": 120 },
+                { "seller": "Team Ember", "item": "power_band",     "qty": 1, "price": 1500 },
+                { "seller": "Team Tide",  "item": "big_apple",      "qty": 3, "price": 80 }
+            ]
+        },
+        "home": {
+            "beatSeconds": 0.35,
+            "pieces": [
+                { "id": "rug_round", "x": 3, "y": 3 },
+                { "id": "table", "x": 3, "y": 2 },
+                { "id": "bookshelf", "x": 1, "y": 1 },
+                { "id": "lamp", "x": 5, "y": 1 }
+            ]
+        }
     }
 }
