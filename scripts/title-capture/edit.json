@@ -74,6 +74,8 @@
         "boss": {
             "dungeon": "sky-tower",
             "lineBefore": "YOU WILL PAY",
+            "zoom": 4,
+            "liftPx": 55,
             "roarSeconds": 1.4,
             "afterSeconds": 0.8
         },

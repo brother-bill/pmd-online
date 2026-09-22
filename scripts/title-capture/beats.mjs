@@ -288,6 +288,7 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log }) {
     async function boss({ browser, url }) {
         const shot = EDIT.shots.boss;
         const { page } = await boot(browser, url);
+        await equipFarsight(page);
         await setHudHidden(page, true);
         await sleep(1500);
         await page.evaluate(id => window.__pmdTestApi.enterDungeon(id), shot.dungeon);
@@ -297,6 +298,13 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log }) {
         await until(page, () => window.__pmdTestApi.runState().onBossFloor, { label: 'boss floor', timeout: 90_000 });
         await readStoryUntil(page, t => t.includes(shot.lineBefore));
         await sleep(1500); // the line finishes typing
+        // The guardian stands a few tiles north of the leader, which the
+        // follow camera leaves half off the top: lift the frame onto both.
+        await page.evaluate(([z, lift]) => {
+            const me = window.__pmdTestApi.cameraSample();
+            const y = me.y - lift;
+            return window.__pmdTestApi.cameraFly({ fromX: me.x, fromY: y, toX: me.x, toY: y, zoom: z, ms: 0, refollow: false });
+        }, [shot.zoom, shot.liftPx]);
         const film = await startFilm(page, { fps: FPS });
         await film.frames(3);
         await page.locator('.story-box').first().click();
