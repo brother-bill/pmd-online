@@ -1144,6 +1144,25 @@ export class FloorSyncService {
             .sort();
     }
 
+    /**
+     * The shared trap ledger, flattened — what the floor has AGREED about
+     * its traps (doc 30 §1.2). Exposed for `__pmdTestApi.floorTraps()` so
+     * two tabs can be asked the same question: a trap one client can see (or
+     * has smashed) and the other cannot is exactly the bug this ledger
+     * exists to prevent, and it is invisible from inside one browser.
+     */
+    trapLedger(): { x: number; y: number; trapType: string; gone: boolean }[] {
+        if (!this.state) return [];
+        return floorTrapLedger(this.state)
+            .map(entry => ({
+                x: entry.at.x,
+                y: entry.at.y,
+                trapType: entry.trap.trapType,
+                gone: entry.trap.gone === true,
+            }))
+            .sort((a, b) => a.x - b.x || a.y - b.y);
+    }
+
     /** Series verdict once a best-of has been taken, else null. */
     seriesWinnerTeam(): string | null {
         const match = this.state?.match;
