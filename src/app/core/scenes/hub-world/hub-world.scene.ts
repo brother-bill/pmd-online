@@ -343,6 +343,15 @@ export class HubWorldScene extends DistrictScene {
         // replay, and the signed attestation refreshes for T5b's lobby. Both
         // are fire-and-forget and no-op when signed out or offline: the square
         // must never wait on, or be blocked by, the register (doc 19 §7).
+        //
+        // Both are also SELF-LIMITING, and must stay that way — hub entry is
+        // a doorway a player crosses dozens of times an hour, so "call it on
+        // every entry" only works while the callee decides how much of that
+        // becomes HTTP. `syncPending()` spends a bounded, spaced write budget
+        // and honours a 429 cooldown; `refreshAttestation()` serves the
+        // cached attestation and backs off when one did not arrive. Gating
+        // either of them from HERE would put that rule in the wrong place —
+        // there is more than one door.
         void this.guildRegistry.syncPending();
         void this.guildRegistry.refreshAttestation();
         // Presence carries the leader's seal so teammates' sidebars and hub
