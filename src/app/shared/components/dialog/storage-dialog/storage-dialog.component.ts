@@ -22,6 +22,9 @@ import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
+import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
+import type { PmdHoverDetail } from '../../hover-detail/pmd-hover-detail.directive';
+import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 import { ITEM_CONFIGS, ItemCategory } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
 import { slotsForQty } from '../../../lib/items/item-stacking';
@@ -119,6 +122,7 @@ interface StorageCell {
         GridCellWidget,
         PmdIconGridDirective,
         PmdCursorRailComponent,
+        PmdHoverDetailDirective,
     ],
     template: `
         <app-pmd-dialog-frame label="Kangaskhan Storage" size="full" scroll="none">
@@ -181,6 +185,16 @@ interface StorageCell {
                     }
                 </h3>
                 }
+                <!-- Portrait, narrow: the same pane, ABOVE the grid (owner,
+                     2026-09-22 — "it is very odd on low-width, tall screens
+                     because the dialog footer is far away"). One instance at
+                     a time, never two: it carries role="note" and the words
+                     the cursor is on, and a second copy would be a second
+                     thing to read. A tap still selects; nothing about the
+                     interaction changes, only where the answer appears. -->
+                @if (nearDetail()) {
+                <div class="info info-top" role="note">{{ infoText() }}</div>
+                }
                 <ul
                     class="grid"
                     [class.bag]="tab === 'bag'"
@@ -191,6 +205,8 @@ interface StorageCell {
                     colWrap="continuous"
                     #grid="appPmdIconGrid"
                     [appPmdIconGrid]="cells()"
+                    [appPmdHoverDetail]="hoverDetail()"
+                    [hoverDetailDisabled]="panelCell() !== null"
                     [ariaLabel]="t(tab === 'bag' ? 'story.storage.bag' : 'story.storage.vault')">
                     @for (row of grid.rows(); track row.index) {
                     <li class="grid-row" ngGridRow [rowIndex]="row.index">
@@ -296,7 +312,9 @@ interface StorageCell {
                      chrome is a pixel of grid, and at the desktop pane zoom
                      of 3 the dialog only has ~331 of them to spend. -->
                 <div class="foot-row">
+                    @if (!nearDetail()) {
                     <div class="info" role="note">{{ infoText() }}</div>
+                    }
                     <button type="button" class="pmd-button close" (click)="dialogRef.close()">
                         Close
                     </button>
@@ -642,6 +660,11 @@ interface StorageCell {
             .foot-row {
                 display: flex;
                 align-items: center;
+                /* Portrait moves the "info" pane out of this row, leaving one button
+                   — which belongs at the end, where Close always was. With
+                   the pane present its "flex: 1 1 auto" fills the row and
+                   this has nothing to do. */
+                justify-content: flex-end;
                 gap: 8px;
                 margin-top: 4px;
                 padding-top: 4px;
@@ -664,6 +687,18 @@ interface StorageCell {
                 opacity: 0.85;
             }
 
+            /* Same pane, same two reserved lines, one row higher up: it sits
+               between the tabs and the grid, so the words are beside the
+               icons rather than a phone's-length away. "flex: 0 0 auto" is
+               what keeps it out of the measurement — the grid takes the rest
+               of the pane and measures THAT (doc 29 §6.1). */
+            .info.info-top {
+                flex: 0 0 auto;
+                margin-bottom: 4px;
+                padding-bottom: 4px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+            }
+
             .close {
                 flex: 0 0 auto;
                 padding: 6px 14px;
@@ -681,6 +716,14 @@ export class StorageDialogComponent {
     private readonly assets = inject(AssetService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly pointerMedia = inject(PmdPointerMediaService);
+
+    /**
+     * Tall and narrow: the info pane moves out of the footer and sits above
+     * the grid instead. Not a second pane — the footer's is removed in the
+     * same breath (see the template).
+     */
+    protected readonly nearDetail = this.pointerMedia.portraitDetail;
 
     protected readonly sides = ['bag', 'vault'] as const;
     protected readonly side = signal<StorageSide>('bag');
@@ -820,6 +863,25 @@ export class StorageDialogComponent {
         const cell = this.cells()[this.cursor()];
         if (!cell) return 'Move the cursor over an item for details.';
         return `${cell.name} — ${describeItem(cell.itemId)}`;
+    });
+
+    /**
+     * The same item, for the hover popout — derived from the SAME cursor as
+     * `infoText` and the action panel, which is what makes "the popout says
+     * what the pane says" true by construction rather than by review.
+     *
+     * The popout is `aria-hidden` and carries no new facts, so a coarse
+     * pointer losing it loses nothing (`PmdHoverDetailDirective`).
+     */
+    protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
+        const cell = this.cells()[this.cursor()];
+        if (!cell) return null;
+        return {
+            title: cell.name,
+            subtitle: this.cellDetail(cell),
+            body: describeItem(cell.itemId),
+            iconUrl: this.hasIcon(cell.itemId) ? this.iconUrl(cell.itemId) : undefined,
+        };
     });
 
     constructor() {
