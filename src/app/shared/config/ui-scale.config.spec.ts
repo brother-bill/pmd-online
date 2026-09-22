@@ -8,6 +8,7 @@ import {
     UI_DESIGN_WIDTH,
     UI_DIALOG_WIDTH_FRACTION,
     UI_FONT_LINE_HEIGHT,
+    UI_OVERSIZE_TRACKING,
     UI_REFLOW_WIDTH,
     UI_SCALE_PREF_DEFAULT,
     UI_SCALE_PREF_MAX,
@@ -88,7 +89,7 @@ describe('UI magnification — one model, two mount points', () => {
                 expect(hudMagnification(vars)).toBeGreaterThanOrEqual(floor - 1e-9);
             });
 
-            it('never magnifies above the authored size, automatically', () => {
+            it('never magnifies above the ceiling, automatically', () => {
                 // The preference is what may exceed the ceiling; the
                 // container on its own may not.
                 expect(dialogMagnification(vars)).toBeLessThanOrEqual(MAX_UI_MAGNIFICATION);
@@ -106,7 +107,7 @@ describe('UI magnification — one model, two mount points', () => {
                 // It holds at every size for two different reasons, which is
                 // why it is asserted at every size: above the floor the fit
                 // scale alone leaves 614+ authored px (0.96 x 1920 / 3), and
-                // at the floor the cap is precisely this budget.
+                // at the floor the cap IS this budget.
                 const authoredWidth =
                     (UI_DIALOG_WIDTH_FRACTION * w) / dialogMagnification(vars);
                 expect(authoredWidth).toBeGreaterThanOrEqual(UI_REFLOW_WIDTH - 1e-6);
@@ -164,25 +165,52 @@ describe('UI magnification — one model, two mount points', () => {
         expect(hudMagnification(wide)).toBeCloseTo(dialogMagnification(wide), 10);
     });
 
-    it('stops magnifying past the authored size and grows the design box instead', () => {
-        // The 1440p/4K report: the same UI, the same two list rows, just
-        // bigger. Above the design canvas --ui-scale pins at 1, so the box
-        // (and therefore how much fits in it) is what tracks the container.
-        for (const [w, h] of [
-            [2560, 1440],
-            [3840, 2160],
-            [7680, 4320],
+    it('splits a container bigger than the canvas between text size and box area', () => {
+        // Both halves of the 1440p history in one table. Pinning at the
+        // design size (what shipped 2026-09-21) read as "too small at 1440p";
+        // tracking linearly (what it replaced) read as "the same two list
+        // rows, just bigger". UI_OVERSIZE_TRACKING gives BOTH more text than
+        // pinning and more box than tracking, and the box lands on the
+        // geometric mean of the authored size and the container.
+        for (const [w, h, magnification] of [
+            [2560, 1440, 3 * Math.sqrt(4 / 3)],
+            [3840, 2160, 3 * Math.sqrt(2)],
         ]) {
             const vars = computeUiScaleVars(w, h);
-            expect(dialogMagnification(vars), `${w}x${h}`).toBe(MAX_UI_MAGNIFICATION);
-            expect(num(vars, '--ui-scale')).toBeCloseTo(1, 10);
-            expect(num(vars, '--ui-box-w')).toBeCloseTo(w, 6);
-            expect(num(vars, '--ui-box-h')).toBeCloseTo(h, 6);
+            expect(dialogMagnification(vars), `${w}x${h}`).toBeCloseTo(magnification, 10);
+            // More text than the old ceiling gave...
+            expect(dialogMagnification(vars)).toBeGreaterThan(UI_DESIGN_FONT_SCALE);
+            // ...and more box than linear tracking gave (which held the box
+            // at the authored 1920x1080 on every monitor above the canvas).
+            expect(num(vars, '--ui-box-w')).toBeGreaterThan(UI_DESIGN_WIDTH);
+            expect(num(vars, '--ui-box-w')).toBeCloseTo(Math.sqrt(UI_DESIGN_WIDTH * w), 6);
+            expect(num(vars, '--ui-box-h')).toBeCloseTo(Math.sqrt(UI_DESIGN_HEIGHT * h), 6);
         }
-        // ...and the ceiling engages exactly AT the design size, not before:
-        // one pixel under it the container is still what decides.
+        // Sublinear, not merely "bigger": doubling the container must not
+        // double the text, or the 2026-09-21 report is back.
+        const at1080 = dialogMagnification(computeUiScaleVars(1920, 1080));
+        const at4k = dialogMagnification(computeUiScaleVars(3840, 2160));
+        expect(at4k).toBeGreaterThan(at1080);
+        expect(at4k).toBeLessThan(at1080 * 2);
+        // The exponent is the thing being asserted, so a change to it has to
+        // come here rather than land as four new magic numbers above.
+        expect(UI_OVERSIZE_TRACKING).toBeGreaterThan(0);
+        expect(UI_OVERSIZE_TRACKING).toBeLessThan(1);
+
+        // The ceiling is a backstop past every real display: 4K is under it,
+        // 8K is on it, and there --ui-scale pins and only the box grows.
+        expect(at4k).toBeLessThan(MAX_UI_MAGNIFICATION);
+        const huge = computeUiScaleVars(7680, 4320);
+        expect(dialogMagnification(huge)).toBe(MAX_UI_MAGNIFICATION);
+        expect(num(huge, '--ui-box-w')).toBeCloseTo(
+            (7680 * UI_DESIGN_FONT_SCALE) / MAX_UI_MAGNIFICATION,
+            6,
+        );
+
+        // ...and the split engages exactly AT the design size, not before:
+        // one step under it the container is still what decides, linearly.
         const under = computeUiScaleVars(UI_DESIGN_WIDTH - 192, UI_DESIGN_HEIGHT - 108);
-        expect(dialogMagnification(under)).toBeLessThan(MAX_UI_MAGNIFICATION);
+        expect(dialogMagnification(under)).toBeCloseTo(UI_DESIGN_FONT_SCALE * 0.9, 10);
     });
 
     it('caps the floor at the width, so a phone is not magnified past its own screen', () => {
@@ -191,6 +219,22 @@ describe('UI magnification — one model, two mount points', () => {
         expect(uiMagnificationFloor(390)).toBeCloseTo(1.17, 10);
         expect(uiMagnificationFloor(320)).toBeCloseTo(0.96, 10);
         expect(dialogMagnification(computeUiScaleVars(390, 180))).toBeCloseTo(1.17, 10);
+
+        // Wherever the cap binds, the design box is exactly this wide —
+        // whatever the phone is. The budget IS the box, by construction, and
+        // it is the number the quiz-dock matrix below has to lay out in.
+        const cappedBoxWidth = (UI_DESIGN_FONT_SCALE * UI_REFLOW_WIDTH) / UI_DIALOG_WIDTH_FRACTION;
+        expect(cappedBoxWidth).toBeCloseTo(1000, 6);
+        for (const [w, h] of [
+            [320, 480],
+            [360, 202.5],
+            [390, 180],
+        ]) {
+            expect(num(computeUiScaleVars(w, h), '--ui-box-w'), `${w}x${h}`).toBeCloseTo(
+                cappedBoxWidth,
+                6,
+            );
+        }
 
         // Inert everywhere the screen can afford the flat floor — which is
         // every container from a 434px-wide one upward, desktops included.
@@ -338,18 +382,24 @@ describe('UI magnification — the player preference', () => {
     it('reaches SC 1.4.4’s 200% above the ceiling too', () => {
         // The ceiling bounds the AUTOMATIC magnification only. If it were
         // re-applied after the preference, the resize control would be dead
-        // on every monitor at or above the design size — which is most of
-        // them, and exactly the ones the ceiling engages on.
+        // on exactly the large monitors the ceiling engages on.
         for (const [w, h] of [
             [UI_DESIGN_WIDTH, UI_DESIGN_HEIGHT],
             [2560, 1440],
             [3840, 2160],
+            [7680, 4320],
         ]) {
             const at1x = dialogMagnification(computeUiScaleVars(w, h));
             const at2x = dialogMagnification(computeUiScaleVars(w, h, UI_SCALE_PREF_MAX));
-            expect(at1x, `${w}x${h}`).toBe(MAX_UI_MAGNIFICATION);
             expect(at2x, `${w}x${h}`).toBeCloseTo(at1x * UI_SCALE_PREF_MAX, 10);
         }
+        // The 8K row above is the one that proves it: that container IS at
+        // the ceiling automatically, so 200% of it can only come from the
+        // preference landing outside the clamp.
+        expect(dialogMagnification(computeUiScaleVars(7680, 4320))).toBe(MAX_UI_MAGNIFICATION);
+        expect(
+            dialogMagnification(computeUiScaleVars(7680, 4320, UI_SCALE_PREF_MAX)),
+        ).toBeGreaterThan(MAX_UI_MAGNIFICATION);
     });
 
     it('still does something on a phone, where the automatic scale is floored', () => {
@@ -628,5 +678,404 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         // branch on device type, or otherwise reintroduce a per-chain floor.
         expect(component).not.toMatch(/Math\.max|Math\.min/);
         expect(component).toContain('computeUiScaleVars');
+    });
+});
+
+/**
+ * The target matrix — what each real device actually computes, and whether
+ * the personality quiz's answer dock fits in the design box it computes.
+ *
+ * ## Why this lives with the magnification model
+ *
+ * Because the bug it guards spans both, and fixing either half alone leaves
+ * it (the quiz overflowing on a portrait phone, reported 2026-09-22):
+ *
+ * - the LAYOUT half, `dock="above-description"` in
+ *   menu-overlay.component.scss. It was an absolute box growing upward from
+ *   `bottom: 24px` with nothing bounding the top, so on a box too short to
+ *   hold it the answers left the top of the screen. Now it is a flex column
+ *   like the default dock, and `.menu-region` scrolls rather than overflows.
+ * - the MAGNIFICATION half, this file. A layout that scrolls is the safety
+ *   valve, not the goal, so what the box computes decides whether the valve
+ *   ever opens — and the same 2026-09-22 report asked for the box to grow on
+ *   a 1440p/4K desktop, which `UI_OVERSIZE_TRACKING` is.
+ *
+ * The phone SIZE half of that report ("the UI font reads too large on
+ * phones") is deliberately NOT here. It is not `MIN_UI_MAGNIFICATION` — on a
+ * 360px screen the floor already computes 1.08, because the reflow cap binds
+ * first — and lowering the cap's divisor, which is the lever that does move
+ * it, drops every 24px-authored control in a `zoom`ed pane under SC 2.5.8 on
+ * every phone up to 428px wide. `UI_REFLOW_WIDTH`'s doc has the numbers.
+ * The precondition is converting those target sizes the way
+ * `--lib-game-menu-item-min-height` converts the menu row's below.
+ *
+ * ## What "fits" means here, and why it is computed rather than guessed
+ *
+ * Every number below is read out of what SHIPS — the two stylesheets, the
+ * shipped `.ttf`'s own metrics, and the shipped i18n packs' own questions —
+ * so this is a measurement of the real layout rather than a restatement of
+ * it. A padding value changed in the SCSS moves this spec's arithmetic; a
+ * padding value changed in a spec constant would not, which is the failure
+ * mode a hand-copied budget has.
+ *
+ * Two modelling choices worth knowing before reading a failure:
+ *
+ * - **The line box is Blink's `normal`**, `round(ascent x px) +
+ *   round(descent x px)`, not `UI_FONT_LINE_HEIGHT`. Neither panel declares
+ *   a line-height, and in DESIGN space it does not need to: the used font
+ *   size is constant (24 x 3 design px at every viewport, because design
+ *   space magnifies by `transform`), so the rounding happens once. That is
+ *   also why declaring one here would be a restyle rather than a fix — see
+ *   UI_FONT_LINE_HEIGHT's doc on what it does to text the game font cannot
+ *   render. The quiz's own strings are asserted to be game-font-only below,
+ *   which is what makes this line box the right one for them.
+ * - **The container, not the viewport.** The HUD is scaled to the Phaser
+ *   canvas container, which is locked to 16:9 (phaser-game.component.scss),
+ *   so a 360x780 browser viewport gives a 360x202.5 container. A real touch
+ *   phone in portrait is HARDER than this — the container is a
+ *   device-aspect strip, ~360x166 — and there the quiz is expected to use
+ *   the scroll valve. Fitting outright is asserted for the 16:9 case, which
+ *   is what a plain narrow window and a Playwright run without touch
+ *   emulation both produce.
+ */
+describe('UI magnification — the device matrix, and the quiz dock inside it', () => {
+    const MENU_SCSS = read(
+        'src/app/shared/components/menu/menu-overlay/menu-overlay.component.scss',
+    );
+    const LIB_MENU_SCSS = read('../../libs/ngx-ui/src/lib/styles/components/_game-menu.scss');
+
+    /** One captured number out of a stylesheet, or a failing expectation. */
+    const number1 = (source: string, pattern: RegExp, what: string): number => {
+        const match = pattern.exec(source);
+        expect(match?.[1], `${what} not found in the stylesheet`).toBeDefined();
+        return Number(match![1]);
+    };
+
+    /**
+     * The above-description dock's fixed costs, in DESIGN px, straight out
+     * of the two stylesheets that draw it.
+     */
+    const dock = {
+        // .menu-overlay's own bottom inset. The TOP one is overridden to 0
+        // for this dock (the column is bottom-packed), which is read
+        // separately rather than assumed — if the override goes away, the
+        // budget below has to grow by it.
+        overlayPadBottom: number1(
+            MENU_SCSS,
+            /\.menu-overlay\s*\{[^}]*padding:\s*(\d+)px \d+px/,
+            'menu overlay padding',
+        ),
+        overlayPadTop: number1(
+            MENU_SCSS,
+            /\.menu-overlay\.dock-above\s*\{[^}]*padding-top:\s*(\d+)/,
+            'dock-above padding-top override',
+        ),
+        overlayPadX: number1(
+            MENU_SCSS,
+            /\.menu-overlay\s*\{[^}]*padding:\s*\d+px (\d+)px/,
+            'menu overlay horizontal padding',
+        ),
+        gap: number1(
+            MENU_SCSS,
+            /\.menu-overlay\.dock-above \.dock\s*\{[^}]*gap:\s*(\d+)px/,
+            'dock gap',
+        ),
+        maxWidth: number1(
+            MENU_SCSS,
+            /\.menu-overlay\.dock-above \.dock\s*\{[^}]*max-width:\s*(\d+)px/,
+            'dock max-width',
+        ),
+        descriptionBorder: number1(
+            MENU_SCSS,
+            /\n\.menu-overlay-description\s*\{[^}]*border:\s*(\d+)px solid transparent/,
+            'description border',
+        ),
+        descriptionPadY: number1(
+            MENU_SCSS,
+            /\n\.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
+            'description padding',
+        ),
+        descriptionPadX: number1(
+            MENU_SCSS,
+            /\n\.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
+            'description horizontal padding',
+        ),
+        questionFont: number1(
+            MENU_SCSS,
+            /\.dock-above \.menu-overlay-description\s*\{[^}]*font-size:\s*calc\((\d+)px \* var\(--ui-font-scale/,
+            'question font size',
+        ),
+        optionFont: number1(
+            MENU_SCSS,
+            /--lib-game-menu-font-size:\s*calc\((\d+)px \* var\(--ui-font-scale/,
+            'option font size',
+        ),
+        optionPadY: number1(
+            MENU_SCSS,
+            /--lib-game-menu-item-padding:\s*(\d+)px/,
+            'option padding',
+        ),
+        // SC 2.5.8, stated in CSS px and divided by the design scale.
+        optionTargetPx: number1(
+            MENU_SCSS,
+            /--lib-game-menu-item-min-height:\s*calc\(([\d.]+)px \/ var\(--ui-scale/,
+            'option min-height',
+        ),
+        panelBorder: number1(
+            LIB_MENU_SCSS,
+            /\.lib-game-menu-panel\s*\{[^}]*border:\s*(\d+)px solid transparent/,
+            'menu panel border',
+        ),
+    };
+
+    /** Advance width per codepoint, in em, from the shipped font's `hmtx`. */
+    function uiFontAdvances(): Map<number, number> {
+        const { view, tables } = readUiFont();
+        const head = tables.get('head');
+        const hhea = tables.get('hhea');
+        const hmtx = tables.get('hmtx');
+        const cmap = tables.get('cmap');
+        if (head === undefined || hhea === undefined || hmtx === undefined || cmap === undefined) {
+            throw new Error('head/hhea/hmtx/cmap table missing');
+        }
+        const unitsPerEm = view.getUint16(head + 18);
+        const numberOfHMetrics = view.getUint16(hhea + 34);
+        // Past numberOfHMetrics the last advance repeats — that is the point
+        // of the table's trailing shape, not a fallback.
+        const advanceOf = (glyph: number) =>
+            view.getUint16(hmtx + 4 * Math.min(glyph, numberOfHMetrics - 1)) / unitsPerEm;
+
+        const advances = new Map<number, number>();
+        for (let i = 0; i < view.getUint16(cmap + 2); i++) {
+            const subtable = cmap + view.getUint32(cmap + 4 + 8 * i + 4);
+            if (view.getUint16(subtable) !== 4) continue;
+            const segmentBytes = view.getUint16(subtable + 6);
+            const endAt = subtable + 14;
+            const startAt = endAt + segmentBytes + 2;
+            const deltaAt = startAt + segmentBytes;
+            const rangeAt = deltaAt + segmentBytes;
+            for (let seg = 0; seg < segmentBytes / 2; seg++) {
+                const end = view.getUint16(endAt + seg * 2);
+                const start = view.getUint16(startAt + seg * 2);
+                if (start === 0xffff) continue;
+                const delta = view.getInt16(deltaAt + seg * 2);
+                const rangeOffset = view.getUint16(rangeAt + seg * 2);
+                for (let cp = start; cp <= end; cp++) {
+                    let glyph: number;
+                    if (rangeOffset === 0) {
+                        glyph = (cp + delta) & 0xffff;
+                    } else {
+                        glyph = view.getUint16(
+                            rangeAt + seg * 2 + rangeOffset + (cp - start) * 2,
+                        );
+                        if (glyph !== 0) glyph = (glyph + delta) & 0xffff;
+                    }
+                    if (glyph !== 0) advances.set(cp, advanceOf(glyph));
+                }
+            }
+        }
+        return advances;
+    }
+
+    const advances = uiFontAdvances();
+    const covered = uiFontCodepoints();
+
+    /**
+     * Blink's `line-height: normal` for this face: the metrics rounded to
+     * whole device px at the used size. See UI_FONT_LINE_HEIGHT's doc for
+     * the derivation and for why design space is immune to the drift this
+     * rounding causes in a zoomed pane.
+     */
+    function lineBox(fontPx: number): number {
+        const { view, tables } = readUiFont();
+        const head = tables.get('head');
+        const hhea = tables.get('hhea');
+        if (head === undefined || hhea === undefined) throw new Error('head/hhea missing');
+        const unitsPerEm = view.getUint16(head + 18);
+        return (
+            Math.round((view.getInt16(hhea + 4) / unitsPerEm) * fontPx) +
+            Math.round((-view.getInt16(hhea + 6) / unitsPerEm) * fontPx)
+        );
+    }
+
+    const textWidth = (text: string, fontPx: number) =>
+        [...text].reduce((width, character) => {
+            const advance = advances.get(character.codePointAt(0)!);
+            expect(advance, `the UI font cannot render ${JSON.stringify(character)}`).toBeDefined();
+            return width + advance!;
+        }, 0) * fontPx;
+
+    /** Greedy word wrap, the same shape a browser line-breaker uses. */
+    function wrappedLines(text: string, fontPx: number, maxWidth: number): number {
+        const space = textWidth(' ', fontPx);
+        let lines = 1;
+        let used = 0;
+        for (const word of text.split(/\s+/).filter(Boolean)) {
+            const width = textWidth(word, fontPx);
+            if (used === 0) used = width;
+            else if (used + space + width <= maxWidth) used += space + width;
+            else {
+                lines++;
+                used = width;
+            }
+        }
+        return lines;
+    }
+
+    /**
+     * Every quiz question that ships, in every language that has them.
+     *
+     * Today that is `en` alone — es/ja carry `personality_quiz.reveal` and
+     * nothing else, so the quiz body falls back to English. The loop is over
+     * all three anyway rather than hard-coded to `en`: the day a pack gains
+     * the questions, its longer strings wrap into this budget without anyone
+     * remembering that this file exists.
+     */
+    const questions = ['en', 'es', 'ja'].flatMap(locale => {
+        const bundle = JSON.parse(read(`public/i18n/${locale}.json`)) as {
+            personality_quiz?: {
+                questions?: Record<string, { title: string; options: Record<string, unknown> }>;
+            };
+        };
+        return Object.values(bundle.personality_quiz?.questions ?? {}).map(question => ({
+            locale,
+            title: question.title,
+            options: Object.keys(question.options).length,
+        }));
+    });
+
+    it('asks at most four things at a time, in every language that has them', () => {
+        // The ticket that produced this matrix said six. The pack says four,
+        // and six is not reachable: a menu row's rendered height is floored
+        // at SC 2.5.8's 24 CSS px, so six rows cost 144 CSS px of a portrait
+        // phone's ~202px-tall canvas before the question is drawn at all.
+        // Four is the number the layout is held to; anything more is what
+        // .menu-region's scroll exists for.
+        expect(questions.length).toBeGreaterThanOrEqual(64);
+        const most = Math.max(...questions.map(question => question.options));
+        expect(most).toBe(4);
+    });
+
+    it('asks its questions in glyphs the game font actually has', () => {
+        // The precondition of the line-box model above: a question or answer
+        // containing a glyph this 80-codepoint face lacks would be laid out
+        // by a taller fallback and every height below would understate it.
+        const missing = questions.flatMap(question =>
+            [...question.title].filter(
+                character => !/\s/.test(character) && !covered.has(character.codePointAt(0)!),
+            ),
+        );
+        expect([...new Set(missing)]).toEqual([]);
+    });
+
+    /**
+     * The five devices the 2026-09-22 report named, as browser viewports.
+     * `magnification` is stated rather than derived so that a change to the
+     * model has to be typed out here, at the sizes a human recognises.
+     */
+    const MATRIX = [
+        { name: '360x780 (phone, portrait)', w: 360, h: 780, magnification: 1.08 },
+        { name: '768x1024 (iPad, portrait)', w: 768, h: 1024, magnification: 1.3 },
+        { name: '1920x1080 (the design size)', w: 1920, h: 1080, magnification: 3 },
+        { name: '2560x1440', w: 2560, h: 1440, magnification: 3 * Math.sqrt(4 / 3) },
+        { name: '3840x2160 (4K)', w: 3840, h: 2160, magnification: 3 * Math.sqrt(2) },
+    ] as const;
+
+    /** The 16:9 canvas container a browser viewport of this size produces. */
+    const containerFor = (width: number, height: number) => {
+        const aspect = UI_DESIGN_WIDTH / UI_DESIGN_HEIGHT;
+        return width / height < aspect
+            ? { width, height: width / aspect }
+            : { width: height * aspect, height };
+    };
+
+    for (const { name, w, h, magnification } of MATRIX) {
+        describe(name, () => {
+            const container = containerFor(w, h);
+            const vars = computeUiScaleVars(container.width, container.height);
+            const scale = num(vars, '--ui-scale');
+            const box = { width: num(vars, '--ui-box-w'), height: num(vars, '--ui-box-h') };
+
+            it('computes the magnification the model intends', () => {
+                expect(dialogMagnification(vars)).toBeCloseTo(magnification, 6);
+                expect(hudMagnification(vars)).toBeCloseTo(magnification, 6);
+            });
+
+            it('keeps the quiz answers a real tap target (SC 2.5.8)', () => {
+                // Design px x --ui-scale is what the player's finger lands
+                // on. Without --lib-game-menu-item-min-height the padded row
+                // alone gives 62 x scale, which is 17.9 CSS px here.
+                const padded = lineBox(dock.optionFont * UI_DESIGN_FONT_SCALE) + 2 * dock.optionPadY;
+                const row = Math.max(padded, dock.optionTargetPx / scale);
+                expect(row * scale).toBeGreaterThanOrEqual(24 - 1e-9);
+            });
+
+            it('fits the longest question and its four answers without scrolling', () => {
+                const dockWidth = Math.min(box.width - 2 * dock.overlayPadX, dock.maxWidth);
+                const questionWidth =
+                    dockWidth - 2 * dock.descriptionBorder - 2 * dock.descriptionPadX;
+                const questionFontPx = dock.questionFont * UI_DESIGN_FONT_SCALE;
+                const questionLines = Math.max(
+                    ...questions.map(question =>
+                        wrappedLines(question.title, questionFontPx, questionWidth),
+                    ),
+                );
+                const question =
+                    2 * dock.descriptionBorder +
+                    2 * dock.descriptionPadY +
+                    questionLines * lineBox(questionFontPx);
+
+                const row = Math.max(
+                    lineBox(dock.optionFont * UI_DESIGN_FONT_SCALE) + 2 * dock.optionPadY,
+                    dock.optionTargetPx / scale,
+                );
+                const answers = 2 * dock.panelBorder + 4 * row;
+
+                const needed =
+                    dock.overlayPadTop + dock.overlayPadBottom + dock.gap + question + answers;
+                expect(
+                    needed,
+                    `the quiz needs ${Math.round(needed)} design px of a ${Math.round(
+                        box.height,
+                    )}px box (question ${questionLines} lines at ${Math.round(questionWidth)}px)`,
+                ).toBeLessThanOrEqual(box.height);
+            });
+        });
+    }
+
+    it('lays the above-description dock out so it cannot overflow either way', () => {
+        // The layout half, as source text — jsdom has no flex layout, and
+        // the numeric half above only proves the box is big ENOUGH, never
+        // that a box too small degrades into a scroll instead of a clip.
+        //
+        // The three declarations that make that true, and the absolute
+        // positioning whose return would undo all of them.
+        expect(MENU_SCSS).toMatch(
+            /\.menu-overlay\.dock-above \.dock\s*\{[^}]*display:\s*flex/,
+        );
+        expect(MENU_SCSS).toMatch(/\.menu-overlay\.dock-above \.dock\s*\{[^}]*min-height:\s*0/);
+        expect(MENU_SCSS).toMatch(/\.menu-region\s*\{[^}]*flex:\s*0 1 auto/);
+        expect(MENU_SCSS).toMatch(/\.menu-region\s*\{[^}]*min-height:\s*0/);
+        expect(MENU_SCSS).toMatch(/\.menu-region\s*\{[^}]*overflow-y:\s*auto/);
+        expect(MENU_SCSS).not.toMatch(/\.dock-above[^{]*\{[^}]*position:\s*absolute/);
+        // ...and `display: contents` on .menu-region, which was how the old
+        // dock handed the menu to an absolute rule: it takes the region out
+        // of the layout, and with it the shrink and the scroll.
+        expect(MENU_SCSS).not.toMatch(/\.dock-above \.menu-region\s*\{[^}]*display:\s*contents/);
+    });
+
+    it('states the menu row’s target size in CSS px and converts, once', () => {
+        // The bug this replaced was a fixed 62 design px row that cleared 24
+        // CSS px at one viewport by 0.2px. The token is the lib's own
+        // extension point (libs/ngx-ui .../_game-menu.scss) rather than a
+        // descendant selector reaching into the component, and it divides by
+        // --ui-scale rather than restating a magnification of its own.
+        expect(LIB_MENU_SCSS).toMatch(
+            /min-height:\s*var\(--lib-game-menu-item-min-height,\s*24px\)/,
+        );
+        // 24 exactly, plus the sub-layout-unit slack the SCSS explains —
+        // never a round number someone nudged upward to make a row fit.
+        expect(dock.optionTargetPx).toBeGreaterThanOrEqual(24);
+        expect(dock.optionTargetPx).toBeLessThan(25);
     });
 });

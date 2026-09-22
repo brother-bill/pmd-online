@@ -1,19 +1,30 @@
 import { ApplicationRef, Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BALANCE } from '../../config/balance.config';
 import { FakeMediaMatcher } from '../../../../testing/fake-media-matcher';
 import { PmdHoverDetailDirective } from './pmd-hover-detail.directive';
+import type { PlacementRect } from './hover-detail-placement';
 import { FINE_POINTER_QUERY } from './pmd-pointer-media.service';
 
 const CELLS = [
     { title: 'Oran Berry', subtitle: '×12', body: 'Restores 100 HP.' },
     { title: 'Reviver Seed', subtitle: '×2', body: 'Revives the holder once.' },
+    { title: 'Blast Seed', subtitle: '×1', body: 'Deals 55 damage.' },
+    { title: 'Sleep Seed', subtitle: '×3', body: 'Puts the target to sleep.' },
+    { title: 'Max Elixir', subtitle: '×1', body: 'Restores every move.' },
+    { title: 'Big Apple', subtitle: '×2', body: 'Fills the belly right up.' },
+    { title: 'Cheri Berry', subtitle: '×4', body: 'Cures paralysis.' },
+    { title: 'Stun Seed', subtitle: '×2', body: 'Paralyses the target.' },
 ];
 
+/** How wide the grid below is — a 4xN grid, the shape doc 29 specs against. */
+const COLUMNS = 4;
+
 /**
- * The markup contract, minus everything a real dialog adds: a grid of cells
- * whose consumer moves a cursor on hover and on focus, exactly as the storage
- * and shop grids do.
+ * The markup contract, minus everything a real dialog adds: a 4x2 grid of
+ * cells whose consumer moves a cursor on hover and on focus, exactly as the
+ * storage and shop grids do.
  */
 @Component({
     standalone: true,
@@ -25,16 +36,18 @@ const CELLS = [
             #hover="appPmdHoverDetail"
             [appPmdHoverDetail]="detail()"
             [hoverDetailDisabled]="disabled()">
-            @for (cell of cells; track cell.title; let i = $index) {
+            @for (row of rows; track $index; let r = $index) {
             <li role="row">
+                @for (cell of row; track cell.title; let c = $index) {
                 <span role="gridcell">
                     <button
                         type="button"
-                        (pointerenter)="cursor.set(i)"
-                        (focus)="cursor.set(i)">
+                        (pointerenter)="cursor.set(r * 4 + c)"
+                        (focus)="cursor.set(r * 4 + c)">
                         {{ cell.title }}
                     </button>
                 </span>
+                }
             </li>
             }
         </ul>
@@ -42,6 +55,7 @@ const CELLS = [
 })
 class HoverHostComponent {
     readonly cells = CELLS;
+    readonly rows = [CELLS.slice(0, COLUMNS), CELLS.slice(COLUMNS)];
     readonly cursor = signal(0);
     readonly disabled = signal(false);
     readonly empty = signal(false);
@@ -163,8 +177,8 @@ describe('PmdHoverDetailDirective', () => {
 
     /**
      * 1.4.13 Hoverable: the pointer has to be able to leave the cell and
-     * arrive on the card. It crosses an 8px gap to get there, so leaving the
-     * grid starts a grace rather than closing outright.
+     * arrive on the card. It crosses a `BALANCE.hoverDetailGapPx` gap to get
+     * there, so leaving the grid starts a grace rather than closing outright.
      */
     it('survives the trip from the cell onto the card, and ends when that is left', async () => {
         const el = await render();
@@ -182,9 +196,42 @@ describe('PmdHoverDetailDirective', () => {
         flush();
         expect(cardText()).toContain('Oran Berry');
 
+        // Leaving the card is the same grace in reverse — see the next test
+        // for why it is not an immediate close.
         card()!.dispatchEvent(new Event('pointerleave'));
+        vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs);
         flush();
         expect(cardText()).toBeNull();
+    });
+
+    /**
+     * Job 1042's second half: "browsing is fluid from ANY direction". The
+     * card is never over a cell now, so the pointer reaches it and comes
+     * back across a real gap — and the cell it lands on must not pay the
+     * open delay a second time, or every direction change stutters.
+     */
+    it('re-anchors instantly when the pointer leaves the card for another cell', async () => {
+        const el = await render();
+        hover(el, 0);
+        vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+        flush();
+
+        el.querySelector('.grid')!.dispatchEvent(new Event('pointerleave'));
+        card()!.dispatchEvent(new Event('pointerenter'));
+        flush();
+        expect(cardText()).toContain('Oran Berry');
+
+        // Back into the grid, onto a DIFFERENT cell, inside the grace.
+        card()!.dispatchEvent(new Event('pointerleave'));
+        vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs - 1);
+        hover(el, 1);
+        expect(cardText()).toContain('Reviver Seed');
+
+        // …and the dismissal the card started is cancelled, not merely
+        // outrun: nothing closes once the grace would have elapsed.
+        vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs);
+        flush();
+        expect(cardText()).toContain('Reviver Seed');
     });
 
     it('closes when the pointer leaves the grid and does not come back', async () => {
@@ -318,6 +365,118 @@ describe('PmdHoverDetailDirective', () => {
         document.dispatchEvent(new Event('scroll'));
         flush();
         expect(cardText()).toBeNull();
+    });
+
+    /**
+     * The plumbing half of job 1042. `hover-detail-placement.spec.ts` owns
+     * the arithmetic against real measured grids; what is checked here is
+     * that the directive hands that function the right four boxes — the grid
+     * CONTAINER, the union of the cells, the hovered cell and the card — and
+     * not, as the code it replaced did, the cell alone.
+     *
+     * jsdom has no layout, so every rect is stubbed. The card's is stubbed
+     * after a first open has created it, which is also how the real thing
+     * measures: off-screen in its holder, one cursor move behind.
+     */
+    describe('placement', () => {
+        /** A 4x2 grid of 60px cells at (40, 100), in a container to (984, 600). */
+        const CONTAINER = { left: 40, top: 100, right: 984, bottom: 600 };
+        const CARD = { width: 300, height: 120 };
+        const STRIDE = 66;
+        const SIZE = 60;
+
+        function stub(element: Element, rect: PlacementRect): void {
+            element.getBoundingClientRect = () =>
+                ({
+                    ...rect,
+                    width: rect.right - rect.left,
+                    height: rect.bottom - rect.top,
+                }) as DOMRect;
+        }
+
+        function layout(el: HTMLElement): void {
+            stub(el.querySelector('.grid')!, CONTAINER);
+            [...el.querySelectorAll('[role="gridcell"]')].forEach((cell, index) => {
+                const row = Math.floor(index / COLUMNS);
+                const column = index % COLUMNS;
+                stub(cell, {
+                    left: CONTAINER.left + column * STRIDE,
+                    right: CONTAINER.left + column * STRIDE + SIZE,
+                    top: CONTAINER.top + row * STRIDE,
+                    bottom: CONTAINER.top + row * STRIDE + SIZE,
+                });
+            });
+        }
+
+        function directive(): PmdHoverDetailDirective {
+            return fixture.debugElement
+                .query(By.directive(PmdHoverDetailDirective))
+                .injector.get(PmdHoverDetailDirective);
+        }
+
+        /** Open once to build the card, stub its box, then re-anchor. */
+        async function open(el: HTMLElement, index: number): Promise<void> {
+            layout(el);
+            hover(el, 0);
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            flush();
+            stub(card()!, { left: 0, top: 0, right: CARD.width, bottom: CARD.height });
+            directive().dismiss();
+            hover(el, index);
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            flush();
+        }
+
+        it('puts the card under the LAST row of cells, over none of them', async () => {
+            const el = await render();
+            await open(el, 1);
+            const placed = directive().placement()!;
+            expect(placed.side).toBe('below');
+            expect(placed.fits).toBe(true);
+            // The cells stop at 226; the container runs on to 600. Under the
+            // cells, not under the container — that difference is the whole
+            // point of measuring the union.
+            expect(placed.top).toBe(226 + BALANCE.hoverDetailGapPx);
+            for (const cell of el.querySelectorAll('[role="gridcell"]')) {
+                expect(cell.getBoundingClientRect().bottom).toBeLessThanOrEqual(placed.top);
+            }
+        });
+
+        it('tracks the hovered column and clamps into the grid', async () => {
+            const el = await render();
+            // Column 2 of row 0: cell 172..232, centre 202, card half 150.
+            await open(el, 2);
+            expect(directive().placement()!.left).toBe(52);
+
+            // Column 0 cannot be centred on without leaving the grid, so the
+            // clamp holds the card at the grid's own left edge.
+            await open(el, 0);
+            expect(directive().placement()!.left).toBe(CONTAINER.left);
+        });
+
+        it('follows the keyboard the same way', async () => {
+            const el = await render();
+            await open(el, 0);
+            const fromPointer = directive().placement()!;
+
+            directive().dismiss();
+            widget(el, 2).focus();
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            flush();
+            const fromFocus = directive().placement()!;
+
+            expect(fromFocus.top).toBe(fromPointer.top);
+            expect(fromFocus.left).toBe(52);
+        });
+
+        it('stops publishing a placement once the popout is gone', async () => {
+            const el = await render();
+            await open(el, 1);
+            expect(directive().placement()).not.toBeNull();
+            directive().dismiss();
+            flush();
+            expect(directive().placement()).toBeNull();
+        });
     });
 
     it('turns itself off when the pointer stops being a fine one', async () => {
