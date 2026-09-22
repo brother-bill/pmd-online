@@ -492,6 +492,59 @@ export class TestApiService {
                 return sprite ? { x: Math.round(sprite.x), y: Math.round(sprite.y) } : null;
             },
 
+            /**
+             * The walker's sprite, its FRAME and its Arcade body, together.
+             *
+             * The three numbers that disagreed in the Articuno/Kecleon bug
+             * (`shared/class/walker-body.ts`): the walk-up prompt measures
+             * from the sprite, the body decides where you can stand, and the
+             * offset that ties them used to assume a 32×32 frame. A probe
+             * that only reads `playerPos()` cannot see the gap at all — so
+             * this hands over the body's own centre, and `bodyOffsetPx` is
+             * how far it has drifted from the sprite it belongs to (0, and
+             * `feetDy` 8, on every frame size).
+             *
+             * Null off an outdoor map or before the atlas lands.
+             */
+            walkerBody: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: {
+                        sprite?: {
+                            x: number;
+                            y: number;
+                            displayOriginX: number;
+                            displayOriginY: number;
+                            frame?: { realWidth?: number; realHeight?: number };
+                            body?: {
+                                x: number;
+                                y: number;
+                                width: number;
+                                height: number;
+                                offset: { x: number; y: number };
+                            };
+                        };
+                    };
+                };
+                const sprite = scene?.player?.sprite;
+                const body = sprite?.body;
+                if (!sprite || !body) return null;
+                const centre = { x: body.x + body.width / 2, y: body.y + body.height / 2 };
+                return {
+                    sprite: { x: sprite.x, y: sprite.y },
+                    frame: {
+                        w: sprite.frame?.realWidth ?? 0,
+                        h: sprite.frame?.realHeight ?? 0,
+                        originX: sprite.displayOriginX,
+                        originY: sprite.displayOriginY,
+                    },
+                    body: { ...centre, w: body.width, h: body.height, offset: { ...body.offset } },
+                    /** Body centre minus sprite x — the drift, in px. */
+                    bodyOffsetPx: centre.x - sprite.x,
+                    /** Body centre minus sprite y — 8 for a feet box on `y`. */
+                    feetDy: centre.y - sprite.y,
+                };
+            },
+
             /** Scene-local clothing proof. [] removes it; no save or presence writes. */
             previewAccessories: (ids: readonly string[]) => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
