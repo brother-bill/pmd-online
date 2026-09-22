@@ -123,7 +123,14 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         }
 
         // Every in-game one-shot routes through Phaser's global sound
-        // manager — the user's master × sfx gain scales them all here
+        // manager — the user's master × sfx gain scales them all here.
+        // This one is already iOS-safe and must stay that way: the config
+        // below never sets `audio.disableWebAudio`, so Phaser builds a
+        // WebAudioSoundManager and `sound.volume` writes ITS master gain
+        // node. The music had to be rebuilt on a GainNode for the same
+        // reason (AudioGraphService) — `el.volume` is read-only on iOS, so
+        // any SFX path that grew its own media element would be deaf to
+        // this slider on every iPhone.
         effect(() => {
             const gain = this.audioSettings.sfxGain();
             if (this.game) this.game.sound.volume = gain;

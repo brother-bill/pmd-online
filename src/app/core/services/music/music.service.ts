@@ -1,5 +1,7 @@
 import { Injectable, effect, inject } from '@angular/core';
 import { AssetService } from '../asset.service';
+import { AudioGraphService } from '../audio-graph/audio-graph.service';
+import type { MediaVolume } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { isAutoplayBlocked } from '../../boot/boot-sequence';
 
@@ -14,6 +16,12 @@ import { isAutoplayBlocked } from '../../boot/boot-sequence';
  * and floor transitions, streams instead of preloading multi-MB mp3s,
  * and loops natively.
  *
+ * The element streams; it does not MIX. Every level this service applies —
+ * the slider, every fade, a crossfade's two halves — goes through
+ * `AudioGraphService`, because `el.volume` is read-only on iOS and writing
+ * it there is a silent no-op (see that file). Nothing in here may touch
+ * `el.volume` directly.
+ *
  * Autoplay: browsers block play() before the first user gesture. When
  * that happens the requested track is parked and retried on the next
  * pointer/keydown, so "start BGM on scene create" is always safe to call.
@@ -22,9 +30,9 @@ import { isAutoplayBlocked } from '../../boot/boot-sequence';
 export class MusicService {
     private readonly assets = inject(AssetService);
     private readonly settings = inject(AudioSettingsService);
+    private readonly graph = inject(AudioGraphService);
 
     private audio: HTMLAudioElement | null = null;
-    private fadeTimer: ReturnType<typeof setInterval> | null = null;
     private currentTrack: string | null = null;
     /** Tracks warmed by preload(), adopted (and removed) by play(). */
     private readonly preloaded = new Map<string, WarmedTrack>();
@@ -39,12 +47,20 @@ export class MusicService {
         // Live-apply volume changes from the Audio settings sliders
         effect(() => {
             const volume = this.volume;
-            if (this.audio && !this.fadeTimer) this.audio.volume = volume;
+            const level = this.audio && this.graph.volumeFor(this.audio);
+            // A fade owns the level while it runs and lands on the value it
+            // reads at its start; stamping the slider on top would jump.
+            if (level && !level.fading) level.set(volume);
         });
     }
 
     private get volume(): number {
         return MusicService.BASE_VOLUME * this.settings.musicGain();
+    }
+
+    /** The gain (or `el.volume` fallback) that owns this element's level. */
+    private levelOf(el: HTMLAudioElement): MediaVolume {
+        return this.graph.volumeFor(el);
     }
 
     /** Currently playing (or autoplay-pending) track path, e.g. `explorers_of_sky/1-19-boss-battle`. */
@@ -72,9 +88,8 @@ export class MusicService {
             const warm = this.preloaded.get(track);
             if (warm) return warm.ready;
             if (this.currentTrack === track) return Promise.resolve();
-            const el = new Audio(this.trackUrl(track));
+            const el = this.element(track);
             el.preload = 'auto';
-            el.crossOrigin = 'anonymous';
             const ready = new Promise<void>(resolve => {
                 const settle = () => resolve();
                 el.addEventListener('canplaythrough', settle, { once: true });
@@ -107,12 +122,14 @@ export class MusicService {
             return Promise.resolve('playing');
         }
         this.currentTrack = track;
-        this.stopFade();
 
         const previous = this.audio;
         const fadeOutMs = opts.crossfadeMs ?? 0;
         if (previous) {
-            if (fadeOutMs > 0) this.fadeOutAndStop(previous, fadeOutMs);
+            // Cancel a fade-IN on the outgoing element first: its ramp and
+            // the fade-out below would otherwise fight over one level.
+            this.levelOf(previous).cancel();
+            if (fadeOutMs > 0) void this.fadeOutAndStop(previous, fadeOutMs);
             else this.silence(previous);
         }
 
@@ -121,17 +138,17 @@ export class MusicService {
         // partially played by a previous adoption cycle.
         const warmed = this.preloaded.get(track);
         if (warmed) this.preloaded.delete(track);
-        const el = warmed?.el ?? new Audio(this.trackUrl(track));
+        const el = warmed?.el ?? this.element(track);
         if (el.currentTime > 0) el.currentTime = 0;
         el.loop = opts.loop ?? true;
-        el.volume = opts.fadeInMs ? 0 : this.volume;
-        el.crossOrigin = 'anonymous';
+        const level = this.levelOf(el);
+        level.set(opts.fadeInMs ? 0 : this.volume);
         this.audio = el;
 
         return el.play().then(
             () => {
                 this.pendingGestureTrack = null;
-                if (opts.fadeInMs) this.fadeTo(el, this.volume, opts.fadeInMs);
+                if (opts.fadeInMs) void level.fadeTo(this.volume, opts.fadeInMs);
                 return 'playing' as const;
             },
             (error: unknown) => {
@@ -149,14 +166,14 @@ export class MusicService {
     stop(fadeOutMs = 0): Promise<void> {
         this.currentTrack = null;
         this.pendingGestureTrack = null;
-        // Cancel a fade-IN first, or the two timers fight over the same
-        // element's volume: the title screen is confirmed within its own
-        // 400ms fade-in often enough that this is the ordinary case, not an
-        // edge one, and the audible result was a track that would not go away.
-        this.stopFade();
         const el = this.audio;
         this.audio = null;
         if (!el) return Promise.resolve();
+        // Cancel a fade-IN first, or the two ramps fight over the same
+        // element's level: the title screen is confirmed within its own
+        // 400ms fade-in often enough that this is the ordinary case, not an
+        // edge one, and the audible result was a track that would not go away.
+        this.levelOf(el).cancel();
         if (fadeOutMs <= 0) {
             this.silence(el);
             return Promise.resolve();
@@ -192,6 +209,24 @@ export class MusicService {
         this.play(track, { fadeInMs: fadeMs });
     }
 
+    /**
+     * A fresh element for a track, CORS-clean.
+     *
+     * `crossOrigin` is set BEFORE `src` on purpose: the attribute is read
+     * when the browser starts resource selection, so assigning it after
+     * (`new Audio(url)` then `el.crossOrigin = …`, which is what this used
+     * to do) fetches the mp3 without CORS. That element is then TAINTED,
+     * and `createMediaElementSource` on a tainted element emits silence
+     * instead of throwing — the failure mode is a track that plays with no
+     * sound at all, on every browser, not just iOS.
+     */
+    private element(track: string): HTMLAudioElement {
+        const el = new Audio();
+        el.crossOrigin = 'anonymous';
+        el.src = this.trackUrl(track);
+        return el;
+    }
+
     private trackUrl(track: string): string {
         const file = track.endsWith('.mp3') || track.endsWith('.ogg') ? track : `${track}.mp3`;
         // Screen themes (MENU_BGM/QUIZ_BGM) live under feature/, not the
@@ -199,46 +234,17 @@ export class MusicService {
         return this.assets.getAssetUrl(file.startsWith('feature/') ? file : `sound/${file}`);
     }
 
+    /** Done with this element: stop it and hand its nodes back to the graph. */
     private silence(el: HTMLAudioElement): void {
         el.pause();
         el.src = '';
+        this.graph.release(el);
     }
 
     private fadeOutAndStop(el: HTMLAudioElement, ms: number): Promise<void> {
-        return new Promise(resolve => {
-            const startVolume = el.volume;
-            const steps = Math.max(1, Math.round(ms / 50));
-            let step = 0;
-            const timer = setInterval(() => {
-                step++;
-                el.volume = Math.max(0, startVolume * (1 - step / steps));
-                if (step >= steps) {
-                    clearInterval(timer);
-                    this.silence(el);
-                    resolve();
-                }
-            }, 50);
-        });
-    }
-
-    /** Fade the ACTIVE element toward a target volume (fade-in / duck). */
-    private fadeTo(el: HTMLAudioElement, target: number, ms: number): void {
-        this.stopFade();
-        const startVolume = el.volume;
-        const steps = Math.max(1, Math.round(ms / 50));
-        let step = 0;
-        this.fadeTimer = setInterval(() => {
-            step++;
-            el.volume = startVolume + (target - startVolume) * Math.min(1, step / steps);
-            if (step >= steps) this.stopFade();
-        }, 50);
-    }
-
-    private stopFade(): void {
-        if (this.fadeTimer) {
-            clearInterval(this.fadeTimer);
-            this.fadeTimer = null;
-        }
+        return this.levelOf(el)
+            .fadeTo(0, ms)
+            .then(() => this.silence(el));
     }
 
     private hookGestureRetry(): void {
