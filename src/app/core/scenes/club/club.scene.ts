@@ -56,6 +56,7 @@ import {
     spotlightAngleDeg,
     spotlightCone,
     stoolSpots,
+    wardrobePresence,
     type FloorTile,
 } from './club-stage';
 
@@ -141,6 +142,17 @@ const DEPTH = {
  */
 const REFLECTION_DROP = 74;
 
+/**
+ * How a reflection differs from the thing it reflects: squashed towards the
+ * floor line, dimmed, and tinted the room's own violet. Named because the
+ * squash is arithmetic as well as art — an accessory's mirror has to land on
+ * the same floor as the body's, and `updateWornReflections` derives its
+ * position from this exact number.
+ */
+const REFLECTION_SQUASH = 0.62;
+const REFLECTION_ALPHA = 0.22;
+const REFLECTION_TINT = 0x8f7dff;
+
 /** Texture minted once for the room's particles — see `ensureSparkTexture`. */
 const SPARK_TEXTURE = 'pmd-club-spark';
 
@@ -186,6 +198,20 @@ interface Reflection {
      * a constant is cheaper than a subtraction sixty times a second.
      */
     dropY?: number;
+    /**
+     * The driver whose ACCESSORIES ride on this body, when it has one.
+     *
+     * A hat is not part of the body sprite — it is a separate image the rig
+     * poses every `postupdate` (`PokemonAccessoryRig`), so a mirror that
+     * copies only texture and frame reflects a bare head, and the wardrobe
+     * stops at the waterline (owner 2026-09-22). Held as the DRIVER rather
+     * than as its images because the set changes while the room is open: a
+     * wardrobe save rebuilds the rig, and a teammate's hat arrives, changes
+     * and leaves on the presence tick.
+     */
+    driver?: PMDAnimationDriver;
+    /** One mirror per attachment image, reconciled against the rig each frame. */
+    attachments?: Map<Phaser.GameObjects.Image, Phaser.GameObjects.Image>;
 }
 
 /**
@@ -409,6 +435,15 @@ export class ClubScene extends BaseScene {
     private lastPresenceSync = 0;
     /** A ghost's source sprite, so its reflection dies with it. */
     private readonly ghostMirrorSources = new Map<string, GhostSprite>();
+    /**
+     * What the leader is wearing, as of the last wardrobe read or save.
+     *
+     * Kept on the scene because the two things that need it arrive in either
+     * order: `bindWardrobe` resolves off a local profile read and the body off
+     * a CDN fetch. Whichever lands second dresses the avatar (`buildPlayer`
+     * applies this; the bind applies to the driver when there is one).
+     */
+    private accessoryIds: string[] = [];
 
     constructor() {
         super(Scenes.Club);
@@ -523,6 +558,7 @@ export class ClubScene extends BaseScene {
         this.ghostLayer?.reset();
         this.ghostLayer = undefined;
         this.ghostMirrorSources.clear();
+        this.accessoryIds = [];
         this.lastPresenceSync = 0;
         this.cones = [];
         this.dancers = [];
@@ -1046,6 +1082,12 @@ export class ClubScene extends BaseScene {
         const leader = await this.save.getLeader();
         if (!this.scene.isActive()) return;
 
+        // Before the sheet, not after it: the wardrobe is a local profile read
+        // and the body is a CDN fetch that can take seconds on a cold cache,
+        // and what the party sees must not wait on the second one. See
+        // `bindWardrobe` — it also survives the sheet never arriving at all.
+        void this.bindWardrobe(leader);
+
         const bounds = clubWalkBounds(CLUB_WALK, CLUB_WALK.scale);
         this.physics.world.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
 
@@ -1072,11 +1114,29 @@ export class ClubScene extends BaseScene {
         player.sprite.setScale(CLUB_WALK.scale).setName('club-avatar');
         player.shadow.setScale(CLUB_WALK.scale).setName('club-avatar-shadow');
         sortClubActor(player.sprite, player.shadow, CLUB_WALK.scale);
-        player.face('up');
+        // Facing the camera, not the stage (owner 2026-09-22). An `up` facing
+        // is the one facing that HIDES a wardrobe: both hats render `behind`
+        // the head there and the pendant is hidden outright
+        // (`accessories.config`), so a player who walked in, stood still and
+        // looked for the hat they had just put on found nothing — with the
+        // whole feature working. Facing down also matches the crowd, who all
+        // dance towards the room.
+        player.face('down');
+        // Whatever the leader is wearing rides on this body, at THIS room's
+        // sort bracket — see `BALANCE.accessoryDepthOffsetSorted`. Set before
+        // the ids arrive so the rig is mounted once, with the right one.
+        player.driver?.setAccessoryDepthOffset(BALANCE.accessoryDepthOffsetSorted);
+        player.driver?.setAccessories(this.accessoryIds);
         // Your own reflection in the polished floor, like every dancer's —
         // built here, before anything that can throw, because a room where
         // everyone else is mirrored and you are not is worse than no mirrors.
-        this.mirror(player.sprite, player.sprite.y + REFLECTION_DROP, REFLECTION_DROP);
+        // The driver comes with it, so the hat is in the floor too.
+        this.mirror(
+            player.sprite,
+            player.sprite.y + REFLECTION_DROP,
+            REFLECTION_DROP,
+            player.driver,
+        );
 
         // The one piece of scenery inside the walk box. Everything else you
         // must not walk into (booth, plinth, back wall) is already above the
@@ -1095,19 +1155,57 @@ export class ClubScene extends BaseScene {
         // An open dialog owns input — Phaser reads key STATE, so only a gate
         // like this stops the walker while the drink confirm is up.
         player.isUiCaptured = () => this.dialogs.hasOpenDialogs();
+    }
 
-        // Whatever the leader is wearing, worn here too. Releases itself on
-        // this scene's shutdown (`AppearanceService.bind`). A hat that fails
-        // to arrive is not a reason to be standing in the club without a
-        // body, so it cannot take the rest of the walker down with it.
-        if (leader) {
-            try {
-                await this.appearance.bind(this, leader.id, ids =>
-                    this.player?.driver?.setAccessories(ids),
-                );
-            } catch {
-                console.warn('[Club] accessories did not load — walking bare-headed');
-            }
+    /**
+     * What you are wearing — on this body, and on the wire (owner 2026-09-22:
+     * "Wardrobe items aren't reflected in the Stadium dance floor. Is it
+     * replicated to other players for them to see too?").
+     *
+     * The answer was "only by accident". The local avatar has been wardrobe-
+     * bound since it shipped, and every OTHER client already dresses its
+     * ghosts off presence (`PeerGhostLayer.step`) — but nothing in this room
+     * ever WROTE the field. A hat reached the party only because the Guild
+     * Grounds had written it on the way through (`DistrictScene`'s
+     * `applyLeaderAppearance`) and presence merges, so the last outdoor value
+     * stood. That covers exactly one path in, and none of:
+     *
+     * - reload → rejoin from inside the club (nothing outdoors ever ran),
+     * - joining a party while already on the dance floor (same),
+     * - changing wardrobe or leader while the room is live — the bind used to
+     *   update the DRIVER and stop there, so your hat changed for you and for
+     *   nobody else.
+     *
+     * So the bind does both now, and it is the districts' two lines, not a
+     * second mechanism: apply locally, broadcast. `wardrobePresence` is the
+     * normalisation both ends share.
+     *
+     * Deliberately NOT gated on the player sprite existing. It is started
+     * before the sheet is even asked for, and `this.accessoryIds` is what
+     * `buildPlayer` dresses the body with when it lands — so a slow CDN
+     * delays the avatar, never the broadcast, and a sheet that never arrives
+     * still leaves the party seeing the right hat on your ghost.
+     */
+    private async bindWardrobe(leader?: { id: string }): Promise<void> {
+        // No leader is a real state (an empty roster mid-story), and it has to
+        // be SAID: presence merges, so leaving the field alone would keep
+        // whatever the last leader was wearing on a body that no longer is.
+        if (!leader) {
+            this.accessoryIds = [];
+            this.session.updateLocalStatus(wardrobePresence([]));
+            return;
+        }
+        try {
+            // Releases itself on this scene's shutdown (`AppearanceService.bind`).
+            await this.appearance.bind(this, leader.id, ids => {
+                this.accessoryIds = ids;
+                this.player?.driver?.setAccessories(ids);
+                this.session.updateLocalStatus(wardrobePresence(ids));
+            });
+        } catch {
+            // A hat that fails to load is not a reason to be standing in the
+            // club without a body — this must not take the walker down.
+            console.warn('[Club] accessories did not load — walking bare-headed');
         }
     }
 
@@ -1257,15 +1355,27 @@ export class ClubScene extends BaseScene {
      * machines and could drift a frame out of step with the thing it is
      * supposed to be a reflection of.
      */
-    private mirror(source: Phaser.GameObjects.Sprite, baseY: number, dropY?: number): void {
+    private mirror(
+        source: Phaser.GameObjects.Sprite,
+        baseY: number,
+        dropY?: number,
+        driver?: PMDAnimationDriver,
+    ): void {
         const mirrorSprite = this.add
             .sprite(source.x, baseY, '')
             .setDepth(DEPTH.reflection)
             .setOrigin(source.originX, source.originY)
-            .setScale(source.scaleX, -source.scaleY * 0.62)
-            .setAlpha(0.22)
-            .setTint(0x8f7dff);
-        this.reflections.push({ source, mirror: mirrorSprite, baseY, dropY });
+            .setScale(source.scaleX, -source.scaleY * REFLECTION_SQUASH)
+            .setAlpha(REFLECTION_ALPHA)
+            .setTint(REFLECTION_TINT);
+        this.reflections.push({
+            source,
+            mirror: mirrorSprite,
+            baseY,
+            dropY,
+            driver,
+            attachments: driver ? new Map() : undefined,
+        });
     }
 
     private updateReflections(): void {
@@ -1284,6 +1394,66 @@ export class ClubScene extends BaseScene {
             entry.mirror.y =
                 entry.dropY === undefined ? entry.baseY : entry.source.y + entry.dropY;
             entry.mirror.flipX = entry.source.flipX;
+            this.updateWornReflections(entry);
+        }
+    }
+
+    /**
+     * …and whatever that body is WEARING, into the same floor.
+     *
+     * The body's mirror is the model for the arithmetic: the floor flips about
+     * the line the body's own origin sits on (`entry.mirror.y`) and squashes
+     * what is above it. So a hat standing `dy` above that line lands `dy *
+     * REFLECTION_SQUASH` BELOW it, its rotation reverses with the flip, and
+     * everything else — texture, frame, origin, visibility, the flips the rig
+     * already applied — is copied, exactly as the body's is. Poses are never
+     * recomputed here: the rig has already resolved this frame's (the scene's
+     * `postupdate` runs before this), and a second resolve is a second chance
+     * to disagree with the thing it is a reflection OF.
+     *
+     * Reconciled rather than built once, because the set changes underneath
+     * this: `setAccessories` destroys the rig and builds a new one, so an
+     * image held from last frame is a dead Phaser object. The map is keyed by
+     * the live image, so a rebuild is a miss and a removal is an orphan, and
+     * both are handled without anybody having to announce them.
+     */
+    private updateWornReflections(entry: Reflection): void {
+        const attachments = entry.attachments;
+        if (!attachments) return;
+        const worn = entry.driver?.accessoryImages() ?? [];
+        for (const [image, mirror] of attachments) {
+            if (!worn.includes(image)) {
+                mirror.destroy();
+                attachments.delete(image);
+            }
+        }
+        for (const image of worn) {
+            let mirror = attachments.get(image);
+            if (!mirror) {
+                mirror = this.add
+                    .image(image.x, entry.mirror.y, image.texture.key, image.frame.name)
+                    .setAlpha(REFLECTION_ALPHA)
+                    .setTint(REFLECTION_TINT);
+                attachments.set(image, mirror);
+            }
+            // An accessory sorts a hair in front of or behind its body, and
+            // its reflection has to keep that ordering or a `behind` hat draws
+            // over the back of the head it is tucked behind.
+            const depth = DEPTH.reflection + (image.depth >= entry.source.depth ? 0.001 : -0.001);
+            if (mirror.depth !== depth) mirror.setDepth(depth);
+            if (
+                mirror.texture.key !== image.texture.key ||
+                mirror.frame.name !== image.frame.name
+            ) {
+                mirror.setTexture(image.texture.key, image.frame.name);
+            }
+            mirror.setVisible(image.visible && entry.mirror.visible);
+            mirror.setOrigin(image.originX, image.originY);
+            mirror.setScale(image.scaleX, -image.scaleY * REFLECTION_SQUASH);
+            mirror.setFlip(image.flipX, image.flipY);
+            mirror.setRotation(-image.rotation);
+            mirror.x = image.x;
+            mirror.y = entry.mirror.y - (image.y - entry.source.y) * REFLECTION_SQUASH;
         }
     }
 
@@ -1319,6 +1489,15 @@ export class ClubScene extends BaseScene {
      * fetch that can take seconds on a cold cache, and the corpse must not
      * outlive the fade. The spawn point stands in for a position we do not
      * have yet, and the first `syncPresence` tick replaces it.
+     *
+     * `accessories` is deliberately NOT written here, and it is the one field
+     * that benefits from being left alone. Presence is a merge, so omitting it
+     * keeps whatever the map outside last said you were wearing — which is
+     * right — where writing the empty list this scene knows at `onCreate` (the
+     * profile has not been read yet) would strip a hat off your ghost on every
+     * other client for as long as that read takes. `bindWardrobe` writes the
+     * field the moment it has an answer, on every path in, including the ones
+     * with no map outside at all.
      */
     private announceArrival(): void {
         if (!this.session.isActive()) return;
@@ -1326,7 +1505,10 @@ export class ClubScene extends BaseScene {
             location: 'club',
             x: Math.round(CLUB_WALK.spawnX),
             y: Math.round(CLUB_WALK.spawnY),
-            dir: 'up',
+            // The facing the walker actually spawns at (`buildPlayer`) — a
+            // peer's ghost is idled at `dir` the frame it spawns now, and an
+            // `up` facing hides both hats and the pendant.
+            dir: 'down',
             mv: 0,
         });
     }
@@ -1384,6 +1566,10 @@ export class ClubScene extends BaseScene {
             scale: CLUB_WALK.scale,
             labelDy: ClubScene.GHOST_LABEL_DY,
             animations: CLUB_PLAYER_ANIMATIONS,
+            // This room y-sorts every body into ~25.3–25.7, so the dungeon's
+            // 0.1 bracket would sort a teammate's hat a quarter of the floor
+            // in front of them, over whoever is dancing in between.
+            accessoryDepthOffset: BALANCE.accessoryDepthOffsetSorted,
             addLabel: (x, y, name) =>
                 addWorldText(this, 1, x, y, name, ClubScene.GHOST_LABEL_PX, {
                     color: '#80d8ff',
@@ -1396,12 +1582,13 @@ export class ClubScene extends BaseScene {
             // A room where everyone else is mirrored and your teammate is not
             // is the tell that the floor is a trick — `buildPlayer`'s reason,
             // applied to the other bodies that move.
-            onSpawn: (peerId, sprite) => {
+            onSpawn: (peerId, sprite, driver) => {
                 this.ghostMirrorSources.set(peerId, sprite);
                 this.mirror(
                     sprite as unknown as Phaser.GameObjects.Sprite,
                     sprite.y + REFLECTION_DROP,
                     REFLECTION_DROP,
+                    driver,
                 );
             },
             onDespawn: peerId => this.unmirror(peerId),
@@ -1423,6 +1610,9 @@ export class ClubScene extends BaseScene {
         this.reflections = this.reflections.filter(entry => {
             if ((entry.source as unknown as GhostSprite) !== source) return true;
             entry.mirror.destroy();
+            // …and the hat that was floating in the floor under them.
+            for (const attachment of entry.attachments?.values() ?? []) attachment.destroy();
+            entry.attachments?.clear();
             return false;
         });
     }
