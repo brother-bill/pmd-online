@@ -101,12 +101,13 @@
                 { "name": "Bloom", "starter": "Bulbasaur" }
             ],
             "hub": {
+                "zoom": 5.5,
                 "spreadMs": 700,
-                "spread": [["ArrowLeft"], ["ArrowRight"], ["ArrowDown"]],
-                "legSeconds": 1.1,
+                "spread": [["ArrowLeft"], ["ArrowRight"], ["ArrowUp"]],
+                "legSeconds": 1.0,
                 "walk": [
-                    { "1": ["ArrowRight"], "2": ["ArrowLeft"], "3": ["ArrowUp"] },
-                    { "0": ["ArrowDown"], "1": ["ArrowDown"], "2": ["ArrowDown"], "3": ["ArrowRight"] }
+                    { "1": ["ArrowRight"], "2": ["ArrowLeft"], "3": ["ArrowDown"] },
+                    { "0": ["ArrowDown"], "1": ["ArrowDown"], "2": ["ArrowDown"], "3": ["ArrowDown"] }
                 ]
             },
             "dungeon": { "id": "mt-thunder", "seed": 20260922, "zoom": 3, "seconds": 2.6, "monsterHouseRadius": 3 },

@@ -21,8 +21,12 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { closeDialogs, openClient, setHudHidden, sleep, startFilm, until } from './lib.mjs';
 
-export function multiplayerBeats({ EDIT, FPS, CAPTURE, log, maxOffBeat }) {
+export function multiplayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat }) {
     const shot = EDIT.shots.multiplayer;
+    // Iteration aids: `--mp-players 2` pairs fewer clients, `--mp-skip hub,dungeon`
+    // goes straight to the clips still to fix. A full take uses neither.
+    const playerCount = Number(opt('mp-players', String(shot.players.length)));
+    const skip = new Set(opt('mp-skip', '').split(',').filter(Boolean));
 
     /** Open Play-together on its party tab (`mp-two-clients.mjs` `openPartyDialog`). */
     async function openPartyDialog(page) {
@@ -130,15 +134,49 @@ export function multiplayerBeats({ EDIT, FPS, CAPTURE, log, maxOffBeat }) {
     /** Click every open story box, on every client, until `done()` holds. */
     async function clickThroughStory(clients, done, { timeout = 180_000 } = {}) {
         const deadline = Date.now() + timeout;
+        let lastDump = 0;
+        // TC_DEBUG_STORY=1 prints every client's state every 3s while waiting.
         while (!(await done())) {
-            if (Date.now() > deadline) throw new Error('the cutscene never handed over');
+            if (process.env.TC_DEBUG_STORY && Date.now() - lastDump > 3000) {
+                lastDump = Date.now();
+                for (const c of clients) log(`   ~ ${c.name}: ${JSON.stringify(await describe(c.page))}`);
+            }
+            if (Date.now() > deadline) {
+                for (const c of clients) log(`   ${c.name}: ${JSON.stringify(await describe(c.page))}`);
+                throw new Error('the cutscene never handed over');
+            }
             for (const c of clients) {
-                const box = c.page.locator('.story-box').first();
-                if (await box.isVisible().catch(() => false)) await box.click({ timeout: 1_000 }).catch(() => {});
+                const text = await c.page.evaluate(() => document.querySelector('.story-box')?.textContent ?? null).catch(() => null);
+                if (text === null) continue;
+                // A line that has not moved for a few rounds gets the keyboard
+                // (the box also advances on a document-level Space).
+                c.stuck = text === c.lastLine ? (c.stuck ?? 0) + 1 : 0;
+                c.lastLine = text;
+                if (c.stuck >= 3) await c.page.keyboard.press('Space').catch(() => {});
+                else await c.page.locator('.story-box').first().click({ timeout: 1_000, force: true }).catch(() => {});
             }
             await sleep(400);
         }
     }
+
+    /** What a client is doing, for a failure message. */
+    const describe = page =>
+        page
+            .evaluate(() => {
+                const api = window.__pmdTestApi;
+                const s = api.dungeonState();
+                return {
+                    scene: api.currentScene(),
+                    floor: s.floorNumber,
+                    boss: api.runState().onBossFloor,
+                    enemies: s.enemyCount,
+                    prompt: api.playerPromptReady(),
+                    phase: s.phase,
+                    story: document.querySelector('.story-box')?.textContent?.slice(0, 60) ?? null,
+                    dialogs: [...document.querySelectorAll('[role=dialog],[role=alertdialog]')].map(d => d.textContent.slice(0, 60)),
+                };
+            })
+            .catch(e => String(e));
 
     async function endClip(film, name) {
         const stats = await film.end(join(CAPTURE, `${name}.mp4`));
@@ -152,7 +190,7 @@ export function multiplayerBeats({ EDIT, FPS, CAPTURE, log, maxOffBeat }) {
 
     async function multiplayer({ browser, url }) {
         const clients = [];
-        for (const [i, p] of shot.players.entries()) {
+        for (const [i, p] of shot.players.slice(0, playerCount).entries()) {
             const camera = i === 0;
             const c = await openClient(browser, url, {
                 starter: p.starter,
@@ -169,11 +207,19 @@ export function multiplayerBeats({ EDIT, FPS, CAPTURE, log, maxOffBeat }) {
         await pair(clients);
         await setHudHidden(cam.page, true);
 
+        let film;
         // ── the square ──────────────────────────────────────────────────
+        if (!skip.has('hub')) {
         // Spread out on the real clock, then cross back past the camera on film.
         for (const [i, c] of rest.entries()) await holdReal(c.page, shot.hub.spread[i], shot.hub.spreadMs);
         await sleep(1500);
-        let film = await startFilm(cam.page, { fps: FPS, companions });
+        // Park the camera on the group, closer than the follow zoom, so the
+        // name over every teammate's head is readable at 1080p.
+        await cam.page.evaluate(z => {
+            const me = window.__pmdTestApi.cameraSample();
+            return window.__pmdTestApi.cameraFly({ fromX: me.x, fromY: me.y + 20, toX: me.x, toY: me.y + 20, zoom: z, ms: 0, refollow: false });
+        }, shot.hub.zoom);
+        film = await startFilm(cam.page, { fps: FPS, companions });
         const legs = shot.hub.walk;
         for (const leg of legs) {
             for (const [i, c] of clients.entries()) for (const k of leg[i] ?? []) await c.page.keyboard.down(k);
@@ -181,6 +227,7 @@ export function multiplayerBeats({ EDIT, FPS, CAPTURE, log, maxOffBeat }) {
             for (const [i, c] of clients.entries()) for (const k of leg[i] ?? []) await c.page.keyboard.up(k);
         }
         await endClip(film, 'mp-hub');
+        }
 
         // ── a floor, together ───────────────────────────────────────────
         await cam.page.evaluate(s => window.__pmdTestApi.pinNextRunSeed(s), shot.dungeon.seed);
@@ -197,11 +244,13 @@ export function multiplayerBeats({ EDIT, FPS, CAPTURE, log, maxOffBeat }) {
             await cam.page.evaluate(r => window.__pmdTestApi.forceMonsterHouse(r), shot.dungeon.monsterHouseRadius);
             await sleep(2000);
         }
-        await setHudHidden(cam.page, true);
-        await frameFight(cam.page, shot.dungeon.zoom);
-        film = await startFilm(cam.page, { fps: FPS, companions });
-        await partyFight(film, clients, shot.dungeon.seconds);
-        await endClip(film, 'mp-dungeon');
+        if (!skip.has('dungeon')) {
+            await setHudHidden(cam.page, true);
+            await frameFight(cam.page, shot.dungeon.zoom);
+            film = await startFilm(cam.page, { fps: FPS, companions });
+            await partyFight(film, clients, shot.dungeon.seconds);
+            await endClip(film, 'mp-dungeon');
+        }
 
         // ── the guardian ────────────────────────────────────────────────
         // Everyone takes the stairs to the arena; in a party that is the
@@ -216,7 +265,9 @@ export function multiplayerBeats({ EDIT, FPS, CAPTURE, log, maxOffBeat }) {
         await clickThroughStory(clients, async () => {
             for (const c of clients) {
                 const ok = await c.page
-                    .evaluate(() => window.__pmdTestApi.dungeonState().enemyCount > 0 && window.__pmdTestApi.playerPromptReady())
+                    .evaluate(
+                        () => window.__pmdTestApi.playerPromptReady() && !document.querySelector('.story-box'),
+                    )
                     .catch(() => false);
                 if (!ok) return false;
             }
