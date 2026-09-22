@@ -7,17 +7,22 @@ import {
     effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
+import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { TeamManagementDialogComponent } from '../../dialog/team-management-dialog/team-management-dialog.component';
 import { TeamLogDialogComponent } from '../../dialog/team-log-dialog/team-log-dialog.component';
+import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
+import { rosterStatusSubject } from '../../../lib/status/describe-status';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
 import { describeMove } from '../../../lib/pokemon-data';
@@ -30,6 +35,7 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
 import type { RankBadgeView } from '../../../config/rank.config';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { sceneHasHubMenu } from '../../../config/scene-registry';
 
 /** One browsable entry — a bag item or a leader move (doc 29 §7b). */
 interface MenuEntry {
@@ -50,14 +56,35 @@ const PAD_ACTIONS = {
     BACK: 'hubMenuBack',
 } as const;
 
-const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
+const MAIN_ENTRIES = ['Bag', 'Moves', 'Status', 'Team', 'Team Log', 'Options'] as const;
 
 /**
- * Hub Tab menu (doc 08): the dungeon ground menu's sibling for the square.
+ * Hub Tab menu (doc 08): the dungeon ground menu's sibling for the town.
  * Bag and moves are browsable with live Info text; moves are usable (the
  * leader flourishes the animation, replicated to the party) but items are
  * not — eating and throwing stay dungeon verbs. Team and Options route to
  * the existing dialogs (rank card lives in Team Management).
+ *
+ * ## Mounted once, for every town-side scene (`canOpen`)
+ *
+ * This component is where Tab and START are BOUND, so where it is mounted is
+ * where the menu exists at all. It used to be mounted under the overlay's
+ * `HubWorldScene` switch case, which is why Tab did nothing in the districts,
+ * the Stadium, the plot and the house (owner, 2026-09-22). It is now a
+ * sibling of the fishing and rhythm overlays — mounted the whole time, owning
+ * its own visibility — and `canOpen()` is the gate, in three parts:
+ *
+ * - the SCENE has a menu: `sceneHasHubMenu`, the scene registry's own column.
+ *   The dungeon is deliberately not one of them — the floor's ground menu
+ *   binds the same key (`dungeon-ground-menu.component.ts`);
+ * - no dialog is open (a dialog owns the keyboard, and Tab is how you move
+ *   focus INSIDE it);
+ * - the scene itself is not saying no — `HubMenuService.sceneAllows()`, which
+ *   is where a cutscene, a staging dialog or a rhythm run vetoes.
+ *
+ * When the gate is shut, Tab is left ALONE rather than swallowed: the key has
+ * to keep moving focus everywhere the menu does not exist, or the main menu
+ * and the quiz become keyboard traps (WCAG 2.1.2).
  *
  * ## The browse pages window their rows (doc 29 §7b)
  *
@@ -126,27 +153,39 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
                 [class.selected]="selectedIndex() === 1"
                 (mouseenter)="selectIndex(1)"
                 (click)="openMoves()"
-                [disabled]="moves().length === 0">
+                [disabled]="!canUseMoves()">
                 Moves
             </button>
+            <!-- The same panel the dungeon shows, fed from the roster: base
+                 stats and the held item, with no dungeon-only rows to be
+                 wrong about (there are no stages, no speed and no weather in
+                 town, so describeStatus simply has none to report). -->
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 2"
                 (mouseenter)="selectIndex(2)"
-                (click)="openTeam()">
-                Team
+                (click)="openStatus()"
+                [disabled]="!leader()">
+                {{ t('story.status.open') }}
             </button>
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 3"
                 (mouseenter)="selectIndex(3)"
-                (click)="openTeamLog()">
-                Team Log
+                (click)="openTeam()">
+                Team
             </button>
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 4"
                 (mouseenter)="selectIndex(4)"
+                (click)="openTeamLog()">
+                Team Log
+            </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 5"
+                (mouseenter)="selectIndex(5)"
                 (click)="openAudioSettings()">
                 Options
             </button>
@@ -282,6 +321,16 @@ export class HubMenuComponent {
     private readonly dialogService = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
+    /**
+     * The main page's five original entries are still inline English (a
+     * documented gap, not a new one). The Status entry is keyed because it is
+     * new copy, and the panel it opens is keyed throughout.
+     */
+    private readonly trans = inject(TranslationService);
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
 
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);
@@ -291,6 +340,14 @@ export class HubMenuComponent {
     protected readonly rankName = signal('');
     protected readonly bag = signal<{ itemId: string; qty: number }[]>([]);
     protected readonly moves = signal<string[]>([]);
+    /**
+     * The leader's roster row, kept whole rather than shredded into `moves`:
+     * the Status entry builds its subject from the species, level, vitamins,
+     * IQ and held item, and re-reading the save on the click would open the
+     * panel a frame late (and a tick out of date with the rest of this menu,
+     * which is a snapshot taken on open).
+     */
+    protected readonly leader = signal<PmdRosterEntry | undefined>(undefined);
 
     /**
      * The browse pages' cursor list. It owns the cursor, the window and the
@@ -298,6 +355,18 @@ export class HubMenuComponent {
      * these two are one roving model and not two.
      */
     private readonly list = viewChild(PmdCursorListDirective);
+
+    /** The scene we are standing in, as a signal — the gate's first part. */
+    private readonly scene = toSignal(this.sceneService.getSceneChanges());
+    protected readonly sceneKey = computed(() => this.scene()?.scene?.key);
+    /**
+     * The scene the close-on-handoff effect last saw. Seeded from the service
+     * rather than left undefined: an effect's FIRST run is deferred to the
+     * next change detection, which is after the keypress that opened the menu
+     * in the same tick — so a bare "the scene changed" effect would close the
+     * menu it was mounted alongside.
+     */
+    private lastSceneKey = this.sceneService.getCurrentScene()?.scene?.key;
 
     /** Bag or moves, in the one row shape the windowed list renders. */
     protected readonly entries = computed<MenuEntry[]>(() => {
@@ -330,8 +399,23 @@ export class HubMenuComponent {
     });
 
     constructor() {
-        // The Phaser hub scene reads this to pause walking/interactions
+        // The Phaser town scene reads this to pause walking/interactions
         effect(() => this.hubMenu.setOpen(this.menuState() !== 'closed'));
+
+        // A scene handoff drops the menu. It used to fall with the component
+        // (the old switch case destroyed it on every scene change) and the
+        // panel is a SNAPSHOT of the bag and the leader taken on open — it
+        // must not float over the next map, least of all over the dungeon,
+        // whose own ground menu answers the same key. Silent: the scene that
+        // owned the cancel blip is already gone.
+        effect(() => {
+            const key = this.sceneKey();
+            untracked(() => {
+                if (key === this.lastSceneKey) return;
+                this.lastSceneKey = key;
+                this.menuState.set('closed');
+            });
+        });
 
         this.registerPadActions();
         this.gamepad
@@ -401,6 +485,11 @@ export class HubMenuComponent {
             return;
         }
         if (event.key === 'Tab') {
+            // Only OUR Tab gets swallowed. On a scene with no menu the key
+            // still has to move focus (the main menu, the quiz, the dungeon —
+            // whose ground menu takes it instead), so the gate is asked
+            // BEFORE preventDefault, never after.
+            if (this.menuState() === 'closed' && !this.canOpen()) return;
             event.preventDefault();
             this.toggleMenu();
             return;
@@ -431,9 +520,31 @@ export class HubMenuComponent {
         }
     }
 
+    /**
+     * May the menu open right now? See the class docblock for the three
+     * parts. Public because it is the whole of this component's contract with
+     * the rest of the game — and the thing the per-scene spec asserts.
+     */
+    canOpen(): boolean {
+        if (!sceneHasHubMenu(this.sceneKey())) return false;
+        if (this.dialogService.hasOpenDialogs()) return false;
+        return this.hubMenu.sceneAllows();
+    }
+
+    /**
+     * Moves are usable only where the scene registered a flourish hook — the
+     * square, whose walker loads the leader's own move animations and whose
+     * particle manifest the VFX ride (`DistrictScene.playerAnimations`). Off
+     * the square the row would confirm, close the menu and do nothing, so it
+     * is disabled there instead, the same way an empty Bag is.
+     */
+    protected canUseMoves(): boolean {
+        return this.moves().length > 0 && !!this.hubMenu.onUseMove;
+    }
+
     private toggleMenu(): void {
         if (this.menuState() === 'closed') {
-            if (this.hubMenu.canOpen && !this.hubMenu.canOpen()) return;
+            if (!this.canOpen()) return;
             this.menuState.set('main');
             this.selectedIndex.set(0);
             void this.refreshData();
@@ -457,6 +568,7 @@ export class HubMenuComponent {
             this.rankName.set(`${rank.name} Rank`);
             this.bag.set(bag);
             this.moves.set(leader?.moves ?? []);
+            this.leader.set(leader);
         } catch {
             /* menu still opens; lists stay empty */
         }
@@ -475,10 +587,23 @@ export class HubMenuComponent {
     }
 
     protected openMoves(): void {
-        if (this.moves().length === 0) return;
+        if (!this.canUseMoves()) return;
         this.menuState.set('moves');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
+    }
+
+    /**
+     * The Status panel for the leader, fed from the roster (doc 30 §3.1).
+     * Town has no stages, no travel speed and no weather, so `describeStatus`
+     * shows the base stats, the held item, the ability and the IQ — and no
+     * dungeon-only rows at all. Same dialog the dungeon opens.
+     */
+    protected openStatus(): void {
+        const leader = this.leader();
+        if (!leader) return;
+        this.closeMenu();
+        openStatusPanel(this.dialogService, rosterStatusSubject(leader));
     }
 
     protected openTeam(): void {
@@ -560,9 +685,10 @@ export class HubMenuComponent {
             const idx = this.selectedIndex();
             if (idx === 0) this.openItems();
             else if (idx === 1) this.openMoves();
-            else if (idx === 2) this.openTeam();
-            else if (idx === 3) this.openTeamLog();
-            else if (idx === 4) this.openAudioSettings();
+            else if (idx === 2) this.openStatus();
+            else if (idx === 3) this.openTeam();
+            else if (idx === 4) this.openTeamLog();
+            else if (idx === 5) this.openAudioSettings();
             return;
         }
         // Items are view-only — the info panel already describes the row the

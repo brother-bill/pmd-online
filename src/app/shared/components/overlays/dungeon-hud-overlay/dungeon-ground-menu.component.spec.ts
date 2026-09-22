@@ -160,10 +160,12 @@ describe('ground menu — Use on… (the item target picker)', () => {
         });
     });
 
-    it('a solo leader skips the picker — a one-row menu is not a choice', () => {
-        const view = render('elixir', false, { leader: LEADER, allies: [] });
+    it('a solo leader skips the WHO picker — a one-row menu is not a choice', () => {
+        // A Max Elixir reaches every slot, so there is no second question
+        // either: solo, it is still one confirm end to end.
+        const view = render('max_elixir', false, { leader: LEADER, allies: [] });
         view.key('Enter');
-        expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'elixir' });
+        expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'max_elixir' });
     });
 
     it('an Elixir with a partner asks who, opening on the leader', () => {
@@ -176,10 +178,12 @@ describe('ground menu — Use on… (the item target picker)', () => {
         ]);
         expect(view.rows()[0].classList.contains('selected')).toBe(true);
 
-        // …and Enter takes the row the cursor is already on: one extra confirm
+        // …and Enter takes the row the cursor is already on, which for a
+        // single-move PP item is the WHO half — "which move?" follows.
+        view.key('Enter');
         view.key('Enter');
         expect(view.submitAction).toHaveBeenCalledWith({
-            type: 'useItem', itemKey: 'elixir', targetId: 'player',
+            type: 'useItem', itemKey: 'elixir', targetId: 'player', targetMove: 'Scratch',
         });
     });
 
@@ -277,6 +281,169 @@ describe('ground menu — Use on… (the item target picker)', () => {
         view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
         expect(view.submitAction).toHaveBeenCalledWith({
             type: 'useItem', itemKey: 'oran_berry', targetId: 'ally-1',
+        });
+    });
+});
+
+/**
+ * "Restore which move?" — the Elixir's move picker (owner, 2026-09-22).
+ *
+ * An Elixir restores 10 PP to ONE move and used to choose that move itself:
+ * `slots.find(s => s.currentPp < s.maxPp)`, the first depleted slot, whatever
+ * the player was actually saving it for. The pick is the player's now, and it
+ * happens in the MENU — before the action is submitted — so an item use stays
+ * one committed action for turn order.
+ *
+ * What these lock, beyond "the picker opens": the chosen move rides the
+ * action (`targetMove`), cancelling spends nothing, a full slot is announced
+ * rather than removed, and a Max Elixir never grows the step because it has
+ * nothing to choose.
+ */
+describe('ground menu — Restore which move? (single-move PP items)', () => {
+    /** Two slots, one thirsty and one full: the smallest real choice. */
+    const LEADER = () =>
+        member({
+            moves: ['Scratch', 'Ember'],
+            moveSlots: [
+                { name: 'Scratch', currentPp: 5, maxPp: 35 },
+                { name: 'Ember', currentPp: 25, maxPp: 25 },
+            ],
+        });
+
+    it('a solo leader is asked which move, and the pick rides the action', () => {
+        const view = render('elixir', false, { leader: LEADER(), allies: [] });
+        view.key('Enter');
+        expect(view.labels()).toEqual([
+            'Scratchstory.bag.target.pp',
+            'Emberstory.bag.target.pp-full',
+        ]);
+        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+        expect(view.submitAction).not.toHaveBeenCalled();
+
+        view.key('Enter');
+        // No targetId: nobody was picked, so this is still "the user eats it".
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'elixir', targetMove: 'Scratch',
+        });
+    });
+
+    it('a Leppa Berry asks too — the question belongs to the EFFECT, not two ids', () => {
+        const view = render('leppa_berry', false, { leader: LEADER(), allies: [] });
+        view.key('Enter');
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'leppa_berry', targetMove: 'Scratch',
+        });
+    });
+
+    it('arrowing picks the second move', () => {
+        const view = render('elixir', false, {
+            leader: member({
+                moves: ['Scratch', 'Ember'],
+                moveSlots: [
+                    { name: 'Scratch', currentPp: 5, maxPp: 35 },
+                    { name: 'Ember', currentPp: 2, maxPp: 25 },
+                ],
+            }),
+        });
+        view.key('Enter');
+        view.key('ArrowDown');
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'elixir', targetMove: 'Ember',
+        });
+    });
+
+    it('a full move is announced, not removed, and spends no turn', () => {
+        const view = render('elixir', false, { leader: LEADER() });
+        view.key('Enter');
+        const full = view.rows()[1];
+        expect(full.getAttribute('aria-disabled')).toBe('true');
+        expect(full.getAttribute('aria-label')).toBe('Ember, story.bag.target.pp-full');
+
+        full.click();
+        view.fixture.detectChanges();
+        expect(view.submitAction).not.toHaveBeenCalled();
+        expect(view.addMessage).toHaveBeenCalledWith({
+            key: 'story.bag.target.refused',
+            params: { name: 'Ember', reason: { key: 'story.bag.target.pp-full' } },
+        });
+    });
+
+    it('Escape leaves the picker without spending the Elixir', () => {
+        const view = render('elixir', false, { leader: LEADER() });
+        view.key('Enter');
+        expect(view.rows()).toHaveLength(2);
+        view.key('Escape');
+        expect(view.submitAction).not.toHaveBeenCalled();
+        expect(view.rows()).toHaveLength(0);
+    });
+
+    it('Backspace steps back to the item actions, cursor on Use', () => {
+        const view = render('elixir', false, { leader: LEADER() });
+        view.key('Enter');
+        view.key('Backspace');
+        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+        expect(view.submitAction).not.toHaveBeenCalled();
+    });
+
+    it('a Max Elixir never asks — it reaches every slot', () => {
+        const view = render('max_elixir', false, { leader: LEADER() });
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'max_elixir',
+        });
+    });
+
+    it('picking the partner first asks about the PARTNER’s moves', () => {
+        const thirsty = member({
+            id: 'ally-1', speciesName: 'Bulbasaur', isPlayer: false,
+            moves: ['Tackle', 'Vine Whip'],
+            moveSlots: [
+                { name: 'Tackle', currentPp: 35, maxPp: 35 },
+                { name: 'Vine Whip', currentPp: 1, maxPp: 25 },
+            ],
+        });
+        const view = render('elixir', false, { leader: LEADER(), allies: [thirsty] });
+        view.key('Enter');
+        view.key('ArrowDown');
+        view.key('Enter');
+        expect(view.labels()).toEqual([
+            'Tacklestory.bag.target.pp-full',
+            'Vine Whipstory.bag.target.pp',
+        ]);
+
+        view.key('ArrowDown');
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'elixir', targetId: 'ally-1', targetMove: 'Vine Whip',
+        });
+    });
+
+    it('a Pokémon with no move slots uses it as it always did', () => {
+        const view = render('elixir', false, {
+            leader: member({ moves: [], moveSlots: [] }),
+        });
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'elixir' });
+    });
+
+    it('the gamepad walks the move picker and A confirms', () => {
+        const view = render('elixir', false, {
+            leader: member({
+                moves: ['Scratch', 'Ember'],
+                moveSlots: [
+                    { name: 'Scratch', currentPp: 5, maxPp: 35 },
+                    { name: 'Ember', currentPp: 2, maxPp: 25 },
+                ],
+            }),
+        });
+        view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
+        view.pad.next({ type: 'down', action: 'dungeonGroundMenuDown' });
+        view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'elixir', targetMove: 'Ember',
         });
     });
 });

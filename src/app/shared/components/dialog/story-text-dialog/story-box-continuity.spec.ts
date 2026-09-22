@@ -84,6 +84,27 @@ function fakePortraits() {
     };
 }
 
+/**
+ * The same loader AFTER a cutscene's up-front warm (`preloadPortraitsFor`):
+ * every emotion is already decoded, so the component's synchronous path is
+ * available for all of them. That is the state the scenes actually run in,
+ * and the state in which a flicker can only come from the box being rebuilt.
+ */
+function warmPortraits() {
+    const variant: PortraitVariant = {
+        id: '0000',
+        path: '0000',
+        traits: ['Normal', 'Happy', 'Angry'],
+    };
+    return {
+        peekTraitsForVariant: () => ({ variantId: '0000', variant }),
+        isImageCached: () => true,
+        buildImageUrl: (id: string, _v: PortraitVariant, trait: string) => `blob:${id}/${trait}`,
+        getTraitsForVariant: async () => ({ variantId: '0000', variant }),
+        preloadTraits: async () => undefined,
+    };
+}
+
 const BIDOOF = { dexNo: 399, name: 'Bidoof' };
 const HERO = { dexNo: 1, name: 'Bulbasaur' };
 
@@ -386,5 +407,175 @@ describe('consecutive story beats share one open box', () => {
         say.close();
         TestBed.inject(ApplicationRef).tick();
         await expect(pending).resolves.toEqual({});
+    });
+});
+
+/**
+ * The awakening scene, after the "are you Anthony?" choice: a 400ms beat,
+ * then the Partner's reply at `Angry`, the "!" over the hero, another beat,
+ * then their last line. Every one of those gaps is a macrotask, so the
+ * scheduled close ran in each of them and the next line built a fresh
+ * dialog — the reported portrait flicker around AKHTOOP.
+ *
+ * The gaps are PUNCTUATION, not staging, and only the script knows that, so
+ * the script says so with `hold()`. These pin both halves of that: held
+ * pauses keep the panel (and the live `<img>`) alive, and releasing the hold
+ * puts the ordinary close back so the walk-off after it still gets a clear
+ * screen.
+ */
+describe('a held passage survives the pauses inside it', () => {
+    let say: StorySayService;
+
+    const PARTNER = { dexNo: 399, name: 'Bidoof' };
+    const line = (text: string, emotion: string) => ({
+        text,
+        speaker: { ...PARTNER, emotion },
+    });
+
+    function tick(): void {
+        TestBed.inject(ApplicationRef).tick();
+    }
+
+    function container(): Element | null {
+        return document.querySelector('cdk-dialog-container');
+    }
+
+    function portrait(): HTMLImageElement | null {
+        return document.querySelector<HTMLImageElement>('.portrait-image');
+    }
+
+    /** One whole task with nothing being said — what used to close the box. */
+    function macrotask(): Promise<void> {
+        return new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    /**
+     * Let the scene get as far as it can. Two tasks, not one: the passage
+     * only queues ITS next `setTimeout` once the batch it was reading has
+     * resolved, so a single task lands the spec between the two.
+     */
+    async function settle(): Promise<void> {
+        await macrotask();
+        await macrotask();
+        tick();
+    }
+
+    function readBatch(lines: number): void {
+        for (let i = 0; i < lines; i++) {
+            for (let press = 0; press < 2; press++) {
+                document.querySelector<HTMLElement>('.story-box')!.click();
+                tick();
+            }
+        }
+    }
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: PortraitLoaderService, useValue: warmPortraits() },
+                { provide: LibSoundFxService, useValue: { play: () => undefined } },
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            ],
+        });
+        say = TestBed.inject(StorySayService);
+    });
+
+    afterEach(() => {
+        say.close();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        TestBed.resetTestingModule();
+    });
+
+    it('swaps emotion on a live <img> instead of rebuilding the dialog', async () => {
+        // Beat 4: the choice, outside the hold — the scene's shape exactly.
+        const question = say.say([line('Hey. Is your name Anthony?', 'Normal')]);
+        tick();
+        const opened = container();
+        const face = portrait();
+        expect(opened).not.toBeNull();
+        expect(face!.src).toContain('Normal');
+        readBatch(1);
+        await question;
+
+        // Beat 5a, held: wait → "AKHTOOP." at Angry → the '!' → wait → the
+        // last line back at Normal. TWO pauses and a beat in between, which
+        // is the part a single cancel-on-entry cannot cover: the first line
+        // resolving inside the hold is what used to arm the next close.
+        const passage = say.hold(async () => {
+            await macrotask();
+            await say.say([line('AKHTOOP.', 'Angry')]);
+            await macrotask();
+            await say.say([line('Best of luck.', 'Normal')]);
+        });
+
+        // Through the first pause: the panel is still the one we opened.
+        await settle();
+        expect(container()).toBe(opened);
+        // Same dialog, same element, new `src`. Node identity IS the
+        // assertion: jsdom cannot see a blank frame, but an element that
+        // was never replaced cannot have had one.
+        expect(portrait()).toBe(face);
+        expect(face!.src).toContain('Angry');
+        readBatch(1);
+
+        // …and through the second, with the emotion swapping back.
+        await settle();
+        expect(container()).toBe(opened);
+        expect(portrait()).toBe(face);
+        expect(face!.src).toContain('Normal');
+        readBatch(1);
+        await passage;
+    });
+
+    it('puts the close back once the passage ends', async () => {
+        const passage = say.hold(async () => {
+            const beat = say.say([line('Best of luck.', 'Normal')]);
+            tick();
+            readBatch(1);
+            await beat;
+            // Mid-passage: the pause before the next line must not close it.
+            await macrotask();
+            tick();
+            expect(container()).not.toBeNull();
+        });
+        await passage;
+
+        // Out of the passage, the walk-off is staging again and the beat it
+        // was written for is a clear screen.
+        await macrotask();
+        tick();
+        expect(container()).toBeNull();
+    });
+
+    it('releases the hold when the passage throws', async () => {
+        const beat = say.say([line('Who are you.', 'Normal')]);
+        tick();
+        readBatch(1);
+        await beat;
+
+        await expect(
+            say.hold(async () => {
+                throw new Error('a beat blew up');
+            }),
+        ).rejects.toThrow('a beat blew up');
+
+        // A pinned-open box would outlive the whole rest of the scene.
+        await macrotask();
+        tick();
+        expect(container()).toBeNull();
+    });
+
+    it('does not close a box that is still being read', async () => {
+        // A held passage released from OUTSIDE the reading (a `bounded()`
+        // deadline firing while the player is mid-sentence) re-arms the
+        // close. It must not take the line away from them.
+        const reading = say.say([line('Hey. Is your name Anthony?', 'Normal')]);
+        tick();
+        await say.hold(async () => undefined);
+        await macrotask();
+        tick();
+        expect(container()).not.toBeNull();
+        readBatch(1);
+        await reading;
     });
 });

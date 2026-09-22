@@ -2,6 +2,7 @@ import { MissionSchema } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
+import { trapDef } from '../../config/trap-table';
 import { STATUS_META } from '../dungeon/turn-system/status-engine';
 import type { MinigameOutcome } from '../minigames/minigame-def';
 import type { DojoMatchState } from './dojo-match';
@@ -156,6 +157,17 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | nul
 function itemKey(value: unknown): string | null {
     const key = id(value);
     return key !== null && getItemDef(key) !== undefined ? key : null;
+}
+
+/**
+ * A trap type the floor could actually hold. Checked against the trap table
+ * for `itemKey`'s reason: an unknown key travels straight into the tile
+ * state and out again as a sprite key and a display name, and a trap nobody
+ * declared would draw nothing and spring nothing on the receiving floor.
+ */
+function trapType(value: unknown): string | null {
+    const key = id(value);
+    return key !== null && trapDef(key) !== undefined ? key : null;
 }
 
 /** A grid tile on the floor. */
@@ -415,6 +427,34 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             return {
                 kind: 'enemyEffect',
                 enemyId,
+                status: status ?? undefined,
+                boosts: stages ?? undefined,
+            };
+        }
+        // A trap report (doc 30 §1.2). The trap TYPE is checked against the
+        // table for the same reason `itemKey` is checked against the
+        // registry: it becomes a sprite key and a display name on every
+        // receiving floor. `status`/`boosts` reuse the `enemyEffect`
+        // validators — they end up in the same `applyReplicatedEnemyEffect`.
+        case 'trapSprung': {
+            const at = tile(raw['at']);
+            const type = trapType(raw['trapType']);
+            const outcome = oneOf(raw['outcome'], ['sprung', 'revealed', 'smashed'] as const);
+            const reportId = int(raw['reportId'], 1, Number.MAX_SAFE_INTEGER);
+            const targetPeerId = optional(raw['targetPeerId'], v => id(v));
+            const targetEnemyId = optional(raw['targetEnemyId'], v => id(v));
+            const status = optional(raw['status'], statuses);
+            const stages = optional(raw['boosts'], boosts);
+            if (!at || !type || !outcome || reportId === null) return null;
+            if (bad(targetPeerId) || bad(targetEnemyId) || bad(status) || bad(stages)) return null;
+            return {
+                kind: 'trapSprung',
+                reportId,
+                at,
+                trapType: type,
+                outcome,
+                targetPeerId: targetPeerId ?? undefined,
+                targetEnemyId: targetEnemyId ?? undefined,
                 status: status ?? undefined,
                 boosts: stages ?? undefined,
             };
@@ -714,6 +754,31 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             if (!byPeerId) return null;
             return { kind: 'shopTurnedHostile', byPeerId };
         }
+        case 'trapResolved': {
+            const byPeerId = id(raw['byPeerId']);
+            const at = tile(raw['at']);
+            const type = trapType(raw['trapType']);
+            const outcome = oneOf(raw['outcome'], ['sprung', 'revealed', 'smashed'] as const);
+            const reportId = int(raw['reportId'], 1, Number.MAX_SAFE_INTEGER);
+            const targetPeerId = optional(raw['targetPeerId'], v => id(v));
+            const targetEnemyId = optional(raw['targetEnemyId'], v => id(v));
+            const status = optional(raw['status'], statuses);
+            const stages = optional(raw['boosts'], boosts);
+            if (!byPeerId || !at || !type || !outcome || reportId === null) return null;
+            if (bad(targetPeerId) || bad(targetEnemyId) || bad(status) || bad(stages)) return null;
+            return {
+                kind: 'trapResolved',
+                byPeerId,
+                reportId,
+                at,
+                trapType: type,
+                outcome,
+                targetPeerId: targetPeerId ?? undefined,
+                targetEnemyId: targetEnemyId ?? undefined,
+                status: status ?? undefined,
+                boosts: stages ?? undefined,
+            };
+        }
         case 'windEjected':
             // Bodyless by design (doc 30 §1.3): the clock is shared, only the
             // verdict is the host's
@@ -884,6 +949,23 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     const items = map(raw['items'], MAX_TILE_KEYS, (entry, key) =>
         ledgerTileKey(key) === null ? null : floorItem(entry),
     );
+    // The trap ledger (doc 30 §1.2), the item ledger's twin: which traps the
+    // party has revealed, and which are off the floor for good. A joiner
+    // generated the traps itself from the seed — what it cannot know is what
+    // has been walked on since. `trapReports` rides along so the joiner (and
+    // a migrated host) inherits the dedupe watermarks (doc 39 §2.7).
+    const traps = optional(raw['traps'], v =>
+        map(v, MAX_TILE_KEYS, (entry, key) => {
+            if (ledgerTileKey(key) === null || !isRecord(entry)) return null;
+            const type = trapType(entry['trapType']);
+            const gone = optional(entry['gone'], flag);
+            if (!type || bad(gone)) return null;
+            return { trapType: type, gone: gone ?? undefined };
+        }),
+    );
+    const trapReports = optional(raw['trapReports'], v =>
+        map(v, MAX_PEERS_IN_SNAPSHOT, entry => int(entry, 1, Number.MAX_SAFE_INTEGER)),
+    );
     const defeatedEnemies = list(raw['defeatedEnemies'], MAX_ENEMY_IDS, entry => id(entry));
     const reinforcements = list(raw['reinforcements'], MAX_ENEMY_IDS, entry => {
         if (!isRecord(entry)) return null;
@@ -913,7 +995,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!items || !defeatedEnemies || !reinforcements) return null;
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
-    if (bad(enemyParticipants)) return null;
+    if (bad(enemyParticipants) || bad(traps) || bad(trapReports)) return null;
     // `match` is only ever set alongside `teams` (FloorSimState) — a snapshot
     // claiming a match on a co-op floor is not a floor this build can reduce.
     if (match !== undefined && teams === undefined) return null;
@@ -928,6 +1010,8 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         defeatedEnemies,
         reinforcements,
     };
+    if (traps !== undefined) state.traps = traps;
+    if (trapReports !== undefined) state.trapReports = trapReports;
     if (downed !== undefined) state.downed = downed;
     if (freeMoves !== undefined) state.freeMoves = freeMoves;
     if (enemies !== undefined) state.enemies = enemies;

@@ -245,10 +245,44 @@ const LOG_WEATHER_FLAVORS = [
     'sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog',
 ];
 
+/**
+ * The Status panel's two template-literal families (doc 30 §3.1).
+ * `describeStatus()` builds `story.status.state.<StatusType>` and
+ * `story.status.weather.<WeatherType>` from the state it is describing, so a
+ * status added to the engine without its one-line explanation would render as
+ * the raw key in the panel a player opened to understand it.
+ *
+ * The status list is READ from the union rather than retyped, for the reason
+ * `furnitureIds()` reads the registry: a hand-copied list of 35 names is a
+ * list that goes stale on the next `| 'newState'`. The floor check is what
+ * turns a change to the union's formatting into a loud failure.
+ */
+function statusTypes(): string[] {
+    const source = readFileSync(
+        join(SRC, 'app/shared/lib/dungeon/turn-system/entity-types.ts'),
+        'utf-8',
+    );
+    const block = source.slice(
+        source.indexOf('export type StatusType ='),
+        source.indexOf('export interface EntityStatus'),
+    );
+    const types = [...block.matchAll(/\|\s*'([a-zA-Z]+)'/g)].map(match => match[1]);
+    if (types.length < 30) {
+        fail(
+            `entity-types.ts yielded only ${types.length} StatusType members — ` +
+                'the union reader is stale (did the type move or change shape?)',
+        );
+    }
+    return types;
+}
+
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
     ...LOG_STAT_SLUGS.map(s => `dungeon.log.stat.name.${s}`),
     ...LOG_WEATHER_FLAVORS.map(w => `dungeon.log.weather.flavor.${w}`),
+    // The Status panel (doc 30 §3.1): one line per status, one per weather.
+    ...statusTypes().map(t => `story.status.state.${t}`),
+    ...LOG_WEATHER_FLAVORS.map(w => `story.status.weather.${w}`),
     // Emotes (doc 23 §11): every registry row's name, plus the wheel's own
     // chrome and the one-line description of each kind.
     ...emoteIds().map(id => `story.emote.${id}`),
