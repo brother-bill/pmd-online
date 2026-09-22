@@ -176,6 +176,21 @@ export interface EntityAction {
      */
     targetId?: string;
     /**
+     * useItem: the MOVE this use is aimed at (owner, 2026-09-22) — set by the
+     * bag's "Restore which move?" picker for a single-move PP item (an Elixir,
+     * a Leppa Berry). Absent means nobody chose, and the effect executor keeps
+     * its automatic first-depleted pick, which is what an AI ally's use and a
+     * thrown berry still take.
+     *
+     * Carried ON the action rather than asked for while the turn resolves, so
+     * an item use stays ONE committed action for turn order — picking is
+     * menu-time, like the target above it and like confusion's redirect at
+     * commit time. `moveName` is deliberately not reused: that field is the
+     * move being CAST, and a `useItem` carrying one would read as an attack to
+     * everything downstream of the action.
+     */
+    targetMove?: string;
+    /**
      * useItem: the MP teammate this use is aimed at (doc 10 §5) — set by the
      * bag's target picker when the row picked is a fallen teammate, where a
      * Reviver Seed is spent on a chosen body instead of on the user. A peer

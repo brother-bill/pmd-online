@@ -5,14 +5,19 @@
         <app-personality-quiz-overlay
             *ngSwitchCase="Scenes.PersonalityQuiz"></app-personality-quiz-overlay>
         <app-dungeon-hud-overlay *ngSwitchCase="Scenes.Dungeon"></app-dungeon-hud-overlay>
-        <ng-container *ngSwitchCase="Scenes.HubWorld">
-            <app-hub-menu></app-hub-menu>
-        </ng-container>
         <!-- The home placement editor's palette half (doc 22 §5.4); it
              renders nothing until the plot scene opens the editor -->
         <app-home-editor *ngSwitchCase="Scenes.Plot"></app-home-editor>
         <app-home-editor *ngSwitchCase="Scenes.HomeRoom"></app-home-editor>
     </ng-container>
+    <!-- The Tab / START menu (doc 08). Mounted ONCE for every town-side
+         scene, like the two below: the component is where Tab and START are
+         bound, so a switch case mounted it in the square and nowhere else —
+         and the districts, the Stadium, the plot and the house had no menu at
+         all. Which scenes it opens on is `sceneHasHubMenu` (scene-registry),
+         which the component asks; the dungeon is NOT one of them (the floor
+         has its own ground menu on the same key). -->
+    <app-hub-menu></app-hub-menu>
     <!-- Fishing owns its visibility. Keep its cancel handlers mounted across
          scene changes: the pond now lives in the southern district. -->
     <app-fishing-overlay></app-fishing-overlay>

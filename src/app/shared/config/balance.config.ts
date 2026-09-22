@@ -1259,6 +1259,19 @@ export const BALANCE = {
         step: 1,
     },
     /**
+     * How hard the dungeon camera chases the leader each frame, 0..1 — the
+     * `lerp` of `startFollow`. 0.1 is a soft chase that lags ~14 world px
+     * behind a walking leader and closes it over ~20 frames when he stops.
+     *
+     * It was written out at every `startFollow` call site until 2026-09-22;
+     * it is one number now because `followDungeonLeader` is one call site
+     * (camera-pixel-grid.ts). Raising it towards 1 does NOT make motion
+     * crisper — at 1.0 the camera re-quantises a moving target every frame
+     * and the measured screen-jitter gets worse, not better; that file's
+     * table has the numbers.
+     */
+    dungeonCameraLerp: 0.1,
+    /**
      * Floor on how often a refused zoom may re-print its HUD line, in ms.
      *
      * A wheel notch fires in bursts and a pinch fires every frame, both far

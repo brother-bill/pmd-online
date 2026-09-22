@@ -15,6 +15,7 @@ import {
     peerAt,
     roundComplete,
     roundLaggards,
+    trapReportWatermark,
 } from './floor-state';
 import {
     decideByElimination,
@@ -516,6 +517,42 @@ export class FloorHost {
                 // ordered event is what makes the hostility unanimous.
                 if (!state.peers[from]) return [];
                 return [this.emit({ kind: 'shopTurnedHostile', byPeerId: from })];
+
+            case 'trapSprung': {
+                // A trap report is a REPORT, like `defeatEnemy`: the sender
+                // already ran it in its own sim and the host just orders it
+                // so the tile agrees everywhere. Costs no action — the step
+                // that carried the stepper onto the trap already spent one.
+                //
+                // Two things are checked, and they are the two the host CAN
+                // check. The sender holds a place in this floor's roster (a
+                // peer who is not in the fight cannot reveal or destroy its
+                // traps), and the report is not one we have already applied.
+                //
+                // The duplicate answer is SILENCE, unlike `claimItem`'s
+                // standing-verdict re-emit, and for a reason: the original
+                // `trapResolved` advanced the watermark, the downstream
+                // channel is ordered and gap-repaired, so the sender is
+                // merely behind on an event that is already on its way and
+                // will retire its pending report the moment it lands. There
+                // is no losing claimant here who needs to be told anything.
+                if (!state.peers[from]) return [];
+                if (intent.reportId <= trapReportWatermark(state, from)) return [];
+                return [
+                    this.emit({
+                        kind: 'trapResolved',
+                        byPeerId: from,
+                        reportId: intent.reportId,
+                        at: intent.at,
+                        trapType: intent.trapType,
+                        outcome: intent.outcome,
+                        targetPeerId: intent.targetPeerId,
+                        targetEnemyId: intent.targetEnemyId,
+                        status: intent.status,
+                        boosts: intent.boosts,
+                    }),
+                ];
+            }
 
             case 'reviveTeammate':
                 // In-session co-op revive (doc 10 §5): the reviver consumed
