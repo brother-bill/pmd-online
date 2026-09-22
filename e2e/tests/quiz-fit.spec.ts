@@ -33,8 +33,18 @@ import { APP_URL } from '../helpers/app-url';
  * design px); what this file adds is that the real flex layout, the real font
  * and the real i18n strings agree with it.
  *
- * Fleet agent jobs are exempt from the e2e step (guidelines/PROJECT.md,
- * Definition of Done step 5) — CI runs it at deploy time. By hand:
+ * ## This spec has NOT been run (2026-09-22)
+ *
+ * Stated because the file reads like every other guard here and is not one
+ * yet. It was written by a fleet agent job, which is exempt from the e2e step
+ * (guidelines/PROJECT.md, Definition of Done step 5), and the one targeted
+ * run it was allowed was spent before this file existed. Its claims are the
+ * same ones `ui-scale.config.spec.ts` computes and passes on — so the numbers
+ * are checked, the LAYOUT reaching them is not. Treat a first red here as
+ * "the model missed something", not as flake, and read the design-box
+ * arithmetic in that file before touching anything in this one.
+ *
+ * By hand:
  *
  *   cd apps/pmd-online/e2e && npx playwright test quiz-fit.spec.ts
  */
