@@ -9,6 +9,7 @@ import {
 } from '../../../shared/config/home.config';
 import type { HomeTierDef } from '../../../shared/config/home.config';
 import { StoryStateService } from '../story/story-state.service';
+import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 
 /**
  * Persian's deeds (design doc 22 §1.1, T2b): the four loans that turn a
@@ -47,6 +48,7 @@ export class HomeDeedsService {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly story = inject(StoryStateService);
+    private readonly unlockLedger = inject(UnlockLedgerStore);
 
     /** Highest tier owned; -1 before Persian grants the plot at all. */
     async ownedTier(): Promise<number> {
@@ -78,10 +80,36 @@ export class HomeDeedsService {
         if (home.tier !== undefined) return false;
         if (!(await this.story.hasBeat(PLOT_GRANT_BEAT))) return false;
         // The grant scene stamps visibility too; match it, so a healed save
-        // and a granted one are the same save.
-        await this.save.updateHome({ tier: 0, visibility: 'private' });
+        // and a granted one are the same save — which is now a property of
+        // there being ONE writer rather than of two of them agreeing.
+        await this.grantPlot();
         this.sync.markDirty();
         return true;
+    }
+
+    /**
+     * Stamp the campsite (home.config tier 0) — Persian's gift, the moment
+     * the `square.plot` scene ends.
+     *
+     * The one writer of tier 0, called by that scene and by the heal above.
+     * It was two identical `updateHome({ tier: 0, visibility: 'private' })`
+     * lines in two files until the unlock audit ledger gave them a second
+     * thing to keep in step (owner 2026-09-21), and two call sites that must
+     * now agree on two writes is one call site.
+     *
+     * Tier 0 is audited here rather than in `buy`, which never sells it:
+     * `offers()` filters `loanPoke === 0` out of the counter. Without this row
+     * the first deed BOUGHT would read as a jump from nothing to tier 1 with
+     * no tier 0 behind it — which is exactly what `home-tier-skipped` is for,
+     * and it would be wrong every single time.
+     */
+    async grantPlot(): Promise<void> {
+        await this.unlockLedger.record(
+            'home-tier',
+            '0',
+            await this.unlockLedger.snapshot(await this.save.getProfile()),
+        );
+        await this.save.updateHome({ tier: 0, visibility: 'private' });
     }
 
     /**
@@ -156,6 +184,19 @@ export class HomeDeedsService {
             ownedTier: owned,
         });
         if (!satisfied) return { ok: false, reason: 'gate-locked' };
+
+        // The audit row goes in BEFORE the tier moves (owner 2026-09-21), so
+        // its snapshot names the tier that was OWNED rather than the one being
+        // bought — the server's rule is "a deed is one step above what you
+        // had", and a snapshot taken afterwards would be one step above
+        // itself. A row for a purchase that then fails is the cheap direction:
+        // an unsupported `home-tier 3` following an unbroken 0-1-2 reads as
+        // exactly what it is, and the ledger never claims a purchase landed.
+        await this.unlockLedger.record(
+            'home-tier',
+            String(def.tier),
+            await this.unlockLedger.snapshot(await this.save.getProfile(), { homeTier: owned }),
+        );
 
         const purchase = await this.save.buyHomeDeed(def.tier, def.loanPoke);
         if (purchase === 'stale') return { ok: false, reason: 'no-next-tier' };

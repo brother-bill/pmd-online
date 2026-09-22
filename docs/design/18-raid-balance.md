@@ -1,5 +1,55 @@
 # 18 — Raid Balance: one difficulty for a level-20 team and a level-80 team
 
+> # ⚠ OPTIONS PAPER — NOT AN APPROVED DESIGN. DO NOT IMPLEMENT.
+>
+> _Provenance: **written by a fleet job**, not by the owner — created
+> 2026-09-08 in `a0fc672` for fleet job #346 / ticket #140 ("Design: one raid
+> difficulty that works for a level-20 team and a level-80 team"). The PR
+> (#4) carries the runner's own footer, "Opened by the fleet runner", and no
+> owner description._
+>
+> **§4's "Summit's Boon" was never owner-approved.** It was nevertheless
+> built as PR #207 ("feat(raid): the Summit's Boon — a raid team is built at
+> a raised level") and **the owner reverted it in PR #239**. None of
+> `raidBoonLevel`, `raidBoonFloorLevel`, `raidBoonCeilingLevel`,
+> `raidXpUsesBoonLevel`, `raidMaxLevelsPerRun`, `BALANCE.raidBoonLendsMoveset`
+> or `raid-boon.golden.spec.ts` exists in the code today — every knob named
+> in §4, §8 and §9 is fiction, and the "**recommended**" in §4's heading and
+> the "ship it" verdicts in §5/§7 are this document's opinion, not a
+> decision.
+>
+> **What is still true and worth reading:** §1 (the measured failure — the
+> mode really is advertised ~57 levels above a first-clear player), §2 (the
+> constraints, including the owner's "no separate easy/hard modes"), and the
+> bug recorded in §3. The analysis is kept deliberately; it is the
+> recommendation that has no standing.
+>
+> **Raid behaviour today** (re-checked 2026-09-22, after **#243**). The
+> FIGHT is unchanged and is what `shared/config/raid-config.ts` says:
+> `RAID_DUNGEON_LEVEL = 60`, `raidEnemyLevel()` ramping 60 → 68 over
+> `RAID_FLOORS = 20`, `raidBossLevel()` = 78. Nothing scales to the party.
+>
+> What changed is the **door, not the fight**. PR #243 (owner decision,
+> 2026-09-21) added `BALANCE.raidMinLevel = 50`: every member of the
+> entering party — leader and partners alike — must be at least level 50.
+> The dungeon-select raid row stays *visible* from the first clear of Tiny
+> Woods ("a mode nobody can see is a mode nobody levels for") and is
+> *disabled* until the whole party is at the floor, saying why on the line
+> its level range uses (`dungeon_select.raid_lock_level`, en/es/ja). The
+> gate is re-checked per client on the wire, so a `runStart` naming the raid
+> is obeyed only when the sending peer is at the floor in its presence —
+> presence is self-reported, so this is not proof (doc 19 MP-1), but it
+> stops an under-levelled team riding in on a stock client's invite.
+>
+> That resolves §1's **"and then lets them walk into it"** — it no longer
+> does. It deliberately does **not** resolve the rest of §1: the mode is
+> still a flat endgame wall with one difficulty, a level-20 team and a
+> level-80 team still cannot raid together, and #243's own commit says so
+> outright — *"the raid's entry gate is a flat level floor, not a scaling
+> mechanic… Doc 18 §4 stays unbuilt."* So the **mixed-level question this
+> document was written to answer is still open**, and choosing between A/B/C
+> (or a fourth thing, or nothing) remains an **owner decision**.
+
 ## Problem
 
 Weekly raids are a fixed endgame wall. `RAID_DUNGEON_LEVEL = 60`
@@ -12,6 +62,13 @@ dungeon-select row is gated on `raidUnlocked = progress.isCleared('tiny-woods')`
 (`dungeon-select-dialog.component.ts:386`) — dungeon **1**, DL 3 — "raids open
 alongside the pit, both are post-first-clear content." So the game advertises a
 mode roughly 57 levels above the player's head and then lets them walk into it.
+
+> **Half-answered 2026-09-21 by #243**, which is the only part of this
+> document that has been acted on: the row is still offered from dungeon 1,
+> but it is now **disabled until every party member is level 50**
+> (`BALANCE.raidMinLevel`). The advertisement stands on purpose; the
+> walking-in does not. The measurement in §1 below is otherwise unchanged,
+> because the fight itself was not touched.
 
 The constraint from the owner is explicit, and it rules out the obvious fix:
 
@@ -227,7 +284,11 @@ via `raidEnemyLevel`. The two paths already disagree in raids today because
 `clampSpawnLevel` has no raid-aware branch. This is a live bug independent of
 this document and should be its own ticket.
 
-## 4 — Mechanism B: The Summit's Boon (fixed boss, scaled party) — **recommended**
+## 4 — Mechanism B: The Summit's Boon (fixed boss, scaled party) — ~~**recommended**~~ REVERTED
+
+> **Built as PR #207, reverted by the owner in PR #239 (2026-09-21).** Nothing
+> in this section exists in the code. It was never approved — see the banner
+> at the top of this file. Treat the whole section as a rejected option.
 
 The enemy side is untouched. Mobs 60 → 68, boss 78, boss HP curve, enrage phase,
 BP caps — all exactly as they are today. Instead, **inside a raid only, each
@@ -476,6 +537,11 @@ desync. A is bucket 1 and a fallback split there generates different enemies.
 
 ## 7 — Recommendation
 
+> ⚠ **This is the fleet job's recommendation, and it has no standing.** B was
+> built (#207) and reverted (#239); A and C were never started. **The choice
+> is an owner decision and it is still open.** What follows is the original
+> argument, unedited, so the reasoning survives for whoever makes that call.
+
 **Ship B. Follow with C. Keep A on file.**
 
 The ticket frames the first option as "level sync in both directions." The
@@ -502,6 +568,11 @@ sets the recruit's level — which is a second reason to sequence C right behind
 rather than treating it as optional.
 
 ## 8 — Knobs
+
+> **None of these knobs exists.** They were added by #207 and removed by the
+> revert #239. `BALANCE` today has no `raidBoon*`, `raidXpUsesBoonLevel` or
+> `raidMaxLevelsPerRun`. Do not grep for them expecting a hit, and do not
+> "restore" them from this section.
 
 Flat camelCase in the `BALANCE` object, under the existing
 `// ─── Weekly raids (raid-config) ───` section, each with a comment recording
@@ -567,6 +638,13 @@ raidSummitHpMultipliers: [0.6, 0.8, 1.0],
 
 ## 9 — Testing
 
+> **The test plan for a reverted mechanism.** `raid-boon.golden.spec.ts` and
+> `src/testing/goldens/raid-boon.golden.json` do not exist and should not be
+> created. `raid-config.spec.ts`, `combat-replay.golden.spec.ts` and
+> `balance.config.spec.ts` are real and green without any of this. Note also
+> that this section's last two bullets ask for a Playwright probe and an e2e
+> run: **fleet jobs do not run Playwright** — e2e gates the deploy in CI.
+
 - **`raid-config.spec.ts`** — `raidBoonLevel` is monotone non-decreasing, never
   returns below the real level, returns the real level unchanged at ≥ 55, and
   respects `raidBoonCeilingLevel` when non-zero.
@@ -609,6 +687,11 @@ raidSummitHpMultipliers: [0.6, 0.8, 1.0],
   English.
 
 ## 10 — Follow-on ticket shape
+
+> **There is no follow-on ticket.** This section is what a fleet job read as
+> a work order — PR #207 — for a design the owner had not approved. It is
+> retained only so the revert is legible. **Nothing here is to be picked up
+> without an explicit owner decision recorded in this document.**
 
 The implementation PR touches: `shared/config/balance.config.ts` (the five knobs
 above), `shared/config/raid-config.ts` (`raidBoonLevel`), the raid entity

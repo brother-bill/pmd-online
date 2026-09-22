@@ -1,5 +1,7 @@
 # 23 — Chat: bubbles over sprites, a corner log, and the moderation decision
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09. One of the six feature documents under
 [doc 19](19-town-features.md), whose §6 (text, children, moderation) is
 binding here and is not re-argued. Everything in this document lives on the
@@ -171,7 +173,9 @@ and above `ghostSprites` / `waitMarkers` in the dungeon (`dungeon.scene.ts:229`,
 `:246`), where wait markers must stay visible beside a bubble, not under it.
 
 **Following.** In the hub, ghosts render 120 ms in the past from a snapshot
-buffer (`syncHubPresence`, `:673`); the bubble reads the ghost's rendered
+buffer (the presence push guarded by `lastHubPresenceSync` /
+`SQUARE_PRESENCE_SEND_MS` in `hub-world.scene.ts:243,1309-1311`; the
+proposal's `syncHubPresence` name was never used); the bubble reads the ghost's rendered
 position each postupdate, so it glides with it. In the dungeon, `updateGhost`
 (`:988`) tweens ghosts over 160 ms; same rule, same result.
 
@@ -342,7 +346,9 @@ scene: dungeon → `stairs`, `wait`, `follow`; hub → `hi`, `ready`, `visit`;
 pond/dojo/yard/plot scenes → their group's first three. Everything else is
 grouped below.
 
-**UI.** `quick-chat-menu.component.ts` wraps `LibGameMenuComponent` the way
+**UI.** Shipped as `shared/components/overlays/chat/chat-widget.component.ts`
+over `shared/config/quick-chat.config.ts` — there is no
+`quick-chat-menu.component.ts`. It wraps `LibGameMenuComponent` the way
 `menu-overlay.component.ts` does (retro cursor, `--lib-game-menu-*` tokens):
 d-pad/arrows + A/Enter, **number keys 1–9** select the top rows on desktop,
 touch taps. It opens *inside* the expanded widget (no CDK dialog, so it never
@@ -482,12 +488,16 @@ Chatter entries follow doc 20 §5's `ChatterDef` shape (`requires.beats:
 
 **Unit (vitest, `pnpm run test`):**
 
-- `chat-payload.spec.ts` — accepts valid `q`/`t`, drops oversize `t`, unknown
+- `chat-protocol.spec.ts` (the proposal called it `chat-payload.spec.ts`) —
+  accepts valid `q`/`t`, drops oversize `t`, unknown
   `p`, bad `k`; flood floor drops the second of two 100 ms-apart messages.
 - `chat.service.spec.ts` — send throttle (1000 ms), `(ts, peerId)` ordering,
   reorder window appends rather than inserts, log cap 200, mute drops `t`
   and glyph-only renders `q`.
-- `chat-sim.spec.ts` — two in-memory peers exchanging via a fake action,
+- ~~`chat-sim.spec.ts`~~ — never created under that name; the two-peer
+  exchange is covered by `core/services/party/party-chat-roundtrip.spec.ts`
+  plus `chat-log.spec.ts` / `chat-transcript.spec.ts`. Two in-memory peers
+  exchanging via a fake action,
   modelled on `floor-sim.spec.ts:28-40`'s seeded-state helpers: both logs
   converge to the same order under clock skew of ±3 s.
 - `speech-bubble.spec.ts` — stub scene with synchronous tweens/timers, as
@@ -717,13 +727,13 @@ for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
 
 ## Definition of done
 
-- [ ] `chat` action + `ChatPayload` + `onChat`, cleared in `leaveParty()`
-- [ ] `ChatService` (log, throttle, flood floor, ordering, mute)
-- [ ] `SpeechBubble` factory; hub and dungeon scenes glue bubbles on `postupdate` and destroy on shutdown
-- [ ] Corner widget mounted in `phaser-game.component.html`; desktop pill/panel; portrait deck tab; landscape panel
+- [x] `chat` action + `ChatPayload` + `onChat`, cleared in `leaveParty()` — shipped (`shared/lib/chat/chat-protocol.ts`, `parseChatPayload`)
+- [x] `ChatService` (log, throttle, flood floor, ordering, mute) — shipped (`core/services/chat/chat.service.ts`, `chat-log.ts`, `chat-filter.ts`)
+- [x] `SpeechBubble` factory; hub and dungeon scenes glue bubbles on `postupdate` and destroy on shutdown — shipped (`shared/lib/canvas-text/speech-bubble.ts`, `chat-bubbles.ts`; the ambient-NPC layer reuses it on a second `ChatBubbleManager`)
+- [x] Corner widget mounted in `phaser-game.component.html`; desktop pill/panel; portrait deck tab; landscape panel — shipped as `shared/components/overlays/chat/chat-widget.component.ts` (+ #201: a resting transparent state, Enter to compose, a parkable panel)
 - [ ] Dungeon/district `isUiCaptured` gates include `chat.inputCaptured()`; `T` / `Y` / `/` open; Esc returns to gameplay
 - [ ] Gamepad action set with overlay-prefixed ids; touch button; native `<input>`
-- [ ] Quick Chat: 60 keys × 3 locales, context top row, collection via `rank.config.ts` + `pmdTownRecords.quickChatUnlocked`
+- [x] Quick Chat: 60 keys × 3 locales, context top row, collection via `rank.config.ts` + `pmdTownRecords.quickChatUnlocked` — shipped (`shared/config/quick-chat.config.ts`)
 - [ ] Team Talk on in a party + settings switch; first-focus notice; mute by team-name hash
 - [ ] Charter gating + the §8 keys; `validate:story-keys` green
 - [ ] §9 checklist verified on keyboard, pad and touch
@@ -768,16 +778,16 @@ landed, else behind a `BALANCE.chatEnabled` flag defaulting to `true` in dev
 and gated on the Charter once T0 merges (say so in the PR).
 
 **Touches (narrow, so it serialises only where it must):**
-`apps/pmd-online/src/app/core/services/party/party-session.service.ts`,
-`apps/pmd-online/src/app/core/services/chat/**`,
-`apps/pmd-online/src/app/shared/components/overlays/chat/**`,
-`apps/pmd-online/src/app/shared/lib/chat/**`,
-`apps/pmd-online/src/app/shared/lib/canvas-text/speech-bubble.ts`,
-`apps/pmd-online/src/app/core/components/phaser-game/phaser-game.component.html`,
-`apps/pmd-online/src/app/core/scenes/hub-world/hub-world.scene.ts`,
-`apps/pmd-online/src/app/core/scenes/dungeon/dungeon.scene.ts`,
-`apps/pmd-online/src/app/shared/config/balance.config.ts`,
-`apps/pmd-online/src/app/shared/config/rank.config.ts`,
+`src/app/core/services/party/party-session.service.ts`,
+`src/app/core/services/chat/**`,
+`src/app/shared/components/overlays/chat/**`,
+`src/app/shared/lib/chat/**`,
+`src/app/shared/lib/canvas-text/speech-bubble.ts`,
+`src/app/core/components/phaser-game/phaser-game.component.html`,
+`src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`src/app/core/scenes/dungeon/dungeon.scene.ts`,
+`src/app/shared/config/balance.config.ts`,
+`src/app/shared/config/rank.config.ts`,
 `apps/pmd-online/public/i18n/**`.
 
 **Acceptance criteria:**
@@ -803,16 +813,16 @@ the emote rides the bubble/event path T1 built and adds one character to
 its wire format.
 
 **Touches:**
-`apps/pmd-online/src/app/shared/config/emote-registry.ts` (new),
-`apps/pmd-online/src/app/shared/lib/emote/**` (new),
-`apps/pmd-online/src/app/shared/components/overlays/emote-wheel/**` (new),
-`apps/pmd-online/src/app/core/services/emote/**` (new),
-`apps/pmd-online/src/app/shared/lib/chat/{chat-protocol,chat-log}.ts`,
-`apps/pmd-online/src/app/core/services/chat/chat.service.ts`,
-`apps/pmd-online/src/app/shared/events/event-types.ts`,
-`apps/pmd-online/src/app/core/scenes/{hub-world,dungeon}/*.scene.ts`,
-`apps/pmd-online/src/app/shared/config/{balance,shop,fishing}.config.ts`,
-`apps/pmd-online/src/app/shared/components/dialog/kecleon-shop-dialog/**`,
+`src/app/shared/config/emote-registry.ts` (new),
+`src/app/shared/lib/emote/**` (new),
+`src/app/shared/components/overlays/emote-wheel/**` (new),
+`src/app/core/services/emote/**` (new),
+`src/app/shared/lib/chat/{chat-protocol,chat-log}.ts`,
+`src/app/core/services/chat/chat.service.ts`,
+`src/app/shared/events/event-types.ts`,
+`src/app/core/scenes/{hub-world,dungeon}/*.scene.ts`,
+`src/app/shared/config/{balance,shop,fishing}.config.ts`,
+`src/app/shared/components/dialog/kecleon-shop-dialog/**`,
 `apps/pmd-online/public/i18n/**`.
 
 **Acceptance criteria:**

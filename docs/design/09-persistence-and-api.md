@@ -1,5 +1,7 @@
 # 09 — Persistence & API (RxDB + api-time)
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 **Model (decided):** the client is authoritative for the player's own
 progress, held in RxDB (IndexedDB via Dexie — already wired in
 `core/services/database/`). Logged-in players sync **snapshots** to api-time
@@ -78,7 +80,11 @@ Endpoints: `GET/PUT /api/pmd/save`, `GET /api/pmd/board` (server-side
 4. Add pmd-online's origin(s) to `ALLOWED_ORIGINS` env on the VPS.
 
 **Shared code note:** `board-gen.ts` and the mission/save Zod schemas must be
-shared between the Angular client and the NestJS server. Home:
+shared between the Angular client and the NestJS server. **Done** — they live
+at `libs/pmd-contracts/src/board-gen.ts` and `.../save-schema.ts`, alongside
+`board-rewards.ts`, `daily-gen.ts`, `day-key.ts`, `market.ts`, `mission.ts`,
+`paging.ts`, `raid-gen.ts`, `register.ts`, `rng.ts` and
+`market-items.generated.ts`. Home:
 `libs/` (e.g. `libs/pmd-contracts`) per the monorepo's shared-code rule —
 keeps the client and api-time consuming identical schema + seed logic.
 
@@ -95,10 +101,12 @@ keeps the client and api-time consuming identical schema + seed logic.
 
 ## Definition of done (M3 client / M5 server)
 
-- [ ] RxDB collections + SaveService with the checkpoint matrix
-- [ ] Quiz-completion gate in scene flow; starter = quiz result
-- [ ] Run-state quicksave/resume
-- [ ] `libs/pmd-contracts` with shared schemas + board-gen
-- [ ] `pmd` module in api-time with the 4 entities + endpoints, migration created
-- [ ] Login → restore/push flow incl. fork prompt; guest → account link merge
-- [ ] Origin allowlisted; e2e smoke: login, save, wipe IndexedDB, restore
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] RxDB collections + SaveService with the checkpoint matrix
+- [x] Quiz-completion gate in scene flow; starter = quiz result
+- [x] Run-state quicksave/resume
+- [x] `libs/pmd-contracts` with shared schemas + board-gen
+- [x] `pmd` module in api-time with the 4 entities + endpoints, migration created
+- [x] Login → restore/push flow incl. fork prompt; guest → account link merge
+- [x] Origin allowlisted; e2e smoke: save, wipe IndexedDB, restore (`e2e/tests/persistence.spec.ts`). **The LOGIN leg is not covered** — Google sign-in cannot be driven headlessly, so the signed-in fork-resolution path has unit coverage only

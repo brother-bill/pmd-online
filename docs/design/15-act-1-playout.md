@@ -1,5 +1,7 @@
 # 15 — Act 1 Playout: "Wake Up" (dungeons 1–10)
 
+_Provenance: **written by the owner** (2026-07-11, `9c757a0`). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-07-11. This is the act-by-act playout pass agreed in
 doc 13 — Act 1 first, because this doc doubles as the **Sprint A implementation
 spec** (doc 14 §7). For every scene: trigger and gates, who is on stage, the

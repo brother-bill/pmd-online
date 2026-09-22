@@ -1,12 +1,36 @@
 # 10 — Multiplayer (Trystero + RxDB)
 
+_Provenance: written by the owner (2026-07-05, `ade57a0`); §2.1, §2.2 and the
+2026-07 reconciliations were added by fleet jobs against shipped code._
+
+> **Reconciled 2026-09-21** ([audit](../audit/2026-09-21-docs-passthrough.md)).
+> §1 and §3 are the ORIGINAL 2026-07 plan and are **superseded by §2.1 rule
+> 4b** — combat is danger-scoped and derived, not a room lock with
+> `combatStart`/`combatEnd` events. §4's peer-drop and §5's revive text now
+> match the code. Read §2.1/§2.2 before §1/§3.
+
 **Decided stack:** [Trystero](https://github.com/dmotz/trystero) for
 serverless WebRTC rooms (signaling over public BitTorrent/Nostr/MQTT
-infrastructure — no backend to run), RxDB (already installed) for local
-persistence; api-time only for durable cross-player state (rescue jobs,
-doc 05/09). No networking code exists today — greenfield.
+infrastructure — **no backend in the live session loop**), RxDB (already
+installed) for local persistence. There IS a backend for durable
+cross-player state and it has grown well past rescue jobs — api-time now
+carries save snapshots, the daily board, the Guild Register,
+the Post Vault market and parcels, raid claims and home layouts (doc 09,
+doc 24, doc 28). "No server" in this document always means "no server in
+THIS loop", never "no server exists".
+
+Shipped since this doc was written: party create/join, presence, shared-seed
+floor sync, the floor-host protocol, host migration, desync resync and
+reload-rejoin (#224). See the definition of done at the bottom.
 
 ## §1 Model: same dungeon, independent turns, room-scoped combat lock
+
+> **Superseded by §2.1 rule 4b (2026-07-15).** The shipped model is
+> **danger-scoped**, not room-scoped: what gates a round is being within
+> `DANGER_RANGE_TILES` (5) of an enemy in SHARED state, or having spent an
+> action — not sharing a room index. Combat mode is derived on every client
+> from that, never stored and never announced. The text below is kept
+> because it is the origin of the design, not because it describes the code.
 
 The spec, restated precisely:
 
@@ -157,10 +181,14 @@ orbs matter in MP).
   code). Party enters the dungeon together; every floor event carries a `floor`
   field on the shared intent/event channels and sims drop events for other
   floors — floor-scoped in effect, one transport channel in practice.
-- 2–4 players per session (PMD-appropriate; also keeps host-arbitration
-  cheap). Each player brings their own party leader only in MP (allies
-  disabled in multiplayer at launch — 4 players × 3 pokémon × enemies is a
-  turn-rotation nightmare; revisit later).
+- **2–8 players per session** (`MAX_PEERS = 7` + self in
+  `party-session.service.ts`; Trystero is a full WebRTC mesh, so connection
+  count grows quadratically and 8 is the practical top). The original plan
+  said 2–4; the code has allowed 8 since the mesh cap was written.
+  Each player brings their own party leader only in MP (allies are solo-only
+  — "party runs are leader-only" in `dungeon.scene.ts`; escort allies are
+  local-only entities. 8 players × 3 pokémon × enemies is a turn-rotation
+  nightmare; revisit later).
 - Presence: name, rank badge (doc 04), species, floor, HP shown in a party
   sidebar; simple canned emotes + the message log as chat surface.
 
@@ -173,6 +201,28 @@ orbs matter in MP).
   fog sharing, session loot ledger). Not in the launch slice.
 
 ## §3 Turn rotation protocol (locked room)
+
+> **Superseded, 2026-07-15.** There is no `combatStart`/`combatEnd` event in
+> the protocol — grep the `FloorEvent` union in `protocol.ts` and neither
+> exists. Rounds advance with `roundAdvanced`; who owes an action is derived
+> per §2.1 4b. What the code actually does, item by item:
+>
+> 1. **No lock is announced.** Every client derives combat mode from shared
+>    state each frame, which is what makes it end everywhere at once.
+> 2. **The turn timer is a round timer, and it is 60s, not 15s:**
+>    `ROUND_TIMER_MS = 60_000` (`protocol.ts`). Expiry **auto-waits** the
+>    laggards (`FloorHost.timeoutRound`) and never drops them — an earlier
+>    timeout-drop kicked cinematic watchers and slow loaders, which let one
+>    player free-run rounds solo. Peers reporting `inCutscene` are exempt.
+>    (Item 2 below also promises a ~2s resend of a lost action intent. That
+>    is **doc 39 design, not shipped** — today a lost action intent waits out
+>    this 60s backstop unless it is one of the four kinds with a hand-rolled
+>    re-assert. §4's "Lost intent" bullet has the detail.)
+> 3. Combat "ends" by derivation the instant the last in-range enemy dies.
+> 4. **Stairs vote is real and is 30s** (`STAIRS_VOTE_MS = 30_000` in
+>    `dungeon.scene.ts`), all-ready short-circuits, and a waiting player
+>    drops off the combat grid (`atStairs: 1` in presence) so enemies cannot
+>    target them. Host re-election on the next floor is as described.
 
 1. Host detects lock condition (player+enemy adjacency/aggro in room R) →
    broadcasts `combatStart(R, order)` — order: players by join time, then
@@ -190,15 +240,45 @@ orbs matter in MP).
 
 ## §4 Failure handling
 
-- Peer drop mid-combat: host removes them from rotation after 2 missed
-  turns; their entity persists 10 turns for rejoin, then despawns (their own
-  local save still has runState for a solo resume).
-- Host drop: migration (§2); worst case the floor resets to last snapshot —
-  acceptable at launch, note in UI.
+- **Peer drop mid-combat (corrected 2026-09-21 — the old text described a
+  design that was never built).** Nothing is driven off missed turns and no
+  entity lingers for 10 turns:
+  - The host sweeps presence every `FLOOR_SWEEP_INTERVAL_MS` (3s) and
+    removes a peer from the round roster with a `peerLeftFloor` event after
+    N consecutive strikes: `SWEEP_STRIKES_GONE = 2` (~6s) for a peer that
+    is gone from the session, `SWEEP_STRIKES_OTHER_FLOOR = 2` for one whose
+    presence names a different floor, `SWEEP_STRIKES_HUB = 4` (~12s) for one
+    reporting the hub, because a floor transition can report hub
+    transiently (`floor-sync.service.ts` `sweepDepartedPeers`,
+    constants in `protocol.ts`).
+  - A peer who is merely slow or AFK is **never** dropped; the 60s round
+    timer auto-waits them instead (§3).
+  - Their **body is gone at once**, not after 10 turns: every client removes
+    the `RemotePeerEntity` mirror and the ghost sprite as soon as presence
+    stops listing them on this floor (`reconcileGhosts` /
+    `reconcileMirrors` in `dungeon.scene.ts`).
+  - In a spar, a departing seat **forfeits** before it is dropped
+    (`SPAR_SWEEP_STRIKES_FORFEIT`, doc 25 §6).
+  - **Rejoin is a room rejoin, not an entity rejoin** (#224,
+    `party-rejoin.service.ts`): `selfId` is regenerated per page load, so a
+    returning client is a NEW peer id. It re-joins the remembered share
+    code, proves the room is alive (a peer must speak within
+    `BALANCE.partyRejoinPeerWaitMs` = 12s, or the code is cleared and the
+    banner says so), then asks the party where they are and follows them
+    into the run. Their own local save still has runState for a solo resume.
+- Host drop: migration (§2) — shipped (#224 and the `hostChanged` re-anchor
+  in `floor-sync.service.ts`). ⚠ **FLAGGED, owner decision:** "worst case the
+  floor resets to last snapshot — acceptable at launch, note in UI" — **no
+  such UI note exists.** Nothing in the HUD, the party sidebar or the log
+  tells a player that a host migration rolled their floor back. Either write
+  the note (needs a new `dungeon.log.*` key, doc 30 §1.7) or drop the claim.
 - Desync detection: periodic state hash (entity positions+HP) piggybacked on
   events; mismatch → resync from host snapshot + telemetry log (feeds doc 11
-  sim tests).
-- **Lost intent** (doc 39): peer→host is the one unreliable hop, so every
+  sim tests). **Shipped** (verified 2026-09-21): the 5s `stateHash` event,
+  a snapshot request on mismatch, and a history page on a seq gap
+  (`floor-sync.service.ts`). This is the DOWNSTREAM half and it is real.
+- **Lost intent** (doc 39 — **design, not built**): peer→host is the one
+  unreliable hop, so every
   intent carries a per-sender seq and is resent every 2s until the host's
   ordered watermark acknowledges it, with a bounded give-up (10 tries)
   that requests a snapshot, tells the player, and refunds any consumable
@@ -208,6 +288,10 @@ orbs matter in MP).
   every client agrees on the hash while only the sender's local engine
   disagrees. The host also acknowledges intents it REFUSES, so a refusal
   stops being indistinguishable from a dropped packet.
+  What exists TODAY instead is four narrow hand-rolled back-stops covering
+  four intent kinds (`DEFEAT_REASSERT_INTERVAL_MS`,
+  `CLAIM_REASSERT_INTERVAL_MS`, `reassertSelfFaint`, the drift reconciler);
+  every other intent is still fire-and-forget. Audit F6 is the finding.
 - Trystero signaling infra unreachable: MP button degrades gracefully to
   "multiplayer unavailable"; the game is fully playable solo offline.
 
@@ -260,13 +344,61 @@ are dropped by the host, and the engine refuses a direct `revive` use — so the
 copy says "a teammate's Reviver Seed, or the next floor" (it used to promise
 "a Reviver Seed", which reads as your own).
 
+**Verified against the code 2026-09-21 — this paragraph is accurate.**
+`tryReviveFallenTeammate` fires on the reviver's step onto the fallen tile,
+spends a `reviver_seed` (falling back to `max_reviver_seed`), and sends
+`reviveTeammate`; the host answers with an ordered `peerRevived` and the
+revived client stands up at `floor(maxHp / 2)` on the nearest free tile
+(`floor-host.ts` `revivePeer`, `dungeon.scene.ts` `handleCoopRevive`).
+A downed player is a **spectator**, not a frozen client — the engine keeps
+running around them.
+
+> ⚠ **FLAGGED, owner decision — the mechanic is undiscoverable.** Nothing
+> teaches it. With no seed in the bag the log says only
+> `dungeon.log.party.peer-fallen` ("X has fallen"), which never mentions
+> that standing on them with a seed would help; there is no walk-up prompt,
+> no HUD affordance, and the player wiki never says how a teammate revives
+> you (`wiki.content.ts` covers fainting and Reviver Seeds but not the
+> co-op path). Options are the owner's call — a log line, a `[E]`-style
+> prompt over a fallen teammate, a wiki paragraph, or a redesign of revive
+> altogether. **This doc deliberately does not pick one**; the wiki is a
+> separate ticket after the release.
+
 ## Definition of done (M8)
 
-- [ ] RNG audit → seeded streams everywhere (landed back in M2)
-- [ ] Trystero party create/join with share code; presence sidebar
-- [ ] Shared-seed floor sync; optimistic free-roam movement
-- [ ] Host arbitration: intents/events, item first-claim, enemy turns —
-      with sequenced, acknowledged intents (doc 39)
-- [ ] Room combat lock/join/leave/end protocol with turn timer
-- [ ] Host migration + rejoin + desync resync
-- [ ] Sim tests: two headless clients replay identical event logs to identical state hashes — including over a LOSSY intent channel (doc 39 §4 step 9), which is the scenario a reliable-transport assumption hides
+_Checked 2026-09-21 against the code. Every box below shipped in its
+original scope; the two that doc 39 (PR #240/#242) has since ADDED a
+requirement to are marked partial, with the outstanding half named. The list
+is kept for the record rather than as a work queue._
+
+- [x] RNG audit → seeded streams everywhere (landed back in M2 —
+      `shared/lib/dungeon/rng.ts`, one seeded draw per call)
+- [x] Trystero party create/join with share code; presence sidebar
+      (`party-session.service.ts`, `share-code.ts`, `party-sidebar.component.ts`)
+- [x] Shared-seed floor sync; optimistic free-roam movement
+      (`floor-sync.service.ts`, `runStart` payload)
+- [~] Host arbitration: intents/events, item first-claim, enemy turns —
+      **shipped** (`floor-host.ts`; the claim ledger is `floor-item-ledger`,
+      #227). **Outstanding:** doc 39's *sequenced, acknowledged* intents.
+      The channel works; it is not yet reliable, and that is the one box on
+      this list whose scope grew after it was met.
+- [x] ~~Room~~ combat lock/join/leave/end protocol with turn timer —
+      shipped as **danger-scoped derived** combat + a 60s round timer
+      (§2.1 4b, §3). The room-scoped version was never built and should not be.
+- [x] Host migration + rejoin + desync resync — **shipped in #224**
+      (`hostChanged` re-anchor, `party-rejoin.service.ts`, 5s `stateHash` →
+      snapshot). Was still unchecked here on 2026-09-21, months after it
+      landed; doc 18 §4 becoming PR #207 is what that class of staleness
+      costs.
+- [~] Sim tests: two headless clients replay identical event logs to
+      identical state hashes — **shipped** (`floor-sim.spec.ts`,
+      `table-sim.spec.ts`, `combat-replay.golden.spec.ts`). **Outstanding:**
+      the same replay over a **LOSSY intent channel** (doc 39 §4 step 9),
+      which is exactly the scenario a reliable-transport assumption hides —
+      so the existing sims cannot fail on it.
+
+**Not done, tracked elsewhere:** reliable peer→host intents (doc 39 — the
+design is agreed as of PR #242, but nothing is built and there is no
+implementation ticket; audit F6 is the finding); per-enemy pathing is not
+host-replicated (cosmetic drift); two-context MP e2e is untested in CI
+because Trystero needs public relays.

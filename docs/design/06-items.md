@@ -1,5 +1,7 @@
 # 06 — Items
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 Today: 11 hard-coded items in `shared/types/dungeon-item-types.ts` with
 effects in `turn-system/item-use-handler.ts`. Target: a data-driven registry
 covering the classic PMD item families, all working and animating, feeding
@@ -257,7 +259,7 @@ host's AI kept hitting at full strength.
 ### The one fixture that moves, and when
 
 `libs/pmd-contracts/src/market-items.generated.ts` mirrors this registry into
-the shared contracts package, and `board-rewards.ts` builds
+the shared contracts package, and `libs/pmd-contracts/src/board-rewards.ts` builds
 `BOARD_REWARD_POOLS` from it — sorted by id and then indexed by a seeded
 draw. Every consumable added here therefore enters a board reward pool the
 moment that file is regenerated, which shifts `daily-board.golden.json`.
@@ -286,10 +288,12 @@ dungeon registry validator (doc 02 §7); both run in `pnpm validate:content`.
 
 ## Definition of done (M7)
 
-- [ ] Registry with ~60 items, all textures CDN-verified
-- [ ] Bag cap by rank + full-bag flow
-- [ ] Throwing (arc + pierce) with tween animation
-- [ ] Orbs with room/floor scope + particle mapping
-- [ ] Reviver Seed intercept; held-item hooks (calc, status immunity, recruit)
-- [ ] TM teach flow
-- [ ] Effect executors unit-tested; e2e: pick up → throw seed → enemy status
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] Registry with ~60 items, all textures CDN-verified — exceeded: `item-registry.ts` holds ~110 defs today, including the `key` and `box` categories doc 30 G9 added
+- [x] Bag cap by rank + full-bag flow
+- [x] Throwing (arc + pierce) with tween animation
+- [x] Orbs with room/floor scope + particle mapping
+- [x] Reviver Seed intercept; held-item hooks (calc, status immunity, recruit)
+- [x] TM teach flow
+- [x] Effect executors unit-tested; e2e: pick up → throw seed → enemy status
