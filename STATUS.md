@@ -2,12 +2,24 @@
 
 Multiplayer Pokemon Mystery Dungeon game built with Angular 21 + Phaser 3.
 
-**Last updated: 2026-07-05.** The 12-document design plan (`docs/design/`, M0–M9)
-is **fully implemented**, plus the post-plan backlog and the roadmap-audit fix
-campaign (below). Verified state: 152 unit tests across 28 files (pmd-online),
-35 pmd-module tests (api-time), 18 Playwright e2e collected (hub suite runs
-DOM-only; canvas suites gate on the CDN), `pnpm validate:content` green
-(6 boss-sprite substitute warnings), lint clean, production build passing.
+**Last updated: 2026-09-21** (docs passthrough — see
+[`docs/audit/2026-09-21-docs-passthrough.md`](docs/audit/2026-09-21-docs-passthrough.md)).
+
+The original 12-document design plan (`docs/design/`, M0–M9) is **fully
+implemented**, plus the post-plan backlog and the roadmap-audit fix campaign
+(below). `docs/design/` is now **38 documents**, not 12: docs 12–17 grew out
+of the plan, 19–28 are the town-feature set, 29–35 and 38 are later passes,
+and 39 is an unapproved design proposal. Read each document's **provenance
+line** (added 2026-09-21) before building from it — "written by a fleet job
+as a proposal" is not a decision, and doc 18 is the cautionary tale.
+
+**Size as of 2026-09-21** (file counts, verified by listing the tree):
+373 unit spec files under `src/`, 53 Playwright specs under `e2e/`,
+104 dungeons (`dungeon-registry.spec.ts` pins the length), 26 story quests,
+~110 item defs, 2 committed golden fixtures. **Pass/fail is CI's answer, not
+this file's** — earlier revisions of this line quoted a test count from the
+day they were written ("152 unit tests across 28 files") and it was wrong
+within a week. Check the last CI run.
 
 ---
 
@@ -27,15 +39,23 @@ DOM-only; canvas suites gate on the CDN), `pnpm validate:content` green
 | Assets | Cloudflare R2 (`assets.tahatime.com`) | Tilesets, sprites, portraits, particles, items — **dev and prod both use this CDN** (see Asset serving) |
 
 **Key directories:**
-- `docs/design/` — the 12 design docs; each cites its milestone and definition of done
-- `src/app/core/scenes/` — Phaser scenes (main-menu, quiz, hub-world, dungeon)
+- `docs/design/` — the 38 design docs; each cites its milestone, its
+  definition of done and (since 2026-09-21) its provenance
+- `src/app/core/scenes/` — Phaser scenes: `boot`, `preloader`, `main-menu`,
+  `personality-quiz`, `hub-world`, `dungeon`, plus the outdoor maps added
+  later — `district` (doc 32, the shared `DistrictScene`), `plot`/`base`
+  (doc 22/33) and `club` (doc 35)
 - `src/app/shared/lib/dungeon/turn-system/` — turn engine, combat, status, AI, items
 - `src/app/shared/lib/dungeon/progression/` — XP, level-up, recruitment, rank, evolution
 - `src/app/shared/lib/multiplayer/` — pure floor-host protocol (reducer + validator + hash)
-- `src/app/shared/config/` — dungeon registry (104), items, shops, story quests (25), balance
+- `src/app/shared/config/` — dungeon registry (104), items (~110), shops, story
+  quests (26), regions, raids, balance, and the generated tables
+  (`dungeon-spawn-tables.generated.ts`, `fishing-pools.generated.ts`)
 - `src/app/core/services/` — save, sync, auth, rescue, party/floor-sync, dungeon-run, test-api
 - `src/testing/goldens/` — committed JSON golden fixtures (`pnpm test:goldens:update`)
-- `e2e/tests/` — 9 Playwright suites driven through `window.__pmdTestApi`
+- `e2e/` — 53 Playwright specs driven through `window.__pmdTestApi`. They run
+  from `e2e/` (from the app root, playwright discovers the vitest `*.spec.ts`
+  instead) and gate the deploy in CI; **fleet jobs do not run them**
 - `../api-time/src/app-modules/pmd/` — save/board/rescue endpoints (separate submodule)
 
 ---
@@ -58,7 +78,8 @@ DOM-only; canvas suites gate on the CDN), `pnpm validate:content` green
 - **M8 auth/sync/MP** — GIS sign-in → bearer TokenPair, client-authoritative save
   snapshots with fork resolution, Trystero party sessions, floor-host protocol
   (intents → validated ordered events → pure reducer, state-hash desync detection,
-  host migration), combat locks, co-op revive
+  host migration), **danger-scoped derived combat** (not the room "combat lock"
+  doc 10 §1/§3 originally specified — see doc 10 §2.1 rule 4b), co-op revive
 - **M9 testing** — seeded goldens as committed JSON fixtures, sim replay tests,
   e2e via dev-only `__pmdTestApi`, CI content gate
 - **Backlog (2026-07-04)** — keep-4 move replace, held-item give/take, weather pools,
@@ -77,9 +98,11 @@ object layer).
   validator. Adding a game is a data change, not a protocol change.
 - **`SeqTable`** — `shared/lib/multiplayer/seq-table.ts`, a SIBLING of
   `floor-host.ts`/`floor-state.ts` (both untouched; the combat golden is green).
-  Six `tbl*` Trystero channels on `PartySessionService`, opener-hosts with
-  lowest-peerId migration, `stateHash` every 8 moves, snapshot on gap, resign,
-  20s leave grace, seats by join order, spectators receive events only.
+  Six `tbl*` Trystero channels on `PartySessionService` (`tblIntent`,
+  `tblEvent`, `tblHello`, `tblBye`, `tblSnapReq`, `tblSnap`), opener-hosts with
+  lowest-peerId migration, `stateHash` every `TABLE_HASH_INTERVAL` (8) moves,
+  snapshot on gap, resign, `TABLE_LEAVE_GRACE_MS` (20s) leave grace, seats by
+  join order, spectators receive events only.
 - **Launch games** — chess (full rules; perft matches published counts to
   depth 3 on five standard positions), Gummi Drop (connect-four with gummi
   sprites), Concentration (seeded portrait pairs, 2–4 seats).
@@ -94,9 +117,18 @@ object layer).
   it as key events; hints are text + shape, never colour; clocks are off by
   default, adjustable, and never decide a game.
 
-Known follow-ups: `pmdTownRecords` is local-only until `libs/pmd-contracts`
-(superproject repo) gains a `townRecords` blob field; the day key is the local
-clock until `GET pmd/day` (doc 21 §4.2) exists.
+**Known follow-ups, re-checked 2026-09-21:**
+- ~~`pmdTownRecords` is local-only until `libs/pmd-contracts` (superproject
+  repo) gains a `townRecords` blob field~~ — **closed**,
+  `libs/pmd-contracts/src/save-schema.ts:233` carries `townRecords`.
+- **Still open: `GET pmd/day` does not exist.** The client has no caller for it
+  (`table-session.service.ts:427` is a comment saying so), and day keys come
+  from the device clock. What DID land is the split that makes the endpoint
+  safe to add: `libs/pmd-contracts/src/day-key.ts` separates `utcDayKey`
+  (shared content — board, visitor, coin flip, pond contest) from
+  `localDayKey` (per-player pacing caps), so one save no longer carries two
+  clocks and a player west of UTC no longer collects a second allowance early.
+  Doc 21 M-F is the remaining ticket.
 
 ## Completed (ambient NPC dialog, 2026-09-11)
 
@@ -177,8 +209,14 @@ A 4-agent audit of docs 01–11 against the code surfaced ~20 gaps; all closed:
 6. Boss status model per doc 03 — petrify blocked, sleep/freeze land capped at
    1 turn, other timed statuses halved (was blanket immunity)
 7. Player/leader now renders the floating status glyph (was enemies only)
-8. MP peer-drop lifecycle — 2 missed turns drop the peer from rotation, entity
-   persists 10 turns for rejoin, then despawns; intent within grace cancels
+8. MP peer-drop lifecycle — **⚠ this entry never described the shipped code and
+   is retained only as a record of the claim.** There is no missed-turn counter
+   and no 10-turn entity persistence. What ships: a 3s presence sweep drops the
+   peer from the round roster after 2 strikes if they are gone or on another
+   floor (4 if they report the hub), the body and ghost are destroyed the moment
+   presence stops listing them, a slow-but-present peer is auto-waited by the
+   60s round timer rather than dropped, and a returning client is a NEW peer id
+   that re-joins the room (#224). Doc 10 §4 has the full corrected account
 
 **Missing features (Tier 2)**
 - Kangaskhan storage is real: `pmdStorage` collection, deposit/withdraw UI,
@@ -231,8 +269,9 @@ mount are vestigial and can be removed from `infra/tahatime/` at leisure.
   (an origin list is NOT cache-safe — Cloudflare's cache ignores
   `Vary: Origin`) and purge the tahatime.com zone cache once. Full writeup +
   debugging checklist: [`docs/asset-cdn.md`](docs/asset-cdn.md).
-- **Run the canvas e2e** once CORS is fixed: `pnpm test:e2e` — dungeon-run,
-  quiz, and status suites currently self-skip when the CDN probe fails.
+- **Run the canvas e2e** once CORS is fixed — dungeon-run, quiz, and status
+  suites self-skip when the CDN probe fails. This runs in CI at deploy time;
+  **fleet jobs must not run it** (verify with lint, typecheck and unit specs).
 - **5 bosses render as Substitute** (see `sprite-coverage.ts`) — real stats,
   placeholder sprite (893, 896, 1001, 1002, 1014; 0889 Zamazenta fixed by the
   2026-07-16 SpriteCollab update → 980/1025 coverage). The remaining five are
@@ -246,20 +285,16 @@ mount are vestigial and can be removed from `infra/tahatime/` at leisure.
 - Done: googleClientId filled in both environments (2026-07-05); api-time
   migration ran; pmd-online in ALLOWED_ORIGINS.
 
-## ⚠ Uncommitted work (2026-07-05 campaign)
+## ~~⚠ Uncommitted work (2026-07-05 campaign)~~ — all landed
 
-Everything from the fix campaign is uncommitted across three repos:
-- **pmd-online**: all Tier 1/2/3 fixes, e2e suites, goldens, doc updates,
-  environment change
-- **singularity (parent)**: `libs/pmd-contracts` schema additions
-  (storage/missions/pp/settings/firstClearedAt), submodule pointer bumps
-- **api-time**: pmd.service/controller specs
-
-Suggested split: ① contracts schema + RxDB migrations + sync/importBlob,
-② rewards + caps + shop scaling, ③ boss status model + player glyph,
-④ MP peer-drop + stair vote, ⑤ storage + gate + item polish, ⑥ story quests,
-⑦ test debt (goldens/collapse/e2e/api-time), ⑧ asset-serving switch + docs +
-STATUS.md.
+**Closed 2026-09-21.** Every item of the 2026-07-05 campaign has been
+committed and merged across all three repos: the pmd-online fixes, the
+`libs/pmd-contracts` schema additions (which now also carry `statBoosts`,
+`heldItemSticky` and `townRecords`), and the api-time specs. The section is
+kept only so the history reads straight — there is nothing to pick up here.
+This warning sat at the top of the "needs the user" list for **eleven weeks**
+after it stopped being true, which is the reason this whole passthrough
+exists.
 
 ## Known gaps / future work
 
@@ -268,15 +303,41 @@ STATUS.md.
   claimed rescue leaves the job locked until the 48h expiry
 - MP: per-enemy pathing not host-replicated (cosmetic drift); a mid-floor host
   migration keeps reinforcement suppression until next floor
+- **MP: peer→host intents have no ack or retry.** A lost intent is a
+  split-brain the 5s state hash structurally cannot see. Four narrow
+  back-stops cover four intent kinds; everything else is uncovered. Finding:
+  [audit F6](docs/audit/2026-09-11-p2p-plumbing.md); design:
+  [doc 39](docs/design/39-intent-reliability.md) (**design only, unapproved**)
 - Two-context MP e2e untested (Trystero needs public relays — flaky in CI)
-- Protect/counter move family unsupported (falls back per doc 07 §3)
-- Audio: menu/fanfare SFX only — no dungeon music, no per-move SFX
-- Poké floor-pickup + 'money'/'key' item categories: UNBLOCKED 2026-07-16 —
-  coin/key textures are now on the CDN (`item/Money_Yellow.None.png`,
-  `Money_Gray`, `Key_Brown`, `Key_White`; all 287 PMDO item PNGs verified
-  present). Game-side implementation still pending.
-- Weather overlays + status icons: `bg/` (25 backdrops: Haze, Leaf_Storm,
-  Fog, Sandstorm…) and `icon/` (109 glyphs) are uploaded but nothing loads
-  them — the M5 weather engine is invisible. Design + asset map:
-  [`docs/design/17-weather-overlays.md`](docs/design/17-weather-overlays.md)
+- **Raid difficulty for mixed-level parties is unsolved** — though entry is
+  now gated. The fight is still a flat wall (`RAID_DUNGEON_LEVEL = 60`, mobs
+  60→68, boss 78, nothing scales to the party), but since **#243** the row is
+  disabled until every party member is at `BALANCE.raidMinLevel` (50), on the
+  select row and re-checked on the wire. So an unprepared team can no longer
+  wander in — and a level-20 and a level-80 player still cannot raid
+  together. [Doc 18](docs/design/18-raid-balance.md) measures the gap and
+  lays out three options; its recommendation was built (#207) and reverted
+  (#239), and #243 states plainly that "doc 18 §4 stays unbuilt".
+  **Owner decision, still open**
+- ~~Protect/counter move family unsupported (falls back per doc 07 §3)~~ —
+  **shipped 2026-09-14** (doc 30 G4a): `protect` is a real entity state with
+  EoS consecutive-use decay (`entity-types.ts:42-43,265`), alongside Reflect /
+  Light Screen / Safeguard / Mist. Counter itself is still unmodelled
+- ~~Audio: menu/fanfare SFX only — no dungeon music, no per-move SFX~~ —
+  **dungeon music shipped**: `music-registry.ts` maps a BGM per theme with
+  per-dungeon overrides (`bgmForDungeon`), plus hub, plot, the eight camp
+  terrains, the Monster House ambush and the dojo. Still open: per-MOVE SFX
+  (battle SFX is by effectiveness — super-effective, critical)
+- Poké floor-pickup + 'money'/'key' item categories — **partly done**
+  (corrected 2026-09-21): `key` and `box` shipped as real item categories in
+  doc 30's G9 (2026-09-21), and `poke_money` exists as a def using
+  `Money_Yellow.None`. There is still **no `money` category** — Poké rides the
+  Vault as a `poke` good rather than as an item — so floor Poké pickup is the
+  remaining piece.
+- ~~Weather overlays + status icons: `bg/` … and `icon/` … are uploaded but
+  nothing loads them — the M5 weather engine is invisible.~~ **Both shipped
+  2026-09-14** (doc 30 A2/A3/A7): `shared/lib/dungeon/weather/weather-overlay.ts`
+  draws seven skies through `SheetLoaderService`, and
+  `shared/lib/dungeon/badges/status-badge-rig.ts` draws the `icon/` badges,
+  stat arrows and aggro markers. Doc 17 now opens with "SHIPPED".
 - Storage/team/party dialogs are functional but minimal (user OK'd menu-only)

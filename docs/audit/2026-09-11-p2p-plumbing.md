@@ -13,6 +13,16 @@
 > `floor-sync.service.spec.ts`, `table-session.service.spec.ts`. F4–F10 are
 > untouched and the worklist below still stands for them.
 
+> **Follow-up, 2026-09-21** (docs passthrough): **F6 has a design** —
+> [doc 39](../design/39-intent-reliability.md), PR #240, design only. See the
+> status box on F6 itself. F4, F5 and F7–F10 are still untouched, and the
+> `protocol.ts` / `floor-sync.service.ts` / `seq-table.ts` line numbers quoted
+> throughout this document are as of `7d68700` (2026-09-11) and have drifted;
+> trust the identifier names, not the line numbers. Also note
+> `shared/lib/multiplayer/dojo-tickets.ts` in §0's file list moved to
+> `shared/lib/economy/dojo-tickets.ts`, and `table-session.ts` is
+> `core/services/party/table-session.service.ts`.
+
 ---
 
 ## 0. Scope and method
@@ -46,8 +56,8 @@ Plus the consuming edges needed to answer "does this reach a save write":
 blocks of `dungeon.scene.ts` and `hub-world.scene.ts`, `yard-tickets.ts`,
 and `save.service.ts`'s bag/storage writers.
 
-Conventions audited against: `apps/pmd-online/CLAUDE.md` "Canonical helpers
-— never re-inline these", `guidelines/PROJECT.md` Definition of Done, and
+Conventions audited against: `CLAUDE.md` "Canonical helpers
+— never re-inline these", `../../guidelines/PROJECT.md` Definition of Done, and
 the design docs the code cites — doc 19 §1 (MP-1), doc 19 §5.1, doc 26 §5,
 doc 10 §2–§4.
 
@@ -350,6 +360,25 @@ F1/F2/F3.**
 ---
 
 ### F6 — Lost peer→host intents: the floor has two partial answers, the table has none, the dojo has none.
+
+> **Status, 2026-09-21 — still open; a design now exists.**
+> [Doc 39 — Intent reliability](../design/39-intent-reliability.md) (PR #240,
+> **design only, nothing under `src/` changed**) is the answer to this
+> finding: per-sender intent seq, a host-published `intentsSeen` watermark
+> carried as an *ordered event* so the ack inherits the reliable downstream
+> channel, host-side dedupe against that watermark, and one outbox timer
+> replacing the hand-rolled ones. Read doc 39 rather than re-deriving this
+> section; it supersedes the "canonical home" paragraph below.
+>
+> Two corrections to the text below, both from the code moving under it:
+> the floor now has **four** narrow back-stops, not two —
+> `DEFEAT_REASSERT_INTERVAL_MS`, `CLAIM_REASSERT_INTERVAL_MS`,
+> `reassertSelfFaint`, and the drift reconciler (doc 39 §1.2 tabulates them
+> with current line numbers) — and every `protocol.ts` / `floor-sync.service.ts`
+> line number quoted in this section has drifted since 2026-09-11
+> (`DEFEAT_REASSERT_INTERVAL_MS` is `protocol.ts:464` today, not `:308-314`).
+> The findings themselves still hold: the table and the dojo lobby have no
+> backstop at all.
 
 The ticket asks whether the new channels inherit the known gap (peer→host
 intents have no ack or retry, so a lost message is a permanent split-brain

@@ -1,5 +1,7 @@
 # 11 — Testing Strategy
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 Today: 4 unit specs + 2 Playwright smoke specs. The systems in this plan are
 formula- and state-machine-heavy — exactly what cheap unit tests protect.
 Policy: **every milestone lands with its tests**; this doc defines the
@@ -88,9 +90,11 @@ job lifecycle (open→claim→complete, expiry), unlock-index sanity check.
 
 ## Definition of done (M9 rolling)
 
-- [ ] Test api hook + seeded-RNG test helpers
-- [ ] Golden suites 1–3 in place
-- [ ] Per-milestone unit targets green as each milestone merges
-- [ ] E2E suites for quiz, dungeon-run, hub, persistence, status, multiplayer
-- [ ] api-time pmd module specs
-- [ ] All suites in CI
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] Test api hook + seeded-RNG test helpers
+- [x] Golden suites 1–3 in place
+- [x] Per-milestone unit targets green as each milestone merges
+- [x] E2E suites for quiz, dungeon-run, hub, persistence, status — `e2e/tests/` has all five (plus 48 more). **Not multiplayer:** a two-context Trystero suite needs public relays and is flaky in CI, so floor sync is covered by `floor-sim.spec.ts` / `table-sim.spec.ts` instead (STATUS.md "known gaps")
+- [x] api-time pmd module specs
+- [x] All suites in CI

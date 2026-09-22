@@ -1,5 +1,7 @@
 # 08 — Hub World (Pokémon Square)
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 The hub scene exists (`core/scenes/hub-world/hub-world.scene.ts`, Tiled map
 "pokemon-square-final.json", walkable player) but is a stub that auto-warps
 to the dungeon after 2s. This doc turns it into the game's home base. All hub
@@ -81,10 +83,12 @@ Three facts that follow from it and are worth having in one place:
 
 ## Definition of done (M4)
 
-- [ ] Auto-warp removed; interact triggers on mapped station tiles
-- [ ] Dungeon gate with unlock list + party confirm + enter
-- [ ] Storage + team management overlays (roster CRUD, held items)
-- [ ] Kecleon shop with seeded daily rotation + buy/sell
-- [ ] Bulletin board overlay (missions land in M6; board shell + dailies read in M4)
-- [ ] Quiz tent + conditional quiz-on-first-run flow
-- [ ] All overlays keyboard-navigable + screen-reader labeled (repo a11y bar)
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] Auto-warp removed; interact triggers on mapped station tiles
+- [x] Dungeon gate with unlock list + party confirm + enter
+- [x] Storage + team management overlays (roster CRUD, held items)
+- [x] Kecleon shop with seeded daily rotation + buy/sell
+- [x] Bulletin board overlay (missions land in M6; board shell + dailies read in M4)
+- [x] Quiz tent + conditional quiz-on-first-run flow
+- [x] All overlays keyboard-navigable + screen-reader labeled (repo a11y bar)
