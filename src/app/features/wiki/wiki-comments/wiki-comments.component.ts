@@ -2,10 +2,12 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     ElementRef,
     Injector,
     afterNextRender,
     computed,
+    effect,
     inject,
     signal,
 } from '@angular/core';
@@ -109,6 +111,7 @@ export class WikiCommentsComponent {
     private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
+    private readonly destroyRef = inject(DestroyRef);
 
     protected readonly bodyMax = WIKI_COMMENT_LIMITS.bodyMax;
     protected readonly lifetimeCap = WIKI_COMMENT_LIMITS.perUserLifetime;
@@ -164,6 +167,21 @@ export class WikiCommentsComponent {
 
     constructor() {
         void this.reload();
+
+        // Signing in without leaving the page changes every row: `isMine` is
+        // computed per viewer, and it is what the Edit/Delete affordances
+        // render from. So the list is re-read rather than left telling a
+        // player who just signed in that they own none of their own comments.
+        // First run is skipped — the constructor above already read page one.
+        let wasSignedIn = this.signedIn();
+        effect(() => {
+            const signedIn = this.signedIn();
+            if (signedIn === wasSignedIn) return;
+            wasSignedIn = signedIn;
+            this.threads.set({});
+            this.capReached.set(false);
+            void this.reload();
+        });
     }
 
     // ─── i18n ───
@@ -476,6 +494,10 @@ export class WikiCommentsComponent {
             import('../../../core/services/dialog/dialog.service'),
             import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component'),
         ]);
+        // A chunk load is long enough for the reader to have navigated away,
+        // and asking a destroyed injector for a service throws NG0205 into
+        // nothing that can catch it.
+        if (this.destroyRef.destroyed) return;
         this.injector
             .get(DialogService)
             .open(SignInDialogComponent, undefined, { scaled: false });

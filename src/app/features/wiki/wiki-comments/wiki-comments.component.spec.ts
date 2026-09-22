@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { WikiComment, WikiCommentPage } from '@singularity/pmd-contracts';
@@ -93,6 +94,26 @@ async function flush(fixture: { detectChanges(): void }): Promise<void> {
     }
 }
 
+/**
+ * Flush until something has happened, or give up.
+ *
+ * For the one action that waits on a CHUNK load rather than a resolved
+ * promise (`openSignIn`). A fixed flush count is a bet on how long esbuild's
+ * runtime takes to hand back a 170 kB module, and that bet loses on a busy
+ * runner — which is the wall-clock trap CLAUDE.md describes, in a unit spec.
+ * The bound below is a give-up, not an assertion about speed: the test fails
+ * on the expectation after it, never on the timing.
+ */
+async function flushUntil(
+    fixture: { detectChanges(): void },
+    done: () => boolean,
+): Promise<void> {
+    for (let i = 0; i < 200 && !done(); i++) {
+        await new Promise(resolve => setTimeout(resolve, 5));
+        fixture.detectChanges();
+    }
+}
+
 async function render(comments: ReturnType<typeof serviceStub>) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -135,10 +156,10 @@ describe('WikiCommentsComponent', () => {
     /**
      * `openSignIn` reaches the sign-in dialog through `import()` — the wiki is
      * a public page and does not carry the game's dialog stack until someone
-     * asks for it. That chunk load is slower than the microtask flush below,
-     * so it is warmed here: without this the click resolves after the test has
-     * already torn its TestBed down, and the failure reads as "the button did
-     * nothing" plus an NG0205 in whatever test ran next.
+     * asks for it. Warming that chunk here keeps the sign-in test to a couple
+     * of flushes instead of a couple of hundred; `flushUntil` is what makes it
+     * CORRECT either way, and the component's own destroyed-guard is what
+     * stops a late resolve landing in a torn-down TestBed.
      */
     beforeAll(async () => {
         await import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component');
@@ -161,7 +182,7 @@ describe('WikiCommentsComponent', () => {
 
             const signIn = button(host, 'story.wiki.comments.signIn');
             signIn.click();
-            await flush(fixture);
+            await flushUntil(fixture, () => dialogStub.open.mock.calls.length > 0);
             expect(dialogStub.open).toHaveBeenCalledTimes(1);
             // The game's dialog pane zooms with the canvas; this page has no
             // canvas, so it must be opened unscaled.
@@ -173,6 +194,27 @@ describe('WikiCommentsComponent', () => {
             expect((fixture.nativeElement as HTMLElement).textContent).toContain(
                 lookup('story.wiki.comments.empty'),
             );
+        });
+
+        it('re-reads the list when the reader signs in, so their own rows gain controls', async () => {
+            const session = signal(false);
+            // `isMine` is computed per viewer, so the same row answers
+            // differently once there is a token on the read.
+            const listComments = vi.fn(async () =>
+                page([comment({ id: 'mine', authorName: 'You', isMine: session() })]),
+            );
+            const comments = serviceStub({ listComments });
+            Object.defineProperty(comments, 'signedIn', { get: () => session() });
+
+            const fixture = await render(comments);
+            const host = fixture.nativeElement as HTMLElement;
+            expect(buttons(host, 'story.wiki.comments.edit')).toHaveLength(0);
+
+            session.set(true);
+            await flush(fixture);
+
+            expect(listComments).toHaveBeenCalledTimes(2);
+            expect(buttons(host, 'story.wiki.comments.edit')).toHaveLength(1);
         });
 
         it('offers a retry when the comments could not be read', async () => {
