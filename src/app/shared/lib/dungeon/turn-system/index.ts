@@ -66,6 +66,7 @@ export type {
     DungeonEndReason,
     MinimapStair,
     MinimapTrap,
+    DownedTeammate,
 } from './dungeon-turn.store';
 export { TurnEngine } from './turn-engine';
 export { CombatResolver } from './combat-resolver';

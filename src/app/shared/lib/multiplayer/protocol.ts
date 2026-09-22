@@ -252,6 +252,19 @@ export type FloorEventBody =
      */
     | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string; instanceId: string }
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
+    /**
+     * A `reviveTeammate` intent was refused: nobody is down under that id
+     * (they already stood up, or the reviver's presence saw hp<=0 before the
+     * host ordered anything). The twin of `itemClaimRejected` and for the
+     * same reason — the reviver has ALREADY spent their Reviver Seed, so a
+     * refusal has to be an EVENT rather than silence, or the seed is gone
+     * for a revive that never happened.
+     *
+     * `byPeerId` is the reviver to refund; `peerId` is the body they aimed
+     * at. Shared state is untouched (there was nothing to change), and every
+     * other client ignores it.
+     */
+    | { kind: 'reviveRejected'; peerId: string; byPeerId: string }
     | { kind: 'peerItemApplied'; targetPeerId: string; byPeerId: string; itemKey: string }
     /** A teammate's attack hit another teammate — the TARGET's client
      *  applies the reported numbers (owner authority, see attackHitPeer). */

@@ -299,29 +299,76 @@ orbs matter in MP).
 
 If a whole MP session party collapses, each logged-in member may post a
 rescue job (doc 05 §4). A live co-op revive is simpler though: a teammate
-standing on your fallen leader's tile with a Reviver Seed in bag revives at
-50% HP — in-session rescues stay P2P, cross-session rescues go through the
-server board.
+spends a Reviver Seed on your fallen leader and you come back at 50% HP —
+in-session rescues stay P2P, cross-session rescues go through the server
+board.
 
-**Verified against the code 2026-09-21 — this paragraph is accurate.**
-`tryReviveFallenTeammate` fires on the reviver's step onto the fallen tile,
-spends a `reviver_seed` (falling back to `max_reviver_seed`), and sends
-`reviveTeammate`; the host answers with an ordered `peerRevived` and the
-revived client stands up at `floor(maxHp / 2)` on the nearest free tile
-(`floor-host.ts` `revivePeer`, `dungeon.scene.ts` `handleCoopRevive`).
+**The notice comes first (owner, 2026-09-21).** A rescue nobody hears about
+cannot happen: the owner "died out of my friend's sight" and was never asked.
+One ordered `peerFainted` drives all of it, on every client on the floor —
+`dungeon.log.party.peer-down` in the log, a held HUD banner, a hollow-diamond
+minimap marker on the tile the body is on, and a 💀 chip on the party rail.
+The marker is published from the presence tick (`downedTeammates` in the turn
+store), so it tracks the shared `downed` list rather than one event, and it is
+the ONE marker not gated on explored ground: where your friend fell is party
+knowledge, not a floor discovery. Co-op only — an arena KO is doc 25 §6's
+narration.
+
+**Three ways to spend the seed, one way back up.** All of them end in the
+`reviveTeammate` intent, and the host is the only thing that decides:
+
+1. *Step onto the body* — the original path, unchanged.
+2. *Use from the bag* — with somebody down, a Reviver Seed opens a picker of
+   the bodies on this floor (name, tile, distance). **No range requirement**
+   (owner: "use and choose a teammate"); the distance is shown because it
+   tells you who you can reach afterwards, not because it gates anything.
+3. *Throw it at the body* — a downed teammate is on nobody's entity grid, so
+   the flight path is asked about the downed list separately and the seed
+   breaks on the first body it reaches. A miss lands as loot like any throw.
+
+**A refusal is an event, and the seed comes back.** Inventories are
+client-authoritative, so the reviver has already paid by the time the host
+rules. `revivePeer` therefore answers a bad target (nobody down under that id;
+a reviver who is down themselves) with `reviveRejected` — the twin of
+`itemClaimRejected` — and the reviver refunds from a per-body ledger with
+`dungeon.log.party.revive-refunded`. A LOST intent is deliberately not
+refunded here: that is the sequenced channel's job (§4, doc 39), whose retry
+carries `reviveTeammate` like any other intent and whose bounded give-up is
+the thing that refunds a consumable whose effect never landed. Rule 7 above,
+in other words — a local timer in this path would be the fourth hand-rolled
+resend, and it would hand the seed back to a player whose late `peerRevived`
+then lands, which is a duplicated item and the worse of the two bugs.
+
+**Your own seed cannot save you in a party.** A downed player's action intents
+are dropped by the host, and the engine refuses a direct `revive` use — so the
+copy says "a teammate's Reviver Seed, or the next floor" (it used to promise
+"a Reviver Seed", which reads as your own).
+
+**Verified against the code 2026-09-21 — this section is accurate.**
+`tryReviveFallenTeammate` still fires on the reviver's step onto the fallen
+tile (path 1 above), spends a `reviver_seed` (falling back to
+`max_reviver_seed`), and sends `reviveTeammate`; the bag picker and the throw
+join it at that same intent. The host answers with an ordered `peerRevived`
+and the revived client stands up at `floor(maxHp / 2)` on the nearest free
+tile (`floor-host.ts` `revivePeer`, `dungeon.scene.ts` `handleCoopRevive`).
 A downed player is a **spectator**, not a frozen client — the engine keeps
 running around them.
 
-> ⚠ **FLAGGED, owner decision — the mechanic is undiscoverable.** Nothing
-> teaches it. With no seed in the bag the log says only
-> `dungeon.log.party.peer-fallen` ("X has fallen"), which never mentions
+> ✅ **The discoverability flag raised by the 2026-09-21 audit is what this
+> section answers.** It read: "nothing teaches it — with no seed in the bag
+> the log says only `dungeon.log.party.peer-fallen`, which never mentions
 > that standing on them with a seed would help; there is no walk-up prompt,
-> no HUD affordance, and the player wiki never says how a teammate revives
-> you (`wiki.content.ts` covers fainting and Reviver Seeds but not the
-> co-op path). Options are the owner's call — a log line, a `[E]`-style
-> prompt over a fallen teammate, a wiki paragraph, or a redesign of revive
-> altogether. **This doc deliberately does not pick one**; the wiki is a
-> separate ticket after the release.
+> no HUD affordance", and it listed the owner's options. The owner picked
+> them: a log line AND a HUD banner AND a minimap marker AND a party-rail
+> chip the moment anybody falls, plus two new ways to spend the seed that do
+> not require finding the tile at all. `peer-fallen` survives as the
+> standing-on-the-body hint, which is now the last line of the funnel rather
+> than the whole of it.
+>
+> ⚠ **Still open from that flag:** the player wiki. `wiki.content.ts` covers
+> fainting and Reviver Seeds but never says a teammate can revive you, or
+> how — the separate post-release ticket the audit named, unchanged by this
+> work.
 
 ## Definition of done (M8)
 
