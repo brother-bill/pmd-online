@@ -2,9 +2,9 @@
 
 _Provenance: **written by a fleet job as a proposal**, not by the owner — fleet job #1047, 2026-09-22, from the owner's brief quoted below. **Design only: nothing under `src/` changes until the owner approves it and an implementation ticket exists.** Doc 18 is what happens when a fleet proposal is read as a work order. Three questions for the owner are at the end (§11)._
 
-**Status: W1 built (fleet job #1074, 2026-09-22), on §11's three
-recommendations — the chain road, generated art later, the ten short keys —
-pending the owner's confirmation of each.** The art keys of §9 are wired
+**Status: W1 built (fleet job #1074, 2026-09-22). §11 answered by the owner
+the same day: Q1 keep the chain, Q3 keep the short labels, Q2 is the owner's
+art decision and needs no code.** The art keys of §9 are wired
 behind a per-asset load check, so W2 is an upload, not a code change. Audited
 against `main` @ `38110cd`.
 
@@ -944,6 +944,12 @@ Stated because a map looks like it should change more than it does:
 ---
 
 ## §11 Three questions for the owner
+
+**Answered by the owner, 2026-09-22:** "the world map is good as designed
+and can be improved or built on later." Q1 — (a), keep the single road.
+Q3 — (a), keep the ten short labels in en/es/ja. Q2 — the owner's decision
+when the art is made; no code change either way (the keys are wired and
+load-checked). The questions are kept below as they were asked.
 
 **Q1 — the road is a straight line. Keep it, or fork it?**
 Every region's `travel` gate names exactly its predecessor, so the ten regions
