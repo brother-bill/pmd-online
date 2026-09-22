@@ -19,6 +19,14 @@ export interface AwakeningContext {
     director: CutsceneDirector;
     script: StoryScript;
     say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
+    /**
+     * Keep the story box up for the whole of `work` (`StorySayService.hold`).
+     * Wrap a passage whose pauses belong to the conversation — otherwise the
+     * box closes at the first `wait()` and reopens for the next line, which
+     * is a rebuilt panel and a re-decoded portrait between two sentences of
+     * one speaker.
+     */
+    hold<T>(work: () => Promise<T>): Promise<T>;
     waypoint(name: 'gate' | 'spawn', dx?: number, dy?: number): StagePoint;
     /** The staged hero replaces the live player sprite for the scene. */
     setPlayerVisible(visible: boolean): void;
@@ -238,19 +246,28 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
     ]);
     const saidYes = picks[AWAKENING_CHOICE_ID] === 'yes';
 
-    if (saidYes) {
-        // ─── 5a. AKHTOOP ───
-        await bounded(director.wait(400));
-        await ctx.say([script.partner('story.act1.awakening.reply.yes.1', 'Angry')]);
-        // The spit lands; the hero gets the '!' (sfx rides the exclaim hook)
-        await bounded(director.exclaim(hero.sprite));
-        await bounded(director.wait(500));
-        await ctx.say([script.partner('story.act1.awakening.reply.yes.2')]);
-    } else {
-        // ─── 5b. Not Anthony ───
-        await bounded(director.wait(600));
-        await ctx.say([script.partner('story.act1.awakening.reply.no.1')]);
-    }
+    // Both replies are ONE held passage. The Partner never stops speaking
+    // here — the beat before the spit, the '!' over the hero, the beat after
+    // it are all punctuation inside their answer, and the box is supposed to
+    // stay up through them with the face just swapping emotion. Unheld, each
+    // `wait()` closed the panel and the next line reopened it: the reported
+    // flicker around AKHTOOP. The walk-off below is deliberately OUTSIDE the
+    // hold, because that one really is staging and wants a clear screen.
+    await ctx.hold(async () => {
+        if (saidYes) {
+            // ─── 5a. AKHTOOP ───
+            await bounded(director.wait(400));
+            await ctx.say([script.partner('story.act1.awakening.reply.yes.1', 'Angry')]);
+            // The spit lands; the hero gets the '!' (sfx rides the exclaim hook)
+            await bounded(director.exclaim(hero.sprite));
+            await bounded(director.wait(500));
+            await ctx.say([script.partner('story.act1.awakening.reply.yes.2')]);
+        } else {
+            // ─── 5b. Not Anthony ───
+            await bounded(director.wait(600));
+            await ctx.say([script.partner('story.act1.awakening.reply.no.1')]);
+        }
+    });
 
     // ─── 6. The walk-off, into the distance ───
     // Either answer ends the same way: the Partner leaves toward the gate

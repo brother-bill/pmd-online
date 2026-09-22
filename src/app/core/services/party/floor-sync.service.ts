@@ -9,6 +9,8 @@ import {
     engagedPeers,
     floorItemLedger,
     floorStateHash,
+    floorTrapLedger,
+    trapReportWatermark,
     initialFloorState,
     isDowned,
     isItemClaimed,
@@ -29,6 +31,7 @@ import {
 import type {
     FloorItemInstance,
     FloorSimState,
+    FloorTrapState,
 } from '../../../shared/lib/multiplayer/floor-state';
 import type { PeerVitals } from '../../../shared/lib/multiplayer/floor-host';
 import type { DojoMatchResult, DojoMatchState } from '../../../shared/lib/multiplayer/dojo-match';
@@ -41,6 +44,7 @@ import type {
     GridPos,
     ReplicatedHit,
     PeerVfxHit,
+    TrapOutcome,
 } from '../../../shared/lib/multiplayer/protocol';
 import {
     CLAIM_REASSERT_INTERVAL_MS,
@@ -51,6 +55,8 @@ import {
     SWEEP_STRIKES_GONE,
     SWEEP_STRIKES_HUB,
     SWEEP_STRIKES_OTHER_FLOOR,
+    TRAP_REASSERT_INTERVAL_MS,
+    TRAP_REASSERT_MAX_TRIES,
 } from '../../../shared/lib/multiplayer/protocol';
 import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
 
@@ -78,6 +84,31 @@ export interface RoundPeerStatus {
     downed: boolean;
     /** Sparring team id (doc 25 §4); absent in co-op and for spectators. */
     team?: string;
+}
+
+/**
+ * One trap resolution, in the shape both ends of the wire use (doc 30 §1.2).
+ *
+ * The REPORTER hands this to `reportTrap` after its own sim has run the trap;
+ * every other client receives the same object through `onTrapResolved` and
+ * makes its floor agree. Same object both ways on purpose: a trap that meant
+ * two different things depending on which side of the wire you read it from
+ * is the bug this ticket exists to fix.
+ */
+export interface ReplicatedTrap {
+    /** Who resolved it. Absent on the way out — the wire stamps it. */
+    byPeerId?: string;
+    at: GridPos;
+    trapType: string;
+    outcome: TrapOutcome;
+    /** The player it fired on, when the stepper was somebody's leader. */
+    targetPeerId?: string;
+    /** The replicated enemy it fired on (host-resolved enemy steps). */
+    targetEnemyId?: string;
+    /** Statuses the resolver actually applied to a SHARED target. */
+    status?: string[];
+    /** Stat-stage / travel-speed deltas it actually applied to one. */
+    boosts?: Record<string, number>;
 }
 
 /**
@@ -349,6 +380,10 @@ export class FloorSyncService {
         // be a `markLooted(state.claimedItems)` inside the scene, which knew
         // about claims but not about drops.
         this.syncFloorItems();
+        // …and the trap half of the adoption, the same way and for the same
+        // reason: a cold joiner generated this floor's traps from the run
+        // seed, so what it needs is what the party has walked onto since.
+        this.syncFloorTraps();
         this.onFloorAdopted?.(snapshot);
         this.refreshRoundSignals();
     }
@@ -383,6 +418,30 @@ export class FloorSyncService {
     >();
     /** Our own KO awaiting the host's ordered echo — see reassertSelfFaint. */
     private faintReport: { by?: string; sentAt: number } | null = null;
+    /**
+     * Our own trap reports, by `reportId`, awaiting the host's ordered
+     * `trapResolved` (doc 30 §1.2, reliability per doc 39 §1.2's taxonomy).
+     *
+     * A lost one is unrecoverable on its own and invisible to the state hash
+     * — the event was never issued, so every client agrees on everything
+     * that WAS — and it leaves the party disagreeing about which traps are
+     * visible and which are still on the floor at all. So an unconfirmed
+     * report is re-asserted until the watermark passes it, bounded by
+     * `TRAP_REASSERT_MAX_TRIES` so a report the host refuses outright (we
+     * are not in its roster) stops rather than hammering forever.
+     */
+    private readonly pendingTrapReports = new Map<
+        number,
+        { intent: FloorIntent & { kind: 'trapSprung' }; sentAt: number; tries: number }
+    >();
+    /**
+     * Per-FLOOR trap-report counter (1-based), the sender's half of the
+     * dedupe pair. Reset with the floor and re-anchored past whatever the
+     * shared state already remembers about us (doc 39 §2.7) — a peer that
+     * re-enters the same floor would otherwise restart at 1 under a
+     * watermark of 12 and be silently muted for the rest of it.
+     */
+    private trapReportSeq = 0;
 
     private readonly _round = signal(0);
     private readonly _myTurn = signal(true);
@@ -483,6 +542,21 @@ export class FloorSyncService {
      * makes a mid-floor joiner see exactly the items still unclaimed.
      */
     onFloorItemsSynced?: (ledger: { at: GridPos; item: FloorItemInstance }[]) => void;
+    /**
+     * A teammate's floor resolved a trap (doc 30 §1.2). Fires on every
+     * client EXCEPT the reporter — whose own sim already ran it — so the
+     * tile is revealed, drawn, and (when it was smashed) taken off the
+     * floor everywhere at once, and a shared target gets the resolved
+     * status/stage effect rather than a re-rolled one.
+     */
+    onTrapResolved?: (trap: ReplicatedTrap) => void;
+    /**
+     * The shared TRAP ledger changed wholesale — a joiner's first snapshot,
+     * or a heal after a desync. The twin of `onFloorItemsSynced`: the floor
+     * itself is seeded and identical everywhere, so only what the party has
+     * walked onto since has to be reconciled.
+     */
+    onFloorTrapsSynced?: (ledger: { at: GridPos; trap: FloorTrapState }[]) => void;
     /**
      * Somebody (maybe us) robbed this floor's Kecleon shop (doc 30 §1.3) —
      * every client turns its shopkeeper hostile off this ordered event, and
@@ -793,6 +867,7 @@ export class FloorSyncService {
                 // and the heal for a client whose `claimItem` was lost —
                 // the one divergence the event stream itself cannot repair.
                 this.syncFloorItems();
+                this.syncFloorTraps();
                 this.refreshRoundSignals();
             });
         };
@@ -813,6 +888,7 @@ export class FloorSyncService {
             // Runs on EVERY client, host or not — unlike the presence sweep
             // below it, an unanswered claim is a non-host's problem.
             this.reassertPendingClaims();
+            this.reassertPendingTrapReports();
             this.sweepDepartedPeers();
         }, FLOOR_SWEEP_INTERVAL_MS);
         this.armRoundTimer();
@@ -874,6 +950,14 @@ export class FloorSyncService {
         this.state = null;
         this.host = null;
         this.pendingClaims.clear();
+        // A trap report belongs to the floor it was sprung on (doc 39 §2.7):
+        // the seq space is per floor and the next floor's watermarks start
+        // empty, so anything still in flight across the transition is
+        // genuinely lost — correctly, since the tile it named is gone.
+        this.pendingTrapReports.clear();
+        this.trapReportSeq = 0;
+        this.onTrapResolved = undefined;
+        this.onFloorTrapsSynced = undefined;
         this.faintReport = null;
         this.lastActions.clear();
         this.sweepStrikes.clear();
@@ -1060,6 +1144,25 @@ export class FloorSyncService {
             .sort();
     }
 
+    /**
+     * The shared trap ledger, flattened — what the floor has AGREED about
+     * its traps (doc 30 §1.2). Exposed for `__pmdTestApi.floorTraps()` so
+     * two tabs can be asked the same question: a trap one client can see (or
+     * has smashed) and the other cannot is exactly the bug this ledger
+     * exists to prevent, and it is invisible from inside one browser.
+     */
+    trapLedger(): { x: number; y: number; trapType: string; gone: boolean }[] {
+        if (!this.state) return [];
+        return floorTrapLedger(this.state)
+            .map(entry => ({
+                x: entry.at.x,
+                y: entry.at.y,
+                trapType: entry.trap.trapType,
+                gone: entry.trap.gone === true,
+            }))
+            .sort((a, b) => a.x - b.x || a.y - b.y);
+    }
+
     /** Series verdict once a best-of has been taken, else null. */
     seriesWinnerTeam(): string | null {
         const match = this.state?.match;
@@ -1110,6 +1213,97 @@ export class FloorSyncService {
             }
         }
         this.onFloorItemsSynced?.(floorItemLedger(this.state));
+    }
+
+    /**
+     * Hand the whole TRAP ledger to the scene, and re-anchor our own report
+     * counter past whatever the shared state already remembers about us.
+     *
+     * The re-anchor has to happen HERE, on the way in, and before anything
+     * drains the pending reports (doc 39 §2.7): a peer that left and came
+     * back restarts its counter at 1, and every report it then made would be
+     * at or below the host's watermark and deduped into silence.
+     */
+    private syncFloorTraps(): void {
+        if (!this.state) return;
+        const watermark = trapReportWatermark(this.state, this.session.selfId);
+        this.trapReportSeq = Math.max(this.trapReportSeq, watermark);
+        for (const reportId of [...this.pendingTrapReports.keys()]) {
+            if (reportId <= watermark) this.pendingTrapReports.delete(reportId);
+        }
+        this.onFloorTrapsSynced?.(floorTrapLedger(this.state));
+    }
+
+    /**
+     * Our sim resolved a trap — the host orders it for the whole floor
+     * (doc 30 §1.2). Costs no action: the step that carried the stepper onto
+     * it already spent one.
+     *
+     * Reported for every outcome, the fail-to-trigger ones included. A trap
+     * sensed by a Trap Seer or drifted over by a floater is REVEALED on our
+     * floor, so it has to be revealed on everyone's — half a party routing
+     * around a trap the other half cannot see is the same bug as the trap
+     * itself not travelling.
+     */
+    reportTrap(trap: ReplicatedTrap): void {
+        if (!this.state) return;
+        const intent = {
+            kind: 'trapSprung' as const,
+            reportId: ++this.trapReportSeq,
+            at: { ...trap.at },
+            trapType: trap.trapType,
+            outcome: trap.outcome,
+            targetPeerId: trap.targetPeerId,
+            targetEnemyId: trap.targetEnemyId,
+            status: trap.status?.length ? [...trap.status] : undefined,
+            boosts:
+                trap.boosts && Object.keys(trap.boosts).length > 0
+                    ? { ...trap.boosts }
+                    : undefined,
+        };
+        this.pendingTrapReports.set(intent.reportId, {
+            intent,
+            sentAt: Date.now(),
+            tries: 1,
+        });
+        this.submitIntent(intent);
+    }
+
+    /**
+     * Re-send trap reports the host has not ordered yet. Same back-stop and
+     * the same cadence as the claim re-assert above, and safe for the same
+     * reason the claim one is: the host dedupes on our per-sender
+     * `reportId`, so a repeat of a report it already applied produces
+     * nothing at all rather than a second trap going off.
+     *
+     * Bounded, unlike the claim loop, because a trap report can be refused
+     * for a reason that will never change (we are not in the host's roster).
+     * At the bound we stop and let the trap ledger in the next host snapshot
+     * heal the tile — there is nothing to refund, the effect already
+     * happened here, and doc 39 §3.1 puts every REPORT in the "lost" column.
+     */
+    private reassertPendingTrapReports(): void {
+        if (!this.state || this._desync() || this.recovery) return;
+        if (this.pendingTrapReports.size === 0) return;
+        const watermark = trapReportWatermark(this.state, this.session.selfId);
+        const now = Date.now();
+        for (const [reportId, pending] of [...this.pendingTrapReports]) {
+            if (reportId <= watermark) {
+                this.pendingTrapReports.delete(reportId);
+                continue;
+            }
+            if (now - pending.sentAt < TRAP_REASSERT_INTERVAL_MS) continue;
+            if (pending.tries >= TRAP_REASSERT_MAX_TRIES) {
+                mplog('resync', `trap report #${reportId} gave up — waiting for a snapshot`);
+                this.pendingTrapReports.delete(reportId);
+                continue;
+            }
+            pending.sentAt = now;
+            pending.tries++;
+            // Verbatim, `reportId` included — a retry that renumbered itself
+            // would be a NEW report to the host and spring the trap twice.
+            this.submitIntent({ ...pending.intent });
+        }
     }
 
     /**
@@ -1514,6 +1708,41 @@ export class FloorSyncService {
 
         if (event.body.kind === 'shopTurnedHostile') {
             this.onShopTurnedHostile?.(event.body.byPeerId);
+        }
+
+        // A trap resolved somewhere on the floor (doc 30 §1.2).
+        //
+        // Gated on the reducer having actually TAKEN it — `trapResolved`
+        // no-ops at or below the reporter's watermark, and a re-asserted
+        // report that arrives after the original landed must reveal nothing
+        // twice and, above all, must not fire a second effect on a shared
+        // enemy. Checking the watermark rather than the event is the same
+        // trick `matchEnded` uses on `state.match !== before.match`.
+        if (event.body.kind === 'trapResolved') {
+            const body = event.body;
+            const applied =
+                trapReportWatermark(this.state, body.byPeerId) >
+                trapReportWatermark(before, body.byPeerId);
+            if (body.byPeerId === this.session.selfId) {
+                // Ordered at last — stop re-asserting this one and every
+                // earlier report, which the host's contiguous watermark has
+                // necessarily passed too.
+                for (const reportId of [...this.pendingTrapReports.keys()]) {
+                    if (reportId <= body.reportId) this.pendingTrapReports.delete(reportId);
+                }
+            } else if (applied) {
+                // Everyone EXCEPT the reporter, whose own sim already ran it.
+                this.onTrapResolved?.({
+                    byPeerId: body.byPeerId,
+                    at: { ...body.at },
+                    trapType: body.trapType,
+                    outcome: body.outcome,
+                    targetPeerId: body.targetPeerId,
+                    targetEnemyId: body.targetEnemyId,
+                    status: body.status,
+                    boosts: body.boosts,
+                });
+            }
         }
 
         if (event.body.kind === 'peerItemApplied') {

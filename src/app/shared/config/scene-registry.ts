@@ -51,6 +51,27 @@ export interface SceneRegistryEntry {
      * `keydown-ENTER` handler without saying so on this line.
      */
     claimsEnter?: boolean;
+    /**
+     * The Tab / START menu (doc 08) is available on this scene.
+     *
+     * `HubMenuComponent` is mounted ONCE, outside the overlay's scene switch,
+     * the way fishing and the note highway are — it used to be mounted only
+     * under `HubWorldScene`, and since the component is where Tab and START
+     * are bound, the menu simply did not exist in the districts, the Stadium,
+     * the plot or the house (owner, 2026-09-22: "Tab does nothing outside the
+     * square"). This column is what the one mounted component asks instead.
+     *
+     * The rule: a town-side scene, i.e. a `world` scene that is not the
+     * dungeon — the floor has its own ground menu on the same key
+     * (`dungeon-ground-menu.component.ts`), and two menus on one Tab is the
+     * collision this flag exists to keep declared in one place. Pre-game
+     * scenes have no bag, no team and no leader to show.
+     *
+     * Declared per entry rather than derived from `world && key !== Dungeon`
+     * so that a new scene has to answer the question — the same reason
+     * `claimsEnter` is a column and not a scan.
+     */
+    hubMenu?: boolean;
 }
 
 /**
@@ -79,26 +100,37 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         locationKey: 'story.party.location.hub',
         // Enter opens the dungeon gate here (hub-world.scene.ts).
         claimsEnter: true,
+        hubMenu: true,
     },
-    { key: Scenes.HomeRoom, world: true, presence: 'plot', locationKey: 'story.party.location.plot' },
+    {
+        key: Scenes.HomeRoom,
+        world: true,
+        presence: 'plot',
+        locationKey: 'story.party.location.plot',
+        hubMenu: true,
+    },
+    // The floor has its own ground menu on Tab — see `hubMenu`.
     { key: Scenes.Dungeon, world: true, presence: 'dungeon' },
     {
         key: Scenes.Plot,
         world: true,
         presence: 'plot',
         locationKey: 'story.party.location.plot',
+        hubMenu: true,
     },
     {
         key: Scenes.DistrictNorth,
         world: true,
         presence: 'north',
         locationKey: 'story.party.location.north',
+        hubMenu: true,
     },
     {
         key: Scenes.DistrictSouth,
         world: true,
         presence: 'south',
         locationKey: 'story.party.location.south',
+        hubMenu: true,
     },
     /**
      * The Stadium (doc 26 §10.4/§10.6).
@@ -129,6 +161,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         locationKey: 'story.party.location.club',
         // Enter is one of the club's three "use it" keys (club.scene.ts).
         claimsEnter: true,
+        hubMenu: true,
     },
 ];
 
@@ -163,4 +196,21 @@ export function presenceForScene(key: string): PresenceLocation | undefined {
  */
 export function sceneClaimsEnter(key: string): boolean {
     return SCENE_REGISTRY.find(entry => entry.key === key)?.claimsEnter === true;
+}
+
+/** Scene keys the Tab / START menu opens on (the town-side scenes). */
+export const HUB_MENU_SCENES: readonly string[] = SCENE_REGISTRY.filter(
+    entry => entry.hubMenu,
+).map(entry => entry.key);
+
+/**
+ * True when the Tab / START menu belongs on this scene (see `hubMenu`).
+ *
+ * An unknown key — a scene that is not registered at all — reads as "no
+ * menu", which is the safe answer here and the opposite of the default
+ * `sceneClaimsEnter` takes: this one decides whether Tab is SWALLOWED, and
+ * a swallowed Tab on an unknown scene is a keyboard trap (WCAG 2.1.2).
+ */
+export function sceneHasHubMenu(key: string | undefined): boolean {
+    return SCENE_REGISTRY.find(entry => entry.key === key)?.hubMenu === true;
 }

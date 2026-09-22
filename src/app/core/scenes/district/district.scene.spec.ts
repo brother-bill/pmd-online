@@ -388,6 +388,37 @@ describe('a district scene reads its map (doc 32 §2)', () => {
     });
 
     it.each([
+        ['the stadium', Scenes.Club, 'stadium'],
+        ['the quiz tent', Scenes.PersonalityQuiz, 'quiz'],
+    ] as const)('leaving %s puts the player back at its door', (_label, from, anchor) => {
+        // The bug both rows are here for: a room that hands back with
+        // `{ from: <its scene key> }` and no row in `spawns` resolves to
+        // `spawnDefault` — the carved south opening at the bottom of the map
+        // — so leaving the stadium on the west lawn, or retaking the quiz at
+        // the tent, walked the player the whole district again.
+        const mounted = mountDistrictMap(fakeScene() as never, NORTH_DESCRIPTOR, north, { from });
+        const door = mounted.data.anchors.get(anchor)!;
+
+        expect(mounted.spawn).not.toEqual(NORTH_DESCRIPTOR.spawnDefault);
+        expect(mounted.spawn).toEqual(NORTH_DESCRIPTOR.spawnFallbacks![from]);
+        // Out of the door and on the near side of it: within the one walk-up
+        // radius, so the prompt is still offered, and SOUTH of the keeper, so
+        // the player is looking away from the door they came out of.
+        expect(Math.hypot(mounted.spawn.x - door.x, mounted.spawn.y - door.y)).toBeLessThan(
+            BALANCE.walkUpPromptRadiusPx,
+        );
+        expect(mounted.spawn.y).toBeGreaterThan(door.y);
+        expect(mounted.facing).toBe('down');
+        // Named as well as placed. The map's "Stations" layer is PMDO's
+        // interactables — where a keeper STANDS — and ships no point for the
+        // ground beside one, so the fallback row is what stands today; the
+        // name is there for a re-cut that does ship it, which would take over
+        // without this table changing.
+        expect(NORTH_DESCRIPTOR.spawns![from]).toBeTruthy();
+        expect(mounted.data.anchors.has(NORTH_DESCRIPTOR.spawns![from])).toBe(false);
+    });
+
+    it.each([
         ['plot', 'right', { x: 20, y: 306 }],
         ['north', 'down', { x: 506, y: 96 }],
         ['south', 'up', { x: 524, y: 656 }],

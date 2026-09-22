@@ -31,10 +31,16 @@ import type { AllyTactic, InventoryItem, LogLine } from '../../../lib/dungeon/tu
 import {
     downedTargetRows,
     itemNeedsPartyTarget,
+    itemRestoresOneMove,
     itemRevivesTeammate,
+    moveRestoreRows,
     partyTargetRows,
 } from '../../../lib/items/item-target';
-import type { PartyTargetMember, PartyTargetRow } from '../../../lib/items/item-target';
+import type {
+    MoveRestoreRow,
+    PartyTargetMember,
+    PartyTargetRow,
+} from '../../../lib/items/item-target';
 import { megaEligibility } from '../../../lib/pokemon-data';
 import { canLearnMove, canLinkAt, linkBoxRequiredAt } from '../../../lib/dungeon/progression';
 import { BALANCE } from '../../../config/balance.config';
@@ -43,6 +49,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import {
     LINK_BOX_ITEM_ID,
@@ -77,6 +84,16 @@ type MenuState =
      * one row type serves both.
      */
     | 'use-target'
+    /**
+     * WHICH MOVE an Elixir tops up (owner, 2026-09-22). The second half of
+     * "use this on…": a single-move PP item used to pick the first depleted
+     * slot on its own, which spent a 10-PP drink on whatever happened to be
+     * first rather than on the move the player is about to need. Opens after
+     * the target picker when there is one, and straight from Use when there
+     * is not (a solo run). A Max Elixir never opens it — it reaches every
+     * slot, so there is nothing to choose.
+     */
+    | 'restore-move'
     /** Party roster: one row per ally, showing its standing order. */
     | 'party'
     /** One ally: Tactics / Switch to them (doc 30 §1.5). */
@@ -159,11 +176,21 @@ const PAD_ACTIONS = {
                 (click)="openParty()">
                 Party
             </button>
-            @if (canRest()) {
+            <!-- The numbers behind the HUD's two arrows (doc 30 §3.1): every
+                 stage, the action-speed rule in words, and each active
+                 modifier with what it contributes. -->
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 6"
                 (mouseenter)="selectIndex(6)"
+                (click)="openStatus()">
+                {{ t('story.status.open') }}
+            </button>
+            @if (canRest()) {
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 7"
+                (mouseenter)="selectIndex(7)"
                 (click)="doRest()">
                 Rest (save & leave)
             </button>
@@ -366,7 +393,25 @@ const PAD_ACTIONS = {
                 <span class="item-count">{{ targetFact(row) }}</span>
             </button>
             }
-            } @case ('give-target') {
+            } @case ('restore-move') {
+            <!-- One row per move slot, in slot order — the same four rows the
+                 Moves page shows, with the PP column that matters here. A full
+                 slot is aria-disabled rather than removed (doc 29 §3.2): the
+                 PP a move already has is exactly what a player is comparing. -->
+            <div class="menu-title">{{ t('story.bag.restore.title') }}</div>
+            @for (row of restoreRows(); track row.name; let i = $index) {
+            <button
+                class="menu-item move-item"
+                [class.selected]="selectedIndex() === i"
+                [class.refused]="row.disabled"
+                [attr.aria-disabled]="row.disabled ? 'true' : null"
+                [attr.aria-label]="restoreAriaLabel(row)"
+                (mouseenter)="selectIndex(i)"
+                (click)="restoreMove(row.name)">
+                <span class="item-name">{{ row.name }}</span>
+                <span class="move-pp">{{ targetFact(row) }}</span>
+            </button>
+            } } @case ('give-target') {
             <div class="menu-title">Give to…</div>
             @for (member of giveTargets(); track member.id; let i = $index) {
             <button
@@ -504,9 +549,9 @@ export class DungeonGroundMenuComponent {
             !!megaEligibility(p.speciesName, p.heldItem, p.moves)
         );
     });
-    /** Menu index of the Mega Evolve entry (after Options / optional Rest). */
+    /** Menu index of the Mega Evolve entry (after Status / optional Rest). */
     protected megaIndex(): number {
-        return this.canRest() ? 7 : 6;
+        return this.canRest() ? 8 : 7;
     }
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
@@ -555,6 +600,12 @@ export class DungeonGroundMenuComponent {
         }
         if (state === 'link-moves') {
             return this.linkHint();
+        }
+        if (state === 'restore-move') {
+            // What the move DOES, exactly as the Moves page describes it —
+            // which is how a player decides the PP is worth spending here.
+            const row = this.restoreRows()[idx];
+            return row ? describeMove(row.name) : '';
         }
         if (state === 'items' || state === 'throw') {
             const item = this.inventoryItems()[idx];
@@ -721,14 +772,46 @@ export class DungeonGroundMenuComponent {
         return row.isLeader ? `${row.name} ${this.t('story.bag.target.you')}` : row.name;
     }
 
-    /** The one relevant fact, translated (its stat-name param nests). */
-    protected targetFact(row: PartyTargetRow): string {
+    /**
+     * The one relevant fact, translated (its stat-name param nests). Takes the
+     * FACT rather than a row flavour, so the move-restore rows below render
+     * their PP line through the same translator as the target rows above.
+     */
+    protected targetFact(row: { fact: LogLine }): string {
         return translateLine(row.fact, (key, params) => this.t(key, params));
     }
 
     /** Name and fact in one string — a reader gets what the two columns say. */
     protected targetAriaLabel(row: PartyTargetRow): string {
         return `${this.plainTargetName(row)}, ${this.targetFact(row)}`;
+    }
+
+    // ─── Restore which move? : the Elixir's move picker (owner, 2026-09-22) ───
+
+    /**
+     * Who the open move picker is about: the party member `use-target` chose,
+     * or null for the leader — which is also what an action with no `targetId`
+     * means, so the two stay one answer.
+     */
+    private readonly restoreTargetId = signal<string | null>(null);
+
+    /**
+     * The slots the picker offers, read off the SAME entity snapshot the Moves
+     * page renders: one list of moves in one order, whether you are picking
+     * one to cast or one to top up.
+     */
+    protected readonly restoreRows = computed<MoveRestoreRow[]>(() => {
+        const id = this.restoreTargetId();
+        const leader = this.store.playerEntity();
+        const entity = id
+            ? [leader, ...this.store.allyEntities()].find(member => member?.id === id)
+            : leader;
+        return moveRestoreRows(entity?.moveSlots ?? []);
+    });
+
+    /** "Ember, 10/35 PP" — the two columns as one string for a reader. */
+    protected restoreAriaLabel(row: MoveRestoreRow): string {
+        return `${row.name}, ${this.targetFact(row)}`;
     }
 
     private readonly tacticList = viewChild<ElementRef<HTMLElement>>('tacticList');
@@ -1208,6 +1291,19 @@ export class DungeonGroundMenuComponent {
         this.dialogService.open(AudioSettingsDialogComponent);
     }
 
+    /**
+     * The Status panel (doc 30 §3.1) for the LEADER — the Pokémon whose
+     * arrows the HUD is drawing, and the one whose stages the player is about
+     * to plan a turn around. `openStatusPanel` is shared with the HUD's own
+     * entry point so the two can never open a differently-fed panel.
+     */
+    protected openStatus(): void {
+        this.closeMenu();
+        const leader = this.store.playerEntity();
+        if (!leader) return;
+        openStatusPanel(this.dialogService, leader, this.store.currentWeather());
+    }
+
     /** Park the run on the expedition board and head home (doc 05 §4). */
     protected doRest(): void {
         this.closeMenu();
@@ -1287,6 +1383,10 @@ export class DungeonGroundMenuComponent {
             this.openUseTargets(def.effect.kind === 'teach-move' ? def.effect.move : null);
             return;
         }
+        // No "who?" to ask — but an Elixir still has a "which move?" to ask,
+        // and a solo run is exactly where the old automatic pick spent the
+        // drink on whatever slot happened to be first.
+        if (this.openRestoreMove(null)) return;
         this.actionService.submitAction({ type: 'useItem', itemKey: this.pendingItemKey() });
         this.closeMenu();
     }
@@ -1336,10 +1436,60 @@ export class DungeonGroundMenuComponent {
             this.playSound('menuCancel');
             return;
         }
+        // A party member who is about to drink an Elixir gets the second
+        // question before anything commits; a body never does — a fallen
+        // teammate is revived on their own client, where their moves are.
+        if (!row.peerId && this.openRestoreMove(targetId)) return;
         this.actionService.submitAction({
             type: 'useItem',
             itemKey: this.pendingItemKey(),
             ...(row.peerId ? { targetPeerId: row.peerId } : { targetId }),
+        });
+        this.closeMenu();
+    }
+
+    /**
+     * Open "Restore which move?" for `targetId` (null = the leader), and say
+     * whether it opened — the caller commits the use when it did not.
+     *
+     * Two items decline it: anything that is not a single-move PP item, and a
+     * Pokémon with no move slots to show. A target whose moves are all FULL
+     * still opens it: every row says "PP already full" in its own words, which
+     * is the answer the player came for, and it is one Escape away — where a
+     * silent commit would have spent the turn to print one line.
+     */
+    private openRestoreMove(targetId: string | null): boolean {
+        if (!itemRestoresOneMove(getItemDef(this.pendingItemKey()))) return false;
+        this.restoreTargetId.set(targetId);
+        if (this.restoreRows().length === 0) return false;
+        this.pushMenu('restore-move');
+        return true;
+    }
+
+    /**
+     * Commit the use, on this move. The chosen slot rides the action rather
+     * than being asked for while the turn resolves, so item use stays ONE
+     * committed action for turn order; the engine re-checks the slot and keeps
+     * the item if it has filled up in the meantime.
+     */
+    protected restoreMove(moveName: string): void {
+        const row = this.restoreRows().find(candidate => candidate.name === moveName);
+        if (!row) return;
+        if (row.disabled) {
+            // Refused in the same channel — and with the row's OWN fact — as a
+            // refused target row, rather than costing a turn to say it.
+            this.store.addMessage(
+                logLine('story.bag.target.refused', { name: row.name, reason: row.fact }),
+            );
+            this.playSound('menuCancel');
+            return;
+        }
+        const targetId = this.restoreTargetId();
+        this.actionService.submitAction({
+            type: 'useItem',
+            itemKey: this.pendingItemKey(),
+            ...(targetId ? { targetId } : {}),
+            targetMove: moveName,
         });
         this.closeMenu();
     }
@@ -1468,7 +1618,8 @@ export class DungeonGroundMenuComponent {
                 else if (idx === 3) this.doWait();
                 else if (idx === 4) this.openAudioSettings();
                 else if (idx === 5) this.openParty();
-                else if (idx === 6 && this.canRest()) this.doRest();
+                else if (idx === 6) this.openStatus();
+                else if (idx === 7 && this.canRest()) this.doRest();
                 else if (idx === this.megaIndex() && this.canMega()) this.doMegaEvolve();
                 break;
             case 'party': {
@@ -1511,6 +1662,11 @@ export class DungeonGroundMenuComponent {
                 if (rows[idx]) this.useOnTarget(rows[idx].id);
                 break;
             }
+            case 'restore-move': {
+                const rows = this.restoreRows();
+                if (rows[idx]) this.restoreMove(rows[idx].name);
+                break;
+            }
             case 'give-target': {
                 const targets = this.giveTargets();
                 if (targets[idx]) {
@@ -1538,7 +1694,7 @@ export class DungeonGroundMenuComponent {
     private getItemCount(): number {
         switch (this.menuState()) {
             case 'main':
-                return (this.canRest() ? 7 : 6) + (this.canMega() ? 1 : 0);
+                return (this.canRest() ? 8 : 7) + (this.canMega() ? 1 : 0);
             case 'moves':
                 return this.moveSlots().length + (this.canArrangeLinks() ? 1 : 0);
             case 'link-moves':
@@ -1558,6 +1714,8 @@ export class DungeonGroundMenuComponent {
                 return 0;
             case 'use-target':
                 return this.useTargets().length;
+            case 'restore-move':
+                return this.restoreRows().length;
             case 'give-target':
                 return this.giveTargets().length;
             default:

@@ -13,6 +13,7 @@ import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
 import { logLine, type AddMessage, type LogLine } from './log-line';
+import { statLabel } from './stat-label';
 import {
     floatsOverGround,
     hasAfflictingStatus,
@@ -227,31 +228,12 @@ const noEffect = (target: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.no-effect', { target: target.speciesName });
 
 /**
- * A stat's display name, as a NESTED log line so it translates with the
- * sentence around it. Both stage scales feed in here: the mainline dex keys
- * (`spa`/`spd`/`spe`) and the PMD stage keys the replication path carries
- * (`spAtk`/`spDef`/`speed`), which is why the map holds both spellings.
- *
- * Exported because the bag's item-target picker names the stat a vitamin
- * moves (`item-target.ts`), and a second table of stat names would be a
- * second place for `maxHp` to be missing from.
+ * A stat's display name — the ONE table, now next to nothing else
+ * (`stat-label.ts`) so a caller that only wants the word "Attack" does not
+ * have to import the damage resolver to get it. Re-exported here because
+ * everything that named a stat used to import it from this file.
  */
-export function statLabel(stat: string): LogLine {
-    const slug: Record<string, string> = {
-        atk: 'atk',
-        def: 'def',
-        spa: 'spAtk',
-        spd: 'spDef',
-        spe: 'speed',
-        spAtk: 'spAtk',
-        spDef: 'spDef',
-        speed: 'speed',
-        maxHp: 'maxHp',
-        accuracy: 'accuracy',
-        evasion: 'evasion',
-    };
-    return logLine(`dungeon.log.stat.name.${slug[stat] ?? stat}`);
-}
+export { statLabel };
 
 /**
  * Resolves attack actions into damage results.
@@ -1040,12 +1022,20 @@ export class CombatResolver {
         return next < level ? -1 : 1;
     }
 
-    /** Apply pre-clamped PMD stat-stage deltas (replicated from a peer/host). */
+    /**
+     * Apply pre-clamped PMD stat-stage deltas (replicated from a peer/host).
+     *
+     * Returns what it ACTUALLY applied — the clamp at 0/20 and the travel
+     * speed floor/ceiling both mean the asked-for delta and the landed one
+     * differ, and a caller that has to put the change on the wire (a trap
+     * report, doc 30 §1.2) has to send the landed one or the receiving copy
+     * drifts by the difference.
+     */
     static applyStatStageDeltas(
         target: DungeonEntity,
         deltas: Record<string, number>,
         messages: LogLine[],
-    ): void {
+    ): Record<string, number> {
         const applied: Record<string, number> = {};
         for (const [key, delta] of Object.entries(deltas)) {
             // Speed replicates as a LEVEL step, not a 0–20 stage (see
@@ -1072,6 +1062,7 @@ export class CombatResolver {
         // A replicated change is still a change the player should SEE — the
         // arrows pop on a peer's screen too (doc 30 §3.1).
         if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
+        return applied;
     }
 
     /**

@@ -1,7 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import type { ItemDef, ItemEffect } from '../../config/item-registry';
 import { logLine, type LogLine } from '../dungeon/turn-system/log-line';
-import { statLabel } from '../dungeon/turn-system/combat-resolver';
+import { statLabel } from '../dungeon/turn-system/stat-label';
 import { chebyshev } from '../dungeon/grid-util';
 
 /**
@@ -55,6 +55,62 @@ const PARTY_TARGETED_EFFECTS: ReadonlySet<ItemEffect['kind']> = new Set([
 /** Does using this item mean choosing WHICH party member it lands on? */
 export function itemNeedsPartyTarget(def: ItemDef | undefined): boolean {
     return !!def && PARTY_TARGETED_EFFECTS.has(def.effect.kind);
+}
+
+/**
+ * Does using this item mean choosing WHICH MOVE it lands on — the second
+ * question an Elixir asks (owner, 2026-09-22)?
+ *
+ * Only a PP item with a NUMBER on it: `amount: 'all'` (Max Elixir) reaches
+ * every slot, so there is nothing to choose and nothing to get wrong. Asked of
+ * the registry effect rather than of the two drink ids, for the same reason
+ * `itemRevivesTeammate` is: the Leppa Berry restores one move too, and a third
+ * single-move PP item should get the picker the day it is added.
+ *
+ * Note this is a question about the ITEM, not about who is holding it: the
+ * handler still auto-picks when nobody chose (an AI ally's use, a thrown
+ * Leppa Berry, a peer's supportive throw landing on us). The pick is the bag
+ * menu's to make and to carry, never the effect executor's to ask for.
+ */
+export function itemRestoresOneMove(def: ItemDef | undefined): boolean {
+    return def?.effect.kind === 'restore-pp' && def.effect.amount !== 'all';
+}
+
+/** The move-slot fields the restore picker reads — `MoveSlot` satisfies it. */
+export interface MoveRestoreSlot {
+    name: string;
+    currentPp: number;
+    maxPp: number;
+}
+
+/** A row in the "Restore which move?" picker — same shape rule as a target row. */
+export interface MoveRestoreRow {
+    name: string;
+    /** Current/max PP, or why this slot has nothing to take. */
+    fact: LogLine;
+    /** Already full. Rows stay focusable and say why (doc 29 §3.2). */
+    disabled: boolean;
+}
+
+/**
+ * One row per move slot, in slot order — the order the moves list and the
+ * move wheel already show, so the picker reads as the same four moves.
+ *
+ * The facts are the target picker's own PP lines (`story.bag.target.pp` /
+ * `.pp-full`): a row here answers the same question one row up ("is there
+ * anything to restore?") about one move instead of about a whole Pokémon, and
+ * a player who just read "12/35 PP" on the partner should read the same words
+ * about the move they are spending the Elixir on.
+ */
+export function moveRestoreRows(slots: readonly MoveRestoreSlot[]): MoveRestoreRow[] {
+    return slots.map(slot => ({
+        name: slot.name,
+        fact:
+            slot.currentPp < slot.maxPp
+                ? logLine('story.bag.target.pp', { current: slot.currentPp, max: slot.maxPp })
+                : logLine('story.bag.target.pp-full'),
+        disabled: slot.currentPp >= slot.maxPp,
+    }));
 }
 
 /** The stat fields a target row reads — satisfied by `EntityStats` as-is. */

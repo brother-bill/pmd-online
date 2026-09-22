@@ -42,6 +42,7 @@ import { installDistrictPhysics } from '../district/district-physics';
 import { PeerGhostLayer } from '../district/peer-ghosts';
 import type { GhostSprite } from '../district/peer-ghosts';
 import { PartySessionService } from '../../services/party/party-session.service';
+import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import {
     approachZoom,
@@ -381,6 +382,10 @@ export class ClubScene extends BaseScene {
     private readonly appearance = inject(AppearanceService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly session = inject(PartySessionService);
+    private readonly hubMenu = inject(HubMenuService);
+
+    /** Drops this visit's Tab-menu veto — identity-checked, see the service. */
+    private releaseHubMenuGate?: () => void;
 
     private returnTo: string = Scenes.HubWorld;
     private chartId = DEFAULT_CHART_ID;
@@ -492,6 +497,15 @@ export class ClubScene extends BaseScene {
         this.input.keyboard?.on('keydown-ENTER', () => void this.activate());
         this.input.keyboard?.on('keydown-ESC', () => this.leave());
 
+        // The Tab / START menu (doc 08) is town-wide, and the dance floor is
+        // town. This room's veto is the highway: START is one of the rhythm
+        // input's own buttons while a run is up (`rhythm-input.ts`), and a
+        // menu over the notes would take the arrows the chart is asking for.
+        // A drink confirm is the other — `canInteract` already refuses both.
+        this.releaseHubMenuGate = this.hubMenu.setSceneGate(
+            () => !this.rhythm.active() && !this.ordering,
+        );
+
         // Hold-to-zoom. A HELD key, so it is `addKey` + `isDown` every frame
         // (the walker's SHIFT-run idiom), not a keydown listener — a keydown
         // repeat rate is the OS's, and this has to answer to the beat.
@@ -549,6 +563,8 @@ export class ClubScene extends BaseScene {
         // panel standing, and over a scene change that panel would float on
         // the next map.
         if (this.rhythm.active()) void this.rhythm.abandon();
+        this.releaseHubMenuGate?.();
+        this.releaseHubMenuGate = undefined;
         this.noticeTimer?.remove();
         this.noticeTimer = null;
         // The bodies go with the room. Our own departure is announced by
@@ -1154,7 +1170,10 @@ export class ClubScene extends BaseScene {
 
         // An open dialog owns input — Phaser reads key STATE, so only a gate
         // like this stops the walker while the drink confirm is up.
-        player.isUiCaptured = () => this.dialogs.hasOpenDialogs();
+        // The Tab menu owns input the same way a dialog does (the districts'
+        // gate, spelled the same here) — Phaser reads key STATE, so only a
+        // shared flag stops the avatar walking behind an open menu.
+        player.isUiCaptured = () => this.dialogs.hasOpenDialogs() || this.hubMenu.open();
     }
 
     /**
@@ -1932,12 +1951,19 @@ export class ClubScene extends BaseScene {
      * then resolves into a club that has already shut down. `ordering`
      * happens to cover today's one dialog; `hasOpenDialogs` covers the next
      * one too, and it is the same gate the walker itself runs on.
+     *
+     * The Tab menu is the third: it is not a CDK dialog, so `hasOpenDialogs`
+     * cannot see it, and it answers Space and Enter itself — without this the
+     * one press would confirm a menu row AND use whatever the avatar happens
+     * to be standing in front of, and Esc would close the menu and leave the
+     * room in the same breath.
      */
     private canInteract(): boolean {
         return (
             this.scene.isActive() &&
             !this.rhythm.active() &&
             !this.ordering &&
+            !this.hubMenu.open() &&
             !this.dialogs.hasOpenDialogs()
         );
     }

@@ -1,0 +1,619 @@
+import { BALANCE } from '../../config/balance.config';
+import { getItemDef } from '../../config/item-registry';
+import type { MinimapReveal } from '../../config/item-registry';
+import { statLabel } from '../dungeon/turn-system/stat-label';
+import { STATUS_META } from '../dungeon/turn-system/status-engine';
+import {
+    applyPermanentBoosts,
+    createEntityStats,
+} from '../dungeon/turn-system/entity-stats-factory';
+import {
+    applyIqStatSkills,
+    BRICK_TOUGH_MAX_HP,
+    STAT_TRADE_DOWN,
+    STAT_TRADE_UP,
+    TIME_TRIPPER_SPEED_LEVELS,
+} from '../dungeon/turn-system/iq-skills';
+import { weatherChipImmune } from '../dungeon/turn-system/weather-rules';
+import type { EntityStatus } from '../dungeon/turn-system/entity-types';
+import { logLine } from '../dungeon/turn-system/log-line';
+import type { LogLine } from '../dungeon/turn-system/log-line';
+import {
+    DEFAULT_PMD_STAT_STAGES,
+    getPMDAbilityDesc,
+    getPMDSpecies,
+    hasIqSkill,
+    iqGroupFor,
+    stageToMultiplier,
+} from '../pokemon-data';
+
+/**
+ * The Status panel's whole model (doc 30 §3.1 — the numbers behind the
+ * arrows).
+ *
+ * The HUD draws ONE up arrow and ONE down arrow for a leader whose stats have
+ * moved (`badges/status-badge-icons.ts` aggregates them deliberately, because
+ * four badges in a row read as a smear). That is a signal, not an answer: it
+ * says "something is up" and never which stat, by how much, or what else is
+ * currently doing something to you. This module is the answer — every stage,
+ * the action-speed rule in words, and one row per active modifier WITH the
+ * number it contributes.
+ *
+ * Pure and Angular-free, for `item-target.ts`'s reason: the dungeon HUD, the
+ * dungeon Tab menu and the town Tab menu all show the same panel, and a
+ * second derivation of "what is Burn costing me" is a second place for it to
+ * be wrong. Every string is a `LogLine` — a key plus params, resolved at
+ * RENDER time — so a language switch re-translates an open panel.
+ *
+ * ## Where each number comes from, and why none of them live here
+ *
+ * Nothing in this file invents a magnitude. Stage multipliers come from
+ * `stageToMultiplier` (the same table the damage calc indexes), DoT and
+ * weather chip from `BALANCE`, held bonuses from the item registry's own
+ * `held` block, the IQ trades from the constants `applyIqStatSkills` applies,
+ * and an ability's text from `getPMDAbilityDesc`. If a row here is wrong, the
+ * engine is wrong with it — which is the only way a panel like this stays
+ * true a year from now.
+ *
+ * ## What the caller supplies is what the panel shows
+ *
+ * There is no `scope: 'town' | 'dungeon'` flag, because every dungeon-only
+ * row is keyed off a dungeon-only FACT. A town leader is built from species +
+ * level and carries no `statStages`, no `travelSpeed` and no `statuses`, so
+ * the stage table, the speed rule and the status rows are all absent for it
+ * without anybody having to ask where the panel is being shown. Weather is
+ * the same: `null` is "no weather row", not "not in a dungeon".
+ *
+ * Species, move, item, ability and status NAMES stay English here, as
+ * params — the documented registry-param rule (CLAUDE.md, "Content rules").
+ * The sentences around them are keyed.
+ */
+
+/** The six stats that have a 0–20 stage table. `speed` is a travel LEVEL. */
+export type StageStat = 'atk' | 'def' | 'spAtk' | 'spDef' | 'accuracy' | 'evasion';
+
+/**
+ * Stage rows in the order the panel lists them: the two offensive stats, the
+ * two defensive ones, then the two that decide whether a hit lands at all.
+ */
+export const STAGE_STATS: readonly StageStat[] = [
+    'atk',
+    'def',
+    'spAtk',
+    'spDef',
+    'accuracy',
+    'evasion',
+];
+
+/** The plain combat stats the panel prints above the stages. */
+export type BaseStat = 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed';
+
+export const BASE_STATS: readonly BaseStat[] = ['atk', 'def', 'spAtk', 'spDef', 'speed'];
+
+export interface BaseStatRow {
+    stat: BaseStat;
+    label: LogLine;
+    value: number;
+}
+
+export interface StatStageRow {
+    stat: StageStat;
+    label: LogLine;
+    /**
+     * Stages away from neutral on the PMD scale the engine actually stores
+     * (`statStages` is 0–20, neutral 10), so `stage` and `multiplier` are the
+     * same row of the same table and can never disagree.
+     *
+     * NOT the arrows' scale: `persistentStatArrows` divides by
+     * `BALANCE.pmdStagesPerMainlineStage` to compare a stage against a travel
+     * level, which is right for picking ONE arrow colour and wrong for a
+     * panel whose whole job is the exact number.
+     */
+    stage: number;
+    /** The raw 0–20 value, for anything that wants the engine's own number. */
+    raw: number;
+    /**
+     * What this stage multiplies the stat by, rounded to 2dp for display —
+     * the PMD table is 256-based, so the exact values run to five decimals
+     * (72/256 = 0.28125) and no panel wants to print that.
+     */
+    multiplier: number;
+    /** True when the stat is home. The panel greys these rather than hiding them. */
+    neutral: boolean;
+}
+
+/** PMD travel levels, as the turn engine reads them. */
+export type SpeedLevelName = 'half' | 'normal' | 'double' | 'triple' | 'quad';
+
+export interface ActionSpeedRow {
+    /** 0.5 / 1 / 2 / 3 / 4 — `EntityStats.travelSpeed`. */
+    level: number;
+    name: SpeedLevelName;
+    /** The rule in words: "acts every other turn", "acts twice per turn". */
+    rule: LogLine;
+}
+
+/** Which family a modifier came from — the panel groups its rows by this. */
+export type ModifierSource = 'item' | 'status' | 'weather' | 'ability' | 'iq';
+
+export interface StatusModifierRow {
+    source: ModifierSource;
+    /** Stable within a report: `track` key, and what the specs assert on. */
+    id: string;
+    /** What it is called (an item, a status, a weather, an ability, a skill). */
+    name: string;
+    /** What it contributes, with the number wherever there is one. */
+    effect: LogLine;
+    /** Turns left, when the modifier is on a clock. `-1` never appears here. */
+    turns?: number;
+}
+
+export interface StatusReport {
+    speciesName: string;
+    level: number;
+    hp: number;
+    maxHp: number;
+    /** Always present — the stats this Pokémon fights with right now. */
+    baseStats: BaseStatRow[];
+    /** Empty when the subject carries no stage table (a town leader). */
+    stages: StatStageRow[];
+    /** Any stage away from neutral — the panel's "why the arrow is there". */
+    stagesChanged: boolean;
+    /** Null when the subject carries no travel speed (a town leader). */
+    speed: ActionSpeedRow | null;
+    modifiers: StatusModifierRow[];
+}
+
+/** The stat fields a report reads. `EntityStats` satisfies it as-is. */
+export interface StatusSubjectStats {
+    hp: number;
+    maxHp: number;
+    atk: number;
+    def: number;
+    spAtk: number;
+    spDef: number;
+    speed: number;
+    level: number;
+    iq?: number;
+    iqGroup?: string;
+    ability?: string;
+    types?: readonly string[];
+    travelSpeed?: number;
+    statStages?: Readonly<Partial<Record<StageStat, number>>> | null;
+}
+
+/**
+ * Who the panel is about. `DungeonEntity` satisfies this structurally, and so
+ * does the town's `{ speciesName, stats, heldItem }` triple — which is the
+ * point: one function, one set of rows, two callers that cannot drift.
+ */
+export interface StatusSubject {
+    speciesName: string;
+    stats: StatusSubjectStats;
+    statuses?: readonly EntityStatus[] | null;
+    heldItem?: string | null;
+    heldItemSticky?: boolean;
+}
+
+/** Weather tokens as the store spells them (`WeatherType`), or null for Clear. */
+export type StatusWeather =
+    | 'sunny'
+    | 'rain'
+    | 'sandstorm'
+    | 'hail'
+    | 'snow'
+    | 'cloudy'
+    | 'fog';
+
+// ─── stat stages ───
+
+/** Round a PMD 256-based multiplier to something a panel can print. */
+function round2(value: number): number {
+    return Math.round(value * 100) / 100;
+}
+
+function stageRows(stats: StatusSubjectStats): StatStageRow[] {
+    const table = stats.statStages;
+    if (!table) return [];
+    const rows: StatStageRow[] = [];
+    for (const stat of STAGE_STATS) {
+        const raw = table[stat];
+        if (typeof raw !== 'number') continue;
+        const neutralRaw = DEFAULT_PMD_STAT_STAGES[stat];
+        rows.push({
+            stat,
+            label: statLabel(stat),
+            stage: raw - neutralRaw,
+            raw,
+            multiplier: round2(stageToMultiplier(raw)),
+            neutral: raw === neutralRaw,
+        });
+    }
+    return rows;
+}
+
+// ─── action speed ───
+
+/**
+ * One key per travel level rather than a pluralised sentence: "every other
+ * turn" and "twice per turn" are different sentences in English and in
+ * Spanish and in Japanese, and a `{{count}}` would force all three languages
+ * through one shape none of them wants.
+ *
+ * The wording above 1 says "movement only" because that is what the engine
+ * does: `TurnEngine.processSpeedSubRounds` runs the extra sub-rounds for
+ * MOVES, not for attacks. A panel that promised two attacks a turn would be
+ * the panel lying about the one number a player would plan around.
+ */
+const SPEED_RULE_KEY: Record<SpeedLevelName, string> = {
+    half: 'story.status.speed.half',
+    normal: 'story.status.speed.normal',
+    double: 'story.status.speed.double',
+    triple: 'story.status.speed.triple',
+    quad: 'story.status.speed.quad',
+};
+
+export function speedLevelName(level: number): SpeedLevelName {
+    if (level < 1) return 'half';
+    if (level >= 4) return 'quad';
+    if (level >= 3) return 'triple';
+    if (level >= 2) return 'double';
+    return 'normal';
+}
+
+function speedRow(stats: StatusSubjectStats): ActionSpeedRow | null {
+    const level = stats.travelSpeed;
+    if (typeof level !== 'number') return null;
+    const name = speedLevelName(level);
+    return { level, name, rule: logLine(SPEED_RULE_KEY[name]) };
+}
+
+// ─── held item ───
+
+/** What the X-Ray Specs' families are called. Static keys: the validator scans them. */
+const REVEAL_KEY: Record<MinimapReveal, string> = {
+    items: 'story.status.reveal.items',
+    foes: 'story.status.reveal.foes',
+};
+
+function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
+    const def = getItemDef(subject.heldItem ?? '');
+    if (!def) return [];
+    const rows: StatusModifierRow[] = [];
+    const row = (id: string, effect: LogLine): StatusModifierRow => ({
+        source: 'item',
+        id: `item.${id}`,
+        name: def.name,
+        effect,
+    });
+    const held = def.held;
+
+    for (const stat of ['atk', 'def', 'spAtk', 'spDef'] as const) {
+        const amount = held?.[stat];
+        if (amount) {
+            rows.push(
+                row(stat, logLine('story.status.item.stat', { stat: statLabel(stat), amount })),
+            );
+        }
+    }
+    // One row per blocked status rather than a joined list: a comma-separated
+    // string cannot be translated, and two rows is what the item actually is.
+    for (const type of held?.immuneStatuses ?? []) {
+        rows.push(
+            row(
+                `immune.${type}`,
+                logLine('story.status.item.immune', { status: STATUS_META[type]?.label ?? type }),
+            ),
+        );
+    }
+    if (held?.recruitBonus) {
+        rows.push(
+            row(
+                'recruit',
+                logLine('story.status.item.recruit', {
+                    percent: round2(held.recruitBonus * 100),
+                }),
+            ),
+        );
+    }
+    if (held?.xpFromDamage) {
+        rows.push(
+            row('xp', logLine('story.status.item.xp', { amount: held.xpFromDamage })),
+        );
+    }
+    for (const family of held?.revealsOnMap ?? []) {
+        rows.push(
+            row(
+                `reveal.${family}`,
+                logLine('story.status.item.reveal', { what: logLine(REVEAL_KEY[family]) }),
+            ),
+        );
+    }
+    if (held?.dungeonZoom) rows.push(row('zoom', logLine('story.status.item.zoom')));
+    if (held?.thrownPierce) rows.push(row('pierce', logLine('story.status.item.pierce')));
+    // Everything the bag can be made to hold is holdable, and most of it does
+    // nothing there. Say so rather than leaving an item off the panel that
+    // the player can see on the sprite.
+    if (rows.length === 0) rows.push(row('none', logLine('story.status.item.none')));
+    if (subject.heldItemSticky) rows.push(row('sticky', logLine('story.status.item.sticky')));
+    return rows;
+}
+
+// ─── statuses ───
+
+/**
+ * The params each status's line interpolates, drawn from the same knobs the
+ * engine ticks with. A status with no entry takes no params — its sentence is
+ * a rule, not a number ("Cannot act until it thaws").
+ *
+ * `status.data.moveName` is the one param that comes off the status itself:
+ * Encore and Disable are meaningless without the move they name, which is the
+ * same reason `STATUS_META.applyMsg` takes it.
+ */
+function statusParams(status: EntityStatus): Record<string, string | number> {
+    switch (status.type) {
+        case 'poison':
+        case 'badPoison':
+            return {
+                damage: BALANCE.statusDot[status.type].damage,
+                turns: BALANCE.statusDot[status.type].everyTurns,
+            };
+        case 'burn':
+            return {
+                damage: BALANCE.statusDot.burn.damage,
+                turns: BALANCE.statusDot.burn.everyTurns,
+                scalar: BALANCE.burnPhysicalScalar,
+            };
+        case 'paralysis':
+            return { percent: Math.round(BALANCE.paralysisSkipChance * 100) };
+        case 'confusion':
+            return { percent: Math.round(BALANCE.confusionRedirectChance * 100) };
+        case 'infatuation':
+            return { percent: Math.round(BALANCE.infatuationSkipChance * 100) };
+        case 'reflect':
+        case 'lightScreen':
+            return { scalar: BALANCE.screenDamageScalar };
+        case 'leechSeed':
+            return { damage: BALANCE.leechSeedDamage, turns: BALANCE.leechSeedEveryTurns };
+        case 'curse':
+            return { damage: BALANCE.curseDamage, turns: BALANCE.curseEveryTurns };
+        case 'nightmare':
+            return { damage: BALANCE.nightmareDamage, turns: BALANCE.nightmareEveryTurns };
+        case 'ingrain':
+            return { heal: BALANCE.ingrainHeal, turns: BALANCE.ingrainEveryTurns };
+        case 'blinker':
+            return { tiles: BALANCE.blinkerSightTiles };
+        case 'encore':
+        case 'disable':
+            return { move: status.data?.moveName ?? '' };
+        default:
+            return {};
+    }
+}
+
+function statusRows(subject: StatusSubject): StatusModifierRow[] {
+    return (subject.statuses ?? []).map(status => ({
+        source: 'status' as const,
+        id: `status.${status.type}`,
+        name: STATUS_META[status.type]?.label ?? status.type,
+        effect: logLine(`story.status.state.${status.type}`, statusParams(status)),
+        // -1 is "until cured / floor end" (EntityStatus.turnsLeft) — a clock
+        // with no number on it, so the row shows no clock at all.
+        ...(status.turnsLeft >= 0 ? { turns: status.turnsLeft } : {}),
+    }));
+}
+
+// ─── weather ───
+
+/**
+ * The weather's params, same rule as the statuses: every number comes off
+ * BALANCE, and a weather whose effect is "Fire is stronger" takes none.
+ * The chip weathers name the type line they spare inside their own sentence.
+ */
+function weatherParams(weather: StatusWeather): Record<string, string | number> {
+    switch (weather) {
+        case 'sandstorm':
+        case 'hail':
+        case 'snow':
+            return {
+                damage: BALANCE.damagingWeatherDamage,
+                turns: BALANCE.damagingWeatherTickEvery,
+            };
+        case 'cloudy':
+            return { scalar: BALANCE.cloudyNonNormalScalar };
+        case 'fog':
+            return { scalar: BALANCE.fogElectricScalar };
+        default:
+            return {};
+    }
+}
+
+function weatherRows(
+    subject: StatusSubject,
+    weather: StatusWeather | null | undefined,
+): StatusModifierRow[] {
+    if (!weather) return [];
+    const rows: StatusModifierRow[] = [
+        {
+            source: 'weather',
+            id: `weather.${weather}`,
+            name: weather,
+            effect: logLine(`story.status.weather.${weather}`, weatherParams(weather)),
+        },
+    ];
+    // The chip weathers spare some type lines outright (weather-rules.ts), and
+    // "does this one hurt ME" is the whole question a player opens the panel
+    // with. Only said for a weather that has a chip to be spared from.
+    if (
+        (weather === 'sandstorm' || weather === 'hail' || weather === 'snow') &&
+        weatherChipImmune(subject.stats.types, weather)
+    ) {
+        rows.push({
+            source: 'weather',
+            id: `weather.${weather}.immune`,
+            name: weather,
+            effect: logLine('story.status.weather.immune'),
+        });
+    }
+    return rows;
+}
+
+// ─── ability and IQ ───
+
+function abilityRows(subject: StatusSubject): StatusModifierRow[] {
+    const ability = subject.stats.ability;
+    if (!ability) return [];
+    const desc = getPMDAbilityDesc(ability);
+    return [
+        {
+            source: 'ability',
+            id: `ability.${ability}`,
+            name: ability,
+            effect: desc
+                ? logLine('story.status.ability.desc', { desc })
+                : logLine('story.status.ability.unknown'),
+        },
+    ];
+}
+
+/**
+ * The IQ skills that move a NUMBER on this Pokémon's stat line, and only
+ * those. The other ~55 are combat and exploration hooks with no standing
+ * contribution to print — the wiki is where the full list lives, and a panel
+ * that listed fifty skills would bury the six that changed the stats above
+ * it.
+ *
+ * Each row's magnitude is the constant `applyIqStatSkills` applied, imported
+ * rather than retyped.
+ */
+const IQ_STAT_SKILLS: readonly { skill: string; key: string; params?: Record<string, number> }[] = [
+    {
+        skill: 'Brick Tough',
+        key: 'story.status.iq.brick-tough',
+        params: { amount: BRICK_TOUGH_MAX_HP },
+    },
+    {
+        skill: 'Aggressor',
+        key: 'story.status.iq.aggressor',
+        params: { up: STAT_TRADE_UP, down: STAT_TRADE_DOWN },
+    },
+    {
+        skill: 'Defender',
+        key: 'story.status.iq.defender',
+        params: { up: STAT_TRADE_UP, down: STAT_TRADE_DOWN },
+    },
+    {
+        skill: 'Time Tripper',
+        key: 'story.status.iq.time-tripper',
+        params: { levels: TIME_TRIPPER_SPEED_LEVELS },
+    },
+    { skill: 'All-Terrain Hiker', key: 'story.status.iq.all-terrain-hiker' },
+    { skill: 'Absolute Mover', key: 'story.status.iq.absolute-mover' },
+];
+
+function iqRows(subject: StatusSubject): StatusModifierRow[] {
+    const { iq, iqGroup } = subject.stats;
+    if (iq == null || iq <= 0) return [];
+    const rows: StatusModifierRow[] = [
+        {
+            source: 'iq',
+            id: 'iq.points',
+            name: String(iq),
+            effect: iqGroup
+                ? logLine('story.status.iq.points', { iq, group: iqGroup })
+                : logLine('story.status.iq.points-ungrouped', { iq }),
+        },
+    ];
+    if (!iqGroup) return rows;
+    for (const entry of IQ_STAT_SKILLS) {
+        if (!hasIqSkill(iq, iqGroup, entry.skill)) continue;
+        rows.push({
+            source: 'iq',
+            id: `iq.${entry.skill}`,
+            name: entry.skill,
+            effect: logLine(entry.key, entry.params),
+        });
+    }
+    return rows;
+}
+
+// ─── the report ───
+
+/**
+ * Everything the Status panel shows about one Pokémon, in one pure call.
+ *
+ * `weather` is the floor's (`DungeonTurnStore.currentWeather()`); pass `null`
+ * in town, where there is none.
+ */
+export function describeStatus(
+    subject: StatusSubject,
+    weather: StatusWeather | null | undefined = null,
+): StatusReport {
+    const stats = subject.stats;
+    const stages = stageRows(stats);
+    return {
+        speciesName: subject.speciesName,
+        level: stats.level,
+        hp: stats.hp,
+        maxHp: stats.maxHp,
+        baseStats: BASE_STATS.map(stat => ({
+            stat,
+            label: statLabel(stat),
+            value: stats[stat],
+        })),
+        stages,
+        stagesChanged: stages.some(row => !row.neutral),
+        speed: speedRow(stats),
+        // Grouped in reading order: what you are wearing, what is wrong with
+        // you, what the floor is doing, then the two things that are simply
+        // true about this Pokémon.
+        modifiers: [
+            ...heldItemRows(subject),
+            ...statusRows(subject),
+            ...weatherRows(subject, weather),
+            ...abilityRows(subject),
+            ...iqRows(subject),
+        ],
+    };
+}
+
+// ─── the town subject ───
+
+/** The roster fields the town panel reads. `PmdRosterEntry` satisfies it. */
+export interface RosterStatusEntry {
+    species: string;
+    dexNo: number;
+    level: number;
+    iq?: number;
+    heldItem?: string | null;
+    heldItemSticky?: boolean;
+    statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
+}
+
+/**
+ * A roster member as the Status panel sees it in TOWN — the stats it would
+ * walk into a dungeon with, built the way dungeon entry builds them
+ * (`dungeon.scene`: species + level, then the vitamins, then the IQ skills, in
+ * that order, because the IQ trades are multiplicative and must land last).
+ *
+ * The two floor-state fields are deliberately dropped rather than defaulted:
+ * `statStages` and `travelSpeed` describe what happened to you on a FLOOR —
+ * the engine resets both on the stairs — so a town panel that showed "every
+ * stat neutral, acts once per turn" would be answering a question the player
+ * cannot be asking. Absent, `describeStatus` prints no stage table and no
+ * speed rule, which is the whole of "no dungeon-only rows".
+ */
+export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
+    const stats = createEntityStats(entry.species, entry.level);
+    stats.iq = entry.iq ?? 0;
+    stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
+    applyPermanentBoosts(stats, entry.statBoosts);
+    applyIqStatSkills(stats);
+    const { statStages: _stages, travelSpeed: _speed, ...roster } = stats;
+    return {
+        speciesName: entry.species,
+        stats: roster,
+        heldItem: entry.heldItem,
+        heldItemSticky: entry.heldItemSticky,
+    };
+}
