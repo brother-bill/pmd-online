@@ -5,6 +5,7 @@ import { environment } from '../../../../environments/environment';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { UnlockLedgerService } from '../unlock-ledger/unlock-ledger.service';
 import { decideSyncAction } from './sync-decision';
 import type { SyncAction } from './sync-decision';
 
@@ -55,6 +56,7 @@ export class SyncService {
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
     private readonly auth = inject(PmdAuthService);
+    private readonly unlocks = inject(UnlockLedgerService);
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -220,7 +222,18 @@ export class SyncService {
                 await this.raiseConflictFrom(res, blob);
                 return false;
             }
-            if (res.ok) this.lastPushAt = Date.now();
+            if (res.ok) {
+                this.lastPushAt = Date.now();
+                // The unlock audit ledger rides the checkpoint (owner
+                // 2026-09-21). Here rather than on its own timer because a
+                // successful PUT is proof of the two things a flush needs — a
+                // valid token and a reachable server — and because a record of
+                // what was unlocked is most useful next to the save it
+                // describes. Deliberately not awaited: the checkpoint's answer
+                // is about the SAVE, and a slow audit flush must not delay it
+                // or, on failure, make a landed save report as a failed one.
+                void this.unlocks.flush();
+            }
             return res.ok;
         } catch {
             return false;

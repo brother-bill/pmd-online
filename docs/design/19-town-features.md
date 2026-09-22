@@ -1,5 +1,7 @@
 # 19 — The Square Remembers: town features, the charter, and shared social infrastructure
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11 — an owner-written PR body, no fleet-runner footer; folds in the owner's decisions of 2026-09-09). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09. Umbrella for six feature documents:
 [doc 22 — home building](22-home-building.md), [doc 23 — chat](23-chat.md),
 [doc 24 — trading and the market](24-trading-and-market.md),
@@ -410,12 +412,12 @@ key, both of which fall back to the local day key identically.
 
 ## Definition of done (umbrella)
 
-- [ ] `town-features.ts` + `FeatureGateService` + Gate evaluator, with the ladder in §3.1 as data
+- [x] `town-features.ts` + `FeatureGateService` + Gate evaluator, with the ladder in §3.1 as data — shipped (`shared/config/town-features.ts`, `town-features.spec.ts`, `progression/gate.ts`, `offline-gates.spec.ts`)
 - [ ] Team Log dialog with the Charter page; forgotten-place hub props with closed lines
 - [ ] `square.charter` scene shipped and i18n-keyed in en/es/ja; `validate-story-keys` reads `keyBase` values
-- [ ] `pmdTownRecords` collection; save-blob fields added after M-A
-- [ ] `PresenceLocation` extended; party sidebar names the location
-- [ ] Player card + friend code routes; friends entity
+- [x] `pmdTownRecords` collection; save-blob fields added after M-A — both shipped (`database.schema.ts:692`; `townRecords` in `libs/pmd-contracts/src/save-schema.ts:233`)
+- [x] `PresenceLocation` extended; party sidebar names the location — shipped; the filter is the generic `peersIn(location)`
+- [ ] Player card + friend code routes; friends entity — **not built** (no `PlayerCardService` anywhere in the client as of 2026-09-21)
 - [ ] Every feature document's offline face implemented, not just handled
 - [ ] No feature writes progression from a P2P claim (spec-enforced where a reducer exists)
 - [ ] WCAG 2.2 AA on every new surface, all three input worlds

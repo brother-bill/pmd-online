@@ -1,5 +1,7 @@
 # 20 — Story Overhaul: Personality, Ambience, and the Woven World
 
+_Provenance: **written by a fleet job as a proposal**, not by the owner — PR #9, 2026-09-08, opened by the fleet runner for fleet job #350 / ticket #151. It quotes an owner brief, so the PROBLEM is the owner's; the solution shape is the job's. Parts have shipped (ambient NPC dialog, the register, campaigns) — check §-by-§ before building from it_
+
 _Status: first pass, 2026-09-08. Supersedes parts of
 [doc 13](13-story-and-narrative.md) — specifically §6's act↔rank-band beat maps
 and §10's hub-event list. Everything else in doc 13 stands and is quoted here
@@ -443,12 +445,17 @@ pipeline, no new dialog widget:
 
 **i18n.** Every line is a `story.*` key in `public/i18n/{en,es,ja}.json`. New
 namespaces: `story.cast.<npc>.*`, `story.chatter.<id>.*`,
-`story.visitor.<id>.*`. **`scripts/validate-story-keys.ts` needs work**: it
-scrapes literal `story.*` strings out of TS, skips any key containing `${`, and
-carries hand-maintained `VARIANTS` / `CHOICE_OPTIONS` lists. Chatter and visitor
-keys are built from config `keyBase` values, so the scanner will not see them.
-The validator must be taught to read the config modules — otherwise the entire
-ambient layer is invisible to CI and ships with missing keys.
+`story.visitor.<id>.*`. ~~**`scripts/validate-story-keys.ts` needs work**~~ — **done
+(2026-09-21 check).** It still scrapes literal `story.*` strings, still skips
+keys containing `${`, and still carries the hand-maintained `VARIANTS` /
+`CHOICE_OPTIONS` lists — but it **was** taught to read the config modules, and
+reads three of them by `keyBase`: `daily-visitor.ts` (×
+`VISITOR_SUFFIXES`), `hub-chatter.ts` (the ambient layer, "entirely
+keyBase-built" in the script's own comment) and `yard-personas.ts`. It also
+expands the quick-chat groups into `VARIANTS`. So the ambient layer is **not**
+invisible to CI: a chatter line added without its i18n row fails
+`pnpm run validate:story-keys`. The script also scans `dungeon.log.*`
+alongside `story.*` since the combat log was keyed (#236).
 
 **Degradation.** Ships incrementally and in any order: the cast table is
 per-NPC, chatter is per-entry, visitors are per-entry. There is no big-bang.

@@ -1,5 +1,12 @@
 # 39 — Intent reliability (peer → host: seq, ack, resend)
 
+_Provenance: **written by a fleet job as a proposal**, not by the owner — PR
+#240, 2026-09-21, opened by the fleet runner. The owner has since **answered
+§6's eight open questions** (PR #242), so the shape below is agreed — but
+**nothing under `src/` is built and there is no implementation ticket yet**.
+Doc 18 is what happens when a fleet proposal is read as a work order: the
+answers in §6 are a decision about the DESIGN, not authorisation to ship it._
+
 **Status: design, not built.** Owner decisions folded in 2026-09-21 (§6);
 nothing under `src/` changes until there is an implementation ticket. Audit
 date 2026-09-21, verified against `main` @ `582e484`.

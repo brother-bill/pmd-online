@@ -1,5 +1,7 @@
 # 27 — Fishing: Whiscash Pond, rods, the reel, and the log
 
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+
 _Status: first pass, 2026-09-09. Feature document under
 [doc 19](19-town-features.md), whose §1 (OFF-1, MP-1, MP-2), §3.1 row 2 (the
 unlock), §5 (authority: player-local, bucket 2), §7 (offline face) and §8
@@ -734,18 +736,18 @@ are invisible to CI.
 
 ## Definition of done
 
-- [ ] `pond` station, gray prop and closed line; unlock gate in `town-features.ts` as §1.2
-- [ ] `fishing.config.ts` (spots, rods, junk table, prices) + `fishing-pools.generated.ts` + the generator script with its spec
-- [ ] `FishingSession` phases with the seeded five-draw roll; Patient fishing and Simple reel settings
+- [x] `pond` station, gray prop and closed line; unlock gate in `town-features.ts` as §1.2 — shipped (the pond now lives on the Landing, doc 32; `e2e/tests/landing-pond-reach.spec.ts`)
+- [x] `fishing.config.ts` (spots, rods, junk table, prices) + `fishing-pools.generated.ts` + the generator script with its spec — shipped (`scripts/generate-fishing-pools.ts`, `fishing-pools.spec.ts`, `fishing.config.spec.ts`)
+- [x] ~~`FishingSession`~~ phases with the seeded five-draw roll; Patient fishing and Simple reel settings — shipped as `FishingService` + `FishingPhase` / `FishingUiPhase` (`core/services/fishing/fishing.service.ts`); there is no `FishingSession` type
 - [ ] Freed-Keeper rule enforced by a local `cleared` check; the eight Water Keepers verified against the registry in a spec
 - [ ] Level-5 catches via `addToRoster(..., {toStorage: true})` with `origin: 'pond'`; storage-full refusal; roster release path
 - [ ] Shiny at `fishShinyChance` with the rod/contest modifiers and the floor
-- [ ] `pmdTownRecords.fishing`, the log tab, the prize wall, pond tickets with the day cap
+- [x] `pmdTownRecords.fishing`, the log tab, the prize wall, pond tickets with the day cap — shipped; #214 made the pond prizes placeable objects rather than receipts
 - [ ] Daily contest species from a `pmd-contracts` pure function over the day key; identical offline
 - [ ] Presence `fs` field and ghost poses; no new protocol events
 - [ ] All `balance.config.ts` keys in §9 present with these defaults
 - [ ] `square.pond` scene + three lines + Super Rod + Manaphy beats, chatter entries, board notice, all keys in en/es/ja and validated
-- [ ] WCAG 2.2 AA per §11; no Playwright in fleet jobs
+- [x] WCAG 2.2 AA per §11; **no Playwright in fleet jobs** — still the rule, and it is repo-wide, not fishing-specific: e2e gates the deploy in CI
 
 ## Ticket decomposition
 
@@ -755,14 +757,14 @@ ticket (§2.3) is separate and not part of T3.
 
 **Touches** (declare narrowly so T3 runs beside T1/T2a; the hub scene lease
 serialises with them, which is correct):
-`apps/pmd-online/src/app/core/scenes/hub-world/hub-world.scene.ts`,
-`apps/pmd-online/src/app/shared/lib/fishing/**`,
-`apps/pmd-online/src/app/shared/config/fishing.config.ts`,
-`apps/pmd-online/src/app/shared/config/fishing-pools.generated.ts`,
-`apps/pmd-online/scripts/generate-fishing-pools.ts`,
-`apps/pmd-online/src/app/shared/components/dialog/pond-dialog/**`,
-`apps/pmd-online/src/app/shared/components/overlays/fishing/**`,
-`apps/pmd-online/src/app/shared/config/balance.config.ts`,
+`src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`src/app/shared/lib/fishing/**`,
+`src/app/shared/config/fishing.config.ts`,
+`src/app/shared/config/fishing-pools.generated.ts`,
+`scripts/generate-fishing-pools.ts`,
+`src/app/shared/components/dialog/pond-dialog/**`,
+`src/app/shared/components/overlays/fishing/**`,
+`src/app/shared/config/balance.config.ts`,
 `apps/pmd-online/public/i18n/**`.
 
 **Acceptance criteria** (house format):

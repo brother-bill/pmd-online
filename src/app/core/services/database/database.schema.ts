@@ -329,6 +329,79 @@ export const pmdStorageSchema = {
 };
 
 /**
+ * The unlock audit ledger's outbox (owner, 2026-09-21: "It should be
+ * identifiable / logged / can be discovered if someone unlocked something that
+ * wasn't available to them at the time").
+ *
+ * One row per progression unlock, queued the moment it is GRANTED and flushed
+ * to api-time on the next successful sync. It is an outbox, not a second
+ * source of truth: nothing in the game reads it to decide anything, and a
+ * player whose flush never lands has lost a record, not progress. Every gate
+ * stays offline (doc 21 §6, OFF-1).
+ *
+ * `id` IS the `eventId` the server deduplicates on, minted here and persisted
+ * before the first send attempt — the register's rule (doc 28 §5). A key
+ * minted per attempt would record the same unlock twice after a reconnect
+ * through a half-delivered flush.
+ *
+ * A NEW collection at version 0 rather than another field on `pmdTownRecords`,
+ * for two reasons. One row per unlock beats one array in one document: appends
+ * from two writers are two inserts rather than a read-modify-write race. And a
+ * new top-level property on that schema would move its hash and cost a version
+ * bump; this costs nothing, exactly as `pmdPendingGrants` did.
+ *
+ * Local-only, like `pmdPendingGrants`: NOT in the sync blob. A restored save
+ * arrives with an empty outbox, which is correct — the unlocks it describes
+ * were already flushed from the device that made them, and the ones that were
+ * not are that device's to deliver.
+ */
+export const pmdUnlockLedgerSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        /** The client-minted `eventId`; the server's idempotency key. */
+        id: {
+            type: 'string',
+            maxLength: 64,
+        },
+        /** `UnlockKind` from pmd-contracts. Stored as a plain string. */
+        kind: {
+            type: 'string',
+            maxLength: 24,
+        },
+        unlockId: {
+            type: 'string',
+            maxLength: 96,
+        },
+        /** This device's clock when the unlock was granted. */
+        occurredAt: {
+            type: 'string',
+            maxLength: 40,
+        },
+        /**
+         * `UnlockPrereqSnapshot` — what the save held AT GRANT TIME. Free-form
+         * here on purpose: the shape is owned by the contracts schema that
+         * validates it on the way out, and duplicating it as JSON-schema here
+         * would be a second copy to drift.
+         */
+        snapshot: {
+            type: 'object',
+        },
+        /** 'queued' = not yet accepted; 'sent' = the server holds it. */
+        status: {
+            type: 'string',
+            maxLength: 16,
+        },
+        sentAt: {
+            type: 'string',
+            maxLength: 40,
+        },
+    },
+    required: ['id', 'kind', 'unlockId', 'occurredAt', 'snapshot', 'status'],
+};
+
+/**
  * Owed item grants, one row per grant (2026-09-12, owner playtest).
  *
  * A forced grant — a mission reward, a rank-up prize, a boss drop, the

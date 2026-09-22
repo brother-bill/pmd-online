@@ -116,6 +116,15 @@ export interface PendingPrize {
     weekKey?: string;
     /** How the register files it once claimed. */
     origin: 'raid' | 'boss';
+    /**
+     * The run it was won in — dungeon, floor and the party's shared run seed.
+     * Carried through the hold so the unlock audit ledger's row still names
+     * the floor the prize came off when it is finally taken home, which may be
+     * days later from a menu (owner 2026-09-21). Absent on prizes held by a
+     * build that predates the ledger; the check reads that as "no floor
+     * claimed", not as a false one.
+     */
+    run?: { dungeonId: string; floor: number; seed: string };
     wonAt: string;
 }
 
