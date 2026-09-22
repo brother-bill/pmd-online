@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
     INPUT_STEP_PX,
     playerPos,
@@ -120,6 +120,29 @@ function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
 
+/**
+ * Advance a story box by a line, and wait for the LINE rather than the clock.
+ *
+ * Each press either finishes the typing or moves on, so the state that says
+ * the press landed is the box's own text — or the box going away. This
+ * replaced `waitForTimeout(250)` between presses, which on a loaded box was
+ * short enough to press into a line that had not started yet (the press is
+ * then swallowed and the loop spends another round) and on an idle one was
+ * pure waiting.
+ */
+async function advanceLine(page: Page, box: Locator, press: () => Promise<void>): Promise<void> {
+    const line = await box.textContent().catch(() => null);
+    await press();
+    await expect
+        .poll(
+            async () =>
+                !(await box.isVisible().catch(() => false)) ||
+                (await box.textContent().catch(() => null)) !== line,
+            { timeout: 5_000 },
+        )
+        .toBeTruthy();
+}
+
 test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
     test('square → north road → the dojo → back down to spawn-north', async ({ game }) => {
         // Quiz, two scene stagings and a painted map off the CDN, on a runner
@@ -208,8 +231,7 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         // e2e do: a line can wrap to more than one box.
         await expect(async () => {
             if (await story.isVisible()) {
-                await page.keyboard.press('Enter');
-                await page.waitForTimeout(250);
+                await advanceLine(page, story, () => page.keyboard.press('Enter'));
             }
             expect(await story.isVisible()).toBe(false);
         }).toPass({ timeout: 30_000 });

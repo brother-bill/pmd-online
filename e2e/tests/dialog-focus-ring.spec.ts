@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { bootToHub as bootSquare } from '../helpers/boot';
 
 /**
  * Dialog selection is VISIBLE, not just audible (WCAG 2.2 AA — 2.4.7 Focus
@@ -25,19 +25,21 @@ import { APP_URL } from '../helpers/app-url';
  * Chrome into keyboard modality, after which every later programmatic focus
  * inherits `:focus-visible` and the pad's actual situation stops being
  * reproduced. Do not add a `keyboard.press()` to warm this up.
+ *
+ * COLD BOOT, for that same reason: this file opts out of the shared page in
+ * `helpers/fixtures.ts` because Chrome's modality is a property of the PAGE,
+ * and one keypress anywhere in any earlier test on a shared page would poison
+ * every assertion here. The boot itself is still the shared `bootToHub`.
  */
 
 /** styles.scss: --pmd-gold. */
 const GOLD = 'rgb(255, 215, 106)';
 
 async function bootToHub(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 20000 });
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    // A click, not Enter — see the modality note above.
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await page.waitForTimeout(2500);
+    // The shared boot, which clicks Play rather than pressing Enter — see the
+    // modality note above — and waits for the walker instead of the 2.5s
+    // sleep this used to end on.
+    await bootSquare(page);
 }
 
 /**
@@ -141,7 +143,19 @@ for (const station of DIALOGS) {
 
         await page.evaluate(s => (window as any).__pmdTestApi.openHubStation(s), station);
         await expect(page.locator('app-pmd-dialog-frame')).toBeVisible({ timeout: 15_000 });
-        await page.waitForTimeout(600);
+        // Visible is not FOCUSED: the frame autofocuses its first control a
+        // tick later, and the walk below starts from whatever has focus. Wait
+        // for focus to be inside the frame rather than for 600ms.
+        await expect
+            .poll(
+                () =>
+                    page.evaluate(
+                        () =>
+                            !!document.activeElement?.closest('app-pmd-dialog-frame'),
+                    ),
+                { message: 'the dialog never took focus', timeout: 10_000 },
+            )
+            .toBe(true);
 
         const seen: string[] = [];
         // Enough steps to wrap past the end of any of these dialogs' rows.

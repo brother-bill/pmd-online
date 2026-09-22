@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { enterDungeon } from '../helpers/boot';
+import { takeTurn } from '../helpers/dungeon-turn';
 
 /**
  * The floor's clock, end to end (doc 30 §1.3).
@@ -47,10 +48,12 @@ async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
 async function stepOnce(page: Page): Promise<boolean> {
     for (const step of STEPS) {
         const before = await playerPosition(page);
-        await page.keyboard.down(step.key);
-        await page.waitForTimeout(600);
-        await page.keyboard.up(step.key);
-        await page.waitForTimeout(600);
+        // A turn, not 1.2 seconds: `takeTurn` presses at the player prompt
+        // and waits for the ENGINE's own turn counter to move, so a slow
+        // round costs time instead of costing a step.
+        await takeTurn(page, async () => {
+            await page.keyboard.press(step.key);
+        });
         const after = await playerPosition(page);
         if (after.x !== before.x || after.y !== before.y) return true;
         // The run may have ended under that step (that IS the assertion in

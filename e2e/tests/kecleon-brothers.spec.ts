@@ -1,6 +1,12 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { requirePlayerPos, waitForPlayerControl, walkRoute, walkTo } from '../helpers/walk';
+import {
+    requirePlayerPos,
+    waitForPlayerControl,
+    walkRoute,
+    walkTo,
+    walkerRested,
+} from '../helpers/walk';
 
 /**
  * Two Kecleons behind one counter, and Chansey back by the gate (doc 32 §3,
@@ -100,12 +106,15 @@ async function leanInto(
     for (let burst = 0; burst < MAX_BURSTS; burst++) {
         await page.keyboard.down(key);
         try {
+            // The hold is a COMMAND — 220ms of walking — not a wait on state.
             await page.waitForTimeout(220);
         } finally {
             await page.keyboard.up(key);
         }
-        await page.waitForTimeout(80);
-        const next = await requirePlayerPos(page, label);
+        // Read the walker at REST rather than 80ms after the key went up:
+        // the pause was a guess at the body's stopping distance, and in slow
+        // motion it reads a walker that is still moving (`walkerRested`).
+        const next = (await walkerRested(page)) ?? (await requirePlayerPos(page, label));
         trail.push(`(${next.x},${next.y})`);
         const moved = Math.hypot(next.x - at.x, next.y - at.y);
         at = next;

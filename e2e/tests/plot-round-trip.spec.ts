@@ -46,7 +46,13 @@ function playerPos(page: Page): Promise<{ x: number; y: number } | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.playerPos());
 }
 
-/** Hold a direction for a while, letting the scene's own update loop run. */
+/**
+ * Hold a direction for `ms`, letting the scene's own update loop run.
+ *
+ * The duration is a COMMAND — how long the key is held — not a wait for
+ * anything to happen, which is the distinction this suite draws (see
+ * `helpers/walk.ts`). Every caller reads the walker afterwards.
+ */
 async function walk(page: Page, key: string, ms: number): Promise<void> {
     await page.keyboard.down(key);
     await page.waitForTimeout(ms);

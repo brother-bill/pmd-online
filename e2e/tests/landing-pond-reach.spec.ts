@@ -116,6 +116,8 @@ async function goToTheLanding(page: Page): Promise<void> {
     await expect(async () => {
         const before = await requirePlayerPos(page, 'the beach');
         await page.keyboard.down('ArrowDown');
+        // A COMMAND, not a wait: "hold down for 150ms" is the nudge, and the
+        // assertion below is on what the walker did with it.
         await page.waitForTimeout(150);
         await page.keyboard.up('ArrowDown');
         const after = await requirePlayerPos(page, 'the beach');

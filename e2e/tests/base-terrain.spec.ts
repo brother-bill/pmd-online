@@ -1,5 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
+import { walkerRested } from '../helpers/walk';
 
 /**
  * A base on real ground (design doc 33 §3, W5a).
@@ -82,10 +83,13 @@ async function approach(
                   ? 'ArrowDown'
                   : 'ArrowUp';
         await page.keyboard.down(key);
+        // The hold is a COMMAND — 220ms of walking — not a wait on state.
         await page.waitForTimeout(220);
         await page.keyboard.up(key);
-        await page.waitForTimeout(60);
-        pos = (await playerPos(page)) ?? pos;
+        // Read the body once it has come to REST, never after a fixed pause:
+        // a pause is a guess about the host, and in the slow motion a
+        // software renderer produces it reads a walker that is still moving.
+        pos = (await walkerRested(page)) ?? pos;
     }
     return pos;
 }

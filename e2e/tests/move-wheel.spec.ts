@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import { assetsReachable, enterDungeon } from '../helpers/boot';
+import { nextFrame } from '../helpers/walk';
 
 /**
  * Move wheel layout guard (hold Q).
@@ -409,8 +410,12 @@ test.describe('move wheel on touch', () => {
         // Tap (not hold) the L pill — on touch this LATCHES the wheel open.
         await tapOpenWheel(page);
 
-        // It must stay open after the finger lifts — that is the latch.
-        await page.waitForTimeout(400);
+        // It must stay open after the finger lifts — that is the latch. The
+        // thing to let happen is the POINTERUP being processed, which is a
+        // frame, not 400ms: a hold would have closed the wheel on that frame
+        // and a latch does not.
+        await nextFrame(page);
+        await nextFrame(page);
         await expect(page.locator('.wheel')).toBeVisible();
 
         // Every spoke must be fully on screen — a magnified wheel used to

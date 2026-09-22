@@ -1,5 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
+import { walkerRested } from '../helpers/walk';
 
 /**
  * Kecleon Wares moved to the west road (doc 32 §3, §6 H4).
@@ -73,10 +74,11 @@ async function approach(
                   ? 'ArrowDown'
                   : 'ArrowUp';
         await page.keyboard.down(key);
+        // The hold is a COMMAND — 220ms of walking — not a wait on state.
         await page.waitForTimeout(220);
         await page.keyboard.up(key);
-        await page.waitForTimeout(60);
-        pos = (await playerPos(page)) ?? pos;
+        // At REST, not after a fixed pause — see `walkerRested`.
+        pos = (await walkerRested(page)) ?? pos;
     }
     return pos;
 }

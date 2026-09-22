@@ -25,6 +25,38 @@ export interface Tile {
  */
 const PRESS_ATTEMPTS = 6;
 
+/**
+ * ONE budget for reaching the player prompt, for the whole call.
+ *
+ * It used to be per attempt, and six attempts of 15s plus six landing waits
+ * of 3s meant a single `takeTurn` could legitimately spend 108 SECONDS —
+ * against a suite whose entire per-test budget is 90 (`playwright.config.ts`).
+ * A spec that walked ten tiles was carrying an eighteen-minute worst case
+ * nobody had ever priced, and the timeout it actually died on was the test's,
+ * which named the spec rather than the turn.
+ *
+ * The budget is not a stopwatch on the GAME, which is the thing this repo's
+ * rule is about (`apps/pmd-online/CLAUDE.md`: no e2e spec asserts wall-clock).
+ * Nothing here is asserted; these are the bounds on a retry loop, and what
+ * the caller counts is what the engine counts — `turnNumber`.
+ */
+const PROMPT_TIMEOUT = 15_000;
+
+/**
+ * …and how long a press gets to move the turn counter before it is re-pressed.
+ * Short on purpose: a press that was going to land has landed by the time the
+ * round resolves, and one that was dropped is cheaper to repeat than to wait
+ * on.
+ */
+const LANDED_TIMEOUT = 3_000;
+
+/**
+ * Re-checking the prompt between attempts is nearly free once it has been
+ * reached once — the phase flips back within a round — so later attempts get
+ * a short check rather than a share of the opening budget.
+ */
+const REPROMPT_TIMEOUT = 5_000;
+
 /** Where the leader is standing, in tiles. */
 export async function leaderTile(page: Page): Promise<Tile> {
     return page.evaluate(() => {
@@ -50,17 +82,21 @@ export async function takeTurn(page: Page, act: () => Promise<void>): Promise<bo
         () => (window as any).__pmdTestApi.dungeonState().turnNumber,
     );
     for (let attempt = 0; attempt < PRESS_ATTEMPTS; attempt++) {
+        // The first attempt may be waiting for the floor to finish opening;
+        // every later one is waiting for a round to resolve, which is orders
+        // of magnitude less. Spending the opening budget six times is what
+        // made this call's worst case longer than the test that contains it.
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
             undefined,
-            { timeout: 15_000 },
+            { timeout: attempt === 0 ? PROMPT_TIMEOUT : REPROMPT_TIMEOUT },
         );
         await act();
         const landed = await page
             .waitForFunction(
                 (t: number) => (window as any).__pmdTestApi.dungeonState().turnNumber > t,
                 before,
-                { timeout: 3_000 },
+                { timeout: LANDED_TIMEOUT },
             )
             .then(() => true)
             .catch(() => false);

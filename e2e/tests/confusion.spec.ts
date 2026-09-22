@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { enterDungeon } from '../helpers/boot';
+import { takeTurn } from '../helpers/dungeon-turn';
 
 /**
  * Confusion movement e2e (doc 07 §1): a live dungeon run where the leader is
@@ -69,10 +70,12 @@ test.describe('confusion redirects the leader (doc 07 §1)', () => {
             const key = STEP_KEYS[step % STEP_KEYS.length];
             const before = await playerPosition(page);
 
-            await page.keyboard.down(key);
-            await page.waitForTimeout(600);
-            await page.keyboard.up(key);
-            await page.waitForTimeout(400);
+            // One TURN per step, on the engine's own counter. A hold-and-sleep
+            // could not tell "the round is slow" from "the press was dropped",
+            // and this loop counts steps.
+            await takeTurn(page, async () => {
+                await page.keyboard.press(key);
+            });
 
             const after = await playerPosition(page);
             for (const message of await recentMessages(page)) seenMessages.add(message);
