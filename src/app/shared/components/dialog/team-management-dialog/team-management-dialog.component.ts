@@ -2106,8 +2106,11 @@ export class TeamManagementDialogComponent {
     protected async makeLeader(member: PmdRosterEntry): Promise<void> {
         await this.save.setLeader(member.id);
         this.notice.set(`${member.species} is now the leader.`);
-        // The seal that presence advertises belongs to the LEADER (doc 28 §2)
-        this.session.updateLocalStatus({ vf: member.registered === true ? 1 : 0 });
+        // Everything presence says about us describes the LEADER — the species
+        // teammates dress our ghost as, the level their sidebar reads, and the
+        // seal it carries (doc 28 §2). Re-derived from the save rather than
+        // patched from this row, so the roster stays the single writer.
+        await this.session.reannounceIdentity();
         await this.refresh();
     }
 
