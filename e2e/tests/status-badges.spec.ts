@@ -67,7 +67,6 @@ test.describe('status badges (doc 30 §3.1)', () => {
     test('sleep puts a playing icon badge over the leader and a chip in the HUD', async ({
         page,
     }) => {
-        test.setTimeout(180_000); // real asset loads (tileset + sprites + atlas)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

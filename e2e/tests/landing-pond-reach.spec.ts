@@ -166,12 +166,9 @@ async function goToTheLanding(page: Page): Promise<void> {
 test.describe('Whiscash Pond is walkable to (doc 27 / doc 32 §6 H3)', () => {
     test('the player walks out onto the pier, and the prompt follows', async ({ page }) => {
         // Two maps and their sprites off the CDN, on a runner that renders in
-        // software. Not 240s: every walk in here is bounded and fails inside
-        // 20s with its trail (`helpers/walk.ts`), so a timeout this size can
-        // only ever be a staging wait — and three retries of one must still
-        // fit in a shard's budget (job-608: this spec and its neighbour cost
-        // shard 3 twelve of its 24.5 minutes).
-        test.setTimeout(120_000);
+        // software — and still inside the suite's 90s default, because every
+        // walk in here is bounded and fails inside 20s with its trail
+        // (`helpers/walk.ts`). What is left to wait for is staging.
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterHub(page);

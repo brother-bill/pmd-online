@@ -32,7 +32,6 @@ test.describe('bag stacking (doc 30 §1.4)', () => {
     test('120 Oran Berries land as two stacks, and a stuck one refuses to be used', async ({
         page,
     }) => {
-        test.setTimeout(120_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

@@ -100,7 +100,6 @@ async function approach(
 
 test.describe('Kecleon Wares on the west road (doc 32 §6 H4)', () => {
     test('walk up to the stall beside the homes and buy one row', async ({ page }) => {
-        test.setTimeout(240_000); // quiz + hub staging + the plot scene + shop art
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

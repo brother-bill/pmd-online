@@ -32,7 +32,6 @@ test.describe('the pit (endless mode)', () => {
     test('level-5 copies descend, segments cycle, real progression untouched', async ({
         page,
     }) => {
-        test.setTimeout(180_000); // two tilesets + sprites load across segments
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

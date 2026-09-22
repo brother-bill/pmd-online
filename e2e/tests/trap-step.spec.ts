@@ -132,7 +132,6 @@ async function stepOnto(page: Page, key: string, target: Tile): Promise<boolean>
 
 test.describe('a trap underfoot (doc 30 §1.2)', () => {
     test('stepping onto a laid trap springs it and draws its sprite', async ({ page }) => {
-        test.setTimeout(180_000); // real asset loads (tileset + sprites)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

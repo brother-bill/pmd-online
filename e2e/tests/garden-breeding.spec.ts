@@ -135,7 +135,11 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
     test('two watered blooms breed a seed overnight, and the Ledger remembers what opened', async ({
         page,
     }) => {
-        test.setTimeout(300_000);
+        // Over the 90s default: the plot has to stage off the CDN before a
+        // single flower is planted, and then the whole point of the test is
+        // the DAY ROLL — plant, water, sleep, re-read — which no amount of
+        // faster booting shortens.
+        test.slow();
         await standOnThePlot(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
@@ -288,7 +292,10 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
     test('the watering verb refuses without a can, and the seedling survives a reload', async ({
         page,
     }) => {
-        test.setTimeout(300_000);
+        // Over the 90s default: the plot stages off the CDN, and then this
+        // one RELOADS the page to prove the seedling survived — a second
+        // full boot inside one test.
+        test.slow();
         await standOnThePlot(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

@@ -795,6 +795,27 @@ export class PartySessionService {
     }
 
     /**
+     * Re-derive the IDENTITY half of presence from the save and push it now:
+     * team name, leader species, rank badge/tier, level, seal.
+     *
+     * `updateLocalStatus` deliberately cannot carry any of those — they are
+     * read off the roster, never patched by a caller — and `loadLocalIdentity`
+     * runs exactly once, at join. So every later change to WHO leads (the team
+     * desk's Make leader, the in-dungeon switch) has to say so through here,
+     * or teammates keep dressing our ghost as the species we joined with.
+     * Receivers already rebuild a ghost when `species` changes
+     * (`reconcileHubGhosts` and the dungeon mirror), so the re-announce is
+     * the whole fix.
+     *
+     * A no-op outside a session. Awaiting it is optional — the next heartbeat
+     * would carry the change anyway; the push here just makes it immediate.
+     */
+    reannounceIdentity(): Promise<void> {
+        if (!this.room) return Promise.resolve();
+        return this.loadLocalIdentity();
+    }
+
+    /**
      * Stair-stepper → everyone: open the 30s wait-for-party window (doc 10
      * §3). `detour` is a `DETOUR_WIRE_CODE` — 0 for the floor's own exit.
      */
@@ -1027,6 +1048,7 @@ export class PartySessionService {
         this.sendPresenceAction?.(this.localStatus);
     }
 
+    /** The identity fields, read off the save. `reannounceIdentity` re-runs it. */
     private async loadLocalIdentity(): Promise<void> {
         try {
             const [profile, leader] = await Promise.all([
@@ -1040,6 +1062,10 @@ export class PartySessionService {
                 species: leader?.species ?? 'Unknown',
                 badge: rank.badge.glyph,
                 rankTier: rank.tier,
+                // The leader's own level. Only the dungeon pushes this on the
+                // live status beat, so outside a run it is the identity that
+                // keeps a teammate's sidebar off "Lv 1".
+                level: leader?.level ?? this.localStatus.level,
                 // Seal state travels with the identity (doc 28 §2); the team
                 // desk re-pushes it whenever the leader or its seal changes.
                 vf: leader?.registered === true ? 1 : 0,

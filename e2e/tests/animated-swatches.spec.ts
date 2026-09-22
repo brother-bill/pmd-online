@@ -75,7 +75,6 @@ async function floorCells(page: Page): Promise<SpriteSnap[]> {
 
 test.describe('animated swatches (doc 31 §2.2)', () => {
     test('an animated floor plays, cell by cell, and carries its effects', async ({ page }) => {
-        test.setTimeout(180_000); // hub staging + the plot scene + atlas loads
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

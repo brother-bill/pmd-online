@@ -57,7 +57,6 @@ async function recentMessages(page: Page): Promise<string[]> {
 
 test.describe('confusion redirects the leader (doc 07 §1)', () => {
     test('a confused leader walks somewhere other than the pressed direction', async ({ page }) => {
-        test.setTimeout(180_000); // real asset loads (tileset + sprites)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
