@@ -8,6 +8,7 @@ import {
     defeatRoster,
     enemyAt,
     floorItemAt,
+    isAtStairs,
     isDowned,
     isEnemyDefeated,
     isSparring,
@@ -482,6 +483,28 @@ export class FloorHost {
                         instanceId: this.mintInstanceId(),
                     }),
                 ];
+            }
+
+            case 'stairsWait': {
+                // Leaving the fight for the stairs (doc 10 §3). Costs no
+                // action — the step onto the stairs already spent one — and
+                // the sender is telling the floor something only they can
+                // know. The host validates what it can: they hold a place in
+                // this roster, and the flag is actually changing.
+                if (!state.peers[from]) return [];
+                if (isAtStairs(state, from) === intent.waiting) return [];
+                const events = [
+                    this.emit({ kind: 'peerAtStairs', peerId: from, waiting: intent.waiting }),
+                ];
+                // Stepping out of the round can COMPLETE it for everyone who
+                // has already acted — and that is the whole point of this
+                // intent, so it has to be checked here rather than at the
+                // fighting teammate's next action (or, as it was, when the
+                // 60s AFK backstop fired).
+                let scratch = state;
+                for (const event of events) scratch = applyEvent(scratch, event);
+                if (roundComplete(scratch)) this.closeRound(scratch, events);
+                return events;
             }
 
             case 'kecleonTheft':

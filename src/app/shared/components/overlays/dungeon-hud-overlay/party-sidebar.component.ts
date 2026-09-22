@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    signal,
+    type OnDestroy,
+} from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     PartySessionService,
@@ -19,7 +26,11 @@ import { locationKeyFor } from '../../../config/scene-registry';
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
  * floor, and HP while a multiplayer session is active — plus the round
  * lockstep HUD (doc 10 §3): round number, whether we can still act, and
- * each player's committed action this round.
+ * each player's committed action this round — plus, once we have nothing
+ * left to do, a line naming exactly who the round is gated on and how many
+ * seconds the AFK backstop has left. Players who LEFT the round (downed, or
+ * parked on the stairs) are never on that line: the shared reducer takes
+ * them out of `engaged`, which is the same answer both screens read.
  *
  * Solo runs get the combat/exploring banner too (2026-07-15): the same
  * ⚔/🚶 read, computed from the local engine snapshot (enemy within
@@ -98,6 +109,17 @@ import { locationKeyFor } from '../../../config/scene-registry';
                     >{{ t('story.party.enemy-near') }}</span
                 >
                 }
+            </div>
+            }
+            @if (waitingOn(); as wait) {
+            <!-- Who the round is actually gated on, and how long that can
+                 still last (doc 10 §3). The banner above says "waiting for
+                 …" in passing; this line is the answer to "am I stuck?" —
+                 named players, and the AFK backstop counting down. A peer
+                 parked on the stairs is never on it: they left the round,
+                 so nothing is waiting for them. -->
+            <div class="wait-line" role="status" aria-live="polite">
+                {{ t('story.party.waiting-on', { names: wait.names, seconds: wait.seconds }) }}
             </div>
             }
             @if (canForfeit()) {
@@ -221,6 +243,18 @@ import { locationKeyFor } from '../../../config/scene-registry';
 
             .round-no {
                 font-weight: bold;
+            }
+
+            /* Reads as a note under the banner, not a second banner */
+            .wait-line {
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
+                border-radius: 4px;
+                padding: 4px 8px;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                color: var(--pmd-gold-bright);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                text-align: center;
             }
 
             .round-chip {
@@ -352,12 +386,26 @@ import { locationKeyFor } from '../../../config/scene-registry';
         `,
     ],
 })
-export class PartySidebarComponent {
+export class PartySidebarComponent implements OnDestroy {
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
     protected readonly store = inject(DungeonTurnStore);
     private readonly trans = inject(TranslationService);
     private readonly dialogService = inject(DialogService);
+
+    /**
+     * One-second heartbeat for the wait countdown. A signal, not a raw
+     * clock read: this app is zoneless and OnPush, so a `Date.now()` the
+     * template never re-reads would freeze the countdown at whatever second
+     * the round started on. Nothing else here ticks, so it is the whole
+     * reason the line moves.
+     */
+    private readonly clockTick = signal(0);
+    private readonly clockTimer = setInterval(() => this.clockTick.update(n => n + 1), 1000);
+
+    ngOnDestroy(): void {
+        clearInterval(this.clockTimer);
+    }
 
     // ─── sparring (doc 25 §6) ───
 
@@ -531,6 +579,16 @@ export class PartySidebarComponent {
 
     /** Names of ENGAGED players the round is still waiting on. */
     protected waitingLabel(): string {
+        const names = this.laggardNames();
+        return names.length > 0 ? names.join(', ') : this.t('story.party.teammates');
+    }
+
+    /**
+     * Other players the round is gated on — `engaged` already excludes the
+     * people who have LEFT it (downed, or parked on the stairs), so this is
+     * the list in the shared reducer's own words rather than a second opinion.
+     */
+    private laggardNames(): string[] {
         const names: string[] = [];
         for (const p of this.floorSync.roundPeers()) {
             if (!p.engaged || p.spent >= p.allowance) continue;
@@ -538,7 +596,32 @@ export class PartySidebarComponent {
             const peer = this.session.peers().find(x => x.peerId === p.peerId);
             names.push(peer?.name ?? this.t('story.party.teammate'));
         }
-        return names.length > 0 ? names.join(', ') : this.t('story.party.teammates');
+        return names;
+    }
+
+    /**
+     * "Waiting for <name> · <n>s", or null when we are not waiting on anyone.
+     *
+     * Shown only once WE have nothing left to do (`!myTurn`) — that is the
+     * moment a stalled round is indistinguishable from a broken one, and it
+     * is what this line exists to answer. The seconds are the round's AFK
+     * backstop: every client arms the same window on the same ordered
+     * `roundAdvanced`, so the number agrees on both screens without anyone
+     * publishing it.
+     */
+    protected waitingOn(): { names: string; seconds: number } | null {
+        if (!this.floorSync.isSyncing() || this.floorSync.myTurn()) return null;
+        const names = this.laggardNames();
+        if (names.length === 0) return null;
+        const deadline = this.floorSync.roundDeadline();
+        if (deadline === 0) return null;
+        // Read the tick so the countdown re-renders (zoneless: nothing else
+        // in this component moves between rounds)
+        this.clockTick();
+        return {
+            names: names.join(', '),
+            seconds: Math.max(0, Math.ceil((deadline - Date.now()) / 1000)),
+        };
     }
 
     /** Per-peer round status chip — only players the round is gated on. */

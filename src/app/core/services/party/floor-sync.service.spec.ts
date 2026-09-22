@@ -1083,4 +1083,64 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.isDownedShared(VICTIM)).toBe(false);
         expect(sync.roundPeers().find(p => p.peerId === VICTIM)?.engaged).toBe(true);
     });
+
+    // ─── a stairs-waiter leaves the round (owner report 2026-09-22) ───
+
+    it('a teammate on the stairs stops gating the round, and our turn opens', () => {
+        hostFloor();
+        seedCombat();
+        // Everyone is in range, so the round is owed by all three
+        sync.submitIntent({ kind: 'wait' });
+        expect(sync.myTurn()).toBe(false);
+        expect(sync.round()).toBe(0);
+
+        // VICTIM steps onto the stairs and parks. PEER is still fighting, so
+        // the round stays open — but it stops waiting on the waiter.
+        session.onFloorIntent!(
+            { from: VICTIM, intent: { kind: 'stairsWait', waiting: true }, sentAt: 0 },
+            VICTIM,
+        );
+        expect(sync.isAtStairsShared(VICTIM)).toBe(true);
+        const status = sync.roundPeers().find(p => p.peerId === VICTIM);
+        expect(status?.atStairs).toBe(true);
+        expect(status?.engaged).toBe(false);
+
+        // PEER's next action is now the last one owed — the round turns over
+        // on it instead of on the 60s AFK backstop.
+        session.sent = [];
+        session.onFloorIntent!({ from: PEER, intent: { kind: 'wait' }, sentAt: 0 }, PEER);
+        expect(session.sent.map(e => e.body.kind)).toEqual(['peerWaited', 'roundAdvanced']);
+        expect(sync.round()).toBe(1);
+        expect(sync.myTurn()).toBe(true);
+    });
+
+    it('re-asserts our own stairs flag until the host orders it', async () => {
+        followFloor('aaa-aaa-host');
+        // Non-host: the intent goes on the wire and nothing is ordered yet
+        sync.reportStairsWait(true);
+        expect(session.intentsSent.map(e => e.intent.kind)).toEqual(['stairsWait']);
+        expect(sync.isAtStairsShared(SELF)).toBe(false);
+
+        // Too soon to replay — the back-stop is not a busy loop
+        sync.reassertStairsWait();
+        expect(session.intentsSent).toHaveLength(1);
+
+        await vi.advanceTimersByTimeAsync(DEFEAT_REASSERT_INTERVAL_MS);
+        sync.reassertStairsWait();
+        expect(session.intentsSent).toHaveLength(2);
+
+        // Once the host's ordered echo lands the back-stop goes quiet
+        session.onFloorEvent!(
+            {
+                seq: 1,
+                floor: 1,
+                body: { kind: 'peerAtStairs', peerId: SELF, waiting: true },
+            },
+            'aaa-aaa-host',
+        );
+        expect(sync.isAtStairsShared(SELF)).toBe(true);
+        await vi.advanceTimersByTimeAsync(DEFEAT_REASSERT_INTERVAL_MS);
+        sync.reassertStairsWait();
+        expect(session.intentsSent).toHaveLength(2);
+    });
 });

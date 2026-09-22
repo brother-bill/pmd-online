@@ -973,6 +973,187 @@ describe('a defeated player leaves the board and leaves the round', () => {
     });
 });
 
+/**
+ * A player waiting on the stairs leaves the round too (owner report
+ * 2026-09-22: "players get stuck waiting when one of us is standing on the
+ * stairs and the other is fighting").
+ *
+ * Same defect as the fallen body above, reached by the other door: stepping
+ * ONTO the stairs spends an action, so `spent > 0` kept the waiter in
+ * `engagedPeers` — and the vote window they are standing in is 30s long, so
+ * the teammate mid-fight got one turn per 60s AFK backstop for the whole of
+ * it. The waiter cannot act: `enterStairsWait` has already taken their body
+ * off the combat grid.
+ */
+describe('a player waiting on the stairs leaves the round', () => {
+    /** PEER steps onto the stairs at (7,5) and parks there. */
+    function parkAtStairs(
+        host: FloorHost,
+        state: FloorSimState,
+        spd?: number,
+    ): FloorSimState {
+        const step = host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 5 }, spd });
+        let next = step.reduce(applyEvent, state);
+        const park = host.validate(next, PEER, { kind: 'stairsWait', waiting: true });
+        next = park.reduce(applyEvent, next);
+        expect(next.atStairs).toEqual([PEER]);
+        return next;
+    }
+
+    it('the fighting teammate keeps getting turns — one round per action, alone', () => {
+        const host = new FloorHost(2);
+        // PEER travels at doubled speed, so their step onto the stairs
+        // leaves HALF an allowance owed. That is the stall in its purest
+        // form: engaged, one action short, and never able to take it.
+        let state = parkAtStairs(host, seedCombat(seedState()), 2);
+        expect(state.peers[PEER].spent).toBe(1);
+        expect(state.peers[PEER].allowance).toBe(2);
+
+        // Nothing waits on them any more…
+        expect(engagedPeers(state).has(PEER)).toBe(false);
+        expect(roundLaggards(state)).toEqual([HOST]);
+
+        // …so HOST fights on, and every single action turns the round over.
+        // Before the fix each of these sat until the host's 60s backstop.
+        for (let i = 0; i < 4; i++) {
+            const turn = host.validate(state, HOST, {
+                kind: 'attack',
+                direction: 'right',
+                moveName: 'Tackle',
+            });
+            expect(turn.map(e => e.body.kind)).toEqual(['peerActed', 'roundAdvanced']);
+            state = turn.reduce(applyEvent, state);
+        }
+        expect(state.round).toBe(4);
+        // The waiter never spent another thing and never had to
+        expect(state.peers[PEER].spent).toBe(0);
+    });
+
+    it('closes the round the moment they park, for everyone who already acted', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+
+        // HOST commits; the round is now waiting on PEER alone
+        state = host.validate(state, HOST, { kind: 'wait' }).reduce(applyEvent, state);
+        expect(roundLaggards(state)).toEqual([PEER]);
+
+        // PEER reaches the stairs at doubled speed — still one action owed
+        const step = host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 5 }, spd: 2 });
+        expect(step.map(e => e.body.kind)).toEqual(['peerMoved']);
+        state = step.reduce(applyEvent, state);
+        expect(roundComplete(state)).toBe(false);
+
+        // Parking is what finishes it — ordered in the same batch, not left
+        // for the fighting teammate's next action to discover
+        const park = host.validate(state, PEER, { kind: 'stairsWait', waiting: true });
+        expect(park.map(e => e.body.kind)).toEqual(['peerAtStairs', 'roundAdvanced']);
+        state = park.reduce(applyEvent, state);
+        expect(state.round).toBe(1);
+    });
+
+    it('is not "in danger" and never gates, however close the fight is', () => {
+        const host = new FloorHost(2);
+        // (7,5) is one tile from enemy-9 at (7,6) — well inside DANGER_RANGE
+        const state = parkAtStairs(host, seedCombat(seedState()));
+        expect(peersInDanger(state).has(PEER)).toBe(true);
+        expect(engagedPeers(state).has(PEER)).toBe(false);
+        expect(roundLaggards(state)).not.toContain(PEER);
+    });
+
+    it('does not count toward the free-roam world tick either', () => {
+        const host = new FloorHost(2);
+        // No enemies: nobody is engaged, so the world ticks after roughly
+        // one free step per player who is still PLAYING the floor. Parking
+        // itself already settled the quota PEER's own step left owing, hence
+        // reading the round rather than assuming it is still 0.
+        let state = parkAtStairs(host, seedState());
+        const before = state.round;
+        const step = host.validate(state, HOST, { kind: 'move', to: { x: 5, y: 6 } });
+        expect(step.map(e => e.body.kind)).toEqual(['peerMoved', 'roundAdvanced']);
+        state = step.reduce(applyEvent, state);
+        expect(state.round).toBe(before + 1);
+    });
+
+    it('frees the stairs tile, so the next teammate can reach the vote', () => {
+        const host = new FloorHost(2);
+        const state = parkAtStairs(host, seedCombat(seedState()));
+        // HOST walks onto the stairs to join the vote. The waiter's body is
+        // off every client's grid already, so refusing this tile refused the
+        // one square the party has to gather on.
+        const events = host.validate(state, HOST, { kind: 'move', to: { x: 7, y: 5 } });
+        expect(events.map(e => e.body.kind)).not.toContain('moveRejected');
+        expect(events.reduce(applyEvent, state).peers[HOST].pos).toEqual({ x: 7, y: 5 });
+
+        // A teammate who is still FIGHTING keeps their tile, as ever
+        expect(
+            host
+                .validate(state, PEER, { kind: 'move', to: { x: 5, y: 5 } })
+                .map(e => e.body.kind),
+        ).toEqual(['moveRejected']);
+    });
+
+    it('is idempotent, reversible, and refused for anyone outside the roster', () => {
+        const host = new FloorHost(2);
+        let state = parkAtStairs(host, seedCombat(seedState()), 2);
+        // The intent is re-asserted until its echo lands, so a repeat must
+        // change nothing at all
+        expect(host.validate(state, PEER, { kind: 'stairsWait', waiting: true })).toEqual([]);
+        expect(host.validate(state, 'zzz-stranger', { kind: 'stairsWait', waiting: true }))
+            .toEqual([]);
+
+        // Stepping back off the stairs puts them back in the fight
+        const off = host.validate(state, PEER, { kind: 'stairsWait', waiting: false });
+        expect(off.map(e => e.body.kind)).toEqual(['peerAtStairs']);
+        state = off.reduce(applyEvent, state);
+        expect(state.atStairs).toEqual([]);
+        expect(engagedPeers(state).has(PEER)).toBe(true);
+        expect(roundLaggards(state)).toContain(PEER);
+        expect(host.validate(state, PEER, { kind: 'stairsWait', waiting: false })).toEqual([]);
+    });
+
+    it('a waiter who leaves the floor leaves the stairs list with it', () => {
+        const host = new FloorHost(2);
+        let state = parkAtStairs(host, seedCombat(seedState()));
+        state = applyEvent(state, host.peerLeft(PEER));
+        expect(state.atStairs).toEqual([]);
+        expect(state.peers[PEER]).toBeUndefined();
+    });
+
+    it('replays to identical hashes on independent sims', () => {
+        const host = new FloorHost(2);
+        let authoritative = seedCombat(seedState());
+        const log: FloorEvent[] = [];
+        const record = (events: FloorEvent[]) => {
+            for (const event of events) {
+                log.push(event);
+                authoritative = applyEvent(authoritative, event);
+            }
+        };
+        record(host.validate(authoritative, PEER, { kind: 'move', to: { x: 7, y: 5 }, spd: 2 }));
+        record(host.validate(authoritative, PEER, { kind: 'stairsWait', waiting: true }));
+        record(host.validate(authoritative, HOST, { kind: 'wait' }));
+        record(host.validate(authoritative, PEER, { kind: 'stairsWait', waiting: false }));
+
+        const simA = replay(log, seedCombat(seedState()));
+        const simB = replay(log, seedCombat(seedState()));
+        expect(floorStateHash(simA)).toBe(floorStateHash(simB));
+        expect(floorStateHash(simA)).toBe(floorStateHash(authoritative));
+        // A floor nobody has reached the stairs on hashes the bytes it
+        // always did — mixed-build parties agree until the first vote
+        const untouched = seedCombat(seedState());
+        expect(floorStateHash(untouched)).toBe(
+            floorStateHash({ ...untouched, atStairs: undefined }),
+        );
+        // …and a floor where somebody IS parked does not
+        const parked = applyEvent(untouched, {
+            seq: untouched.seq + 1,
+            floor: untouched.floor,
+            body: { kind: 'peerAtStairs', peerId: PEER, waiting: true },
+        });
+        expect(floorStateHash(parked)).not.toBe(floorStateHash(untouched));
+    });
+});
+
 // ─── sparring (doc 25 §9) ───
 
 const SEAT_C = 'ccc-third';

@@ -55,6 +55,14 @@ const PROTOCOL_KINDS = [
     // client, so nothing about the COUNT travels — only the host's verdict
     // that the run ends now, ordered once so the party collapses together.
     'windEjected',
+    // Stairs wait (2026-09-22): one intent and one event. A player parked on
+    // the stairs is off the combat grid on every client already, but shared
+    // state still counted them as a live round participant — so the teammate
+    // still fighting got a turn only when the 60s AFK backstop fired. The
+    // flag has to be ORDERED rather than read from presence: a round gate two
+    // clients compute from their own 100ms samples turns over on one screen
+    // and not the other.
+    'stairsWait', 'peerAtStairs',
 ].sort();
 
 describe('multiplayer surface (T3: presence only, no protocol growth)', () => {

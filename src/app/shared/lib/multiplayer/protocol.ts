@@ -19,7 +19,12 @@
  * per player so enemies keep wandering. Because "in combat" is derived
  * from shared state (never stored), combat starts and ENDS identically on
  * every screen — the moment the last in-range enemy dies, movement is
- * free again. The round timer is a generous AFK backstop only — it
+ * free again. Players who have LEFT the fight never gate it: a downed peer
+ * (`peerFainted`) and a peer parked on the stairs waiting for the party
+ * (`peerAtStairs`) are both off the combat grid and out of the round roster,
+ * so a teammate still fighting keeps getting turns instead of waiting out the
+ * backstop below once per round. The round timer is a generous AFK backstop
+ * only — it
  * auto-waits laggards but NEVER drops them; floor membership is
  * presence-driven (a peer leaves the round roster only when their
  * presence says hub, or they disconnected).
@@ -222,6 +227,17 @@ export type FloorIntent =
      * brothers are hostile now, and the host orders that for everyone.
      */
     | { kind: 'kecleonTheft' }
+    /**
+     * I am standing on the stairs waiting for the party (or I am back in the
+     * fight). Costs no action — it is a consequence of the step that already
+     * spent one — and it is the only thing about a stairs wait the floor has
+     * to AGREE on: a waiter is off every client's combat grid already
+     * (`enterStairsWait` removes the adapter, teammates drop the mirror), but
+     * until the host ordered it, shared state still counted them as a live
+     * round participant. Re-sendable like every other unacked intent (see
+     * `FloorSyncService.reassertStairsWait`).
+     */
+    | { kind: 'stairsWait'; waiting: boolean }
     | { kind: 'wait'; spd?: number };
 
 export interface IntentEnvelope {
@@ -400,6 +416,14 @@ export type FloorEventBody =
      * settle two different collapses.
      */
     | { kind: 'windEjected' }
+    /**
+     * A peer parked on (or stepped off) the stairs while the party's vote
+     * window runs. Host-ordered for the same reason `peerFainted` is: it
+     * takes them out of the ROUND, and a round gate that two clients compute
+     * from their own 100ms presence samples is a round that turns over on one
+     * screen and not the other.
+     */
+    | { kind: 'peerAtStairs'; peerId: string; waiting: boolean }
     | { kind: 'peerLeftFloor'; peerId: string }
     | { kind: 'hostChanged'; hostId: string }
     | { kind: 'stateHash'; hash: number };
