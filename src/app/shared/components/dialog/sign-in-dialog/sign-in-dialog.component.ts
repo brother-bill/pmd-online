@@ -171,6 +171,12 @@ export class SignInDialogComponent {
             case 'restore-silent':
                 this.notice.set('Cloud save restored to this device!');
                 break;
+            case 'in-sync':
+                // The cloud already holds the snapshot this device agreed
+                // with, and nothing has moved since — the case that used to
+                // be mis-read as a conflict and asked about on every refresh.
+                this.notice.set('Cloud save is already up to date.');
+                break;
             case 'offer-restore':
                 // The choice itself belongs to the app-wide prompt, which is
                 // already opening over this dialog: it shows both saves' team,
