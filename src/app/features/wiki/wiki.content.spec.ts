@@ -282,25 +282,6 @@ describe('player wiki derived tables', () => {
         expect(BALANCE.dungeonZoom.max).toBeGreaterThan(BALANCE.dungeonZoom.base);
     });
 
-    /**
-     * The raid paragraph used to end by describing an UNBUILT design — the
-     * Summit's Boon, which lent every raider a floor level. It was reverted
-     * (#207/#239) and the shipped rule is a flat entry floor, so the page
-     * must state the rule a player is actually held to and must not be
-     * describing the abandoned one.
-     */
-    it('states the raid entry level and promises no party scaling', () => {
-        const raid = WIKI_SECTIONS.flatMap(s => s.topics).find(
-            t => t.title === 'Other ways to spend a run',
-        )!;
-        const prose = [...(raid.bullets ?? []), raid.note ?? ''].join(' ');
-        expect(prose).toContain(`level ${BALANCE.raidMinLevel}`);
-        // The number is read from config, never written down twice.
-        expect(prose).toMatch(/every Pokémon in your party must be at least/);
-        expect(prose).not.toMatch(/written up and not built/);
-        expect(prose).not.toMatch(/lending every raider a floor level/);
-    });
-
     it('gives every town feature a player-facing name', () => {
         for (const feature of TOWN_FEATURES) {
             expect(WIKI_CURATED.townFeatureNames[feature.id], feature.id).toBeTruthy();

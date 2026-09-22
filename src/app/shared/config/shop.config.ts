@@ -185,11 +185,15 @@ function mulberry32(seed: number): () => number {
  * (doc 04); tier 0 = 6–10 entries.
  *
  * @param dateUtc - e.g. '2026-07-04' (new Date().toISOString().slice(0, 10))
+ * @param rankTier - Player rank tier (0–5); higher tiers get bigger stock
+ * @param kind - Which shop counter (items/tms/megas/wares)
+ * @param refreshCount - How many times the shop was refreshed today (default 0)
  */
 export function dailyShopStock(
     dateUtc: string,
     rankTier = 0,
     kind: ShopKind = 'items',
+    refreshCount = 0,
 ): ShopStockEntry[] {
     // Mega stones (2026-07-16): the whole catalog is ALWAYS in stock at the
     // mega counter — a gated mode-switch item you should be able to seek out,
@@ -207,9 +211,11 @@ export function dailyShopStock(
             }));
     }
 
-    // Distinct seed per counter so the brothers rotate independently
+    // Distinct seed per counter so the brothers rotate independently.
+    // Refresh count is included so each refresh gives a different roll.
     const suffix = kind === 'tms' ? '-tm' : kind === 'wares' ? '-wares' : '';
-    const rng = mulberry32(hashString(`${dateUtc}shop${suffix}`));
+    const seedSuffix = refreshCount > 0 ? `-refresh${refreshCount}` : '';
+    const rng = mulberry32(hashString(`${dateUtc}shop${suffix}${seedSuffix}`));
     const [minStock, maxStock, rankStep] =
         kind === 'tms'
             ? [TM_MIN_STOCK, TM_MAX_STOCK, 3]

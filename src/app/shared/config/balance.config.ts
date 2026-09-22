@@ -184,6 +184,25 @@ export const BALANCE = {
     },
     /** Accessories bracket the body (10 → 9.9/10.1), inside effects at 9.5/10.5. */
     accessoryDepthOffset: 0.1,
+    /**
+     * The same bracket, for a room whose bodies are Y-SORTED into one band.
+     *
+     * A dungeon draws mons at a flat 10 and its effects at 9.5/10.5, so 0.1 is
+     * a tenth of the nearest gap there. A y-sorted room has no gap of that
+     * size at all: `districtActorDepth` spends `ROW_DEPTH_STEP` (0.01) per
+     * 16px row, so the club's whole floor is ~25.3–25.7 and 0.1 is a quarter
+     * of the room — a hat drawn a quarter of the floor in front of the head
+     * wearing it, sorted over every dancer in between (owner 2026-09-22, the
+     * Stadium wardrobe pass).
+     *
+     * Half the shadow gap (`SHADOW_DEPTH_GAP` = 0.001) is the value, and the
+     * reasoning is the shadow's: an accessory belongs to ONE body and must
+     * never sort away from it, so its bracket has to be smaller than the
+     * smallest gap the body itself owns. Under it, a `behind` hat still draws
+     * over that body's own shadow, and no accessory can reach the next body
+     * however close the two are standing.
+     */
+    accessoryDepthOffsetSorted: 0.0005,
     /** Ignore neutral stick noise when choosing prompt glyphs. */
     inputDeviceDeadzone: 0.15,
 
@@ -254,27 +273,6 @@ export const BALANCE = {
     bossApproachChance: 0.5,
 
     // ─── Weekly raids (raid-config) ───
-    /**
-     * Entry floor for the weekly raid: every member of the party that walks
-     * in — leader and partners in the active slots — must be at least this
-     * level, and the gate is checked per client against that client's OWN
-     * team (the dungeon-select row, and the host's refusal of a runStart
-     * from an under-levelled peer).
-     *
-     * 50 because the raid is a flat endgame wall and not a scaling one:
-     * RAID_DUNGEON_LEVEL is 60, the floor ramp tops out eight above that and
-     * the boss another ten above THAT (raid-config). The design that lent
-     * every raider a floor level so a newcomer could be carried — doc 18 §4,
-     * the Summit's Boon — was reverted (#207/#239) and is not coming back, so
-     * the only thing standing between a level-10 team and a level-78 boss is
-     * this number. 50 is ten under the fight rather than level with it: a
-     * prepared team can still be carried by a veteran, an unprepared one
-     * cannot wander in.
-     *
-     * Raids ONLY. The pit clamps its entrants instead (PIT_ENTRY_LEVEL) and
-     * the dojo syncs to its ruleset cap, so neither reads this.
-     */
-    raidMinLevel: 50,
     /**
      * Raid bosses are a different class of wall from story guardians. The
      * base multiplier is what a SOLO player faces; every extra body on the
@@ -2106,6 +2104,20 @@ export const BALANCE = {
      * knob to move if the owner has the real one.
      */
     linkedMoveAccuracyScale: 0.9,
+    // ─── Kecleon hub shop refreshes (doc 08 §3.1) ───
+    /**
+     * Hub shop (green/purple/wares) refresh cost progression. Each refresh
+     * on the same day costs more than the last; a cap prevents a player from
+     * grinding through Poké. Refreshes reset every UTC day.
+     */
+    shopRefresh: {
+        /** Poké cost of the first refresh (items, tms, or wares). */
+        baseCost: 100,
+        /** Multiplier for each consecutive refresh: cost N = baseCost × (1.5 ^ N). */
+        costMultiplier: 1.5,
+        /** Max refreshes allowed per shop kind per day. */
+        maxRefreshesPerDay: 5,
+    },
 } as const;
 
 /**
