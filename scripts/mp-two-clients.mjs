@@ -459,10 +459,15 @@ async function runStadiumScenario(a, b) {
     check('both clients are on the dance floor', (await scene(a)) === 'ClubScene' && (await scene(b)) === 'ClubScene',
         `A=${await scene(a)} B=${await scene(b)}`);
 
-    // On A's own body: the rig exists, and it is drawable.
+    // On A's own body: the rig exists, and it is drawable. Named images, not
+    // a count — B is on this floor too, and a room where the OTHER player's
+    // hat is the one being counted would pass with A's missing.
     const aWorn = await worn(a);
-    check('A is wearing both accessories in the room', aWorn.length === HAT.length,
-        aWorn.map(s => s.name).join(' '));
+    check(
+        'A is wearing both accessories in the room',
+        HAT.every(id => aWorn.some(s => s.name === `accessory:${id}`)),
+        aWorn.map(s => s.name).join(' ') || 'nothing',
+    );
     check(
         'and they are actually drawn (visible, not transparent)',
         aWorn.length > 0 && aWorn.every(s => s.visible && s.alpha > 0),
@@ -477,7 +482,11 @@ async function runStadiumScenario(a, b) {
     // A hat belongs to ONE body: it must sort within a hair of its wearer, or
     // it draws over whoever is dancing between them (the club's y-sort band is
     // ~25.3–25.7 for the whole floor).
-    const [aBody] = await a.page.evaluate(() => window.__pmdTestApi.sceneSprites('club-avatar'));
+    // `sceneSprites` matches a SUBSTRING, and the shadow is named
+    // `club-avatar-shadow` — and is added first, so a bare [0] is the shadow.
+    const aBody = (
+        await a.page.evaluate(() => window.__pmdTestApi.sceneSprites('club-avatar'))
+    ).find(s => s.name === 'club-avatar');
     check(
         'the accessories sort with the body, not across the room',
         !!aBody && aWorn.every(s => Math.abs(s.depth - aBody.depth) < 0.01),
