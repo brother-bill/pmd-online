@@ -42,6 +42,21 @@ export interface StorySayConfig {
  * The box therefore has to stop closing itself, which is what
  * `StoryTextData.managed` says. Anything that opens `StoryTextDialogComponent`
  * directly keeps the old self-closing contract.
+ *
+ * ## …except where the pause IS the delivery
+ *
+ * "Yields to a task" is a good proxy for "staging happens next" and a bad
+ * one for the short `director.wait()` a script puts BETWEEN two lines of one
+ * conversation — the beat before AKHTOOP. lands in the awakening scene, the
+ * held moment before a reply. Nothing is staged in those; the panel and the
+ * speaker's face are supposed to sit there while the Partner glares. The
+ * proxy closed the box anyway, and the reopen a few hundred ms later is the
+ * reported portrait flicker.
+ *
+ * A proxy cannot tell those apart — only the script can, so the script says
+ * so: `hold()` wraps a passage, and for its duration the close is not
+ * scheduled at all. Release re-arms it, so a held passage that ends still
+ * hands the next staging beat a clear screen.
  */
 @Injectable({ providedIn: 'root' })
 export class StorySayService {
@@ -52,6 +67,8 @@ export class StorySayService {
     /** The config the live box was opened with — a mismatch reopens. */
     private openedWith: StorySayConfig = {};
     private closeHandle: ReturnType<typeof setTimeout> | null = null;
+    /** Nesting depth of `hold()` — non-zero means "do not schedule a close". */
+    private holds = 0;
 
     /**
      * Show a batch of dialogue lines; resolves with the choices made in it
@@ -82,6 +99,35 @@ export class StorySayService {
         }
         this.scheduleClose();
         return picks;
+    }
+
+    /**
+     * Run `work` with the story box held open — no close is scheduled while
+     * it runs, however many tasks it yields to.
+     *
+     * This is how a script declares "the gap between these two lines is a
+     * PAUSE, not staging": wrap the whole exchange (the wait, the emote, the
+     * lines) and the panel and the portrait stay exactly where they are
+     * across it, so an emotion swap on the same speaker is a swapped `src`
+     * on a live `<img>` rather than a rebuilt dialog. Everything NOT wrapped
+     * keeps the default, which is to close and let the staging own a clear
+     * screen.
+     *
+     * Holds nest, and release is in a `finally` — a beat that throws (or a
+     * `bounded()` deadline that fires) must not leave the box pinned open
+     * for the rest of the scene.
+     */
+    async hold<T>(work: () => Promise<T>): Promise<T> {
+        this.holds++;
+        this.cancelScheduledClose();
+        try {
+            return await work();
+        } finally {
+            this.holds--;
+            // Re-arm what the hold suppressed: the beat after a held passage
+            // is staging again unless it, too, asks to be held.
+            if (this.holds === 0) this.scheduleClose();
+        }
     }
 
     /** One unmanaged box that closes itself — the pre-reuse behaviour. */
@@ -146,8 +192,15 @@ export class StorySayService {
 
     private scheduleClose(): void {
         this.cancelScheduledClose();
+        if (this.holds > 0) return;
         const ref = this.ref;
         if (!ref) return;
+        // A batch resolving is not proof that the box this service owns is
+        // done: a stacked one-shot (`sayOneShot`) resolves while the managed
+        // box underneath is still mid-sentence, and so does a held passage
+        // released from outside the reading. Closing there would delete a
+        // line out from under the player.
+        if (this.box && !this.box.idle()) return;
         this.closeHandle = setTimeout(() => {
             this.closeHandle = null;
             if (this.ref !== ref) return;

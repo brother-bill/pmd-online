@@ -316,6 +316,24 @@ export class TurnEngine implements TurnEngineContext {
         status: string[],
         boosts: Record<string, number>,
     ) => void;
+    /**
+     * MP: a trap SPRANG under something of ours (doc 30 §1.2). Fired for
+     * every stepper the local sim resolves — the leader, an ally, and (on
+     * the host) an enemy — with the effect it actually landed, so peers
+     * reveal the tile and apply the outcome instead of re-rolling it.
+     *
+     * The reveal-only outcomes do NOT come through here: a trap sensed by a
+     * Trap Seer or smashed by a Trap Buster never reaches `resolveTrap`, and
+     * the scene reports those off `TRAP_REVEALED` / `TRAP_DESTROYED`.
+     */
+    onTrapResolved?: (report: {
+        at: GridPosition;
+        trapType: string;
+        /** The stepper — 'player', an ally id, or a replicated enemy id. */
+        entityId: string;
+        status?: string[];
+        boosts?: Record<string, number>;
+    }) => void;
 
     private isPuppet(): boolean {
         return this.puppetEnemyPhase?.() === true;
@@ -891,12 +909,15 @@ export class TurnEngine implements TurnEngineContext {
                     );
                 } else {
                     // targetId: the party member the picker chose, or
-                    // undefined for the items that have no per-Pokémon target
+                    // undefined for the items that have no per-Pokémon target.
+                    // targetMove: the slot an Elixir was aimed at, picked in
+                    // the menu before this action was ever submitted.
                     await this.itemHandler.useItem(
                         playerAction.itemKey,
                         this.playerAdapter,
                         this,
                         playerAction.targetId,
+                        playerAction.targetMove,
                     );
                 }
                 this.store.syncEntities(this.snapshotEntities());
@@ -1650,20 +1671,21 @@ export class TurnEngine implements TurnEngineContext {
             isDamagingWeather(weatherTick) &&
             this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0
         ) {
-            // Deal 1 damage to entities not immune (sandstorm spares
+            // Chip everyone the weather does not spare (sandstorm spares
             // Rock/Ground/Steel, hail AND snow spare Ice — weather-rules.ts)
+            const chip = BALANCE.damagingWeatherDamage;
             const isImmune = (entity: DungeonEntity) =>
                 weatherChipImmune(entity.stats.types, weatherTick);
 
             if (!isImmune(this.playerAdapter)) {
-                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ?? 'Weather', damage: 1 });
-                this.playerAdapter.stats.hp -= 1;
+                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ?? 'Weather', damage: chip });
+                this.playerAdapter.stats.hp -= chip;
                 this.addMessage('dungeon.log.weather.buffets', {
                     weather: weatherTick ?? '',
                 });
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: this.playerAdapter.id,
-                    damage: 1,
+                    damage: chip,
                     remainingHp: Math.max(0, this.playerAdapter.stats.hp),
                 });
             }
@@ -1672,7 +1694,7 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.isPuppet()) {
                 for (const enemy of this.enemies) {
                     if (!isImmune(enemy) && enemy.stats.hp > 0) {
-                        enemy.stats.hp -= 1;
+                        enemy.stats.hp -= chip;
                         if (enemy.stats.hp <= 0) {
                             enemy.stats.hp = 0;
                             this.addMessage('dungeon.log.weather.fainted', {
@@ -2746,6 +2768,18 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * This client's traps, revealed or not — the twin of `floorItems` and
+     * for the same reason. A trap that sprang, revealed or was SMASHED on
+     * one screen and not another is invisible from inside one browser; two
+     * tabs comparing this is what shows it (`__pmdTestApi.floorTraps()`).
+     */
+    trapLocations(): { x: number; y: number; trapType: string; revealed: boolean }[] {
+        return this.dungeonState
+            .getTrapLocations()
+            .sort((a, b) => a.x - b.x || a.y - b.y);
+    }
+
+    /**
      * Where the remote-teammate mirrors stand (doc 10 §2).
      *
      * `RemotePeerEntity` is a sprite-less grid marker: it occupies a tile,
@@ -2796,6 +2830,18 @@ export class TurnEngine implements TurnEngineContext {
         pos: GridPosition,
     ): Promise<boolean> {
         const result = this.trapHandler.applyTrapEffect(trapType, entity, this);
+
+        // MP (doc 30 §1.2): tell the floor, BEFORE the board effects below —
+        // three of them can end this method early (a Pitfall, a blast, the
+        // leader going down), and a trap that killed somebody is exactly the
+        // one the rest of the party most needs to see on its floor.
+        this.onTrapResolved?.({
+            at: { x: pos.x, y: pos.y },
+            trapType,
+            entityId: entity.id,
+            status: result.status,
+            boosts: result.boosts,
+        });
 
         // Trip trap: the knocked-out stack lands on the floor. Nothing
         // consumed `droppedItemKey` before 2026-07-27, so the item was

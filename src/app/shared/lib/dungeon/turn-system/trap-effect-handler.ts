@@ -47,6 +47,25 @@ export interface TrapEffectResult {
      * opposing whoever sprang it (`BALANCE.grudgeTrapRelativeToStepper`).
      */
     grudge?: 'foes' | 'stepperFoes';
+    /**
+     * Statuses this trap actually LANDED on the stepper, and the stat-stage
+     * / travel-speed deltas it actually applied.
+     *
+     * Reported, never re-rolled: in a party the trap travels as a resolved
+     * outcome (doc 30 §1.2, `trapResolved`), because the seeded RNG streams
+     * stop being in lockstep the moment the host resolves an enemy turn the
+     * puppets never draw for — so a puppet re-running `mud()` would name a
+     * different stat. Only what landed is here: `StatusEngine.apply` refuses
+     * an immunity and `applyStatStageDeltas` clamps, and a receiving copy
+     * told about a change that did not happen drifts by exactly that much.
+     *
+     * Everything else a trap does to the stepper — a sealed move, a drained
+     * PP slot, a stuck or spoiled bag item — is deliberately absent: none of
+     * it is replicated for ANY source today (an attack's Disable is not
+     * either), and a trap is not the place to invent a second rule.
+     */
+    status?: string[];
+    boosts?: Record<string, number>;
 }
 
 /**
@@ -91,28 +110,32 @@ export class TrapEffectHandler {
 
     // ─── Effects that live on the stepper or the bag ───
 
-    /** Apply pre-clamped stat-stage deltas and forward the log lines. */
+    /**
+     * Apply pre-clamped stat-stage deltas and forward the log lines.
+     * Hands back what LANDED (post-clamp), for the MP report.
+     */
     private applyStages(
         entity: DungeonEntity,
         deltas: Record<string, number>,
         context: TurnEngineContext,
-    ): void {
+    ): Record<string, number> {
         const messages: LogLine[] = [];
-        CombatResolver.applyStatStageDeltas(entity, deltas, messages);
+        const applied = CombatResolver.applyStatStageDeltas(entity, deltas, messages);
         for (const message of messages) context.addMessage(message);
+        return applied;
     }
 
     /** Mud Trap: one of the four combat stats loses a stage. */
     mud(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
         const stat = pick(['atk', 'def', 'spAtk', 'spDef'] as const);
-        this.applyStages(entity, { [stat]: -BALANCE.trapMudStages }, context);
-        return {};
+        // WHICH stat is a seeded draw, so it rides the report rather than
+        // being re-rolled by every peer (see TrapEffectResult.boosts).
+        return { boosts: this.applyStages(entity, { [stat]: -BALANCE.trapMudStages }, context) };
     }
 
     /** Slow Trap: one travel-speed LEVEL down (doubles → normal → half). */
     slow(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
-        this.applyStages(entity, { speed: -1 }, context);
-        return {};
+        return { boosts: this.applyStages(entity, { speed: -1 }, context) };
     }
 
     /**
@@ -368,14 +391,21 @@ export class TrapEffectHandler {
         return held;
     }
 
-    /** Apply a status through the StatusEngine (immunities, messages). */
+    /**
+     * Apply a status through the StatusEngine (immunities, messages).
+     * Reported only when it actually LANDED — an immunity, a Safeguard or a
+     * duplicate refuses, and a peer told about a status that was refused
+     * here would carry one this floor never applied.
+     */
     status(
         entity: DungeonEntity,
         context: TurnEngineContext,
         type: 'sleep' | 'poison' | 'confusion',
     ): TrapEffectResult {
-        this.statusEngine.apply(entity, type, (key, params) => context.addMessage(key, params));
-        return {};
+        const landed = this.statusEngine.apply(entity, type, (key, params) =>
+            context.addMessage(key, params),
+        );
+        return landed ? { status: [type] } : {};
     }
 }
 

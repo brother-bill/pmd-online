@@ -19,6 +19,9 @@ import { RegistryService } from '../../services/registry/registry.service';
 import { PartnerSelectDialogComponent } from '../../../shared/components/dialog/partner-select-dialog/partner-select-dialog.component';
 import type { PartnerSelectData } from '../../../shared/components/dialog/partner-select-dialog/partner-select-dialog.component';
 
+import { quizExit } from './quiz-return';
+import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
+
 export class PersonalityQuizScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly trans = inject(TranslationService);
@@ -31,12 +34,16 @@ export class PersonalityQuizScene extends BaseScene {
     private currentQuestionIndex = 0;
     private selectedQuestionIds: string[] = [];
     private natureScores: Record<string, number> = {};
+    /** Who opened the quiz, and where they want the player put back. */
+    private returnTo: QuizReturn | null = null;
 
     constructor() {
         super(Scenes.PersonalityQuiz);
     }
 
-    override async onInit() {
+    override async onInit(data?: object) {
+        this.returnTo = (data as PersonalityQuizSceneData | undefined)?.returnTo ?? null;
+
         // todo-bt can't do this in prod: Uncaught (in promise) Error: Cannot clear database in production
         // await this.databaseService.clearDatabase();
 
@@ -231,6 +238,17 @@ export class PersonalityQuizScene extends BaseScene {
     public async changeScene(): Promise<void> {
         this.sound.stopAll();
         this.menuController.clear();
+        const exit = quizExit(this.returnTo);
+        if (!exit.coldStart) {
+            // Back to whoever opened the tent, at the spawn point they named:
+            // `transitionToKey` like `ClubScene.leave()`, because a scene we
+            // were opened FROM is already registered and re-adding its class
+            // here would drag a second district into this bundle.
+            this.transitionToKey(exit.scene, { from: exit.from });
+            return;
+        }
+        // The first run, out of the main menu: the square is the only place
+        // to arrive, and HubWorld has never been started at this point.
         await this.transitionTo(Scenes.HubWorld, HubWorldScene);
     }
 }

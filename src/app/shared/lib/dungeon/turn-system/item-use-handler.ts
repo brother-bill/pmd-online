@@ -126,12 +126,22 @@ export class ItemUseHandler {
      * Use a bag item. `targetId` is the party member the bag menu picked
      * (owner, 2026-09-21) — absent means the user, which is every flow that
      * existed before the picker.
+     *
+     * `chosenMove` is the SECOND thing the bag menu may have picked (owner,
+     * 2026-09-22): which move an Elixir tops up. It arrives as a value and
+     * never as a callback, because the pick has to happen BEFORE the action
+     * commits — an item use is one committed action for turn order, the same
+     * convention confusion follows when it rewrites a direction at commit
+     * time. Absent means "nobody chose", and every effect that could use one
+     * falls back to the automatic pick it has always made: an AI ally's use,
+     * a thrown Leppa Berry, a peer's supportive throw landing on us.
      */
     async useItem(
         itemKey: string,
         entity: DungeonEntity,
         context: TurnEngineContext,
         targetId?: string,
+        chosenMove?: string,
     ): Promise<boolean> {
         if (!this.hasItem(itemKey, context)) return false;
         const def = getItemDef(itemKey);
@@ -170,7 +180,7 @@ export class ItemUseHandler {
         // `iq-gain` and the rest read only `target`, and the two kinds that
         // read `user` (`damage`'s facing tile, `escape`'s exit column) never
         // take a party target, so for them this is still `entity, entity`.
-        const used = await this.execute(def.effect, def, target, target, context);
+        const used = await this.execute(def.effect, def, target, target, context, chosenMove);
         if (used) {
             this.store.removeFromInventory(itemKey);
             // Orb flash etc. — the scene resolves and plays the particle
@@ -452,6 +462,8 @@ export class ItemUseHandler {
         user: DungeonEntity,
         target: DungeonEntity,
         context: TurnEngineContext,
+        /** The move the player chose for a single-move PP item, if they did. */
+        chosenMove?: string,
     ): Promise<boolean> {
         const name = def.name;
         switch (effect.kind) {
@@ -507,7 +519,32 @@ export class ItemUseHandler {
                     return true;
                 }
                 const slots = this.ppTracker.getMoveSlotsForEntity(target.id);
-                const slot = slots?.find(s => s.currentPp < s.maxPp);
+                // A chosen move is honoured or REFUSED, never quietly swapped
+                // for the automatic pick — the same call `resolveUseTarget`
+                // makes about a party member who left between the pick and the
+                // turn: spending the Elixir on a move the player just chose
+                // not to is worse than not spending it at all. The item
+                // survives both refusals.
+                if (chosenMove !== undefined) {
+                    const picked = slots?.find(s => s.name === chosenMove);
+                    if (!picked) {
+                        context.addMessage('dungeon.log.item.pp-move-gone', {
+                            name: target.speciesName,
+                            move: chosenMove,
+                        });
+                        return false;
+                    }
+                    if (picked.currentPp >= picked.maxPp) {
+                        context.addMessage('dungeon.log.item.pp-move-full', {
+                            move: chosenMove,
+                        });
+                        return false;
+                    }
+                }
+                const slot =
+                    chosenMove !== undefined
+                        ? slots?.find(s => s.name === chosenMove)
+                        : slots?.find(s => s.currentPp < s.maxPp);
                 if (!slot) {
                     context.addMessage('dungeon.log.item.pp-full');
                     return false;

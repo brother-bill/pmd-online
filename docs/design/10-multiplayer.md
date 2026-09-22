@@ -87,7 +87,7 @@ reveals) traces back to state that silently sat in the wrong bucket.
 |---|---|---|---|
 | **1. Deterministic by construction** | nobody at runtime | derived from the run/floor seed; identical everywhere by math | dungeon layout, item spawns, initial enemy roster, trap identities (hash of floor salt + tile) |
 | **2. Owner-authoritative** | exactly one client | presence broadcast (100ms in dungeon); everyone else renders it | your own position/HP/belly/inventory/statuses/stat stages (`st`/`stg` presence fields) |
-| **3. Contested / shared** | two or more parties | intent → floor-host validation → ordered seq events → pure reducer | enemy AI + combat outcomes (`enemyActed.hits`), enemy HP/effects, round & action spends, item claims, kills, revives, **intent delivery watermarks** (`intentSeen`) |
+| **3. Contested / shared** | two or more parties | intent → floor-host validation → ordered seq events → pure reducer | enemy AI + combat outcomes (`enemyActed.hits`), enemy HP/effects, round & action spends, item claims, kills, revives, **trap reveals/springs/smashes** (`traps` + `trapReports`, 2026-09-22 — the "mismatched trap reveals" above was exactly this state sitting in no bucket at all), **intent delivery watermarks** (`intentSeen`) |
 
 Decision rules (apply in order):
 

@@ -72,14 +72,29 @@ function activeStats(stats: EntityStats, skillName: string): boolean {
 }
 
 /**
+ * The build-time stat skills' magnitudes, named because the Status panel
+ * (`describe-status.ts`) prints the number each one contributes and a second
+ * copy of "1.2" would be a second place for the balance to drift. Same idiom
+ * as `HIT_AND_RUNNER_CHANCE` / `CONCENTRATOR_ACC_MULT` below: the knob lives
+ * next to the one function that applies it.
+ */
+/** Brick Tough: flat max HP added at build (current HP is topped up to match). */
+export const BRICK_TOUGH_MAX_HP = 10;
+/** Aggressor / Defender: the ±20% trade between the offensive and defensive half. */
+export const STAT_TRADE_UP = 1.2;
+export const STAT_TRADE_DOWN = 0.8;
+/** Time Tripper: permanent travel-speed levels gained (capped at 4 below). */
+export const TIME_TRIPPER_SPEED_LEVELS = 1;
+
+/**
  * Apply IQ skills that modify base stats at build time (after iq/iqGroup are
  * plumbed onto the stats). Idempotent per build. Currently: Brick Tough (+10
  * max HP, and top up current HP to match).
  */
 export function applyIqStatSkills(stats: EntityStats): void {
     if (activeStats(stats, 'Brick Tough')) {
-        stats.maxHp += 10;
-        stats.hp += 10;
+        stats.maxHp += BRICK_TOUGH_MAX_HP;
+        stats.hp += BRICK_TOUGH_MAX_HP;
     }
     // All-Terrain Hiker: cross water/lava (never walls). Traversal is derived
     // from types/ability at build; flip the terrain flags on once here.
@@ -94,20 +109,20 @@ export function applyIqStatSkills(stats: EntityStats): void {
     }
     // Aggressor / Defender: trade offense for defense (or vice versa) ±20%.
     if (activeStats(stats, 'Aggressor')) {
-        stats.atk = Math.round(stats.atk * 1.2);
-        stats.spAtk = Math.round(stats.spAtk * 1.2);
-        stats.def = Math.round(stats.def * 0.8);
-        stats.spDef = Math.round(stats.spDef * 0.8);
+        stats.atk = Math.round(stats.atk * STAT_TRADE_UP);
+        stats.spAtk = Math.round(stats.spAtk * STAT_TRADE_UP);
+        stats.def = Math.round(stats.def * STAT_TRADE_DOWN);
+        stats.spDef = Math.round(stats.spDef * STAT_TRADE_DOWN);
     }
     if (activeStats(stats, 'Defender')) {
-        stats.def = Math.round(stats.def * 1.2);
-        stats.spDef = Math.round(stats.spDef * 1.2);
-        stats.atk = Math.round(stats.atk * 0.8);
-        stats.spAtk = Math.round(stats.spAtk * 0.8);
+        stats.def = Math.round(stats.def * STAT_TRADE_UP);
+        stats.spDef = Math.round(stats.spDef * STAT_TRADE_UP);
+        stats.atk = Math.round(stats.atk * STAT_TRADE_DOWN);
+        stats.spAtk = Math.round(stats.spAtk * STAT_TRADE_DOWN);
     }
     // Time Tripper: a permanent +1 movement-speed level (cap 4).
     if (activeStats(stats, 'Time Tripper')) {
-        stats.travelSpeed = Math.min(4, (stats.travelSpeed ?? 1) + 1);
+        stats.travelSpeed = Math.min(4, (stats.travelSpeed ?? 1) + TIME_TRIPPER_SPEED_LEVELS);
     }
 }
 

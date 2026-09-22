@@ -55,6 +55,30 @@ export interface FloorItemInstance {
     by?: string;
 }
 
+/**
+ * What the floor has agreed about one trap tile (doc 30 §1.2).
+ *
+ * Only tiles the floor has HAD to agree on appear in the ledger, exactly
+ * like `FloorItemInstance`: trap identity is a pure function of the floor
+ * salt and the tile (authority bucket 1 — `trapIdentityAt`), so an untouched
+ * trap needs no entry. An entry is minted the first time one is revealed,
+ * sprung or smashed, which also makes the ledger the exact answer a late
+ * joiner needs on top of the floor it generated for itself.
+ *
+ * Presence in the ledger IS "revealed": every outcome that mints an entry
+ * reveals the tile.
+ */
+export interface FloorTrapState {
+    trapType: string;
+    /**
+     * Smashed off the floor for good (Trap Buster). A SPRUNG trap never sets
+     * this — it stays armed and fires again for the next thing that steps on
+     * it (2026-09-22) — so this is the one flag that empties a trap tile, and
+     * the one trap fact a teammate can physically walk into.
+     */
+    gone?: boolean;
+}
+
 /** Live host-authoritative enemy state (position/facing/hp), by enemy id. */
 export interface EnemyLiveState {
     pos: GridPos;
@@ -97,6 +121,27 @@ export interface FloorSimState {
      * it generates for itself from the shared run seed.
      */
     items: Record<string, FloorItemInstance>;
+    /**
+     * THE trap ledger (doc 30 §1.2), tile key "x,y" → what the floor agreed
+     * about that trap. Missing on an older snapshot reads as "nobody has
+     * touched a trap yet", which is exactly the behaviour before traps
+     * travelled at all.
+     */
+    traps?: Record<string, FloorTrapState>;
+    /**
+     * Trap-report watermarks: peerId → the highest `reportId` from that peer
+     * the floor has applied. Doc 39 §2.3's watermark, scoped to the one
+     * intent kind that needs it today.
+     *
+     * It lives in SHARED state rather than on the host for doc 39 §2.6's
+     * reason: a migrated host inherits the right dedupe table from its own
+     * reduced state, with no handshake, and a `hostChanged` re-anchor that
+     * truncates events regresses the watermark with them — so the sender
+     * re-sends exactly the reports whose effects were lost and nothing else.
+     * Pruned on `peerLeftFloor` so a peer that re-enters the same floor is
+     * not muted by a watermark it can no longer reach (doc 39 §2.7).
+     */
+    trapReports?: Record<string, number>;
     /** Enemy lifecycle (doc 10 §2): first-kill arbitration, ordered by the host. */
     defeatedEnemies: string[];
     /**
@@ -159,6 +204,8 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
         round: 0,
         freeMoves: 0,
         items: {},
+        traps: {},
+        trapReports: {},
         defeatedEnemies: [],
         downed: [],
         reinforcements: [],
@@ -545,6 +592,37 @@ export function floorItemLedger(
     });
 }
 
+/** What the floor agreed about the trap on this tile, if anything. */
+export function floorTrapAt(
+    state: FloorSimState,
+    at: GridPos,
+): FloorTrapState | undefined {
+    return state.traps?.[tileKey(at)];
+}
+
+/**
+ * The trap ledger as a client has to act on it: every tile the shared floor
+ * has an opinion about, and what that opinion is. A joiner (or a client
+ * healing from a snapshot) walks this and makes its own floor match —
+ * revealed tiles become visible, smashed ones lose their trap.
+ *
+ * The twin of `floorItemLedger`, and for the same reason: the floor itself
+ * is seeded and identical everywhere, so only the DIFFERENCES travel.
+ */
+export function floorTrapLedger(
+    state: FloorSimState,
+): { at: GridPos; trap: FloorTrapState }[] {
+    return Object.entries(state.traps ?? {}).map(([key, trap]) => {
+        const [x, y] = key.split(',').map(Number);
+        return { at: { x, y }, trap };
+    });
+}
+
+/** How far this peer's trap reports have been applied (doc 39 §2.3). */
+export function trapReportWatermark(state: FloorSimState, peerId: string): number {
+    return state.trapReports?.[peerId] ?? 0;
+}
+
 export function isEnemyDefeated(state: FloorSimState, enemyId: string): boolean {
     return state.defeatedEnemies.includes(enemyId);
 }
@@ -662,10 +740,47 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             };
         }
 
+        case 'trapResolved': {
+            // Dedupe first (doc 39 §2.4): a re-asserted report must not fire
+            // a second time. Springing a trap is not idempotent — it stays
+            // armed, so "same tile, same trap" cannot tell a retry from a
+            // real second spring — and the per-sender counter is what can.
+            const seen = trapReportWatermark(next, body.byPeerId);
+            if (body.reportId <= seen) return next;
+            const key = tileKey(body.at);
+            const prev = next.traps?.[key];
+            return {
+                ...next,
+                traps: {
+                    ...(next.traps ?? {}),
+                    [key]: {
+                        trapType: body.trapType,
+                        // Once smashed, always smashed: a later report about
+                        // the same tile (a stale retry that jumped the
+                        // watermark, a Wonder Tile's own scenery) must not
+                        // put a destroyed trap back on the floor.
+                        gone: prev?.gone === true || body.outcome === 'smashed' ? true : undefined,
+                    },
+                },
+                trapReports: { ...(next.trapReports ?? {}), [body.byPeerId]: body.reportId },
+            };
+        }
+
         case 'peerLeftFloor': {
             const peers = { ...next.peers };
             delete peers[body.peerId];
-            return { ...next, peers, downed: withoutDowned(next, body.peerId) };
+            // The trap watermark goes with them (doc 39 §2.7): a peer that
+            // re-enters this floor restarts its report counter at 1, and a
+            // watermark nobody cleared would dedupe every report they make
+            // for the rest of the floor — a silent, total mute.
+            const trapReports = { ...(next.trapReports ?? {}) };
+            delete trapReports[body.peerId];
+            return {
+                ...next,
+                peers,
+                trapReports,
+                downed: withoutDowned(next, body.peerId),
+            };
         }
 
         case 'enemyDefeated': {
@@ -915,6 +1030,33 @@ export function floorStateHash(state: FloorSimState): number {
         mix(item.count);
         const by = item.by ?? '';
         for (let i = 0; i < by.length; i++) mix(by.charCodeAt(i));
+    }
+    // The trap ledger, mixed only when SOMETHING has touched a trap — the
+    // same conditional trick `downed` and the sparring block use, so a floor
+    // whose traps nobody has met hashes exactly the bytes it always did and
+    // a party on a mixed build still agrees until the first trap.
+    //
+    // It has to be in here: a lost `trapSprung` leaves one client with a
+    // visible (or destroyed) trap and another with an invisible armed one,
+    // and no other field in this fingerprint can tell those apart. The
+    // watermark rides along for doc 39 §8.4's reason — a client that tampers
+    // with its own dedupe table to replay a report diverges visibly instead
+    // of silently.
+    const trapKeys = Object.keys(state.traps ?? {}).sort();
+    if (trapKeys.length > 0) {
+        for (const key of trapKeys) {
+            const trap = state.traps![key];
+            for (let i = 0; i < key.length; i++) mix(key.charCodeAt(i));
+            for (let i = 0; i < trap.trapType.length; i++) mix(trap.trapType.charCodeAt(i));
+            mix(trap.gone === true ? 1 : 0);
+        }
+    }
+    const reporters = Object.keys(state.trapReports ?? {}).sort();
+    if (reporters.length > 0) {
+        for (const peerId of reporters) {
+            for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
+            mix(state.trapReports![peerId]);
+        }
     }
     for (const id of [...state.defeatedEnemies].sort()) {
         for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));

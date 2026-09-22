@@ -8,6 +8,8 @@ import {
     CLAIM_REASSERT_INTERVAL_MS,
     DEFEAT_REASSERT_INTERVAL_MS,
     FLOOR_SWEEP_INTERVAL_MS,
+    TRAP_REASSERT_INTERVAL_MS,
+    TRAP_REASSERT_MAX_TRIES,
 } from '../../../shared/lib/multiplayer/protocol';
 import type { FloorEvent, FloorHistoryRequest, FloorHistoryPage, GridPos } from '../../../shared/lib/multiplayer/protocol';
 import { FloorSyncService } from './floor-sync.service';
@@ -1066,6 +1068,156 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(byTile.get('3,3')?.by).toBe(PEER);
         expect(byTile.get('8,2')?.by).toBeUndefined();
         expect(byTile.get('8,2')?.itemKey).toBe('apple_red');
+    });
+
+    /**
+     * Traps (doc 30 §1.2). The pure arbitration lives in floor-sim.spec.ts;
+     * this is the CLIENT half — the report going out, the re-assert that
+     * covers a lost one, and the fan-out that makes a teammate's trap real
+     * on our floor without ever bouncing back out as a report of our own.
+     */
+    describe('a trap reaches every client, exactly once', () => {
+        const TILE: GridPos = { x: 11, y: 7 };
+
+        it('reports every outcome, numbering them so a retry is not a second spring', () => {
+            followFloor('aaa-host');
+            session.intentsSent = [];
+
+            sync.reportTrap({ at: TILE, trapType: 'Slow', outcome: 'sprung' });
+            sync.reportTrap({ at: TILE, trapType: 'Slow', outcome: 'smashed' });
+
+            expect(session.intentsSent.map(e => e.intent)).toEqual([
+                expect.objectContaining({ kind: 'trapSprung', reportId: 1, outcome: 'sprung' }),
+                expect.objectContaining({ kind: 'trapSprung', reportId: 2, outcome: 'smashed' }),
+            ]);
+        });
+
+        it('re-asserts an unconfirmed report VERBATIM, then gives up', async () => {
+            followFloor('aaa-host');
+            session.intentsSent = [];
+            sync.reportTrap({ at: TILE, trapType: 'Slow', outcome: 'sprung' });
+
+            await vi.advanceTimersByTimeAsync(TRAP_REASSERT_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
+            expect(session.intentsSent.length).toBeGreaterThan(1);
+            // Same reportId every time: a retry that renumbered itself would
+            // be a NEW report to the host and spring the trap twice.
+            for (const sent of session.intentsSent) {
+                expect(sent.intent).toMatchObject({ kind: 'trapSprung', reportId: 1 });
+            }
+
+            // …and it is BOUNDED, unlike the claim loop: a report the host
+            // refuses for a reason that will never change must stop rather
+            // than hammer forever. The next host snapshot heals the tile.
+            await vi.advanceTimersByTimeAsync(
+                (TRAP_REASSERT_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS) * TRAP_REASSERT_MAX_TRIES,
+            );
+            expect(session.intentsSent).toHaveLength(TRAP_REASSERT_MAX_TRIES);
+        });
+
+        it('the ordered echo retires the report, and the re-assert goes quiet', async () => {
+            followFloor('aaa-host');
+            session.intentsSent = [];
+            sync.reportTrap({ at: TILE, trapType: 'Slow', outcome: 'sprung' });
+
+            session.onFloorEvent!(
+                {
+                    seq: 1,
+                    floor: 1,
+                    body: {
+                        kind: 'trapResolved',
+                        byPeerId: SELF,
+                        reportId: 1,
+                        at: TILE,
+                        trapType: 'Slow',
+                        outcome: 'sprung',
+                    },
+                },
+                'aaa-host',
+            );
+            session.intentsSent = [];
+            await vi.advanceTimersByTimeAsync(TRAP_REASSERT_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
+            expect(session.intentsSent).toEqual([]);
+        });
+
+        it('fans a teammate’s trap out once — and never back to its reporter', () => {
+            followFloor('aaa-host');
+            const applied: { at: GridPos; outcome: string }[] = [];
+            sync.onTrapResolved = trap =>
+                void applied.push({ at: trap.at, outcome: trap.outcome });
+            const event = (reportId: number): FloorEvent => ({
+                seq: reportId,
+                floor: 1,
+                body: {
+                    kind: 'trapResolved',
+                    byPeerId: PEER,
+                    reportId,
+                    at: TILE,
+                    trapType: 'Slow',
+                    outcome: 'sprung',
+                    targetEnemyId: 'enemy-1',
+                    boosts: { speed: -1 },
+                },
+            });
+
+            session.onFloorEvent!(event(1), 'aaa-host');
+            expect(applied).toHaveLength(1);
+
+            // A re-assert the reporter sent before our echo arrived: ordered
+            // (it consumes a seq) but already applied, so the trap must not
+            // fire a second time on our enemy copy.
+            session.onFloorEvent!({ ...event(1), seq: 2 }, 'aaa-host');
+            expect(applied).toHaveLength(1);
+
+            // Our OWN report never comes back to us: we ran it locally.
+            session.onFloorEvent!(
+                {
+                    seq: 3,
+                    floor: 1,
+                    body: {
+                        kind: 'trapResolved',
+                        byPeerId: SELF,
+                        reportId: 1,
+                        at: TILE,
+                        trapType: 'Slow',
+                        outcome: 'sprung',
+                    },
+                },
+                'aaa-host',
+            );
+            expect(applied).toHaveLength(1);
+        });
+
+        it('a joiner’s snapshot hands the scene the traps to reveal and remove', () => {
+            followFloor('aaa-host');
+            const synced: { at: GridPos; trap: { trapType: string; gone?: boolean } }[][] = [];
+            sync.onFloorTrapsSynced = ledger => void synced.push(ledger);
+
+            session.onSnapshot!(
+                {
+                    ...initialFloorState(1, 'aaa-host'),
+                    seq: 0,
+                    traps: {
+                        '11,7': { trapType: 'Slow' },
+                        '12,7': { trapType: 'Mud', gone: true },
+                    },
+                    trapReports: { [SELF]: 4 },
+                },
+                'aaa-host',
+            );
+            vi.advanceTimersByTime(0);
+
+            expect(synced).toHaveLength(1);
+            const byTile = new Map(synced[0].map(e => [`${e.at.x},${e.at.y}`, e.trap]));
+            expect(byTile.get('11,7')).toEqual({ trapType: 'Slow' });
+            expect(byTile.get('12,7')?.gone).toBe(true);
+
+            // …and our counter re-anchors past the watermark the floor
+            // already holds for us (doc 39 §2.7). Restarting at 1 under a
+            // watermark of 4 would dedupe every report we made from here.
+            session.intentsSent = [];
+            sync.reportTrap({ at: TILE, trapType: 'Slow', outcome: 'sprung' });
+            expect(session.intentsSent[0].intent).toMatchObject({ reportId: 5 });
+        });
     });
 
     it('a revive puts them back on the board and back in the round roster', () => {

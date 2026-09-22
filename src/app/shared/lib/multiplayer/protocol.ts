@@ -222,7 +222,61 @@ export type FloorIntent =
      * brothers are hostile now, and the host orders that for everyone.
      */
     | { kind: 'kecleonTheft' }
+    /**
+     * A trap on this floor resolved under something of mine (doc 30 §1.2).
+     *
+     * Costs no action — the step that carried the stepper onto it already
+     * spent one — and it is a REPORT, not a request: whoever resolved the
+     * trap has already run it locally, exactly like a KO report. What the
+     * floor needs to agree on is the TILE (it is revealed now, or it is gone
+     * for good) and, when the thing it fired on is a shared entity, the
+     * effect it left behind.
+     *
+     * Every outcome travels, the fail-to-trigger ones included: a trap a
+     * floater drifted over or a Trap Seer sensed is revealed on the
+     * reporter's floor, so it has to be revealed on everyone's or the party
+     * disagrees about what is visible — and a SMASHED trap is not on the
+     * floor any more, which is the one trap fact a teammate can walk into.
+     */
+    | {
+          kind: 'trapSprung';
+          /**
+           * Per-sender, per-FLOOR report counter (1-based) — the dedupe key.
+           *
+           * A sprung trap is NOT naturally idempotent: it stays armed and
+           * fires again for the next thing that steps on it (2026-09-22), so
+           * "same tile, same trap" cannot tell a re-send from a second
+           * spring. Doc 39 §2.2 will eventually number every intent on the
+           * envelope; until then this is that rule for the one kind that
+           * needs it, and the host dedupes on `FloorSimState.trapReports`.
+           */
+          reportId: number;
+          at: GridPos;
+          trapType: string;
+          outcome: TrapOutcome;
+          /** The PLAYER it fired on — their own client resolved it. */
+          targetPeerId?: string;
+          /** The replicated ENEMY it fired on (host-resolved enemy steps). */
+          targetEnemyId?: string;
+          /** Resolved statuses, for a shared target (see `trapResolved`). */
+          status?: string[];
+          /** Resolved stat-stage / travel-speed deltas, for a shared target. */
+          boosts?: Record<string, number>;
+      }
     | { kind: 'wait'; spd?: number };
+
+/**
+ * What a trap did when something finished a step on it (doc 30 §1.2).
+ *
+ * - `sprung` — it fired. The tile is revealed and STAYS armed.
+ * - `revealed` — it was seen without going off: Trap Seer, Trap Avoider, or
+ *   something airborne drifting over a ground trap. The fail-to-trigger
+ *   outcome, and it still has to travel — a trap one client can see and
+ *   another cannot is a trap the party cannot route around together.
+ * - `smashed` — Trap Buster took it off the floor for good. The only outcome
+ *   that REMOVES a trap; a sprung one is never used up.
+ */
+export type TrapOutcome = 'sprung' | 'revealed' | 'smashed';
 
 export interface IntentEnvelope {
     from: string;
@@ -393,6 +447,39 @@ export type FloorEventBody =
      *  hostile, and the host pours the wave in via enemyReinforced. */
     | { kind: 'shopTurnedHostile'; byPeerId: string }
     /**
+     * A trap resolved, ordered for the whole floor (doc 30 §1.2 + doc 10 §2).
+     *
+     * The reporter has already run it on its own screen; everybody else
+     * reveals the tile, draws it, and — for `smashed` — takes it off the
+     * floor. `byPeerId`/`reportId` are the dedupe pair: the reducer no-ops a
+     * report at or below `trapReports[byPeerId]`, which is what makes the
+     * sender's re-assert (see `TRAP_REASSERT_INTERVAL_MS`) safe for an
+     * outcome that is not idempotent.
+     *
+     * `status`/`boosts` are the RESOLVED effect, and they are applied by
+     * every client except the reporter, to a SHARED target only
+     * (`targetEnemyId`). They are never re-rolled locally: the gameplay RNG
+     * streams stop being in lockstep the moment the host resolves an enemy
+     * turn the puppets never draw for, so a trap's own `pick`/`randInt` on a
+     * puppet would name a different stat. Same rule `ReplicatedHit` follows.
+     *
+     * HP is deliberately NOT here. Trap damage on an enemy already reaches
+     * the floor through the one damage path there is — `enemyHpSet` from the
+     * host, `damageEnemy` from a peer — and a second one would double it.
+     */
+    | {
+          kind: 'trapResolved';
+          byPeerId: string;
+          reportId: number;
+          at: GridPos;
+          trapType: string;
+          outcome: TrapOutcome;
+          targetPeerId?: string;
+          targetEnemyId?: string;
+          status?: string[];
+          boosts?: Record<string, number>;
+      }
+    /**
      * The floor's turn limit ran out (doc 30 §1.3). Carries nothing: the
      * counter is the shared floor clock and every client already has the
      * same number — what the party needs the host for is the DECISION that
@@ -486,6 +573,31 @@ export const DEFEAT_REASSERT_INTERVAL_MS = 2_000;
  * with the standing verdict rather than silence (`FloorHost.validate`).
  */
 export const CLAIM_REASSERT_INTERVAL_MS = DEFEAT_REASSERT_INTERVAL_MS;
+
+/**
+ * Same back-stop for a TRAP report (doc 39 §1.2's taxonomy — a report, not a
+ * request, so the retry is the sender's and the dedupe is the host's).
+ *
+ * A lost `trapSprung` leaves the floor disagreeing about what is on it: the
+ * tile is revealed here and invisible there, or — worse — smashed here and
+ * still armed there, which a teammate walks into. No state hash can see it
+ * either, for doc 39 §1.3's reason: the event was never issued, so both
+ * clients agree on everything that was.
+ *
+ * Re-asserted until the ordered `trapResolved` advances our watermark. Safe
+ * to repeat because the report carries a per-sender `reportId` the reducer
+ * dedupes on, and bounded by `TRAP_REASSERT_MAX_TRIES` so a report the host
+ * refuses outright (we are not in its roster) cannot be re-sent forever.
+ */
+export const TRAP_REASSERT_INTERVAL_MS = DEFEAT_REASSERT_INTERVAL_MS;
+
+/**
+ * Give-up bound for a trap report (doc 39 §2.5's ten tries). Nothing is
+ * refunded when one expires — a trap report is a REPORT (doc 39 §3.1), the
+ * effect already happened locally, and the tile heals off the next host
+ * snapshot's trap ledger.
+ */
+export const TRAP_REASSERT_MAX_TRIES = 10;
 
 /**
  * Sweep strikes before a missing SPARRING seat forfeits (doc 25 §6). Same
