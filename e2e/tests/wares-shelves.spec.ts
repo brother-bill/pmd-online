@@ -81,7 +81,6 @@ async function assetsReachable(page: Page): Promise<boolean> {
 
 test.describe('Kecleon Wares after doc 31 D1', () => {
     test('browses by shelf, and a bought stump stool is drawn from real art', async ({ page }) => {
-        test.setTimeout(240_000); // hub staging + the plot scene + prop loads
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

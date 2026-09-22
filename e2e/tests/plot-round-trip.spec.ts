@@ -74,7 +74,6 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
     test('hub → plot → hub, and the square catches the player at spawn-west', async ({
         page,
     }) => {
-        test.setTimeout(180_000); // quiz + hub staging + the plot scene
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

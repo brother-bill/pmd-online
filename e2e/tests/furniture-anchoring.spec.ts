@@ -148,7 +148,6 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
     test('a statue stands on its cell at its own size, and sorts by the row it stands on', async ({
         page,
     }) => {
-        test.setTimeout(240_000);
         await standOnThePlot(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
@@ -199,7 +198,6 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
     });
 
     test('the yard draws what was placed in it, on the plot map', async ({ page }) => {
-        test.setTimeout(240_000);
         await standOnThePlot(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
@@ -237,7 +235,6 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
     test('sitting on a stump stool holds the leader, and any key stands them up', async ({
         page,
     }) => {
-        test.setTimeout(240_000);
         await standOnThePlot(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

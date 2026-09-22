@@ -29,14 +29,15 @@ import { RANK_TIERS } from '../../../config/rank.config';
 import { DebugAssetMapComponent } from './debug-asset-map.component';
 import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
+import { environment } from '../../../../../environments/environment';
 
 /**
  * F3 debug menu (user request): one-click resets for story progression,
  * dungeon progression and team levels, plus small conveniences — the
  * button UI over the same operations `__pmdTestApi` exposes. Available in
- * dev builds always and in prod with ?debug (the test-api gate). Most
- * resets take effect on the NEXT scene entry; the Reload button is the
- * honest "apply now".
+ * dev builds always, in the `e2e` build via `environment.debugHooks`, and in
+ * prod with ?debug (the test-api gate). Most resets take effect on the NEXT
+ * scene entry; the Reload button is the honest "apply now".
  *
  * It also goes the OTHER way (owner request 2026-09-20): a fresh local save
  * cannot reach base building at all — the plot is a story grant, the rooms
@@ -315,7 +316,9 @@ export class DebugMenuComponent {
 
     /** Same opt-in gate as __pmdTestApi / the floor-skip hotkeys. */
     protected readonly enabled =
-        isDevMode() || new URLSearchParams(window.location.search).has('debug');
+        isDevMode() ||
+        environment.debugHooks ||
+        new URLSearchParams(window.location.search).has('debug');
 
     protected readonly open = signal(false);
     protected readonly status = signal<string | null>(null);
