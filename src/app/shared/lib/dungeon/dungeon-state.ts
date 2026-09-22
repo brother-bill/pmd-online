@@ -525,6 +525,24 @@ export class DungeonStateManager {
     }
 
     /**
+     * Take a trap off the floor for good — Trap Buster smashing one.
+     *
+     * A SPRUNG trap never comes through here: it stays armed and fires again
+     * for whoever steps on it next (doc 30 §1.2), so this is the only thing
+     * that empties a trap tile. Returns what was destroyed, or null when
+     * there was nothing on the tile.
+     */
+    clearTrap(x: number, y: number): string | null {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key);
+        if (!state?.hasTrap) return null;
+        const trapType = state.hasTrap.trapType || this.trapIdentityAt(x, y);
+        delete state.hasTrap;
+        this.changes.add(key);
+        return trapType;
+    }
+
+    /**
      * Lay a specific trap on a tile (debug/test API, doc 11) — the identity
      * is written directly rather than hashed, so a probe can put a known trap
      * under a known foot.

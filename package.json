@@ -9,6 +9,8 @@
         "test": "ng test --watch=false",
         "test:goldens:update": "UPDATE_GOLDENS=1 ng test --watch=false",
         "test:watch": "ng test --watch",
+        "e2e:build": "ng build --configuration e2e",
+        "e2e:serve": "npm run e2e:build && http-server ../../dist/apps/pmd-online-e2e/browser -p 4201 --silent --proxy 'http://localhost:4201?'",
         "test:e2e": "playwright test --config=e2e/playwright.config.ts",
         "test:e2e:ui": "playwright test --config=e2e/playwright.config.ts --ui",
         "test:e2e:debug": "playwright test --config=e2e/playwright.config.ts --debug",

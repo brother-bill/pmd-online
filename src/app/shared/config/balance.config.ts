@@ -2222,6 +2222,47 @@ export const MARKET = {
 } as const;
 
 /**
+ * Guild Register client pacing (doc 28 §5; prod 429 loop, 2026-09-22).
+ *
+ * The register's WRITE bucket is 30 per hour per account (`REGISTRY_WRITE`,
+ * api-time). The drain used to POST every pending mint and release on every
+ * hub entry and dequeue none of the failures, so one full queue spent the
+ * hour's budget, earned a 429, kept the queue intact, and re-fired the
+ * identical burst the next time the player walked into the square — a loop
+ * that could not end on its own. The numbers below are what stop it, and
+ * they are ALL client-side pacing: the bucket itself is the server's, and a
+ * second copy of its size here would be a promise this client cannot keep.
+ */
+export const REGISTRY = {
+    /**
+     * HTTP writes one drain may spend. Deliberately far below the hourly
+     * bucket: hub entries are minutes apart, so a long queue still empties
+     * over a session, and a player who does nothing but re-enter the square
+     * cannot exhaust the hour in a minute. Non-HTTP work (retiring a legacy
+     * mint, skipping one whose context was never stored) costs nothing.
+     */
+    drainWriteBudget: 6,
+    /**
+     * Gap between writes inside one drain. The hourly bucket does not care
+     * about spacing; the EDGE does — an instant burst of six is what a
+     * per-second proxy limit sees as an attack.
+     */
+    drainSpacingMs: 200,
+    /** Write cooldown when a 429 arrives with no usable Retry-After. */
+    writeBackoffMs: 60_000,
+    /** Ceiling on the doubling, so a bad hour never parks writes for a day. */
+    writeMaxBackoffMs: 900_000,
+    /**
+     * How long before asking for an attestation again once one did not
+     * arrive. Hub entry asks on every visit, and with the register's public
+     * key still unpublished (`REGISTRY_PUBLIC_KEY_SPKI_B64` is empty) EVERY
+     * answer fails verification and nothing is cached — so without a
+     * cooldown the GET fires on every single walk into the square.
+     */
+    attestationRetryMs: 900_000,
+} as const;
+
+/**
  * Wiki comments client behaviour (owner, 2026-09-21; api-time #73).
  *
  * One number, and everything else is deliberately absent. The page size, the

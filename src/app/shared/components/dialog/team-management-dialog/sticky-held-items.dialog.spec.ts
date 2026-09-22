@@ -155,12 +155,18 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
                     useValue: {
                         pendingPrizes: () => Promise.resolve([]),
                         failure: signal(null),
+                        syncStatus: signal({ pending: 0, retryAt: 0 }),
+                        refreshSyncStatus: () => Promise.resolve(),
                     },
                 },
                 { provide: PmdAuthService, useValue: { signedIn: () => false } },
                 {
                     provide: PartySessionService,
-                    useValue: { isActive: () => false, updateLocalStatus: () => undefined },
+                    useValue: {
+                        isActive: () => false,
+                        updateLocalStatus: () => undefined,
+                        reannounceIdentity: () => Promise.resolve(),
+                    },
                 },
                 {
                     provide: PortraitLoaderService,

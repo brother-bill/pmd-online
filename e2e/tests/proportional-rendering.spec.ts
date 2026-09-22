@@ -238,7 +238,6 @@ test.describe('proportional rendering across resolutions', () => {
     test('canvas and HUD box track viewport width; UI magnification tracks it up to the ceiling', async ({
         browser,
     }) => {
-        test.setTimeout(120_000);
 
         const samples: Sample[] = [];
         for (const vp of VIEWPORTS) {

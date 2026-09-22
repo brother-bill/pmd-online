@@ -1,0 +1,168 @@
+import { TestBed } from '@angular/core/testing';
+import type { joinRoom } from 'trystero';
+import { JOIN_ROOM, PartySessionService } from './party-session.service';
+import { SaveService } from '../save/save.service';
+
+interface Action {
+    send: ReturnType<typeof vi.fn>;
+    onMessage?: (payload: unknown, context: { peerId: string }) => void;
+}
+
+/**
+ * The transport, faked the way every other party spec fakes it: provided
+ * through `JOIN_ROOM` rather than by module-mocking trystero (a `vi.fn()` in
+ * a module mock is shared across the worker under `isolate: false`, and any
+ * spec calling `vi.restoreAllMocks()` strips it), and the sender id stays an
+ * ARGUMENT the transport supplies rather than a field in the payload.
+ */
+function partyBus() {
+    const rooms: { peerId: string; actions: Map<string, Action> }[] = [];
+    const fake: typeof joinRoom = (() => {
+        const room = { peerId: `peer-${rooms.length}`, actions: new Map<string, Action>() };
+        rooms.push(room);
+        return {
+            makeAction: (name: string) => {
+                const action: Action = {
+                    send: vi.fn((payload: unknown, options?: { target: string }) => {
+                        for (const other of rooms) {
+                            if (other !== room && (!options || options.target === other.peerId)) {
+                                other.actions
+                                    .get(name)
+                                    ?.onMessage?.(payload, { peerId: room.peerId });
+                            }
+                        }
+                        return Promise.resolve();
+                    }),
+                };
+                room.actions.set(name, action);
+                return action;
+            },
+            leave: vi.fn(),
+        } as unknown as ReturnType<typeof joinRoom>;
+    }) as unknown as typeof joinRoom;
+    TestBed.overrideProvider(JOIN_ROOM, { useValue: fake });
+    return rooms;
+}
+
+/**
+ * Presence identity: who the party thinks we are LEADING with.
+ *
+ * `loadLocalIdentity` runs once, at join, and is the only writer of `species`
+ * — `updateLocalStatus`'s allowlist cannot carry it. So a leader change that
+ * does not re-announce leaves every teammate dressing our ghost as the
+ * Pokemon we joined with, which is exactly the bug this file guards.
+ */
+describe('party presence — a leader change re-announces the identity', () => {
+    const sessions: PartySessionService[] = [];
+    let leader: { species: string; level: number; registered?: boolean } | null;
+    let rankPoints: number;
+
+    beforeEach(() => {
+        leader = { species: 'Pikachu', level: 12 };
+        rankPoints = 0;
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getProfile: async () => ({ teamName: 'Team', rankPoints }),
+                        // Read live: the roster is what a leader switch moves.
+                        getLeader: async () => leader,
+                    },
+                },
+            ],
+        });
+    });
+
+    afterEach(() => {
+        for (const session of sessions.splice(0)) session.leaveParty();
+        TestBed.resetTestingModule();
+        vi.clearAllMocks();
+    });
+
+    function connect(): PartySessionService {
+        const session = TestBed.runInInjectionContext(() => new PartySessionService());
+        sessions.push(session);
+        session.joinParty('ABCDEF');
+        return session;
+    }
+
+    /** Let the two awaited save reads inside `loadLocalIdentity` settle. */
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    it('moves the species a teammate sees, and carries the level and seal with it', async () => {
+        const rooms = partyBus();
+        const sender = connect();
+        const receiver = connect();
+        await settle();
+
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId);
+        expect(seen()?.species).toBe('Pikachu');
+        expect(seen()?.level).toBe(12);
+        expect(seen()?.vf).toBe(0);
+
+        // The switch itself: the roster moves (SaveService.setLeader), then
+        // the party is told. Only the second half is under test here.
+        leader = { species: 'Charizard', level: 40, registered: true };
+        await sender.reannounceIdentity();
+        await settle();
+
+        // The receiver rebuilds a ghost on a species change — it can only do
+        // that if the change reaches it.
+        expect(seen()?.species).toBe('Charizard');
+        expect(seen()?.level).toBe(40);
+        expect(seen()?.vf).toBe(1);
+        // …and it travelled as presence, not as some new channel.
+        expect(rooms[0].actions.get('presence')!.send).toHaveBeenCalledWith(
+            expect.objectContaining({ species: 'Charizard', level: 40, vf: 1 }),
+        );
+    });
+
+    it('re-announces immediately rather than waiting out the heartbeat', async () => {
+        const rooms = partyBus();
+        const sender = connect();
+        connect();
+        await settle();
+
+        const presence = rooms[0].actions.get('presence')!.send;
+        const before = presence.mock.calls.length;
+        leader = { species: 'Charizard', level: 40 };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(presence.mock.calls.length).toBe(before + 1);
+    });
+
+    it('is a no-op outside a session, and after leaving one', async () => {
+        const rooms = partyBus();
+        const sender = connect();
+        connect();
+        await settle();
+
+        const presence = rooms[0].actions.get('presence')!.send;
+        sender.leaveParty();
+        const before = presence.mock.calls.length;
+        await sender.reannounceIdentity();
+        await settle();
+        expect(presence.mock.calls.length).toBe(before);
+
+        // A session that never joined has no room at all — the team desk
+        // calls this on every Make leader, solo or not.
+        const solo = TestBed.runInInjectionContext(() => new PartySessionService());
+        await expect(solo.reannounceIdentity()).resolves.toBeUndefined();
+    });
+
+    it('survives a leader the save cannot name', async () => {
+        const rooms = partyBus();
+        const sender = connect();
+        const receiver = connect();
+        await settle();
+
+        leader = null;
+        await sender.reannounceIdentity();
+        await settle();
+        // 'Unknown' is the default identity, not a crash and not the stale
+        // species: an empty roster is a real state (every member fainted out
+        // of the roster mid-session is not, but a fresh save is).
+        expect(receiver.peers().find(p => p.peerId === rooms[0].peerId)?.species).toBe('Unknown');
+    });
+});

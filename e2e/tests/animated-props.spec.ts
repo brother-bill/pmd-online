@@ -68,7 +68,6 @@ async function flowerSprites(page: Page): Promise<SpriteSnap[]> {
 
 test.describe('animated objects (doc 30 §3.2)', () => {
     test('a bed of flowers on the plot plays, and not in lockstep', async ({ page }) => {
-        test.setTimeout(180_000); // hub staging + the plot scene + atlas loads
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

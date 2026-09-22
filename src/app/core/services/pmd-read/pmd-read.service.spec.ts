@@ -113,6 +113,26 @@ describe('PmdReadService', () => {
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
+    it('drops only the paths a write names when it names any', async () => {
+        await get('/pmd/vault');
+        await get('/pmd/registry/attestation');
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+
+        // A register write changes what the register says and nothing else.
+        // Clearing the Post's listings too meant re-fetching them out of the
+        // same rate-limited budget the write had just spent.
+        reads.invalidate(['/pmd/registry']);
+        await get('/pmd/vault');
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        await get('/pmd/registry/attestation');
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+
+        // A caller that cannot name what it changed still clears everything.
+        reads.invalidate();
+        await get('/pmd/vault');
+        expect(fetchMock).toHaveBeenCalledTimes(4);
+    });
+
     it('does not serve private data across sign-out or account changes', async () => {
         await get();
         token = null;

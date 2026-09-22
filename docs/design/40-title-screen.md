@@ -108,6 +108,44 @@ Two supporting changes in `MusicService`:
   is confirmed inside its own 400ms fade often enough that two timers
   fighting over one element's volume was the ordinary case.
 
+### §2.1 The gate also starts the mixer
+
+There is a second permission the gate asks for, and it is not the browser's.
+**`HTMLMediaElement.volume` is read-only on iOS** — Safari, Chrome and every
+other iOS browser (all WebKit) accept `el.volume = 0.3`, report it back as
+`1`, and change nothing. Music was a bare `<audio>` element whose level was
+written that way, so on an iPhone the Audio settings sliders moved and
+nothing happened, and every fade was a no-op (bug, 2026-09-22).
+
+Music therefore runs through WebAudio: `AudioGraphService` holds one
+`AudioContext`, taps each element with `createMediaElementSource()`, and
+puts a `GainNode` between it and the destination. The element still streams,
+still loops natively and still reports `currentTime` for the rhythm
+minigame — only the *level* moved, onto a node iOS honours. SFX already
+worked: Phaser's default sound manager is the WebAudio one, and
+`game.sound.volume` writes its master gain.
+
+Two ways that goes silent if rushed, both of which this gate is the fix for:
+
+- **A suspended context swallows everything.** A context created before the
+  page is gestured at starts `suspended`, and an element routed into one
+  plays into nothing while its `play()` resolves happily. So an element is
+  routed only once the context is `running`; until then its level sits on
+  the `el.volume` fallback and `AudioGraphService.unlock()` upgrades
+  everything waiting the moment a gesture arrives. The gate calls `unlock()`
+  from inside the same gesture it retries playback with — *fired, not
+  awaited*, because an `await` before `play()` would spend the transient
+  activation `play()` needs. A window listener is the backstop for loads
+  that never need the gate.
+- **A tainted element outputs zeroes.** `createMediaElementSource` on a
+  cross-origin resource fetched without CORS emits silence rather than
+  throwing. Every media element must set `crossOrigin = 'anonymous'` **before**
+  its `src` — the attribute is read when resource selection starts. The film
+  is the one file whose CORS headers we cannot check (it is a 404 until it
+  is uploaded), so `TitleVideoService` retries once without the header and
+  then keeps that element off the graph: a film that will not fade on iOS
+  beats one nobody can hear anywhere.
+
 ## §3 The film
 
 `IntroScene` (`Scenes.Intro`). The picture is a **DOM `<video>` above the
@@ -154,6 +192,11 @@ which is behind the film and which nobody can see.
 | Audio | **Muxed in** — the intro song is part of the file. The game plays no separate BGM during it |
 | Subtitles | **Burned into the picture.** No sidecar track, no `<track>` element, nothing for a caption menu to toggle |
 | Accessibility | `aria-label` from `title.intro.aria`; `playsinline`, `preload="auto"`, no controls, no picture-in-picture |
+
+Serve it with `Access-Control-Allow-Origin` (the R2 bucket sends `*` for
+`sound/`, so this is the default and not something the upload has to do).
+Without it the element is tainted and its audio cannot go through the gain
+node — see §2.1 for what the service does instead.
 
 **The file does not exist on the CDN yet** (a sibling ticket produces it).
 This branch is fully testable without it: a 404 resolves the prepare step

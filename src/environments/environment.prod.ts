@@ -16,4 +16,6 @@ export const environment = {
      * Bump it when a release changes anything a grant path does.
      */
     clientVersion: 'pmd-0.0.1',
+    /** Never true in a shipped build — see `environment.ts` for the why. */
+    debugHooks: false,
 };

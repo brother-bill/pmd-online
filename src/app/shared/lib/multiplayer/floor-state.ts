@@ -354,7 +354,19 @@ function trackParticipation(
     return { ...state, enemyParticipants: ledger };
 }
 
-/** Clamp a reported actions-per-round allowance to something sane. */
+/**
+ * Turn a peer's reported travel SPEED into an actions-per-round allowance.
+ *
+ * The sender reports the raw level (0.5 / 1 / 2 / 3 / 4) since 2026-09-22 —
+ * it no longer pre-clamps — so this is the one place the wire value becomes
+ * a round budget, and a half-speed peer is the case worth spelling out:
+ * their allowance is ONE, not zero. Being slowed is decided on their own
+ * client (the turn engine sits them out every other turn) and the turn they
+ * sit out still arrives here as a wait intent. An allowance of 0 would be a
+ * round nobody could complete — `roundComplete` waits for `spent >=
+ * allowance` from every engaged peer, and a peer allowed nothing can never
+ * spend anything.
+ */
 export function clampAllowance(spd: number | undefined, fallback: number): number {
     if (spd === undefined || !Number.isFinite(spd)) return fallback;
     return Math.max(1, Math.min(2, Math.floor(spd)));

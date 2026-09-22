@@ -140,10 +140,10 @@ function currentScene(page: Page): Promise<string | null> {
 test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
     test('square → north road → the dojo → back down to spawn-north', async ({ page }) => {
         // Quiz, two scene stagings and a painted map off the CDN, on a runner
-        // that renders in software. Not 240s: every walk below is bounded and
-        // fails inside 20s with its trail (`helpers/walk.ts`), so what is left
-        // to wait for is staging.
-        test.setTimeout(150_000);
+        // that renders in software — and still inside the suite's 90s
+        // default, because every walk below is bounded and fails inside 20s
+        // with its trail (`helpers/walk.ts`). What is left to wait for is
+        // staging.
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

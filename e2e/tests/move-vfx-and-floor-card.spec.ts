@@ -94,7 +94,6 @@ async function enterDungeon(page: Page): Promise<void> {
 
 test.describe('doc 30 §1.7 presentation', () => {
     test('a move with no sheet renders its type fallback', async ({ page }) => {
-        test.setTimeout(180_000); // real asset loads (tileset + sprites)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);
@@ -155,7 +154,6 @@ test.describe('doc 30 §1.7 presentation', () => {
     });
 
     test('the floor-entry card shows on arrival, then goes away', async ({ page }) => {
-        test.setTimeout(180_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);

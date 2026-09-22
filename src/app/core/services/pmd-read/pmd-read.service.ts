@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { MARKET } from '../../../shared/config/balance.config';
+import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 
 export interface PmdReadResult<T> {
@@ -84,9 +85,25 @@ export class PmdReadService {
         }
     }
 
-    /** Successful writes invalidate reads, including requests started before the write. */
-    invalidate(): void {
-        this.entries.clear();
+    /**
+     * Drop cached reads a write just made stale, including requests started
+     * before the write.
+     *
+     * `paths` are PREFIXES, and passing none still clears everything — a
+     * caller that cannot name what it changed must assume it changed all of
+     * it. Naming them matters because this cache is shared: the register
+     * blowing the whole map on every mint threw away the Post's listings and
+     * the player's alias too, and each of those then had to be re-fetched
+     * out of the same rate-limited budget the write had just spent.
+     */
+    invalidate(paths?: readonly string[]): void {
+        if (!paths) {
+            this.entries.clear();
+            return;
+        }
+        for (const key of [...this.entries.keys()]) {
+            if (paths.some(prefix => key.startsWith(prefix))) this.entries.delete(key);
+        }
     }
 
     private async fetchRead<T>(
@@ -138,11 +155,7 @@ export class PmdReadService {
         const retryAfter = res.headers.get('Retry-After');
         const cfRay = res.headers.get('cf-ray');
         const now = Date.now();
-        const seconds = retryAfter === null ? NaN : Number(retryAfter);
-        const until = Number.isFinite(seconds)
-            ? now + seconds * 1000
-            : Date.parse(retryAfter ?? '');
-        const delay = Number.isFinite(until) && until > now ? until - now : this.backoffMs;
+        const delay = retryAfterDelayMs(retryAfter, this.backoffMs, now);
         this.retryAt = Math.max(this.retryAt, now + delay);
         this.backoffMs = Math.min(this.backoffMs * 2, MARKET.readMaxBackoffMs);
         this.rateLimited.set(true);

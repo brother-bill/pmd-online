@@ -192,8 +192,9 @@ async function runLog(page: Page): Promise<string> {
 
 test.describe('secondary terrain: a Water-type leader in a water dungeon', () => {
     test('the floor holds walkable water, and the leader steps onto it', async ({ page }) => {
-        // Real asset loads (tileset + sprites), plus a walk across a floor
-        test.setTimeout(300_000);
+        // Over the 90s default: real asset loads (tileset + sprites), plus a
+        // walk across a floor that is bounded by progress, not by seconds.
+        test.slow();
         await waitForTestApi(page);
         test.skip(
             !(await dungeonAssetsReachable(page)),

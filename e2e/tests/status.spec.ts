@@ -35,7 +35,6 @@ async function assetsReachable(page: Page): Promise<boolean> {
 
 test.describe('status conditions in a live dungeon', () => {
     test('poison shows the log line and the HUD status chip', async ({ page }) => {
-        test.setTimeout(120_000); // real asset loads (tileset + sprites)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

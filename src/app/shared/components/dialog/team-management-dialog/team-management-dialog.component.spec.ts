@@ -158,7 +158,16 @@ interface DialogInternals {
 describe('team & guild register — the roster is a grid', () => {
     let dialog: DialogInternals;
     let save: SaveStub;
+    let session: SessionStub;
     const registryFailure = signal<{ key: string; status: number } | null>(null);
+    const registrySyncStatus = signal({ pending: 0, retryAt: 0 });
+
+    /** The party session, recorded: Make leader has to announce the switch. */
+    interface SessionStub {
+        isActive(): boolean;
+        updateLocalStatus: ReturnType<typeof vi.fn>;
+        reannounceIdentity: ReturnType<typeof vi.fn>;
+    }
 
     /** The save calls the five row actions make, recorded rather than stubbed blind. */
     interface SaveStub {
@@ -171,6 +180,7 @@ describe('team & guild register — the roster is a grid', () => {
 
     beforeEach(async () => {
         registryFailure.set(null);
+        registrySyncStatus.set({ pending: 0, retryAt: 0 });
         const entries = roster();
         save = {
             getProfile: () =>
@@ -190,6 +200,11 @@ describe('team & guild register — the roster is a grid', () => {
                 Promise.resolve([{ itemId: 'gummi-blue', name: 'Blue Gummi' }]),
             feedGummi: vi.fn(() => Promise.resolve(2)),
         };
+        session = {
+            isActive: () => false,
+            updateLocalStatus: vi.fn(),
+            reannounceIdentity: vi.fn(() => Promise.resolve()),
+        };
         TestBed.configureTestingModule({
             providers: [
                 { provide: DialogRef, useValue: { close: () => undefined } },
@@ -198,13 +213,15 @@ describe('team & guild register — the roster is a grid', () => {
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
                 {
                     provide: RegistryService,
-                    useValue: { pendingPrizes: () => Promise.resolve([]), failure: registryFailure },
+                    useValue: {
+                        pendingPrizes: () => Promise.resolve([]),
+                        failure: registryFailure,
+                        syncStatus: registrySyncStatus,
+                        refreshSyncStatus: () => Promise.resolve(),
+                    },
                 },
                 { provide: PmdAuthService, useValue: { signedIn: () => false } },
-                {
-                    provide: PartySessionService,
-                    useValue: { isActive: () => false, updateLocalStatus: () => undefined },
-                },
+                { provide: PartySessionService, useValue: session },
                 {
                     provide: PortraitLoaderService,
                     useValue: {
@@ -229,6 +246,32 @@ describe('team & guild register — the roster is a grid', () => {
         registryFailure.set(null);
         tick();
         expect(notice.classList.contains('empty')).toBe(true);
+    });
+
+    it('prefers the queue state over the HTTP code, and names the retry time', () => {
+        // The prod symptom: a 429 with a queue behind it. The number the
+        // player can act on is "3 waiting until 14:05", not "429".
+        // Relative to now, not a fixed wall-clock: the branch under test is
+        // "the cooldown has not elapsed", and a literal date would decide
+        // that by what time the suite happens to run.
+        const retryAt = Date.now() + 60 * 60 * 1000;
+        registryFailure.set({ key: 'story.register.sync.http_error', status: 429 });
+        registrySyncStatus.set({ pending: 3, retryAt });
+        tick();
+        const notice = pane().querySelector<HTMLElement>('.notice[role="status"]')!;
+        const clock = new Date(retryAt).toLocaleTimeString(undefined, {
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+        expect(notice.textContent).toContain('3 still to file');
+        expect(notice.textContent).toContain(clock);
+        expect(notice.textContent).not.toContain('429');
+
+        // A cooldown that has already elapsed is not a promise worth making.
+        registrySyncStatus.set({ pending: 3, retryAt: 0 });
+        tick();
+        expect(notice.textContent).toContain('3 still to file');
+        expect(notice.textContent).not.toContain(clock);
     });
 
     afterEach(() => {
@@ -482,6 +525,11 @@ describe('team & guild register — the roster is a grid', () => {
 
         await chooseFromMenu(resting(), 'Make leader');
         expect(save.setLeader).toHaveBeenCalledWith('mon-0012');
+        // …and says so: presence describes the LEADER, and only the identity
+        // re-announce can move its species (a `vf` patch cannot — species is
+        // not in `updateLocalStatus`'s allowlist), so without this a teammate
+        // keeps dressing our ghost as the Pokemon we joined the party with.
+        expect(session.reannounceIdentity).toHaveBeenCalled();
 
         await chooseFromMenu(resting(), 'Join the party');
         expect(save.moveToParty).toHaveBeenCalledWith('mon-0012');
