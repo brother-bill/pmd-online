@@ -18,41 +18,41 @@
     },
 
     "timeline": [
-        { "clip": "hub",      "in": 0.0, "out": 3.0, "at": 0.0 },
-        { "clip": "dungeons", "in": 0.0, "out": 5.0, "at": 3.0 },
-        { "clip": "casino",   "in": 0.3, "out": 0.8, "at": 8.0 },
-        { "clip": "coin",     "in": 0.3, "out": 0.7, "at": 8.5 },
-        { "clip": "stadium",  "in": 0.5, "out": 1.1, "at": 8.9 },
-        { "clip": "boss",     "in": 0.0, "out": 0.7, "at": 9.5 },
-        { "clip": "fishing",  "in": 0.3, "out": 0.8, "at": 10.2 },
-        { "clip": "dojo",     "in": 0.3, "out": 0.7, "at": 10.7 },
-        { "clip": "post",     "in": 0.3, "out": 0.7, "at": 11.1 },
-        { "clip": "home",     "in": 0.0, "out": 0.5, "at": 11.5 },
-        { "clip": "mp-hub",     "in": 0.0, "out": 2.0, "at": 12.0 },
-        { "clip": "mp-dungeon", "in": 0.0, "out": 2.0, "at": 14.0 },
-        { "clip": "mp-boss",    "in": 0.0, "out": 3.0, "at": 16.0 }
+        { "clip": "hub",        "in": 0.0,  "out": 3.0,  "at": 0.0 },
+        { "clip": "dungeons",   "in": 0.0,  "out": 5.0,  "at": 3.0 },
+        { "clip": "casino",     "in": 0.7,  "out": 1.2,  "at": 8.0 },
+        { "clip": "coin",       "in": 0.35, "out": 0.75, "at": 8.5 },
+        { "clip": "stadium",    "in": 1.5,  "out": 2.1,  "at": 8.9 },
+        { "clip": "boss",       "in": 0.4,  "out": 1.1,  "at": 9.5 },
+        { "clip": "fishing",    "in": 0.35, "out": 0.85, "at": 10.2, "crop": { "x": 0, "y": 236, "w": 1500, "h": 844 } },
+        { "clip": "dojo",       "in": 2.2,  "out": 2.6,  "at": 10.7, "crop": { "x": 350, "y": 30, "w": 1280, "h": 720 } },
+        { "clip": "post",       "in": 0.25, "out": 0.65, "at": 11.1 },
+        { "clip": "home",       "in": 1.3,  "out": 1.8,  "at": 11.5, "crop": { "x": 0, "y": 100, "w": 1540, "h": 866 } },
+        { "clip": "mp-hub",     "in": 0.0,  "out": 2.0,  "at": 12.0 },
+        { "clip": "mp-dungeon", "in": 0.5,  "out": 2.5,  "at": 14.0 },
+        { "clip": "mp-boss",    "in": 0.3,  "out": 3.3,  "at": 16.0 }
     ],
 
     "subtitles": [
-        { "at": 3.2,  "until": 5.3,  "style": "big",  "text": "{dungeons} dungeons" },
-        { "at": 8.0,  "until": 8.5,  "style": "line", "text": "Blackjack" },
-        { "at": 8.5,  "until": 8.9,  "style": "line", "text": "& coin toss" },
-        { "at": 8.9,  "until": 9.5,  "style": "line", "text": "The Stadium rave" },
-        { "at": 9.5,  "until": 10.2, "style": "line", "text": "Legendary bosses" },
-        { "at": 10.2, "until": 10.7, "style": "line", "text": "Fishing" },
-        { "at": 10.7, "until": 11.1, "style": "line", "text": "The dojo" },
-        { "at": 11.1, "until": 11.5, "style": "line", "text": "Trade Post" },
-        { "at": 11.5, "until": 12.0, "style": "line", "text": "Build & decorate" },
-        { "at": 10.0, "until": 12.0, "style": "stats", "text": "{dungeons} dungeons · {pokemon} Pokémon · every generation\\N{moves} moves · {items} items · stats & IQ" },
-        { "at": 12.15, "until": 14.6, "style": "big",  "text": "MULTIPLAYER" },
-        { "at": 14.8,  "until": 17.9, "style": "line", "text": "Team ranks · Story · Dailies · Weekly raids" }
+        { "at": 3.1,   "until": 6.3,  "style": "big",   "text": "{dungeons} dungeons" },
+        { "at": 8.0,   "until": 8.5,  "style": "line",  "text": "Blackjack" },
+        { "at": 8.5,   "until": 8.9,  "style": "line",  "text": "& coin toss" },
+        { "at": 8.9,   "until": 9.5,  "style": "line",  "text": "The Stadium rave" },
+        { "at": 9.5,   "until": 10.2, "style": "line",  "text": "Legendary bosses" },
+        { "at": 10.2,  "until": 10.7, "style": "line",  "text": "Fishing" },
+        { "at": 10.7,  "until": 11.1, "style": "line",  "text": "The dojo" },
+        { "at": 11.1,  "until": 11.5, "style": "line",  "text": "Trade Post" },
+        { "at": 11.5,  "until": 12.0, "style": "line",  "text": "Build & decorate" },
+        { "at": 10.0,  "until": 12.0, "style": "stats", "text": "{dungeons} dungeons · {pokemon} Pokémon · every generation\\N{moves} moves · {items} items · stats & IQ" },
+        { "at": 12.15, "until": 14.6, "style": "big",   "text": "MULTIPLAYER" },
+        { "at": 14.8,  "until": 17.9, "style": "line",  "text": "Team ranks · Story · Dailies · Weekly raids" }
     ],
 
     "flipbook": {
         "clip": "dungeons",
         "flipFrames": 1,
         "holdFrames": 12,
-        "hold": ["tiny-woods", "mt-steel", "sky-tower", "hall-of-origin"],
+        "hold": ["tiny-woods", "sky-tower", "magma-cavern", "temporal-tower"],
         "nameSubtitles": true
     },
 
