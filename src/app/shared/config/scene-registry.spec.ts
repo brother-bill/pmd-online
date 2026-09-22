@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Scenes } from '../enums/scenes';
-import { SCENE_REGISTRY, WORLD_SCENES, sceneClaimsEnter } from './scene-registry';
+import { SCENE_REGISTRY, WORLD_SCENES, sceneClaimsEnter, sceneHasHubMenu } from './scene-registry';
 
 /**
  * The registry is the one table two unrelated subsystems read, so the thing
@@ -91,5 +91,54 @@ describe('scene registry — ENTER ownership is declared once', () => {
         // swallowed keystroke on an unknown scene is not.
         expect(sceneClaimsEnter('SomeSceneThatDoesNotExist')).toBe(false);
         expect(sceneClaimsEnter('')).toBe(false);
+    });
+});
+
+/**
+ * The Tab / START menu's mount list, the `claimsEnter` column's sibling and
+ * the same kind of table: one place that says where a key does something, so
+ * two components cannot each believe they own it.
+ *
+ * `HubMenuComponent` is mounted ONCE for the whole game now. Before that it
+ * was mounted under the overlay's `HubWorldScene` case, which is why Tab
+ * opened nothing in the districts, the Stadium, the plot or the house.
+ */
+describe('scene registry — where the Tab menu lives', () => {
+    it('names every town-side scene', () => {
+        const townSide: readonly Scenes[] = [
+            Scenes.HubWorld,
+            Scenes.DistrictNorth,
+            Scenes.DistrictSouth,
+            Scenes.Club,
+            Scenes.Plot,
+            Scenes.HomeRoom,
+        ];
+        for (const key of townSide) expect(sceneHasHubMenu(key), key).toBe(true);
+        const declared = SCENE_REGISTRY.filter(entry => entry.hubMenu).map(e => e.key);
+        expect(declared.sort()).toEqual([...townSide].sort());
+    });
+
+    it('leaves the dungeon floor to its own ground menu', () => {
+        // Both bind Tab. `dungeon-ground-menu.component.ts` is the floor's,
+        // and two menus off one press is the collision this column prevents.
+        expect(sceneHasHubMenu(Scenes.Dungeon)).toBe(false);
+    });
+
+    it('is a world scene wherever it appears', () => {
+        // Not the same set (the dungeon is a world scene without a hub menu),
+        // but nothing outside it: a pre-game scene has no bag, no team and no
+        // leader to open a menu onto.
+        for (const entry of SCENE_REGISTRY) {
+            if (entry.hubMenu) expect(entry.world, entry.key).toBe(true);
+        }
+    });
+
+    it('treats an unregistered scene key as having no menu', () => {
+        // The opposite default to `sceneClaimsEnter`, and deliberately: this
+        // one decides whether Tab is SWALLOWED, and a swallowed Tab on a
+        // scene nobody declared is a keyboard trap (WCAG 2.1.2).
+        expect(sceneHasHubMenu('SomeSceneThatDoesNotExist')).toBe(false);
+        expect(sceneHasHubMenu(undefined)).toBe(false);
+        expect(sceneHasHubMenu('')).toBe(false);
     });
 });
