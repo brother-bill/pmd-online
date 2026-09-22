@@ -1376,7 +1376,14 @@ export abstract class DistrictScene extends BaseScene {
         this.setStationSittersVisible(false);
         this.session.updateLocalStatus({ inCutscene: 1 });
         try {
-            // Warm all portraits so emotion swaps never flash mid-dialogue
+            // Warm the cast so emotion swaps never flash mid-dialogue. The
+            // dex numbers ARE the cutscene's portrait declaration — every
+            // emotion any of its lines can ask for gets fetched and decoded
+            // here, which is what lets the box paint a new face in the same
+            // tick the line changes (`applyPortraitSync`). Awaited on
+            // purpose, and before the first `say()`: a warm that is still in
+            // flight is no warm at all. `portrait-prefetch.spec.ts` pins the
+            // "every emotion" half of that.
             await this.portraits.preloadPortraitsFor(portraitDexNos);
 
             const leader = await this.save.getLeader();
