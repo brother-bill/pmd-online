@@ -14,9 +14,10 @@ import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 
 /**
- * A panel opened from INSIDE the top dialog that owns the pad while it is
- * showing — an anchored row menu lifted into its own CDK overlay
- * (`PmdRowMenuComponent`).
+ * A panel that owns the pad while it is showing — an anchored row menu lifted
+ * out of the top dialog into its own CDK overlay (`PmdRowMenuComponent`), or a
+ * menu-shaped panel on an overlay that is not a dialog at all (the Stadium's
+ * "How you danced" results, `RhythmOverlayComponent`).
  *
  * The pad needs this and the keyboard does not, and the asymmetry is real:
  * a key event carries a target, so a widget that owns the arrows can say so
@@ -27,6 +28,12 @@ import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
  * than the dialog, and the focus walk and A button scope to my items rather
  * than to a pane the panel is no longer inside (a portaled overlay is a
  * sibling of the dialog, not a descendant of it).
+ *
+ * With NO dialog under it the claim carries the keyboard's roving walk too,
+ * for a duller reason: both bridges below stand down when nothing is being
+ * driven, and "nothing" used to mean "no dialog is open". A panel on the
+ * canvas overlay has no dialog to be open, so a claim is the only thing that
+ * can say it is there — see `driving()`.
  */
 export interface DialogInputClaim {
     /** The panel the pad's walk, its A button and its arrows are scoped to. */
@@ -178,7 +185,7 @@ export class DialogService {
             gamepad: { buttons: [LibGamepadButton.B] },
         });
         this.gamepad.buttonEvents().subscribe(event => {
-            if (event.type !== 'down' || this.openRefs.length === 0) return;
+            if (event.type !== 'down' || !this.driving()) return;
             switch (event.action) {
                 case PAD_ACTIONS.UP:
                     if (!this.forwardToArrowOwner('ArrowUp')) this.moveFocus(-1);
@@ -302,8 +309,8 @@ export class DialogService {
     }
 
     /**
-     * Take the pad for a panel opened from inside the top dialog, until the
-     * returned function is called. See `DialogInputClaim`.
+     * Take the pad (and, with no dialog under it, the arrow keys) for a panel,
+     * until the returned function is called. See `DialogInputClaim`.
      *
      * Stacked, so a menu opened over a menu releases in the order it was
      * claimed and the one underneath is still claimed when it does.
@@ -314,6 +321,27 @@ export class DialogService {
             const index = this.inputClaims.indexOf(claim);
             if (index >= 0) this.inputClaims.splice(index, 1);
         };
+    }
+
+    /**
+     * Is there a surface for the two input bridges to drive at all?
+     *
+     * This is the question both of them used to ask as "is a dialog open",
+     * which was the same question for as long as the only claimant
+     * (`PmdRowMenuComponent`) was opened from inside one. It stopped being the
+     * same question when the Stadium's results panel claimed the pad: that
+     * panel is inline on the canvas overlay (`base-ui-overlay.component.html`)
+     * rather than in a CDK pane, so `openRefs` is empty the whole time it is
+     * up, and the bridges bailed before they ever consulted `topPane()` — the
+     * d-pad and the arrow keys could not reach Again/Leave and only a mouse
+     * could end a dance.
+     *
+     * Asking about the claim stack too costs nothing anywhere else: a claim is
+     * made and released by the panel that owns it, so with none registered
+     * this reads exactly as it did.
+     */
+    private driving(): boolean {
+        return this.openRefs.length > 0 || this.inputClaims.length > 0;
     }
 
     /**
@@ -504,7 +532,7 @@ export class DialogService {
     }
 
     private readonly onKeydown = (event: KeyboardEvent): void => {
-        if (this.openRefs.length === 0) return;
+        if (!this.driving()) return;
         if (event.key === 'Enter' && this.activateFocusedCheckbox()) {
             event.preventDefault();
             event.stopPropagation();
