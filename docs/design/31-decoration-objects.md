@@ -258,6 +258,9 @@ horizontal strip of square frames, 4–10 frames, `Flip` if mirrorable.
   shelves, lamps, wardrobes (one family per session, 4 variants each); B3
   carpets and wallpapers (RD Tile), 12 each; B4 flower colour sets per
   species (recolour), 3–4 each.
+  **The content of D6 is [doc 42](42-art-backlog.md)**: a ready-to-paste
+  prompt for each of §7's 44 stand-ins, batched by theme, with the draw-box
+  size per row and the exact upload → registry → audit order to land a batch.
 
 Parked: guests watering (needs a server intent), the 47-rule autotiler for
 square rooms (doc 22 deferred item), selling blooms (deliberately none).
