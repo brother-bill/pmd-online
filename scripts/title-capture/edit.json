@@ -85,13 +85,32 @@
             "seconds": 1.6,
             "staged": true,
             "listings": [
-                { "seller": "Team Ember", "item": "reviver_seed",   "qty": 2, "price": 450 },
-                { "seller": "Team Tide",  "item": "max_elixir",     "qty": 1, "price": 900 },
-                { "seller": "Team Bloom", "item": "farsight_specs", "qty": 1, "price": 1200 },
-                { "seller": "Team Volt",  "item": "sitrus_berry",   "qty": 5, "price": 120 },
-                { "seller": "Team Ember", "item": "power_band",     "qty": 1, "price": 1500 },
-                { "seller": "Team Tide",  "item": "big_apple",      "qty": 3, "price": 80 }
+                { "seller": "Ember", "item": "reviver_seed",   "qty": 2, "price": 450 },
+                { "seller": "Tide",  "item": "max_elixir",     "qty": 1, "price": 900 },
+                { "seller": "Bloom", "item": "farsight_specs", "qty": 1, "price": 1200 },
+                { "seller": "Volt",  "item": "sitrus_berry",   "qty": 5, "price": 120 },
+                { "seller": "Ember", "item": "power_band",     "qty": 1, "price": 1500 },
+                { "seller": "Tide",  "item": "big_apple",      "qty": 3, "price": 80 }
             ]
+        },
+        "multiplayer": {
+            "players": [
+                { "name": "Volt",  "starter": "Pikachu" },
+                { "name": "Ember", "starter": "Charmander" },
+                { "name": "Tide",  "starter": "Squirtle" },
+                { "name": "Bloom", "starter": "Bulbasaur" }
+            ],
+            "hub": {
+                "spreadMs": 700,
+                "spread": [["ArrowLeft"], ["ArrowRight"], ["ArrowDown"]],
+                "legSeconds": 1.1,
+                "walk": [
+                    { "1": ["ArrowRight"], "2": ["ArrowLeft"], "3": ["ArrowUp"] },
+                    { "0": ["ArrowDown"], "1": ["ArrowDown"], "2": ["ArrowDown"], "3": ["ArrowRight"] }
+                ]
+            },
+            "dungeon": { "id": "mt-thunder", "seed": 20260922, "zoom": 3, "seconds": 2.6, "monsterHouseRadius": 3 },
+            "boss": { "zoom": 3, "seconds": 3.4 }
         },
         "home": {
             "beatSeconds": 0.3,

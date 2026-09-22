@@ -27,6 +27,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { singlePlayerBeats } from './beats.mjs';
+import { multiplayerBeats } from './multiplayer.mjs';
 import { APP_DIR, HERE, TOP_APP_DIR, launchBrowser, loadChromium, openClient, serveStatic } from './lib.mjs';
 
 const argv = process.argv.slice(2);
@@ -48,16 +49,6 @@ const HEADED = argv.includes('--headed');
 const t0 = Date.now();
 const log = msg => console.log(`+${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${msg}`);
 
-// ─── beats ───────────────────────────────────────────────────────────────
-//
-// A beat gets `{ browser, url }` and returns `{ film, notes }` after calling
-// `film.end()` — or throws. Setup (booting, walking to a station, loading a
-// map) happens on the REAL clock; only what is on film is stepped.
-
-const BEATS = {
-    ...singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log }),
-};
-
 // ─── the frame-clock check ───────────────────────────────────────────────
 
 /**
@@ -72,6 +63,17 @@ const BEATS = {
  * TRANSITION inside a shot legitimately costs a frame or two.
  */
 const MAX_OFF_BEAT = 3;
+
+// ─── beats ───────────────────────────────────────────────────────────────
+//
+// A beat gets `{ browser, url }` and returns `{ film, notes }` after calling
+// `film.end()` — or throws. Setup (booting, walking to a station, loading a
+// map) happens on the REAL clock; only what is on film is stepped.
+
+const BEATS = {
+    ...singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log }),
+    ...multiplayerBeats({ EDIT, FPS, CAPTURE, log, maxOffBeat: MAX_OFF_BEAT }),
+};
 
 // ─── driver ──────────────────────────────────────────────────────────────
 
