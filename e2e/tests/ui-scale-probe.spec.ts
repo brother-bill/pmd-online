@@ -168,8 +168,15 @@ const PAD_STEP = () => {
 
     const el = document.activeElement as HTMLElement;
     const cs = getComputedStyle(el);
-    const width = parseFloat(cs.outlineWidth);
-    const offset = parseFloat(cs.outlineOffset);
+    // On-SCREEN px. Inside a zoomed pane the computed outline is in the
+    // element's own un-zoomed units, and the paint is snapped to whole device
+    // px first: at 2560 wide (zoom 1.1547) the 2px ring paints as 2 real px
+    // and computes back as 1.732. The rect is already on-screen, so the ring
+    // is measured in the same units as the rect it is drawn around.
+    const zoom = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+    const onScreen = (px: number) => Math.round(px * zoom * 100) / 100;
+    const width = onScreen(parseFloat(cs.outlineWidth));
+    const offset = onScreen(parseFloat(cs.outlineOffset));
     const r = el.getBoundingClientRect();
     const ring = {
         left: r.left - offset - width,
