@@ -918,6 +918,40 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 
 - `combat-replay.golden.spec.ts` is the multiplayer-determinism guard: any
   combat/RNG refactor must keep it green with identical outputs.
+- **There is ONE boot, and a spec does not write its own.** `e2e/helpers/
+  boot.ts` owns `openApp` / `bootToHub` / `enterSquare` / `enterRoad` /
+  `enterDungeon` / `waitForFloor`, and `e2e/helpers/fixtures.ts` owns a
+  **worker-scoped page** that is already standing in the square. A new spec
+  takes `{ game }` from `../helpers/fixtures`, calls
+  `await game.skipWithoutAssets()`, and starts asserting.
+  - Before this, 45 files each carried their own copy of the boot and the
+    suite performed ~120 full Phaser boots for 92 tests. It also had no
+    `beforeEach` anywhere, so half of those files loaded the page TWICE per
+    test.
+  - Isolation comes from `__pmdTestApi.resetGame`, which wipes every
+    persisted collection in place, spends the entry beats, re-stamps the
+    starter and walks home from whatever scene the last test ended on. It
+    runs with **Phaser's loop parked**, and that is load-bearing rather than
+    clever: one IndexedDB write costs 3ms while the square is staging and
+    ~550ms once it is standing, so a reset split across CDP round trips cost
+    ten seconds a test — worse than the page load it replaces. Anything you
+    add to the reset goes INSIDE that one call.
+  - A multi-test file adds `test.describe.configure({ mode: 'serial' })`, or
+    `fullyParallel` spreads it over workers and buys a boot per test.
+  - The shared page is **recycled every `RECYCLE_AFTER_TESTS` tests** (12).
+    That is the one thing a per-test context was quietly buying besides
+    isolation — a fresh renderer heap — and without the bound a 95-test run
+    at `--workers=2` put 2.5 GB into swap and `chrome-headless-shell` took a
+    SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
+  - A spec that needs a genuinely cold page takes Playwright's own
+    `{ page }` and **says why in its header** (grep `COLD BOOT` — sixteen do:
+    the reload specs, the viewport specs, `dungeon-run`, `quiz`,
+    `dialog-focus-ring`). Every one of those is a page load back on the bill.
+  - `enterDungeon()` is `HubWorldScene.launchRun` without the gate dialog —
+    the SOS refusal, the parked expedition and the rescue seed all still
+    happen. Seeds go through its `seed` option (`pinNextRunSeed`), never
+    `startRun`, which pins nothing. `dungeon-run.spec.ts` still clicks every
+    screen, because that path is its subject.
 - **The e2e suite runs against a BUILT app, not `ng serve`.** Playwright's
   `webServer` is `pnpm run e2e:serve` — `ng build --configuration e2e` into
   `dist/apps/pmd-online-e2e` (deliberately not the production output the
@@ -955,6 +989,16 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   its walk by turns taken rather than presses or seconds. Timings there are
   printed as diagnostics — if you are tempted to assert on one, read that
   spec's header first.
+  - **…and a `waitForTimeout` is a wall-clock assertion with the assertion
+    left out.** Thirty-four became NINE, and every survivor is a COMMAND
+    ("hold this key for 220ms") with a comment saying so; nothing waits FOR
+    anything on a timer. The replacements are the vocabulary to reuse:
+    `takeTurn` (the engine's turn counter), `walkerRested` / `walkerSettled`
+    (two equal position reads, which a moving body cannot produce),
+    `nextFrame`, `waitForFloor`, `waitForPlayerControl`,
+    `__pmdTestApi.chatReady()`. A sleep added back will pass on this box and
+    fail on a runner at `simSecondsPerSecond: 0.19`, which is the only box
+    whose opinion matters.
 - **Specs share module singletons.** `@angular/build:unit-test` runs vitest
   with `isolate: false` by default, and the builder bundles specs over shared
   `chunk-*.js`, so a `static`/module-level singleton in a chunk is ONE object
