@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedRegistration,
@@ -200,6 +200,29 @@ export interface PmdPendingGrant {
     expectQty?: number;
     createdAt: string;
     settledAt?: string;
+}
+
+/**
+ * One queued unlock, waiting for api-time (owner 2026-09-21). See
+ * `pmdUnlockLedgerSchema` for why this is its own collection and why the
+ * `id` is minted at grant time rather than at send time.
+ *
+ * `snapshot` is the contracts' `UnlockPrereqSnapshot`, typed structurally
+ * rather than imported so this module keeps its zero dependencies on the
+ * shared lib — `UnlockLedgerStore` is the one place that reconciles the two,
+ * and the wire schema is what validates the shape on the way out.
+ */
+export interface PmdUnlockLedgerRow {
+    /** The eventId the server deduplicates on. */
+    id: string;
+    kind: string;
+    unlockId: string;
+    /** This device's clock at grant time. */
+    occurredAt: string;
+    snapshot: Record<string, unknown>;
+    /** 'queued' = not yet accepted; 'sent' = the server holds it. */
+    status: 'queued' | 'sent';
+    sentAt?: string;
 }
 
 /** Which way a furniture transfer was moving (pmdFurnitureTransfers). */
@@ -464,6 +487,7 @@ interface DatabaseCollections {
     pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
     pmdPendingGrants: RxCollection<PmdPendingGrant>;
+    pmdUnlockLedger: RxCollection<PmdUnlockLedgerRow>;
     pmdFurnitureTransfers: RxCollection<PmdFurnitureTransfer>;
     pmdRunState: RxCollection<PmdRunState>;
     pmdHome: RxCollection<PmdHome>;
@@ -603,6 +627,13 @@ export class DatabaseService {
                 // which is exactly what it had.
                 pmdPendingGrants: {
                     schema: pmdPendingGrantSchema,
+                },
+                // New at version 0 too. A save that predates the unlock audit
+                // ledger arrives with an empty outbox, which is exactly right:
+                // what it already unlocked is what the one-time `baseline`
+                // event states, not a backlog to invent rows for.
+                pmdUnlockLedger: {
+                    schema: pmdUnlockLedgerSchema,
                 },
                 // Also new at version 0: a save that predates it arrives with
                 // no in-flight transfers, which is what it had.

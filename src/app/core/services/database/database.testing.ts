@@ -163,6 +163,9 @@ export function fakeDatabaseService(seed: {
     pendingGrants?: Row[];
     home?: Row[];
     furnitureTransfers?: Row[];
+    unlockLedger?: Row[];
+    /** What `DatabaseService.getProgress()` answers; absent = a fresh save. */
+    progress?: Row;
 } = {}) {
     const collections = {
         pmdRoster: new FakeCollection('id', seed.roster ?? []),
@@ -174,6 +177,7 @@ export function fakeDatabaseService(seed: {
         pmdPendingGrants: new FakeCollection('id', seed.pendingGrants ?? []),
         pmdHome: new FakeCollection('id', seed.home ?? []),
         pmdFurnitureTransfers: new FakeCollection('id', seed.furnitureTransfers ?? []),
+        pmdUnlockLedger: new FakeCollection('id', seed.unlockLedger ?? []),
     };
     return {
         collections,
@@ -185,6 +189,18 @@ export function fakeDatabaseService(seed: {
         service: {
             collections: async () => collections,
             listRunStates: async () => [],
+            // The unlock audit ledger's snapshot reads progress (owner
+            // 2026-09-21). Present here so a spec that seeds a save with
+            // clears gets a snapshot that names them, rather than one the
+            // store quietly emptied when the read failed.
+            getProgress: async () => ({
+                id: 'main',
+                highestUnlockedIndex: 1,
+                clearedIds: [],
+                unlockedIds: [],
+                arrivedRegionIds: [],
+                ...(seed.progress ?? {}),
+            }),
         },
     };
 }

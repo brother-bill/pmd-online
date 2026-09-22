@@ -45,6 +45,13 @@ const EVALUATOR_SOURCES = {
     'gate-snapshot.ts': 'core/services/progression/gate-snapshot.ts',
     'progression.service.ts': 'core/services/progression/progression.service.ts',
     'progress.service.ts': 'core/services/progress/progress.service.ts',
+    // Not an evaluator, but reachable from one: `ProgressionService` writes an
+    // unlock-audit row (owner 2026-09-21) on the same pass that opens a door,
+    // so this module is inside the blast radius of OFF-1 and is read here for
+    // the same two properties. Checking one hop out is the whole value — an
+    // allow-list entry that was itself allowed to inject an HTTP client would
+    // launder the rule rather than hold it.
+    'unlock-ledger.store.ts': 'core/services/unlock-ledger/unlock-ledger.store.ts',
 } as const;
 
 /**
@@ -56,10 +63,26 @@ const EVALUATOR_SOURCES = {
  * The allow-list is short on purpose. `SaveService` and `DatabaseService`
  * are RxDB; `ProgressService` is the web's own persistence. Nothing else may
  * appear in a module that decides a gate.
+ *
+ * `UnlockLedgerStore` earns its place on exactly those terms: it writes a row
+ * into an RxDB collection and injects `DatabaseService` and nothing else. Its
+ * network half — the flush — is a SEPARATE service (`UnlockLedgerService`)
+ * that nothing in this list may name, which is not tidiness: it is what keeps
+ * "the ledger records the unlock" from ever becoming "the server decides the
+ * unlock". OFF-1 stands whatever the audit ledger does.
  */
-const ALLOWED_INJECTIONS = ['SaveService', 'DatabaseService', 'ProgressService'];
+const ALLOWED_INJECTIONS = [
+    'SaveService',
+    'DatabaseService',
+    'ProgressService',
+    'UnlockLedgerStore',
+];
 
 const NETWORK_NAMES = [
+    // The audit ledger's flush. Its STORE is allowed above; this is the half
+    // that talks to api-time, and a gate module naming it would be the exact
+    // shape OFF-1 forbids.
+    'UnlockLedgerService',
     'HttpClient',
     'HttpBackend',
     'fetch(',

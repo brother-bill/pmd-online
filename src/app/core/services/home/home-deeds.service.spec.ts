@@ -3,6 +3,8 @@ import { HomeDeedsService } from './home-deeds.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { StoryStateService } from '../story/story-state.service';
+import { DatabaseService } from '../database/database.service';
+import { fakeDatabaseService } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 class FakeSave {
@@ -58,15 +60,28 @@ function setup(
     const held = new Set(beats);
     const hasBeat = vi.fn(async (beat: string) => held.has(beat));
     const markDirty = vi.fn();
+    // Every deed now also writes an unlock-audit row (owner 2026-09-21), and
+    // `UnlockLedgerStore` injects the real `DatabaseService` unless something
+    // says otherwise. In jsdom that never opens, so the store would spend its
+    // whole 2s budget per tier waiting for a database that is not coming.
+    const db = fakeDatabaseService();
     TestBed.configureTestingModule({
         providers: [
             HomeDeedsService,
             { provide: SaveService, useValue: save },
             { provide: SyncService, useValue: { markDirty } },
             { provide: StoryStateService, useValue: { markBeat, hasBeat } },
+            { provide: DatabaseService, useValue: db.service },
         ],
     });
-    return { save, markBeat, hasBeat, markDirty, deeds: TestBed.inject(HomeDeedsService) };
+    return {
+        save,
+        markBeat,
+        hasBeat,
+        markDirty,
+        unlockRows: db.collections.pmdUnlockLedger.rows,
+        deeds: TestBed.inject(HomeDeedsService),
+    };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -148,6 +163,19 @@ describe('HomeDeedsService (doc 22 §1.1)', () => {
         const { markBeat, deeds } = setup(s => (s.profile.bankMoney = BALANCE.homeLoanTier1));
         await deeds.buy(1);
         expect(markBeat).toHaveBeenCalledWith('home.deed.1');
+    });
+
+    it('audits the deed against the tier that was OWNED, not the one bought', async () => {
+        // The server's rule is "a deed is one step above what you had", so a
+        // snapshot naming the tier being bought would be one step above itself
+        // and every honest purchase would read as a skip (owner 2026-09-21).
+        const { deeds, unlockRows } = setup(s => (s.profile.bankMoney = BALANCE.homeLoanTier1));
+
+        await deeds.buy(1);
+
+        expect(unlockRows).toHaveLength(1);
+        expect(unlockRows[0]).toMatchObject({ kind: 'home-tier', unlockId: '1' });
+        expect((unlockRows[0]['snapshot'] as { homeTier?: number }).homeTier).toBe(0);
     });
 
     it('keeps a paid-for deed even if the story record throws', async () => {
