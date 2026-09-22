@@ -1053,11 +1053,16 @@ describe('a player waiting on the stairs leaves the round', () => {
 
     it('is not "in danger" and never gates, however close the fight is', () => {
         const host = new FloorHost(2);
-        // (7,5) is one tile from enemy-9 at (7,6) — well inside DANGER_RANGE
+        // (7,5) is one tile from enemy-9 at (7,6) — well inside DANGER_RANGE,
+        // and the stairs often ARE the tile a fight is happening around
         const state = parkAtStairs(host, seedCombat(seedState()));
-        expect(peersInDanger(state).has(PEER)).toBe(true);
+        expect(peersInDanger(state).has(PEER)).toBe(false);
         expect(engagedPeers(state).has(PEER)).toBe(false);
         expect(roundLaggards(state)).not.toContain(PEER);
+        expect(stepSpendsAction(state, PEER)).toBe(false);
+        // …while the teammate still fighting beside them is unaffected
+        expect(peersInDanger(state).has(HOST)).toBe(true);
+        expect(engagedPeers(state).has(HOST)).toBe(true);
     });
 
     it('does not count toward the free-roam world tick either', () => {
