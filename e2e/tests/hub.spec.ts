@@ -217,8 +217,17 @@ test.describe('hub stations (doc 08)', () => {
         await expect(team.getByRole('row').filter({ hasText: 'Charmander' })).toHaveCount(1);
         await expect(team.getByRole('row').filter({ hasText: 'Bulbasaur' })).toHaveCount(1);
 
-        // Party edit: promote the recruit to leader (doc 08 §5)
-        await team.getByRole('button', { name: 'Make Bulbasaur the leader' }).click();
+        // Party edit: promote the recruit to leader (doc 08 §5). Since #203 a
+        // row carries ONE actions button (aria-haspopup="menu") and the five
+        // actions live in an anchored menu, so open the row's menu and pick
+        // the "Make leader" item — the old per-row "Make X the leader" button
+        // no longer exists.
+        await team
+            .getByRole('row')
+            .filter({ hasText: 'Bulbasaur' })
+            .locator('button[aria-haspopup="menu"]')
+            .click();
+        await page.getByRole('menuitem', { name: 'Make leader' }).click();
         await expect(team.getByText('Bulbasaur is now the leader.')).toBeVisible();
 
         const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());

@@ -111,7 +111,7 @@ test.describe('weather overlays (doc 17)', () => {
 
         // The hub binds Enter → dungeon select; scene creation is async, so
         // keep knocking until the dialog answers.
-        const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
+        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
         await expect(async () => {
             await page.keyboard.press('Enter');
             await expect(tinyWoods).toBeVisible({ timeout: 1000 });
