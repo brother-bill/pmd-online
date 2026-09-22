@@ -1,0 +1,807 @@
+# 41 — The dungeon gate as a world map
+
+_Provenance: **written by a fleet job as a proposal**, not by the owner — fleet job #1047, 2026-09-22, from the owner's brief quoted below. **Design only: nothing under `src/` changes until the owner approves it and an implementation ticket exists.** Doc 18 is what happens when a fleet proposal is read as a work order. Three questions for the owner are at the end (§11)._
+
+**Status: design, not built.** Audited against `main` @ `39f4f21`.
+
+Owner brief: *"make the game feel a lot nicer to progress through"* — replace
+the dungeon gate's list with a world map: scenery, one node per region, paths
+between connected nodes, greyed-out nodes for locked regions; selecting a node
+opens that region's list.
+
+Companion reading: [doc 21 §2](21-progression-web.md) (regions, threads,
+gates — the data this map draws), [doc 29 §7a](29-retro-lists.md) (which
+roving model a surface picks, and why there is never a third),
+[doc 31 §3](31-decoration-objects.md) (the art pipeline and the sheet spec),
+[doc 32 §2](32-town-districts.md) (painted 1:1 maps at native 24 px, zoom 3),
+`shared/config/ui-scale.config.ts` (design space vs screen space).
+
+---
+
+## §0 The one-paragraph design
+
+The ten regions in `regions.config.ts:133` already carry everything a map
+needs — a travel gate that says which region leads to which, a tier band, a
+name and a traveller's rumour — and the gate renders them as ten header rows
+at the top of a 104-entry scroll. This replaces that top level with a
+**painted continent, fitted into the 1920×1080 design space**: twelve nodes
+(ten regions plus the Pit and the weekly Raid), a dotted road drawn between
+the nodes the gates actually connect, and an info card that states the focused
+node's band, progress and — when it is shut — the reason its travel gate
+gives. Selecting a node slides in **the list that exists today**, scoped to
+one region: the same `appPmdCursorList`, the same dungeon rows, the same
+confirm panel, eight to fifteen rows instead of a hundred and four. Nothing
+about gates, unlocks, levels or launching a run changes. What changes is that
+the first thing the gate shows you is a *place* with somewhere to go next,
+instead of a scrollbar's worth of `???`.
+
+---
+
+## §1 What exists today, measured
+
+`hub-world.scene.ts:2168` opens `DungeonSelectDialogComponent` — 1216 lines,
+one CDK dialog, one flat `GateRow[]` (`:932`) windowed by
+`appPmdCursorList`. In list order:
+
+| Rows | What |
+|---|---|
+| 0–2 | `SpecialRow` — the Pit (`∞`) and the weekly Raid (`✨`), once `tiny-woods` is cleared (`:863`) |
+| then | ten `GroupRow`s of `kind: 'region'` (`:959`), each expanded or folded |
+| under each | its spine dungeons, then one `GroupRow` of `kind: 'route'` per thread (`:985`), then that thread's dungeons |
+
+A shut region keeps its row, its rumour and its reason — doc 21 §2.2's "the
+player can see there is a *there*". A shut region is **not** disabled: it is a
+button that folds and unfolds, and the component says why in so many words
+(`:519` — *"dimming an enabled control is a lie about its state"*). All of
+that is right, and all of it survives below.
+
+What does not survive is the shape. Ten regions, ten routes and 104 dungeons
+in one column is thirteen pages at desktop size and, on a landscape phone,
+**five rows of window** (`:685`). Doc 21 §2.5 promised "~9 regions, 3–8 doors
+open at a time" and the data delivers it; the *presentation* still spends the
+player's attention on scrolling past places they cannot go.
+
+There is **no world-map art anywhere**. `local-assets/` holds sound only;
+nothing on the CDN is a map of anything but a town district. Doc 14 §1 already
+anticipates two features that would hang off one ("world-map recolor",
+"story beacon on dungeon-select") and files both under "later".
+
+---
+
+## §2 The node graph
+
+### 2.1 The derivation rule
+
+A map node is a **region**. An edge from region A to region B exists when B's
+`travel` gate names A — either directly (`{kind:'region', regionId:A}`) or
+through a dungeon that belongs to A (`{kind:'cleared', dungeonId}` where
+`placementFor(dungeonId).regionId === A`). `rank` branches are **not** edges:
+a rank tier is a slow path that opens a region from anywhere (doc 21 §4.1),
+so it belongs in the info card's reason line, never as a road from nowhere.
+
+Applying that to `regions.config.ts:133`:
+
+| # | Region | Travel gate names… | Edge from | Tiers | Dungeons |
+|---|---|---|---|---|---|
+| 1 | `the-hometown-wilds` | `ALWAYS_OPEN` | — (root) | 1–2 | 1–8 |
+| 2 | `the-sealed-coast` | `frosty-forest`, `mt-thunder`, `mt-blaze` | 1 | 2–3 | 9–16 |
+| 3 | `the-spine-of-the-sky` | region 2 + `surrounded-sea` | 2 | 3–4 | 17–25 |
+| 4 | `the-riven-hours` | region 3 + `sky-tower` | 3 | 4–5 | 26–36 |
+| 5 | `the-northern-reach` | region 4 + `hidden-land` (or the acorn road) | 4 | 4–6 | 37–49 |
+| 6 | `the-lantern-marches` | region 5 + `darknight-relic` | 5 | 6–7 | 50–61 |
+| 7 | `the-riftfall-isles` | region 6 + `spacial-cliffs` | 6 | 7–8 | 62–73 |
+| 8 | `the-sunless-span` | region 7 + `murky-forest` | 7 | 8–9 | 74–85 |
+| 9 | `the-hollow-crown` | region 8 + `deep-boulder-quarry` | 8 | 9–10 | 86–96 |
+| 10 | `the-worlds-edge` | region 9 + `golden-chamber` | 9 | 10–10 | 97–104 |
+
+### 2.2 The graph is a chain, and the map should say so
+
+Every region names exactly its predecessor. **The ten regions form a single
+line**, with `rank(n)` as a parallel escape at every step. There is no fork on
+this map today, and drawing an imaginary one would be a lie about the game.
+
+That is not a reason to abandon the map. A single winding road with ten stops
+is the shape of almost every game this one is imitating, and the thing the
+player gains is not branching — it is *seeing the road*: how far along it they
+are, what the next stop is called, what the one after that looks like, and
+why the gate ahead is shut. The list cannot show any of that at once.
+
+It is, however, a question worth asking once before the art is drawn, because
+the art is where a fork becomes expensive to add — see §11 Q1. **The map
+renders whatever the config says**: the layout table in §3.3 is per-region
+data, and a re-gated region is a coordinate change, not a rewrite.
+
+### 2.3 Threads, the Pit and the Raid
+
+- **Threads are not nodes.** All ten `ThreadDef`s (`regions.config.ts:288`)
+  declare a `regionId`; a thread is a cluster *inside* one region, and doc 13
+  §4's rule is that the spine never requires one. Promoting them to map nodes
+  would double the focus order and add ten destinations that are one keypress
+  into the region they already belong to. Instead a region with a thread draws
+  a short **decorative spur** to a small pip — a stub of road with no landing,
+  explicitly not focusable and not a control, whose whole job is to say "there
+  is more in here than the road". The pip's meaning is stated in words in the
+  info card ("1 route"), so nothing is carried by the spur alone.
+- **The Pit and the Raid are nodes**, drawn in the home corner beside the
+  Hometown Wilds and placed **first in the focus order**. They are the list's
+  first two rows today for a stated reason (`:857` — *"a player's muscle
+  memory for 'the top of the gate' survives the week's raid changing"*), and
+  first-on-the-map is the same promise in a spatial idiom. They keep their
+  glyphs (`∞`, `✨`), they keep skipping the party-confirm step, and the
+  header caption that says "Pit open · Raid live" from page 13 is no longer
+  needed — you can see both.
+
+### 2.4 Where the graph lives, and the spec that keeps it honest
+
+A new `shared/config/world-map.config.ts`, dependency-free like
+`regions.config.ts` (type-only imports plus that module), holding **one row
+per node**: id, kind (`region` / `pit` / `raid`), design-space `x`/`y`, the
+label-side rule, the emblem key, and the terrain word the backdrop paints
+there. Edges are **derived**, not authored — `worldMapEdges()` walks
+`REGIONS[].travel` by the §2.1 rule.
+
+`world-map.config.spec.ts` is what stops the picture drifting from the game:
+
+1. every `RegionDef` has exactly one node and every node an existing region;
+2. `worldMapEdges()` over the shipped config equals the §2.1 table — so
+   re-gating a region turns the spec red and the layout gets revisited;
+3. the graph is connected and rooted at `the-hometown-wilds`;
+4. no two node centres are closer than `WORLD_MAP.minNodeGap` (189 design px,
+   §3.3), so a coordinate edit cannot silently overlap two hit boxes;
+5. every node's centre, plus its 120 px hit box, is inside 1920×1080;
+6. every `emblemKey` has an entry in the art table and vice versa.
+
+---
+
+## §3 Layout in the 1920×1080 design space
+
+### 3.1 Where it mounts, and why not a CDK pane
+
+The map is a **design-space overlay** — `app-world-map`, a child of
+`.overlay-wrapper` in `base-ui-overlay.component.html`, mounted
+unconditionally and owning its own visibility the way `app-fishing-overlay`
+and `app-rhythm-overlay` do (it is reachable from the square and from the
+Guild Grounds, so a `*ngSwitchCase` on scene key would mount it in one and not
+the other — the mistake `app-hub-menu`'s comment already records).
+
+It is deliberately **not** a CDK dialog pane, and the reason is the
+magnification model (`ui-scale.config.ts`). A pane is screen space: it is
+`zoom`ed by `--ui-magnification` and capped at `96dvw × 92dvh ×
+--ui-dialog-zoom-inv`, so the authoring budget for a full-bleed map on a
+1080p desktop is about 614×331 px — and at the player's 2× preference
+(SC 1.4.4) it halves to 307×165. A fixed-layout picture cannot live in a box
+that changes size with a text-size preference. Design space is sized to the
+container instead (`--ui-box-w/h`), so a stage fitted into it lands at the
+same real pixels at every preference. That is the invariant a map needs and a
+pane cannot give.
+
+The cost is that the map must register its own pad actions, as `hub-menu`
+does, and must bail out of its own `document:keydown` while
+`DialogService.hasOpenDialogs()` — because the second level (§7) *is* a
+dialog, and two surfaces reading the arrows at once is the bug that pattern
+exists to avoid.
+
+### 3.2 Two layers: art is fitted, text is not
+
+The stage is a **fixed 1920×1080 design-px box** scaled by one factor to fit
+the design box — the DOM restatement of `Phaser.Scale.FIT`, which the canvas
+under it already does. `--map-fit` is `min(1, boxW/1920, boxH/1080)`, measured
+from the host element (CSS cannot divide two lengths) by an
+`afterRenderEffect` + `ResizeObserver`, exactly as `pageSize="auto"` measures
+its own box. Whatever the fit leaves over is filled with the scrim, so the
+letterbox reads as part of the map.
+
+Inside the stage, **do not multiply any length by `--map-fit`** — the
+transform already applied it. This is the same trap as `--ui-scale` inside
+`.overlay-wrapper`, and it is the reason the stage is one transform rather
+than a per-element multiply.
+
+The overlay then has **two layers**, and which one a thing belongs to is
+decided by a single question — *is it a picture, or is it words?*
+
+| Layer | Transform | Holds | Scales with the 1.4.4 preference? |
+|---|---|---|---|
+| **art** | `scale(--map-fit)` | backdrop, animated strips, the path SVG, node frames + emblems, the party marker | no — it always fills the container |
+| **chrome** | none (plain design space) | node **buttons** (hit box + short label + visually-hidden full name), the info card, the hint bar | yes — `calc(11px * var(--ui-font-scale))` etc. |
+
+Chrome elements are positioned at `calc(var(--node-x) * var(--map-fit) +
+var(--map-ox))`, so a button sits exactly on its emblem while its *text* is
+free to grow. At the default preference both layers are at fit 1 and the
+distinction is invisible; at 2× on a 1080p screen the emblems stay 120 real
+px and the labels go from 33 to 66. Without the split, a map that always fills
+the screen would cancel the text-size preference outright — which is the
+accessibility failure this layout exists to avoid, and it is the reason the
+info card is chrome rather than something drawn on the stage.
+
+At `--map-fit < 0.75` the labels are the first thing that collides, so below
+that only the **focused** node shows one; the card carries every word at every
+fit.
+
+### 3.3 The node table
+
+Design-space centres, all multiples of 3 so each lands on a whole source
+pixel at ×3 (§4.1). `label: above` is the rule for any node below y = 880,
+which is what keeps the two southern nodes' text off the bottom edge.
+
+| Order | Node | x, y (design) | x, y (source) | Label | Terrain painted there |
+|---|---|---|---|---|---|
+| 0 | Pit | 141, 900 | 47, 300 | above | a shaft in the hillside west of town |
+| 1 | Raid | 300, 999 | 100, 333 | above | a star over the southern sea |
+| 2 | The Hometown Wilds | 420, 816 | 140, 272 | below | pine woods and low crags |
+| 3 | The Sealed Coast | 639, 945 | 213, 315 | above | grey shore, a sealed door in the cliff |
+| 4 | The Spine of the Sky | 891, 780 | 297, 260 | below | a ridge with weather *beneath* it |
+| 5 | The Riven Hours | 1119, 906 | 373, 302 | above | a plateau cracked into offset slabs |
+| 6 | The Northern Reach | 1425, 759 | 475, 253 | below | snowfield past a shifted boulder |
+| 7 | The Lantern Marches | 1665, 531 | 555, 177 | below | wetland with lit lanterns |
+| 8 | The Riftfall Isles | 1431, 321 | 477, 107 | below | islands hanging over open water |
+| 9 | The Sunless Span | 1074, 405 | 358, 135 | below | flat country under permanent cloud |
+| 10 | The Hollow Crown | 729, 300 | 243, 100 | below | a ring of pillars facing inward |
+| 11 | The World's Edge | 399, 189 | 133, 63 | below | the painting stops — unpainted void |
+
+Closest pair is Pit↔Raid at 189 design px; every other neighbour is ≥ 220.
+No two road segments cross.
+
+Two decorative anchors, neither of them focusable: **Pokémon Square** at
+(225, 870) — the road's origin, so the map starts where the player is
+standing — and the **compass rose** at (1790, 960).
+
+### 3.4 Sketch 1 — level one
+
+```
+ ┌──────────────────────── the stage: 1920 × 1080 design px ─────────────────────────┐
+ │  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sky strip, 4 frames, drifting ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~   │
+ │                                                                                   │
+ │   ◇World's Edge                                                                   │
+ │     ╲                                                                             │
+ │      ╲            ◆Hollow Crown                      ≈ ≈ ≈ ≈ ≈ ≈                  │
+ │       ╲          ╱          ╲                      ≈ ◆Riftfall  ≈                 │
+ │        `────────'            `────────◆Sunless Span  ≈   ╲    ≈                   │
+ │                                                    ≈ ≈ ≈ ≈ ╲≈ ≈                   │
+ │                                                             ╲                     │
+ │                                                              ◆Lanterns            │
+ │      ▲ ▲ ▲                                                  ╱ ·                   │
+ │     ▲Sky Spine▲                            ●North Reach────'                      │
+ │       ●             ╱ ╲                   ╱                                       │
+ │  ╱───'  `───╲      ╱   `─────────────────'                                        │
+ │ ●Hometown    ╲    ╱                                                               │
+ │ │  ·          ●Riven Hours                                                        │
+ │ │  ·                                                                              │
+ │ ∞Pit    ●Sealed Coast                                                             │
+ │   ╲    ╱                                                                          │
+ │    ✦Raid   ≈ ≈ ≈ ≈ ≈ ≈ sea strip, 8 frames ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈       🧭     │
+ ├───────────────────────────────────────────────────────────────────────────────────┤
+ │ ┌── info card (chrome layer — scales with the text preference) ──────────────┐    │
+ │ │ THE NORTHERN REACH                                    Region · Tiers 4–6   │    │
+ │ │ 9 of 13 open · 1 route                                                     │    │
+ │ │ ▸ You are here                                                             │    │
+ │ └────────────────────────────────────────────────────────────────────────────┘    │
+ │  A Open   B Back to the square   ←/→ Move along the road                          │
+ └───────────────────────────────────────────────────────────────────────────────────┘
+
+   ● open   ◆ open, every dungeon cleared   ◇ shut   ∞ Pit   ✦ Raid
+   ───── road between two arrived regions      ····· road to a shut region
+```
+
+Focus order is the left column of §3.3, top to bottom: Pit, Raid, then the
+ten regions in road order. Spatial order and focus order agree, which is
+what makes "next" mean the same thing to a thumb and to a screen reader.
+
+---
+
+## §4 Art spec
+
+### 4.1 The resolution, and why it is ×3
+
+Doc 32 §2 fixed the town's look: PMDO ground maps are 1:1 paintings rendered
+at **native 24 px with the camera at zoom 3**, so a player walking around a
+district sees a 640×360 window of source pixels blown up into the 1920×1080
+canvas. A world map painted at **640×360 source px and presented at ×3** is
+therefore pixel-identical in density to the rest of the game. Anything else —
+a 1920×1080 painting, or a 320×180 one at ×6 — reads as a different game's
+art the moment it is next to the square.
+
+So: **the art canvas is 640×360. Everything below is in source pixels.**
+Motifs are drawn on a 24 px grid (a stand of trees is 1×1, a peak 2×2, the
+Hollow Crown's ring 4×3) but the canvas is a **painting, not a tilemap** —
+doc 32 §2's "the painting IS the map". There is no collision layer, no
+object layer and no Tiled JSON: nothing walks on this map.
+
+### 4.2 The backdrop — `feature/world-map/backdrop.png`, 640×360
+
+One PNG. `feature/` is the CDN's hand-managed prefix
+(`docs/asset-pipeline.md`), the same place `feature/district/north-v2.png`
+and `feature/main-menu/*.png` live, so there is **no manifest and no ingest
+category** — the game names the file, as `terrain-registry.ts:111` does.
+
+Contents, top to bottom:
+
+- **y 0–83** — sky. A vertical gradient plus static cloud banks. Painted into
+  the backdrop so the map is legible with zero animated assets; the drifting
+  strip (§4.4) lays over it.
+- **y 84–359** — the continent and the sea, with the twelve terrains of §3.3
+  at the source coordinates of §3.3. The south and south-east are open water;
+  the north-west corner past the World's Edge fades to unpainted void (a flat
+  `#0b0d1a`), which is the one place the art gets to say something the words
+  cannot.
+
+Rules, from doc 31 §3's sheet spec, adapted for a painting:
+
+| | |
+|---|---|
+| Palette | ≤ 64 colours, PMDO palette family; the eight region terrains must be distinguishable **in greyscale** (SC 1.4.1 — the node states are carried by shape and words, but the *scenery* should not need colour either) |
+| Light | top-left, consistently, across the whole canvas |
+| Outline | the painting has no global outline; **props and emblems** drawn on it keep doc 31's 1 px grey-purple outline |
+| Shadow | soft grey ground shadow baked under every raised landform |
+| Seams | none — this is one image, not tiles |
+| Text | **none**. Every word on this screen is DOM text in the chrome layer, so it is translatable and resizable |
+
+### 4.3 The node marker — frame + emblem
+
+A node is two sprites, drawn centred on the node's source coordinate:
+
+- **`feature/world-map/node-frame.png`** — 240×40, a horizontal strip of six
+  40×40 frames: `locked·a`, `locked·b`, `open·a`, `open·b`, `cleared·a`,
+  `cleared·b`. Two frames per state, cycled at 4 fps for a gentle idle;
+  reduced motion pins frame `a`. The three states must differ in **silhouette**,
+  not just in colour:
+
+  | State | Silhouette |
+  |---|---|
+  | locked | a squat grey **cairn** with a padlock notch cut into it |
+  | open | a round **signpost ring**, wood and brass, standing proud |
+  | cleared | the same ring with a **star** set into its top arc |
+
+- **`feature/world-map/emblem/<node-id>.png`** — 32×32 each, transparent,
+  drawn inside the frame. Twelve files:
+
+  | File | Drawing |
+  |---|---|
+  | `the-hometown-wilds.png` | two pines over a crag |
+  | `the-sealed-coast.png` | a sealed stone door, half-buried in shingle |
+  | `the-spine-of-the-sky.png` | a peak with a cloud band *below* its summit |
+  | `the-riven-hours.png` | a cracked clock face, the halves offset |
+  | `the-northern-reach.png` | a snow-capped boulder, shifted aside |
+  | `the-lantern-marches.png` | a lit lantern over reeds |
+  | `the-riftfall-isles.png` | a small island with nothing under it |
+  | `the-sunless-span.png` | a sun behind flat unbroken cloud |
+  | `the-hollow-crown.png` | five pillars in a ring, seen from above |
+  | `the-worlds-edge.png` | a torn parchment edge |
+  | `pit.png` | a dark shaft mouth with a descending stair |
+  | `raid.png` | a four-point star with a tail |
+
+  A **locked** node draws its emblem as a flat silhouette in the cairn's grey
+  — one sprite, one filter, no second art file.
+
+- **`feature/world-map/marker-party.png`** — 24×32, two frames (a small
+  standing flag with the team's colours, gently waving). Optional, phase W3.
+
+### 4.4 Animated strips — optional, and the map works without them
+
+Same shape as the Landing's sea (`public/maps/south.json`'s `animLayers`): a
+**vertical stack of N full-region frames**, a region rect, a frame length. Two
+of them, both opt-in:
+
+| File | Region (source px) | Sheet | Frames | Rate |
+|---|---|---|---|---|
+| `feature/world-map/sea.png` | `{x:156, y:300, w:276, h:60}` | 276×480 | 8 | 8 fps |
+| `feature/world-map/sky.png` | `{x:0, y:0, w:640, h:84}` | 640×336 | 4 | 3 fps |
+
+Rendered as a `<div>` at the region rect with `background-image` and
+`background-position-y` stepped by `animation: … steps(frames) infinite` —
+no per-frame JavaScript, and `@media (prefers-reduced-motion: reduce)` drops
+the animation, leaving frame 0. `prefersReducedMotion()`
+(`shared/lib/motion/reduced-motion.ts`) is the hook if the in-game toggle
+(doc 30 G7) needs to reach it too.
+
+A missing strip is not a hole: the backdrop already paints sea and sky under
+it, so the overlay checks the image loaded and simply does not mount the
+`<div>` otherwise.
+
+### 4.5 The roads are **not** painted
+
+Painting the roads would freeze their state. They are an **SVG layer** in the
+art layer, one `<path>` per derived edge, drawn between node centres with a
+mid-point control so the road curves rather than ruling a line.
+
+To keep them from looking like vector art dropped on pixel art:
+`shape-rendering: crispEdges`, `stroke-linecap: square`, `stroke-width: 18`
+(6 source px × 3) and `stroke-dasharray: 18 18` — a trail of square pips, the
+idiom PMD's own sky map uses.
+
+| Edge state | Stroke |
+|---|---|
+| both ends arrived | solid gold pips, full opacity |
+| target shut | grey pips at 45%, and half the pip length |
+| the **next** road (from the furthest arrived node to the first shut one) | gold pips with a 2 s travelling highlight; static and brighter under reduced motion |
+
+The spur to a thread pip is the same stroke at half width, always grey, never
+highlighted — it is decoration and must not read as a route.
+
+`aria-hidden="true"` on the whole SVG: every edge it draws is also stated in
+the card's reason line ("Travel to The Sunless Span first"), so announcing the
+geometry would be noise.
+
+### 4.6 Byte budget
+
+| | |
+|---|---|
+| `backdrop.png` 640×360, ≤64 colours | ~90 KB |
+| `sea.png` 276×480 | ~60 KB |
+| `sky.png` 640×336 | ~45 KB |
+| `node-frame.png` 240×40 | ~4 KB |
+| 12 × `emblem/*.png` 32×32 | ~12 KB |
+| `marker-party.png` 24×32 | ~1 KB |
+| **total** | **~210 KB**, once, cached |
+
+Loaded lazily on the map's first open (via `AssetService.getAssetUrl`, the
+path `personality-quiz-overlay.component.ts:176` already takes for a DOM
+background), never by the preloader — the title sequence's budget (doc 40 §1)
+must not grow for a screen the player may not open this session.
+
+---
+
+## §5 Node states
+
+Four visual states, and **none of them is carried by colour alone** (SC 1.4.1)
+— each is a different silhouette, and each is also a word in the card.
+
+```
+        SHUT                     OPEN                    CLEARED                CURRENT
+   ┌───────────┐            ┌───────────┐            ┌───────────┐          ┌───────────┐
+   │   ▄▄▄▄▄   │            │  ╭─────╮  │            │  ╭──★──╮  │          │  ╭─────╮  │
+   │  █ ▓▓▓ █  │            │  │ ▟▓▙ │  │            │  │ ▟▓▙ │  │          │  │ ▟▓▙ │⚑ │
+   │  █ ▓▓▓ █  │            │  │ ▜▓▛ │  │            │  │ ▜▓▛ │  │          │  │ ▜▓▛ │  │
+   │  ███████  │            │  ╰──┬──╯  │            │  ╰──┬──╯  │          │  ╰──┬──╯  │
+   └───────────┘            └───────────┘            └───────────┘          └───────────┘
+   grey cairn,              brass ring,              ring + star            ring + party flag
+   padlock notch,           emblem in colour         in the top arc         (marker-party)
+   emblem as silhouette
+        ·····                    ─────                    ─────                  ─────
+   road in, dotted grey     road in, gold            road in, gold          the highlighted
+                                                                            road leads on
+
+   FOCUS (any state): a 6 px --pmd-gold ring drawn 3 px inside the hit box —
+   styles.scss's one focus idiom, unchanged, so it is the same cursor the
+   lists and buttons use.
+```
+
+- **Shut** is still a **button and still enabled.** Activating it opens that
+  region's list, which is where its rumour and its per-dungeon reasons live.
+  This follows the shipped rule verbatim
+  (`dungeon-select-dialog.component.ts:519`): a shut *region* is fully
+  actionable, so it is not dimmed and it is not `aria-disabled`. Only its
+  emblem is desaturated, because the emblem is decoration.
+- **Cleared** means every dungeon in the region is cleared — not merely
+  arrived. It is the only state the list has no equivalent for today, and it
+  is the cheapest "you did a thing" the map can give.
+- **Current** is the furthest region in config order that `isRegionArrived()`
+  reports. That is derivable from the save as it stands — no new persistence,
+  no migration. It is *wrong* while a player is deliberately replaying an
+  early region; §9 W4 notes the honest fix (a `lastRegionId` stamped when a
+  run starts) as a follow-up, not a prerequisite.
+
+---
+
+## §6 Navigation
+
+### 6.1 The road is one-dimensional, so the cursor is too
+
+The map is **not** a third roving model (doc 29 §7a's fence). It is an
+`appPmdCursorList` — same directive, same `PmdCursorSlot`, same
+`aria-posinset` arithmetic — whose rows happen to be absolutely positioned
+instead of stacked:
+
+```html
+<ul class="nodes" [appPmdCursorList]="nodes()" [pageSize]="nodes().length"
+    arrowsOut="pass" [ariaLabel]="mapLabel()">
+```
+
+- `pageSize` is the node count, which is the documented opt-out
+  (`pmd-cursor-list.directive.ts:177` — "an explicit opt-out for an
+  independently bounded surface"). Twelve nodes on a 1920×1080 stage is
+  exactly that: the surface is bounded by the stage, not by the rows.
+  There is no rail, because there is never a second page.
+- `arrowsOut="pass"` because the map is not in a dialog (`:201`) — Left and
+  Right reach the overlay's own `document:keydown`, which maps them onto
+  `moveCursor(±1)`, the same walk Up and Down already do.
+
+**Why all four arrows do the same thing.** The graph is a chain (§2.2): every
+node has one predecessor and one successor, so "the next node" is never
+ambiguous and "up and to the right" never has to be resolved. A 2D nav model
+over a 1D graph would invent choices the data does not contain — and it is
+precisely the third roving model doc 29 §7a exists to prevent. If the graph
+ever forks (§11 Q1), the honest upgrade is `@angular/aria`'s grid, not a
+bespoke nearest-neighbour walk.
+
+### 6.2 The bindings
+
+| | Keyboard | Gamepad | Touch |
+|---|---|---|---|
+| move along the road | ←/→/↑/↓ | D-pad (any direction) | — |
+| jump to the ends | Home / End | L1 / R1 | — |
+| open the region | Enter / Space | **A** | tap the node |
+| back to the square | Escape | **B** | the ✕ in the corner, or tap the scrim |
+
+Pad actions are registered by the overlay, as `hub-menu.component.ts:458`
+does, and released on destroy. The overlay's keydown returns immediately when
+`DialogService.hasOpenDialogs()` is true, so while the region panel is open
+the panel owns every key — there is never a moment when two surfaces both
+answer an arrow.
+
+Opening the map puts focus on the **current** node (§5), not on node 0. That
+one line is most of "feels nicer to progress through": the screen opens where
+you actually are.
+
+### 6.3 Touch
+
+A **tap opens** the region, one gesture, matching what a tap on a list row
+does today. The info card is populated on `pointerdown`, so the summary is
+on screen for the moment the panel takes to slide in.
+
+There is **no pan and no pinch.** The map is one screen by construction; a
+pan would break the fixed correspondence between a hit box and the emblem
+under it, and there is nothing off-screen to pan to.
+
+Hit boxes are **120 × 120 design px**, centred on the node, never closer than
+189 px apart. At the smallest magnification the model can produce — a 390 px
+phone, floor 1.17, `--ui-scale` 0.39 — that is **47 × 47 real CSS px**,
+comfortably over SC 2.5.8's 24 × 24 minimum. (Stated as the measured number
+rather than claimed as "44 px": the emblem art is 120 design px, and the hit
+box is the emblem, so the two cannot drift.)
+
+---
+
+## §7 The second level: the region list slides in
+
+### 7.1 What it is
+
+`DungeonSelectDialogComponent`, **scoped to one region**. The component gains
+one thing — a `regionId` read from `DialogConfig.data` — and `rows()`
+(`:932`) builds from one `RegionDef` instead of looping `REGIONS`:
+
+| Row | Today | Scoped |
+|---|---|---|
+| Pit / Raid `SpecialRow` | rows 0–2 of the list | **gone** — they are map nodes (§2.3) |
+| region `GroupRow` | ten of them, collapsible | **gone** — the region is the panel's title |
+| spine `DungeonRow`s | under the expanded region | unchanged |
+| route `GroupRow` + its dungeons | under each region | unchanged, still collapsible |
+| confirm panel | `confirming()` | unchanged |
+
+Everything else is byte-for-byte what ships: the lock reasons, the level
+ranges, the mission markers, the boss silhouette, the short-viewport row at
+`max-height: 500px`, the confirm panel and its online-expedition branch.
+The list goes from 104+ rows to **9 for the Hometown Wilds** (6 spine + 1
+route header + 2 route dungeons) and 8–16 elsewhere — one page at desktop
+size, two on a phone.
+
+**With no `regionId`, the component behaves exactly as it does today.** That
+is deliberate: the flat list stays as the fallback if the map's art fails to
+load, as the `?debug` escape hatch, and as the thing e2e can drive while the
+map is still being built.
+
+### 7.2 How it arrives
+
+It is a **CDK dialog**, opened through `DialogService` from the map. That
+buys the whole input contract for free — B/Escape closes it back to the map,
+the pad walks its controls, `claimInput` already handles a row menu opened
+inside it — and it is the reason §3.1 accepts the overlay having to defer its
+own keydown.
+
+It arrives from the **side away from the node**, so the node you just pressed
+stays visible: a node left of centre slides the panel in from the right, and
+vice versa. One `panelClass` (`pmd-dialog-pane--dock-left` / `--dock-right`)
+sets the CDK position and a 160 ms `translateX` + fade; under reduced motion
+it is the fade alone. The map behind it dims to 55% and the chosen node keeps
+its focus ring, so closing the panel lands the cursor back where it was.
+
+Closing carries the chosen `DungeonDef` — or nothing — back out through the
+map, which resolves the same promise `hub-world.scene.ts:2182` already
+subscribes to. **The launch path does not change.**
+
+### 7.3 Sketch 2 — level two
+
+```
+ ┌────────────────────────────────────────────────────────────────────────────┐
+ │  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ (map, dimmed to 55%) ~ ~ ~ ~ ┌────────────────────┐│
+ │   ◇World's Edge                                       │ THE HOMETOWN WILDS ││
+ │     ╲          ◆Hollow Crown                          │ Region · Tiers 1–2 ││
+ │      `────────'    `───────◆Sunless Span   ◆Riftfall  ├────────────────────┤│
+ │                                             ╲         │  1 Tiny Woods   ★  ││
+ │                                              ◆Lantern │    Boss: Bidoof    ││
+ │        ▲Sky Spine                    ●North  ╱        │             Lv 3–8 ││
+ │          ●                          ╱ ───────'        │  2 Frosty Forest   ││
+ │   ╱─────' `────╲      ╱────────────'                  │    Boss: ???       ││
+ │ ╔═╗                ●Riven Hours                       │            Lv 5–11 ││
+ │ ║●║Hometown ← the pressed node keeps its ring          │  3 Mt. Thunder     ││
+ │ ╚═╝  ·                                                │  …                 ││
+ │  ∞Pit  ●Sealed Coast                                  │  ▸ The Crater Dare ││
+ │    ╲  ╱                                               │    Route · 0 of 2  ││
+ │     ✦Raid   ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈ ≈  │        ▲ 1 of 1 ▼  ││
+ │                                                       └────────────────────┘│
+ │  A Enter   B Back to the map                          ↑ slides in from the  │
+ └────────────────────────────────────────────────── right, 160 ms ────────────┘
+```
+
+---
+
+## §8 Accessibility (WCAG 2.2 AA)
+
+This section is doc 21 §4.3's last bullet — *"Region map: every region
+reachable by keyboard and gamepad; locked regions expose their state as text,
+not as a dimmed colour"* — made specific.
+
+- **Names.** Each node is a `<button>` whose accessible name is its visible
+  short label **plus a visually-hidden completion**, so a screen reader hears
+  the whole fact on focus and never needs the card:
+  *"The Northern Reach, region, tiers 4 to 6, 9 of 13 dungeons open, 1 route.
+  You are here."* / *"The Sunless Span, region, shut. Travel to The Riftfall
+  Isles first — or another way."* Both strings are built from the keys the
+  gate already resolves (`dungeon_select.region.*`, `dungeon_select.lock.*`,
+  `dungeon_select.tier_range`, `dungeon_select.group_open`) plus the small
+  set of new ones in §9. No `aria-label` on any span *inside* the button —
+  that would replace the visible text in the computed name, which is the
+  mistake the dungeon row's comment at `:204` already names.
+- **The card is not a live region.** It is a visual duplicate of the focused
+  button's name. Announcing it as well would say everything twice.
+- **State is never colour alone.** Four distinct silhouettes (§5), plus the
+  band word ("Region" / "Rumour", already keyed) in the card, plus the roads'
+  dash length differing with their state as well as their colour.
+- **Contrast.** Labels are white on a painted backdrop, so each sits on an
+  opaque `--hud-panel-bg` plate with 6 px of padding — the contrast is then a
+  property of the plate, not of whatever the painter put under it, and it is
+  measurable once instead of per-pixel. Same for the card and the hint bar.
+- **Focus visible (2.4.7, 2.4.11).** The one shipped idiom: 2 px
+  `--pmd-gold`, inset 3 px, with the hit box carrying `--pmd-ring-clearance`
+  so the ring never lands on the emblem.
+- **Target size (2.5.8).** §6.3 — 120 design px, 47 real px at the worst
+  magnification the model produces.
+- **Reduced motion (2.3.3).** `prefers-reduced-motion: reduce` pins both
+  animated strips to frame 0, stops the node idle cycle, replaces the
+  travelling road highlight with a static brighter stroke, and turns the
+  panel's slide into a fade. Nothing is *only* conveyed by motion: the "next
+  road" is also the one leaving the node the party marker stands on.
+- **Reflow (1.4.10).** The stage fits rather than crops, so there is no
+  horizontal scroll at any size; below `--map-fit` 0.75 the labels reduce to
+  the focused node and the card carries the words (§3.2).
+- **2.1.1, no trap.** `arrowsOut="pass"` means the map never eats a direction
+  it does not use, and Escape/B always leaves.
+
+---
+
+## §9 Phased plan
+
+Each phase is shippable on its own, and **W1 ships before a single pixel
+exists** — the same discipline doc 40 §5 used for the intro film, where the
+whole chain was testable while `title-intro.mp4` did not exist.
+
+### W1 — the map, on placeholder art (no CDN dependency)
+
+- `shared/config/world-map.config.ts` + `world-map.config.spec.ts` (§2.4).
+- `WorldMapOverlayComponent` in `.overlay-wrapper`: fitted stage, two layers,
+  SVG roads, node buttons, labels, info card, hint bar, scrim.
+- Placeholders are **drawn in CSS** — a flat two-tone landmass silhouette
+  from the node positions, and a `border-radius` disc per node with the
+  state silhouettes approximated. No network, no missing-asset path.
+- `DungeonSelectDialogComponent` gains `regionId` (§7.1); `hub-world.scene.ts`
+  opens the map, the map forwards the chosen `DungeonDef`.
+- New i18n keys (en/es/ja), and `pnpm run validate:story-keys`:
+  - `dungeon_select.region.<id>.short` ×10 — the map label. Proposed:
+    Hometown, Sealed Coast, Sky Spine, Riven Hours, North Reach, Lanterns,
+    Riftfall, Sunless Span, Hollow Crown, World's Edge. (§11 Q3.)
+  - `world_map.title`, `world_map.hint.open`, `world_map.hint.back`,
+    `world_map.hint.move`, `world_map.state.current`,
+    `world_map.state.cleared`, `world_map.routes` (`{{count}} route(s)`),
+    `world_map.node_name` (the composed accessible name),
+    `world_map.close`.
+- Specs: the config spec above; a component spec for focus order, the four
+  states, the locked node staying enabled, and the fit arithmetic; one
+  targeted e2e that opens the gate, walks to a node with the pad, opens the
+  panel and enters a run.
+
+### W2 — the painting
+
+- `backdrop.png`, `node-frame.png` and the twelve emblems land under
+  `feature/world-map/` on the CDN.
+- The overlay swaps placeholders for art **behind a load check**, per asset:
+  a file that is missing or fails to decode falls back to its W1 placeholder.
+  A blank map is never a possible outcome.
+- Re-measure the art against §3.3's coordinates in the browser; the
+  coordinates are the contract the painter works to, so a motif that does not
+  land under its node is an art fix, not a config fix.
+
+### W3 — motion and polish
+
+- `sea.png` and `sky.png` strips (§4.4).
+- The travelling highlight on the next road.
+- `marker-party.png` on the current node.
+- The panel's dock-side slide (§7.2).
+
+### W4 — hooks this opens, none of them built here
+
+- Doc 14 §1's **world-map recolor** — graypatches shrinking as Keepers are
+  freed — is a per-region tint on the art layer once there is an art layer.
+- Doc 14 §1's **story beacon** — a lit lamp on a node holding an anchored
+  beat the player's story record has not seen.
+- A real "you are here": stamp `lastRegionId` when a run starts, and §5's
+  derived guess becomes the truth.
+- Per-region music sting on focus, from `music-registry.ts`.
+
+### The art list the owner generates
+
+Operator-side, in `~/pokemon-assets`; `feature/` is hand-managed, so this is
+`pixelize.py` → judge → copy into the `feature/world-map/` upload, **not**
+`ingest.sh` (there is no manifest for this prefix).
+
+| # | File | Size | Notes |
+|---|---|---|---|
+| 1 | `backdrop.png` | 640×360 | one painting, ≤64 colours, §4.2's terrain at §3.3's source coordinates |
+| 2 | `node-frame.png` | 240×40 | 6 frames: locked/open/cleared × 2 |
+| 3–14 | `emblem/<12 ids>.png` | 32×32 | the table in §4.3 |
+| 15 | `sea.png` | 276×480 | 8-frame vertical stack, W3 |
+| 16 | `sky.png` | 640×336 | 4-frame vertical stack, W3 |
+| 17 | `marker-party.png` | 24×32 | 2 frames, W3, optional |
+
+Judge at game scale before uploading: `serve-staging.sh` + `?assets=http://localhost:8788`
+puts them in the running game at ×3, which is the only size the judgement
+means anything at.
+
+---
+
+## §10 What this does not change
+
+Stated because a map looks like it should change more than it does:
+
+- **No gate, unlock, tier or level changes.** `regions.config.ts`,
+  `ProgressionService`, `ProgressService` and every `Gate` kind are untouched.
+  The map is a *rendering* of the web doc 21 already shipped.
+- **No new persistence and no save migration.** Every state the map draws is
+  derived from `unlockedIds`, `arrivedRegionIds` and `clearedIds`.
+- **No server call.** Doc 21 §6's offline rule holds structurally: the config
+  module is dependency-free and the art is a static file.
+- **The flat list does not go away** (§7.1).
+- **The run-launch path does not move** (§7.2).
+- **No Phaser scene.** The map is DOM. A scene handoff would take the player
+  out of the hub, which peers can see (presence + ghosts), for a screen they
+  are standing still in front of.
+
+---
+
+## §11 Three questions for the owner
+
+**Q1 — the road is a straight line. Keep it, or fork it?**
+Every region's `travel` gate names exactly its predecessor, so the ten regions
+are a chain (§2.2). The map will draw a single winding road with ten stops.
+The alternative is re-gating two or three regions so the road forks — e.g.
+the Lantern Marches *and* the Riftfall Isles both opening off the Northern
+Reach, either one leading on — which would make the map a genuine choice
+rather than a progress bar with scenery.
+*Recommendation: ship W1 on the chain.* It needs no config change and no
+re-balance, and the map renders whatever the config says — a fork later costs
+a coordinate edit and a repaint of one corner, not a rewrite. But the repaint
+is the bit that gets expensive after W2, so if a fork is wanted it is cheapest
+to decide now.
+
+**Q2 — where does `backdrop.png` come from?**
+It is one 640×360 painting of a whole continent, and it is unlike anything the
+pipeline has made: every image under `feature/district/` is a lift from the
+PMDO dump (`crop-decor.py`, `rsground-to-tiled.py`), and the dump has no world
+map. Two routes — **(a)** generate it (Retro Diffusion / PixelLab, then
+`pixelize.py --palette` to force the family), expect several rerolls and one
+session of iteration; **(b)** assemble it from dump terrain — the eight
+friend-area camps doc 33 already converted, shrunk and collaged into a
+coastline.
+*Recommendation: (a).* (b) gives a map made of eight camps seen from the
+wrong distance, and the whole point of the screen is that it reads as one
+place. But (a) is the only asset in this plan that could come back unusable,
+which is exactly why W1 ships without it.
+
+**Q3 — short names on the map: ten new i18n keys, or no labels at all?**
+"The Spine of the Sky" at the map's label size is ~330 design px wide and
+collides with its neighbours; the nodes are 189–360 px apart. So either the
+map gets a `dungeon_select.region.<id>.short` key per region (ten keys × three
+packs — Hometown, Sealed Coast, Sky Spine, Riven Hours, North Reach, Lanterns,
+Riftfall, Sunless Span, Hollow Crown, World's Edge), or the nodes carry
+emblems only and every name lives in the info card and the accessible name.
+*Recommendation: the short keys.* A map you cannot read without moving the
+cursor over each node is a worse map, and thirty short strings is a small
+translation ask against a screen the player opens every session.
