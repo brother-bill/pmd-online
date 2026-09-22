@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Animated objects e2e (design doc 30 §3.2, ticket A6).
@@ -51,18 +50,10 @@ async function flowerSprites(page: Page): Promise<SpriteSnap[]> {
 }
 
 test.describe('animated objects (doc 30 §3.2)', () => {
-    test('a bed of flowers on the plot plays, and not in lockstep', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page, ['objects/Flowers_Town_3.Flip.png'])), 'game asset CDN unreachable here');
+    test('a bed of flowers on the plot plays, and not in lockstep', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['objects/Flowers_Town_3.Flip.png']);
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
-        );
 
         // Chansey's model home is the one with the flower bed in it, and a
         // model home needs no peer and no network (doc 22 §6.3).

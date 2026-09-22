@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { test, expect } from '../helpers/fixtures';
 
 /**
  * The Wares counter's shelves, and a bought prop drawn from real art
@@ -63,18 +62,10 @@ const NOT_SHOPPING: readonly string[] = ['Ground', 'Emotes'];
 
 
 test.describe('Kecleon Wares after doc 31 D1', () => {
-    test('browses by shelf, and a bought stump stool is drawn from real art', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page, ['objects/Stump_Chair.None.png'])), 'game asset CDN unreachable here');
+    test('browses by shelf, and a bought stump stool is drawn from real art', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['objects/Stump_Chair.None.png']);
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
-        );
 
         // A cabin, because a tent has no grid to put a chair on (tier 0
         // refuses the editor by design), and enough Poké for any shelf.

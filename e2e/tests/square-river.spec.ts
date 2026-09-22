@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /** The square's water changes shimmer frames at a fixed position and keeps the bridge above it. */
 
@@ -53,18 +52,10 @@ test.describe('the square river (W6)', () => {
     // the browser context.
     test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-    test('the water runs, under the bridge and over nothing else', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('the water runs, under the bridge and over nothing else', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
-        );
 
         // The painting is re-read for its pixels after the scene stages, so
         // the river appears a moment after the square does. One poll for the

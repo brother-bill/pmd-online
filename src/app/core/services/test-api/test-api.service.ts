@@ -1109,9 +1109,15 @@ export class TestApiService {
                 this.dialogs.closeAll();
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     leaveDebugRun?: () => void;
+                    returnToDebugHub?: () => boolean;
                     game?: { loop?: { sleep(): void; wake(): void } };
                 };
-                scene?.leaveDebugRun?.();
+                // A floor has its own way out — it also has a RUN to stop —
+                // and everything else (a plot, a district, a house) just
+                // walks home. Both start a transition Phaser finishes a frame
+                // later, which is why the caller waits rather than this.
+                if (scene?.leaveDebugRun) scene.leaveDebugRun();
+                else scene?.returnToDebugHub?.();
 
                 /*
                  * Park the render loop for the duration.

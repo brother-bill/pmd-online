@@ -1,7 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { requirePlayerPos, waitForPlayerControl, walkTo } from '../helpers/walk';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * A LARGE Pokémon can walk up to Kecleon (fleet/job-1029).
@@ -100,20 +99,14 @@ async function leanInto(page: Page, key: string, label: string): Promise<{ x: nu
 }
 
 test.describe('a large leader in the square (fleet/job-1029)', () => {
-    test('Articuno walks up to Kecleon and his body stays under his feet', async ({ page }) => {
+    test('Articuno walks up to Kecleon and his body stays under his feet', async ({ game }) => {
         test.setTimeout(150_000);
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        const { page } = game;
+        await game.skipWithoutAssets();
 
         // The biggest thing that can lead a team, rather than a starter: the
         // whole point is the frame size.
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Articuno'));
-        await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
+        await game.reset({ starter: { nature: 'Docile', species: 'Articuno' } });
         await page.waitForFunction(
             () =>
                 !!(window as any).__pmdTestApi.playerPos() &&

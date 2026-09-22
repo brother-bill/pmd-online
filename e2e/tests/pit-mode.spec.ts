@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { test, expect } from '../helpers/fixtures';
+import { openApp } from '../helpers/boot';
 
 /**
  * The Pit (endless mode, pit-config): entered from the Dungeon Gate once
@@ -12,15 +12,10 @@ import { assetsReachable, openApp } from '../helpers/boot';
 
 
 test.describe('the pit (endless mode)', () => {
-    test('level-5 copies descend, segments cycle, real progression untouched', async ({
-        page,
-    }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('level-5 copies descend, segments cycle, real progression untouched', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        // Arrange: a LEVELED leader (the pit must not see or touch this),
-        // and tiny-woods cleared so the gate lists the pit
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
         await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
         // …and Act 1's Team Alakazam beat already seen. `markCleared` above is
         // exactly what fires it (`A1-3: after Tiny Woods falls`), and
@@ -140,7 +135,12 @@ test.describe('the pit (endless mode)', () => {
         expect(segment2.dungeonId).toBe('frosty-forest');
 
         // Abandon via reload: the pit has NO quicksave, so the run is gone —
-        // and the real roster must be byte-identical to what went in
+        // and the real roster must be byte-identical to what went in.
+        //
+        // A real `goto` on the shared page, not `leaveDungeon`: "the run is
+        // gone" is a claim about what SURVIVED the browser, and the reset
+        // between tests puts the page back in the square either way (see
+        // `helpers/fixtures.ts`).
         await openApp(page);
         const after = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;

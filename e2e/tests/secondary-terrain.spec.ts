@@ -1,8 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
 import { SECONDARY_TERRAIN_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
-import { DUNGEON_ASSETS, assetsReachable, openApp } from '../helpers/boot';
+import { DUNGEON_ASSETS, enterDungeon } from '../helpers/boot';
 
 /**
  * Secondary terrain, end to end (doc 30 §1.3).
@@ -170,47 +170,27 @@ async function runLog(page: Page): Promise<string> {
 }
 
 test.describe('secondary terrain: a Water-type leader in a water dungeon', () => {
-    test('the floor holds walkable water, and the leader steps onto it', async ({ page }) => {
+    test('the floor holds walkable water, and the leader steps onto it', async ({ game }) => {
         // Over the 90s default: real asset loads (tileset + sprites), plus a
         // walk across a floor that is bounded by progress, not by seconds.
         test.slow();
-        await openApp(page);
-        test.skip(
-            !(await assetsReachable(page, DUNGEON_ASSETS)),
-            'dungeon tileset unreachable on this box — no floor to wade into',
-        );
+        const { page } = game;
+        await game.skipWithoutAssets(DUNGEON_ASSETS);
 
         // Piplup: a Water type, so `traversal.water` is true and the floor's
         // pools are shortcuts rather than walls.
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Piplup'));
+        await game.reset({ starter: { nature: 'Docile', species: 'Piplup' } });
 
-        await page.getByRole('option', { name: /^play$/i }).click();
-
-        // The hub binds Enter → dungeon select; scene creation is async, so
-        // keep knocking until the dialog answers.
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-
-        // Pin the seed the party panel's "Enter!" is about to start the run
-        // with, so floor 1 is the floor measured in
-        // `src/testing/e2e-floor-seeds.ts` — 20 secondary tiles, all
-        // of them reachable on foot — rather than a fresh `Math.random()`
-        // one that may hold no water at all.
+        // Pinned, so floor 1 is the floor measured in
+        // `src/testing/e2e-floor-seeds.ts` — 20 secondary tiles, all of them
+        // reachable on foot — rather than a fresh `Math.random()` one that
+        // may hold no water at all.
         //
-        // `startRun(id, seed)` is what this spec (and two others) used to
-        // call here, and it pinned NOTHING: `launchRun` starts the run again
-        // on the click below, with its own seed. Hence the dedicated hook.
-        await page.evaluate(
-            (seed: number) => (window as any).__pmdTestApi.pinNextRunSeed(seed),
-            SECONDARY_TERRAIN_RUN_SEED,
-        );
-
-        // Party-confirmation panel (doc 08 §1): party + bag summary → Enter!
-        await page.getByRole('button', { name: /enter!/i }).click();
+        // The pin goes through `enterDungeon`'s `seed`, which is
+        // `pinNextRunSeed`. `startRun(id, seed)` is what this spec (and two
+        // others) used to call, and it pinned NOTHING: `launchRun` starts the
+        // run again with its own seed. Hence the dedicated hook.
+        await enterDungeon(page, 'tiny-woods', { seed: SECONDARY_TERRAIN_RUN_SEED });
 
         await page.waitForFunction(
             () => {

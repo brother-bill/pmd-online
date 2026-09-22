@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Rooms that move — the e2e half (design doc 31 §2.2, ticket D3).
@@ -58,18 +57,10 @@ async function floorCells(page: Page): Promise<SpriteSnap[]> {
 }
 
 test.describe('animated swatches (doc 31 §2.2)', () => {
-    test('an animated floor plays, cell by cell, and carries its effects', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page, ['objects/Sea_Cradle.None.png'])), 'game asset CDN unreachable here');
+    test('an animated floor plays, cell by cell, and carries its effects', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['objects/Sea_Cradle.None.png']);
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
-        );
 
         // A room to stand in, and the swatch in the bag. Tier 0 is a tent —
         // no grid, no wallpaper — and buying the deed for real is 3,500

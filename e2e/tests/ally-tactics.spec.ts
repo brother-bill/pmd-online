@@ -1,8 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
 import type { Tile } from '../helpers/dungeon-turn';
-import { DUNGEON_ASSETS, assetsReachable, openApp } from '../helpers/boot';
+import { DUNGEON_ASSETS, enterDungeon } from '../helpers/boot';
 
 /**
  * Ally tactics through the real chain (doc 30 §1.5): the ground menu's
@@ -234,43 +234,34 @@ async function firstAlly(page: Page): Promise<AllyRow> {
     );
 }
 
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
+
 test.describe('ally tactics move the ally, not just a flag', () => {
-    test('"Wait there" roots the partner; "Let\'s go together" brings it back', async ({
-        page,
-    }) => {
-        await openApp(page);
-        test.skip(
-            !(await assetsReachable(page, DUNGEON_ASSETS)),
-            'dungeon tileset unreachable on this box — no floor to walk',
-        );
+    test('"Wait there" roots the partner; "Let\'s go together" brings it back', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(DUNGEON_ASSETS);
 
-        await page.evaluate(async () => {
-            const api = (window as any).__pmdTestApi;
-            await api.completeQuiz('Docile', 'Squirtle');
-            await api.recruitPartner('Charmander');
-        });
+        await game.reset({ starter: { nature: 'Docile', species: 'Squirtle' } });
+        await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Charmander'));
 
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        // Pin the seed the party panel's "Enter!" is about to start the run
-        // with: the layout, the spawns and the wildlife all come off it, so
-        // the walk below meets the same floor every run instead of a fresh
-        // `Math.random()` one.
+        // Pin the seed the run starts with: the layout, the spawns and the
+        // wildlife all come off it, so the walk below meets the same floor
+        // every run instead of a fresh `Math.random()` one.
         //
-        // This used to be a `startRun(id, seed)` call, which pinned nothing —
-        // `launchRun` starts the run AGAIN on the click below with a seed of
-        // its own, and overwrote it every time (see
+        // The pin goes through `enterDungeon`'s `seed`, i.e.
+        // `pinNextRunSeed`. This used to be a `startRun(id, seed)` call,
+        // which pinned nothing — `launchRun` starts the run AGAIN with a seed
+        // of its own and overwrote it every time (see
         // `DungeonRunService.pinNextRunSeed`).
-        await page.evaluate(
-            (seed: number) => (window as any).__pmdTestApi.pinNextRunSeed(seed),
-            RUN_SEED,
-        );
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page, 'tiny-woods', { seed: RUN_SEED });
 
         // Named, not a bare waitForFunction: when this box's CDN drops the
         // tileset mid-load (net::ERR_ABORTED on
@@ -382,16 +373,16 @@ test.describe('ally tactics move the ally, not just a flag', () => {
         ).toBeLessThanOrEqual(3);
     });
 
-    test('setAllyTactic rejects an order that does not exist', async ({ page }) => {
-        await openApp(page);
+    test('setAllyTactic rejects an order that does not exist', async ({ game }) => {
+        const { page } = game;
         const accepted = await page.evaluate(() =>
             (window as any).__pmdTestApi.setAllyTactic('roster-x', 'sit-and-spin'),
         );
         expect(accepted).toBe(false);
     });
 
-    test('the leader switch is refused with no run to lead', async ({ page }) => {
-        await openApp(page);
+    test('the leader switch is refused with no run to lead', async ({ game }) => {
+        const { page } = game;
         // Same refusal string the menu greys the Switch row out on.
         const refusal = await page.evaluate(() =>
             (window as any).__pmdTestApi.switchLeader('roster-x'),

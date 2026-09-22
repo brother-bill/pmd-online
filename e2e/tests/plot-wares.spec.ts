@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Kecleon Wares moved to the west road (doc 32 §3, §6 H4).
@@ -83,18 +82,10 @@ async function approach(
 }
 
 test.describe('Kecleon Wares on the west road (doc 32 §6 H4)', () => {
-    test('walk up to the stall beside the homes and buy one row', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('walk up to the stall beside the homes and buy one row', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
-        );
 
         // A cabin, because several wares shelves refuse an owner with no grid
         // to put anything on, and enough Poké for whatever today's roll is.

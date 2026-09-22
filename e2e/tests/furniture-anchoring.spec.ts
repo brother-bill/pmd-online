@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { assetsReachable } from '../helpers/boot';
 
 /**
  * Furniture that reads like furniture (design doc 31 §2.3, ticket D2).
@@ -62,8 +62,6 @@ function homeInteract(page: Page): Promise<{
 
 /** Quiz → square → a cabin (tier 0 is a tent, which has no grid) → the plot. */
 async function standOnThePlot(page: Page): Promise<void> {
-    await openApp(page);
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
@@ -128,10 +126,19 @@ async function place(
     );
 }
 
+/*
+ * Serial, over the ONE page this worker booted.
+ *
+ * `fullyParallel` would otherwise be free to spread these tests across
+ * workers, and each worker that takes one pays a full Phaser boot for it —
+ * which is the cost `helpers/fixtures.ts` exists to stop paying. Serial keeps
+ * the file on one boot, and `resetGame` between tests is what makes that safe.
+ */
+test.describe.configure({ mode: 'serial' });
+
 test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
-    test('a statue stands on its cell at its own size, and sorts by the row it stands on', async ({
-        page,
-    }) => {
+    test('a statue stands on its cell at its own size, and sorts by the row it stands on', async ({ game }) => {
+        const { page } = game;
         await standOnThePlot(page);
         test.skip(!(await assetsReachable(page, ['objects/Statue_Guild.None.png'])), 'game asset CDN unreachable here');
 
@@ -181,7 +188,8 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
         }).toPass({ timeout: 60_000 });
     });
 
-    test('the yard draws what was placed in it, on the plot map', async ({ page }) => {
+    test('the yard draws what was placed in it, on the plot map', async ({ game }) => {
+        const { page } = game;
         await standOnThePlot(page);
         test.skip(!(await assetsReachable(page, ['objects/Statue_Guild.None.png'])), 'game asset CDN unreachable here');
 
@@ -216,9 +224,8 @@ test.describe('doc 31 D2 — feet-anchoring, the yard, and the verbs', () => {
         expect(sprite.depth).toBeLessThan(26);
     });
 
-    test('sitting on a stump stool holds the leader, and any key stands them up', async ({
-        page,
-    }) => {
+    test('sitting on a stump stool holds the leader, and any key stands them up', async ({ game }) => {
+        const { page } = game;
         await standOnThePlot(page);
         test.skip(!(await assetsReachable(page, ['objects/Statue_Guild.None.png'])), 'game asset CDN unreachable here');
 

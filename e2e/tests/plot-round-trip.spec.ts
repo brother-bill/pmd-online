@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * The west road still goes both ways (doc 22 §2, doc 32 §6 H1, doc 33 §3 W5a).
@@ -55,20 +54,10 @@ async function walk(page: Page, key: string, ms: number): Promise<void> {
 }
 
 test.describe('the plot round trip (doc 32 §6 H1)', () => {
-    test('hub → plot → hub, and the square catches the player at spawn-west', async ({
-        page,
-    }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('hub → plot → hub, and the square catches the player at spawn-west', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 90_000 },
-        );
 
         // Down the west road. The road's own gate is the hub's business and is
         // covered there; what matters here is that the plot comes up.

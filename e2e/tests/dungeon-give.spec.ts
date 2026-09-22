@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { test, expect } from '../helpers/fixtures';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * In-dungeon held-item equip (doc 06 §3.5): the ground menu's bag now has
@@ -11,23 +11,13 @@ import { assetsReachable, openApp } from '../helpers/boot';
 
 
 test.describe('giving held items in a dungeon', () => {
-    test('bag → Give → (you) equips the Power Band and buffs attack', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('bag → Give → (you) equips the Power Band and buffs attack', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
-        // Arrange: quiz done + a Power Band in the persisted bag
-        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
         await page.evaluate(() => (window as any).__pmdTestApi.addToBag('power_band', 1));
 
-        // Enter Tiny Woods through the real flow
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
         await page.waitForFunction(
             () => {
                 const api = (window as any).__pmdTestApi;

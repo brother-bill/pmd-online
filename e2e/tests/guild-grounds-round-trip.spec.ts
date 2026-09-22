@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import {
     INPUT_STEP_PX,
@@ -8,7 +8,6 @@ import {
     walkRoute,
     walkTo,
 } from '../helpers/walk';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * The north road goes both ways, and the dojo is up it (doc 32 §2–§4, H2).
@@ -122,27 +121,19 @@ function currentScene(page: Page): Promise<string | null> {
 }
 
 test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
-    test('square → north road → the dojo → back down to spawn-north', async ({ page }) => {
+    test('square → north road → the dojo → back down to spawn-north', async ({ game }) => {
         // Quiz, two scene stagings and a painted map off the CDN, on a runner
         // that renders in software — and still inside the suite's 90s
         // default, because every walk below is bounded and fails inside 20s
         // with its trail (`helpers/walk.ts`). What is left to wait for is
         // staging.
-        await openApp(page);
-        test.skip(!(await assetsReachable(page, ['feature/district/north.png'])), 'game asset CDN unreachable here');
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/north.png']);
 
-        await page.evaluate(() =>
-            (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'),
-        );
         // Act 1's opening beat owns the input on hub entry, and a probe
         // pressing into a cutscene stands still exactly like one pressing into
         // a wall (the pit spec, #606).
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
 
         // Open the dojo's Gate before we get there (doc 19 §3.1 row 5 — Act 1,
         // or Silver rank). Otherwise the walk-up is the closed line, which is

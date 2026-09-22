@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { enterDungeon } from '../helpers/boot';
 
 /**
  * Walking out alive brings the bag home AS a bag (doc 06 / 2026-07-28).
@@ -19,25 +19,17 @@ const bagOf = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.getBag() as Promise<any[]>);
 
 test.describe('expedition loot comes home to the bag', () => {
-    test('items carried in are back in the bag after a live exit', async ({ page }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+    test('items carried in are back in the bag after a live exit', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
-            await api.completeQuiz('Docile', 'Charmander');
             await api.addToBag('oran_berry', 3);
             await api.addToBag('apple_red', 2);
         });
 
-        await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
-        await expect(async () => {
-            await page.keyboard.press('Enter');
-            await expect(tinyWoods).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 30_000 });
-        await tinyWoods.click();
-        await page.getByRole('button', { name: /enter!/i }).click();
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => {

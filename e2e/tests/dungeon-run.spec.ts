@@ -9,6 +9,13 @@ import { assetsReachable, openApp } from '../helpers/boot';
  *
  * Requires the game asset CDN (tilesets/sprites); the whole suite skips
  * itself when assets are unreachable (e.g. CI without the asset host).
+ *
+ * COLD BOOT, deliberately — this is one of the few specs that opts out of
+ * the shared page in `helpers/fixtures.ts`. Its subject is the four screens
+ * between a cold start and a floor, so it has to start at the first of them:
+ * a page the fixture already walked to the square has nothing left for
+ * "main menu → hub" to prove. Everybody else asks for the floor
+ * (`enterDungeon`), and this file is what keeps the route they skip honest.
  */
 
 

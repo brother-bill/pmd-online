@@ -1,7 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { requirePlayerPos, waitForPlayerControl, walkTo } from '../helpers/walk';
-import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Whiscash Pond is reachable ON FOOT (doc 08 / doc 27 / doc 32 §6 H3).
@@ -53,18 +52,12 @@ function districtStations(page: Page): Promise<{
 
 /** Enter the hub with the pond remembered and the entry cutscenes spent. */
 async function enterHub(page: Page): Promise<void> {
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     // The pond's own unlock scene (doc 27 §1) plays on ARRIVAL at the Landing
     // now and A1-1 on hub entry; both own the input while they run, and this
     // probe is about the walk, so both are already spent when we get there.
     await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('square.pond'));
     await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
 
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-        { timeout: 60_000 },
-    );
     // The player sprite is an async CDN load; the station table lands with it
     await page.waitForFunction(
         () =>
@@ -148,13 +141,13 @@ async function goToTheLanding(page: Page): Promise<void> {
 }
 
 test.describe('Whiscash Pond is walkable to (doc 27 / doc 32 §6 H3)', () => {
-    test('the player walks out onto the pier, and the prompt follows', async ({ page }) => {
+    test('the player walks out onto the pier, and the prompt follows', async ({ game }) => {
         // Two maps and their sprites off the CDN, on a runner that renders in
         // software — and still inside the suite's 90s default, because every
         // walk in here is bounded and fails inside 20s with its trail
         // (`helpers/walk.ts`). What is left to wait for is staging.
-        await openApp(page);
-        test.skip(!(await assetsReachable(page, ['feature/district/south.png'])), 'game asset CDN unreachable here');
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/south.png']);
         await enterHub(page);
         await goToTheLanding(page);
 
