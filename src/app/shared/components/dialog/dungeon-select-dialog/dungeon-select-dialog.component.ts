@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
@@ -15,10 +15,10 @@ import {
     rankBand,
 } from '../../../config/dungeon-registry';
 import type { RegionDef, ThreadDef } from '../../../config/regions.config';
-import { REGIONS, placementFor, threadsInRegion } from '../../../config/regions.config';
-import { RANK_TIERS } from '../../../config/rank.config';
+import { REGIONS, getRegion, placementFor, threadsInRegion } from '../../../config/regions.config';
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import type { LockReason } from '../../../lib/progression/unlock';
+import { lockReasonLabel } from '../../../lib/progression/lock-reason-label';
 import {
     PIT_BOSS_INTERVAL,
     PIT_ENTRY_LEVEL,
@@ -128,6 +128,16 @@ interface SpecialRow {
 type GateRow = SpecialRow | GroupRow | DungeonRow;
 
 /**
+ * What the world map opens this dialog with (doc 41 §7.1): one region's
+ * list. With no `regionId` the gate is the whole flat list it always was —
+ * kept on purpose, as the fallback surface and for anything that opens the
+ * gate without the map.
+ */
+export interface DungeonSelectDialogData {
+    regionId?: string;
+}
+
+/**
  * Dungeon-select list (doc 02 DoD + doc 08 §1): unlocked dungeons with
  * recommended level, rank band, boss silhouette (revealed after first
  * clear), and active-mission markers; locked entries greyed. Selecting a
@@ -163,11 +173,27 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
                  a control — their rows are, at the top of the list — and it
                  must not cost the list the row it just gave back. -->
             <div class="gate-head">
+                @if (scope(); as scoped) {
+                <!-- Scoped to one region by the world map (doc 41 §7.1): the
+                     region is the panel's title, so its header row is gone,
+                     and the Pit and the Raid are map nodes, not rows. -->
+                <h2 class="title">{{ scoped.name }}</h2>
+                } @else {
                 <h2 class="title">Dungeon Gate</h2>
-                @if (specialStatus()) {
+                } @if (specialStatus()) {
                 <p class="gate-status" appAutoScrollLine>{{ specialStatus() }}</p>
                 }
             </div>
+            @if (scope(); as scoped) {
+            <!-- What the region header row used to say, as a caption: the
+                 band word and tiers when open; the traveller rumour and the
+                 reason its travel gate gives when shut (doc 21 §2.2 — the
+                 player can see there is a there, and what it takes). -->
+            <p class="region-note" [class.shut]="!scoped.open">
+                <span class="region-band">{{ scoped.band }}</span>
+                <span class="region-line" appAutoScrollLine>{{ scoped.line }}</span>
+            </p>
+            }
             <!-- A list of BUTTONS with the set position on the <li>: an
                  explicit role="option" would both override the implicit
                  button role (e2e/tests/dungeon-run.spec.ts finds rows by
@@ -405,6 +431,35 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
             /* Screen space: state the box (ui-scale.config.ts's
                UI_FONT_LINE_HEIGHT note), and 1 rather than 0.625 because the
                caption carries a '·' separator the game font does not have. */
+            /* The scoped panel's caption (doc 41 §7.1). One line, panned
+               rather than ellipsed like every sentence here (#211) — a shut
+               region's reason is the thing a stuck player opened it for.
+               Screen space, so the box is stated: 1, not 0.625, because a
+               reason can carry a dash the game font lacks. */
+            .region-note {
+                display: flex;
+                align-items: baseline;
+                gap: 8px;
+                margin: 0 0 8px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .region-band {
+                flex: none;
+                opacity: 0.8;
+            }
+
+            .region-line {
+                min-width: 0;
+                white-space: nowrap;
+                color: #80d8ff;
+            }
+
+            .region-note.shut .region-line {
+                color: var(--pmd-gold-bright);
+            }
+
             .gate-status {
                 margin: 0 0 8px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
@@ -800,6 +855,16 @@ export class DungeonSelectDialogComponent {
     private readonly raidSchedule = inject(RaidScheduleService);
     private readonly session = inject(PartySessionService);
     private readonly trans = inject(TranslationService);
+    private readonly data = inject<DungeonSelectDialogData | null>(DIALOG_DATA, { optional: true });
+
+    /**
+     * The one region the world map opened this for, or undefined for the
+     * whole gate. Resolved once: a dialog is opened FOR a region and never
+     * changes which.
+     */
+    private readonly scopedRegion: RegionDef | undefined = this.data?.regionId
+        ? getRegion(this.data.regionId)
+        : undefined;
 
     /** dungeonId → accepted-mission count, loaded once on open. */
     private readonly missionCounts = signal<Record<string, number>>({});
@@ -862,6 +927,9 @@ export class DungeonSelectDialogComponent {
      */
     private readonly specialRows = computed<SpecialRow[]>(() => {
         const out: SpecialRow[] = [];
+        // On the map the Pit and the Raid are NODES (doc 41 §2.3); a region's
+        // list does not repeat them.
+        if (this.scopedRegion) return out;
         if (this.pitUnlocked()) {
             out.push({
                 kind: 'pit',
@@ -930,30 +998,62 @@ export class DungeonSelectDialogComponent {
      * actually move through, and a hidden row is not one of them.
      */
     protected readonly rows = computed<GateRow[]>(() => {
+        const scoped = this.scopedRegion;
+        // Scoped (doc 41 §7.1): one region's contents with no header row
+        // above them — the region is the panel's title.
+        if (scoped) return this.regionContents(scoped);
         const out: GateRow[] = [...this.specialRows()];
         for (const region of REGIONS) {
             const open = this.progress.isRegionArrived(region.id);
             const expanded = this.isExpanded(region.id, open);
             out.push(this.regionRow(region, open, expanded));
-            if (!expanded) continue;
+            if (expanded) out.push(...this.regionContents(region));
+        }
+        return out;
+    });
 
-            for (const def of DUNGEON_REGISTRY) {
-                const placement = placementFor(def.id);
-                if (placement?.regionId !== region.id || placement.threadId) continue;
-                out.push(this.dungeonRow(def, 0));
-            }
-            for (const thread of threadsInRegion(region.id)) {
-                const routeOpen = thread.dungeonIds.some(id => this.progress.isUnlocked(id));
-                const routeExpanded = this.isExpanded(thread.id, routeOpen);
-                out.push(this.routeRow(thread, routeOpen, routeExpanded));
-                if (!routeExpanded) continue;
-                for (const id of thread.dungeonIds) {
-                    const def = getDungeonById(id);
-                    if (def) out.push(this.dungeonRow(def, 1));
-                }
+    /**
+     * A region's rows under its header: its spine dungeons, then each of its
+     * lateral routes with that route's dungeons under it. The one builder
+     * for both the flat gate and the map's scoped panel, so the two cannot
+     * disagree about what is in a region.
+     */
+    private regionContents(region: RegionDef): GateRow[] {
+        const out: GateRow[] = [];
+        for (const def of DUNGEON_REGISTRY) {
+            const placement = placementFor(def.id);
+            if (placement?.regionId !== region.id || placement.threadId) continue;
+            out.push(this.dungeonRow(def, 0));
+        }
+        for (const thread of threadsInRegion(region.id)) {
+            const routeOpen = thread.dungeonIds.some(id => this.progress.isUnlocked(id));
+            const routeExpanded = this.isExpanded(thread.id, routeOpen);
+            out.push(this.routeRow(thread, routeOpen, routeExpanded));
+            if (!routeExpanded) continue;
+            for (const id of thread.dungeonIds) {
+                const def = getDungeonById(id);
+                if (def) out.push(this.dungeonRow(def, 1));
             }
         }
         return out;
+    }
+
+    /**
+     * The scoped panel's heading and caption (doc 41 §7.1) — what the
+     * region's header row said, now that the region is the whole panel.
+     */
+    protected readonly scope = computed(() => {
+        const region = this.scopedRegion;
+        if (!region) return null;
+        const open = this.progress.isRegionArrived(region.id);
+        const row = this.regionRow(region, open, true);
+        return {
+            name: row.label,
+            open,
+            band: row.band,
+            // Open: tiers + how much is open. Shut: the rumour, then why.
+            line: open ? `${row.level} · ${row.blurb}` : `${row.blurb} ${row.level}`,
+        };
     });
 
     private regionRow(def: RegionDef, open: boolean, expanded: boolean): GroupRow {
@@ -1015,9 +1115,15 @@ export class DungeonSelectDialogComponent {
     );
 
     /** The cursor list's accessible name; the rail supplies the position. */
-    protected readonly listLabel = computed(
-        () => this.t('dungeon_select.list', { total: this.rows().length }),
-    );
+    protected readonly listLabel = computed(() => {
+        const scoped = this.scope();
+        return scoped
+            ? this.t('dungeon_select.list_region', {
+                  region: scoped.name,
+                  total: this.rows().length,
+              })
+            : this.t('dungeon_select.list', { total: this.rows().length });
+    });
 
     constructor() {
         void this.loadMissionCounts();
@@ -1036,56 +1142,12 @@ export class DungeonSelectDialogComponent {
     // ─── Why a door is shut (doc 21 §4.3) ───
 
     /**
-     * A `LockReason` as a sentence. Ids never reach the player: a beat id is
-     * an engineering string, so "the story hasn't taken you there yet" is
-     * both truer and kinder than printing `act2.rayquaza-summons`.
-     *
-     * `alternatives > 1` means the reason came from an `any` — there is more
-     * than one road in, and naming only the first would read as a chore-lock
-     * (doc 21 §4.1's whole point is that there is always another way).
+     * A `LockReason` as a sentence — the one helper the world map's info
+     * card shares (doc 41 §8), so both surfaces give a shut door the same
+     * reason. See `lockReasonLabel` for why ids never reach the player.
      */
     protected reasonLabel(reason: LockReason | null): string {
-        if (!reason) return '';
-        const base = this.reasonSentence(reason);
-        return (reason.alternatives ?? 1) > 1
-            ? this.t('dungeon_select.lock.or_other', { reason: base })
-            : base;
-    }
-
-    private reasonSentence(reason: LockReason): string {
-        switch (reason.kind) {
-            case 'cleared': {
-                const dungeon = getDungeonById(reason.dungeonId ?? '')?.displayName ?? '???';
-                return (reason.times ?? 1) > 1
-                    ? this.t('dungeon_select.lock.cleared_times', {
-                          dungeon,
-                          times: reason.times!,
-                      })
-                    : this.t('dungeon_select.lock.cleared', { dungeon });
-            }
-            case 'region': {
-                const def = REGIONS.find(r => r.id === reason.regionId);
-                return this.t('dungeon_select.lock.region', {
-                    region: def ? this.t(`${def.keyBase}.name`) : (reason.regionId ?? '???'),
-                });
-            }
-            case 'rank': {
-                const tier = RANK_TIERS.find(t => t.tier === reason.tier);
-                return this.t('dungeon_select.lock.rank', {
-                    rank: tier?.name ?? String(reason.tier ?? ''),
-                });
-            }
-            case 'token':
-                return this.t('dungeon_select.lock.token', { count: reason.count ?? 1 });
-            case 'key':
-                return this.t('dungeon_select.lock.key');
-            case 'beat':
-                return this.t('dungeon_select.lock.beat');
-            case 'choice':
-                return this.t('dungeon_select.lock.choice');
-            default:
-                return this.t('dungeon_select.lock.unknown');
-        }
+        return lockReasonLabel(reason, (key, params) => this.t(key, params));
     }
 
     // ─── Level display (tell the truth up front) ───

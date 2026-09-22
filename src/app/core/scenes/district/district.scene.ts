@@ -13,6 +13,7 @@ import { MusicService } from '../../services/music/music.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
+import { WorldMapService } from '../../services/world-map/world-map.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
@@ -142,6 +143,12 @@ export abstract class DistrictScene extends BaseScene {
     protected readonly musicService = inject(MusicService);
     protected readonly session = inject(PartySessionService);
     protected readonly hubMenu = inject(HubMenuService);
+    /**
+     * The dungeon gate's world map (doc 41). A design-space overlay rather
+     * than a dialog, so it is not in `hasOpenDialogs()` — every gate below
+     * that asks "is the UI up" asks this too, exactly as it asks the Tab menu.
+     */
+    protected readonly worldMap = inject(WorldMapService);
     protected readonly trans = inject(TranslationService);
     protected readonly pokemonLoader = inject(PokemonLoaderService);
     protected readonly portraits = inject(PortraitLoaderService);
@@ -728,13 +735,13 @@ export abstract class DistrictScene extends BaseScene {
      * overlay of its own ANDs it on here (the plot's placement editor).
      */
     protected hubMenuAllowed(): boolean {
-        return !this.cutsceneActive && !this.dialogBusy;
+        return !this.cutsceneActive && !this.dialogBusy && !this.worldMap.isOpen();
     }
 
     /** The shared input gate; a subclass ORs its own overlays onto it. */
     protected isUiCaptured(): boolean {
         return this.dialogService.hasOpenDialogs() || this.hubMenu.open() ||
-            this.cutsceneActive || this.chatCapture.inputCaptured();
+            this.worldMap.isOpen() || this.cutsceneActive || this.chatCapture.inputCaptured();
     }
 
     // ─── the stations (doc 32 §3) ───
@@ -1004,7 +1011,8 @@ export abstract class DistrictScene extends BaseScene {
         // them gate chatter, so re-snapshot on the way out.
         let uiWasCaptured = false;
         const updateUiCapture = () => {
-            const captured = this.dialogService.hasOpenDialogs() || this.hubMenu.open();
+            const captured =
+                this.dialogService.hasOpenDialogs() || this.hubMenu.open() || this.worldMap.isOpen();
             if (uiWasCaptured && !captured) {
                 void this.chatterService.refresh();
                 this.onUiClosed();
@@ -1047,6 +1055,7 @@ export abstract class DistrictScene extends BaseScene {
                 this.dialogBusy ||
                 this.dialogService.hasOpenDialogs() ||
                 this.hubMenu.open() ||
+                this.worldMap.isOpen() ||
                 this.chatterBusy(),
             alive: () => this.scene.isActive(),
         };
