@@ -1108,6 +1108,16 @@ export class TestApiService {
             fishingPress: () => this.fishing.press(),
             fishingRelease: () => this.fishing.release(),
             endFishing: () => this.fishing.end(),
+            /**
+             * The two fishing assists from the settings screen: a bite that
+             * waits for the press, and a one-press reel. Saved like the
+             * player's own toggle. The title capture turns both on so a catch
+             * lands on film without a probe having to read line tension.
+             */
+            setFishingAssists: async (patient: boolean, simpleReel: boolean) => {
+                await this.fishing.setPatientFishing(patient);
+                await this.fishing.setSimpleReel(simpleReel);
+            },
             addToBag: (itemId: string, qty: number) => this.save.addToBag(itemId, qty),
             /**
              * Forced-grant probes (owner playtest 2026-09-12). `grantItem`

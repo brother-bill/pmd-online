@@ -61,6 +61,6 @@
             "flight": { "fromX": 330, "fromY": 250, "toX": 480, "toY": 400, "fromZoom": 2.05, "zoom": 3.2, "ms": 3200, "ease": "Sine.easeInOut" },
             "tailSeconds": 0.2
         },
-        "dungeons": { "zoom": 2 }
+        "dungeons": { "zoom": 2, "settleMs": 1400 }
     }
 }
