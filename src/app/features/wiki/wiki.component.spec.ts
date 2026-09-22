@@ -1,8 +1,35 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
 import { WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
+import { WikiCommentsService } from './wiki-comments/wiki-comments.service';
 
 describe('WikiComponent', () => {
+    /**
+     * The page hosts the comment section, so rendering it constructs that
+     * component's dependencies too. Both are stubbed here rather than left
+     * real: the transport would reach for `fetch` on every one of these
+     * renders, and the translation service needs ngx-translate's providers,
+     * which this TestBed deliberately does not have — the point of the first
+     * test below is that the wiki renders "without a game, account, or asset
+     * service", and it stays that way. `wiki-comments.component.spec.ts` is
+     * where the section's own behaviour is asserted.
+     */
+    const stubs = [
+        {
+            provide: WikiCommentsService,
+            useValue: {
+                signedIn: false,
+                listComments: async () => ({ items: [], nextCursor: null, hasMore: false }),
+                listReplies: async () => ({ items: [], nextCursor: null, hasMore: false }),
+            },
+        },
+        {
+            provide: TranslationService,
+            useValue: { instant: (key: string) => key, getCurrentLang: () => 'en' },
+        },
+    ];
+
     /**
      * Every test here renders the WHOLE wiki — every section, every generated
      * table — and the first also pays the TestBed compile. On an idle box
@@ -18,7 +45,7 @@ describe('WikiComponent', () => {
     const RENDER_TIMEOUT_MS = 30_000;
 
     it('renders readable content without a game, account, or asset service', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent] }).compileComponents();
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.detectChanges();
         await fixture.whenStable();
@@ -41,13 +68,17 @@ describe('WikiComponent', () => {
     }, RENDER_TIMEOUT_MS);
 
     it('gives every section a heading, a nav entry and its sources disclosure', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent] }).compileComponents();
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.detectChanges();
         await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
 
-        const sectionHeadings = [...root.querySelectorAll<HTMLElement>('main section > h2')];
+        // `main > section`, not `main section`: the comment section is a
+        // component inside the same landmark and is not one of the generated
+        // sections, so the two are counted apart rather than the assertion
+        // being loosened to accommodate it.
+        const sectionHeadings = [...root.querySelectorAll<HTMLElement>('main > section > h2')];
         expect(sectionHeadings).toHaveLength(WIKI_SECTIONS.length);
         expect(sectionHeadings.map(h => h.id)).toEqual(WIKI_SECTIONS.map(s => s.id));
 
@@ -56,7 +87,7 @@ describe('WikiComponent', () => {
 
         // Each section keeps its own evidence disclosure, and the section is
         // labelled by its own heading for assistive technology.
-        for (const section of root.querySelectorAll('main section')) {
+        for (const section of root.querySelectorAll('main > section')) {
             expect(section.querySelector('details > summary')).not.toBeNull();
             expect(section.querySelectorAll('details ul.sources li').length).toBeGreaterThan(0);
             expect(section.getAttribute('aria-labelledby')).toBe(section.querySelector('h2')?.id);
@@ -64,7 +95,7 @@ describe('WikiComponent', () => {
 
         // Headings nest: nothing below h3 inside a section, and no h3 orphaned
         // above its section's h2.
-        for (const section of root.querySelectorAll('main section')) {
+        for (const section of root.querySelectorAll('main > section')) {
             for (const heading of section.querySelectorAll('h1, h4, h5, h6')) {
                 throw new Error(`unexpected ${heading.tagName} inside a wiki section`);
             }
@@ -73,7 +104,7 @@ describe('WikiComponent', () => {
     }, RENDER_TIMEOUT_MS);
 
     it('labels the three states so a gap never reads as a bug', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent] }).compileComponents();
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.detectChanges();
         await fixture.whenStable();
@@ -88,8 +119,29 @@ describe('WikiComponent', () => {
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
+    it('ends with the player comment section, inside the content landmark', async () => {
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+
+        const comments = root.querySelector('app-wiki-comments')!;
+        expect(comments).not.toBeNull();
+        // In `main`, so the skip link reaches it and it is not orphaned
+        // outside every landmark…
+        expect(comments.closest('main')).not.toBeNull();
+        // …and last, after the final generated section.
+        const sections = [...root.querySelectorAll('main > section')];
+        const last = sections[sections.length - 1];
+        expect(last.compareDocumentPosition(comments) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+        fixture.destroy();
+    }, RENDER_TIMEOUT_MS);
+
     it('keeps wide tables in a named, focusable scroll region', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent] }).compileComponents();
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.detectChanges();
         await fixture.whenStable();
