@@ -3242,6 +3242,7 @@
             "round": "Round {{round}}",
             "your-move": "your move!",
             "waiting": "waiting for {{names}}…",
+            "waiting-on": "⏳ Waiting for {{names}} · {{seconds}}s",
             "enemy-near": "⚔ enemy near",
             "enemy-near-label": "Enemy in combat range",
             "mute": "Mute {{name}} in chat",
