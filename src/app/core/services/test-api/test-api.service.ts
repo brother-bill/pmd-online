@@ -79,6 +79,53 @@ import type {
     GalleryKind,
     GalleryVerdict,
 } from '../../../shared/lib/gallery/asset-gallery';
+import {
+    hasScreenPixelGrid,
+    installScreenPixelGrid,
+    removeScreenPixelGrid,
+    type PixelGridCamera,
+} from '../../../shared/lib/rendering/camera-pixel-grid';
+import {
+    projectToScreenPx,
+    signFlips,
+} from '../../../shared/lib/rendering/camera-jitter-model';
+
+/** One actor in a `cameraSample` — world position AND where it renders. */
+interface CameraSampleActor {
+    id: string;
+    species: string;
+    x: number;
+    y: number;
+    screenX: number;
+    screenY: number;
+}
+
+/** What `__pmdTestApi.cameraSample()` answers. */
+interface CameraSample {
+    scrollX: number;
+    scrollY: number;
+    zoom: number;
+    /** Is the camera on the screen-pixel scroll grid (camera-pixel-grid.ts)? */
+    screenPixelGrid: boolean;
+    x: number;
+    y: number;
+    screenX: number;
+    screenY: number;
+    allies: CameraSampleActor[];
+}
+
+/** What `__pmdTestApi.renderJitter()` answers. */
+interface RenderJitterReport {
+    zoom: number;
+    screenPixelGrid: boolean;
+    /** Per-frame camera scroll delta, in SCREEN px. */
+    camera: number[];
+    /** Per-frame leader screen-x delta. */
+    leader: number[];
+    /** Direction reversals in the leader series — the jitter figure. */
+    flips: number;
+    allies: { id: string; species: string; deltas: number[]; flips: number }[];
+}
 
 /**
  * Every name a display object can be found by in the scene census.
@@ -211,6 +258,64 @@ export class TestApiService {
 
     registerTurnEngine(engine: TurnEngine | undefined): void {
         this.turnEngine = engine;
+    }
+
+    /**
+     * One unrounded render sample: the camera, the leader and every living
+     * local ally, in world AND screen space.
+     *
+     * A method rather than an inline hook because `renderJitter` below takes
+     * one of these per animation frame and diffs consecutive pairs — two
+     * samplers would be two definitions of "where is it", which is the bug
+     * class this whole probe exists to measure.
+     */
+    private cameraSample(): CameraSample | null {
+        const scene = this.scenes.getCurrentScene() as unknown as {
+            cameras?: {
+                main?: {
+                    scrollX: number;
+                    scrollY: number;
+                    zoom: number;
+                    renderRoundPixels?: boolean;
+                };
+            };
+            player?: { sprite?: { x: number; y: number } };
+        };
+        const cam = scene?.cameras?.main;
+        const sprite = scene?.player?.sprite;
+        if (!cam || !sprite) return null;
+        // Phaser only snaps quads when the zoom is integral; mirror that, so
+        // a sample taken at a pinched zoom is not silently rounded here.
+        const round = cam.renderRoundPixels !== false;
+        const project = (x: number, y: number) => ({
+            screenX: projectToScreenPx(x, cam.scrollX, cam.zoom, round),
+            screenY: projectToScreenPx(y, cam.scrollY, cam.zoom, round),
+        });
+        return {
+            scrollX: cam.scrollX,
+            scrollY: cam.scrollY,
+            zoom: cam.zoom,
+            screenPixelGrid: hasScreenPixelGrid(cam as unknown as PixelGridCamera),
+            x: sprite.x,
+            y: sprite.y,
+            ...project(sprite.x, sprite.y),
+            allies: (this.turnEngine?.getAllAllies() ?? [])
+                .map(ally => {
+                    // Entities carry their sprite, but `DungeonEntity` does
+                    // not declare one (a remote-peer mirror has none).
+                    const s = (ally as unknown as { sprite?: { x: number; y: number } }).sprite;
+                    return s
+                        ? {
+                              id: ally.id,
+                              species: ally.speciesName,
+                              x: s.x,
+                              y: s.y,
+                              ...project(s.x, s.y),
+                          }
+                        : null;
+                })
+                .filter((a): a is CameraSampleActor => !!a),
+        };
     }
 
     /**
@@ -1414,32 +1519,101 @@ export class TestApiService {
             /**
              * Subpixel camera + followed-sprite sample — render-jitter
              * diagnostics (playerPos rounds; this must not).
+             *
+             * `allies` carries every living local ally's TWEENED sprite
+             * position, which `sceneSprites` cannot answer for: that census
+             * rounds x/y, and a rounded sample of a rounding bug measures
+             * nothing. `screenX/screenY` is where each one actually lands,
+             * via the same arithmetic the renderer uses.
              */
-            cameraSample: () => {
-                const scene = this.scenes.getCurrentScene() as unknown as {
-                    cameras?: {
-                        main?: { scrollX: number; scrollY: number; zoom: number };
-                    };
-                    player?: { sprite?: { x: number; y: number } };
-                };
-                const cam = scene?.cameras?.main;
-                const sprite = scene?.player?.sprite;
-                if (!cam || !sprite) return null;
-                return {
-                    scrollX: cam.scrollX,
-                    scrollY: cam.scrollY,
-                    zoom: cam.zoom,
-                    x: sprite.x,
-                    y: sprite.y,
-                };
-            },
+            cameraSample: () => this.cameraSample(),
 
-            /** Live camera/physics tuning — render-jitter experiments. */
+            /**
+             * The walk-jitter series: per-FRAME screen-space deltas for the
+             * leader and every ally, sampled for `frames` animation frames.
+             *
+             * This is the measurement that settled the third ally-jitter
+             * report (camera-pixel-grid.ts). Read `flips` — a sprite walking
+             * one way should never move backwards on screen, so every
+             * reversal is a frame where the picture jumped the other way.
+             * Drive a walk while it samples:
+             *
+             *   const p = __pmdTestApi.renderJitter(60);
+             *   // hold a direction for a second
+             *   console.table(await p);
+             *
+             * The sample is taken in a `requestAnimationFrame` callback
+             * registered after Phaser's own, so each one reads the frame
+             * Phaser has just rendered.
+             */
+            renderJitter: (frames = 60) =>
+                new Promise<RenderJitterReport | null>(resolve => {
+                    const first = this.cameraSample();
+                    if (!first) {
+                        resolve(null);
+                        return;
+                    }
+                    const camera: number[] = [];
+                    const leader: number[] = [];
+                    const allies = new Map<string, { species: string; deltas: number[] }>();
+                    let prev = first;
+                    let left = Math.max(1, frames);
+                    const tick = () => {
+                        const next = this.cameraSample();
+                        if (!next) {
+                            resolve(null);
+                            return;
+                        }
+                        camera.push(
+                            Math.round((next.scrollX - prev.scrollX) * next.zoom * 100) / 100,
+                        );
+                        leader.push(next.screenX - prev.screenX);
+                        for (const ally of next.allies) {
+                            const was = prev.allies.find(a => a.id === ally.id);
+                            if (!was) continue;
+                            const row = allies.get(ally.id) ?? { species: ally.species, deltas: [] };
+                            row.deltas.push(ally.screenX - was.screenX);
+                            allies.set(ally.id, row);
+                        }
+                        prev = next;
+                        if (--left > 0) {
+                            requestAnimationFrame(tick);
+                            return;
+                        }
+                        resolve({
+                            zoom: next.zoom,
+                            screenPixelGrid: next.screenPixelGrid,
+                            camera,
+                            leader,
+                            flips: signFlips(leader),
+                            allies: [...allies.entries()].map(([id, row]) => ({
+                                id,
+                                species: row.species,
+                                deltas: row.deltas,
+                                flips: signFlips(row.deltas),
+                            })),
+                        });
+                    };
+                    requestAnimationFrame(tick);
+                }),
+
+            /**
+             * Live camera/physics tuning — render-jitter experiments.
+             *
+             * `screenPixelGrid` is the A/B for the shipped fix: `false` puts
+             * the camera back on Phaser's world-pixel scroll floor (the
+             * pre-2026-09-22 behaviour), `true` restores the screen-pixel
+             * grid, and `renderJitter()` measures either without a reload.
+             *
+             *   __pmdTestApi.tuneCamera({ screenPixelGrid: false });
+             *   await __pmdTestApi.renderJitter(60);   // walk while it runs
+             */
             tuneCamera: (opts: {
                 zoom?: number;
                 lerp?: number;
                 roundPixels?: boolean;
                 fixedStep?: boolean;
+                screenPixelGrid?: boolean;
             }) => {
                 // Structural types: this file must not import Phaser (jsdom)
                 const scene = this.scenes.getCurrentScene() as unknown as {
@@ -1467,6 +1641,11 @@ export class TestApiService {
                 }
                 if (opts.lerp !== undefined && scene?.player?.sprite) {
                     cam.startFollow(scene.player.sprite, cam.roundPixels, opts.lerp, opts.lerp);
+                }
+                if (opts.screenPixelGrid !== undefined) {
+                    const gridded = cam as unknown as PixelGridCamera;
+                    if (opts.screenPixelGrid) installScreenPixelGrid(gridded);
+                    else removeScreenPixelGrid(gridded);
                 }
                 return true;
             },
