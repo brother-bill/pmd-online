@@ -751,6 +751,17 @@ Closing carries the chosen `DungeonDef` — or nothing — back out through the
 map, which resolves the same promise `hub-world.scene.ts:2182` already
 subscribes to. **The launch path does not change.**
 
+**As built (W1): the far side keeps an EDGE node in view, not every node.**
+The scoped panel is the gate dialog's own 440 px, zoomed by the
+magnification — about 69% of the screen's width at every size (1320 of 1920
+at 1080p, 880 of 1280 at 720p). So the far side keeps a node near either end
+of the continent fully clear, and a node in the middle third (the Sealed
+Coast, the Spine of the Sky) partly under the panel's leading edge. Nothing
+is lost in words — the panel's title is the region's name — but the promise
+above holds for the edges only. Closing it properly means a narrower scoped
+panel; the dialog's rows are sized for 440 px and that is a list-layout
+change this ticket did not make.
+
 ### 7.3 Sketch 2 — level two
 
 ```
