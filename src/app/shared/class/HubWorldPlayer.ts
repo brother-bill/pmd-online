@@ -8,6 +8,7 @@ import { getPMDMove } from '../lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padVector } from '../lib/input/gamepad-poll';
 import { PlayerLifetime } from './player-lifetime';
+import { fitWalkerBody } from './walker-body';
 
 export class HubWorldPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
@@ -34,6 +35,9 @@ export class HubWorldPlayer {
      * whose 'animationcomplete' never fires can't freeze the player forever.
      */
     private oneShotAnimUntil = 0;
+
+    /** Last offset `fitBody()` wrote — see it and `walker-body.ts`. */
+    private bodyOffset?: { x: number; y: number };
 
     /**
      * The animation names this walker loads (see sprite-animation-sets).
@@ -95,8 +99,7 @@ export class HubWorldPlayer {
         // Setup physics
         this.scene.physics.add.existing(this.sprite);
         const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-        body.setSize(16, 16);
-        body.setOffset(8, 16);
+        this.fitBody();
         body.setCollideWorldBounds(true);
 
         // Setup controls
@@ -106,6 +109,15 @@ export class HubWorldPlayer {
         this.bindSprite();
 
         // Setup update loop
+        // The feet box is re-fit in PRE-update, and that ordering is the
+        // point: Phaser's UpdateList advances animations on 'preupdate' (so
+        // the frame — and its size — changes there), and Arcade's world steps
+        // on 'update'. Fitting during 'update' would leave the body on the
+        // previous frame's offset for the step after every animation change,
+        // which next to a wall is a real separation and a visible shove.
+        // Both listeners are registered after the scene's own, so each runs
+        // second within its phase.
+        this.lifetime.listen(this.scene.events, 'preupdate', () => this.fitBody());
         this.lifetime.listen(this.scene.events, 'update', () => this.update());
         // Shadow syncs in POST-update: Arcade writes the body's final
         // position to the sprite after the update phase, so copying during
@@ -118,6 +130,22 @@ export class HubWorldPlayer {
 
     public isReady(): boolean {
         return this.isInitialized && this.sprite !== undefined;
+    }
+
+    /**
+     * Put the 16×16 feet box under the frame the sprite is showing now.
+     *
+     * Re-run every update rather than once at creation, because the frame it
+     * sits on changes twice over: the atlas arrives AFTER `initialize()` has
+     * already given Phaser's `__MISSING` frame a body, and from then on every
+     * animation brings its own `FrameWidth` (a PMDO sprite's Attack frame is
+     * routinely half again its Walk). `walker-body.ts` has the arithmetic and
+     * the story; `bodyOffset` is its memo, so the common frame costs a compare.
+     */
+    private fitBody(): void {
+        const body = this.sprite?.body as Phaser.Physics.Arcade.Body | undefined;
+        if (!body) return;
+        this.bodyOffset = fitWalkerBody(this.sprite, body, this.bodyOffset);
     }
 
     private setupControls() {
@@ -377,8 +405,8 @@ export class HubWorldPlayer {
         // Re-setup physics
         this.scene.physics.add.existing(this.sprite);
         const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-        body.setSize(16, 16);
-        body.setOffset(8, 16);
+        this.bodyOffset = undefined;
+        this.fitBody();
         body.setCollideWorldBounds(true);
 
         this.bindSprite();

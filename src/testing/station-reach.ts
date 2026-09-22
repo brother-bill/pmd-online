@@ -1,4 +1,6 @@
 import { BALANCE } from '../app/shared/config/balance.config';
+import { walkerBodyBox } from '../app/shared/class/walker-body';
+import type { WalkerBodyBox } from '../app/shared/class/walker-body';
 import type { ColliderSpec, Facing, MapPoint } from '../app/core/scenes/district/district-map';
 
 /**
@@ -20,11 +22,23 @@ import type { ColliderSpec, Facing, MapPoint } from '../app/core/scenes/district
  *   runtime, so the committed fixture is the offline copy, the same
  *   arrangement as `sprite-load-meter.spec.ts` and its real-byte fixture.
  *   Re-run it when a map is re-cut.
- * - The player's collision box is Arcade's: `HubWorldPlayer` sets a 16×16 body
- *   at offset (8,16) on a 32×32 frame, so the body's centre is the walking
- *   sprite's (x, y + 8). Measured against the live scene, not inferred:
- *   walking west into the world bound parks the sprite at x=8 (body left 0)
- *   and walking south into the y=336 rail parks it at y=320 (body bottom 336).
+ * - The player's collision box is Arcade's, and it is the GAME's own: the box
+ *   comes from `walkerBodyBox()` (`shared/class/walker-body.ts`), which is the
+ *   function `HubWorldPlayer` fits its body with, so a change to the walker's
+ *   footprint re-floods every map here instead of drifting away from it. That
+ *   is a 16×16 box centred on the sprite's (x, y + 8) — measured against the
+ *   live scene, not inferred: walking west into the world bound parks the
+ *   sprite at x=8 (body left 0) and walking south into the y=336 rail parks it
+ *   at y=320 (body bottom 336).
+ *
+ *   Which FRAME that box is derived from is a parameter (`mapReach`'s third
+ *   argument), and the answer has to be "it does not matter" — that is the
+ *   Articuno bug, asserted rather than assumed. The walker's frame is per
+ *   species AND per animation (24px for Diglett, 88px for Articuno's Walk,
+ *   120px for its Swing), and the shipped body used to be `frameSize/2 - 8`
+ *   off centre: zero on the 32px frame everything was calibrated against, 28px
+ *   on a legendary. Every reach spec now runs its map twice, on the roster's
+ *   largest and smallest real frames (`sprite-frames.ts`).
  * - The radius is the game's own `BALANCE.walkUpPromptRadiusPx`.
  *
  * The flood is clamped to the map. Arcade's world bounds are the GAME size, so
@@ -85,10 +99,8 @@ import type { ColliderSpec, Facing, MapPoint } from '../app/core/scenes/district
 
 /** Walk-up interaction radius — the scenes' own knob. */
 export const STATION_RADIUS = BALANCE.walkUpPromptRadiusPx;
-/** Arcade body: 16×16, so ±8 from its centre. */
-const HALF_BODY = 8;
-/** Walking sprite (x,y) → body centre. */
-const BODY_DY = 8;
+/** The body a 32×32 frame produces — Phaser's own `__MISSING` size. */
+export const DEFAULT_BODY = walkerBodyBox(32, 32);
 /** Flood-fill resolution in px. Fine enough to find any gap a 16px body fits. */
 const STEP = 2;
 
@@ -208,22 +220,44 @@ export interface MapReach {
     lane(point: MapPoint, into: Facing): Lane;
 }
 
-/**
- * Flood a map from its spawn and return the approach oracle.
- *
- * `spawn` is a SPRITE position (what a scene passes `HubWorldPlayer`), not a
- * body centre — the conversion is this file's business, and getting it wrong
- * silently shifts every route by 8px.
- */
-export function mapReach(fixture: ObstacleFixture, spawn: MapPoint): MapReach {
-    const { mapWidth: mapW, mapHeight: mapH, colliders } = fixture;
+/** The flood itself, for a tool that wants the GRID and not the oracle. */
+export interface ReachGrid {
+    cols: number;
+    rows: number;
+    /** Grid resolution in px. */
+    step: number;
+    /** 1 where the body fits at all. */
+    walkable: Uint8Array;
+    /** 1 where the body fits AND the spawn can walk to it. */
+    open: Uint8Array;
+    /** Does the body centred at these map px overlap a collider or the edge? */
+    blocked(cx: number, cy: number): boolean;
+    /** Sprite position → cell index, or -1 when it is off the grid. */
+    cellAt(point: MapPoint): number;
+}
 
-    /** Does the 16×16 body centred here overlap a collider or leave the map? */
+/**
+ * Flood a map's real collision from a spawn point.
+ *
+ * `mapReach` is the question-answering face of this; `audit-map-collision.ts`
+ * wants the raw grid, because the things IT looks for are the cells nobody
+ * asked about — sealed pockets no station happens to sit in, and free-standing
+ * colliders with reachable ground all the way round them.
+ */
+export function reachGrid(
+    fixture: ObstacleFixture,
+    spawn: MapPoint,
+    body: WalkerBodyBox = DEFAULT_BODY,
+): ReachGrid {
+    const { mapWidth: mapW, mapHeight: mapH, colliders } = fixture;
+    const { dx: BODY_DX, dy: BODY_DY, halfWidth, halfHeight } = body;
+
+    /** Does the body centred here overlap a collider or leave the map? */
     const blocked = (cx: number, cy: number): boolean => {
-        const left = cx - HALF_BODY;
-        const right = cx + HALF_BODY;
-        const top = cy - HALF_BODY;
-        const bottom = cy + HALF_BODY;
+        const left = cx - halfWidth;
+        const right = cx + halfWidth;
+        const top = cy - halfHeight;
+        const bottom = cy + halfHeight;
         if (left < 0 || top < 0 || right > mapW || bottom > mapH) return true;
         for (const c of colliders) {
             if (c.kind === 'rect') {
@@ -252,9 +286,8 @@ export function mapReach(fixture: ObstacleFixture, spawn: MapPoint): MapReach {
         }
     }
 
-    /** Sprite position → flood-fill cell, or -1 when it is off the grid. */
     const cellAt = (point: MapPoint): number => {
-        const gx = Math.floor(point.x / STEP);
+        const gx = Math.floor((point.x + BODY_DX) / STEP);
         const gy = Math.floor((point.y + BODY_DY) / STEP);
         if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return -1;
         return gy * cols + gx;
@@ -288,6 +321,29 @@ export function mapReach(fixture: ObstacleFixture, spawn: MapPoint): MapReach {
             }
         }
     }
+
+    return { cols, rows, step: STEP, walkable, open, blocked, cellAt };
+}
+
+/**
+ * Flood a map from its spawn and return the approach oracle.
+ *
+ * `spawn` is a SPRITE position (what a scene passes `HubWorldPlayer`), not a
+ * body centre — the conversion is this file's business, and getting it wrong
+ * silently shifts every route by 8px.
+ *
+ * `body` is the walker's box, defaulting to the one a 32×32 frame gives.
+ * Pass `walkerBodyBox(width, height)` for a real roster frame to ask the
+ * question for a species of that size; see this file's header.
+ */
+export function mapReach(
+    fixture: ObstacleFixture,
+    spawn: MapPoint,
+    body: WalkerBodyBox = DEFAULT_BODY,
+): MapReach {
+    const grid = reachGrid(fixture, spawn, body);
+    const { blocked, cellAt, open, cols, rows } = grid;
+    const { dx: BODY_DX, dy: BODY_DY } = body;
 
     /** Is this SPRITE position flood-reachable from the spawn? */
     const reached = (point: MapPoint): boolean => {
@@ -324,11 +380,11 @@ export function mapReach(fixture: ObstacleFixture, spawn: MapPoint): MapReach {
             }
 
             // Hold the stick at the station from there.
-            let x = foot.x;
+            let x = foot.x + BODY_DX;
             let y = foot.y + BODY_DY;
-            const targetX = point.x;
+            const targetX = point.x + BODY_DX;
             const targetY = point.y + BODY_DY;
-            const here = (): MapPoint => ({ x, y: y - BODY_DY });
+            const here = (): MapPoint => ({ x: x - BODY_DX, y: y - BODY_DY });
             // Half-pixel keys: the walk is float, and a slide that retraces
             // its own line has to hash to the same cell to be caught.
             const seen = new Set<string>();
@@ -386,7 +442,7 @@ export function mapReach(fixture: ObstacleFixture, spawn: MapPoint): MapReach {
                 for (let gx = 0; gx < cols; gx++) {
                     if (!open[gy * cols + gx]) continue;
                     // The prompt measures sprite→station, so convert back.
-                    const spriteX = gx * STEP + STEP / 2;
+                    const spriteX = gx * STEP + STEP / 2 - BODY_DX;
                     const spriteY = gy * STEP + STEP / 2 - BODY_DY;
                     const dist = Math.hypot(spriteX - point.x, spriteY - point.y);
                     if (dist < closest) closest = dist;

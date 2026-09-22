@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { ColliderSpec } from './district-map';
 import { CELL_PX, propDepth } from '../../../shared/lib/home/furniture-draw';
+import { WALKER_BODY_PX } from '../../../shared/class/walker-body';
 
 /**
  * Crisp world-space text at a fixed camera zoom. The implementation moved to
@@ -180,9 +181,10 @@ export const SHADOW_DEPTH_GAP = 0.001;
 /**
  * A standing Pokémon sprite's `y` to its FEET.
  *
- * `HubWorldPlayer` puts a 16×16 Arcade body at offset (8,16) on a 32×32 frame
- * drawn from its centre, so the part of the leader standing on the ground
- * runs from `sprite.y` to `sprite.y + 16`.
+ * `HubWorldPlayer` puts a 16×16 Arcade body with its TOP edge on `sprite.y`
+ * (`shared/class/walker-body.ts` derives the offset from whatever frame the
+ * sprite is showing), so the part of the leader standing on the ground runs
+ * from `sprite.y` to `sprite.y + 16`.
  *
  * The SAME constant for every Pokémon, deliberately, and not each sprite's
  * own `displayHeight / 2`. PMD frame sizes differ per species AND per
@@ -192,7 +194,7 @@ export const SHADOW_DEPTH_GAP = 0.001;
  * Pokémon are compared, which reduces "who is in front" to "who is further
  * down the map", which is the whole question.
  */
-export const WALKER_FEET_DY = 16;
+export const WALKER_FEET_DY = WALKER_BODY_PX;
 
 /** Depth for a standing Pokémon, from the sprite's own position. */
 export function monDepth(sprite: { y: number }): number {
