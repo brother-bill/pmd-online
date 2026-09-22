@@ -3061,6 +3061,62 @@
                     "sealed": "sealed"
                 }
             }
+        },
+        "wiki": {
+            "comments": {
+                "title": "コメント",
+                "intro": "このガイドへのプレイヤーのメモ — コツ、訂正、質問。だれでも読めますが、投稿には Google アカウントが必要です。",
+                "empty": "まだコメントはありません。最初の一件をどうぞ。",
+                "loading": "コメントを読み込み中…",
+                "loadMore": "コメントをもっと読む",
+                "moreReplies": "返信をもっと読む",
+                "unreachable": "コメントを読み込めませんでした。",
+                "retry": "もう一度試す",
+                "signIn": "Google でログインしてコメントする",
+                "signInHint": "読むだけならログインは不要です。投稿するときだけ必要です。",
+                "posted": "コメントを投稿しました。",
+                "replyPosted": "返信を投稿しました。",
+                "edited": "コメントを更新しました。",
+                "removed": "コメントを削除しました。",
+                "reply": "返信",
+                "replyLabel": "あなたの返信",
+                "replyPost": "返信を投稿",
+                "inReplyTo": "{{name}} への返信",
+                "showReplies": "返信を表示（{{count}}）",
+                "hideReplies": "返信を隠す（{{count}}）",
+                "edit": "編集",
+                "editLabel": "コメントを編集",
+                "editedFlag": "編集済み",
+                "save": "変更を保存",
+                "cancel": "キャンセル",
+                "delete": "削除",
+                "deleteConfirm": "このコメントを削除しますか？返信はそのまま残ります。",
+                "deleteYes": "はい、削除します",
+                "deletedBody": "[削除済み]",
+                "deletedArticle": "削除されたコメント",
+                "compose": {
+                    "label": "コメントを書く",
+                    "placeholder": "コツ、訂正、質問など。",
+                    "post": "コメントを投稿",
+                    "posting": "投稿中…",
+                    "counter": "{{count}} / {{max}} 文字",
+                    "tooLong": "{{over}} 文字オーバーしています。"
+                },
+                "error": {
+                    "cap": "コメントは生涯 {{max}} 件までです。たくさんのコメントをありがとうございました。",
+                    "throttled": "短時間に投稿しすぎです。しばらくしてからもう一度お試しください。",
+                    "signedOut": "ログインの有効期限が切れました。もう一度ログインしてください。",
+                    "gone": "そのコメントはもうありません。",
+                    "notYours": "そのコメントはあなたのものではありません。",
+                    "parentDeleted": "返信しようとしたコメントは削除されました。",
+                    "alreadyDeleted": "そのコメントはすでに削除されています。",
+                    "html": "コメントはプレーンテキストです。HTML タグを外してください。",
+                    "empty": "まず何か書いてください。",
+                    "tooLong": "そのコメントは長すぎます。",
+                    "failed": "うまくいきませんでした。少ししてからもう一度お試しください。",
+                    "offline": "サーバーに届かなかったため、投稿されていません。"
+                }
+            }
         }
     },
     "species": {
