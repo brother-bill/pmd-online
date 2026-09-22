@@ -227,20 +227,26 @@ export async function closeDialogs(page) {
  * Hide the Angular HUD for a clean plate. A style tag, not an API: nothing in
  * the game should grow a "hide the HUD" switch for the benefit of a trailer.
  * `overlays` also hides the CDK layer (dialogs, toasts) — only for shots
- * where no dialog belongs on screen (the sky, the flip-book).
+ * where no dialog belongs on screen (the sky, the flip-book). `hud: false`
+ * keeps the design-space layer (it is where the fishing overlay draws) and
+ * hides only the chat pill.
  */
-export async function setHudHidden(page, hidden, { overlays = false } = {}) {
+export async function setHudHidden(page, hidden, { overlays = false, hud = true } = {}) {
     await page.evaluate(
-        ([h, o]) => {
+        ([h, o, u]) => {
             document.getElementById('title-capture-hide-hud')?.remove();
             if (!h) return;
             const tag = document.createElement('style');
             tag.id = 'title-capture-hide-hud';
-            const sel = ['.overlay-wrapper', 'app-chat-widget', ...(o ? ['app-toast-host', '.cdk-overlay-container'] : [])];
+            const sel = [
+                'app-chat-widget',
+                ...(u ? ['.overlay-wrapper'] : []),
+                ...(o ? ['app-toast-host', '.cdk-overlay-container'] : []),
+            ];
             tag.textContent = `${sel.join(', ')} { visibility: hidden !important; }`;
             document.head.appendChild(tag);
         },
-        [hidden, overlays],
+        [hidden, overlays, hud],
     );
 }
 
