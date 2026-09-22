@@ -16,6 +16,8 @@ import { WIKI_COMMENT_LIMITS } from '@singularity/pmd-contracts';
 import type { WikiComment } from '@singularity/pmd-contracts';
 import { WikiCommentsService } from './wiki-comments.service';
 import type { WikiCommentRefusal } from './wiki-comments.service';
+import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 
 /** One root's thread: what has been loaded of it, and whether it is showing. */
 interface Thread {
@@ -112,6 +114,7 @@ export class WikiCommentsComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly portraits = inject(PortraitLoaderService);
 
     protected readonly bodyMax = WIKI_COMMENT_LIMITS.bodyMax;
     protected readonly lifetimeCap = WIKI_COMMENT_LIMITS.perUserLifetime;
@@ -149,6 +152,23 @@ export class WikiCommentsComponent {
     /** The polite live region: "posted", "deleted", and every refusal. */
     protected readonly notice = signal('');
 
+    // ─── bylines ───
+
+    /**
+     * species → portrait URL, for every author on the page.
+     *
+     * Keyed by SPECIES rather than by comment: a pseudonym's portrait is the
+     * species in its own name, so a thread where one person wrote ten
+     * comments is one fetch, and two different people who happen to share a
+     * species are one fetch as well.
+     */
+    protected readonly portraitUrls = signal<ReadonlyMap<string, string>>(new Map());
+
+    /** Undefined until the art lands, and forever if the species has none. */
+    protected portraitFor(comment: WikiComment): string | undefined {
+        return comment.authorAvatar ? this.portraitUrls().get(comment.authorAvatar) : undefined;
+    }
+
     protected readonly signedIn = computed(() => this.comments.signedIn);
     protected readonly canWrite = computed(() => this.signedIn() && !this.capReached());
 
@@ -167,6 +187,15 @@ export class WikiCommentsComponent {
 
     constructor() {
         void this.reload();
+
+        // One place that loads portraits, for every path that adds a comment
+        // to the page — first page, "load more", an opened thread, a posted
+        // reply. Wiring each of those individually is how one of them ends up
+        // drawing a byline with no face.
+        effect(() => {
+            const shown = [...this.roots(), ...Object.values(this.threads()).flatMap(t => t.items)];
+            void this.loadPortraits(shown);
+        });
 
         // Signing in without leaving the page changes every row: `isMine` is
         // computed per viewer, and it is what the Edit/Delete affordances
@@ -268,6 +297,40 @@ export class WikiCommentsComponent {
         const parent = this.thread(rootId).items.find(item => item.id === comment.parentId);
         if (!parent || parent.deleted) return null;
         return parent.authorName;
+    }
+
+    /**
+     * One static portrait per unseen species (the partner-select pattern):
+     * best-effort, cached by the loader, and a species with no art simply
+     * stays absent from the map so the byline renders as text alone.
+     */
+    private async loadPortraits(comments: readonly WikiComment[]): Promise<void> {
+        const wanted = [
+            ...new Set(
+                comments
+                    .map(comment => comment.authorAvatar)
+                    .filter((species): species is string => !!species),
+            ),
+        ].filter(species => !this.portraitUrls().has(species));
+        if (!wanted.length) return;
+
+        await Promise.all(
+            wanted.map(async species => {
+                try {
+                    const id = getPMDSpriteInfo(species).spriteId;
+                    const { variant } = await this.portraits.getTraitsForVariant(id);
+                    if (!variant || variant.traits.length === 0) return;
+                    const trait =
+                        variant.traits.find(t => t.toLowerCase() === 'normal') ?? variant.traits[0];
+                    await this.portraits.preloadTraits(id, variant, [trait]);
+                    this.portraitUrls.update(map =>
+                        new Map(map).set(species, this.portraits.buildImageUrl(id, variant, trait)),
+                    );
+                } catch {
+                    /* no portrait — the pseudonym still names the author */
+                }
+            }),
+        );
     }
 
     /** First page of roots — also the retry, which is why it resets the list. */
@@ -498,9 +561,7 @@ export class WikiCommentsComponent {
         // and asking a destroyed injector for a service throws NG0205 into
         // nothing that can catch it.
         if (this.destroyRef.destroyed) return;
-        this.injector
-            .get(DialogService)
-            .open(SignInDialogComponent, undefined, { scaled: false });
+        this.injector.get(DialogService).open(SignInDialogComponent, undefined, { scaled: false });
     }
 
     /** Swap a comment for the row the server just returned (edit, delete). */
@@ -511,9 +572,7 @@ export class WikiCommentsComponent {
         const rootId = updated.rootId;
         if (!rootId) return;
         this.patchThread(rootId, {
-            items: this.thread(rootId).items.map(item =>
-                item.id === updated.id ? updated : item,
-            ),
+            items: this.thread(rootId).items.map(item => (item.id === updated.id ? updated : item)),
         });
     }
 

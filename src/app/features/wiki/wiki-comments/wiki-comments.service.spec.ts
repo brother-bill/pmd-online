@@ -21,7 +21,8 @@ const comment: WikiComment = {
     topicId: null,
     parentId: null,
     rootId: null,
-    authorName: 'Riolu',
+    authorName: 'Jolly Riolu #1337',
+    authorAvatar: 'Riolu',
     isMine: true,
     body: 'Noted.',
     deleted: false,
@@ -73,7 +74,7 @@ describe('WikiCommentsService', () => {
 
             const page = await service.listComments();
 
-            expect(page?.items[0].authorName).toBe('Riolu');
+            expect(page?.items[0].authorName).toBe('Jolly Riolu #1337');
             const [url, init] = fetch.mock.calls[0];
             expect(url).toBe(`/api/pmd/wiki/comments?limit=${WIKI_COMMENT_LIMITS.pageDefault}`);
             expect(init.headers).toEqual({});
@@ -163,7 +164,10 @@ describe('WikiCommentsService', () => {
 
             // The validation pipe answers with an array of messages.
             fetch.mockResolvedValue(
-                answer({ message: ['body: ' + WIKI_COMMENT_ERRORS.html, WIKI_COMMENT_ERRORS.html] }, { status: 400 }),
+                answer(
+                    { message: ['body: ' + WIKI_COMMENT_ERRORS.html, WIKI_COMMENT_ERRORS.html] },
+                    { status: 400 },
+                ),
             );
             expect(await service.postComment('plain words')).toEqual({
                 ok: false,
@@ -204,7 +208,14 @@ describe('WikiCommentsService', () => {
             expect(fetch.mock.calls[0][1].method).toBe('PATCH');
 
             fetch.mockClear();
-            const tombstone = { ...comment, deleted: true, body: '', authorName: '', isMine: false };
+            const tombstone = {
+                ...comment,
+                deleted: true,
+                body: '',
+                authorName: '',
+                authorAvatar: null,
+                isMine: false,
+            };
             fetch.mockResolvedValue(answer(tombstone));
             expect(await service.deleteComment(comment.id)).toEqual({
                 ok: true,
