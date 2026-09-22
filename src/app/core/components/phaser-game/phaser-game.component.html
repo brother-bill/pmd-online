@@ -1,6 +1,12 @@
 <div id="game-container">
     <!-- Canvas Injected Here -->
     <app-ui-overlay *ngIf="uiOverlayReady$ | async"></app-ui-overlay>
+    <!-- The intro film (doc 40 §3). Declared here so this file stays the
+         one place that says what sits above the canvas; the <video> inside
+         is built and torn down by TitleVideoService, because it outlives
+         the three Phaser scenes that hand it between them. Empty and
+         invisible on every load after the intro has finished. -->
+    <div #introLayer class="intro-layer-host"></div>
 </div>
 <!-- Virtual gamepad, touch devices only. Portrait: sibling below the canvas
      (flex column, see SCSS). Landscape: fixed translucent overlays. -->

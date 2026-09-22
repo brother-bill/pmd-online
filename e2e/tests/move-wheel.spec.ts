@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Move wheel layout guard (hold Q).
@@ -11,7 +12,7 @@ import type { Browser, Page } from '@playwright/test';
  * smaller than the boxes it held.
  */
 async function enterDungeon(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));

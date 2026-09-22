@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Turn-pacing probe + regression guard.
@@ -54,7 +55,7 @@ interface PacingReport {
 }
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

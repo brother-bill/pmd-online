@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Team Talk: legible on a 2K monitor, and honest about needing a party.
@@ -32,25 +33,25 @@ import type { Browser, Page } from '@playwright/test';
  *    rendered DOM plus its accessibility wiring (4.1.2). The bubble-crispness
  *    half of the same playtest lives in `chat-bubble-crispness.spec.ts`.
  *
- * Also confirmed here, unchanged: a sent line bubbles over your own Pokemon
- * in the square (hub-world.scene.ts's CHAT_BUBBLE handler). The bubbles are
- * timed canvas text, so it is read through `__pmdTestApi.chatBubbleCount()`,
- * the same way `hubChatter` reads the ambient layer.
- *
- * 3. **Sending closes the composer (PR #201, 2026-09-21).** Owner: "once you
+ * 3. **Sending closes the composer (#201, 2026-09-21).** Owner: "once you
  *    send the input, it should close the text input and go back to the very
  *    transparent background view." The widget has two states now — composing
  *    and RESTING — and `sendTeamTalk` ends the composing one
  *    (`chat-widget.component.ts`, `onInputKeydown` → `sendTeamTalk` →
- *    `closePanel`). In the SQUARE, resting is the pill: the panel only keeps
+ *    `closePanel`). In the SQUARE, resting is the PILL: the panel only keeps
  *    a transparent log behind it while a dungeon run is active
  *    (`!chat.panelOpen() && !store.dungeonActive()` in the template), so
  *    after Enter there is no `.chat-log` on screen to read the sent line out
- *    of. This file used to assert the line straight off the still-open panel,
- *    which is why it went red on `main`; it now asserts the composer CLOSED,
+ *    of. This file used to assert the line straight off the still-open panel
+ *    and went red the day #201 landed; it asserts the composer CLOSED now,
  *    then re-opens it with the same key a player would and reads the
  *    transcript there — which is also where `logEntry` is measured, the one
  *    state that renders a chat row at all in the hub.
+ *
+ * Also confirmed here, unchanged: a sent line bubbles over your own Pokemon
+ * in the square (hub-world.scene.ts's CHAT_BUBBLE handler). The bubbles are
+ * timed canvas text, so it is read through `__pmdTestApi.chatBubbleCount()`,
+ * the same way `hubChatter` reads the ambient layer.
  *
  * Canvas + CDN test (the square has to actually load), so it skips itself
  * when the asset host is unreachable, like dungeon-run.spec.ts. Fleet agent
@@ -107,7 +108,7 @@ type MeasuredKey = keyof typeof MEASURED;
 async function waitForTestApi(page: Page): Promise<void> {
     // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P/WebSocket
     // connections open indefinitely, so 'networkidle' never resolves here.
-    await page.goto('/', { waitUntil: 'load' });
+    await page.goto(APP_URL, { waitUntil: 'load' });
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
 }
@@ -306,22 +307,33 @@ async function measurePass(
                 )
                 .toBeGreaterThan(0);
 
-            // ── and the composer got out of the way (PR #201) ──────────
-            // Read second, for the same reason the bubble is read first: this
-            // one auto-retries, the bubble expires.
-            await expect(panel, 'sending returns the widget to resting').toBeHidden();
+            // Sending put the composer away, and the log lives inside it
+            // (owner 2026-09-21, #201: "once you send the input, it should
+            // close the text input and go back to the very transparent
+            // background view"). Assert that, then re-open the panel the way
+            // a player would — the line is in the transcript either way, and
+            // the transcript is what the last measurement needs on screen.
+            await expect(panel, 'a sent line closes the composer (#201)').toBeHidden();
+            // ...and name what resting IS here, because the square's answer is
+            // not the dungeon's: the template renders the pill INSTEAD of the
+            // panel outside a run (`!panelOpen() && !dungeonActive()`), so the
+            // transparent log #201 describes is a dungeon-only state. A panel
+            // that merely went transparent would pass the line above.
             await expect(
                 live.locator('.chat-pill'),
-                'resting in the square IS the pill — the panel is only kept, transparent, in a dungeon',
+                'resting in the square is the pill, not a faded panel',
             ).toBeVisible();
-
-            // The line is not lost with the panel: the same key brings the
-            // composer back with the transcript in it.
             await live.keyboard.press('y');
-            await expect(panel, 'Y re-opens the composer after a send').toBeVisible();
-            const entry = live.locator('.chat-log .line').last();
-            await expect(entry).toContainText('meet me by the gate');
-            measured.logEntry = (await fontPx(live, MEASURED.logEntry))!;
+            await expect(panel).toBeVisible();
+
+            // By TEXT, not `.last()`: the transcript carries the dungeon log
+            // and any party/system line too, so "the newest row" is not
+            // necessarily ours the moment anything else has something to say.
+            const entry = live.locator('.chat-log .line', { hasText: 'meet me by the gate' });
+            await expect(entry).toHaveCount(1);
+            measured.logEntry = Number.parseFloat(
+                await entry.evaluate(el => getComputedStyle(el).fontSize),
+            );
 
             return measured;
         } finally {

@@ -24,7 +24,7 @@ const { chromium } = require(
 const BASE = process.argv[2] || 'http://127.0.0.1:4201';
 
 async function boot(page) {
-    await page.goto(BASE + '/?debug');
+    await page.goto(BASE + '/?debug&title=0');
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!window.__pmdTestApi, { timeout: 60000 });
     await page.evaluate(() => window.__pmdTestApi.completeQuiz('Docile', 'Charmander'));

@@ -7,6 +7,7 @@ import {
     type Box,
 } from '@pmd-app/shared/lib/rendering/proportional-rendering';
 import { MAX_UI_MAGNIFICATION } from '@pmd-app/shared/config/ui-scale.config';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Proportional-rendering probe (epic: "the game renders equivalently at any
@@ -130,7 +131,7 @@ interface Sample {
 async function waitForTestApi(page: Page): Promise<void> {
     // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P/WebSocket
     // connections open indefinitely, so 'networkidle' never resolves here.
-    await page.goto('/', { waitUntil: 'load' });
+    await page.goto(APP_URL, { waitUntil: 'load' });
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
 }

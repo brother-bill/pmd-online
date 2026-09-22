@@ -1,4 +1,4 @@
-import { Injectable, Injector, inject, isDevMode } from '@angular/core';
+import { Injectable, inject, isDevMode } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
@@ -194,14 +194,6 @@ export class TestApiService {
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly gallery = inject(AssetGalleryService);
-    /**
-     * For services this file must NOT import statically. `ParticleLoaderService`
-     * pulls Phaser in, and the jsdom unit suites that (transitively) import
-     * `AppComponent` reach this file — the same rule the store/turn-system
-     * imports at the top of the file follow. `movesUsingFallback` resolves it
-     * through here after an `await import()`.
-     */
-    private readonly injector = inject(Injector);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -333,6 +325,30 @@ export class TestApiService {
              * Null when no run is live.
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
+            /**
+             * Is the floor LIVE — will `useMove`/`waitTurn` reach the round
+             * loop, or be dropped on the floor?
+             *
+             * The gate every dungeon probe actually wants, and the one the
+             * store cannot give it. `dungeonState().phase` reads 'player'
+             * from the moment `startDungeon()` runs, which is before the
+             * scene has built a turn engine; `dungeonActive` and
+             * `floorNumber` flip mid-`advanceFloor`, while the engine is
+             * still being rebuilt. This is true only once the engine's own
+             * loop has reached the leader's prompt and taken up its action
+             * subscription (`PlayerEntityAdapter.acceptsActions`), and false
+             * again the moment a floor advance locks input.
+             *
+             * Two races it retires, both of which read as "the probe is
+             * flaky" and neither of which is:
+             *  - a move submitted into a Subject with no subscriber yet
+             *    (`move-vfx-and-floor-card`: the swing simply never happened);
+             *  - a second `advanceFloor()` issued into a rebuild that has
+             *    already bumped the store's floor number, which re-enters the
+             *    scene's advance and skips the floor the probe is waiting for
+             *    (`pit-mode`, under `--workers=4`).
+             */
+            playerPromptReady: () => this.turnEngine?.playerAcceptsActions() ?? false,
             /**
              * The live floor tile at (x, y): its DmaType, which secondary
              * terrain this dungeon runs, and whether the LEADER may stand
@@ -1654,75 +1670,26 @@ export class TestApiService {
             clearParticleLog: () => void (this.particleEvents.length = 0),
 
             /**
-             * Every move that is STILL living on its type's fallback burst
-             * (doc 30 §1.7) — the `fallback` tier `pnpm run audit:move-vfx`
-             * counts, computed in the BROWSER against the manifest this
-             * client actually loaded.
+             * A move of `type` whose particle the LIVE manifest does NOT
+             * carry — i.e. one that still exercises the type fallback
+             * (doc 30 §1.7). `{ move, key, fallbackKey }`, or null once the
+             * type has no unauthored move left.
              *
-             * It exists because a probe for "a move with no sheet renders
-             * its type fallback" cannot name a move: PR #221 authored 137
-             * particleKeys in one pass and took Fire Punch — the move
-             * `move-vfx-and-floor-card.spec.ts` had hard-coded — off this
-             * list, so the spec asserted something the product had stopped
-             * doing. A caller picks from what this returns instead, and the
-             * next authoring pass moves the pick rather than breaking it.
+             *   __pmdTestApi.sheetlessMove('Fire')
+             *   // { move: 'Fire Lash', key: 'Fire_Lash', fallbackKey: 'Ember.None' }
              *
-             * The rows carry what a caller needs to choose safely as well as
-             * what to assert: `animationType`/`range` because only a melee
-             * front-1 whiff is guaranteed to burst with nothing in range
-             * (combat-vfx.ts), `charge` because a two-turn move's first use
-             * spends the turn charging, and `beamFallbackKey` because an
-             * Electric miss draws a BEAM instead of the burst
-             * (play-particle-event.ts). Empty once every move has real art —
-             * which is the goal, not a failure.
+             * Exists so a probe never carries a COPY of that set: it shrinks
+             * every time someone authors a `particleKey` (#221 authored 137
+             * at once), and a hard-coded move silently stops testing the
+             * fallback the day its sheet lands. Null outside a dungeon.
              */
-            movesUsingFallback: async () => {
-                const [{ PMD_MOVE_DATA }, adapter, { ParticleLoaderService }] = await Promise.all([
-                    import('../../../shared/lib/pokemon-data/pmd-move-data.generated'),
-                    import('../../../shared/lib/pokemon-data/pmd-move-adapter'),
-                    import('../../../shared/lib/dungeon/particle/particle-loader.service'),
-                ]);
-                const loader = this.injector.get(ParticleLoaderService);
-                // The manifest is loaded by the scene that renders particles;
-                // an empty list here would otherwise read as "every move has
-                // art" rather than "nothing was asked yet".
-                if (loader.list().length === 0) return null;
-                const rows = [];
-                for (const id of Object.keys(PMD_MOVE_DATA)) {
-                    const move = adapter.getPMDMove(id);
-                    if (!move.particleKey) continue;
-                    const { keys, usedFallback } = loader.resolveKeysWithFallback(
-                        move.particleKey,
-                        move.particleFallbackKey,
-                    );
-                    if (!usedFallback) continue;
-                    rows.push({
-                        id,
-                        name: move.name,
-                        type: move.type,
-                        category: move.category,
-                        range: move.range,
-                        animationType: move.animationType,
-                        /** What the swing ASKS for — the key on the wire. */
-                        particleKey: move.particleKey,
-                        /** The type burst that rides with it as the fallback. */
-                        fallbackKey: move.particleFallbackKey,
-                        /** What this client's manifest resolves that burst to. */
-                        resolvedFallback: keys[0],
-                        beamKey: move.beamKey,
-                        beamFallbackKey: move.beamFallbackKey,
-                        // `getPMDMove` walks generations back for moves gen 9
-                        // dropped (Cut); the dex flag has to walk with it.
-                        charge: (() => {
-                            for (let g = 9; g >= 3; g--) {
-                                const dex = adapter.pmdGenerations.get(g).moves.get(id);
-                                if (dex) return !!dex.flags.charge;
-                            }
-                            return false;
-                        })(),
-                    });
-                }
-                return rows.sort((a, b) => a.name.localeCompare(b.name));
+            sheetlessMove: (type: string) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugSheetlessMove?: (
+                        type: string,
+                    ) => { move: string; key: string; fallbackKey: string } | null;
+                };
+                return scene?.debugSheetlessMove?.(type) ?? null;
             },
 
             /** Rolling log of ENTITY_DAMAGED events — damage-number probes. */

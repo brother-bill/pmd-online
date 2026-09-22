@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * The Pit (endless mode, pit-config): entered from the Dungeon Gate once
@@ -10,7 +11,7 @@ import type { Page } from '@playwright/test';
  */
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }
@@ -92,14 +93,19 @@ test.describe('the pit (endless mode)', () => {
         await pitRow.click();
 
         // Floor 1: pit run live, wearing the FIRST registry dungeon, and
-        // the player is a level-5 copy — not the level-23 original
+        // the player is a level-5 copy — not the level-23 original.
+        //
+        // `playerPromptReady()` rather than the store's own flags: those go
+        // true while the scene is still building the floor, and this spec
+        // then drives five floor advances off them (see the loop below).
         await page.waitForFunction(
             () => {
                 const api = (window as any).__pmdTestApi;
                 return (
                     api.runState().isPit &&
                     api.dungeonState().dungeonActive &&
-                    api.dungeonState().player !== null
+                    api.dungeonState().player !== null &&
+                    api.playerPromptReady()
                 );
             },
             { timeout: 60_000 },
@@ -116,7 +122,19 @@ test.describe('the pit (endless mode)', () => {
         expect(entry.level).toBe(5);
         expect(entry.species).toBe('Charmander');
 
-        // Descend past the segment boundary: floors 2..6
+        // Descend past the segment boundary: floors 2..6.
+        //
+        // Each advance waits for the NEXT floor to be LIVE, not merely
+        // counted. `advanceFloor()` emits the same FLOOR_ADVANCED the stairs
+        // do, and the scene's handler bumps the store's floor number partway
+        // through its rebuild — well before it has an engine again. Waiting
+        // on the number alone therefore hands the next iteration a scene that
+        // is still tearing down, and the second emit re-enters
+        // `performFloorAdvance` on top of the first: the store advances twice,
+        // the walk-past floor never equals `target`, and a probe that was
+        // only ever slow dies at a 60s `waitForFunction` instead. That is how
+        // this test failed under `--workers=4` and passed alone; there is no
+        // clock in the fix, only the engine saying it has taken the floor up.
         for (let i = 0; i < 5; i++) {
             const target = i + 2;
             await page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
@@ -125,7 +143,8 @@ test.describe('the pit (endless mode)', () => {
                     const api = (window as any).__pmdTestApi;
                     return (
                         api.dungeonState().floorNumber === floor &&
-                        api.dungeonState().dungeonActive
+                        api.dungeonState().dungeonActive &&
+                        api.playerPromptReady()
                     );
                 },
                 target,
