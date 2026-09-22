@@ -1,0 +1,66 @@
+{
+    "$comment": [
+        "The edit list for the title intro — the ONE place its timings live.",
+        "timeline: clips laid end to end. `at` is where the clip starts in the film (s), `in`/`out` trim the captured clip (s from its start). stitch.sh refuses gaps and overlaps.",
+        "subtitles: `at`/`until` are film time. `{name}` is filled from capture/numbers.json (the registries, read at capture time — never a hand-typed count).",
+        "flipbook: the dungeon beat is assembled from stills, one per registry entry, in registry order. `hold` dungeons stay up for `holdFrames`; every other one is on screen for `flipFrames`.",
+        "shots: what capture.mjs films for each beat. Durations there are FILM seconds, so a shot always yields at least the frames its timeline slot needs."
+    ],
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "duration": 19.0,
+    "song": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+    "fade": { "start": 18.0, "duration": 1.0 },
+    "font": {
+        "name": "DejaVu Sans",
+        "dir": "/usr/share/fonts/truetype/dejavu"
+    },
+
+    "timeline": [
+        { "clip": "hub",      "in": 0.0, "out": 3.0, "at": 0.0 },
+        { "clip": "dungeons", "in": 0.0, "out": 5.0, "at": 3.0 },
+        { "clip": "casino",   "in": 0.3, "out": 0.8, "at": 8.0 },
+        { "clip": "coin",     "in": 0.3, "out": 0.7, "at": 8.5 },
+        { "clip": "stadium",  "in": 0.5, "out": 1.1, "at": 8.9 },
+        { "clip": "boss",     "in": 0.0, "out": 0.7, "at": 9.5 },
+        { "clip": "fishing",  "in": 0.3, "out": 0.8, "at": 10.2 },
+        { "clip": "dojo",     "in": 0.3, "out": 0.7, "at": 10.7 },
+        { "clip": "post",     "in": 0.3, "out": 0.7, "at": 11.1 },
+        { "clip": "home",     "in": 0.0, "out": 0.5, "at": 11.5 },
+        { "clip": "mp-hub",     "in": 0.0, "out": 2.0, "at": 12.0 },
+        { "clip": "mp-dungeon", "in": 0.0, "out": 2.0, "at": 14.0 },
+        { "clip": "mp-boss",    "in": 0.0, "out": 3.0, "at": 16.0 }
+    ],
+
+    "subtitles": [
+        { "at": 3.2,  "until": 5.3,  "style": "big",  "text": "{dungeons} dungeons" },
+        { "at": 8.0,  "until": 8.5,  "style": "line", "text": "Blackjack" },
+        { "at": 8.5,  "until": 8.9,  "style": "line", "text": "& coin toss" },
+        { "at": 8.9,  "until": 9.5,  "style": "line", "text": "The Stadium rave" },
+        { "at": 9.5,  "until": 10.2, "style": "line", "text": "Legendary bosses" },
+        { "at": 10.2, "until": 10.7, "style": "line", "text": "Fishing" },
+        { "at": 10.7, "until": 11.1, "style": "line", "text": "The dojo" },
+        { "at": 11.1, "until": 11.5, "style": "line", "text": "Trade Post" },
+        { "at": 11.5, "until": 12.0, "style": "line", "text": "Build & decorate" },
+        { "at": 10.0, "until": 12.0, "style": "stats", "text": "{dungeons} dungeons · {pokemon} Pokémon · every generation\\N{moves} moves · {items} items · stats & IQ" },
+        { "at": 12.15, "until": 14.6, "style": "big",  "text": "MULTIPLAYER" },
+        { "at": 14.8,  "until": 17.9, "style": "line", "text": "Team ranks · Story · Dailies · Weekly raids" }
+    ],
+
+    "flipbook": {
+        "clip": "dungeons",
+        "flipFrames": 1,
+        "holdFrames": 12,
+        "hold": ["tiny-woods", "mt-steel", "sky-tower", "hall-of-origin"],
+        "nameSubtitles": true
+    },
+
+    "shots": {
+        "hub": {
+            "flight": { "fromX": 330, "fromY": 250, "toX": 480, "toY": 400, "fromZoom": 2.05, "zoom": 3.2, "ms": 3200, "ease": "Sine.easeInOut" },
+            "tailSeconds": 0.2
+        },
+        "dungeons": { "zoom": 2 }
+    }
+}
