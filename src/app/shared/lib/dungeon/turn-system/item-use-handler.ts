@@ -8,9 +8,17 @@ import type {
 } from '../../../config/item-registry';
 import { EventBus, AppEvents } from '../../../events';
 import { itemNeedsPartyTarget } from '../../items/item-target';
+// `pmdGenerations` is gone from here on purpose: the learnset read the TM
+// path used to do inline is `canLearnMove` now, so the bag menu's "can't
+// learn it" row and this file's refusal ask one function (doc 03 §5).
 import { applyLevelUps, canLearnMove, xpForLevel } from '../progression';
-import type { DungeonTurnStore } from './dungeon-turn.store';
-import type { DungeonEntity, StatusType, TurnEngineContext } from './entity-types';
+import type { DownedTeammate, DungeonTurnStore } from './dungeon-turn.store';
+import type {
+    DungeonEntity,
+    GridPosition,
+    StatusType,
+    TurnEngineContext,
+} from './entity-types';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
 import { isMuzzled, statusBeamKey } from './status-engine';
@@ -240,6 +248,12 @@ export class ItemUseHandler {
                 return !!item && !item.pickedUp;
             })
             : undefined;
+        // A Reviver Seed thrown at the body (doc 10 §5, owner 2026-09-21 —
+        // "just throw the reviver seed at the corpse"). A downed teammate is
+        // NOT an entity on anybody's grid, so `targets` can never contain
+        // one: the flight has to be asked about the shared downed list
+        // separately, and the seed stops at the first body it reaches.
+        const body = this.downedTeammateOnPath(def, path, targets);
 
         context.addMessage('dungeon.log.item.threw', {
             name: entity.speciesName,
@@ -250,11 +264,27 @@ export class ItemUseHandler {
         EventBus.emit(AppEvents.ITEM_THROWN, {
             itemKey,
             from: { ...entity.position },
-            to: rest ?? landing,
+            to: body ? { x: body.x, y: body.y } : rest ?? landing,
             pierce,
             animate: animation => { animations.push(animation); },
         });
         await Promise.all(animations);
+        if (body) {
+            // The seed breaks on the body rather than landing as loot: it is
+            // spent here and the SCENE turns it into the host-ordered revive
+            // (and refunds it if the host says they are already up).
+            this.store.removeFromInventory(itemKey);
+            context.addMessage('dungeon.log.party.peer-revive-sent', {
+                item: itemName,
+                name: body.name,
+            });
+            EventBus.emit(AppEvents.PEER_REVIVE_REQUEST, {
+                peerId: body.peerId,
+                itemKey,
+                thrown: true,
+            });
+            return true;
+        }
         if (targets.length === 0) {
             // Nothing in the flight path: the item lands on the last open
             // tile — for a straight throw that's the tile hugging the wall
@@ -333,9 +363,78 @@ export class ItemUseHandler {
     // ─── effect executors (doc 06 §4) ───
 
     /**
+     * Use a reviving item on a DOWNED teammate, chosen in the bag (doc 10
+     * §5, owner 2026-09-21 — "use and choose a teammate"). No range gate:
+     * the picker is the aim.
+     *
+     * The seed is spent HERE — the bag is this handler's business — and the
+     * intent is the scene's, because only it can talk to the floor host and
+     * only it can put the seed back when the host refuses. `false` means
+     * nothing was spent: no such item, not a reviving one, or that teammate
+     * is not on the store's downed list (the bag menu only offers bodies that
+     * are, so this is the race-with-a-revive guard rather than the UI's).
+     *
+     * Deliberately NOT gated by Muzzled (doc 30 §1.1), on the same reading
+     * `throwItem` already takes: the seed goes in the TEAMMATE's mouth, and a
+     * muzzle on your own face has nothing to say about that. `useItem` is the
+     * path that means "eat this yourself", and that is where the gate lives.
+     */
+    useReviveOnTeammate(
+        itemKey: string,
+        peerId: string,
+        context: TurnEngineContext,
+    ): boolean {
+        if (!this.hasItem(itemKey, context)) return false;
+        const def = getItemDef(itemKey);
+        if (!def || def.effect.kind !== 'revive') return false;
+        const body = this.store.downedTeammates().find(p => p.peerId === peerId);
+        if (!body) return false;
+        this.store.removeFromInventory(itemKey);
+        context.addMessage('dungeon.log.party.peer-revive-sent', {
+            item: def.name,
+            name: body.name,
+        });
+        EventBus.emit(AppEvents.PEER_REVIVE_REQUEST, { peerId, itemKey });
+        return true;
+    }
+
+    /**
+     * The first fallen teammate this throw reaches, if the item can revive
+     * one at all. Undefined for every other item and every throw that hits a
+     * standing body first — a live target is closer to the thrower than a
+     * body further down the same line, so the entity wins that tie.
+     */
+    private downedTeammateOnPath(
+        def: ItemDef,
+        path: readonly GridPosition[],
+        targets: readonly DungeonEntity[],
+    ): DownedTeammate | undefined {
+        if (def.effect.kind !== 'revive') return undefined;
+        const downed = this.store.downedTeammates();
+        if (downed.length === 0) return undefined;
+        // path[0] is the thrower's own tile — a seed dropped on your own feet
+        // revives nobody.
+        for (let step = 1; step < path.length; step++) {
+            const tile = path[step];
+            const hitsEntityHere = targets.some(
+                t => t.position.x === tile.x && t.position.y === tile.y,
+            );
+            if (hitsEntityHere) return undefined;
+            const body = downed.find(p => p.x === tile.x && p.y === tile.y);
+            if (body) return body;
+        }
+        return undefined;
+    }
+
+    /**
      * Apply a teammate's thrown supportive item to OUR live player — the
      * receiving end of the itemHitPeer intent. The thrower already paid
      * the item; only the effect lands here.
+     *
+     * A REVIVE is deliberately not in `isSupportiveEffect`: a standing
+     * teammate cannot be revived, so a seed that hits one bounces (the line
+     * the thrower already gets), and the downed case never comes through here
+     * — it has no entity to hit and rides PEER_REVIVE_REQUEST instead.
      */
     async applyPeerThrownItem(
         itemKey: string,

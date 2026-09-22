@@ -845,6 +845,14 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             // optimistic sprite (floor-sync onMoveRejected).
             return next;
 
+        case 'reviveRejected':
+            // Nothing to undo: the refusal means the reducer never put this
+            // body on (or took it off) the `downed` list for this intent.
+            // The event consumes its seq so it is ordered and gap-checked,
+            // and the REVIVER's scene refunds the seed it already spent
+            // (floor-sync onReviveRejected).
+            return next;
+
         case 'itemClaimRejected':
             // Same shape as moveRejected: the tile's ledger instance is
             // ALREADY marked `by` the winner, so there is nothing to

@@ -1781,6 +1781,25 @@ export class TestApiService {
                 this.turnEngine?.debugThrowItem(itemKey, direction as never) ?? false,
 
             /**
+             * Co-op revive probes (doc 10 §5), the two halves of it:
+             *
+             *  - `downSelf` puts THIS client on the floor through the real
+             *    faint path, so the party gets the host-ordered `peerFainted`
+             *    a real KO would produce.
+             *  - `downedTeammates` is what the teammate can then see — the
+             *    same list the minimap marks and the bag's revive picker
+             *    offers, so a probe asserts the NOTICE rather than guessing
+             *    from a ghost's alpha.
+             *  - `reviveTeammate` spends a bag seed on one of them through
+             *    the real action path (the picker's own intent).
+             */
+            downSelf: async () => (await this.turnEngine?.debugDownSelf()) ?? false,
+            downedTeammates: () => this.store.downedTeammates(),
+            reviveTeammate: (peerId: string, itemKey = 'reviver_seed') => {
+                this.actionService.submitAction({ type: 'useItem', itemKey, targetPeerId: peerId });
+            },
+
+            /**
              * Trigger the in-battle mega evolution through the real action
              * path (same intent the ground menu's "Mega Evolve" submits) —
              * requires the player idle at the action prompt and eligible.

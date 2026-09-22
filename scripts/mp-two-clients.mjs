@@ -32,6 +32,7 @@
  *   node scripts/mp-two-clients.mjs --boss          # + the boss-arena spawn scenario
  *   node scripts/mp-two-clients.mjs --headless --watch --seconds 90
  *   node scripts/mp-two-clients.mjs --dungeon --dupe-probe   # thrown-gift dupe
+ *   node scripts/mp-two-clients.mjs --dungeon --revive       # co-op revive
  *
  * Flags:
  *   --url <u>       default http://localhost:4201
@@ -49,6 +50,9 @@
  *                   (`__pmdTestApi.advanceFloor`) — the floor-rebuild path
  *                   the owner's "usually when entering a new floor" names
  *   --dupe-probe    (with --dungeon) run the thrown-gift duplication check
+ *   --revive        (with --dungeon) run the co-op revive scenario: A goes
+ *                   down away from B, B must be TOLD and must be able to
+ *                   revive from the bag without walking to the body
  *   --reload        reload B and report whether it rejoins on its own
  *   --kill-host     close whichever client holds the floor, and report who
  *                   takes over (use with --dungeon)
@@ -67,6 +71,8 @@
  *    answer and no human worth making watch for it.
  *  - `--boss` takes both into a boss arena and compares where the cutscene
  *    left them, which is the one bug a screenshot of ONE client cannot show.
+ *  - `--revive` drives the co-op revive end to end (doc 10 §5): the notice,
+ *    the bag picker, and the refund when the host refuses.
  */
 
 import { createRequire } from 'node:module';
@@ -131,6 +137,7 @@ const DUNGEON = flag('dungeon') || ITEMS || BOSS;
 const WALK = flag('walk');
 const ADVANCE = Number(opt('advance', '0'));
 const DUPE_PROBE = flag('dupe-probe');
+const REVIVE = flag('revive');
 const RELOAD = flag('reload');
 const KILL_HOST = flag('kill-host');
 const QUIET = flag('quiet');
@@ -564,7 +571,7 @@ async function main() {
             // so returning here would silently skip it.
             if (
                 !WATCH && SECONDS === 0 && !BOSS &&
-                !RELOAD && !KILL_HOST && !DUPE_PROBE && !WALK && ADVANCE <= 0
+                !RELOAD && !KILL_HOST && !DUPE_PROBE && !REVIVE && !WALK && ADVANCE <= 0
             ) {
                 await browser.close();
                 return;
@@ -583,7 +590,7 @@ async function main() {
             console.log('\n  all boss-spawn steps passed\n');
             if (
                 !WATCH && SECONDS === 0 &&
-                !RELOAD && !KILL_HOST && !DUPE_PROBE && !WALK && ADVANCE <= 0
+                !RELOAD && !KILL_HOST && !DUPE_PROBE && !REVIVE && !WALK && ADVANCE <= 0
             ) {
                 await browser.close();
                 return;
@@ -796,6 +803,22 @@ async function main() {
             );
     }
 
+    if (REVIVE) {
+        if (!DUNGEON) {
+            note('--revive needs --dungeon (somebody has to fall on a shared floor)');
+        } else {
+            const failures = await runReviveScenario(a, b);
+            await browser.close();
+            if (failures.length) {
+                console.log(`\n  ${failures.length} revive step(s) FAILED\n`);
+                for (const f of failures) console.log(`      ${f}`);
+                process.exit(1);
+            }
+            console.log('\n  all revive steps passed\n');
+            return;
+        }
+    }
+
     if (DUPE_PROBE) {
         if (!DUNGEON) {
             note('--dupe-probe needs --dungeon (it throws an item on a shared floor)');
@@ -821,6 +844,161 @@ async function main() {
     }
     note('both clients are open — play them against each other. Ctrl-C to stop.');
     await new Promise(() => {});
+}
+
+// ── the co-op revive scenario ───────────────────────────────────────────────
+/**
+ * "team mate is down notice, or being able to interact with their corpse that
+ * we can walk past to give a reviver seed. Or if it's simpler, just throw the
+ * reviver seed at the corpse, or use and choose a teammate." — owner,
+ * 2026-09-21.
+ *
+ * Before this, a teammate could only be revived by STEPPING ONTO THE EXACT
+ * TILE they fell on while carrying a seed, and nothing told anybody a player
+ * had gone down at all (`onPeerFainted` had no subscriber). The owner died out
+ * of their friend's sight and was never asked to help — which is precisely
+ * what this drives: A falls AWAY from B, and B has to learn about it and be
+ * able to act on it from where it is standing.
+ *
+ * Five questions, in the order a rescue happens (doc 10 §5):
+ *
+ *   1. A goes down through the real faint path, out of reach of B
+ *   2. B is TOLD — the log line, and the body on B's marker list
+ *   3. B revives from the BAG, at range, and the seed is spent
+ *   4. A is back on its feet and knows who did it
+ *   5. a second seed on a standing teammate is REFUSED and refunded
+ *
+ * Not covered here, on purpose: throwing the seed at the body. Arranging a
+ * clean line of fire between two live clients is its own fight, and the
+ * flight-path half is pinned by `item-use-handler.spec.ts`
+ * ("a seed thrown onto the body revives instead of landing as loot").
+ */
+async function runReviveScenario(a, b) {
+    const failures = [];
+    const check = (label, ok, detail = '') => {
+        console.log(`  ${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+        if (!ok) failures.push(`${label}${detail ? ` — ${detail}` : ''}`);
+    };
+    const view = c =>
+        c.page.evaluate(() => ({
+            selfId: window.__pmdTestApi.partyState().selfId,
+            hp: window.__pmdTestApi.dungeonState().player?.stats?.hp ?? null,
+            maxHp: window.__pmdTestApi.dungeonState().player?.stats?.maxHp ?? null,
+            at: window.__pmdTestApi.dungeonState().player?.position ?? null,
+            bag: window.__pmdTestApi.dungeonState().inventory ?? [],
+            downed: window.__pmdTestApi.downedTeammates(),
+            messages: window.__pmdTestApi.dungeonState().messages ?? [],
+        }));
+    const seeds = v => v.bag.reduce((n, i) => (i.itemKey === 'reviver_seed' ? n + i.count : n), 0);
+    const said = (v, re) => v.messages.some(m => re.test(m));
+    /** Poll, never sleep: every step here is an intent and an ordered event. */
+    const settles = async (c, fn, label, timeout = 15_000) => {
+        const deadline = Date.now() + timeout;
+        for (;;) {
+            const v = await view(c);
+            if (fn(v)) return v;
+            if (Date.now() > deadline) {
+                note(`timed out waiting for ${label}`);
+                return null;
+            }
+            await new Promise(r => setTimeout(r, 250));
+        }
+    };
+
+    console.log('\n  ── co-op revive: the notice, the bag, the refund ──\n');
+
+    // Enemies out of it: what is under test is the rescue, not whether the
+    // round gate let somebody act this second.
+    for (const c of [a, b]) {
+        await c.page.evaluate(() => window.__pmdTestApi.clearEnemies());
+    }
+
+    // Step B away so nothing here can be the old walk-onto-the-tile path.
+    // Four steps is beyond any plausible "interact with the body" range and
+    // still inside one room, so B never needs the corridor.
+    for (let i = 0; i < 4; i++) {
+        await b.page.evaluate(() => document.activeElement?.blur?.());
+        await b.page.keyboard.press('ArrowLeft');
+        await new Promise(r => setTimeout(r, 300));
+    }
+
+    const before = { a: await view(a), b: await view(b) };
+    const apart =
+        before.a.at && before.b.at
+            ? Math.max(
+                Math.abs(before.a.at.x - before.b.at.x),
+                Math.abs(before.a.at.y - before.b.at.y),
+            )
+            : 0;
+    check('the two players are not on the same tile', apart > 0,
+        `${apart} tiles apart (A ${before.a.at?.x},${before.a.at?.y} · B ${before.b.at?.x},${before.b.at?.y})`);
+
+    // ── 1: A falls, through the real faint path ─────────────────────────
+    const seedsA = seeds(before.a);
+    if (seedsA > 0) note(`A is carrying ${seedsA} Reviver Seed(s) — its own will intercept first`);
+    const down = await a.page.evaluate(() => window.__pmdTestApi.downSelf());
+    check('A went down', down === true, `downSelf() said ${down}`);
+
+    // ── 2: B is TOLD, and can see WHERE ─────────────────────────────────
+    const told = await settles(
+        b,
+        v => v.downed.some(p => p.peerId === before.a.selfId),
+        "B's marker list to carry A",
+    );
+    check('B was told a teammate is down', !!told,
+        told ? told.messages.filter(m => /went down/i.test(m)).join(' | ') : 'no marker');
+    check('B was told in the LOG too', !!told && said(told, /went down/i));
+    const body = told?.downed.find(p => p.peerId === before.a.selfId);
+    check("the marker is on the body's tile", !!body && !!before.a.at &&
+        body.x === before.a.at.x && body.y === before.a.at.y,
+        `marker ${body?.x},${body?.y} · A fell on ${before.a.at?.x},${before.a.at?.y}`);
+
+    // ── 3: B revives from the bag, from where it stands ─────────────────
+    await b.page.evaluate(() => window.__pmdTestApi.addToRunInventory('reviver_seed', 1));
+    const armed = await view(b);
+    check('B has a seed to spend', seeds(armed) > 0, `${seeds(armed)} in the bag`);
+    await b.page.evaluate(
+        peerId => window.__pmdTestApi.reviveTeammate(peerId),
+        before.a.selfId,
+    );
+
+    // ── 4: A is up, and the seed is gone ────────────────────────────────
+    const up = await settles(a, v => (v.hp ?? 0) > 0, 'A to stand back up', 20_000);
+    check('A is back on its feet', !!up, up ? `${up.hp}/${up.maxHp} HP` : 'still down');
+    check('A knows who revived it', !!up && said(up, /revived you/i),
+        up?.messages.join(' | '));
+    const spent = await settles(b, v => seeds(v) === seeds(armed) - 1, "B's seed to be spent");
+    check('B paid exactly one seed', !!spent, `${seeds(spent ?? armed)} left`);
+    const cleared = await settles(
+        b,
+        v => !v.downed.some(p => p.peerId === before.a.selfId),
+        "B's marker to clear",
+    );
+    check('the marker is gone now that A is up', !!cleared);
+
+    // ── 5: a refused revive hands the seed back ─────────────────────────
+    //
+    // The owner's Q3 answer: a seed that bought nothing is not gone. A is
+    // standing, so there is nothing to revive and this must come back.
+    await b.page.evaluate(() => window.__pmdTestApi.addToRunInventory('reviver_seed', 1));
+    const armedAgain = await view(b);
+    await b.page.evaluate(
+        peerId => window.__pmdTestApi.reviveTeammate(peerId),
+        before.a.selfId,
+    );
+    const refunded = await settles(
+        b,
+        v => said(v, /wasn.t needed|too full/i),
+        "B's refund line",
+    );
+    check('a revive nobody needed is refused out loud', !!refunded,
+        refunded?.messages.slice(-3).join(' | '));
+    check('and the seed is still in the bag', !!refunded && seeds(refunded) === seeds(armedAgain),
+        `${seeds(refunded ?? armedAgain)} vs ${seeds(armedAgain)}`);
+
+    note(`A log: ${(await view(a)).messages.join(' | ')}`);
+    note(`B log: ${(await view(b)).messages.join(' | ')}`);
+    return failures;
 }
 
 // ── the thrown-gift duplication probe ──────────────────────────────────────

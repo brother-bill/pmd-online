@@ -31,7 +31,19 @@ function member(over: Partial<Record<string, unknown>> = {}) {
     } as never;
 }
 
-function render(itemKey: string, onCarpet = false, party: { leader?: unknown; allies?: unknown[] } = {}) {
+/** A teammate the host has down on this floor — the store's `DownedTeammate`. */
+interface Body {
+    peerId: string;
+    name: string;
+    x: number;
+    y: number;
+}
+
+function render(
+    itemKey: string,
+    onCarpet = false,
+    party: { leader?: unknown; allies?: unknown[]; downed?: Body[] } = {},
+) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
     const addMessage = vi.fn();
@@ -43,6 +55,8 @@ function render(itemKey: string, onCarpet = false, party: { leader?: unknown; al
                 inventory: signal([{ itemKey, count: 2 }]),
                 playerEntity: signal(party.leader ?? null),
                 allyEntities: signal(party.allies ?? []),
+                downedTeammates: signal(party.downed ?? []),
+                floorNumber: signal(3),
                 addMessage,
                 isPlayerTurn: () => true, moveWheelOpen: () => false,
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(onCarpet), shopHostile: signal(false),
@@ -263,6 +277,98 @@ describe('ground menu — Use on… (the item target picker)', () => {
         view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
         expect(view.submitAction).toHaveBeenCalledWith({
             type: 'useItem', itemKey: 'oran_berry', targetId: 'ally-1',
+        });
+    });
+});
+
+/**
+ * The SAME picker, other list: a reviving item aimed at a fallen teammate
+ * (doc 10 §5, merged into the target picker 2026-09-22).
+ *
+ * #245 shipped this as its own `revive-target` menu state; it is one
+ * `use-target` now, so what these assert is that folding cost the revive
+ * flow nothing — the rows, the `targetPeerId` action, the no-range hint and
+ * the "nobody is down" passthrough all still behave — and that the one thing
+ * that genuinely differs between the two lists (which field the action
+ * carries) still differs.
+ */
+describe('ground menu — Use on… (a fallen teammate)', () => {
+    const LEADER = member();
+    const BODY: Body = { peerId: 'peer-7', name: 'Totodile', x: 4, y: 9 };
+
+    it('a Reviver Seed with nobody down uses as it always did', () => {
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [] });
+        view.key('Enter');
+        // No picker, no targetId: the engine prints the passive-seed line.
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'reviver_seed',
+        });
+    });
+
+    it('lists the bodies the host has down, with where they fell', () => {
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY] });
+        view.key('Enter');
+        expect(view.labels()).toEqual(['💀 Totodilestory.party.revive.where']);
+        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+    });
+
+    it('asks even with one body — spending it on somebody else is a choice', () => {
+        // The party-member list skips a one-row picker; this one must not,
+        // because the seed's default meaning is "keep it for my own KO".
+        const view = render('max_reviver_seed', false, { leader: LEADER, downed: [BODY] });
+        view.key('Enter');
+        expect(view.rows()).toHaveLength(1);
+        expect(view.submitAction).not.toHaveBeenCalled();
+    });
+
+    it('confirming a body rides targetPeerId, never targetId', () => {
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY] });
+        view.key('Enter');
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'reviver_seed', targetPeerId: 'peer-7',
+        });
+        expect(view.submitAction.mock.calls[0][0]).not.toHaveProperty('targetId');
+    });
+
+    it('a body row is never greyed out — distance informs, it does not gate', () => {
+        const far: Body = { peerId: 'peer-8', name: 'Chikorita', x: 40, y: 40 };
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY, far] });
+        view.key('Enter');
+        for (const row of view.rows()) {
+            expect(row.getAttribute('aria-disabled')).toBeNull();
+        }
+        // …and the skull stays out of what a reader hears; the fact says it.
+        expect(view.rows()[0].getAttribute('aria-label')).toBe(
+            'Totodile, story.party.revive.where',
+        );
+    });
+
+    it('arrowing picks the second body', () => {
+        const other: Body = { peerId: 'peer-8', name: 'Chikorita', x: 6, y: 1 };
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY, other] });
+        view.key('Enter');
+        view.key('ArrowDown');
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'reviver_seed', targetPeerId: 'peer-8',
+        });
+    });
+
+    it('Escape leaves the body list without spending the seed', () => {
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY] });
+        view.key('Enter');
+        view.key('Escape');
+        expect(view.submitAction).not.toHaveBeenCalled();
+        expect(view.rows()).toHaveLength(0);
+    });
+
+    it('the gamepad walks the body list and A confirms', () => {
+        const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY] });
+        view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
+        view.pad.next({ type: 'down', action: 'dungeonGroundMenuConfirm' });
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'reviver_seed', targetPeerId: 'peer-7',
         });
     });
 });

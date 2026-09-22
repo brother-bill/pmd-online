@@ -2,6 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import type { ItemDef, ItemEffect } from '../../config/item-registry';
 import { logLine, type LogLine } from '../dungeon/turn-system/log-line';
 import { statLabel } from '../dungeon/turn-system/combat-resolver';
+import { chebyshev } from '../dungeon/grid-util';
 
 /**
  * Who a bag item is used ON (owner, 2026-09-21).
@@ -32,8 +33,12 @@ import { statLabel } from '../dungeon/turn-system/combat-resolver';
  *   user; a party pick would be a different item, not a different target.
  * - `escape`, `room-effect`, `cleanse-sticky` — the user's, the room's, or
  *   the whole team's by definition.
- * - `revive`, `held`, `sealed-key`, `deposit-box`, `none` — not used from the
- *   bag at all; they answer with a line and are not consumed.
+ * - `held`, `sealed-key`, `deposit-box`, `none` — not used from the bag at
+ *   all; they answer with a line and are not consumed.
+ * - `revive` — the one item with a target that is NOT a standing Pokémon.
+ *   A Reviver Seed asks the same question ("who?") of a different list, so
+ *   it gets its own predicate and row builder at the bottom of this file and
+ *   feeds the SAME picker. See `itemRevivesTeammate`.
  */
 const PARTY_TARGETED_EFFECTS: ReadonlySet<ItemEffect['kind']> = new Set([
     'heal-hp',
@@ -87,6 +92,15 @@ export interface PartyTargetMember {
 export interface PartyTargetRow {
     id: string;
     name: string;
+    /**
+     * Set when this row is a FALLEN TEAMMATE rather than one of our own
+     * Pokémon (doc 10 §5) — the one row flavour whose target lives on
+     * another client, so the action carries `targetPeerId` instead of
+     * `targetId` and the engine routes it out to its owner rather than
+     * through the effect executor. `id` is the peer id in that case, which
+     * is what makes it a usable row key either way.
+     */
+    peerId?: string;
     isLeader: boolean;
     /**
      * The fact this item makes relevant — current PP for an Elixir, "already
@@ -215,4 +229,64 @@ export function partyTargetRows(
     learnable: TmLearnability = {},
 ): PartyTargetRow[] {
     return members.map(member => partyTargetRow(def, member, learnable));
+}
+
+// ─── the other list: teammates who are already down (doc 10 §5) ───
+
+/**
+ * Does this item bring a FALLEN teammate back?
+ *
+ * Asked of the registry EFFECT and never of the two seed ids, so a third
+ * reviving item reaches a body the day it is added. `revive` is deliberately
+ * absent from `PARTY_TARGETED_EFFECTS` above, and that is what keeps the two
+ * candidate lists from ever mixing: a standing Pokémon cannot be revived, and
+ * a body cannot drink an Elixir, so the picker shows one list or the other.
+ */
+export function itemRevivesTeammate(def: ItemDef | undefined): boolean {
+    return def?.effect.kind === 'revive';
+}
+
+/**
+ * A teammate the HOST has down on this floor — the store's `DownedTeammate`,
+ * narrowed to what a row needs.
+ *
+ * Not an entity, and it cannot be: the scene takes the grid mirror away the
+ * moment the host orders the faint, so a body has a peer id and a tile where
+ * a party member has an entity id and stats.
+ */
+export interface DownedTargetMember {
+    peerId: string;
+    name: string;
+    x: number;
+    y: number;
+}
+
+/**
+ * One row per body a reviving item can be spent on.
+ *
+ * Never disabled and never range-gated (owner, 2026-09-21 — "use and choose
+ * a teammate"): the pick IS the aim, so the walk is information the row
+ * carries rather than a reason to refuse it — a player with two friends down
+ * picks the one they can actually reach afterwards. `from` is the leader's
+ * tile when the store has one; without it the distance reads 0 rather than
+ * inventing a number.
+ */
+export function downedTargetRows(
+    bodies: readonly DownedTargetMember[],
+    floor: number,
+    from?: { x: number; y: number },
+): PartyTargetRow[] {
+    return bodies.map(body => ({
+        id: body.peerId,
+        peerId: body.peerId,
+        name: body.name,
+        isLeader: false,
+        fact: logLine('story.party.revive.where', {
+            floor,
+            x: body.x,
+            y: body.y,
+            tiles: from ? chebyshev(from, body) : 0,
+        }),
+        disabled: false,
+    }));
 }

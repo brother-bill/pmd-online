@@ -19,6 +19,14 @@ export const AppEvents = {
     KECLEON_THEFT: 'kecleon-theft',
     ITEM_THROWN: 'item-thrown',
     PEER_ITEM_HIT: 'peer-item-hit',
+    /**
+     * A Reviver Seed is being spent on a DOWNED teammate (doc 10 §5) — from
+     * the bag's picker, or thrown onto the tile they fell on. The engine
+     * cannot send an intent (or refund one), so it asks the scene, which owns
+     * the bag half of the deal: it spends the seed, submits the intent, and
+     * puts the seed back if the host refuses.
+     */
+    PEER_REVIVE_REQUEST: 'peer-revive-request',
     PEER_ATTACK_HIT: 'peer-attack-hit',
     ITEM_GIVEN: 'item-given',
     HELD_ITEM_STICKY: 'held-item-sticky',
@@ -158,6 +166,16 @@ export interface EventMap {
     [AppEvents.KECLEON_THEFT]: { value: number };
     /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */
     [AppEvents.PEER_ITEM_HIT]: { peerEntityId: string; itemKey: string };
+    /**
+     * Spend `itemKey` to bring `peerId` back (doc 10 §5). `thrown` only
+     * changes the line in the log — the intent, the spend and the refund are
+     * the same three steps whichever way the seed got there.
+     */
+    [AppEvents.PEER_REVIVE_REQUEST]: {
+        peerId: string;
+        itemKey: string;
+        thrown?: boolean;
+    };
     /**
      * Our own attack landed on a teammate's mirror (confusion, or a
      * room-wide `target: 'all'` move like Surf). The mirror is cosmetic —
