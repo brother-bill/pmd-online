@@ -2104,6 +2104,31 @@ export const BALANCE = {
      * knob to move if the owner has the real one.
      */
     linkedMoveAccuracyScale: 0.9,
+    /**
+     * Does linking a pair of moves IN A DUNGEON cost a Link Box (owner,
+     * 2026-09-22)? Rescue Team's Link Box is a consumable spent on one link,
+     * and without it linking was simply a free option any floor offered —
+     * "right now it seems like it's just an option to do in the dungeon if
+     * available".
+     *
+     * ON, the item is spent per LINK OPERATION: one box turns one gap on, so
+     * a three-move chain costs two. Breaking a link is always free, in the
+     * dungeon and everywhere else — a cost to UNDO a purchase would trap a
+     * player behind their own arrangement.
+     *
+     * OFF restores the pre-2026-09-22 behaviour exactly (link freely in the
+     * ground menu); saved chains are untouched either way, because the flags
+     * ride the save and nothing here re-validates them against a bag.
+     */
+    linkBoxRequiredInDungeon: true,
+    /**
+     * …and at a hub counter? FALSE, which is Sky parity: Electivire links
+     * moves at his counter in town for a fee, and the box is the DUNGEON's
+     * price for doing it in the field (Rescue Team, where there is no
+     * counter). The flag exists so the owner can charge for both with one
+     * edit rather than a code change.
+     */
+    linkBoxRequiredAtCounter: false,
     // ─── Kecleon hub shop refreshes (doc 08 §3.1) ───
     /**
      * Hub shop (green/purple/wares) refresh cost progression. Each refresh

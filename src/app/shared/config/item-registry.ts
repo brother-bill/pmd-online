@@ -97,6 +97,14 @@ export type ItemEffect =
      * a dungeon names who opens it. Same reasoning as `sealed-key`.
      */
     | { kind: 'deposit-box' }
+    /**
+     * The Link Box (owner, 2026-09-22). Spent in the MOVES menu, not from the
+     * bag: linking two move slots in a dungeon takes one box
+     * (`BALANCE.linkBoxRequiredInDungeon`), and using it from the bag says so
+     * instead of doing nothing — the `sealed-key` treatment, for the same
+     * reason. Breaking a link gives nothing back.
+     */
+    | { kind: 'link-box' }
     | { kind: 'none' };
 
 export type ItemCategoryId =
@@ -109,11 +117,14 @@ export type ItemCategoryId =
     | 'tm'
     | 'throwable'
     /**
-     * The Key that opens a sealed staircase (doc 30 §1.3.3). Its own
+     * A key: something spent on a THING rather than swallowed. The Key that
+     * opens a sealed staircase (doc 30 §1.3.3) and the Link Box that joins
+     * two move slots (owner, 2026-09-22) are both this shape — its own
      * category rather than `throwable` (which would drop it in handfuls of
      * three, `rollItemCount`) or `held` (which would offer it to a team
-     * member as equipment): a Key is spent on a DOOR, and neither of the
-     * existing categories describes a thing like that.
+     * member as equipment): a Key is spent on a DOOR, a Link Box on a pair of
+     * moves, and neither of the existing categories describes a thing like
+     * that.
      */
     | 'key'
     /**
@@ -525,6 +536,14 @@ export const WATERING_CAN_ID = 'watering_can';
  */
 export const SEALED_KEY_ITEM_ID = 'key';
 
+/**
+ * The Link Box (owner, 2026-09-22) — named here for the same reason the Key
+ * is: the thing that SPENDS it is not the bag. The turn engine takes one when
+ * a dungeon link is confirmed, the ground menu counts them to decide whether
+ * a gap can be chained at all, and the wiki quotes where they come from.
+ */
+export const LINK_BOX_ITEM_ID = 'link_box';
+
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
         ...GUMMI_DEFS,
@@ -742,6 +761,34 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
             // The rarest thing in the flat loot bag, alongside the boxes.
             lootWeight: 1,
             stackable: true,
+        }),
+        // ─── the Link Box (owner, 2026-09-22) ───
+        // Rescue Team's own item, and Rescue Team's own rule: linking two
+        // moves in the field spends one. Filed with the Key above because it
+        // is the same KIND of thing — an item whose use happens somewhere
+        // other than the bag (here, the ground menu's Link Moves page) — and
+        // `item-use-handler` says so rather than eating it silently.
+        def({
+            id: LINK_BOX_ITEM_ID,
+            name: 'Link Box',
+            category: 'key',
+            // CDN-verified and used by no other row. The eight Box_* sprites
+            // are spoken for by the deposit boxes, and a Link Box that looked
+            // like a Nifty Box would read as something to carry to Xatu.
+            texture: 'Machine_Blue.None',
+            // Mid-shelf: dearer than a staple berry, well under a TM. Sky
+            // sells these at Kecleon's and so do we — the fee for arranging a
+            // chain, not a rare drop you hoard.
+            buyPrice: 300,
+            sellPrice: 90,
+            // On the green counter (uncommon, ~1 in 5 rolls of the weight
+            // total) and on the floor at the same weight — `lootWeight` is
+            // deliberately absent, which means "as often as the shelf", the
+            // default every consumable uses.
+            shopWeight: 2,
+            floorLoot: true,
+            stackable: true,
+            effect: { kind: 'link-box' },
         }),
         ...DEPOSIT_BOXES.map(box =>
             def({
@@ -1044,6 +1091,8 @@ function describeItemEffect(effect: ItemEffect): string {
             return 'Opens one sealed staircase, then it is gone.';
         case 'deposit-box':
             return 'Locked. Xatu at the guild will open it and keep nothing.';
+        case 'link-box':
+            return 'Links one pair of moves together in the Moves menu, then it is gone. Breaking a link costs nothing.';
         case 'none':
             return 'No effect when eaten… maybe it does something else.';
     }

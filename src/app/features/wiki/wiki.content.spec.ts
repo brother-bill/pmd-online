@@ -63,6 +63,26 @@ describe('player wiki reference integrity', () => {
         }
     });
 
+    /**
+     * The Link Box (owner, 2026-09-22). The wiki is where a player finds out
+     * that linking costs something and where the item comes from, so the
+     * paragraph naming it is pinned here — including the two halves a player
+     * is most likely to be surprised by: one box per LINK (so a three-chain is
+     * two) and breaking one for free.
+     */
+    it('tells the player what a link costs and where Link Boxes come from', () => {
+        const party = WIKI_SECTIONS.find(section => section.id === 'party')!;
+        const prose = party.topics
+            .flatMap(topic => [...(topic.paragraphs ?? []), topic.difference ?? ''])
+            .join(' ');
+        expect(prose).toContain('Link Box');
+        expect(prose).toContain('Kecleon');
+        expect(prose).toMatch(/three-move chain is two/);
+        expect(prose).toMatch(/Breaking a link gives nothing back and costs nothing/);
+        // And the catalogue names it too, in the one table it belongs to.
+        expect(KEY_BOX_TABLE.rows.map(row => row[0])).toContain('Link Box');
+    });
+
     it('carries the sections the page header links to by name', () => {
         // wiki.component.html points at #gaps from the "how to read this" block.
         expect(WIKI_SECTIONS.map(s => s.id)).toContain('gaps');
