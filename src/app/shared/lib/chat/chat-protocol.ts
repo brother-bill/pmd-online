@@ -128,4 +128,17 @@ export class ChatSendThrottle {
         this.lastSendAt = now;
         return true;
     }
+
+    /**
+     * Hand the next send its slot back (e2e only — `ChatService.resetSession`).
+     *
+     * The budget is a fact about a SESSION, and a reload used to be how the
+     * e2e suite got a new one. Once the suite started sharing a page, two
+     * tests that each sent one emote were two sends a second apart, and the
+     * second was silently refused — `playEmote` returned false and the spec
+     * read it as "the wheel is broken".
+     */
+    reset(): void {
+        this.lastSendAt = -Infinity;
+    }
 }
