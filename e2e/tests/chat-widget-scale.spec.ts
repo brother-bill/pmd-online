@@ -37,6 +37,21 @@ import type { Browser, Page } from '@playwright/test';
  * timed canvas text, so it is read through `__pmdTestApi.chatBubbleCount()`,
  * the same way `hubChatter` reads the ambient layer.
  *
+ * 3. **Sending closes the composer (PR #201, 2026-09-21).** Owner: "once you
+ *    send the input, it should close the text input and go back to the very
+ *    transparent background view." The widget has two states now — composing
+ *    and RESTING — and `sendTeamTalk` ends the composing one
+ *    (`chat-widget.component.ts`, `onInputKeydown` → `sendTeamTalk` →
+ *    `closePanel`). In the SQUARE, resting is the pill: the panel only keeps
+ *    a transparent log behind it while a dungeon run is active
+ *    (`!chat.panelOpen() && !store.dungeonActive()` in the template), so
+ *    after Enter there is no `.chat-log` on screen to read the sent line out
+ *    of. This file used to assert the line straight off the still-open panel,
+ *    which is why it went red on `main`; it now asserts the composer CLOSED,
+ *    then re-opens it with the same key a player would and reads the
+ *    transcript there — which is also where `logEntry` is measured, the one
+ *    state that renders a chat row at all in the hub.
+ *
  * Canvas + CDN test (the square has to actually load), so it skips itself
  * when the asset host is unreachable, like dungeon-run.spec.ts. Fleet agent
  * jobs are exempt from the e2e suite (guidelines/PROJECT.md, Definition of
@@ -291,6 +306,19 @@ async function measurePass(
                 )
                 .toBeGreaterThan(0);
 
+            // ── and the composer got out of the way (PR #201) ──────────
+            // Read second, for the same reason the bubble is read first: this
+            // one auto-retries, the bubble expires.
+            await expect(panel, 'sending returns the widget to resting').toBeHidden();
+            await expect(
+                live.locator('.chat-pill'),
+                'resting in the square IS the pill — the panel is only kept, transparent, in a dungeon',
+            ).toBeVisible();
+
+            // The line is not lost with the panel: the same key brings the
+            // composer back with the transcript in it.
+            await live.keyboard.press('y');
+            await expect(panel, 'Y re-opens the composer after a send').toBeVisible();
             const entry = live.locator('.chat-log .line').last();
             await expect(entry).toContainText('meet me by the gate');
             measured.logEntry = (await fontPx(live, MEASURED.logEntry))!;

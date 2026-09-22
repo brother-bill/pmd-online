@@ -25,6 +25,17 @@ import type { Page } from '@playwright/test';
  * `worldTextRaster()` in `shared/lib/canvas-text/canvas-text.ts` has the
  * argument, and `canvas-text.spec.ts` pins the arithmetic.
  *
+ * **Sending closes the composer (PR #201, 2026-09-21).** Owner: "once you
+ * send the input, it should close the text input and go back to the very
+ * transparent background view." So each Enter below returns the widget to its
+ * resting state — which in the SQUARE is the pill, not a transparent panel
+ * (the panel is only kept behind a dungeon run; see the template's
+ * `!chat.panelOpen() && !store.dungeonActive()`). `sayOutLoud` already
+ * re-opens before typing, so the two sends were unaffected; the tail of this
+ * test was not, and is why it went red on `main` — it clicked the panel's
+ * `summary` after the last send, by which time the panel had gone. It now
+ * re-opens first, the same way a player would.
+ *
  * **Why both zoom 3 and zoom 4.** The square rasterises at its own camera
  * zoom, and a district runs at 3 while the square runs at 4 — 3 is the case
  * the old `Math.round(zoom × 0.5 × dpr)` got wrong (1.5 rounded to 2, so
@@ -119,7 +130,12 @@ async function enterSquare(page: Page): Promise<void> {
         .not.toBeNull();
 }
 
-/** Type a line into the widget's Team Talk field the way a player does. */
+/**
+ * Type a line into the widget's Team Talk field the way a player does.
+ *
+ * The open-if-closed step is not defensive: since PR #201 every send closes
+ * the composer, so the second call here always arrives with it shut.
+ */
 async function sayOutLoud(page: Page, line: string): Promise<void> {
     if (!(await page.locator('.chat-panel').isVisible())) {
         await page.keyboard.press('y');
@@ -285,6 +301,13 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
         // it for: the panel is still wearing its solo face (the Start Party
         // button and the "talking to yourself" line only render with no
         // session) after both sends.
+        //
+        // The last send closed the composer (PR #201), so re-open it before
+        // reading the solo face off it — the resting state in the square is
+        // the pill and has no help disclosure to click.
+        await expect(page.locator('.chat-pill'), 'the last send left it resting').toBeVisible();
+        await page.keyboard.press('y');
+        await expect(page.locator('.chat-panel')).toBeVisible();
         await page.locator('.chat-panel summary').click();
         await expect(page.locator('.chat-panel .start-party')).toBeVisible();
         await expect(page.locator(`#${await page
