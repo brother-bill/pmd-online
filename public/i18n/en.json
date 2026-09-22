@@ -3925,6 +3925,62 @@
                     "sealed": "sealed"
                 }
             }
+        },
+        "wiki": {
+            "comments": {
+                "title": "Comments",
+                "intro": "Players' notes on this guide — tips, corrections and questions. Anyone can read them; a Google account is needed to post.",
+                "empty": "No comments yet. Yours would be the first.",
+                "loading": "Loading comments…",
+                "loadMore": "Load more comments",
+                "moreReplies": "Load more replies",
+                "unreachable": "Comments could not be loaded just now.",
+                "retry": "Try again",
+                "signIn": "Sign in with Google to comment",
+                "signInHint": "Anyone can read these; signing in is only for posting.",
+                "posted": "Comment posted.",
+                "replyPosted": "Reply posted.",
+                "edited": "Comment updated.",
+                "removed": "Comment deleted.",
+                "reply": "Reply",
+                "replyLabel": "Your reply",
+                "replyPost": "Post reply",
+                "inReplyTo": "in reply to {{name}}",
+                "showReplies": "Show replies ({{count}})",
+                "hideReplies": "Hide replies ({{count}})",
+                "edit": "Edit",
+                "editLabel": "Edit your comment",
+                "editedFlag": "edited",
+                "save": "Save changes",
+                "cancel": "Cancel",
+                "delete": "Delete",
+                "deleteConfirm": "Delete this comment? Any replies to it stay.",
+                "deleteYes": "Yes, delete it",
+                "deletedBody": "[deleted]",
+                "deletedArticle": "Deleted comment",
+                "compose": {
+                    "label": "Add a comment",
+                    "placeholder": "A tip, a correction, or a question.",
+                    "post": "Post comment",
+                    "posting": "Posting…",
+                    "counter": "{{count}} of {{max}} characters",
+                    "tooLong": "Too long by {{over}} characters."
+                },
+                "error": {
+                    "cap": "You've reached the {{max}}-comment limit — thank you for every one of them.",
+                    "throttled": "That's a lot of comments in a short time. Try again in a little while.",
+                    "signedOut": "Your sign-in has expired. Sign in again to post.",
+                    "gone": "That comment is no longer here.",
+                    "notYours": "That comment isn't yours to change.",
+                    "parentDeleted": "The comment you're answering has been deleted.",
+                    "alreadyDeleted": "That comment has already been deleted.",
+                    "html": "Comments are plain text — please take the HTML tags out.",
+                    "empty": "Write something first.",
+                    "tooLong": "That comment is too long.",
+                    "failed": "That didn't work. Try again in a moment.",
+                    "offline": "That didn't reach the server, so nothing was posted."
+                }
+            }
         }
     },
     "species": {

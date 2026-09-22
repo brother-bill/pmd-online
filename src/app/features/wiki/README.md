@@ -66,6 +66,44 @@ the relevant section and the review date in the page header. The immunity
 test deliberately detects when the documented minimum-damage caveat stops
 matching combat.
 
+## Player comments (`wiki-comments/`)
+
+The bottom of the page is the one part of it players write (owner,
+2026-09-21). `WikiCommentsComponent` + `WikiCommentsService` talk to
+`/pmd/wiki/comments` in api-time; every wire shape, the 2,000-character body
+rule, the 100-comment lifetime cap and the refusal codes come from
+`@singularity/pmd-contracts` (`wiki.ts`) — nothing about them is restated
+here, because a client copy of a server rule is a promise this app cannot
+keep. The one local number is `WIKI_COMMENTS.requestTimeoutMs` in
+`balance.config.ts`.
+
+- **Reading is public, writing needs the Google account.** Both `GET`s are
+  `@Public()`, so a visitor reads the whole list; a token is still attached
+  when there is one, because `isMine` — what the Edit/Delete affordances
+  render from — is computed per viewer. Signed out, the section shows the
+  list plus one button that opens the app's existing sign-in dialog. There is
+  no second login and no "sign in to read" wall.
+- **Paging is keyset both ways.** Roots newest-first, a thread oldest-first,
+  each with its own cursor, and every "load more" appends. A posted comment
+  is spliced in from the write's own answer rather than by refetching page
+  one, which with a keyset cursor would show it twice.
+- **A deleted comment is a tombstone**, not an absence: it keeps its place so
+  the replies under it still answer something, and renders as `[deleted]`.
+- **The cap is learned, not fetched.** There is no "comments remaining" on the
+  wire; the composer retires itself when a write comes back
+  `comment_cap_reached`. Every other refusal leaves the box and its text
+  alone — a throttle is a "try later", not a dead end.
+- **Gamepad is deliberately not wired**, and that is not an omission: `/wiki`
+  is a plain web page outside the game's transformed overlay, so what it owes
+  WCAG 2.2 AA it pays with the platform — native `button`/`textarea`/`form`,
+  list and `article` structure, labels that wrap their control, `aria-expanded`
+  on both disclosures, Escape out of either composer, focus returned to the
+  control that opened a box, and one polite live region for "posted" and every
+  refusal. A pad walk here would be a weaker copy of the browser's own order.
+- Strings are `story.wiki.comments.*` in all three packs. Refusal → key is a
+  literal table (`REFUSAL_KEYS`) rather than an interpolated key, so
+  `validate:story-keys` can see every one of them.
+
 ## Rendering and accessibility
 
 The wiki is outside the game's transformed overlay. Its own scrolling host

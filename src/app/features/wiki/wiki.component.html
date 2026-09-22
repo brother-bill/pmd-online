@@ -83,6 +83,14 @@
                     <a class="back-link" href="/wiki#wiki-top">Back to top</a>
                 </section>
             }
+            <!--
+                Player comments (owner, 2026-09-21). Inside `main` so it is in
+                the same landmark as the guide and reachable from the skip
+                link, but outside the generated sections: the page's content
+                is derived from WIKI_SECTIONS and this is the one part of it
+                players write themselves.
+            -->
+            <app-wiki-comments />
         </main>
     </div>
     <footer><p>This is an unofficial fan game. Thanks to the artists, tool makers, and players who make it possible.</p></footer>

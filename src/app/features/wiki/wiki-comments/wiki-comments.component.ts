@@ -1,0 +1,541 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    computed,
+    inject,
+    signal,
+} from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+import { WIKI_COMMENT_LIMITS } from '@singularity/pmd-contracts';
+import type { WikiComment } from '@singularity/pmd-contracts';
+import { WikiCommentsService } from './wiki-comments.service';
+import type { WikiCommentRefusal } from './wiki-comments.service';
+
+/** One root's thread: what has been loaded of it, and whether it is showing. */
+interface Thread {
+    open: boolean;
+    /** Flat and oldest-first, exactly as `…/:rootId/replies` returns it. */
+    items: WikiComment[];
+    cursor: string | null;
+    hasMore: boolean;
+    loading: boolean;
+}
+
+const CLOSED: Thread = Object.freeze({
+    open: false,
+    items: Object.freeze([]) as unknown as WikiComment[],
+    cursor: null,
+    hasMore: false,
+    loading: false,
+});
+
+/**
+ * Every refusal the transport can name, and the line the player reads for it.
+ *
+ * A table rather than a `switch` for one reason that matters to CI: the keys
+ * are LITERALS in this file, so `validate:story-keys` sees them the same way
+ * it sees any other `story.*` string. A key built as
+ * `story.wiki.comments.error.${reason}` would be invisible to the scanner and
+ * would ship a raw key into a player's face the first time a new refusal was
+ * added — the failure mode doc 14 §3 exists to prevent.
+ *
+ * Three codes share `failed` deliberately. `comment_not_root` can only be
+ * reached by a client that asked for a reply's thread (this one never does),
+ * and a player cannot act on either it or an unnamed 500, so both get the
+ * one line that says so honestly.
+ */
+const REFUSAL_KEYS: Record<WikiCommentRefusal, string> = {
+    comment_cap_reached: 'story.wiki.comments.error.cap',
+    comment_not_found: 'story.wiki.comments.error.gone',
+    comment_not_yours: 'story.wiki.comments.error.notYours',
+    comment_parent_deleted: 'story.wiki.comments.error.parentDeleted',
+    comment_deleted: 'story.wiki.comments.error.alreadyDeleted',
+    comment_not_root: 'story.wiki.comments.error.failed',
+    comment_html: 'story.wiki.comments.error.html',
+    throttled: 'story.wiki.comments.error.throttled',
+    signed_out: 'story.wiki.comments.error.signedOut',
+    empty: 'story.wiki.comments.error.empty',
+    too_long: 'story.wiki.comments.error.tooLong',
+    failed: 'story.wiki.comments.error.failed',
+    offline: 'story.wiki.comments.error.offline',
+};
+
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const WEEK = 7 * DAY;
+const MONTH = 30 * DAY;
+const YEAR = 365 * DAY;
+
+/**
+ * The comment section at the bottom of `/wiki` (owner, 2026-09-21).
+ *
+ * **Reading needs nothing; writing needs the Google account.** A signed-out
+ * visitor gets the whole list and one affordance that opens the sign-in dialog
+ * the rest of the app already uses — there is no second login here, and there
+ * is no "sign in to read" wall, because the wiki is a reference page and its
+ * comments are part of the reference.
+ *
+ * **Gamepad is deliberately not wired here, and that is not an omission.**
+ * Every other interactive surface in this app lives over the Phaser canvas and
+ * answers `LibGamepadService`/`gamepad-poll`; `/wiki` is a plain web page
+ * outside the transformed overlay, reached by URL and read in a browser tab.
+ * A pad walk over it would be a second, weaker copy of the keyboard order the
+ * browser already provides. What this section owes WCAG 2.2 AA it pays with
+ * the platform: native `button`/`textarea`/`form` semantics, list and
+ * `article` structure, labels that wrap their control, `aria-expanded` on both
+ * disclosures, Escape out of either composer, focus returned to the control
+ * that opened a box, and one polite live region for "posted" and every
+ * refusal.
+ *
+ * **Paging is keyset in both directions.** Roots come newest-first and a
+ * thread comes oldest-first, each with its own cursor, and "load more" appends
+ * rather than replacing — an offset page would repeat a row every time someone
+ * else commented while this player was reading (see `paging.ts`).
+ */
+@Component({
+    selector: 'app-wiki-comments',
+    imports: [NgTemplateOutlet],
+    templateUrl: './wiki-comments.component.html',
+    styleUrl: './wiki-comments.component.scss',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class WikiCommentsComponent {
+    private readonly comments = inject(WikiCommentsService);
+    private readonly trans = inject(TranslationService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
+
+    protected readonly bodyMax = WIKI_COMMENT_LIMITS.bodyMax;
+    protected readonly lifetimeCap = WIKI_COMMENT_LIMITS.perUserLifetime;
+
+    // ─── the list ───
+
+    protected readonly roots = signal<WikiComment[]>([]);
+    protected readonly cursor = signal<string | null>(null);
+    protected readonly hasMore = signal(false);
+    protected readonly loading = signal(false);
+    /** True once a read came back empty-handed; drives the retry line. */
+    protected readonly unreachable = signal(false);
+    private readonly threads = signal<Record<string, Thread>>({});
+
+    // ─── composing ───
+
+    protected readonly draft = signal('');
+    protected readonly replyDraft = signal('');
+    protected readonly editDraft = signal('');
+    /** The comment whose reply box is open, if any. */
+    protected readonly replyTo = signal<string | null>(null);
+    /** The comment being rewritten, if any. */
+    protected readonly editing = signal<string | null>(null);
+    /** The comment whose delete is waiting for a second press. */
+    protected readonly confirming = signal<string | null>(null);
+    protected readonly posting = signal(false);
+    /**
+     * The 100-comment lifetime cap, learned the only way a client can learn
+     * it: the server refused a write with `comment_cap_reached`. There is no
+     * "comments remaining" on the wire and deliberately so — a count that had
+     * to be fetched to render the box would make every page load pay for a
+     * number almost nobody is near.
+     */
+    protected readonly capReached = signal(false);
+    /** The polite live region: "posted", "deleted", and every refusal. */
+    protected readonly notice = signal('');
+
+    protected readonly signedIn = computed(() => this.comments.signedIn);
+    protected readonly canWrite = computed(() => this.signedIn() && !this.capReached());
+
+    protected readonly draftLength = computed(() => this.draft().trim().length);
+    protected readonly canPost = computed(
+        () => !this.posting() && this.draftLength() > 0 && this.draftLength() <= this.bodyMax,
+    );
+    protected readonly canPostReply = computed(() => {
+        const length = this.replyDraft().trim().length;
+        return !this.posting() && length > 0 && length <= this.bodyMax;
+    });
+    protected readonly canSaveEdit = computed(() => {
+        const length = this.editDraft().trim().length;
+        return !this.posting() && length > 0 && length <= this.bodyMax;
+    });
+
+    constructor() {
+        void this.reload();
+    }
+
+    // ─── i18n ───
+
+    /** The language the packs are resolving in; also this section's `lang`. */
+    protected get lang(): string {
+        return this.trans.getCurrentLang() || 'en';
+    }
+
+    protected t(key: string, params?: Record<string, unknown>): string {
+        return this.trans.instant(key, params) as string;
+    }
+
+    /**
+     * "3 days ago", in the reader's language.
+     *
+     * `Intl.RelativeTimeFormat` rather than a `story.*` family of "{{n}} days
+     * ago" strings: the plural rules for es and ja are the platform's problem,
+     * not a translator's, and a hand-written family would get them wrong in
+     * exactly the languages nobody here can proofread. The absolute stamp is
+     * on the element too (`datetime` for machines, `title` for a hover), so
+     * nothing depends on the relative phrasing being precise.
+     */
+    protected relative(iso: string): string {
+        const then = Date.parse(iso);
+        if (Number.isNaN(then)) return '';
+        const seconds = Math.round((then - Date.now()) / 1000);
+        const magnitude = Math.abs(seconds);
+        const format = new Intl.RelativeTimeFormat(this.lang, { numeric: 'auto' });
+        if (magnitude < MINUTE) return format.format(Math.round(seconds), 'second');
+        if (magnitude < HOUR) return format.format(Math.round(seconds / MINUTE), 'minute');
+        if (magnitude < DAY) return format.format(Math.round(seconds / HOUR), 'hour');
+        if (magnitude < WEEK) return format.format(Math.round(seconds / DAY), 'day');
+        if (magnitude < MONTH) return format.format(Math.round(seconds / WEEK), 'week');
+        if (magnitude < YEAR) return format.format(Math.round(seconds / MONTH), 'month');
+        return format.format(Math.round(seconds / YEAR), 'year');
+    }
+
+    /** The full stamp, for the `title` and for anyone who wants the date. */
+    protected absolute(iso: string): string {
+        const when = new Date(iso);
+        if (Number.isNaN(when.getTime())) return '';
+        return new Intl.DateTimeFormat(this.lang, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        }).format(when);
+    }
+
+    /** "1,234 of 2,000 characters" — the counter under every box. */
+    protected counterText(value: string): string {
+        return this.t('story.wiki.comments.compose.counter', {
+            count: value.trim().length,
+            max: this.bodyMax,
+        });
+    }
+
+    protected overBy(value: string): number {
+        return Math.max(0, value.trim().length - this.bodyMax);
+    }
+
+    // ─── reading ───
+
+    protected thread(rootId: string): Thread {
+        return this.threads()[rootId] ?? CLOSED;
+    }
+
+    protected repliesLabel(comment: WikiComment): string {
+        const key = this.thread(comment.id).open
+            ? 'story.wiki.comments.hideReplies'
+            : 'story.wiki.comments.showReplies';
+        return this.t(key, { count: comment.replyCount });
+    }
+
+    /**
+     * Who a reply is answering, when that is not the thread's root.
+     *
+     * The thread arrives flat (the contract's "two-level on the wire,
+     * arbitrary-depth in the data"), so this is what keeps a three-deep
+     * exchange readable without a recursive render: the nesting a reader
+     * needs is one line of text, not a staircase of margins.
+     */
+    protected parentName(rootId: string, comment: WikiComment): string | null {
+        if (!comment.parentId || comment.parentId === rootId) return null;
+        const parent = this.thread(rootId).items.find(item => item.id === comment.parentId);
+        if (!parent || parent.deleted) return null;
+        return parent.authorName;
+    }
+
+    /** First page of roots — also the retry, which is why it resets the list. */
+    protected async reload(): Promise<void> {
+        this.loading.set(true);
+        const page = await this.comments.listComments();
+        this.loading.set(false);
+        if (!page) {
+            this.unreachable.set(true);
+            return;
+        }
+        this.unreachable.set(false);
+        this.roots.set(page.items);
+        this.cursor.set(page.nextCursor);
+        this.hasMore.set(page.hasMore);
+    }
+
+    /** Next page of roots, appended. Never replaces: see the class header. */
+    protected async loadMore(): Promise<void> {
+        if (this.loading()) return;
+        this.loading.set(true);
+        const page = await this.comments.listComments(this.cursor());
+        this.loading.set(false);
+        if (!page) {
+            this.unreachable.set(true);
+            return;
+        }
+        this.unreachable.set(false);
+        this.roots.update(current => [...current, ...page.items]);
+        this.cursor.set(page.nextCursor);
+        this.hasMore.set(page.hasMore);
+    }
+
+    protected toggleReplies(rootId: string): void {
+        const thread = this.thread(rootId);
+        if (thread.open) {
+            this.patchThread(rootId, { open: false });
+            return;
+        }
+        this.patchThread(rootId, { open: true });
+        if (thread.items.length === 0) void this.loadReplies(rootId);
+    }
+
+    protected loadMoreReplies(rootId: string): Promise<void> {
+        return this.loadReplies(rootId, this.thread(rootId).cursor);
+    }
+
+    private async loadReplies(rootId: string, cursor: string | null = null): Promise<void> {
+        if (this.thread(rootId).loading) return;
+        this.patchThread(rootId, { loading: true });
+        const page = await this.comments.listReplies(rootId, cursor);
+        if (!page) {
+            this.patchThread(rootId, { loading: false });
+            this.announce(this.t(REFUSAL_KEYS.offline));
+            return;
+        }
+        const existing = this.thread(rootId).items;
+        this.patchThread(rootId, {
+            loading: false,
+            items: cursor ? [...existing, ...page.items] : page.items,
+            cursor: page.nextCursor,
+            hasMore: page.hasMore,
+        });
+    }
+
+    private patchThread(rootId: string, patch: Partial<Thread>): void {
+        this.threads.update(current => ({
+            ...current,
+            [rootId]: { ...(current[rootId] ?? CLOSED), ...patch },
+        }));
+    }
+
+    // ─── writing ───
+
+    protected onDraft(event: Event): void {
+        this.draft.set((event.target as HTMLTextAreaElement).value);
+    }
+
+    protected onReplyDraft(event: Event): void {
+        this.replyDraft.set((event.target as HTMLTextAreaElement).value);
+    }
+
+    protected onEditDraft(event: Event): void {
+        this.editDraft.set((event.target as HTMLTextAreaElement).value);
+    }
+
+    protected async post(event: Event): Promise<void> {
+        event.preventDefault();
+        if (!this.canPost()) return;
+        this.posting.set(true);
+        const result = await this.comments.postComment(this.draft());
+        this.posting.set(false);
+        if (!result.ok) {
+            this.refuse(result.reason);
+            return;
+        }
+        // Prepended, not refetched: the list is newest-first and keyset-paged,
+        // so re-reading page one would show this comment twice — once here and
+        // once in whatever the cursor next returns.
+        this.roots.update(current => [result.comment, ...current]);
+        this.draft.set('');
+        this.announce(this.t('story.wiki.comments.posted'));
+        this.focusAfterRender('#wiki-comment-body');
+    }
+
+    protected toggleReply(comment: WikiComment): void {
+        if (this.replyTo() === comment.id) {
+            this.cancelReply(comment.id);
+            return;
+        }
+        this.replyTo.set(comment.id);
+        this.replyDraft.set('');
+        this.focusAfterRender(`#wc-reply-box-${comment.id}`);
+    }
+
+    protected cancelReply(commentId: string): void {
+        this.replyTo.set(null);
+        this.replyDraft.set('');
+        this.focusAfterRender(`#wc-reply-${commentId}`);
+    }
+
+    /**
+     * Answer a comment — anyone's, including your own, including a reply.
+     *
+     * `rootId` is the thread the answer belongs to: the comment's own id when
+     * it is a root, and its `rootId` when it is already a reply. That is what
+     * puts a reply-to-a-reply in the same thread rather than opening a second
+     * one the server would never serve.
+     */
+    protected async postReply(event: Event, comment: WikiComment): Promise<void> {
+        event.preventDefault();
+        if (!this.canPostReply()) return;
+        const rootId = comment.rootId ?? comment.id;
+        this.posting.set(true);
+        const result = await this.comments.postComment(this.replyDraft(), comment.id);
+        this.posting.set(false);
+        if (!result.ok) {
+            this.refuse(result.reason);
+            return;
+        }
+        this.replyTo.set(null);
+        this.replyDraft.set('');
+        // Oldest-first, so a new answer belongs at the END of what is loaded.
+        // Only when the tail is already on screen, though: appending to a
+        // half-read thread would put this reply above replies it answers.
+        const thread = this.thread(rootId);
+        this.patchThread(rootId, {
+            open: true,
+            items: thread.hasMore ? thread.items : [...thread.items, result.comment],
+        });
+        this.bumpReplyCount(rootId);
+        if (thread.items.length === 0 && !thread.hasMore) void this.loadReplies(rootId);
+        this.announce(this.t('story.wiki.comments.replyPosted'));
+        this.focusAfterRender(`#wc-reply-${comment.id}`);
+    }
+
+    protected startEdit(comment: WikiComment): void {
+        this.editing.set(comment.id);
+        this.editDraft.set(comment.body);
+        this.confirming.set(null);
+        this.focusAfterRender(`#wc-edit-box-${comment.id}`);
+    }
+
+    protected cancelEdit(commentId: string): void {
+        this.editing.set(null);
+        this.editDraft.set('');
+        this.focusAfterRender(`#wc-edit-${commentId}`);
+    }
+
+    protected async saveEdit(event: Event, comment: WikiComment): Promise<void> {
+        event.preventDefault();
+        if (!this.canSaveEdit()) return;
+        this.posting.set(true);
+        const result = await this.comments.editComment(comment.id, this.editDraft());
+        this.posting.set(false);
+        if (!result.ok) {
+            this.refuse(result.reason);
+            return;
+        }
+        this.replace(result.comment);
+        this.editing.set(null);
+        this.editDraft.set('');
+        this.announce(this.t('story.wiki.comments.edited'));
+        this.focusAfterRender(`#wc-edit-${comment.id}`);
+    }
+
+    /**
+     * Delete, behind a second press rather than a dialog.
+     *
+     * The game's `DialogService.confirm` is the house helper for a destructive
+     * yes/no, and it belongs to the canvas: it zooms with `--ui-magnification`
+     * and answers the gamepad. On a plain web page an inline confirmation is
+     * the smaller, more keyboard-honest thing — it is two buttons in the
+     * reading order, next to the comment they are about.
+     */
+    protected async remove(comment: WikiComment): Promise<void> {
+        this.confirming.set(null);
+        this.posting.set(true);
+        const result = await this.comments.deleteComment(comment.id);
+        this.posting.set(false);
+        if (!result.ok) {
+            this.refuse(result.reason);
+            return;
+        }
+        this.replace(result.comment);
+        this.announce(this.t('story.wiki.comments.removed'));
+    }
+
+    // ─── plumbing ───
+
+    /**
+     * The sign-in the whole app already has.
+     *
+     * Loaded on the click rather than imported at the top, and both halves of
+     * that matter. The dialog drags in the save-sync stack and the service
+     * drags in the gamepad/sound plumbing every game dialog needs — neither
+     * belongs in the weight of a public reference page that most readers never
+     * sign in on. `scaled: false` is the other half: a game pane zooms by
+     * `--ui-magnification` (3 by default), which is right over the canvas and
+     * three times too big over prose.
+     */
+    protected async openSignIn(): Promise<void> {
+        const [{ DialogService }, { SignInDialogComponent }] = await Promise.all([
+            import('../../../core/services/dialog/dialog.service'),
+            import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component'),
+        ]);
+        this.injector
+            .get(DialogService)
+            .open(SignInDialogComponent, undefined, { scaled: false });
+    }
+
+    /** Swap a comment for the row the server just returned (edit, delete). */
+    private replace(updated: WikiComment): void {
+        this.roots.update(current =>
+            current.map(item => (item.id === updated.id ? updated : item)),
+        );
+        const rootId = updated.rootId;
+        if (!rootId) return;
+        this.patchThread(rootId, {
+            items: this.thread(rootId).items.map(item =>
+                item.id === updated.id ? updated : item,
+            ),
+        });
+    }
+
+    /**
+     * A root's `replyCount` is its WHOLE thread, so one more answer anywhere
+     * in it is one more on the root — the number the toggle shows has to agree
+     * with what opening it returns.
+     */
+    private bumpReplyCount(rootId: string): void {
+        this.roots.update(current =>
+            current.map(item =>
+                item.id === rootId ? { ...item, replyCount: item.replyCount + 1 } : item,
+            ),
+        );
+    }
+
+    /**
+     * Narrate a refusal, and latch the one refusal that changes the page.
+     *
+     * The cap is not a transient error: an account that has spent its hundred
+     * has spent them, so the composer goes away rather than inviting a write
+     * that will be refused again. Everything else leaves the box exactly as it
+     * was, with the player's text still in it.
+     */
+    private refuse(reason: WikiCommentRefusal): void {
+        if (reason === 'comment_cap_reached') this.capReached.set(true);
+        this.announce(this.t(REFUSAL_KEYS[reason], { max: this.lifetimeCap }));
+    }
+
+    private announce(message: string): void {
+        this.notice.set(message);
+    }
+
+    /**
+     * Put focus back on the control the player used, once the DOM that holds
+     * it exists. `afterNextRender` is the house idiom for this (doc 29 §6b —
+     * a page turn that drops focus to `<body>` is the defect it prevents).
+     */
+    private focusAfterRender(selector: string): void {
+        afterNextRender(
+            () => {
+                this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+            },
+            { injector: this.injector },
+        );
+    }
+}
