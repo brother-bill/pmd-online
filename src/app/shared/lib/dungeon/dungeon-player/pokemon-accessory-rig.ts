@@ -38,6 +38,12 @@ export class PokemonAccessoryRig {
         private readonly body: Phaser.GameObjects.Sprite,
         definitions: readonly AccessoryDefinition[],
         private readonly offsetsFor: (animation: string, texture: string) => OffsetData | undefined,
+        /**
+         * How far in front of / behind its body an attachment sorts. The
+         * dungeon's flat-depth bracket by default; a y-sorted room passes its
+         * own, far smaller one (`BALANCE.accessoryDepthOffsetSorted`).
+         */
+        private readonly depthOffset: number = BALANCE.accessoryDepthOffset,
     ) {
         ensureTexture(scene);
         this.attachments = definitions.map(definition => ({
@@ -54,6 +60,21 @@ export class PokemonAccessoryRig {
         scene.events.once('shutdown', this.dispose);
         body.once('destroy', this.dispose);
         this.update();
+    }
+
+    /**
+     * The images this rig drives, for a room that has to draw them a SECOND
+     * time — the club's polished floor mirrors every body in it, and a hat
+     * that is not in the reflection is the tell that the floor is a trick
+     * (owner 2026-09-22: wardrobe items on the dance floor).
+     *
+     * Deliberately the live objects rather than a description of them: the
+     * mirror copies texture, frame, pose and visibility off the thing that is
+     * actually on screen, exactly as `ClubScene.updateReflections` already
+     * does for bodies, so it can never drift a frame out of step with it.
+     */
+    get images(): readonly Phaser.GameObjects.Image[] {
+        return this.attachments.map(attachment => attachment.image);
     }
 
     private update(): void {
@@ -87,7 +108,7 @@ export class PokemonAccessoryRig {
             image.setOrigin(body.flipX ? 1 - originX : originX, body.flipY ? 1 - originY : originY);
             image.setScale(body.scaleX, body.scaleY).setFlip(body.flipX, body.flipY);
             image.setRotation(body.rotation + pose.rotation * (body.flipX !== body.flipY ? -1 : 1));
-            const depth = body.depth + (pose.layer === 'front' ? 1 : -1) * BALANCE.accessoryDepthOffset;
+            const depth = body.depth + (pose.layer === 'front' ? 1 : -1) * this.depthOffset;
             // Phaser queues a scene-wide sort even when setDepth receives the same value.
             if (image.depth !== depth) image.setDepth(depth);
             image.setAlpha(body.alpha);

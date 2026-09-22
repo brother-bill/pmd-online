@@ -979,7 +979,8 @@ expect to stand in, and a bar you cannot walk to is strange.
 | depth | `sortClubActor` → `districtActorDepth(feet)` | see below |
 | bounds | a world-bounds rectangle (`CLUB_WALK` → `clubWalkBounds`) plus **one** static collider | see below |
 | camera | none — no follow, no bounds, no lerp | the room is one screen |
-| presence / ghosts / exit zones | none | `world: false` in the scene registry; there is no club presence tag yet (§10.6) |
+| presence / ghosts | `location: 'club'` + `PeerGhostLayer`, and the wardrobe on the wire | built 2026-09-21/22 — see §10.6, which used to say this row was empty |
+| exit zones | none | one screen: you leave by the steps at the front-left, not by walking off an edge |
 
 **Depth: one band, feet-sorted.** Every body standing on this floor — the
 crowd, the two on the stools, the star, the DJ and the player — is y-sorted
@@ -1297,15 +1298,72 @@ the top of the highway. `rhythm-scoring.spec.ts` asserts that ordering.
 
 ---
 
-## §10.6 Multiplayer — designed, not built
+## §10.6 Multiplayer — the room is shared; the song is still solo
 
-Not built in this pass. What IS built is the shape that makes it a bolt-on,
-and the shape is one sentence: **every player's run is an independent,
-locally-scored machine.** Nothing in `RhythmMachine` reads another player's
-state; nothing in it needs an acknowledgement. That matters here more than
-usual, because peer→host intents in this app have **no ack and no retry** — a
-design that needed a peer's press to reach the host would drop notes on a bad
-connection and score them as misses.
+**Built (2026-09-21):** the room. **Still deferred:** the shared scoreboard.
+The split below is why those are two different questions, and it is the
+original design — what changed is that the first half stopped being theory.
+
+### What the room does now
+
+Owner, 2026-09-21: "when in the stadium (dance room), it doesn't support
+multiplayer (players aren't able to see each other in there, they get a
+different instance it seems and their body remains in the hub world while they
+are in the dance floor)". Two symptoms, one omission — the club had
+`world: false` and never broadcast a `location`, so from outside a dancer was
+an idle body left standing on the lawn, and from inside there was nobody to
+see. It now carries the tag (`presence: 'club'` in `SCENE_REGISTRY`),
+announces its arrival on the first frame of `onCreate`, broadcasts position on
+the districts' own 50ms tick, and draws its peers with `PeerGhostLayer` — the
+same reconcile the districts use, differing only in scale, label raster and
+y-sort. `club-presence.spec.ts` is the guard; `__pmdTestApi.worldGhosts()` is
+how a probe asks what a dance floor is drawing.
+
+**Wardrobe (2026-09-22).** Owner: "Wardrobe items aren't reflected in the
+Stadium dance floor. Is it replicated to other players for them to see too?"
+Three separate gaps, each of which looked fine on its own:
+
+1. **The club never broadcast what you were wearing.** The local avatar was
+   wardrobe-bound and every client already dresses its ghosts off presence —
+   but the `accessories` field was only ever written by `DistrictScene`.
+   Presence is a merge, so a hat survived the walk in from the Guild Grounds
+   and nothing else: not a reload→rejoin inside the room, not joining a party
+   from the dance floor, and not a wardrobe or leader change while the room
+   was live (the bind updated the driver and stopped). `ClubScene.bindWardrobe`
+   now does what a district does — apply locally, broadcast — and it runs
+   ahead of the sheet fetch, so a slow CDN delays the avatar and never the
+   broadcast. `wardrobePresence` is the normalisation both ends share.
+2. **The room spawned you facing `up`.** Both hats render *behind* the head
+   for an up-facing and the pendant is hidden outright (`accessories.config`),
+   so a player who walked in, stood still and looked for the hat they had just
+   put on found nothing — with the whole feature working. You face the camera
+   now, like the crowd; a peer's ghost spawns at the facing presence reports
+   rather than at a hardcoded `down`.
+3. **The depth bracket was a dungeon's.** `BALANCE.accessoryDepthOffset` is
+   0.1, which is a tenth of the gap between a dungeon's flat bands — and a
+   QUARTER of this entire floor, whose bodies y-sort into ~25.3–25.7. A hat
+   could sort across other dancers. A y-sorted room passes
+   `BALANCE.accessoryDepthOffsetSorted` (0.0005, under `SHADOW_DEPTH_GAP`)
+   instead, so an accessory can never leave its own body.
+
+Reflections carry accessories too: `updateWornReflections` mirrors each rig
+attachment into the polished floor, reconciled against the live rig every
+frame because `setAccessories` destroys and rebuilds it.
+
+Proving it needs two browsers, so it is a harness scenario rather than a spec:
+`node scripts/mp-two-clients.mjs --stadium` equips on A, walks both in, and
+compares what A wears against what B *draws* — equipped outside, changed
+inside, and across a reload→rejoin. It exits non-zero, like `--items`.
+
+### What is still deferred, and why it is cheap
+
+The shape that makes the scoreboard a bolt-on is one sentence: **every
+player's run is an independent, locally-scored machine.** Nothing in
+`RhythmMachine` reads another player's state; nothing in it needs an
+acknowledgement. That matters here more than usual, because peer→host intents
+in this app have **no ack and no retry** — a design that needed a peer's press
+to reach the host would drop notes on a bad connection and score them as
+misses.
 
 **Mid-song join** is already implemented, because it is the part that would
 have forced a rewrite: `new RhythmMachine(chart, RHYTHM, joinAtMs)` marks every
@@ -1320,10 +1378,11 @@ note already past its window as **`skipped`**.
   ("people who jump in start from 0 and will likely lose to the existing
   player which is fine").
 
-What adding presence costs, when it is wanted:
+What the SCOREBOARD still costs (step 1 is done — it is the room above):
 
-1. A `presence: 'club'` tag: `SCENE_REGISTRY` row, the `PresenceLocation`
-   union, the sidebar label — the three places doc 32 §6 already names.
+1. ~~A `presence: 'club'` tag: `SCENE_REGISTRY` row, the `PresenceLocation`
+   union, the sidebar label — the three places doc 32 §6 already names.~~
+   Built 2026-09-21, plus the ghosts and the wardrobe that ride on it.
 2. A broadcast of `RhythmSnapshot` (already plain JSON, already the exact
    scoreboard row: score, combo, tally) on a slow cadence — once a second is
    ample; it is a leaderboard, not a simulation. A dropped snapshot costs a
@@ -1377,10 +1436,10 @@ input; the DOM note highway with its results panel; the club scene with moving
 lights, an RGB floor, reflections, a bar and fifteen dancing Pokémon (§10.4,
 §10.4b); the star dancer's entry point; the real 245-note Stadium Rave chart
 and the generator that made it; 90-odd unit tests over the parts that have to
-be right.
+be right; and, since 2026-09-21/22, the shared ROOM — presence, peer ghosts,
+and the wardrobe replicated onto them and into the floor (§10.6).
 
-**Deferred, deliberately:** multiplayer presence and the shared scoreboard
-(§10.6); a second song (the registry is a file name, so it is a chart plus a
+**Deferred, deliberately:** the shared scoreboard (§10.6); a second song (the registry is a file name, so it is a chart plus a
 row); per-note SFX (the music is the feedback, and a click per note fights the
 song — worth a playtest before adding); hold/slide notes (the format has room:
 a `d` duration field would be additive); a difficulty selector (the windows are
@@ -1392,8 +1451,11 @@ into the world (§10.4a), which belongs to whoever owns the district map.
 ## §10.9 Tests
 
 `rhythm-scoring.spec.ts`, `rhythm-machine.spec.ts`, `beatmap.spec.ts`,
-`rhythm-input.spec.ts`, `club-stage.spec.ts` — all of them pure, none of them
-building a canvas.
+`rhythm-input.spec.ts`, `club-stage.spec.ts`, `club-presence.spec.ts` — all of
+them pure, none of them building a canvas. The last one covers the shared room
+(§10.6): the registry tag, the ghost reconcile against scene doubles, and what
+the club puts on the wire about what you are wearing. What it cannot cover is
+two browsers disagreeing — that is `mp-two-clients.mjs --stadium`.
 
 Worth calling out three:
 

@@ -68,6 +68,8 @@ interface PeerGhost {
     driver: PMDAnimationDriver;
     direction: Direction8;
     walking: boolean;
+    /** What this body is WEARING, as the driver accepted it — see `snapshot`. */
+    accessories: string[];
 }
 
 /** What a room says about its own ghosts. */
@@ -88,6 +90,14 @@ export interface PeerGhostOptions {
     sort(sprite: GhostSprite, shadow: GhostShadow): void;
     /** Animation set to load a ghost with; the hub NPC set by default. */
     animations?: readonly string[];
+    /**
+     * How far in front of / behind a ghost's body its accessories sort. The
+     * dungeon's bracket by default, which is a quarter of a y-sorted room's
+     * whole band — a room that sorts by feet passes its own
+     * (`BALANCE.accessoryDepthOffsetSorted`), or a teammate's hat draws over
+     * the dancers between you and them.
+     */
+    accessoryDepthOffset?: number;
     /** Is the room still open? A sheet that lands after it closed is dropped. */
     isActive(): boolean;
     /**
@@ -97,8 +107,12 @@ export interface PeerGhostOptions {
      * Paired with `onDespawn`, and the pairing is the point: a room that
      * registers a per-ghost object here MUST be told when that ghost goes, or
      * it is left holding a destroyed sprite it still reads every frame.
+     *
+     * The `driver` comes along because a body is not only its sprite: the club
+     * mirrors what a teammate is WEARING too, and the hat is the driver's
+     * (`accessoryImages`), not the body sprite's.
      */
-    onSpawn?(peerId: string, sprite: GhostSprite): void;
+    onSpawn?(peerId: string, sprite: GhostSprite, driver: PMDAnimationDriver): void;
     /** That body is gone — drop anything `onSpawn` hung off it. */
     onDespawn?(peerId: string): void;
 }
@@ -144,6 +158,12 @@ export class PeerGhostLayer {
      * shared room — the three districts, the plot, and now the Stadium — was
      * unaskable, which is a large part of why the club could ship without
      * anyone noticing it had no ghosts at all.
+     *
+     * `accessories` is what this body is actually WEARING — the ids the driver
+     * accepted, not the string that arrived on the wire. A probe that compared
+     * wire to wire would pass while every hat in the room was still in the
+     * wardrobe (owner 2026-09-22: "is it replicated to other players for them
+     * to see too?"), so the harness asks the body instead.
      */
     snapshot(): {
         peerId: string;
@@ -153,6 +173,7 @@ export class PeerGhostLayer {
         direction: string;
         walking: boolean;
         species: string;
+        accessories: string[];
     }[] {
         return [...this.ghosts.entries()].map(([peerId, ghost]) => ({
             peerId,
@@ -162,6 +183,7 @@ export class PeerGhostLayer {
             direction: ghost.direction,
             walking: ghost.walking,
             species: ghost.species,
+            accessories: [...ghost.accessories],
         }));
     }
 
@@ -191,7 +213,7 @@ export class PeerGhostLayer {
             if (!ghost) {
                 if (this.loading.has(peer.peerId)) continue;
                 this.loading.add(peer.peerId);
-                void this.spawn(peer.peerId, peer.species, peer.name, peer.x, peer.y);
+                void this.spawn(peer);
                 continue;
             }
             this.step(ghost, peer);
@@ -200,7 +222,7 @@ export class PeerGhostLayer {
 
     /** One body, one presence tick. */
     private step(ghost: PeerGhost, peer: PeerPresence): void {
-        ghost.driver.setAccessories(parseAccessoryIds(peer.accessories));
+        ghost.accessories = ghost.driver.setAccessories(parseAccessoryIds(peer.accessories));
         // Ease toward the last reported position; a warp snaps instead.
         const dx = peer.x - ghost.sprite.x;
         const dy = peer.y - ghost.sprite.y;
@@ -227,13 +249,18 @@ export class PeerGhostLayer {
         ghost.direction = dir;
     }
 
-    private async spawn(
-        peerId: string,
-        species: string,
-        name: string,
-        x: number,
-        y: number,
-    ): Promise<void> {
+    /**
+     * A peer's body, built from the presence record that asked for it.
+     *
+     * The WHOLE record rather than five loose fields, because everything a
+     * body wears or faces has to be true on the first frame it is drawn: a
+     * ghost that spawns bare-headed and is dressed by the next `step` is a
+     * visible pop, and a peer's hat is hidden for an `up` facing anyway
+     * (`accessories.config`), so spawning everyone facing `down` and idle
+     * could hide a wardrobe that had in fact arrived.
+     */
+    private async spawn(peer: PeerPresence): Promise<void> {
+        const { peerId, species, name, x, y } = peer;
         try {
             const spriteInfo = getPMDSpriteInfo(species);
             // A ghost WALKS (`render` plays it), so unlike a district's station
@@ -246,7 +273,15 @@ export class PeerGhostLayer {
             const driver = new PMDAnimationDriver(this.scene, manager);
             const sprites = driver.initSprites(x, y);
             driver.ensureAnimations();
-            driver.setIdle('down');
+            const direction = (peer.dir as Direction8) || 'down';
+            driver.setIdle(direction);
+            // Dressed before it is ever drawn. The offset first, so the rig is
+            // mounted once at the room's own depth bracket rather than built,
+            // destroyed and rebuilt by the following line.
+            if (this.opts.accessoryDepthOffset !== undefined) {
+                driver.setAccessoryDepthOffset(this.opts.accessoryDepthOffset);
+            }
+            const accessories = driver.setAccessories(parseAccessoryIds(peer.accessories));
             const scale = this.opts.scale ?? 1;
             if (scale !== 1) {
                 sprites.sprite.setScale(scale);
@@ -256,15 +291,16 @@ export class PeerGhostLayer {
             sprites.shadow.setAlpha(GHOST_SHADOW_ALPHA);
             this.opts.sort(sprites.sprite, sprites.shadow);
             const label = this.opts.addLabel(x, y - this.opts.labelDy, name);
-            this.opts.onSpawn?.(peerId, sprites.sprite);
+            this.opts.onSpawn?.(peerId, sprites.sprite, driver);
             this.ghosts.set(peerId, {
                 species,
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 label,
                 driver,
-                direction: 'down',
+                direction,
                 walking: false,
+                accessories,
             });
         } catch {
             /* a ghost sprite is flavor — the party sidebar still shows them */
