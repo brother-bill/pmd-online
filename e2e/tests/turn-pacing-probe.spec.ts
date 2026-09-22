@@ -76,8 +76,9 @@ test.describe('turn pacing probe', () => {
     test('the ally phase stays responsive while walking with a partner', async ({ page }) => {
         // Generous, and deliberately so: the walk below is bounded by turns
         // taken, so a contended host makes this probe SLOWER rather than
-        // redder. Time is what we spend to keep the result honest.
-        test.setTimeout(240_000);
+        // redder. Time is what we spend to keep the result honest — which is
+        // exactly the trade the 90s default refuses, so this one opts out.
+        test.slow();
         page.on('console', m => {
             const t = m.text();
             if (t.startsWith('PROBE') || t.startsWith('[Perf]')) console.log(t);

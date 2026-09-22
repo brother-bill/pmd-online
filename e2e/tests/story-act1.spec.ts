@@ -31,7 +31,6 @@ test.describe('act 1 awakening scene', () => {
     test('plays on first hub entry, records the Anthony answer, marks the beat', async ({
         page,
     }) => {
-        test.setTimeout(180_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

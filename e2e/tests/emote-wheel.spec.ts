@@ -116,7 +116,6 @@ async function readBubbles(page: Page, why: string): Promise<BubbleReadout[]> {
 
 test.describe('emote wheel — solo in the square', () => {
     test('a fresh save owns the starter six, and the wheel is holding them', async ({ page }) => {
-        test.setTimeout(240_000);
         await page.setViewportSize(VIEWPORT);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
@@ -142,7 +141,6 @@ test.describe('emote wheel — solo in the square', () => {
     });
 
     test('Happy: hold V, pick it, and it bubbles over your own Pokemon', async ({ page }) => {
-        test.setTimeout(240_000);
         await page.setViewportSize(VIEWPORT);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
@@ -179,7 +177,6 @@ test.describe('emote wheel — solo in the square', () => {
     });
 
     test('the pad button emulation opens it and plays a slot', async ({ page }) => {
-        test.setTimeout(240_000);
         await page.setViewportSize(VIEWPORT);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
@@ -199,7 +196,6 @@ test.describe('emote wheel — solo in the square', () => {
     });
 
     test('an animation emote plays on the body, not in a bubble', async ({ page }) => {
-        test.setTimeout(240_000);
         await page.setViewportSize(VIEWPORT);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
@@ -220,7 +216,6 @@ test.describe('emote wheel — solo in the square', () => {
     });
 
     test('an unowned emote is refused, wheel or no wheel', async ({ page }) => {
-        test.setTimeout(240_000);
         await page.setViewportSize(VIEWPORT);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
@@ -238,7 +233,6 @@ test.describe('emote wheel — solo in the square', () => {
     });
 
     test('arranging a slot survives, and the wheel reads it back', async ({ page }) => {
-        test.setTimeout(240_000);
         await page.setViewportSize(VIEWPORT);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
@@ -253,7 +247,6 @@ test.describe('emote wheel — solo in the square', () => {
     });
 
     test('Esc closes the wheel without sending anything', async ({ page }) => {
-        test.setTimeout(240_000);
         await page.setViewportSize(VIEWPORT);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');

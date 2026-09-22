@@ -36,7 +36,6 @@ const bagOf = (page: Page) =>
 
 test.describe('expedition loot comes home to the bag', () => {
     test('items carried in are back in the bag after a live exit', async ({ page }) => {
-        test.setTimeout(180_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

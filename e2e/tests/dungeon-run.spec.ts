@@ -36,7 +36,6 @@ async function assetsReachable(page: Page): Promise<boolean> {
 
 test.describe('dungeon run through the real scenes', () => {
     test('main menu → hub → Tiny Woods: the run goes live and quicksaves', async ({ page }) => {
-        test.setTimeout(120_000); // real asset loads (tileset + sprites)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

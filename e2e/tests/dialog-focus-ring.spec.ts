@@ -136,7 +136,6 @@ const DIALOGS = ['log', 'party', 'bank'] as const;
 
 for (const station of DIALOGS) {
     test(`${station}: every control the pad lands on is ringed, unclipped`, async ({ page }) => {
-        test.setTimeout(120_000);
         await page.setViewportSize({ width: 1280, height: 720 });
         await bootToHub(page);
 

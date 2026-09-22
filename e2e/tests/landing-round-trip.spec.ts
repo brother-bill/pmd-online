@@ -128,10 +128,9 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         // spec slower rather than redder, and a blocked route still fails in
         // a second or two with its trail. What the budget has to cover is
         // therefore the honest worst case: a runner measured at
-        // `simSecondsPerSecond: 0.19` walks the same beach five times over.
-        // It was 150s, chosen when a leg could only cost its 20s deadline,
-        // and on that runner the walks alone outgrew it.
-        test.setTimeout(300_000);
+        // `simSecondsPerSecond: 0.19` walks the same beach five times over,
+        // which is more than the 90s every other test now lives inside.
+        test.slow();
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

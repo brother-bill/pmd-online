@@ -101,7 +101,9 @@ test.describe('weather overlays (doc 17)', () => {
     test('forcing a sky mounts its bg/ layer, and changing it swaps the layer', async ({
         page,
     }) => {
-        test.setTimeout(300_000); // hub staging, tileset + sprite loads, the run
+        // Over the 90s default: the quiz, hub staging, a dungeon tileset and
+        // its sprites, and then a run — four real asset phases in one test.
+        test.slow();
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
