@@ -159,6 +159,17 @@ textarea:disabled {
     color: #edf1f6;
 }
 
+/* The byline is `align-items: baseline`, which would hang a 24px image off
+   the text baseline and push the whole line down. `self-end` sits it on the
+   line instead, and `pixelated` keeps a 40px portrait scaled down without
+   the blur a smooth resample gives sprite art. */
+.author-portrait {
+    align-self: flex-end;
+    width: 24px;
+    height: 24px;
+    image-rendering: pixelated;
+}
+
 .edited,
 .in-reply-to {
     font-style: italic;
