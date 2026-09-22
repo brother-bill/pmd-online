@@ -320,10 +320,13 @@ export function peersInDanger(state: FloorSimState): Set<string> {
         e => e.pos.x >= 0 && e.hp !== 0,
     );
     if (enemies.length === 0) return inDanger;
-    // A fallen player is in no danger — nothing can target them and they
-    // cannot act, so standing next to the enemy that felled them must not
-    // put them back in the round's gate.
-    for (const peer of livePeers(state)) {
+    // A player who is off the board is in no danger — nothing can target
+    // them and they cannot act, so standing next to an enemy must not put
+    // them back in the round's gate. True of a fallen body, and equally true
+    // of somebody parked on the stairs: the stairs are often the tile the
+    // fight is happening around, and their body is not on the grid to be
+    // reached.
+    for (const peer of activePeers(state)) {
         const near = enemies.some(
             e =>
                 chebyshev(e.pos, peer.pos) <=

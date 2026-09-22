@@ -998,6 +998,19 @@ export class DungeonScene extends BaseScene {
         targetPosition?: { x: number; y: number };
     }): void {
         if (!this.session.isActive() || !this.playerAdapter) return;
+        // Parked on the stairs and the floor has agreed (`peerAtStairs`): we
+        // are out of the round, so the idle "wait" the engine emits every
+        // 350ms while it sits us aside says nothing the host can use. It used
+        // to be the ONLY thing keeping the party's rounds moving — hence one
+        // round-trip of latency per round, and a 60s backstop whenever one
+        // went missing — and with the protocol rule in place it is just wire
+        // traffic, ~85 messages for a full 30s vote window.
+        if (
+            action.type === 'wait' &&
+            this.floorSync.isAtStairsShared(this.session.selfId)
+        ) {
+            return;
+        }
         // Live travel speed (doc 10 §3), reported RAW: the host turns it into
         // an actions-per-round allowance in `clampAllowance`, which is the one
         // place that decision belongs. Clamping it to [1,2] here threw the
