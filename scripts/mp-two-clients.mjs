@@ -187,7 +187,7 @@ async function openClient(browser, tag, starter) {
     page.on('pageerror', e => say(tag, `!! pageerror ${String(e).slice(0, 200)}`));
 
     // ?debug turns on mp-debug's logging and the test API in one go.
-    await page.goto(`${URL}/?debug=1`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${URL}/?debug=1&title=0`, { waitUntil: 'domcontentloaded' });
     await until(page, () => window.__pmdTestApi !== undefined, {
         label: `${tag} test api`,
         timeout: 90_000,

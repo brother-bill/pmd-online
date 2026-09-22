@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Mobile dialog fit (portrait + landscape).
@@ -25,7 +26,7 @@ const LANDSCAPE = { width: 844, height: 390 };
 test.use({ hasTouch: true, isMobile: true });
 
 async function bootToHub(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
@@ -120,7 +121,7 @@ test.describe('portrait HUD fits and stays legible', () => {
     test('panels are readable and none escape the screen', async ({ page }) => {
         test.setTimeout(150_000);
         await page.setViewportSize(PORTRAIT);
-        await page.goto('/');
+        await page.goto(APP_URL);
         await page.waitForSelector('app-root');
         await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
         await page.evaluate(() =>

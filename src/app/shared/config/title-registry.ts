@@ -1,0 +1,54 @@
+/**
+ * The front door's assets (doc 40): the intro video and the painting both
+ * the title screen and the main menu stand on.
+ *
+ * Sits beside `music-registry.ts` for the same reason that file exists — a
+ * CDN path spelled twice is a path that will eventually be spelled two
+ * different ways, and a wrong one here is a black screen rather than a
+ * compile error.
+ */
+
+/**
+ * The intro film, under the CDN root (`assets.tahatime.com/video/…`), NOT
+ * under `sound/` — it is not part of the soundtrack library.
+ *
+ * The contract, so the file and the code cannot drift (doc 40 §4):
+ * 16:9, ~19 seconds, **its own audio muxed in** (the intro song — the game
+ * plays no separate BGM over it) and **subtitles burned into the picture**
+ * (no sidecar track, no `<track>` element).
+ *
+ * It does not exist on the CDN until the owner uploads it, and the boot
+ * chain is built so that this is an ordinary outcome: no video means the
+ * title screen comes straight after the loading screen. See
+ * `TitleVideoService.prepare()`.
+ */
+export const TITLE_INTRO_VIDEO = 'video/title-intro.mp4';
+
+/**
+ * The Phaser texture key for the main-menu painting.
+ *
+ * One key, loaded ONCE by the preloader, used by both the title screen and
+ * the main menu. It used to be picked and loaded inside
+ * `MainMenuScene.onPreload`, which meant the menu's first paint waited on a
+ * cold CDN fetch every load — the loading screen is exactly the place where
+ * waiting is free.
+ */
+export const MENU_BACKGROUND_KEY = 'menuBackground';
+
+/** `feature/main-menu/1.png` … `6.png` on the CDN. */
+export const MENU_BACKGROUND_COUNT = 6;
+
+export function menuBackgroundPath(pick: number): string {
+    return `feature/main-menu/${pick}.png`;
+}
+
+/**
+ * Pick one of the paintings. `random` is injectable so a spec can pin it;
+ * this is deliberately `Math.random` and not the seeded gameplay stream in
+ * `shared/lib/dungeon/rng.ts` — a draw taken here would shift every
+ * subsequent dungeon draw and break multiplayer determinism.
+ */
+export function pickMenuBackground(random: () => number = Math.random): string {
+    const pick = Math.floor(random() * MENU_BACKGROUND_COUNT) + 1;
+    return menuBackgroundPath(pick);
+}

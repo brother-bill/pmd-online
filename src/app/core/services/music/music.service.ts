@@ -1,6 +1,7 @@
 import { Injectable, effect, inject } from '@angular/core';
 import { AssetService } from '../asset.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
+import { isAutoplayBlocked } from '../../boot/boot-sequence';
 
 /**
  * Streaming background-music player for the R2 CDN soundtrack
@@ -26,7 +27,7 @@ export class MusicService {
     private fadeTimer: ReturnType<typeof setInterval> | null = null;
     private currentTrack: string | null = null;
     /** Tracks warmed by preload(), adopted (and removed) by play(). */
-    private readonly preloaded = new Map<string, HTMLAudioElement>();
+    private readonly preloaded = new Map<string, WarmedTrack>();
     /** Track blocked by the autoplay policy, replayed on first gesture. */
     private pendingGestureTrack: { track: string; opts: PlayOptions } | null = null;
     private gestureHooked = false;
@@ -57,25 +58,54 @@ export class MusicService {
      * play() adopts, so a first-time player's cue starts on time instead
      * of seconds late while a multi-MB mp3 streams in. Safe to call
      * repeatedly; already-warm or already-playing tracks are skipped.
+     *
+     * Returns one promise per requested track, index-aligned, resolving when
+     * that file is buffered enough to play through (`canplaythrough`). The
+     * boot sequence (doc 40 §1) awaits them so the loading bar is telling the
+     * truth about the front door's audio; every other caller still fires and
+     * forgets. They RESOLVE rather than reject on a failed fetch — a 404
+     * track is silence, not a reason to hang a loading screen — so a caller
+     * that needs to know cannot learn it here, by design.
      */
-    preload(tracks: readonly string[]): void {
-        for (const track of tracks) {
-            if (this.preloaded.has(track) || this.currentTrack === track) continue;
+    preload(tracks: readonly string[]): Promise<void>[] {
+        return tracks.map(track => {
+            const warm = this.preloaded.get(track);
+            if (warm) return warm.ready;
+            if (this.currentTrack === track) return Promise.resolve();
             const el = new Audio(this.trackUrl(track));
             el.preload = 'auto';
             el.crossOrigin = 'anonymous';
+            const ready = new Promise<void>(resolve => {
+                const settle = () => resolve();
+                el.addEventListener('canplaythrough', settle, { once: true });
+                el.addEventListener('error', settle, { once: true });
+                // Already buffered (a re-`load()` of a cached file can fire
+                // the event before this listener is attached).
+                if (el.readyState >= 4) settle();
+            });
             el.load();
-            this.preloaded.set(track, el);
-        }
+            this.preloaded.set(track, { el, ready });
+            return ready;
+        });
     }
 
     /**
      * Play a track, replacing whatever is playing. `track` is the manifest
      * path without extension (`<game>/<file-slug>`) or with `.mp3`.
      * Re-playing the already-playing track is a no-op.
+     *
+     * Resolves with what the browser actually did. Almost every caller
+     * ignores it and should: "start BGM on scene create" stays fire-and-
+     * forget, and an autoplay refusal parks the track for the next gesture.
+     * The one caller that cares is the boot sequence's audio gate (doc 40
+     * §2), which has a PROMPT to put on screen for `'blocked'` and must
+     * therefore know — it passes `parkOnBlock: false` so the parked-retry
+     * and its own gesture retry do not both fire on the same keypress.
      */
-    play(track: string, opts: PlayOptions = {}): void {
-        if (this.currentTrack === track && this.audio && !this.audio.paused) return;
+    play(track: string, opts: PlayOptions = {}): Promise<MusicPlayResult> {
+        if (this.currentTrack === track && this.audio && !this.audio.paused) {
+            return Promise.resolve('playing');
+        }
         this.currentTrack = track;
         this.stopFade();
 
@@ -91,22 +121,26 @@ export class MusicService {
         // partially played by a previous adoption cycle.
         const warmed = this.preloaded.get(track);
         if (warmed) this.preloaded.delete(track);
-        const el = warmed ?? new Audio(this.trackUrl(track));
+        const el = warmed?.el ?? new Audio(this.trackUrl(track));
         if (el.currentTime > 0) el.currentTime = 0;
         el.loop = opts.loop ?? true;
         el.volume = opts.fadeInMs ? 0 : this.volume;
         el.crossOrigin = 'anonymous';
         this.audio = el;
 
-        void el.play().then(
+        return el.play().then(
             () => {
                 this.pendingGestureTrack = null;
                 if (opts.fadeInMs) this.fadeTo(el, this.volume, opts.fadeInMs);
+                return 'playing' as const;
             },
-            () => {
-                // Autoplay policy — retry on the first user gesture
-                this.pendingGestureTrack = { track, opts };
-                this.hookGestureRetry();
+            (error: unknown) => {
+                if (opts.parkOnBlock !== false) {
+                    // Autoplay policy — retry on the first user gesture
+                    this.pendingGestureTrack = { track, opts };
+                    this.hookGestureRetry();
+                }
+                return isAutoplayBlocked(error) ? ('blocked' as const) : ('failed' as const);
             },
         );
     }
@@ -115,6 +149,11 @@ export class MusicService {
     stop(fadeOutMs = 0): Promise<void> {
         this.currentTrack = null;
         this.pendingGestureTrack = null;
+        // Cancel a fade-IN first, or the two timers fight over the same
+        // element's volume: the title screen is confirmed within its own
+        // 400ms fade-in often enough that this is the ordinary case, not an
+        // edge one, and the audible result was a track that would not go away.
+        this.stopFade();
         const el = this.audio;
         this.audio = null;
         if (!el) return Promise.resolve();
@@ -226,4 +265,20 @@ export interface PlayOptions {
     fadeInMs?: number;
     /** Fade-out applied to the PREVIOUS track when replacing it. */
     crossfadeMs?: number;
+    /**
+     * Default true: an autoplay refusal parks the track and replays it on
+     * the first gesture. The boot gate sets this false because it owns the
+     * gesture itself — two retries on one keypress is two overlapping plays
+     * of the same file.
+     */
+    parkOnBlock?: boolean;
+}
+
+/** What the browser did with a `play()` — see `MusicService.play`. */
+export type MusicPlayResult = 'playing' | 'blocked' | 'failed';
+
+/** A track warmed by `preload()`, with the promise that says it is ready. */
+interface WarmedTrack {
+    el: HTMLAudioElement;
+    ready: Promise<void>;
 }

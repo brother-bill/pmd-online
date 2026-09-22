@@ -1,0 +1,259 @@
+/**
+ * The boot sequence's decisions, with no Phaser and no DOM (doc 40 §5).
+ *
+ * Everything the loading screen → intro → title chain has to get RIGHT is in
+ * this file, deliberately: which screen comes next, whether the browser let
+ * us make a sound yet, and the fact that a skip and an `ended` must not both
+ * fire a transition. Phaser scenes are hard to unit test and a DOM `<video>`
+ * harder still, so the scenes hold only drawing and wiring, and the rules
+ * live here where `boot-sequence.spec.ts` can hold them.
+ *
+ * The one thing to understand before changing any of it: **browsers refuse
+ * `play()` with sound before the page has been gestured at** (Chrome's
+ * autoplay policy — the rejection is a `NotAllowedError` DOMException). So
+ * "the intro plays on load" is not something we can simply do; it is
+ * something we ATTEMPT, and the attempt failing is a normal, expected state
+ * that the loading screen has to have a screen for. That is `AudioUnlockGate`
+ * below, and the prompt it drives is not a nicety — without it a returning
+ * player gets silence and a fan project looks broken on first contact.
+ */
+
+/** How far along one step is, 0..1. Steps that cannot say need not call it. */
+export type BootStepReport = (fraction: number) => void;
+
+export interface BootStep {
+    /** i18n key for the status line under the bar (`title.boot.*`). */
+    readonly key: string;
+    run(report: BootStepReport): Promise<void>;
+}
+
+export interface BootProgress {
+    /** 0..1 across the WHOLE sequence — never decreases. */
+    readonly progress: number;
+    /** The step being awaited (its i18n key); the last one once done. */
+    readonly key: string;
+    readonly index: number;
+    readonly total: number;
+    readonly done: boolean;
+}
+
+/**
+ * Run boot steps in order, reporting one monotonic 0..1 for the bar.
+ *
+ * A step that REJECTS is recorded and skipped, never rethrown: every step
+ * here is "the next screen would be nicer with this", and none of them is
+ * worth a player staring at a stalled bar. A step that must tell the caller
+ * what happened (the video: ready or not) does it through its own closure,
+ * not through the rejection.
+ */
+export class BootSequence {
+    private current: BootProgress;
+    /** Keys of steps that rejected — the scene logs them, nothing more. */
+    readonly failed: string[] = [];
+
+    constructor(
+        private readonly steps: readonly BootStep[],
+        private readonly onProgress: (state: BootProgress) => void,
+    ) {
+        this.current = {
+            progress: 0,
+            key: steps[0]?.key ?? '',
+            index: 0,
+            total: steps.length,
+            done: steps.length === 0,
+        };
+    }
+
+    state(): BootProgress {
+        return this.current;
+    }
+
+    async run(): Promise<void> {
+        const total = this.steps.length;
+        if (total === 0) {
+            this.publish({ progress: 1, key: '', index: 0, total: 0, done: true });
+            return;
+        }
+        for (let index = 0; index < total; index++) {
+            const step = this.steps[index];
+            this.publish({
+                progress: index / total,
+                key: step.key,
+                index,
+                total,
+                done: false,
+            });
+            const report: BootStepReport = fraction => {
+                const clamped = Math.min(1, Math.max(0, fraction));
+                this.publish({
+                    progress: (index + clamped) / total,
+                    key: step.key,
+                    index,
+                    total,
+                    done: false,
+                });
+            };
+            try {
+                await step.run(report);
+            } catch {
+                this.failed.push(step.key);
+            }
+        }
+        this.publish({
+            progress: 1,
+            key: this.steps[total - 1].key,
+            index: total - 1,
+            total,
+            done: true,
+        });
+    }
+
+    private publish(next: BootProgress): void {
+        // Monotonic: a step that reports 0 after the previous one finished
+        // must not walk the bar backwards.
+        const progress = Math.max(this.current.progress, next.progress);
+        this.current = { ...next, progress };
+        this.onProgress(this.current);
+    }
+}
+
+/**
+ * Settle `work` within `ms`, or give up and use `fallback`.
+ *
+ * The cap is the whole point of the video step: a CDN that is merely SLOW
+ * must cost the player a bounded wait and then the title screen, never an
+ * indefinite loading bar. A rejection is the same outcome as a timeout here
+ * — both mean "we do not have it".
+ */
+export function settleWithin<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+    return new Promise<T>(resolve => {
+        let settled = false;
+        const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            resolve(fallback);
+        }, ms);
+        const finish = (value: T) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(value);
+        };
+        work.then(finish, () => finish(fallback));
+    });
+}
+
+export type AudioGateState = 'idle' | 'playing' | 'blocked' | 'failed';
+
+/**
+ * `NotAllowedError` is the autoplay policy talking; anything else is a
+ * broken file, a 404, or a codec the browser will not take.
+ *
+ * The distinction decides which screen the player sees: `blocked` keeps the
+ * loading screen up with a "press anything" prompt (a gesture WILL fix it),
+ * `failed` moves on without the thing we tried to play (a gesture will not).
+ * Safari has historically raised the same refusal as a `SecurityError`, so
+ * it counts too — treating it as a hard failure would silently drop the
+ * intro for every Safari visitor on their first load.
+ */
+export function isAutoplayBlocked(error: unknown): boolean {
+    const name = (error as { name?: unknown } | null | undefined)?.name;
+    return name === 'NotAllowedError' || name === 'SecurityError';
+}
+
+/**
+ * One attempt to start audible playback, and the state it left us in.
+ *
+ * Kept separate from whatever it is playing (the intro video, or the title
+ * BGM when there is no video) because the gate is the same either way: try,
+ * classify the refusal, and if it was the autoplay policy, try again from
+ * inside a real user gesture. `retry()` is deliberately callable straight
+ * from a DOM event handler — browsers grant *transient* activation, so the
+ * further the retry drifts from the gesture the likelier it is refused again.
+ */
+export class AudioUnlockGate {
+    private current: AudioGateState = 'idle';
+
+    constructor(private readonly attempt: () => Promise<unknown>) {}
+
+    state(): AudioGateState {
+        return this.current;
+    }
+
+    async attemptPlayback(): Promise<AudioGateState> {
+        try {
+            await this.attempt();
+            this.current = 'playing';
+        } catch (error) {
+            this.current = isAutoplayBlocked(error) ? 'blocked' : 'failed';
+        }
+        return this.current;
+    }
+}
+
+/**
+ * A latch: the first caller wins and every later one is a no-op.
+ *
+ * The intro can end three ways at once — the video fires `ended` while the
+ * player is pressing Enter and a stray `error` lands behind both — and each
+ * of them wants to start the same scene transition. Phaser will happily run
+ * two, and the second one shuts down a scene the first already left.
+ */
+export class OneShot<T> {
+    private spent = false;
+
+    constructor(private readonly fn: (value: T) => void) {}
+
+    /** True only for the call that actually ran the function. */
+    fire(value: T): boolean {
+        if (this.spent) return false;
+        this.spent = true;
+        this.fn(value);
+        return true;
+    }
+
+    get fired(): boolean {
+        return this.spent;
+    }
+}
+
+/**
+ * Does this page load get the intro + title screens?
+ *
+ * `?title=0` is the bypass every e2e spec and probe script passes (doc 40
+ * §6): the suite's job is the game, not the front door, and 55 specs each
+ * sitting through a 19-second video is not a trade anyone would make. Note
+ * what it is NOT keyed on — `?debug` alone must still show the title, because
+ * capturing the title screen is exactly the kind of thing the debug hooks
+ * exist for.
+ *
+ * A bare `?title` (or `?title=`) means the default, which is ON: somebody
+ * typing the flag by hand without a value is asking for the title screen,
+ * and the only way to turn it off is to say so.
+ */
+export function shouldShowTitle(search: string): boolean {
+    const value = new URLSearchParams(search).get('title');
+    if (value === null) return true;
+    const normalized = value.trim().toLowerCase();
+    if (normalized === '') return true;
+    return !['0', 'false', 'off', 'no'].includes(normalized);
+}
+
+export type BootDestination = 'intro' | 'title' | 'menu';
+
+/**
+ * The one place that answers "what comes after the loading screen".
+ *
+ * The video not being there is an ordinary outcome, not an error: it does
+ * not exist on the CDN until the owner uploads it, and a load on a slow
+ * connection can miss its readiness cap. Both land on the title screen,
+ * which is why the title screen — not the intro — is what the chain is
+ * really built around.
+ */
+export function bootDestination(opts: {
+    showTitle: boolean;
+    videoPlaying: boolean;
+}): BootDestination {
+    if (!opts.showTitle) return 'menu';
+    return opts.videoPlaying ? 'intro' : 'title';
+}

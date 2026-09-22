@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Chat bubbles: crisp, and there at all when you are alone (W7a).
@@ -74,7 +75,7 @@ interface BubbleReadout {
 async function waitForTestApi(page: Page): Promise<void> {
     // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P/WebSocket
     // connections open indefinitely, so 'networkidle' never resolves here.
-    await page.goto('/', { waitUntil: 'load' });
+    await page.goto(APP_URL, { waitUntil: 'load' });
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
 }

@@ -1,0 +1,260 @@
+import {
+    AudioUnlockGate,
+    BootSequence,
+    OneShot,
+    bootDestination,
+    isAutoplayBlocked,
+    settleWithin,
+    shouldShowTitle,
+} from './boot-sequence';
+import type { BootProgress, BootStep } from './boot-sequence';
+
+/**
+ * The boot chain's rules (doc 40 §5), away from Phaser and the DOM.
+ *
+ * What is worth pinning here is everything that only shows up on a machine
+ * we do not have: the browser that refuses `play()` (every incognito first
+ * load), the CDN that has no `title-intro.mp4` yet (every load until the
+ * owner uploads it), and the player who presses Enter on the same frame the
+ * video ends. Each of those has exactly one correct next screen and the
+ * scenes cannot be made to demonstrate it cheaply — so they hold none of the
+ * logic and this file holds all of it.
+ */
+
+function step(key: string, run: BootStep['run']): BootStep {
+    return { key, run };
+}
+
+describe('BootSequence', () => {
+    it('reports a monotonic 0..1 across steps and ends done', async () => {
+        const seen: BootProgress[] = [];
+        const sequence = new BootSequence(
+            [
+                step('a', async () => {}),
+                step('b', async () => {}),
+                step('c', async () => {}),
+            ],
+            state => seen.push(state),
+        );
+
+        await sequence.run();
+
+        const progress = seen.map(s => s.progress);
+        expect(progress[0]).toBe(0);
+        expect(progress.at(-1)).toBe(1);
+        for (let i = 1; i < progress.length; i++) {
+            expect(progress[i]).toBeGreaterThanOrEqual(progress[i - 1]);
+        }
+        expect(seen.at(-1)?.done).toBe(true);
+        expect(sequence.state().done).toBe(true);
+    });
+
+    it('names the step it is waiting on, so the status line can say it', async () => {
+        const keys: string[] = [];
+        await new BootSequence(
+            [step('title.boot.font', async () => {}), step('title.boot.video', async () => {})],
+            state => keys.push(state.key),
+        ).run();
+
+        expect(keys).toContain('title.boot.font');
+        expect(keys).toContain('title.boot.video');
+    });
+
+    it('folds a step\'s own fraction into the bar', async () => {
+        const progress: number[] = [];
+        await new BootSequence(
+            [
+                step('a', async report => {
+                    report(0.5);
+                }),
+                step('b', async () => {}),
+            ],
+            state => progress.push(state.progress),
+        ).run();
+
+        // Half of the first of two steps is a quarter of the whole bar.
+        expect(progress).toContain(0.25);
+    });
+
+    it('clamps a step that reports nonsense rather than overrunning the bar', async () => {
+        const progress: number[] = [];
+        await new BootSequence(
+            [
+                step('a', async report => {
+                    report(4);
+                    report(-1);
+                }),
+                step('b', async () => {}),
+            ],
+            state => progress.push(state.progress),
+        ).run();
+
+        expect(Math.max(...progress)).toBe(1);
+        expect(Math.min(...progress)).toBe(0);
+    });
+
+    it('records a rejecting step and keeps going — boot never stalls on one', async () => {
+        const ran: string[] = [];
+        const sequence = new BootSequence(
+            [
+                step('title.boot.video', async () => {
+                    ran.push('video');
+                    throw new Error('404');
+                }),
+                step('title.boot.art', async () => {
+                    ran.push('art');
+                }),
+            ],
+            () => {},
+        );
+
+        await sequence.run();
+
+        expect(ran).toEqual(['video', 'art']);
+        expect(sequence.failed).toEqual(['title.boot.video']);
+        expect(sequence.state().done).toBe(true);
+    });
+
+    it('an empty sequence is immediately done', async () => {
+        const sequence = new BootSequence([], () => {});
+        expect(sequence.state().done).toBe(true);
+        await sequence.run();
+        expect(sequence.state().progress).toBe(1);
+    });
+});
+
+describe('settleWithin', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('takes the real value when it lands inside the cap', async () => {
+        const result = settleWithin(Promise.resolve('ready'), 8000, 'gave-up');
+        await vi.advanceTimersByTimeAsync(0);
+        await expect(result).resolves.toBe('ready');
+    });
+
+    it('falls back when the work is merely slow', async () => {
+        const result = settleWithin(new Promise<string>(() => {}), 8000, 'gave-up');
+        await vi.advanceTimersByTimeAsync(8000);
+        await expect(result).resolves.toBe('gave-up');
+    });
+
+    it('treats a rejection as the same outcome as a timeout', async () => {
+        const result = settleWithin(Promise.reject(new Error('boom')), 8000, 'gave-up');
+        await vi.advanceTimersByTimeAsync(0);
+        await expect(result).resolves.toBe('gave-up');
+    });
+
+    it('a late rejection after the fallback resolved changes nothing', async () => {
+        let reject: (error: unknown) => void = () => {};
+        const work = new Promise<string>((_, r) => (reject = r));
+        const result = settleWithin(work, 100, 'gave-up');
+        await vi.advanceTimersByTimeAsync(100);
+        reject(new Error('too late'));
+        await expect(result).resolves.toBe('gave-up');
+    });
+});
+
+describe('isAutoplayBlocked', () => {
+    it('recognises the autoplay policy by name, on both browsers that raise it', () => {
+        expect(isAutoplayBlocked({ name: 'NotAllowedError' })).toBe(true);
+        expect(isAutoplayBlocked({ name: 'SecurityError' })).toBe(true);
+    });
+
+    it('does not mistake a broken file for a blocked one', () => {
+        expect(isAutoplayBlocked({ name: 'NotSupportedError' })).toBe(false);
+        expect(isAutoplayBlocked(new Error('network'))).toBe(false);
+        expect(isAutoplayBlocked(undefined)).toBe(false);
+        expect(isAutoplayBlocked(null)).toBe(false);
+    });
+});
+
+describe('AudioUnlockGate', () => {
+    it('is playing when the browser allowed it (a returning, trusted visitor)', async () => {
+        const gate = new AudioUnlockGate(async () => {});
+        await expect(gate.attemptPlayback()).resolves.toBe('playing');
+        expect(gate.state()).toBe('playing');
+    });
+
+    it('is blocked — not failed — when the autoplay policy refuses', async () => {
+        const gate = new AudioUnlockGate(() =>
+            Promise.reject(Object.assign(new Error('gesture'), { name: 'NotAllowedError' })),
+        );
+        await expect(gate.attemptPlayback()).resolves.toBe('blocked');
+    });
+
+    it('is failed when the media itself is the problem — a gesture will not fix a 404', async () => {
+        const gate = new AudioUnlockGate(() =>
+            Promise.reject(Object.assign(new Error('no source'), { name: 'NotSupportedError' })),
+        );
+        await expect(gate.attemptPlayback()).resolves.toBe('failed');
+    });
+
+    it('retries from the gesture and can succeed the second time', async () => {
+        let allowed = false;
+        const gate = new AudioUnlockGate(() =>
+            allowed
+                ? Promise.resolve()
+                : Promise.reject(Object.assign(new Error('gesture'), { name: 'NotAllowedError' })),
+        );
+
+        expect(await gate.attemptPlayback()).toBe('blocked');
+        allowed = true;
+        expect(await gate.attemptPlayback()).toBe('playing');
+    });
+});
+
+describe('OneShot', () => {
+    it('runs once however many ways the intro ends at the same moment', () => {
+        const reasons: string[] = [];
+        const finish = new OneShot<string>(reason => reasons.push(reason));
+
+        expect(finish.fire('skip')).toBe(true);
+        expect(finish.fire('ended')).toBe(false);
+        expect(finish.fire('error')).toBe(false);
+
+        expect(reasons).toEqual(['skip']);
+        expect(finish.fired).toBe(true);
+    });
+});
+
+describe('shouldShowTitle', () => {
+    it('shows the title on an ordinary load', () => {
+        expect(shouldShowTitle('')).toBe(true);
+        expect(shouldShowTitle('?lang=es')).toBe(true);
+    });
+
+    it('?debug alone must NOT skip it — a capture script needs the hooks here', () => {
+        expect(shouldShowTitle('?debug')).toBe(true);
+        expect(shouldShowTitle('?debug=1')).toBe(true);
+    });
+
+    it('title=0 is the bypass the e2e suite and the probes pass', () => {
+        expect(shouldShowTitle('?title=0')).toBe(false);
+        expect(shouldShowTitle('?debug=1&title=0')).toBe(false);
+        expect(shouldShowTitle('?title=false')).toBe(false);
+        expect(shouldShowTitle('?title=OFF')).toBe(false);
+        expect(shouldShowTitle('?title=no')).toBe(false);
+    });
+
+    it('a bare ?title means the default, which is on', () => {
+        expect(shouldShowTitle('?title')).toBe(true);
+        expect(shouldShowTitle('?title=')).toBe(true);
+        expect(shouldShowTitle('?title=1')).toBe(true);
+    });
+});
+
+describe('bootDestination', () => {
+    it('goes to the intro only when the video is actually rolling', () => {
+        expect(bootDestination({ showTitle: true, videoPlaying: true })).toBe('intro');
+    });
+
+    it('falls back to the title when there is no video — the normal case today', () => {
+        expect(bootDestination({ showTitle: true, videoPlaying: false })).toBe('title');
+    });
+
+    it('bypasses both when ?title=0, whatever the video did', () => {
+        expect(bootDestination({ showTitle: false, videoPlaying: true })).toBe('menu');
+        expect(bootDestination({ showTitle: false, videoPlaying: false })).toBe('menu');
+    });
+});

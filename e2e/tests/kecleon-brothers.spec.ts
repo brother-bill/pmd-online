@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { requirePlayerPos, waitForPlayerControl, walkRoute, walkTo } from '../helpers/walk';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Two Kecleons behind one counter, and Chansey back by the gate (doc 32 §3,
@@ -60,7 +61,7 @@ const ROAD_Y = 300;
 const REGISTER_FRONT = { x: 773, y: 288 };
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }
