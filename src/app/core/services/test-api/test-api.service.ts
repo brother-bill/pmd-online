@@ -1165,6 +1165,14 @@ export class TestApiService {
                 await this.endAnyCutscene();
 
                 this.dialogs.closeAll();
+                // …and the two overlays that are NOT CDK dialogs, so
+                // `closeAll()` cannot see them. Both cover the screen and
+                // swallow pointer events, and `.click()` has no default
+                // timeout — so a gallery left open by `asset-gallery.spec.ts`
+                // surfaced as `bag-stacking` sitting on a click for the full
+                // 90 seconds, with no hint of which test had caused it.
+                this.gallery.setOpen(false);
+                this.homeEditor.close();
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     leaveDebugRun?: () => void;
                     returnToDebugHub?: () => boolean;
