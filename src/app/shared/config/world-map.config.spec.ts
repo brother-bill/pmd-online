@@ -5,6 +5,7 @@ import {
     WORLD_MAP_EMBLEM_KEYS,
     WORLD_MAP_NODES,
     WORLD_MAP_ROOT,
+    worldMapCardPlacement,
     worldMapCurrentRegion,
     worldMapEdges,
     worldMapFit,
@@ -43,6 +44,17 @@ function labelBox(node: { x: number; y: number; label: 'above' | 'below' }): Rec
 }
 
 const REGION_NODES = WORLD_MAP_NODES.filter(node => node.kind === 'region');
+
+/** The supported containers §6.3 tabulates, landscape and portrait. */
+const CONTAINERS: readonly [number, number][] = [
+    [3840, 2160],
+    [2560, 1440],
+    [1920, 1080],
+    [1366, 768],
+    [844, 390],
+    [390, 844],
+    [320, 568],
+];
 
 describe('world-map.config (doc 41 §2.4)', () => {
     it('1. every region has exactly one node, and every region node an existing region', () => {
@@ -142,6 +154,43 @@ describe('world-map.config (doc 41 §2.4)', () => {
         }
     });
 
+    it('7a. the card clears the chat pill on the design canvas', () => {
+        const card = WORLD_MAP.cardRect;
+        expect(WORLD_MAP.stageH - (card.y + card.h)).toBeGreaterThanOrEqual(WORLD_MAP.pillClearance);
+    });
+
+    it.each(CONTAINERS)(
+        '7c. %ix%i: however far the pill lifts the card, it lands on no node or label',
+        (w, h) => {
+            const card = WORLD_MAP.cardRect;
+            for (const pref of [0.75, 1, 2]) {
+                const vars = computeUiScaleVars(w, h, pref);
+                const scale = Number(vars['--ui-scale']);
+                const boxW = parseFloat(vars['--ui-box-w']);
+                const boxH = parseFloat(vars['--ui-box-h']);
+                const placement = worldMapCardPlacement(boxW, boxH, scale);
+                const fit = worldMapFit(boxW, boxH);
+                const stageBottom = worldMapOffset(boxW, boxH).y + WORLD_MAP.stageH * fit;
+                if (placement.dock === 'below') {
+                    // Off the stage entirely: below its bottom edge.
+                    expect(placement.top).toBeGreaterThanOrEqual(stageBottom);
+                    continue;
+                }
+                // The card's bottom clears the pill in REAL px…
+                expect(placement.bottom * scale).toBeGreaterThanOrEqual(WORLD_MAP.pillClearance - 1e-6);
+                // …and the lift, in stage units, keeps the rect off every label.
+                const rectBottom =
+                    boxH - ((card.y + card.h) * fit + worldMapOffset(boxW, boxH).y);
+                const lift = (placement.bottom - rectBottom) / fit;
+                const lifted = { ...card, y: card.y - lift };
+                for (const node of WORLD_MAP_NODES) {
+                    expect(intersects(hitBox(node), lifted), `${node.id} box @${pref}`).toBe(false);
+                    expect(intersects(labelBox(node), lifted), `${node.id} label @${pref}`).toBe(false);
+                }
+            }
+        },
+    );
+
     it('7b. a spur is drawn exactly where the region has a lateral route, and lands on no node', () => {
         for (const node of REGION_NODES) {
             const hasThread = THREADS.some(thread => thread.regionId === node.id);
@@ -165,15 +214,7 @@ describe('world-map.config (doc 41 §2.4)', () => {
      * whatever the magnification or the player's preference. Derived here
      * through the shipped `computeUiScaleVars`, not restated.
      */
-    const CONTAINERS: readonly [number, number][] = [
-        [3840, 2160],
-        [2560, 1440],
-        [1920, 1080],
-        [1366, 768],
-        [844, 390],
-        [390, 844],
-        [320, 568],
-    ];
+
 
     it.each(CONTAINERS)('8. %ix%i: every node target passes SC 2.5.8 outright or by spacing', (w, h) => {
         for (const pref of [0.75, 1, 2]) {
