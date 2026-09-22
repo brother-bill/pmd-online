@@ -427,6 +427,12 @@ export function worldMapCardPlacement(
     boxW: number,
     boxH: number,
     uiScale: number,
+    /**
+     * Real px the pill still needs above the box's bottom edge — the full
+     * `pillClearance` when the box reaches the bottom-right of the screen,
+     * less (down to 0) when a letterboxed canvas leaves the pill below it.
+     */
+    pillClearancePx: number = WORLD_MAP.pillClearance,
 ): WorldMapCardPlacement {
     const fit = worldMapFit(boxW, boxH);
     const offset = worldMapOffset(boxW, boxH);
@@ -442,6 +448,6 @@ export function worldMapCardPlacement(
         left: rect.x * fit + offset.x,
         width: rect.w * fit,
         minHeight: rect.h * fit,
-        bottom: Math.max(rectBottom, WORLD_MAP.pillClearance / (uiScale > 0 ? uiScale : 1)),
+        bottom: Math.max(rectBottom, pillClearancePx / (uiScale > 0 ? uiScale : 1)),
     };
 }

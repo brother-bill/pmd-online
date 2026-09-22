@@ -1189,6 +1189,13 @@ export class WorldMapOverlayComponent {
 
     /** The design box's --ui-scale, measured alongside the box itself. */
     private readonly uiScale = signal(1);
+    /**
+     * How much of the chat pill's clearance the box's own bottom-right
+     * corner still owes, in real px: all of it when the box reaches the
+     * screen's corner, none when a letterboxed canvas leaves the pill below
+     * or beside it (the pill is fixed to the VIEWPORT, not to this box).
+     */
+    private readonly pillOwed = signal<number>(WORLD_MAP.pillClearance);
 
     /**
      * Under half the design canvas on screen, the text (floored for
@@ -1201,7 +1208,7 @@ export class WorldMapOverlayComponent {
 
     /** Where the card goes — on the stage, or in the letterbox under it. */
     protected readonly cardPlacement = computed(() =>
-        worldMapCardPlacement(this.boxW(), this.boxH(), this.uiScale()),
+        worldMapCardPlacement(this.boxW(), this.boxH(), this.uiScale(), this.pillOwed()),
     );
 
     /**
@@ -1331,8 +1338,18 @@ export class WorldMapOverlayComponent {
             // Layout px against rendered px: the wrapper's transform is the
             // only thing between them, so this IS --ui-scale — read off the
             // box rather than parsed back out of a custom property.
-            const rendered = element.getBoundingClientRect().width;
-            if (rendered > 0) this.uiScale.set(rendered / w);
+            const rect = element.getBoundingClientRect();
+            if (rect.width > 0) this.uiScale.set(rect.width / w);
+            const view = element.ownerDocument.defaultView;
+            if (view) {
+                const below = view.innerHeight - rect.bottom;
+                const beside = view.innerWidth - rect.right;
+                // The pill is ~120 real px wide; a box that stops further
+                // than that from the right edge never shares a corner with it.
+                this.pillOwed.set(
+                    beside > 120 ? 0 : Math.max(0, WORLD_MAP.pillClearance - below),
+                );
+            }
         }
     }
 
