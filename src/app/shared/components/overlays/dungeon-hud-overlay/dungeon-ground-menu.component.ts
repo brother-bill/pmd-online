@@ -36,7 +36,7 @@ import {
 } from '../../../lib/items/item-target';
 import type { PartyTargetMember, PartyTargetRow } from '../../../lib/items/item-target';
 import { megaEligibility } from '../../../lib/pokemon-data';
-import { canLearnMove, canLinkAt } from '../../../lib/dungeon/progression';
+import { canLearnMove, canLinkAt, linkBoxRequiredAt } from '../../../lib/dungeon/progression';
 import { BALANCE } from '../../../config/balance.config';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -44,7 +44,12 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
-import { describeItem, getItemDef, isThrowOnlyItem } from '../../../config/item-registry';
+import {
+    LINK_BOX_ITEM_ID,
+    describeItem,
+    getItemDef,
+    isThrowOnlyItem,
+} from '../../../config/item-registry';
 import { describeMove } from '../../../lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../events';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
@@ -281,9 +286,11 @@ const PAD_ACTIONS = {
             <button
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
-                [class.refused]="!gap.linked && !gap.canLink"
+                [class.refused]="!gap.linked && (!gap.canLink || gap.needsBox)"
                 [attr.aria-pressed]="gap.linked"
-                [attr.aria-disabled]="!gap.linked && !gap.canLink ? 'true' : null"
+                [attr.aria-disabled]="
+                    !gap.linked && (!gap.canLink || gap.needsBox) ? 'true' : null
+                "
                 [attr.aria-label]="gap.aria"
                 (mouseenter)="selectIndex(i)"
                 (click)="toggleLink(i)">
@@ -543,11 +550,11 @@ export class DungeonGroundMenuComponent {
         const idx = this.selectedIndex();
         if (state === 'moves') {
             const slot = this.moveSlots()[idx];
-            if (!slot) return this.canArrangeLinks() ? this.t('story.moves.link.hint') : '';
+            if (!slot) return this.canArrangeLinks() ? this.linkHint() : '';
             return describeMove(slot.name);
         }
         if (state === 'link-moves') {
-            return this.t('story.moves.link.hint');
+            return this.linkHint();
         }
         if (state === 'items' || state === 'throw') {
             const item = this.inventoryItems()[idx];
@@ -955,27 +962,75 @@ export class DungeonGroundMenuComponent {
     );
 
     /**
+     * Link Boxes the bag can actually spend (owner, 2026-09-22) — the store's
+     * own `looseCount`, so a pile stuck to your paws by a Sticky trap does not
+     * pay for a link any more than it pays for anything else.
+     */
+    protected readonly linkBoxes = computed(() => this.store.looseCount(LINK_BOX_ITEM_ID));
+
+    /** The item that buys a link, by its registry name ("Link Box"). */
+    private readonly linkBoxName = getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
+
+    /**
+     * The info line under the Link Moves page (and under the row that opens
+     * it): what a chain does, plus what one costs and how many you can pay
+     * for. The price sentence is dropped entirely when
+     * `BALANCE.linkBoxRequiredInDungeon` is off — a hint about an item nothing
+     * spends is worse than no hint.
+     */
+    protected readonly linkHint = computed(() => {
+        const what = this.t('story.moves.link.hint');
+        if (!linkBoxRequiredAt('dungeon')) return what;
+        return `${what} ${this.t('story.moves.link.cost', {
+            item: this.linkBoxName,
+            count: this.linkBoxes(),
+        })}`;
+    });
+
+    /**
      * One row per GAP between move slots. `canLink` is the same predicate
      * the engine re-checks (`canLinkAt`), so a gap the cap refuses is greyed
      * here for the reason it would be refused there — and greyed with
      * `aria-disabled`, never the disabled attribute, so a screen reader
      * still reads the row and the info line still says why (doc 29 §3.2).
+     *
+     * `needsBox` is the second refusal and reads the same way: a gap you
+     * cannot afford says so in WORDS in its own state column and in its
+     * aria-label, never by dimming alone (WCAG 1.4.1). Rows that would BREAK
+     * a chain never ask — unlinking is free — which is why the page itself
+     * stays reachable with an empty bag.
      */
     protected readonly linkGaps = computed(() => {
         const slots = this.moveSlots();
         const moves = slots.map(slot => slot.name);
         const links = slots.slice(0, -1).map(slot => slot.linkedToNext === true);
-        return links.map((linked, index) => ({
-            index,
-            linked,
-            canLink: canLinkAt(moves, links, index),
-            label: `${moves[index]} + ${moves[index + 1]}`,
-            state: this.t(linked ? 'story.moves.link.linked' : 'story.moves.link.unlinked'),
-            aria: this.t(
-                linked ? 'story.moves.link.aria.break' : 'story.moves.link.aria.chain',
-                { first: moves[index], second: moves[index + 1] },
-            ),
-        }));
+        const unaffordable = linkBoxRequiredAt('dungeon') && this.linkBoxes() <= 0;
+        return links.map((linked, index) => {
+            const needsBox = !linked && unaffordable;
+            return {
+                index,
+                linked,
+                canLink: canLinkAt(moves, links, index),
+                needsBox,
+                label: `${moves[index]} + ${moves[index + 1]}`,
+                state: this.t(
+                    linked
+                        ? 'story.moves.link.linked'
+                        : needsBox
+                          ? 'story.moves.link.needs-box'
+                          : 'story.moves.link.unlinked',
+                    { item: this.linkBoxName },
+                ),
+                aria: this.t(
+                    linked
+                        ? 'story.moves.link.aria.break'
+                        : needsBox
+                          ? 'story.moves.link.aria.needs-box'
+                          : 'story.moves.link.aria.chain',
+                    { first: moves[index], second: moves[index + 1], item: this.linkBoxName },
+                ),
+            };
+        });
     });
 
     /**
@@ -1013,14 +1068,25 @@ export class DungeonGroundMenuComponent {
      * the page stays open and re-renders off the next entity sync —
      * arranging links is not a turn, and a player linking three moves should
      * not have to re-open the menu twice to do it.
+     *
+     * Both refusals are announced as KEYS: the log resolves them at render, so
+     * "you need a Link Box" re-translates with a language switch like every
+     * other line in the scrollback (doc 30 §1.7). The engine re-checks the bag
+     * before it spends anything, so this is the fast answer and not the
+     * authority.
      */
     protected toggleLink(index: number): void {
         const gap = this.linkGaps()[index];
         if (!gap) return;
         if (!gap.linked && !gap.canLink) {
-            this.store.addMessage(
-                this.t('story.moves.link.too-long', { max: BALANCE.maxLinkedMoves }),
-            );
+            this.store.addMessage('story.moves.link.too-long', {
+                max: BALANCE.maxLinkedMoves,
+            });
+            this.playSound('menuCancel');
+            return;
+        }
+        if (gap.needsBox) {
+            this.store.addMessage('story.moves.link.no-box', { item: this.linkBoxName });
             this.playSound('menuCancel');
             return;
         }

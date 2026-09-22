@@ -16,6 +16,7 @@ import type { PPTracker } from './pp-tracker';
 import type { EntityAction } from './entity-types';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
+import { LINK_BOX_ITEM_ID } from '../../../config/item-registry';
 import { logText } from '../../../../../testing/log-text';
 
 /**
@@ -44,12 +45,25 @@ interface Harness {
     ppOf(move: string): number;
 }
 
-function makeStore() {
+/**
+ * `linkBoxes` is the bag the Link Box tests spend from (owner 2026-09-22):
+ * `removeFromInventory` really takes them, so "the second link costs a second
+ * box" is asserted against a bag that can run out rather than a call count.
+ */
+function makeStore(linkBoxes = 0) {
+    let boxes = linkBoxes;
     return {
         belly: () => 100,
         currentWeather: () => null,
-        inventory: () => [],
-        removeFromInventory: vi.fn(),
+        inventory: () => (boxes > 0 ? [{ itemKey: LINK_BOX_ITEM_ID, count: boxes }] : []),
+        /** How many Link Boxes are left — the spec's window on the bag. */
+        linkBoxesLeft: () => boxes,
+        removeFromInventory: vi.fn((itemKey: string, count = 1) => {
+            if (itemKey !== LINK_BOX_ITEM_ID) return 0;
+            const taken = Math.min(boxes, count);
+            boxes -= taken;
+            return taken;
+        }),
         addMessage: vi.fn(),
         syncEntities: vi.fn(),
         setEndReason: vi.fn(),
@@ -100,8 +114,8 @@ function makeAdapter(moves: string[]) {
  */
 const OPEN_FLOOR = { getTileAt: () => ({ type: 1 }) };
 
-function harness(moves: string[], links: boolean[]): Harness {
-    const store = makeStore();
+function harness(moves: string[], links: boolean[], linkBoxes = 0): Harness {
+    const store = makeStore(linkBoxes);
     const grid = new EntityGrid();
     const adapter = makeAdapter(moves);
     const engine = new TurnEngine(
@@ -377,5 +391,76 @@ describe('the HUD is told', () => {
         // Slot 2 is already the tail of a three-chain; there is no slot 3.
         expect(h.engine.toggleMoveLink(2)).toEqual([true, true]);
         expect(h.engine.toggleMoveLink(0)).toEqual([false, true]);
+        // Neither of those is a LINK, so neither reached the bag — one was
+        // refused and the other broke a chain.
+        expect(h.store.removeFromInventory).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * The Link Box (owner, 2026-09-22): "shouldn't it need a Link Box or some
+ * one-time-use item to link moves together?"
+ *
+ * The unit of payment is the LINK OPERATION — one gap turned on, one box — so
+ * these assert against a bag that really empties, and against the two things
+ * that must stay free: breaking a chain, and asking for a chain the cap
+ * refuses.
+ */
+describe('linking in a dungeon spends a Link Box', () => {
+    it('takes one box per gap chained', () => {
+        const h = harness(['Ember', 'Thunder Shock', 'Growl'], [false, false], 2);
+        expect(h.engine.toggleMoveLink(0)).toEqual([true, false]);
+        expect(h.store.removeFromInventory).toHaveBeenCalledWith(LINK_BOX_ITEM_ID, 1);
+        expect(h.store.linkBoxesLeft()).toBe(1);
+
+        // A three-move chain is TWO gaps, so it is two boxes — not one, and
+        // not one per move.
+        expect(h.engine.toggleMoveLink(1)).toEqual([true, true]);
+        expect(h.store.linkBoxesLeft()).toBe(0);
+    });
+
+    it('says what it spent, as a key the log can re-translate', () => {
+        const h = harness(['Ember', 'Thunder Shock'], [false], 1);
+        h.engine.toggleMoveLink(0);
+        const said = h.store.addMessage.mock.calls.map(call => logText(call[0], call[1]));
+        expect(said.join(' ')).toContain('Link Box');
+        expect(said.join(' ')).toContain('Ember');
+    });
+
+    it('refuses the link — and changes nothing — with no box in the bag', () => {
+        const h = harness(['Ember', 'Thunder Shock'], [false], 0);
+        expect(h.engine.toggleMoveLink(0)).toEqual([false]);
+        expect(h.engine.getMoveLinks()).toEqual([false]);
+        expect(h.store.syncEntities).not.toHaveBeenCalled();
+        const said = h.store.addMessage.mock.calls.map(call => logText(call[0], call[1]));
+        expect(said.join(' ')).toContain('need a Link Box');
+    });
+
+    it('breaks a chain for free, boxes or no boxes', () => {
+        const h = harness(['Ember', 'Thunder Shock'], [true], 0);
+        expect(h.engine.toggleMoveLink(0)).toEqual([false]);
+        expect(h.store.removeFromInventory).not.toHaveBeenCalled();
+    });
+
+    it('spends nothing on a link the cap refuses', () => {
+        // Already a three-chain: gap 2 would make four, so `toggleMoveLink`
+        // hands back the same flags and the box must stay in the bag.
+        const h = harness(['Ember', 'Thunder Shock', 'Growl'], [true, true], 1);
+        expect(h.engine.toggleMoveLink(2)).toEqual([true, true]);
+        expect(h.store.removeFromInventory).not.toHaveBeenCalled();
+        expect(h.store.linkBoxesLeft()).toBe(1);
+    });
+
+    it('links freely again when the owner turns the requirement off', () => {
+        const flags = BALANCE as unknown as { linkBoxRequiredInDungeon: boolean };
+        const original = flags.linkBoxRequiredInDungeon;
+        flags.linkBoxRequiredInDungeon = false;
+        try {
+            const h = harness(['Ember', 'Thunder Shock'], [false], 0);
+            expect(h.engine.toggleMoveLink(0)).toEqual([true]);
+            expect(h.store.removeFromInventory).not.toHaveBeenCalled();
+        } finally {
+            flags.linkBoxRequiredInDungeon = original;
+        }
     });
 });

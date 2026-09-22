@@ -9,6 +9,7 @@ import { MoveRelearnerDialogComponent } from './move-relearner-dialog.component'
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { BALANCE } from '../../../config/balance.config';
+import { linkBoxRequiredAt } from '../../../lib/dungeon/progression';
 
 /**
  * Electivire's counter (doc 30 §1.5), end to end at the component level:
@@ -271,6 +272,34 @@ describe('the relearn page', () => {
             'Dragon Rage',
         ]);
         expect(save.patches[0].patch.moveLinks).toEqual([true, false, false]);
+        expect(save.state.money).toBe(10_000 - BALANCE.relearnCost);
+    });
+
+    /**
+     * The Link Box (owner, 2026-09-22) is the DUNGEON's price for arranging a
+     * chain. This counter is untouched by it — Sky parity: the fee here is
+     * money, and keeping the links around a swapped slot is not a link
+     * operation, so an empty bag changes nothing about what this page does.
+     */
+    it('pays in money, never in Link Boxes — the counter keeps Sky parity', async () => {
+        expect(linkBoxRequiredAt('counter')).toBe(false);
+        const save = makeSave({
+            roster: [
+                member({
+                    moves: ['Scratch', 'Growl', 'Smokescreen', 'Dragon Rage'],
+                    moveLinks: [true, true, false],
+                }),
+            ],
+        });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.pick('Ember');
+        await ui.pick('Dragon Rage');
+
+        // The three-move chain over slots 0–2 survives the swap in slot 3,
+        // and the only thing debited is the relearn fee.
+        expect(save.patches[0].patch.moveLinks).toEqual([true, true, false]);
         expect(save.state.money).toBe(10_000 - BALANCE.relearnCost);
     });
 });
