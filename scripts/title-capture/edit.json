@@ -2,8 +2,9 @@
     "$comment": [
         "The edit list for the title intro — the ONE place its timings live.",
         "timeline: clips laid end to end. `at` is where the clip starts in the film (s), `in`/`out` trim the captured clip (s from its start). stitch.sh refuses gaps and overlaps.",
-        "subtitles: `at`/`until` are film time. `{name}` is filled from capture/numbers.json (the registries, read at capture time — never a hand-typed count).",
-        "flipbook: the dungeon beat is assembled from stills, one per registry entry, in registry order. `hold` dungeons stay up for `holdFrames`; every other one is on screen for `flipFrames`.",
+        "subtitles: `at`/`until` are film time; `style` is big | name | line | lineTop (a shot whose own dialog box owns the bottom) | stats. `{name}` is filled from capture/numbers.json (the registries, read at capture time — never a hand-typed count).",
+        "flipbook: the dungeon beat is assembled from stills, one per registry entry: every non-held one in registry order for `flipFrames` each, then the `hold` dungeons for `holdFrames` each with their names; the last held still takes up any slack in the slot.",
+        "crop (optional, per timeline clip): a region of the 1920×1080 capture scaled back up to full frame, for shots whose scene is smaller than the screen.",
         "shots: what capture.mjs films for each beat. Durations there are FILM seconds, so a shot always yields at least the frames its timeline slot needs."
     ],
     "fps": 30,
@@ -38,7 +39,7 @@
         { "at": 8.0,   "until": 8.5,  "style": "line",  "text": "Blackjack" },
         { "at": 8.5,   "until": 8.9,  "style": "line",  "text": "& coin toss" },
         { "at": 8.9,   "until": 9.5,  "style": "line",  "text": "The Stadium rave" },
-        { "at": 9.5,   "until": 10.2, "style": "line",  "text": "Legendary bosses" },
+        { "at": 9.5,   "until": 10.2, "style": "lineTop", "text": "Legendary bosses" },
         { "at": 10.2,  "until": 10.7, "style": "line",  "text": "Fishing" },
         { "at": 10.7,  "until": 11.1, "style": "line",  "text": "The dojo" },
         { "at": 11.1,  "until": 11.5, "style": "line",  "text": "Trade Post" },
