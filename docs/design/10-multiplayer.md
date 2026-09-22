@@ -344,25 +344,31 @@ are dropped by the host, and the engine refuses a direct `revive` use — so the
 copy says "a teammate's Reviver Seed, or the next floor" (it used to promise
 "a Reviver Seed", which reads as your own).
 
-**Verified against the code 2026-09-21 — this paragraph is accurate.**
-`tryReviveFallenTeammate` fires on the reviver's step onto the fallen tile,
-spends a `reviver_seed` (falling back to `max_reviver_seed`), and sends
-`reviveTeammate`; the host answers with an ordered `peerRevived` and the
-revived client stands up at `floor(maxHp / 2)` on the nearest free tile
-(`floor-host.ts` `revivePeer`, `dungeon.scene.ts` `handleCoopRevive`).
+**Verified against the code 2026-09-21 — this section is accurate.**
+`tryReviveFallenTeammate` still fires on the reviver's step onto the fallen
+tile (path 1 above), spends a `reviver_seed` (falling back to
+`max_reviver_seed`), and sends `reviveTeammate`; the bag picker and the throw
+join it at that same intent. The host answers with an ordered `peerRevived`
+and the revived client stands up at `floor(maxHp / 2)` on the nearest free
+tile (`floor-host.ts` `revivePeer`, `dungeon.scene.ts` `handleCoopRevive`).
 A downed player is a **spectator**, not a frozen client — the engine keeps
 running around them.
 
-> ⚠ **FLAGGED, owner decision — the mechanic is undiscoverable.** Nothing
-> teaches it. With no seed in the bag the log says only
-> `dungeon.log.party.peer-fallen` ("X has fallen"), which never mentions
+> ✅ **The discoverability flag raised by the 2026-09-21 audit is what this
+> section answers.** It read: "nothing teaches it — with no seed in the bag
+> the log says only `dungeon.log.party.peer-fallen`, which never mentions
 > that standing on them with a seed would help; there is no walk-up prompt,
-> no HUD affordance, and the player wiki never says how a teammate revives
-> you (`wiki.content.ts` covers fainting and Reviver Seeds but not the
-> co-op path). Options are the owner's call — a log line, a `[E]`-style
-> prompt over a fallen teammate, a wiki paragraph, or a redesign of revive
-> altogether. **This doc deliberately does not pick one**; the wiki is a
-> separate ticket after the release.
+> no HUD affordance", and it listed the owner's options. The owner picked
+> them: a log line AND a HUD banner AND a minimap marker AND a party-rail
+> chip the moment anybody falls, plus two new ways to spend the seed that do
+> not require finding the tile at all. `peer-fallen` survives as the
+> standing-on-the-body hint, which is now the last line of the funnel rather
+> than the whole of it.
+>
+> ⚠ **Still open from that flag:** the player wiki. `wiki.content.ts` covers
+> fainting and Reviver Seeds but never says a teammate can revive you, or
+> how — the separate post-release ticket the audit named, unchanged by this
+> work.
 
 ## Definition of done (M8)
 
