@@ -2357,6 +2357,7 @@
             "round": "Ronda {{round}}",
             "your-move": "¡te toca!",
             "waiting": "esperando a {{names}}…",
+            "waiting-on": "⏳ Esperando a {{names}} · {{seconds}} s",
             "enemy-near": "⚔ enemigo cerca",
             "enemy-near-label": "Enemigo al alcance de combate",
             "mute": "Silenciar a {{name}} en el chat",

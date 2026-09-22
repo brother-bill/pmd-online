@@ -1002,6 +1002,19 @@ export class DungeonScene extends BaseScene {
         targetPosition?: { x: number; y: number };
     }): void {
         if (!this.session.isActive() || !this.playerAdapter) return;
+        // Parked on the stairs and the floor has agreed (`peerAtStairs`): we
+        // are out of the round, so the idle "wait" the engine emits every
+        // 350ms while it sits us aside says nothing the host can use. It used
+        // to be the ONLY thing keeping the party's rounds moving — hence one
+        // round-trip of latency per round, and a 60s backstop whenever one
+        // went missing — and with the protocol rule in place it is just wire
+        // traffic, ~85 messages for a full 30s vote window.
+        if (
+            action.type === 'wait' &&
+            this.floorSync.isAtStairsShared(this.session.selfId)
+        ) {
+            return;
+        }
         // Live travel speed (doc 10 §3), reported RAW: the host turns it into
         // an actions-per-round allowance in `clampAllowance`, which is the one
         // place that decision belongs. Clamping it to [1,2] here threw the
@@ -1300,6 +1313,11 @@ export class DungeonScene extends BaseScene {
             this.floorSync.reportMove({ x: pos.x, y: pos.y }, roomIndex);
         }
 
+        // Our stairs flag is fire-and-forget like every other intent, so it
+        // is re-asserted until the host's ordered echo lands — nothing else
+        // would ever re-send it, because a waiter has stopped taking turns.
+        this.floorSync.reassertStairsWait();
+
         // Round lockstep (doc 10 §3): a player who can't act right now —
         // downed awaiting revive, waiting on the stairs, or watching a
         // scripted cutscene — auto-passes so the party's rounds never stall
@@ -1307,11 +1325,17 @@ export class DungeonScene extends BaseScene {
         // watchers from the AFK drop but they still COUNTED as engaged, so a
         // watcher in combat range held the round hostage for the full 60s
         // backstop, every round, while their teammates were mid-fight.
+        //
+        // The stairs case is now a PROTOCOL rule (`peerAtStairs`): once the
+        // host has ordered it we gate nobody, so passing is pointless — and
+        // worse than pointless, since an unengaged peer's turn gate is always
+        // open and this tick would fire a `wait` intent every 100ms forever.
+        // The auto-pass still covers the window before that echo lands.
+        const stairsPending =
+            this.waitingAtStairs && !this.floorSync.isAtStairsShared(this.session.selfId);
         if (
             this.playerAdapter &&
-            (this.playerAdapter.stats.hp <= 0 ||
-                this.waitingAtStairs ||
-                this.cutsceneActive) &&
+            (this.playerAdapter.stats.hp <= 0 || stairsPending || this.cutsceneActive) &&
             this.floorSync.myTurn()
         ) {
             this.floorSync.submitIntent({ kind: 'wait' });
@@ -1610,7 +1634,11 @@ export class DungeonScene extends BaseScene {
         // meant the tile a teammate fell on stayed solid here for a beat
         // after the host had already freed it for everyone.
         const outOfPlay = (p?: { peerId: string; hp: number; atStairs?: number }) =>
-            !!p && (p.hp <= 0 || p.atStairs === 1 || this.floorSync.isDownedShared(p.peerId));
+            !!p &&
+            (p.hp <= 0 ||
+                p.atStairs === 1 ||
+                this.floorSync.isDownedShared(p.peerId) ||
+                this.floorSync.isAtStairsShared(p.peerId));
         for (const [peerId, mirror] of this.peerMirrors) {
             const peer = onFloor.find(p => p.peerId === peerId);
             if (!present.has(peerId) || outOfPlay(peer)) {
@@ -3326,6 +3354,11 @@ export class DungeonScene extends BaseScene {
             this.entityGrid.remove(this.playerAdapter);
         }
         this.session.updateLocalStatus({ atStairs: 1 });
+        // …and the half the FLOOR has to agree on: until the host orders
+        // `peerAtStairs` we still count as a live round participant, so the
+        // teammate who is mid-fight waits out the 60s AFK backstop for every
+        // round of the vote window (owner report 2026-09-22).
+        this.floorSync.reportStairsWait(true);
     }
 
     private markStairsReady(peerId: string): void {
@@ -3363,6 +3396,10 @@ export class DungeonScene extends BaseScene {
             // Presence resets on the next floor build's status push; clear
             // the flag now so a resumed-but-not-advanced state reads right
             if (this.session.isActive()) this.session.updateLocalStatus({ atStairs: 0 });
+            // Same for the shared half — this runs BEFORE stopFloor, so the
+            // party learns we are off the stairs rather than inferring it
+            // from a peer that simply went quiet.
+            this.floorSync.reportStairsWait(false);
         }
     }
 
