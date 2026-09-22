@@ -3,6 +3,8 @@ import { getItemDef, ITEM_REGISTRY } from '../../config/item-registry';
 import type { ItemDef } from '../../config/item-registry';
 import {
     itemNeedsPartyTarget,
+    itemRestoresOneMove,
+    moveRestoreRows,
     partyTargetRow,
     partyTargetRows,
     type PartyTargetMember,
@@ -89,6 +91,60 @@ describe('itemNeedsPartyTarget', () => {
             expect(typeof itemNeedsPartyTarget(item)).toBe('boolean');
         }
         expect(itemNeedsPartyTarget(undefined)).toBe(false);
+    });
+});
+
+/**
+ * The second question (owner, 2026-09-22): WHICH MOVE an Elixir tops up.
+ *
+ * Asked of the effect and never of the two drink ids, so the Leppa Berry —
+ * the third single-move PP item in the registry — gets the picker for free,
+ * and a Max Elixir never grows a step it has no choice to make.
+ */
+describe('itemRestoresOneMove', () => {
+    it.each(['elixir', 'leppa_berry'])('%s restores ONE move, so it asks which', id => {
+        expect(itemRestoresOneMove(def(id))).toBe(true);
+    });
+
+    it('a Max Elixir reaches every slot — nothing to choose', () => {
+        expect((def('max_elixir').effect as { amount: unknown }).amount).toBe('all');
+        expect(itemRestoresOneMove(def('max_elixir'))).toBe(false);
+    });
+
+    it('is total over the registry and never throws on an unknown item', () => {
+        for (const item of Object.values(ITEM_REGISTRY)) {
+            expect(typeof itemRestoresOneMove(item)).toBe('boolean');
+        }
+        expect(itemRestoresOneMove(undefined)).toBe(false);
+    });
+
+    it('every single-move PP item in the registry asks, and only those', () => {
+        for (const item of Object.values(ITEM_REGISTRY)) {
+            const single =
+                item.effect.kind === 'restore-pp' && item.effect.amount !== 'all';
+            expect(itemRestoresOneMove(item), item.id).toBe(single);
+        }
+    });
+});
+
+describe('moveRestoreRows — one row per slot, in slot order', () => {
+    it('carries the PP a slot has and greys the ones with no room', () => {
+        const rows = moveRestoreRows([
+            { name: 'Scratch', currentPp: 12, maxPp: 35 },
+            { name: 'Ember', currentPp: 25, maxPp: 25 },
+        ]);
+        expect(rows).toEqual([
+            {
+                name: 'Scratch',
+                fact: { key: 'story.bag.target.pp', params: { current: 12, max: 35 } },
+                disabled: false,
+            },
+            { name: 'Ember', fact: { key: 'story.bag.target.pp-full' }, disabled: true },
+        ]);
+    });
+
+    it('a Pokémon with no moves has no rows — the picker declines to open', () => {
+        expect(moveRestoreRows([])).toEqual([]);
     });
 });
 

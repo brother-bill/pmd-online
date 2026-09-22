@@ -16,6 +16,14 @@
  * which are a menu. That boundary is the reason this file only produces lane
  * edges and never touches focus.
  *
+ * ⚠ Owning them is something the overlay ARRANGES, not something that is true
+ * by default. It reaches them through `DialogService.claimInput`, and for a
+ * while it did not reach them at all: that bridge drives the top CDK pane or a
+ * panel that has claimed the input, and this overlay is neither until it says
+ * so — so Again and Leave were mouse-only and "the menu half is somebody
+ * else's job" was a sentence in this comment rather than a thing any code did.
+ * See `RhythmOverlayComponent`'s class doc.
+ *
  * ## Why edges and not "is held"
  *
  * A held arrow must hit ONE note, not every note that scrolls under it while

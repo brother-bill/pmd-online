@@ -1,15 +1,19 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     HostListener,
     computed,
     effect,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
+import type { ElementRef } from '@angular/core';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import {
     InputDeviceService,
     padGlyph,
@@ -165,7 +169,39 @@ interface JudgementFlash {
  *   button within a thumb of the receptors is a quit button you hit by
  *   accident at 1.6 notes a second.
  *
-
+ * ## The results panel takes the pad (owner playtest 2026-09-22)
+ *
+ * "How you danced" is a MENU — two buttons, Again and Leave — and it was the
+ * one menu in the game a controller could not touch. `rhythm-input.ts` says
+ * "`LibGamepadService` still owns the results panel's buttons, which are a
+ * menu", and that was the assumption rather than the arrangement: the bridge
+ * that turns a pad button into DOM focus is `DialogService`'s, and it drives
+ * the top CDK pane or a panel that has said `claimInput`. This overlay is
+ * neither — it is mounted inline by `base-ui-overlay.component.html` — so the
+ * d-pad walked nothing, Ⓐ activated nothing and Ⓑ did nothing at all, and the
+ * only way off the dance floor was a mouse.
+ *
+ * So while the panel is up it CLAIMS the input, exactly as the register's row
+ * menu does (`PmdRowMenuComponent`), and gets the whole bridge for free: the
+ * d-pad and the arrow keys rove between the two buttons, Ⓐ and Enter activate
+ * the focused one, and Ⓑ leaves. Three notes on the edges of that:
+ *
+ * - **Again takes focus when the panel appears.** Something has to, or the
+ *   first press of the walk is spent choosing where the walk starts, and Again
+ *   is what a player who just danced is most likely to want.
+ * - **Ⓑ is `close()`, not `quit()`.** By the time the panel exists the run has
+ *   settled and been paid, and `quit()` on a settled run is deliberately inert
+ *   (its double-fire guard — see `RhythmService.quit`). Ⓑ is the Leave button,
+ *   so it does what the Leave button does.
+ * - **The claim follows the ELEMENT, not the phase.** It is made when the
+ *   panel renders and released when it goes, which covers the two ways it goes
+ *   that are not a button press: Escape, and the club tearing itself down
+ *   mid-panel (`abandon()`).
+ *
+ * Ⓑ costing nothing in the game itself is what makes this safe: every face
+ * button is a lane WHILE A SONG IS RUNNING (`rhythm-input.ts`), and by the
+ * results the loop has stopped polling them.
+ *
  * ## Touch: the receptors ARE the buttons
  *
  * The virtual pad's face diamond already reaches the lanes — it writes a
@@ -363,7 +399,10 @@ interface JudgementFlash {
                 }
 
                 @if (rhythm.phase() === 'results' && result(); as run) {
-                    <div class="panel results">
+                    <!-- #resultsPanel is what claims the pad and the arrow
+                         keys while this is up (see the class doc): the claim
+                         is scoped to an ELEMENT, and this is the element. -->
+                    <div class="panel results" #resultsPanel>
                         <h2 class="title">{{ t('story.rhythm.ui.results') }}</h2>
 
                         <div class="verdict">
@@ -414,9 +453,13 @@ interface JudgementFlash {
                         </p>
 
                         <div class="controls">
+                            <!-- The walk's starting point, focused as the
+                                 panel renders — a pad or a keyboard lands on
+                                 Again and reaches Leave in one press. -->
                             <button
                                 type="button"
                                 class="pmd-button pmd-button--primary action"
+                                #againButton
                                 (click)="again()"
                             >
                                 {{ t('story.rhythm.ui.again') }}
@@ -1259,6 +1302,16 @@ export class RhythmOverlayComponent {
     protected readonly rhythm = inject(RhythmService);
     protected readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+
+    /** The results panel, while it is on screen — the claim's element. */
+    private readonly resultsPanel = viewChild<ElementRef<HTMLElement>>('resultsPanel');
+    /** Where the walk starts when that panel appears. */
+    private readonly againButton = viewChild<ElementRef<HTMLButtonElement>>('againButton');
+    /** Releases the results panel's hold on the pad and the arrow keys. */
+    private releaseClaim: (() => void) | null = null;
+    /** The element the live claim was made for, so it is made exactly once. */
+    private claimedPanel: HTMLElement | null = null;
 
     protected readonly lanes = RHYTHM_LANES;
     protected readonly reducedMotion = prefersReducedMotion();
@@ -1331,6 +1384,33 @@ export class RhythmOverlayComponent {
     protected readonly accountable = computed(() => this.snapshot()?.accountable ?? 0);
 
     constructor() {
+        // The results panel's claim on the pad and the arrow keys, tied to the
+        // PANEL rather than to the phase that renders it: a query signal is
+        // already the answer to "is it on screen", and driving the claim off
+        // it means the element a press is scoped to is the element that
+        // exists. The identity check is what keeps a re-render from releasing
+        // and re-taking the claim — and from stealing focus back off Leave
+        // every time the panel's own change detection runs.
+        effect(() => {
+            const panel = this.resultsPanel()?.nativeElement ?? null;
+            if (panel === this.claimedPanel) return;
+            this.releaseClaim?.();
+            this.releaseClaim = null;
+            this.claimedPanel = panel;
+            if (!panel) return;
+            this.releaseClaim = this.dialogs.claimInput({
+                element: panel,
+                // Ⓑ is the Leave button, and Leave on a settled run is
+                // `close()` — see the class doc for why it is not `quit()`.
+                cancel: () => this.rhythm.close(),
+            });
+            this.againButton()?.nativeElement.focus();
+        });
+        // A run does not outlive the club (`abandon()`), but the overlay can
+        // be torn down with the panel up — a claim nobody releases is a claim
+        // that eats every B press in the app afterwards.
+        inject(DestroyRef).onDestroy(() => this.releaseClaim?.());
+
         effect(() => {
             const phase = this.rhythm.phase();
             const run = this.rhythm.result();
