@@ -21,9 +21,11 @@ interface StoredSettings {
 /**
  * User-facing volume settings (main menu → Settings → Audio), persisted in
  * localStorage. Consumers multiply their own baseline levels by these
- * gains: MusicService applies `musicGain` to the HTMLAudio element, and
- * the Phaser game's global sound volume follows `sfxGain` (all in-game
- * one-shots go through Phaser's sound manager).
+ * gains: MusicService applies `musicGain` to the music element's GainNode
+ * (`AudioGraphService` — NOT `el.volume`, which iOS ignores), and the
+ * Phaser game's global sound volume follows `sfxGain` (all in-game
+ * one-shots go through Phaser's sound manager, whose WebAudio backend is
+ * a gain node too, so those sliders already worked everywhere).
  */
 @Injectable({ providedIn: 'root' })
 export class AudioSettingsService {

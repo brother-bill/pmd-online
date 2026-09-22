@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { AssetService } from '../asset.service';
+import { AudioGraphService } from '../audio-graph/audio-graph.service';
+import type { MediaVolume } from '../audio-graph/audio-graph.service';
 import { TITLE_INTRO_VIDEO } from '../../../shared/config/title-registry';
 
 /**
@@ -23,6 +25,7 @@ import { TITLE_INTRO_VIDEO } from '../../../shared/config/title-registry';
 @Injectable({ providedIn: 'root' })
 export class TitleVideoService {
     private readonly assets = inject(AssetService);
+    private readonly graph = inject(AudioGraphService);
 
     private host: HTMLElement | null = null;
     private root: HTMLDivElement | null = null;
@@ -30,6 +33,11 @@ export class TitleVideoService {
     private hint: HTMLParagraphElement | null = null;
     private prepared: Promise<boolean> | null = null;
     private ready = false;
+    /**
+     * False once the film has been re-fetched without CORS (see `prepare`) —
+     * its audio then has to stay on `video.volume`, fade and all.
+     */
+    private routable = true;
 
     /** Called once by PhaserGameComponent with the layer from its template. */
     attach(host: HTMLElement): void {
@@ -56,7 +64,13 @@ export class TitleVideoService {
 
         const video = document.createElement('video');
         video.className = 'pmd-intro-video';
-        video.src = this.assets.getAssetUrl(TITLE_INTRO_VIDEO);
+        // Before `src`, and the reason is the SOUND, not the picture: the
+        // film's audio runs through a GainNode (iOS ignores `video.volume`),
+        // and a cross-origin element fetched without CORS is tainted —
+        // `createMediaElementSource` on one emits silence rather than
+        // throwing. `loadSource` below re-fetches without this if the CDN
+        // turns out not to send the header, trading the fade for a film.
+        video.crossOrigin = 'anonymous';
         video.preload = 'auto';
         video.playsInline = true;
         video.controls = false;
@@ -75,19 +89,42 @@ export class TitleVideoService {
         this.root = root;
         this.video = video;
 
-        this.prepared = new Promise<boolean>(resolve => {
+        this.prepared = this.loadSource(video).then(ok => {
+            if (ok) return true;
+            // An `error` cannot tell a missing file from a CORS refusal, and
+            // the film is a 404 until the owner uploads it — so retry once
+            // without the header rather than lose the intro to a CDN policy
+            // we cannot see. A film that plays and will not fade beats no
+            // film; a tainted one that plays SILENT is what we are avoiding.
+            video.crossOrigin = null;
+            this.routable = false;
+            return this.loadSource(video);
+        });
+        return this.prepared;
+    }
+
+    /** (Re)point the element at the film and settle on `canplay` / `error`. */
+    private loadSource(video: HTMLVideoElement): Promise<boolean> {
+        return new Promise<boolean>(resolve => {
             const settle = (ok: boolean) => {
                 this.ready = ok;
                 resolve(ok);
             };
             video.addEventListener('canplay', () => settle(true), { once: true });
             video.addEventListener('error', () => settle(false), { once: true });
+            video.src = this.assets.getAssetUrl(TITLE_INTRO_VIDEO);
             // HAVE_CURRENT_DATA or better: a cached file can be ready before
             // the listener above is attached.
             if (video.readyState >= 2) settle(true);
             video.load();
         });
-        return this.prepared;
+    }
+
+    /** The film's level — a GainNode unless the retry above gave up on CORS. */
+    private level(): MediaVolume | null {
+        const video = this.video;
+        if (!video) return null;
+        return this.graph.volumeFor(video, { route: this.routable });
     }
 
     /** True once `prepare()` has said there is a playable film. */
@@ -105,7 +142,7 @@ export class TitleVideoService {
         const video = this.video;
         if (!video) return Promise.reject(new Error('intro video not prepared'));
         video.muted = false;
-        video.volume = 1;
+        this.level()?.set(1);
         return video.play();
     }
 
@@ -142,20 +179,15 @@ export class TitleVideoService {
      */
     fadeOut(ms: number): Promise<void> {
         const root = this.root;
-        const video = this.video;
         if (!root) return Promise.resolve();
         root.style.transition = `opacity ${ms}ms linear`;
         root.style.opacity = '0';
-        if (video) {
-            const from = video.volume;
-            const steps = Math.max(1, Math.round(ms / 50));
-            let step = 0;
-            const timer = setInterval(() => {
-                step++;
-                video.volume = Math.max(0, from * (1 - step / steps));
-                if (step >= steps) clearInterval(timer);
-            }, 50);
-        }
+        // The sound rides the same window. `MediaVolume` fades the GainNode
+        // where it can and steps `video.volume` where it cannot — on iOS the
+        // latter is a no-op, which is the whole point of routing the film.
+        void this.level()?.fadeTo(0, ms);
+        // Resolves on the PICTURE's window, not the sound's: the caller is
+        // waiting to take the layer down.
         return new Promise(resolve => setTimeout(resolve, ms));
     }
 
@@ -164,6 +196,7 @@ export class TitleVideoService {
         const video = this.video;
         if (video) {
             video.pause();
+            this.graph.release(video);
             video.removeAttribute('src');
             video.load();
         }
