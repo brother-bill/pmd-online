@@ -86,11 +86,31 @@ export async function takeTurn(page: Page, act: () => Promise<void>): Promise<bo
         // every later one is waiting for a round to resolve, which is orders
         // of magnitude less. Spending the opening budget six times is what
         // made this call's worst case longer than the test that contains it.
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
-            undefined,
-            { timeout: attempt === 0 ? PROMPT_TIMEOUT : REPROMPT_TIMEOUT },
-        );
+        const prompted = await page
+            .waitForFunction(
+                () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
+                undefined,
+                { timeout: attempt === 0 ? PROMPT_TIMEOUT : REPROMPT_TIMEOUT },
+            )
+            .then(() => true)
+            .catch(() => false);
+        if (!prompted) {
+            // The prompt not coming back means one of two very different
+            // things, and the caller can only handle them apart if this says
+            // which. A run that ENDED under the last press — a wild Wingull
+            // finishing the leader mid-walk — is an ordinary outcome that
+            // `confusion` and `floor-turn-limit` both absorb, so it answers
+            // false. A live floor that stopped taking actions is the bug this
+            // helper exists to surface, so it throws and names itself.
+            const active = await page.evaluate(
+                () => (window as any).__pmdTestApi.dungeonState().dungeonActive,
+            );
+            if (!active) return false;
+            throw new Error(
+                'the floor is live but never returned to the player prompt — ' +
+                    'the engine is not taking actions',
+            );
+        }
         await act();
         const landed = await page
             .waitForFunction(
