@@ -32,6 +32,35 @@ import { BALANCE } from '../../../config/balance.config';
 /** Link flags parallel to a moveset: `links[i]` = slot i chains into i+1. */
 export type MoveLinks = readonly boolean[];
 
+/** Where a player is arranging links: out in a dungeon, or at a hub counter. */
+export type LinkSite = 'dungeon' | 'counter';
+
+/**
+ * Does a link made HERE cost a Link Box (owner, 2026-09-22)?
+ *
+ * The two flags behind this are `BALANCE.linkBoxRequiredInDungeon` (true —
+ * Rescue Team's rule: a link in the field is an item you spent) and
+ * `BALANCE.linkBoxRequiredAtCounter` (false — Sky's: Electivire links moves
+ * for a fee and the fee is money). ONE function reads them so "what does a
+ * link cost" is answerable in one place rather than by auditing every site
+ * that can make one.
+ *
+ * The `'counter'` branch has no caller in the app today: the relearner
+ * station swaps moves and only ever PRESERVES the flags around a slot
+ * (`normalizeMoveLinks`, never `toggleMoveLink`), which is not a link
+ * operation and must stay free whatever these flags say. It exists so that
+ * the day the counter grows a Link Moves page, the switch is already the
+ * owner's and not a code change.
+ *
+ * UNLINKING never asks: breaking a chain is free everywhere, so no caller
+ * consults this for a gap it is turning off.
+ */
+export function linkBoxRequiredAt(site: LinkSite): boolean {
+    return site === 'dungeon'
+        ? BALANCE.linkBoxRequiredInDungeon
+        : BALANCE.linkBoxRequiredAtCounter;
+}
+
 /**
  * Normalise a stored flag array against a moveset: trimmed to the gaps that
  * exist (`moves.length - 1` of them), coerced to real booleans, and with any

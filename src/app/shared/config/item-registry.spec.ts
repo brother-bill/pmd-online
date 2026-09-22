@@ -1,6 +1,7 @@
 import {
     FLOOR_LOOT_POOL,
     ITEM_REGISTRY,
+    LINK_BOX_ITEM_ID,
     canZoomDungeon,
     describeItem,
     getItemDef,
@@ -101,6 +102,40 @@ describe('item registry (doc 06)', () => {
             expect(def!.floorLoot).toBeUndefined();
             expect(FLOOR_LOOT_POOL).not.toContain(id);
         }
+    });
+
+    /**
+     * The Link Box (owner, 2026-09-22) — "shouldn't it need a Link Box or some
+     * one-time-use item to link moves together?"
+     *
+     * Everything asserted here is what makes it a one-time-use consumable a
+     * player can actually get hold of: an `effect` the bag refuses to eat
+     * (spent on the Link Moves page instead), a mid-shelf price in the market's
+     * uncommon band, a place on the green counter, and a place on the floor.
+     */
+    it('carries a Link Box: a one-use consumable, on the shelf and on the floor', () => {
+        const box = getItemDef(LINK_BOX_ITEM_ID)!;
+        expect(box.name).toBe('Link Box');
+        // Its own effect verb, so `item-use-handler` can say WHERE it is spent
+        // rather than eating it for nothing — the Key's treatment.
+        expect(box.effect).toEqual({ kind: 'link-box' });
+        expect(box.category).toBe('key');
+        expect(box.stackable).toBe(true);
+        // Mid-price and sellable, which is what puts it in the market's
+        // uncommon band (refBuy 100–499, see market-items.generated.ts).
+        expect(box.buyPrice).toBe(300);
+        expect(box.sellPrice).toBeGreaterThan(0);
+        expect(box.buyPrice).toBeGreaterThan(box.sellPrice);
+        // Buyable from the green Kecleon AND findable, at the same weight —
+        // `lootWeight` absent means "as often as the shelf".
+        expect(box.shopWeight).toBeGreaterThan(0);
+        expect(box.lootWeight).toBeUndefined();
+        expect(box.floorLoot).toBe(true);
+        expect(
+            FLOOR_LOOT_POOL.filter(id => id === LINK_BOX_ITEM_ID).length,
+        ).toBe(box.shopWeight);
+        // The info pane says what it is for, and that it is gone afterwards.
+        expect(describeItem(LINK_BOX_ITEM_ID)).toContain('Moves menu');
     });
 
     it('the shop still rotates 6–10 items from the bigger registry', () => {

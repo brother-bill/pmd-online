@@ -5,6 +5,7 @@ import {
     chainForMove,
     chainFrom,
     linkAccuracyScale,
+    linkBoxRequiredAt,
     linksAfterAppend,
     normalizeMoveLinks,
     toggleMoveLink,
@@ -145,5 +146,43 @@ describe('linksAfterAppend', () => {
             true,
             false,
         ]);
+    });
+});
+
+describe('linkBoxRequiredAt (the Link Box, owner 2026-09-22)', () => {
+    it('charges a box for a link made in a dungeon', () => {
+        expect(BALANCE.linkBoxRequiredInDungeon).toBe(true);
+        expect(linkBoxRequiredAt('dungeon')).toBe(true);
+    });
+
+    it('never charges one at a hub counter — Sky parity', () => {
+        // The relearner station arranges nothing: it swaps a move in place and
+        // PRESERVES the flags around the slot. If a counter ever grows a Link
+        // Moves page, this flag is what decides whether it costs, and it
+        // shipping false is the documented default.
+        expect(BALANCE.linkBoxRequiredAtCounter).toBe(false);
+        expect(linkBoxRequiredAt('counter')).toBe(false);
+    });
+
+    it('reads the flags rather than hard-coding the answer', () => {
+        // `as const` is a compile-time assertion, not `Object.freeze`, so the
+        // flags really are writable — and restored in a `finally` for the
+        // reason `item-registry.spec.ts` spells out: `isolate: false` shares
+        // this module object with every spec in the worker.
+        const flags = BALANCE as unknown as {
+            linkBoxRequiredInDungeon: boolean;
+            linkBoxRequiredAtCounter: boolean;
+        };
+        const dungeon = flags.linkBoxRequiredInDungeon;
+        const counter = flags.linkBoxRequiredAtCounter;
+        try {
+            flags.linkBoxRequiredInDungeon = false;
+            flags.linkBoxRequiredAtCounter = true;
+            expect(linkBoxRequiredAt('dungeon')).toBe(false);
+            expect(linkBoxRequiredAt('counter')).toBe(true);
+        } finally {
+            flags.linkBoxRequiredInDungeon = dungeon;
+            flags.linkBoxRequiredAtCounter = counter;
+        }
     });
 });

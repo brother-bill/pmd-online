@@ -766,18 +766,24 @@ export class ItemUseHandler {
                 context.addMessage('dungeon.log.item.held-at-hub', { item: name });
                 return false;
 
-            // The Key and the boxes (doc 30 §1.3.3–§1.3.4) are spent
-            // somewhere other than the bag, so "use" here is the game saying
-            // WHERE — and returning false, so the item is not consumed and
-            // the turn is not spent. The Key is taken by the sealed
-            // staircase itself (`tile-interaction-handler`); a box is opened
-            // by Xatu at the hub.
+            // The Key, the boxes (doc 30 §1.3.3–§1.3.4) and the Link Box
+            // (owner, 2026-09-22) are spent somewhere other than the bag, so
+            // "use" here is the game saying WHERE — and returning false, so
+            // the item is not consumed and the turn is not spent. The Key is
+            // taken by the sealed staircase itself
+            // (`tile-interaction-handler`); a box is opened by Xatu at the
+            // hub; a Link Box is taken by the Link Moves page
+            // (`TurnEngine.toggleMoveLink`).
             case 'sealed-key':
                 context.addMessage('dungeon.log.item.sealed-key', { item: name });
                 return false;
 
             case 'deposit-box':
                 context.addMessage('dungeon.log.item.deposit-box', { item: name });
+                return false;
+
+            case 'link-box':
+                context.addMessage('dungeon.log.item.link-box', { item: name });
                 return false;
 
             case 'none':
