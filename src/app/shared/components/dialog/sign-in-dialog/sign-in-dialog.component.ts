@@ -10,7 +10,10 @@ import type { ElementRef } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
 
 /**
  * Google sign-in + save sync (doc 09 §2). After a successful INTERACTIVE
@@ -32,39 +35,48 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
     template: `
         <app-pmd-dialog-frame label="Account and cloud saves">
             <div class="panel">
-            <h2 class="title">Account</h2>
+                <h2 class="title">Account</h2>
 
-            @if (!auth.signInAvailable) {
-            <p class="body">
-                Sign-in isn't configured in this build (missing Google client id). Your save
-                lives safely on this device.
-            </p>
-            } @else if (auth.isSignedIn()) {
-            <!-- Signed in is the session; the NAME is a separate fetch, so the
+                @if (!auth.signInAvailable) {
+                <p class="body">
+                    Sign-in isn't configured in this build (missing Google client id). Your save
+                    lives safely on this device.
+                </p>
+                } @else if (auth.isSignedIn()) {
+                <!-- Signed in is the session; the NAME is a separate fetch, so the
                  two are rendered as the two facts they are rather than one. -->
-            @if (auth.user(); as user) {
-            <p class="body">
-                Signed in as <strong>{{ user.name }}</strong>
-                <small>({{ user.email }})</small>
-            </p>
-            } @else {
-            <p class="body" role="status">
-                Signed in on this device — still fetching your account details.
-            </p>
-            }
-            <button type="button" class="pmd-button action" (click)="signOut()">Sign out</button>
-            } @else {
-            <p class="body">
-                Sign in to back up your rescue team and enable rescues between players.
-            </p>
-            <div #gsiButton class="gsi-host"></div>
-            @if (!buttonReady()) {
-            <p class="hint">Loading Google sign-in…</p>
-            } }
-
-            @if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
-            }
+                @if (auth.user(); as user) {
+                <p class="body">
+                    <!-- The pseudonym is who other players see, so it leads; the
+                     email is the account, and is shown to its owner only. -->
+                    @if (alias.alias(); as me) {
+                    <span class="me">
+                        @if (portraitUrl(); as url) {
+                        <img class="me-portrait" [src]="url" alt="" />
+                        }
+                        <strong>{{ me.name }}</strong>
+                    </span>
+                    }
+                    <span class="account">Signed in as {{ user.email }}</span>
+                </p>
+                } @else {
+                <p class="body" role="status">
+                    Signed in on this device — still fetching your account details.
+                </p>
+                }
+                <button type="button" class="pmd-button action" (click)="signOut()">
+                    Sign out
+                </button>
+                } @else {
+                <p class="body">
+                    Sign in to back up your rescue team and enable rescues between players.
+                </p>
+                <div #gsiButton class="gsi-host"></div>
+                @if (!buttonReady()) {
+                <p class="hint">Loading Google sign-in…</p>
+                } } @if (notice()) {
+                <p class="notice" role="status">{{ notice() }}</p>
+                }
             </div>
             <button
                 pmdDialogFooter
@@ -96,6 +108,27 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
                 margin: 0;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.5;
+            }
+
+            .me {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .me-portrait {
+                width: 32px;
+                height: 32px;
+                image-rendering: pixelated;
+            }
+
+            /* The account line is secondary to the pseudonym above it: the
+               name other players read is the headline, the address that
+               signs you in is the footnote. */
+            .account {
+                display: block;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                opacity: 0.75;
             }
 
             .hint {
@@ -130,7 +163,9 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 export class SignInDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly auth = inject(PmdAuthService);
+    protected readonly alias = inject(PlayerAliasService);
     private readonly sync = inject(SyncService);
+    private readonly portraits = inject(PortraitLoaderService);
 
     private readonly gsiButton = viewChild<ElementRef<HTMLElement>>('gsiButton');
     /** The host we already rendered into — renders exactly once per element. */
@@ -138,9 +173,20 @@ export class SignInDialogComponent {
 
     protected readonly buttonReady = signal(false);
     protected readonly notice = signal('');
+    /** The pseudonym's portrait; null while loading, and if the art is missing. */
+    protected readonly portraitUrl = signal<string | null>(null);
 
     constructor() {
         this.auth.onSignedIn = () => void this.resolveSaves();
+        // The pseudonym is a fetch, and the account branch is the only place
+        // it is shown — ask for it whenever this dialog is open and signed in,
+        // which covers a session restored after the dialog was built.
+        effect(() => {
+            if (!this.auth.isSignedIn()) return;
+            void this.alias.load().then(me => {
+                if (me) void this.loadPortrait(me.avatar);
+            });
+        });
         // The host only exists in the signed-out branch, and that branch can
         // be entered long after the view first settles: a restored session
         // that the server rejects, or a sign-out from this very dialog. So
@@ -155,10 +201,33 @@ export class SignInDialogComponent {
 
     protected signOut(): void {
         this.auth.signOut();
+        // The next account to sign in on this device is a different player
+        // with a different pseudonym; a stale one on the account line would
+        // be the wrong name on the right email.
+        this.alias.reset();
+        this.portraitUrl.set(null);
         this.buttonReady.set(false);
         this.notice.set('Signed out. Your save stays on this device.');
         // No re-render here: the signed-out branch brings a fresh host with
         // it, and the effect above renders into whatever host it is handed.
+    }
+
+    /**
+     * One static portrait, the partner-select pattern: best-effort, cached by
+     * the loader, and a missing variant just leaves the byline unillustrated.
+     */
+    private async loadPortrait(species: string): Promise<void> {
+        try {
+            const id = getPMDSpriteInfo(species).spriteId;
+            const { variant } = await this.portraits.getTraitsForVariant(id);
+            if (!variant || variant.traits.length === 0) return;
+            const trait =
+                variant.traits.find(t => t.toLowerCase() === 'normal') ?? variant.traits[0];
+            await this.portraits.preloadTraits(id, variant, [trait]);
+            this.portraitUrl.set(this.portraits.buildImageUrl(id, variant, trait));
+        } catch {
+            /* no portrait — the name still reads */
+        }
     }
 
     private async resolveSaves(): Promise<void> {
