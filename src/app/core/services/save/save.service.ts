@@ -1955,6 +1955,58 @@ export class SaveService {
         }
     }
 
+    /**
+     * Back to a fresh install, in place (e2e only — `__pmdTestApi.resetGame`).
+     *
+     * The Playwright suite used to buy test isolation with a page load: every
+     * spec booted its own browser context, so every spec got its own empty
+     * IndexedDB and paid a full Angular bootstrap, RxDB open and Phaser boot
+     * for it (~120 of those in a 92-test run). A shared page has to get the
+     * same clean save without the reload, and this is it.
+     *
+     * Wipe, don't re-insert: every reader in this service creates its
+     * document on first use (`readOrCreateProfile`, `getProgress`,
+     * `readHome`), so a wiped collection IS the fresh-install state and there
+     * is no second definition of "default" to drift from the real one.
+     *
+     * The profile wipe queues behind the write chain for the same reason
+     * `importBlob`'s does: dropping the document out from under a mutation in
+     * flight would let that mutation's upsert resurrect the save just wiped.
+     *
+     * NOT wiped: `pmdRunState`, which the caller clears through
+     * `DatabaseService.clearRunState` (it is keyed per dungeon), and the
+     * quiz-answer collection, which no assertion reads.
+     */
+    async resetSave(): Promise<void> {
+        const collections = (await this.db.collections()) as unknown as Record<
+            string,
+            { find(): { exec(): Promise<{ remove(): Promise<unknown> }[]> } } | undefined
+        >;
+
+        const wipe = async (name: string) => {
+            const collection = collections[name];
+            if (!collection) return;
+            const docs = await collection.find().exec();
+            await Promise.all(docs.map(d => d.remove()));
+        };
+
+        await this.queueProfileWrite(() => wipe('pmdProfile'));
+        for (const name of [
+            'pmdRoster',
+            'pmdBag',
+            'pmdStorage',
+            'pmdMissions',
+            'pmdProgress',
+            'pmdPendingGrants',
+            'pmdUnlockLedger',
+            'pmdFurnitureTransfers',
+            'pmdHome',
+            'pmdTownRecords',
+        ]) {
+            await wipe(name);
+        }
+    }
+
     // ─── money ───
 
     async earnMoney(amount: number): Promise<number> {

@@ -1,0 +1,190 @@
+import { test as base, expect, devices } from '@playwright/test';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
+import {
+    DEFAULT_STARTER,
+    HUB_ENTRY_BEATS,
+    assetsReachable,
+    bootToHub,
+    waitForHub,
+} from './boot';
+
+/**
+ * ONE boot per worker, reused by every test that worker runs.
+ *
+ * The suite used to buy its isolation in browser contexts: a fresh context is
+ * a fresh IndexedDB, so every test got a clean save — and paid an Angular
+ * bootstrap, an RxDB open, a Phaser boot and a square's worth of CDN fetches
+ * for it. 92 tests, ~120 page loads, 63s average. Most of that was the boot,
+ * and it was the SAME boot every time.
+ *
+ * So the save reset moved into the app (`__pmdTestApi.resetGame`) and the
+ * page became worker-scoped. A worker only ever runs one test at a time, so a
+ * shared page needs no locking; what it needs is a reset that is genuinely
+ * equivalent to the reload it replaces, and `resetGame`'s own doc is the list
+ * of what that covers.
+ *
+ * ── Using it ────────────────────────────────────────────────────────────
+ *
+ *   import { test } from '../helpers/fixtures';
+ *
+ *   test.describe.configure({ mode: 'serial' });
+ *   test.describe('…', () => {
+ *       test('…', async ({ game }) => {
+ *           game.skipWithoutAssets();
+ *           await enterSquare(game.page);   // no-op-ish: already there
+ *       });
+ *   });
+ *
+ * `mode: 'serial'` on a multi-test file is what keeps its tests in ONE worker
+ * and therefore on ONE boot. Without it Playwright is free to spread five
+ * tests over five workers and boot five times, which is exactly the shape
+ * this fixture exists to stop.
+ *
+ * ── Opting out ──────────────────────────────────────────────────────────
+ *
+ * A spec that genuinely needs a cold page destructures Playwright's own
+ * `{ page }` instead of `{ game }` — it gets the per-test context it always
+ * had. Do that only for a spec whose SUBJECT is the boot (what survives a
+ * reload, what the first paint looks like, how the app behaves at a viewport
+ * it was loaded at) and say which in a comment, because every one of them is
+ * a page load back on the bill.
+ */
+
+/** `devices['Desktop Chrome']`'s own viewport — the project default. */
+const DEFAULT_VIEWPORT = { width: 1280, height: 720 } as const;
+
+/** Below this the box is contended and timings mean nothing (see CLAUDE.md). */
+const HEALTHY_FPS = 50;
+
+export interface GameFixture {
+    /** The shared page, standing in the square with a fresh save. */
+    readonly page: Page;
+    /** Is the asset CDN answering? Asked ONCE per worker, not per test. */
+    readonly assetsOk: boolean;
+    /**
+     * `test.skip` unless the asset CDN is reachable — the canvas suite's
+     * standard guard, in one place instead of forty-five.
+     */
+    skipWithoutAssets(): void;
+    /**
+     * Re-run the per-test reset mid-test, with different boot options — for a
+     * test that needs a second starter, a different set of spent beats, or a
+     * square rebuilt after it changed the save underneath it.
+     */
+    reset(opts?: ResetOptions): Promise<void>;
+    /** Phaser's own frame clock, for a diagnostic line (never an assertion). */
+    frameStats(): Promise<Record<string, unknown> | null>;
+}
+
+export interface ResetOptions {
+    /** Starter to stamp after the wipe; `null` leaves the quiz pending. */
+    starter?: { nature: string; species: string } | null;
+    /** Beats to spend so entry cutscenes do not eat the test's keys. */
+    beats?: readonly string[];
+    /** Wait for the walker to own the arrow keys (default true). */
+    control?: boolean;
+}
+
+interface WorkerGame extends GameFixture {
+    page: Page;
+    assetsOk: boolean;
+}
+
+/**
+ * Put the world back where a fresh boot would leave it.
+ *
+ * ONE `evaluate`, deliberately. The starter and the beats go in as arguments
+ * rather than as three more calls, because everything `resetGame` does runs
+ * with Phaser's loop parked — see its own doc — and a CDP round trip in the
+ * middle is a round trip with the game running again. Measured here, the
+ * split version cost ten seconds a test and this one costs well under one.
+ *
+ * The wait afterwards is not optional even when we never left the square:
+ * `resetGame` may have started a transition home from a floor, and Phaser
+ * finishes that a frame later.
+ */
+async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
+    const { starter = DEFAULT_STARTER, beats = HUB_ENTRY_BEATS, control = true } = opts;
+
+    await page.evaluate(
+        (args: { starter: { nature: string; species: string } | null; beats: string[] }) =>
+            (window as any).__pmdTestApi.resetGame(args),
+        { starter, beats: [...beats] },
+    );
+    await waitForHub(page, control);
+}
+
+/**
+ * The reset, with a cold boot as its fallback.
+ *
+ * A test that crashed the page (or navigated it somewhere the hooks are not)
+ * must not take every later test in the worker down with it, and the shared
+ * page is the one thing in this design that a single bad test could poison.
+ * So a reset that throws is answered by throwing the page away and booting a
+ * new one — the exact cost the fixture exists to avoid, paid once, by the
+ * worker that earned it.
+ */
+async function resetOrReboot(game: WorkerGame, opts: ResetOptions): Promise<void> {
+    try {
+        await resetTo(game.page, opts);
+        return;
+    } catch (cause) {
+        // eslint-disable-next-line no-console
+        console.warn(`[fixtures] reset failed, re-booting the shared page: ${cause}`);
+    }
+    await game.page.context().close();
+    const { page } = await bootContext(game.page.context().browser()!, opts);
+    game.page = page;
+}
+
+/** A context + a page already standing in the square. */
+async function bootContext(
+    browser: Browser,
+    opts: ResetOptions,
+): Promise<{ context: BrowserContext; page: Page }> {
+    const context = await browser.newContext({ viewport: { ...DEFAULT_VIEWPORT } });
+    const page = await context.newPage();
+    await bootToHub(page, opts);
+    return { context, page };
+}
+
+export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame }>({
+    workerGame: [
+        async ({ browser }, use) => {
+            const { context, page } = await bootContext(browser, {});
+            const assetsOk = await assetsReachable(page);
+            const game: WorkerGame = {
+                page,
+                assetsOk,
+                skipWithoutAssets() {
+                    test.skip(!this.assetsOk, 'game asset CDN unreachable here');
+                },
+                async reset(options?: ResetOptions) {
+                    await resetOrReboot(this, options ?? {});
+                },
+                frameStats() {
+                    return this.page.evaluate(() =>
+                        (window as any).__pmdTestApi.frameStats(),
+                    );
+                },
+            };
+            await use(game);
+            await context.close();
+        },
+        { scope: 'worker' },
+    ],
+
+    game: async ({ workerGame }, use) => {
+        // The viewport is per-test state like any other: a spec that measured
+        // something at 1920×1080 must not hand the next one a page that is
+        // still that size.
+        const size = workerGame.page.viewportSize();
+        if (size?.width !== DEFAULT_VIEWPORT.width || size?.height !== DEFAULT_VIEWPORT.height) {
+            await workerGame.page.setViewportSize({ ...DEFAULT_VIEWPORT });
+        }
+        await resetOrReboot(workerGame, {});
+        await use(workerGame);
+    },
+});
+
+export { expect, devices, HEALTHY_FPS };

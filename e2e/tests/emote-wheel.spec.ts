@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { test, expect } from '../helpers/fixtures';
+import { waitForChatLayer } from '../helpers/boot';
 
 /**
  * The emote wheel, in the square (W7b, doc 23 §11).
@@ -44,51 +44,6 @@ interface WheelReadout {
     owned: string[];
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P sockets
-    // open indefinitely, so 'networkidle' never resolves here.
-    await page.goto(APP_URL, { waitUntil: 'load' });
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
-}
-
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
-
-async function enterSquare(page: Page): Promise<void> {
-    await waitForTestApi(page);
-    await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    // Hub ENTRY cutscenes own the input while they run and would eat the
-    // keys under test; spend them first.
-    await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('square.pond'));
-    await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-        { timeout: 90_000 },
-    );
-    // The bubble layer is built near the END of the square's long async
-    // setup, and the scene's CHAT_BUBBLE handler drops anything sent before
-    // it exists. Waiting for the manager rather than a timeout is what makes
-    // this probe test the emote instead of the machine's speed.
-    await expect
-        .poll(() => page.evaluate(() => (window as any).__pmdTestApi.chatBubbleCount()), {
-            message: 'the square never built its bubble layer',
-            timeout: 60_000,
-        })
-        .not.toBeNull();
-}
-
 const wheel = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.emoteWheel() as WheelReadout);
 
@@ -114,12 +69,32 @@ async function readBubbles(page: Page, why: string): Promise<BubbleReadout[]> {
     return latest;
 }
 
+/**
+ * One square for the whole file: seven tests used to boot the app FIFTEEN
+ * times between them (each called `waitForTestApi` itself, and then again
+ * from inside its own `enterSquare`). Serial, because the shared page is
+ * worker-scoped and `mode: 'serial'` is what keeps these seven in one worker.
+ */
+test.describe.configure({ mode: 'serial' });
+
+/**
+ * The square, at the size this file measures at, with its bubble layer up.
+ *
+ * The viewport is 1:1 with the backing store and the fixture hands the page
+ * back at the project default, so it is re-applied per test rather than once
+ * — a resize the staged square absorbs, where a stale 1920×1080 page handed
+ * to the NEXT file would not be absorbed at all.
+ */
+async function square(game: { page: Page; skipWithoutAssets(): void }): Promise<Page> {
+    game.skipWithoutAssets();
+    await game.page.setViewportSize(VIEWPORT);
+    await waitForChatLayer(game.page);
+    return game.page;
+}
+
 test.describe('emote wheel — solo in the square', () => {
-    test('a fresh save owns the starter six, and the wheel is holding them', async ({ page }) => {
-        await page.setViewportSize(VIEWPORT);
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
-        await enterSquare(page);
+    test('a fresh save owns the starter six, and the wheel is holding them', async ({ game }) => {
+        const page = await square(game);
 
         const state = await wheel(page);
         // Six free, from a save with no dojo belt, no pond ticket and no
@@ -140,11 +115,8 @@ test.describe('emote wheel — solo in the square', () => {
         expect(state.open).toBe(false);
     });
 
-    test('Happy: hold V, pick it, and it bubbles over your own Pokemon', async ({ page }) => {
-        await page.setViewportSize(VIEWPORT);
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
-        await enterSquare(page);
+    test('Happy: hold V, pick it, and it bubbles over your own Pokemon', async ({ game }) => {
+        const page = await square(game);
 
         // Put Happy on a known spoke so the probe presses a slot rather than
         // guessing at the default order.
@@ -176,11 +148,8 @@ test.describe('emote wheel — solo in the square', () => {
         expect(log.at(-1).text, 'the log line names the emote').not.toBe('');
     });
 
-    test('the pad button emulation opens it and plays a slot', async ({ page }) => {
-        await page.setViewportSize(VIEWPORT);
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
-        await enterSquare(page);
+    test('the pad button emulation opens it and plays a slot', async ({ game }) => {
+        const page = await square(game);
 
         await page.evaluate(() => (window as any).__pmdTestApi.setEmoteSlot(0, 'emoji.happy'));
         // The brief asks for the pad route specifically. There is no real
@@ -195,11 +164,8 @@ test.describe('emote wheel — solo in the square', () => {
         expect(bubbles.map(b => b.speakerId)).toContain('self');
     });
 
-    test('an animation emote plays on the body, not in a bubble', async ({ page }) => {
-        await page.setViewportSize(VIEWPORT);
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
-        await enterSquare(page);
+    test('an animation emote plays on the body, not in a bubble', async ({ game }) => {
+        const page = await square(game);
 
         // anim.pose is a starter, and Charmander has Pose in its manifest —
         // so this is the un-degraded path (doc 23 §11.1).
@@ -215,11 +181,8 @@ test.describe('emote wheel — solo in the square', () => {
         expect(log.at(-1).text).not.toBe('');
     });
 
-    test('an unowned emote is refused, wheel or no wheel', async ({ page }) => {
-        await page.setViewportSize(VIEWPORT);
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
-        await enterSquare(page);
+    test('an unowned emote is refused, wheel or no wheel', async ({ game }) => {
+        const page = await square(game);
 
         // anim.dance is the brown belt's, and this save has no belts.
         const played = await page.evaluate(() =>
@@ -232,11 +195,8 @@ test.describe('emote wheel — solo in the square', () => {
         expect((await wheel(page)).slots[1]).not.toBe('anim.dance');
     });
 
-    test('arranging a slot survives, and the wheel reads it back', async ({ page }) => {
-        await page.setViewportSize(VIEWPORT);
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
-        await enterSquare(page);
+    test('arranging a slot survives, and the wheel reads it back', async ({ game }) => {
+        const page = await square(game);
 
         await page.evaluate(() => (window as any).__pmdTestApi.setEmoteSlot(7, 'emoji.note'));
         expect((await wheel(page)).slots[7]).toBe('emoji.note');
@@ -246,11 +206,8 @@ test.describe('emote wheel — solo in the square', () => {
         expect((await wheel(page)).slots[7]).toBeNull();
     });
 
-    test('Esc closes the wheel without sending anything', async ({ page }) => {
-        await page.setViewportSize(VIEWPORT);
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
-        await enterSquare(page);
+    test('Esc closes the wheel without sending anything', async ({ game }) => {
+        const page = await square(game);
 
         const before = await page.evaluate(
             () => (window as any).__pmdTestApi.chatLog().length as number,

@@ -261,6 +261,37 @@ export class TestApiService {
     }
 
     /**
+     * The persisted half of `resetGame` — every write, and nothing that
+     * needs a frame.
+     *
+     * Split out because the caller runs it with Phaser's loop asleep and a
+     * `finally` that wakes it: a `try` block that is one call is a `try`
+     * block nobody can accidentally add a `waitFor` to.
+     *
+     * Order matters twice over. The save is wiped BEFORE the stores that
+     * cache it are refreshed, or they cache the save that is about to
+     * vanish. And the beats are re-stamped HERE rather than by the caller a
+     * CDP round trip later: the square reacts to the save, so between a
+     * `resetStory` that un-spends `act1.awakening` and a `markStoryBeat`
+     * that spends it again there is a window in which the scene can decide
+     * to play the awakening — which then owns the input for the length of a
+     * cutscene, in a test that asked for none.
+     */
+    private async resetPersistedState(opts?: {
+        starter?: { nature: string; species: string } | null;
+        beats?: readonly string[];
+    }): Promise<void> {
+        await this.db.clearRunState();
+        await this.save.resetSave();
+        await this.storyState.resetStory();
+        for (const beat of opts?.beats ?? []) await this.storyState.markBeat(beat);
+        if (opts?.starter) {
+            await this.save.completeQuiz(opts.starter.nature, opts.starter.species);
+        }
+        await this.progression.refresh();
+    }
+
+    /**
      * One unrounded render sample: the camera, the leader and every living
      * local ally, in world AND screen space.
      *
@@ -971,6 +1002,40 @@ export class TestApiService {
              * click; it is consumed by the next run start.
              */
             pinNextRunSeed: (seed: number) => this.run.pinNextRunSeed(seed),
+            /**
+             * Start a run from the square without the Dungeon Gate dialog —
+             * the hub's own `launchRun`, so the SOS refusal, the parked
+             * expedition, the claimed-rescue seed and the party broadcast all
+             * still happen (`HubWorldScene.openDebugRun`).
+             *
+             * This is what `e2e/helpers/boot.ts` uses. `startRun` above is
+             * NOT an entry: it sets the run on the service and changes no
+             * scene at all, so a probe that called it sat in the square with
+             * a run it could not see.
+             *
+             * Pin a seed with `pinNextRunSeed` BEFORE calling this; a seed
+             * handed to `startRun` would be overwritten by the launch.
+             * False when the square is not the live scene, or the id is not
+             * in the registry.
+             */
+            enterDungeon: async (dungeonId: string) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugRun?: (id: string) => Promise<boolean>;
+                };
+                return (await scene?.openDebugRun?.(dungeonId)) ?? false;
+            },
+            /**
+             * Abandon the floor and stand back in the square, parking
+             * nothing (`DungeonScene.leaveDebugRun`). False off a floor.
+             */
+            leaveDungeon: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    leaveDebugRun?: () => void;
+                };
+                if (!scene?.leaveDebugRun) return false;
+                scene.leaveDebugRun();
+                return true;
+            },
             /** Endless mode (pit-config): arm a pit run before entering. */
             startPitRun: (seed?: number) => this.run.startPitRun(seed),
             /** EventBus listener count for an event name (wiring debug). */
@@ -1008,6 +1073,85 @@ export class TestApiService {
              * e.g. resetStory('act1'); no arg wipes everything story.
              */
             resetStory: (scope?: string) => this.storyState.resetStory(scope),
+            /**
+             * Everything a page RELOAD used to buy an e2e test, without the
+             * reload (`e2e/helpers/fixtures.ts`).
+             *
+             * The Playwright suite paid for its isolation in browser
+             * contexts: a fresh context is a fresh IndexedDB, so every spec
+             * got a clean save and paid an Angular bootstrap, an RxDB open
+             * and a full Phaser boot for it — ~120 of those for 92 tests,
+             * and most of a 63-second average test. One shared page can have
+             * the same clean save for the price of this call.
+             *
+             * The order is the whole content of this hook:
+             *
+             *  1. **Nothing owns the input.** A dialog left open by a failed
+             *     test eats the next test's first keypress, and "the wheel
+             *     did not open" is a very expensive way to learn that.
+             *  2. **Off the floor.** `leaveDebugRun` parks nothing — see its
+             *     own doc for why a quicksave here would surface as a
+             *     failure in some later, unrelated spec.
+             *  3. **Wipe, then re-derive.** The save goes first because
+             *     every store below reads it: refresh them in the other
+             *     order and they cache the save that is about to vanish.
+             *
+             * What this does NOT do is put the caller back in the square —
+             * `leaveDebugRun` starts the transition and Phaser finishes it a
+             * frame later, so the CALLER waits on `currentScene()` (which is
+             * a predicate the fixture already owns) rather than this
+             * resolving on a guess.
+             */
+            resetGame: async (opts?: {
+                starter?: { nature: string; species: string } | null;
+                beats?: readonly string[];
+            }) => {
+                this.dialogs.closeAll();
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    leaveDebugRun?: () => void;
+                    game?: { loop?: { sleep(): void; wake(): void } };
+                };
+                scene?.leaveDebugRun?.();
+
+                /*
+                 * Park the render loop for the duration.
+                 *
+                 * This is not an optimisation, it is the difference between
+                 * the reset being viable at all. Every write below is an
+                 * IndexedDB transaction, and IndexedDB is serviced between
+                 * tasks on the same thread Phaser's RAF loop is saturating:
+                 * measured on a 24-core box, ONE profile upsert costs 3ms
+                 * with the square still staging and 550ms once it is
+                 * standing (the square settles at ~14fps). A reset is a
+                 * dozen of those, so it cost 12 seconds — three times the
+                 * page load it was meant to replace.
+                 *
+                 * Asleep, the same reset is tens of milliseconds. `sleep()`
+                 * stops the RAF and `wake()` restarts it with its own delta
+                 * cool-down, which is the same pair Phaser uses for a
+                 * backgrounded tab, so nothing downstream sees a frame that
+                 * lasted a second.
+                 */
+                const loop = scene?.game?.loop;
+                loop?.sleep();
+                try {
+                    await this.resetPersistedState(opts);
+                } finally {
+                    loop?.wake();
+                }
+
+                this.bindings.reset();
+                this.chat.resetSession();
+                await this.emotes.refresh();
+                return true;
+            },
+            /**
+             * The save wipe on its own (`SaveService.resetSave`) — every
+             * persisted collection back to fresh-install empty, with nothing
+             * else touched. `resetGame` above is what a test harness wants;
+             * this is for a probe that is measuring the wipe itself.
+             */
+            resetSave: () => this.save.resetSave(),
             /** Dungeon-unlock reset: back to dungeon 1, nothing cleared. */
             resetProgress: async () => {
                 await this.progress.reset();
