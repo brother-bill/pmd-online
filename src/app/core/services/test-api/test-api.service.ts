@@ -277,6 +277,45 @@ export class TestApiService {
      * to play the awakening — which then owns the input for the length of a
      * cutscene, in a test that asked for none.
      */
+    /**
+     * Walk an in-flight cutscene to its end, a line at a time.
+     *
+     * There is no abort: a cutscene is an await chain — `runStoryScene` →
+     * `sayStory` → the managed story box — and the only thing that advances
+     * it is the box closing. So this closes it, repeatedly, and each close
+     * resolves the `say()` the script is sitting on. Its `finally` then gives
+     * the walker its input back, restores the camera and puts the station
+     * sitters back, which is why this is better than tearing the scene down
+     * underneath it.
+     *
+     * Runs with Phaser's loop AWAKE (see the caller): a script's staging
+     * beats are Phaser timers and tweens, and they cannot resolve on a parked
+     * loop.
+     *
+     * Bounded by lines rather than by seconds; the longest authored beat is
+     * well inside this, and a cutscene that is somehow unkillable falls
+     * through to the fixture's reboot-the-page path rather than hanging.
+     */
+    /**
+     * The starter `resetGame` last stamped — what decides whether the live
+     * scene is still drawing the right leader. Null before the first reset,
+     * so the first one rebuilds; that is correct, not a rounding error, since
+     * the page was booted by a different code path.
+     */
+    private lastStarterSpecies: string | null = null;
+
+    private async endAnyCutscene(): Promise<void> {
+        const live = () =>
+            (this.scenes.getCurrentScene() as unknown as { cutsceneActive?: boolean } | undefined)
+                ?.cutsceneActive === true;
+        for (let line = 0; line < 400 && live(); line++) {
+            this.dialogs.closeAll();
+            // One task per line — a macrotask, so the close lands after every
+            // microtask the awaiting script is made of.
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+    }
+
     private async resetPersistedState(opts?: {
         starter?: { nature: string; species: string } | null;
         beats?: readonly string[];
@@ -1112,7 +1151,19 @@ export class TestApiService {
             resetGame: async (opts?: {
                 starter?: { nature: string; species: string } | null;
                 beats?: readonly string[];
+                /** Force (or refuse) the scene rebuild the leader check makes. */
+                rebuild?: boolean;
             }) => {
+                // A cutscene FIRST, and with the loop still running: it owns
+                // the input for as long as its lines take, and one
+                // `closeAll()` does not stop it — closing a line resolves the
+                // `say()` the cutscene is awaiting and it opens the next one.
+                // A test that ends mid-beat (Team Alakazam plays on hub entry
+                // once tiny-woods is cleared) would otherwise hand the NEXT
+                // test a square whose walker never gets its keys back, and
+                // the failure lands in a spec that never mentioned story.
+                await this.endAnyCutscene();
+
                 this.dialogs.closeAll();
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     leaveDebugRun?: () => void;
@@ -1156,6 +1207,22 @@ export class TestApiService {
                 this.bindings.reset();
                 this.chat.resetSession();
                 await this.emotes.refresh();
+
+                // A scene reads the save once, in `onCreate`. If the LEADER
+                // changed, the square is still drawing the old one — which
+                // matters the moment two tests want different species (see
+                // `BaseScene.rebuildDebugScene`). Rebuilt only when it did
+                // change, because a rebuild is a scene's whole create cycle
+                // and most resets do not need one.
+                const wanted = opts?.starter?.species ?? null;
+                if (opts?.rebuild ?? wanted !== this.lastStarterSpecies) {
+                    this.lastStarterSpecies = wanted;
+                    (
+                        this.scenes.getCurrentScene() as unknown as {
+                            rebuildDebugScene?: () => void;
+                        }
+                    )?.rebuildDebugScene?.();
+                }
                 return true;
             },
             /**

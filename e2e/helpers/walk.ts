@@ -232,8 +232,14 @@ export async function nextFrame(page: Page): Promise<void> {
  * position the walker was still moving away from, rated the burst off it, and
  * learned a speed that was never true.
  *
- * Two consecutive equal reads IS the predicate: `playerPos` rounds to whole
- * pixels, so a body still carrying velocity cannot produce them.
+ * Two equal reads A FRAME APART is the predicate: `playerPos` rounds to whole
+ * pixels, so a body still carrying velocity cannot produce them — but only if
+ * a frame has actually been drawn between the two. Without the frame wait
+ * this is a race the walker usually loses: a CDP round trip is a couple of
+ * milliseconds and a frame on a software renderer measured 166ms here, so two
+ * reads land inside one frame, agree because nothing has moved YET, and the
+ * caller rates the burst off a position the walker is still travelling away
+ * from.
  *
  * The bound is a runaway guard, not a budget — a walker that never settles
  * (a conveyor, a scripted push) returns its last reading rather than throwing,
@@ -242,6 +248,7 @@ export async function nextFrame(page: Page): Promise<void> {
 async function walkerSettled(page: Page, label: string, bound = 40): Promise<Point> {
     let last = await requirePlayerPos(page, label);
     for (let read = 0; read < bound; read++) {
+        await nextFrame(page);
         const now = await requirePlayerPos(page, label);
         if (now.x === last.x && now.y === last.y) return now;
         last = now;

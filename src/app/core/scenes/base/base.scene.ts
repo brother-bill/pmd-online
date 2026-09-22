@@ -176,6 +176,26 @@ export class BaseScene extends Scene {
         return true;
     }
 
+    /**
+     * Rebuild this scene from the save (`__pmdTestApi.resetGame`).
+     *
+     * A scene reads the save ONCE, in `onCreate`: the square builds its
+     * walker from the leader and never looks again. So an e2e that shares a
+     * page (`e2e/helpers/fixtures.ts`) and changes the leader between tests
+     * gets a square drawing the PREVIOUS leader — which is invisible when
+     * both are 32px Charmanders and very visible when one of them is
+     * Articuno, whose whole point is that its frame is 64 (`large-sprite-
+     * reach.spec.ts` failed on exactly that: "the leader never loaded a real
+     * frame — expected >= 64, received 32").
+     *
+     * `restart()` rather than a transition, because the target is this scene:
+     * Phaser fires SHUTDOWN (so `handleShutdown` runs the normal teardown)
+     * and then `init`/`preload`/`create` again.
+     */
+    rebuildDebugScene(): void {
+        this.scene.restart();
+    }
+
     /** Transition to an already-registered scene key. */
     protected transitionToKey(target: string, data?: object): void {
         this.scene.transition({
