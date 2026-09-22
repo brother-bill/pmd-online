@@ -397,6 +397,15 @@ export const BALANCE = {
      */
     damagingWeatherTickEvery: 3,
     /**
+     * HP a damaging weather takes off each tick from anyone its type line
+     * does not spare (`weatherChipImmune`). Lived as a bare `1` in four
+     * places inside the turn engine's weather tick; it is here because the
+     * Status panel prints the number this weather is costing you
+     * (`describe-status.ts`) and a second copy of it would be a second place
+     * for the two to disagree.
+     */
+    damagingWeatherDamage: 1,
+    /**
      * EoS weather modifiers the mainline calc has no field for (doc 17).
      * Fog weakens Electric; Cloudy weakens everything that is not Normal.
      * Both are applied once, in `calculatePMDDamage`.
@@ -1487,11 +1496,29 @@ export const BALANCE = {
      *
      * Not a flourish — WCAG 2.2 AA 1.4.13 requires hover content to be
      * HOVERABLE, i.e. the pointer can travel off the trigger and onto the
-     * popout without it vanishing on the way. The popout is anchored beside
-     * the cell with an 8px offset, so the pointer crosses a gap of nothing to
-     * reach it; this is how long that crossing may take.
+     * popout without it vanishing on the way. The popout is `hoverDetailGapPx`
+     * clear of the cells, so the pointer crosses a gap of nothing to reach it;
+     * this is how long that crossing may take.
+     *
+     * It is also how long the trip BACK has: leaving the card starts this
+     * same grace rather than closing outright, so arriving on a cell inside
+     * it re-anchors the popout instead of paying the open delay again.
      */
     hoverDetailDismissGraceMs: 120,
+    /**
+     * Clear space between the hover popout and the grid cells it sits under
+     * (`hover-detail-placement.ts`), in REAL screen px — the card is portaled
+     * out of the dialog, so it is screen space and authors real lengths
+     * (shared/config/ui-scale.config.ts).
+     *
+     * 8 is what the beside-the-cell placement it replaced used, and it is the
+     * same number as the overlay's own `withViewportMargin(8)`: one visual
+     * unit of "not touching", whichever edge the card is near. Wider and the
+     * card stops reading as belonging to the row above it; narrower and the
+     * pointer can cross it by accident on the way out of the grid, which is
+     * the crossing the grace above exists to cover.
+     */
+    hoverDetailGapPx: 8,
     // ─── Play Yard (doc 26 §5.1) ───
     /**
      * Play tickets for winning a table. IDENTICAL against a persona and
