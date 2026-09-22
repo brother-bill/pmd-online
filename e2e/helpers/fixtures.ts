@@ -84,6 +84,14 @@ export interface ResetOptions {
     beats?: readonly string[];
     /** Wait for the walker to own the arrow keys (default true). */
     control?: boolean;
+    /**
+     * Force (or refuse) the square's rebuild.
+     *
+     * `resetGame` rebuilds when the LEADER changed, because a scene reads the
+     * save once in `onCreate` — pass `true` when a test changes something
+     * else the square only reads at create time.
+     */
+    rebuild?: boolean;
 }
 
 interface WorkerGame extends GameFixture {
@@ -112,12 +120,15 @@ interface WorkerGame extends GameFixture {
  * finishes that a frame later.
  */
 async function resetTo(page: Page, opts: ResetOptions = {}): Promise<void> {
-    const { starter = DEFAULT_STARTER, beats = HUB_ENTRY_BEATS, control = true } = opts;
+    const { starter = DEFAULT_STARTER, beats = HUB_ENTRY_BEATS, control = true, rebuild } = opts;
 
     await page.evaluate(
-        (args: { starter: { nature: string; species: string } | null; beats: string[] }) =>
-            (window as any).__pmdTestApi.resetGame(args),
-        { starter, beats: [...beats] },
+        (args: {
+            starter: { nature: string; species: string } | null;
+            beats: string[];
+            rebuild?: boolean;
+        }) => (window as any).__pmdTestApi.resetGame(args),
+        { starter, beats: [...beats], rebuild },
     );
     // `resetGame` walks home from a floor, a plot or a district, but it
     // cannot walk in from the FRONT DOOR: a spec that reloaded the page (the
