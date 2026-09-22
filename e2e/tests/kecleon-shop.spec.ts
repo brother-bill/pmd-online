@@ -189,7 +189,6 @@ test.describe('a Kecleon shop underfoot (doc 30 §1.3)', () => {
     test('picking a ware up holds it, and stepping off the carpet asks for payment', async ({
         page,
     }) => {
-        test.setTimeout(180_000); // real asset loads (tileset + sprites)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

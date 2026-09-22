@@ -1,4 +1,5 @@
 import { Injectable, inject, isDevMode } from '@angular/core';
+import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
@@ -267,8 +268,13 @@ export class TestApiService {
     install(): void {
         // ?debug opts prod builds in — same explicit gate as the dungeon
         // scene's floor-skip hotkeys (dev builds always install).
+        //
+        // `environment.debugHooks` is the third key, and only the `e2e` build
+        // configuration turns it: that build is optimised, so `isDevMode()` is
+        // false there, and putting `?debug` on every spec URL would have
+        // changed how the app plays (see `environment.ts`).
         const debugParam = new URLSearchParams(window.location.search).has('debug');
-        if (!isDevMode() && !debugParam) return;
+        if (!isDevMode() && !environment.debugHooks && !debugParam) return;
         // The sprite meter rides the same gate — it is instrumentation, and
         // it costs a Map insert per queued file, so production without
         // ?debug does not pay for it. Installed HERE (app construction,

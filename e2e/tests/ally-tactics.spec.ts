@@ -261,7 +261,6 @@ test.describe('ally tactics move the ally, not just a flag', () => {
     test('"Wait there" roots the partner; "Let\'s go together" brings it back', async ({
         page,
     }) => {
-        test.setTimeout(180_000);
         await waitForTestApi(page);
         test.skip(
             !(await dungeonAssetsReachable(page)),
