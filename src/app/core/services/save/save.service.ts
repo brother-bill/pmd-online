@@ -16,6 +16,8 @@ import type {
     RosterOrigin,
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
+import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
+import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
 import { FurnitureTransferJournal } from '../home/furniture-transfer.journal';
 import { isPlaced, movedInstance, ownedCopies } from '../../../shared/lib/home/transfer-recovery';
 import { decideDeedRepair, readDeedReceipt } from '../../../shared/lib/home/deed-recovery';
@@ -147,6 +149,13 @@ export class SaveService {
      * reason: the repair that reads these rows needs this service back.
      */
     private readonly transfers = inject(FurnitureTransferJournal);
+    /**
+     * The unlock audit ledger's outbox (owner 2026-09-21), and the same split
+     * a third time: the STORE injects only `DatabaseService`, so this service
+     * can record a rank-up from inside `awardRp` without closing a cycle
+     * through the flush, which needs this service back.
+     */
+    private readonly unlockLedger = inject(UnlockLedgerStore);
 
     // ─── profile (doc 09 §1) — THE owner of pmdProfile ───
     //
@@ -767,6 +776,14 @@ export class SaveService {
             vaultId?: string;
             gender?: 'M' | 'F';
             iq?: number;
+            /**
+             * The run this one was WON in — dungeon, floor and the party's
+             * shared run seed. Only the prize origins (`boss`, `raid`) carry
+             * it, and only they need it: the unlock audit ledger's one hard
+             * rule about a recruit is that a shiny boss prize has to come off
+             * a floor that can hold a boss arena (owner 2026-09-21).
+             */
+            run?: UnlockRunRef;
         } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
@@ -797,6 +814,26 @@ export class SaveService {
             recruitedAt: new Date().toISOString(),
         };
         await collections.pmdRoster.insert(entry);
+        // Prizes only. An ordinary wild recruit is not an unlock — it happens
+        // everywhere, which is the point of it — and a ledger row per
+        // recruitment would bury the handful that mean something under
+        // thousands that do not. The two that DO mean something are the ones
+        // with a floor rule behind them: the weekly raid legendary and the
+        // Pit's shiny boss trial (owner 2026-09-21). The map below is what
+        // turns an origin into the rule the server should apply — see
+        // `PrizeSourceSchema` for why the ledger does not just carry the
+        // origin itself.
+        const prizeSource = PRIZE_SOURCE_BY_ORIGIN[entry.origin ?? 'unfiled'];
+        if (prizeSource) {
+            await this.unlockLedger.record(
+                'recruit',
+                entry.id,
+                await this.unlockLedger.snapshot(await this.getProfile(), {
+                    prizeSource,
+                    ...(opts.run ? { run: opts.run } : {}),
+                }),
+            );
+        }
         return entry;
     }
 
@@ -1179,6 +1216,18 @@ export class SaveService {
         const collections = await this.db.collections();
         const doc = await collections.pmdRoster.findOne(id).exec();
         if (!doc) return;
+        // Recorded, not checked (owner 2026-09-21). The server holds no dex,
+        // so it cannot say whether Squirtle may become Wartortle at this level
+        // — and this ticket is explicit that nothing here starts validating
+        // play. What the row buys is the general rule: an evolution standing
+        // on a history the ledger never recorded is still visible as one, and
+        // a fully-evolved roster appearing on an account with no recorded
+        // progress is a thing an operator can now go and look at.
+        await this.unlockLedger.record(
+            'evolution',
+            `${id}:${toSpecies}`,
+            await this.unlockLedger.snapshot(await this.getProfile()),
+        );
         await doc.incrementalPatch({ species: toSpecies, dexNo: toDexNo });
     }
 
@@ -1725,16 +1774,32 @@ export class SaveService {
         // lock: two awards racing (a mission claim and a run payout) would
         // otherwise both start from the same RP and the second would erase
         // the first's points and its reward money together.
-        const { oldRp, newRp, crossed } = await this.mutateProfile(current => {
+        const { oldRp, newRp, crossed, storyAtGrant } = await this.mutateProfile(current => {
             const oldRp = current.rankPoints;
             const newRp = oldRp + Math.max(0, amount);
             const crossed = tiersCrossed(oldRp, newRp);
             const rewardMoney = crossed.reduce((sum, t) => sum + t.rewardMoney, 0);
             return {
                 patch: { rankPoints: newRp, money: current.money + rewardMoney },
-                result: { oldRp, newRp, crossed },
+                // The story record as it stood INSIDE the lock, carried out so
+                // the audit rows below describe the same profile the tiers were
+                // crossed against rather than a re-read one.
+                result: { oldRp, newRp, crossed, storyAtGrant: current.story },
             };
         });
+        // Every rank-up passes through here (see the method docblock), which is
+        // what makes this the one place the unlock audit ledger has to be told
+        // about a tier (owner 2026-09-21). The snapshot carries `newRp` because
+        // that is the total the tier was crossed WITH — `oldRp` would describe
+        // a player who had not earned it yet, and the server's check compares
+        // the tier against the points in the snapshot.
+        for (const tier of crossed) {
+            await this.unlockLedger.record(
+                'rank-tier',
+                String(tier.tier),
+                await this.unlockLedger.snapshot({ story: storyAtGrant, rankPoints: newRp }),
+            );
+        }
         // Tier prizes are QUEUED, not credited here (2026-09-12). awardRp is
         // called from the dungeon's run-end teardown as well as from the
         // board, so this is not a place a make-room dialog may open — and
@@ -2091,3 +2156,18 @@ export class SaveService {
         });
     }
 }
+
+
+/**
+ * Which prize rule the ledger should apply to a recruit, by roster origin —
+ * and `undefined` for every origin that is not a prize, which is what keeps
+ * ordinary recruitment out of the audit ledger entirely.
+ *
+ * A map rather than two `===` checks so the answer to "is this origin a prize"
+ * lives in one place next to the answer to "which rule", and so a new prize
+ * origin is one row here rather than a condition someone has to find.
+ */
+const PRIZE_SOURCE_BY_ORIGIN: Partial<Record<RosterOrigin, PrizeSource>> = {
+    boss: 'pit-trial',
+    raid: 'weekly-raid',
+};
