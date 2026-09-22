@@ -30,6 +30,15 @@ export interface FakeSprite {
     x: number;
     y: number;
     displayHeight: number;
+    /**
+     * Half the frame, the way Phaser's default centre origin gives it —
+     * `origin (0.5) × frame size`, so a 24px frame reads 12. Real, because
+     * `walker-body.ts` derives the walker's Arcade body FROM it, and a fake
+     * that left it undefined would hand the body `NaN` while every assertion
+     * about the box still looked green.
+     */
+    displayOriginX: number;
+    displayOriginY: number;
     alpha: number;
     depth: number;
     rotation: number;
@@ -221,6 +230,11 @@ function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite 
         x,
         y,
         displayHeight: 24,
+        // The fake's AnimData says 24×24 (`makeAnimDataXml`); a centred
+        // origin on that frame is 12, and deliberately NOT the 16 a 32×32
+        // frame would give — the frame size a body must not assume.
+        displayOriginX: 12,
+        displayOriginY: 12,
         alpha: 1,
         depth: 0,
         rotation: 0,
