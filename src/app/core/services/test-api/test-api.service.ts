@@ -29,6 +29,7 @@ import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { ACCESSORIES } from '../../../shared/config/accessories.config';
+import { AppearanceService } from '../appearance/appearance.service';
 import type { IDungeonAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { SceneService } from '../scene/scene.service';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -166,6 +167,7 @@ export class TestApiService {
      */
     private readonly trans = inject(TranslationService);
     private readonly save = inject(SaveService);
+    private readonly appearance = inject(AppearanceService);
     private readonly grants = inject(ItemGrantService);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
@@ -462,6 +464,27 @@ export class TestApiService {
                     player?: { driver?: IDungeonAnimationDriver };
                 };
                 return scene?.player?.driver?.setAccessories?.(ids) ?? [];
+            },
+            /**
+             * The wardrobe for real: the leader's SAVED accessories, the
+             * write the wardrobe dialog makes (`AppearanceService.set`).
+             *
+             * `previewAccessories` above cannot answer the multiplayer
+             * question at all — it pushes ids straight at one scene's driver,
+             * so it survives neither a scene change nor a reload and is never
+             * broadcast. Every client dresses its ghosts off PRESENCE, and
+             * presence is written from the bind on a saved value, so a probe
+             * that wants to know whether a hat reaches the other player has to
+             * put it on the way a player does (owner 2026-09-22; the
+             * `--stadium` scenario in `scripts/mp-two-clients.mjs`).
+             *
+             * Returns the ids the catalogue accepted — unknown ones and a
+             * second hat are dropped, exactly as they are on the wire.
+             */
+            equipAccessories: async (ids: readonly string[]): Promise<string[]> => {
+                const leader = await this.save.getLeader();
+                if (!leader) return [];
+                return this.appearance.set(leader.id, ids);
             },
             accessoryCatalog: () => ACCESSORIES.map(({ id, slot, anchor }) => ({ id, slot, anchor })),
 
