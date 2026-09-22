@@ -27,6 +27,8 @@ import type { DarknessLevel } from '../../../shared/config/dungeon-registry';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
+import { AudioGraphService } from '../audio-graph/audio-graph.service';
+import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { ACCESSORIES } from '../../../shared/config/accessories.config';
 import { AppearanceService } from '../appearance/appearance.service';
@@ -194,6 +196,8 @@ export class TestApiService {
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly gallery = inject(AssetGalleryService);
+    private readonly audioSettings = inject(AudioSettingsService);
+    private readonly audioGraph = inject(AudioGraphService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -1710,6 +1714,35 @@ export class TestApiService {
              * them and `weighSpriteLoad` has to HEAD each file — which is
              * why it is a separate, explicit call.
              */
+            /**
+             * The mixer, end to end — read it, or move a slider and read it
+             * back (doc 40 §2.1):
+             *
+             *   __pmdTestApi.audioMix()                 // current levels
+             *   __pmdTestApi.audioMix({ music: 0.2 })   // as the dialog does
+             *
+             * `graph` is the line that says the iOS fix is live: `running`
+             * means music levels are written to a GainNode. `suspended`
+             * means the page has not been gestured at yet and levels are
+             * still on `el.volume` — which iOS ignores, and which is the
+             * whole bug. Anything a probe asserts about volume on iOS has
+             * to check this first, or it is asserting on a value the
+             * platform threw away.
+             */
+            audioMix: (next?: { master?: number; music?: number; sfx?: number }) => {
+                if (next?.master !== undefined) this.audioSettings.setMaster(next.master);
+                if (next?.music !== undefined) this.audioSettings.setMusic(next.music);
+                if (next?.sfx !== undefined) this.audioSettings.setSfx(next.sfx);
+                return {
+                    graph: this.audioGraph.state(),
+                    master: this.audioSettings.master(),
+                    music: this.audioSettings.music(),
+                    sfx: this.audioSettings.sfx(),
+                    musicGain: this.audioSettings.musicGain(),
+                    sfxGain: this.audioSettings.sfxGain(),
+                };
+            },
+
             spriteLoadStats: (scope?: string) =>
                 scope === 'all' ? spriteLoadMeter.reports() : spriteLoadMeter.report(scope),
             weighSpriteLoad: (scope?: string) => spriteLoadMeter.weigh(scope),
