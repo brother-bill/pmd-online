@@ -17,6 +17,9 @@ import { openApp } from '../helpers/boot';
  * in a live region, and a set that actually settles. The set is opened with
  * no seed, so it is a different set every run; nothing here asserts WHO won,
  * only that the game reaches a decision and says so in words.
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): DOM-only,
+ * no canvas and no CDN, so the shared square would be pure overhead here.
  */
 
 

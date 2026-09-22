@@ -11,6 +11,10 @@ import { nextFrame } from '../helpers/walk';
  * cause was `min-width` with no ceiling — a long move name grew its spoke
  * until it collided with its neighbours — inside a wheel whose radius was
  * smaller than the boxes it held.
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): it opens
+ * its own contexts at phone and desktop sizes, and the wheel is measured
+ * against the magnification the app resolved on load.
  */
 
 /**

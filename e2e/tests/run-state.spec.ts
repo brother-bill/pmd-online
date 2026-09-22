@@ -5,6 +5,9 @@ import { openApp } from '../helpers/boot';
  * Run-state quicksave e2e (doc 05 §4): the RxDB doc that powers
  * refresh-resume and the awaiting-rescue lifecycle, through a real browser
  * and real IndexedDB.
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the
+ * quicksave exists FOR the mid-run refresh, so the refresh is the test.
  */
 
  

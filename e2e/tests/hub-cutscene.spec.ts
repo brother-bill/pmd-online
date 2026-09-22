@@ -7,6 +7,9 @@ import type { Locator, Page } from '@playwright/test';
  * the hub plays a one-shot cutscene — three actors appear, deliver quick
  * mysterious lines through the portrait dialog, and vanish. Driven through
  * the real hub scene; asserts the story flag persists so it never replays.
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the beat
+ * fires on hub ENTRY, so the entry has to be the one under test.
  */
 
 

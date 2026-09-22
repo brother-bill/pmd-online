@@ -44,6 +44,10 @@ import { assetsReachable, openApp } from '../helpers/boot';
  * the one probe W7a asks to be run by hand:
  *
  *   cd apps/pmd-online/e2e && npx playwright test chat-bubble-crispness.spec.ts
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the
+ * bubbles are rastered at the size the canvas was CREATED at, so the
+ * viewport has to be set before the page loads.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the

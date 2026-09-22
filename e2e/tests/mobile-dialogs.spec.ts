@@ -17,6 +17,10 @@ import {
  * shared/config/ui-scale.config.ts) for readability — so a 440px dialog
  * rendered at 572 CSS px into a 390px-wide screen. Landscape only "worked"
  * because that viewport is 844px wide.
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`):
+ * `test.use({ isMobile, hasTouch })` is a context option, and the portrait
+ * HUD is laid out for the viewport the app booted at.
  */
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };

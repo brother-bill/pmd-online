@@ -5,6 +5,10 @@ import { openApp } from '../helpers/boot';
  * Persistence e2e (doc 11 §4 quiz/persistence flows): the real app in a
  * real browser with real IndexedDB. Uses the dev-only window.__pmdTestApi
  * hook (doc 11 §1) to assert game state instead of pixel-guessing.
+ *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the
+ * reload is the assertion. A save that survives `resetGame` would prove
+ * nothing about a save that survives the browser.
  */
 
  
