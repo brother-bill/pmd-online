@@ -2,6 +2,7 @@ import { AppearanceService } from '../../services/appearance/appearance.service'
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
 import type { GameObjects } from 'phaser';
+import type { UnlockRunRef } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
@@ -3666,7 +3667,16 @@ export class DungeonScene extends BaseScene {
                     // Clear AND re-evaluate the web (doc 21 §2): a clear is
                     // the commonest reason a gate flips, and the results
                     // dialog is one keypress from the gate that shows it.
-                    void this.progression.recordClear(def);
+                    //
+                    // The run ref rides along for the unlock audit ledger
+                    // (owner 2026-09-21): a clear with no run behind it is one
+                    // of the shapes the server's check names, and this is the
+                    // only place that knows which run won it.
+                    void this.progression.recordClear(def, {
+                        dungeonId: def.id,
+                        floor: this.dungeonTurnStore.floorNumber(),
+                        seed: String(this.run.runSeed()),
+                    });
                 }
                 // Victory rewards (doc 03 §1): money scales with dungeon level
                 results.moneyEarned = 50 + this.run.dl() * 25;
@@ -5361,6 +5371,7 @@ export class DungeonScene extends BaseScene {
                 isBossRecruit: true,
                 weekKey,
                 origin: 'raid',
+                run: this.prizeRun(def.id),
             });
             const held = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
                 StoryTextDialogComponent,
@@ -5388,6 +5399,7 @@ export class DungeonScene extends BaseScene {
             // silently-dropped legendary would be the worst possible bug here.
             toStorage: true,
             origin: 'raid',
+            run: this.prizeRun(def.id),
         });
         await this.saveService.markRaidClaimed(weekKey);
         void this.guildRegistry.register(entry, 'raid', { weekKey });
@@ -7252,6 +7264,23 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * Where a prize was won, for the unlock audit ledger (owner 2026-09-21).
+     *
+     * The floor is what the server's one hard rule about a recruit reads: a
+     * shiny boss prize has to come off a floor that can hold a boss arena — a
+     * multiple of `PIT_BOSS_INTERVAL` in the Pit, past `RAID_FLOORS` in a
+     * raid. The seed is the PARTY's shared run seed, so four players reporting
+     * the same raid legendary name the same run rather than four of them.
+     */
+    private prizeRun(dungeonId: string): UnlockRunRef {
+        return {
+            dungeonId,
+            floor: this.dungeonTurnStore.floorNumber(),
+            seed: String(this.run.runSeed()),
+        };
+    }
+
+    /**
      * Pit arena beaten (pit-config): mint the shiny prize into storage and
      * DESCEND — returning 'continue' suppresses the engine's clear. The
      * engine already stop()ped (dungeonActive false), so revive the store
@@ -7274,6 +7303,7 @@ export class DungeonScene extends BaseScene {
                     shiny: true,
                     toStorage: true,
                     origin: 'boss',
+                    run: this.prizeRun(PIT_ID),
                 });
                 this.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-prize', {
                     trial,
@@ -7287,6 +7317,7 @@ export class DungeonScene extends BaseScene {
                     shiny: true,
                     isBossRecruit: true,
                     origin: 'boss',
+                    run: this.prizeRun(PIT_ID),
                 });
                 this.dungeonTurnStore.addMessage(
                     'story.register.cap.prize_held',
@@ -7502,7 +7533,19 @@ export class DungeonScene extends BaseScene {
      */
     private syncDarknessLayer(): void {
         const terrain = this.dungeonTurnStore.terrainData();
-        const dark = this.dungeonTurnStore.floorDarkness() !== 'none';
+        // Two ways to need a mask, and the second is about the POKÉMON rather
+        // than the floor: Blinker (doc 30 §1.1, G4d) cuts the leader's sight
+        // to one tile on a floor with no darkness at all, so the mask has to
+        // mount for it and come down again when it wears off. Read off the
+        // leader's snapshot for the same reason the minimap reads it there —
+        // the party sees what the leader sees, so nobody else's blindness
+        // can mount one. Still a store signal either way, which is what keeps
+        // "is there a mask" answerable without a floor rebuild.
+        const blinded = this.dungeonTurnStore
+            .entities()
+            .find(e => e.isPlayer)
+            ?.statuses?.some(status => status.type === 'blinker') === true;
+        const dark = blinded || this.dungeonTurnStore.floorDarkness() !== 'none';
         const size = terrain ? `${terrain.length}x${terrain[0]?.length ?? 0}` : null;
 
         if (!dark || !terrain || !size) {

@@ -304,6 +304,15 @@ describe('StatusEngine', () => {
                 // other answer on the floor would be a coin flip, not a run.
                 'perishSong',
                 'disable',
+                // G4d: the five timed exotics. Napping is here and it COSTS
+                // the sleeper — waking early forfeits the full heal, so a
+                // tile is a real decision rather than a free cure, and that
+                // is the only place in this table where being cured hurts.
+                'napping',
+                'nightmare',
+                'blinker',
+                'terrified',
+                'muzzled',
             ]);
         });
 
@@ -330,6 +339,13 @@ describe('StatusEngine', () => {
                 // needs-an-item side with the poisons.
                 'ingrain',
                 'torment',
+                // G4d. Exposed is untimed by EoS's rule, like Torment —
+                // being SEEN does not wear off, the Ghost leaves the floor.
+                'exposed',
+                // Invisible and Magnet Rise are boons off the team's own orb
+                // and the user's own move, so they sit with Protect.
+                'invisible',
+                'magnetRise',
             ]);
         });
 

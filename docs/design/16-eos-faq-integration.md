@@ -1,5 +1,7 @@
 # 16 — Explorers of Sky FAQ Integration Roadmap
 
+_Provenance: **written by the owner** (2026-07-16, `f43fcf3`). Fleet jobs have since edited it in place as each part shipped._
+
 Source data: `docs/faq/*.txt` — community FAQs for PMD: Explorers of Sky, data-extracted
 from the gen-4 game. Every table stops at **dex #493 (gen 1–4)**; our game supports
 **1000+ (gen 9)**, so every hardcoded EoS table needs a **gen-5+ fallback rule**.

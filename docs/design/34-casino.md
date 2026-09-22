@@ -1,5 +1,7 @@
 # Play Yard casino
 
+_Provenance: **written by a fleet job as a proposal**, not by the owner — PR #139, 2026-09-17, opened by the fleet runner for fleet job #695 / ticket #358. The code shipped in the same PR, so this doc describes what exists rather than what was proposed_
+
 Meowth stands at `(664, 336)` on the east edge of the Guild Grounds' Play
 Yard, beside the existing game tables. The north map carries the `casino`
 anchor. The collision-fixture reach tests check all eight approaches from the

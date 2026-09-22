@@ -1,5 +1,7 @@
 # 04 — Team Rank
 
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+
 Team rank is the mission-driven progression track (separate from Pokémon
 levels). It rises by completing **rescue missions** (bulletin board + player
 rescues, doc 05) and story quests; dungeon first-clears grant a small amount
@@ -77,11 +79,13 @@ expansion all happen in one place and bag size can't change during a run.
 
 ## Definition of done (M6, rank part)
 
-- [ ] `rank.config.ts` + pure `rank-engine.ts` (RP → tier, next-tier progress)
-- [ ] RP awards wired to mission turn-in, story quests, first clears
-- [ ] Bag/storage caps read from rank everywhere (inventory store, storage UI, shop buy checks)
+_Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and had been sitting unticked ever since — STATUS.md has claimed "M0–M9 fully implemented" since 2026-07-05. Exceptions are called out inline._
+
+- [x] `rank.config.ts` + pure `rank-engine.ts` (RP → tier, next-tier progress)
+- [x] RP awards wired to mission turn-in, story quests, first clears
+- [x] Bag/storage caps read from rank everywhere (inventory store, storage UI, shop buy checks)
 - [x] Rank-up ceremony dialog + badge display on team card and HUD
       (2026-09-21: one definition, seven surfaces, tier announced by name —
       emoji until the commissioned art lands, see §Badges)
-- [ ] Persistence: RP in profile doc (RxDB) + snapshot sync (doc 09)
-- [ ] Unit tests: tier thresholds, RP award table, cap lookups
+- [x] Persistence: RP in profile doc (RxDB) + snapshot sync (doc 09)
+- [x] Unit tests: tier thresholds, RP award table, cap lookups
