@@ -1671,20 +1671,21 @@ export class TurnEngine implements TurnEngineContext {
             isDamagingWeather(weatherTick) &&
             this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0
         ) {
-            // Deal 1 damage to entities not immune (sandstorm spares
+            // Chip everyone the weather does not spare (sandstorm spares
             // Rock/Ground/Steel, hail AND snow spare Ice — weather-rules.ts)
+            const chip = BALANCE.damagingWeatherDamage;
             const isImmune = (entity: DungeonEntity) =>
                 weatherChipImmune(entity.stats.types, weatherTick);
 
             if (!isImmune(this.playerAdapter)) {
-                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ?? 'Weather', damage: 1 });
-                this.playerAdapter.stats.hp -= 1;
+                this.recordFatalDamage(this.playerAdapter, { source: weatherTick ?? 'Weather', damage: chip });
+                this.playerAdapter.stats.hp -= chip;
                 this.addMessage('dungeon.log.weather.buffets', {
                     weather: weatherTick ?? '',
                 });
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: this.playerAdapter.id,
-                    damage: 1,
+                    damage: chip,
                     remainingHp: Math.max(0, this.playerAdapter.stats.hp),
                 });
             }
@@ -1693,7 +1694,7 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.isPuppet()) {
                 for (const enemy of this.enemies) {
                     if (!isImmune(enemy) && enemy.stats.hp > 0) {
-                        enemy.stats.hp -= 1;
+                        enemy.stats.hp -= chip;
                         if (enemy.stats.hp <= 0) {
                             enemy.stats.hp = 0;
                             this.addMessage('dungeon.log.weather.fainted', {
