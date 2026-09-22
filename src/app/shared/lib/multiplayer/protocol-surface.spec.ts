@@ -55,6 +55,15 @@ const PROTOCOL_KINDS = [
     // client, so nothing about the COUNT travels — only the host's verdict
     // that the run ends now, ordered once so the party collapses together.
     'windEjected',
+    // Traps (doc 30 §1.2): one intent and one event. Before this, `resolveTrap`
+    // was local-only — a trap revealed, sprang or was smashed on exactly one
+    // screen, so half a party routed around a trap the other half could not
+    // see and a smashed one was still armed everywhere else. The intent
+    // carries a per-sender `reportId` because springing a trap is NOT
+    // idempotent (a sprung trap stays armed), so the host needs a dedupe key
+    // before the report can be re-asserted at all — doc 39 §2.2's rule, for
+    // the one kind that needs it today.
+    'trapSprung', 'trapResolved',
 ].sort();
 
 describe('multiplayer surface (T3: presence only, no protocol growth)', () => {

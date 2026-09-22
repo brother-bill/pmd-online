@@ -1726,6 +1726,25 @@ export class TestApiService {
             }),
 
             /**
+             * What THIS client believes about the floor's traps, and what the
+             * party has agreed (doc 30 §1.2).
+             *
+             * Traps have the same shape of problem floor items do: every
+             * client generates its own from the run seed, so a trap that
+             * revealed, sprang or was SMASHED on one screen and not another
+             * is invisible from inside one browser. Two tabs, both on this:
+             * `local` must agree about which traps are visible and which are
+             * gone, and `shared` is the ledger they both healed from.
+             *
+             *   __pmdTestApi.floorTraps()
+             *   // { local: [{ x, y, trapType, revealed }], shared: [...] }
+             */
+            floorTraps: () => ({
+                local: this.turnEngine?.trapLocations() ?? [],
+                shared: this.floorSync.trapLedger(),
+            }),
+
+            /**
              * Remote-teammate mirrors as TILES (doc 10 §2). `dungeonGhosts`
              * is the sprite; this is the grid marker that actually blocks a
              * step and stops a thrown item, and it is deliberately absent

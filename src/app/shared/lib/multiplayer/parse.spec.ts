@@ -161,6 +161,23 @@ describe('parse gate — floor intents', () => {
             { kind: 'enemyEffect', enemyId: 'enemy-3', status: ['sleep'], boosts: { atk: -1 } },
             { kind: 'throwItem', direction: 'up', itemKey: 'gravelerock', spd: 1 },
             { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red' },
+            {
+                kind: 'trapSprung',
+                reportId: 3,
+                at: { x: 11, y: 7 },
+                trapType: 'Slow',
+                outcome: 'sprung',
+                targetEnemyId: 'enemy-3',
+                status: ['sleep'],
+                boosts: { speed: -1 },
+            },
+            {
+                kind: 'trapSprung',
+                reportId: 1,
+                at: { x: 11, y: 7 },
+                trapType: 'Wonder Tile',
+                outcome: 'revealed',
+            },
             { kind: 'wait', spd: 2 },
         ];
         for (const intent of intents) {
@@ -198,6 +215,43 @@ describe('parse gate — floor intents', () => {
         expect(parseFloorIntent(JSON.parse(JSON.stringify(hit(every))))).toEqual(hit(every));
         // And one past it is still a refusal — the bound is real.
         expect(parseFloorIntent(JSON.parse(JSON.stringify(hit([...every, 'burn']))))).toBeNull();
+    });
+
+    /**
+     * A trap type travels straight into the tile state and out again as a
+     * sprite key and a display name, so it is held to the trap TABLE the way
+     * an item key is held to the registry. The report counter is 1-based:
+     * zero would sit at the initial watermark and be deduped into silence.
+     */
+    it('refuses a trap this build does not have, and a report numbered zero', () => {
+        const good = {
+            kind: 'trapSprung',
+            reportId: 1,
+            at: { x: 4, y: 4 },
+            trapType: 'Mud',
+            outcome: 'sprung',
+        };
+        expect(parseFloorIntent(good)).toEqual(good);
+        expect(parseFloorIntent({ ...good, trapType: 'Nonexistent Trap' })).toBeNull();
+        expect(parseFloorIntent({ ...good, outcome: 'defused' })).toBeNull();
+        expect(parseFloorIntent({ ...good, reportId: 0 })).toBeNull();
+        expect(parseFloorIntent({ ...good, reportId: 1.5 })).toBeNull();
+        // Present-but-wrong is a refusal, absent is absent (file rule 1)
+        expect(parseFloorIntent({ ...good, boosts: { atk: 99 } })).toBeNull();
+        expect(
+            parseFloorEvent({
+                seq: 1,
+                floor: 2,
+                body: { ...good, kind: 'trapResolved', byPeerId: 'p' },
+            }),
+        ).not.toBeNull();
+        expect(
+            parseFloorEvent({
+                seq: 1,
+                floor: 2,
+                body: { ...good, kind: 'trapResolved' },
+            }),
+        ).toBeNull();
     });
 
     it('refuses an item key this build does not have', () => {
@@ -315,6 +369,15 @@ describe('parse gate — floor events', () => {
                 at: { x: 1, y: 1 },
                 itemKey: 'apple_red',
             },
+            {
+                kind: 'trapResolved',
+                byPeerId: 'p',
+                reportId: 2,
+                at: { x: 11, y: 7 },
+                trapType: 'Self-Destruct',
+                outcome: 'smashed',
+                targetPeerId: 'p',
+            },
             { kind: 'peerLeftFloor', peerId: 'p' },
             { kind: 'hostChanged', hostId: 'q' },
             { kind: 'stateHash', hash: 4294967295 },
@@ -380,6 +443,11 @@ describe('parse gate — floor snapshots', () => {
                 '5,6': { id: 'i3:4', itemKey: 'oran_berry', count: 1, by: 'bbb' },
                 '7,8': { id: 'i3:9', itemKey: 'apple_red', count: 2 },
             },
+            traps: {
+                '11,7': { trapType: 'Slow' },
+                '12,7': { trapType: 'Mud', gone: true },
+            },
+            trapReports: { bbb: 4 },
             defeatedEnemies: ['enemy-1'],
             reinforcements: [
                 { enemyId: 'enemy-9', species: 'Caterpie', level: 7, at: { x: 2, y: 2 } },
