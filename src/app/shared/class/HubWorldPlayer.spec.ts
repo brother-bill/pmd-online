@@ -135,12 +135,16 @@ describe('HubWorldPlayer teardown', () => {
         expect(body().setSize).toHaveBeenCalledWith(16, 16, false);
         expect(body().setOffset).toHaveBeenCalledWith(4, 12);
 
-        // An update on the same frame is a no-op; a wider frame re-fits.
+        // A tick on the same frame is a no-op; a wider frame re-fits — and
+        // it happens on 'preupdate', BEFORE Arcade steps on 'update'.
         body().setOffset.mockClear();
-        f.events.emit('update');
+        f.events.emit('preupdate');
         expect(body().setOffset).not.toHaveBeenCalled();
         Object.assign(f.player.sprite, { displayOriginX: 44, displayOriginY: 44 });
         f.events.emit('update');
+        expect(body().setOffset, 'the physics step must not be the fitter')
+            .not.toHaveBeenCalled();
+        f.events.emit('preupdate');
         expect(body().setOffset).toHaveBeenCalledWith(36, 44);
 
         // …and the new walker gets its own fit rather than the old one's.
