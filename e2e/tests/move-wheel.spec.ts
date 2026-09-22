@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { assetsReachable, enterDungeon } from '../helpers/boot';
+import { assetsReachable, bootToHub, enterDungeon } from '../helpers/boot';
 import { nextFrame } from '../helpers/walk';
 
 /**
@@ -61,8 +61,9 @@ function overlaps(
 
 test.describe('move wheel layout', () => {
     test('spokes sit in four directions without overlapping', async ({ page }) => {
-        await enterDungeon(page);
+        await bootToHub(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await enterDungeon(page);
 
         await openWheel(page);
         const rects = await spokeRects(page);
@@ -90,8 +91,9 @@ test.describe('move wheel layout', () => {
 
     test('fills the screen and stays on it at phone size', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await enterDungeon(page);
+        await bootToHub(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await enterDungeon(page);
 
         await openWheel(page);
         const wheel = await page.locator('.wheel').boundingBox();
@@ -208,8 +210,9 @@ async function measureWheel(
             pref => localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, scale: pref })),
             scalePref,
         );
-        await enterDungeon(page);
+        await bootToHub(page);
         if (!(await assetsReachable(page))) return null;
+        await enterDungeon(page);
         await openWheel(page);
 
         const measurement = await page.evaluate(() => {
@@ -401,8 +404,9 @@ test.describe('move wheel on touch', () => {
 
     test('tapping the L pill then a spoke casts that move', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await enterDungeon(page);
+        await bootToHub(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
@@ -453,8 +457,9 @@ test.describe('move wheel on touch', () => {
 
     test('tapping outside the spokes cancels without casting', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await enterDungeon(page);
+        await bootToHub(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await enterDungeon(page);
 
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
