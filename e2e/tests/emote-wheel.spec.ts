@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * The emote wheel, in the square (W7b, doc 23 §11).
@@ -46,7 +47,7 @@ interface WheelReadout {
 async function waitForTestApi(page: Page): Promise<void> {
     // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P sockets
     // open indefinitely, so 'networkidle' never resolves here.
-    await page.goto('/', { waitUntil: 'load' });
+    await page.goto(APP_URL, { waitUntil: 'load' });
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
 }

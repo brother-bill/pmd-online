@@ -13,7 +13,12 @@ import { DialogService } from '../../services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { MusicService } from '../../services/music/music.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { MENU_BGM } from '../../../shared/config/music-registry';
+import {
+    MENU_BACKGROUND_KEY,
+    pickMenuBackground,
+} from '../../../shared/config/title-registry';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -31,12 +36,16 @@ export class MainMenuScene extends BaseScene {
     override onInit() {}
 
     override onPreload() {
-        const num = Math.floor(Math.random() * 6) + 1;
+        // Normally already in the texture cache: the preloader picks the
+        // painting and loads it while the loading bar is up (doc 40 §1), so
+        // the menu's first paint is not a cold CDN fetch. The fetch stays
+        // here for the one path that skips the preloader's step — a scene
+        // restart after the texture was evicted.
+        if (this.textures.exists(MENU_BACKGROUND_KEY)) return;
         this.load.image(
-            'menuBackground',
-            this.assetService.getAssetUrl(`feature/main-menu/${num}.png`),
+            MENU_BACKGROUND_KEY,
+            this.assetService.getAssetUrl(pickMenuBackground()),
         );
-
     }
 
     override onCreate() {
@@ -108,7 +117,7 @@ export class MainMenuScene extends BaseScene {
         const bg = this.add.image(
             this.cameras.main.centerX,
             this.cameras.main.centerY,
-            'menuBackground',
+            MENU_BACKGROUND_KEY,
         );
         const scaleX = this.cameras.main.width / bg.width;
         const scaleY = this.cameras.main.height / bg.height;
@@ -117,8 +126,12 @@ export class MainMenuScene extends BaseScene {
         // The theme goes through MusicService so it follows the master/music
         // sliders like every other BGM (it used to bypass the mixer at a
         // hardcoded whisper); autoplay-blocked playback parks until the
-        // first user gesture inside the service
-        this.music.play(MENU_BGM, { fadeInMs: 400 });
+        // first user gesture inside the service.
+        //
+        // Reached from the title screen, audio is already unlocked (doc 40
+        // §2) and the title loop is 400ms into its own fade-out, so these
+        // two cross rather than stack.
+        this.music.play(MENU_BGM, { fadeInMs: BALANCE.titleSequence.fadeMs });
     }
 
     // shutdown is not guaranteed. onDestroy isnt either

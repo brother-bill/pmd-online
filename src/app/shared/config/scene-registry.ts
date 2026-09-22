@@ -65,6 +65,11 @@ export type PresenceLocation = 'hub' | 'dungeon' | 'plot' | 'north' | 'south' | 
 export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
     { key: Scenes.Boot, world: false },
     { key: Scenes.Preloader, world: false },
+    // The front door (doc 40). Pre-game for the same reason MainMenu is: a
+    // chat pill floating over the intro film is noise, and there is no party
+    // yet to tell anything to.
+    { key: Scenes.Intro, world: false },
+    { key: Scenes.Title, world: false },
     { key: Scenes.MainMenu, world: false },
     { key: Scenes.PersonalityQuiz, world: false },
     {

@@ -458,3 +458,63 @@ textarea {
         transparent
     );
 }
+
+/*
+ * The intro film's layer (doc 40 §3).
+ *
+ * Global rather than in `phaser-game.component.scss` because the <video>
+ * and the skip hint are created by `TitleVideoService` at runtime: Angular's
+ * emulated encapsulation stamps its `_ngcontent-*` attribute on template
+ * nodes only, so a component rule would never match them. The HOST div is
+ * in the template (`phaser-game.component.html`) — that file is where to
+ * read what sits above the canvas.
+ *
+ * Above the canvas (z-index 2 is the UI overlay) and `pointer-events: none`
+ * throughout: skipping is a window/canvas-level gesture, and a layer that
+ * swallowed pointerdown would make tapping the picture — the most obvious
+ * way to skip on a phone — the one place that does nothing.
+ */
+.pmd-intro-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Letterbox: the film is 16:9 and `contain` keeps it so at any viewport,
+       with this black showing wherever the box is not. */
+    background: #000;
+    pointer-events: none;
+    opacity: 1;
+}
+
+.pmd-intro-layer[hidden] {
+    display: none;
+}
+
+.pmd-intro-video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+}
+
+/* "Skip ▸", bottom-right, a beat into the film. White on a dark plate
+   rather than on the picture: the film's own brightness is not ours to
+   assume, and 4.5:1 has to hold over every frame of it. Explicit unitless
+   line-height because this is SCREEN space (see CLAUDE.md on `normal` being
+   re-resolved at every used size). */
+.pmd-intro-skip {
+    position: absolute;
+    right: 2.5%;
+    bottom: 5%;
+    margin: 0;
+    padding: 0.4em 0.9em;
+    font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+    font-size: clamp(14px, 2.2vh, 28px);
+    line-height: 1.4;
+    color: #fff;
+    background: rgb(0 0 0 / 70%);
+    border-radius: 4px;
+    pointer-events: none;
+}

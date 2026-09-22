@@ -30,6 +30,16 @@
     height: 100%;
 }
 
+/* The intro film's host (doc 40 §3): an empty, inert box over the canvas
+   that TitleVideoService fills for the one load-time film and then empties.
+   Its contents are styled globally (styles.scss) — they are created at
+   runtime and so carry none of this component's encapsulation attribute. */
+.intro-layer-host {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
 /* When width is constrained */
 @media (max-aspect-ratio: 16/9) {
     #game-container {

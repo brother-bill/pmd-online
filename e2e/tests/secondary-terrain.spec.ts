@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
 import { SECONDARY_TERRAIN_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Secondary terrain, end to end (doc 30 §1.3).
@@ -70,7 +71,7 @@ const SECONDARY = 1;
 const MAX_WALK_TURNS = 30;
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

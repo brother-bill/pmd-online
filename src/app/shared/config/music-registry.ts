@@ -93,6 +93,25 @@ export const CLUB_BGM = 'custom/stadium-rave';
 export const MENU_BGM = 'feature/main-menu/002-TopMenuTheme';
 export const QUIZ_BGM = 'feature/personality-quiz/quiz-music.ogg';
 
+/**
+ * The title screen's loop (doc 40 §4) — Rescue Team's own title theme, 31s.
+ *
+ * Reached through `MusicService.play(TITLE_BGM, { loop: true })` like every
+ * other screen theme, so it follows the master/music sliders.
+ */
+export const TITLE_BGM = 'blue_rescue_team/1-2-title-screen';
+
+/**
+ * The intro song — **preloaded, and normally never played.**
+ *
+ * That is not a mistake. The intro film carries its own audio muxed in
+ * (`TITLE_INTRO_VIDEO`), so nothing plays this during the intro; it is
+ * warmed alongside the other two so the boot sequence is holding the whole
+ * front door in cache, and it is the track to reach for if the intro ever
+ * needs scoring from the app side rather than from the file.
+ */
+export const INTRO_BGM = 'blue_rescue_team/1-1-intro';
+
 /** Default fight music on a boss floor without a scripted cutscene. */
 export const BOSS_BATTLE_BGM = 'explorers_of_sky/1-19-boss-battle';
 

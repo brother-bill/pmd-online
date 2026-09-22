@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 test('debug dialog', async ({ page }) => {
     test.setTimeout(90_000);
     const errs: string[] = [];
     page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     page.on('pageerror', e => errs.push('PAGEERROR: ' + e.message));
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));

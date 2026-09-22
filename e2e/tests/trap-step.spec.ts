@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { APP_URL } from '../helpers/app-url';
 
 /**
  * Trap e2e (doc 30 §1.2): lay a known trap next to the leader, walk onto it
@@ -39,7 +40,7 @@ import type { Page } from '@playwright/test';
 const PRESS_ATTEMPTS = 6;
 
 async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto('/');
+    await page.goto(APP_URL);
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
 }

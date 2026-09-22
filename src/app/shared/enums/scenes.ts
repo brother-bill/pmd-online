@@ -1,6 +1,15 @@
 export enum Scenes {
     Boot = 'BootScene',
     Preloader = 'PreloaderScene',
+    /**
+     * The front door (doc 40), between the preloader and the menu on EVERY
+     * page load: `Intro` is the 19-second film, `Title` is "Press START".
+     * `?title=0` sends the preloader straight to `MainMenu` instead — every
+     * e2e spec and probe passes it, which is why those two keys almost never
+     * appear in a test transcript.
+     */
+    Intro = 'IntroScene',
+    Title = 'TitleScene',
     MainMenu = 'MainMenuScene',
     PersonalityQuiz = 'PersonalityQuizScene',
     HubWorld = 'HubWorldScene',
