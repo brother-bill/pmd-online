@@ -2075,7 +2075,12 @@
                 "http_error": "Guild Register could not sync (HTTP {{status}}). Your Pokémon remain playable; pending seals and releases will retry at the next sync.",
                 "unavailable": "Guild Register is unavailable. Your Pokémon remain playable; pending seals and releases will retry at the next sync.",
                 "missing_context": "An older registration lacks its quiz nature or raid week. It remains pending; the Pokémon can still be played without a seal.",
-                "invalid_response": "Guild Register could not confirm this seal or release. It remains pending; your local Pokémon are unchanged."
+                "invalid_response": "Guild Register could not confirm this seal or release. It remains pending; your local Pokémon are unchanged.",
+                "pending": "Guild Register: {{count}} still to file. Your Pokémon are playable either way — the next sync files them.",
+                "pending_retry": "Guild Register: {{count}} still to file, next try at {{time}}. Your Pokémon are playable either way.",
+                "rate_limited": "The Guild Register asked us to slow down. Pending seals and releases wait their turn; your Pokémon are playable either way.",
+                "refused_mint": "The Guild Register refused a pending registration (HTTP {{status}}), so it has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
+                "refused_release": "The Guild Register refused a pending release (HTTP {{status}}), so it has been taken off the queue. Your local Pokémon are unchanged."
             },
             "title": "Team & Guild Register",
             "tabs_label": "Team desk sections",
@@ -4207,6 +4212,7 @@
                 "speed-halved": "{{name}} slowed down! It can only act every other turn!",
                 "speed-ceiling": "{{name}} can't get any faster!",
                 "speed-floor": "{{name}} can't get any slower!",
+                "too-slow": "{{name}} is moving too slowly to act!",
                 "took-damage-plain": "{{name}} took {{damage}} damage!",
                 "unleashed": "{{name}} unleashed {{move}}!",
                 "destroyed": "{{name}} was destroyed!",

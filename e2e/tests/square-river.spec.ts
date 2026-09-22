@@ -70,7 +70,6 @@ test.describe('the square river (W6)', () => {
     test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
     test('the water runs, under the bridge and over nothing else', async ({ page }) => {
-        test.setTimeout(180_000); // hub staging + the painting fetch
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

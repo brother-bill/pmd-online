@@ -92,7 +92,6 @@ async function beamsInLog(page: Page): Promise<{ key: string; column?: boolean }
 
 test.describe('doc 30 §3.3 beams', () => {
     test('an Electric move with no sheet draws the Lightning beam', async ({ page }) => {
-        test.setTimeout(180_000); // real asset loads (tileset + sprites)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);
@@ -133,7 +132,6 @@ test.describe('doc 30 §3.3 beams', () => {
     });
 
     test('a beam move casts its shaft from the attacker', async ({ page }) => {
-        test.setTimeout(180_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);
@@ -161,7 +159,6 @@ test.describe('doc 30 §3.3 beams', () => {
     });
 
     test('a floor advance plays a white arrival column', async ({ page }) => {
-        test.setTimeout(180_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);

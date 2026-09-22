@@ -998,9 +998,14 @@ export class DungeonScene extends BaseScene {
         targetPosition?: { x: number; y: number };
     }): void {
         if (!this.session.isActive() || !this.playerAdapter) return;
-        // Live actions-per-round allowance (doc 10 §3): 2 with doubled
-        // travel speed (Agility), else 1
-        const spd = Math.max(1, Math.min(2, this.playerAdapter.stats.travelSpeed ?? 1));
+        // Live travel speed (doc 10 §3), reported RAW: the host turns it into
+        // an actions-per-round allowance in `clampAllowance`, which is the one
+        // place that decision belongs. Clamping it to [1,2] here threw the
+        // half-speed level away before it ever reached the wire, so a peer
+        // slowed by a Slow Trap or a String Shot looked exactly like a peer at
+        // normal speed — and the same clamp would have hidden any level the
+        // host later learns to use.
+        const spd = this.playerAdapter.stats.travelSpeed ?? 1;
         if (action.type === 'attack') {
             // Menu-picked moves carry no direction — use the live facing
             // (the same one the local CombatResolver aims with)
@@ -3646,6 +3651,11 @@ export class DungeonScene extends BaseScene {
             this.drawTrap(data.x, data.y, data.trapType);
         });
 
+        // Trap Buster smashed one: the tile is empty now, so the sprite goes.
+        this.onBus(AppEvents.TRAP_DESTROYED, data => {
+            this.objectManager?.removeObject(data.x, data.y);
+        });
+
         // Floor items eaten by the Pokémon trap: re-render, and in a party
         // claim the tiles so the stack vanishes for everyone (doc 10 §2).
         this.onBus(AppEvents.FLOOR_ITEMS_CONSUMED, data => {
@@ -4890,6 +4900,12 @@ export class DungeonScene extends BaseScene {
      * sprung, sensed, or laid as permanent scenery (a Wonder Tile).
      */
     private drawTrap(x: number, y: number, trapType: string): void {
+        // Once is enough: a sprung trap stays on the floor and springs again
+        // (doc 30 §1.2), so TRAP_TRIGGERED can arrive repeatedly for the same
+        // tile. `createObjectFromConfig` overwrites its own index entry, so a
+        // second create there would orphan the first sprite — visible as a
+        // thickening trap and invisible to the floor teardown's `clear()`.
+        if (this.objectManager?.hasObjectAt(x, y)) return;
         this.objectManager?.createObjectFromConfig(x, y, trapObjectKey(trapType));
     }
 
@@ -5449,6 +5465,11 @@ export class DungeonScene extends BaseScene {
                 // an ally and the new one stops being spawned as one.
                 await this.saveService.setLeader(allyId);
                 this.leaderEntry = (await this.saveService.getLeader()) ?? this.leaderEntry;
+                // Presence describes the leader, and only `loadLocalIdentity`
+                // ever writes its species — the 100ms status beat below cannot
+                // (see `updateLocalStatus`'s allowlist). Without this, peers
+                // whose mirror of us survives the switch keep the old sprite.
+                await this.session.reannounceIdentity();
             },
             rebuildLeader: async (pokemonId: string, at: GridPosition) => {
                 await this.rebuildLeaderSprite(pokemonId, { at, captureCarry: false });

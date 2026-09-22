@@ -29,7 +29,6 @@ async function assetsReachable(page: Page): Promise<boolean> {
 
 test.describe('giving held items in a dungeon', () => {
     test('bag → Give → (you) equips the Power Band and buffs attack', async ({ page }) => {
-        test.setTimeout(120_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

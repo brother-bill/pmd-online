@@ -50,7 +50,6 @@ test.describe('expedition board (multi-run parking)', () => {
     test('two parked runs list on the board; the pit resumes where it rested', async ({
         page,
     }) => {
-        test.setTimeout(240_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

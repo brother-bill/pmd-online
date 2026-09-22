@@ -66,7 +66,6 @@ for (const [label, viewport] of [
 ] as const) {
     test.describe(`hub dialogs fit the screen (${label})`, () => {
         test(`every station dialog stays inside the viewport (${label})`, async ({ page }) => {
-            test.setTimeout(150_000);
             await page.setViewportSize(viewport);
             await bootToHub(page);
             test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
@@ -119,7 +118,6 @@ test.describe('portrait HUD fits and stays legible', () => {
     test.use({ hasTouch: true, isMobile: true });
 
     test('panels are readable and none escape the screen', async ({ page }) => {
-        test.setTimeout(150_000);
         await page.setViewportSize(PORTRAIT);
         await page.goto(APP_URL);
         await page.waitForSelector('app-root');

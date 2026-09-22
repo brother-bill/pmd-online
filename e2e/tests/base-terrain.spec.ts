@@ -126,7 +126,6 @@ async function openPlot(page: Page): Promise<void> {
 
 test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () => {
     test('pick the forest, walk to the door, and put something in the yard', async ({ page }) => {
-        test.setTimeout(240_000); // quiz + hub staging + a painted camp + furniture art
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
@@ -255,7 +254,6 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
     });
 
     test('visiting a base on another camp puts you on THEIR ground', async ({ page }) => {
-        test.setTimeout(240_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
