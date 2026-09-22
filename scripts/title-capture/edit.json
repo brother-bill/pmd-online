@@ -80,7 +80,7 @@
             "afterSeconds": 0.8
         },
         "fishing": { "catchSeconds": 1.8 },
-        "dojo": { "zoom": 3, "seconds": 3.0 },
+        "dojo": { "zoom": 5.5, "seconds": 3.5 },
         "post": {
             "seconds": 1.6,
             "staged": true,
@@ -94,12 +94,13 @@
             ]
         },
         "home": {
-            "beatSeconds": 0.35,
+            "beatSeconds": 0.3,
             "pieces": [
-                { "id": "rug_round", "x": 3, "y": 3 },
-                { "id": "table", "x": 3, "y": 2 },
-                { "id": "bookshelf", "x": 1, "y": 1 },
-                { "id": "lamp", "x": 5, "y": 1 }
+                { "id": "stump_table_indoors", "x": 4, "y": 2 },
+                { "id": "stump_chair_indoors", "x": 6, "y": 2 },
+                { "id": "flowerpot_pink", "x": 1, "y": 1 },
+                { "id": "berry_basket_red", "x": 8, "y": 1 },
+                { "id": "chest", "x": 10, "y": 1 }
             ]
         }
     }
