@@ -291,9 +291,24 @@ async function measurePass(
                 )
                 .toBeGreaterThan(0);
 
-            const entry = live.locator('.chat-log .line').last();
-            await expect(entry).toContainText('meet me by the gate');
-            measured.logEntry = (await fontPx(live, MEASURED.logEntry))!;
+            // Sending put the composer away, and the log lives inside it
+            // (owner 2026-09-21, #201: "once you send the input, it should
+            // close the text input and go back to the very transparent
+            // background view"). Assert that, then re-open the panel the way
+            // a player would — the line is in the transcript either way, and
+            // the transcript is what the last measurement needs on screen.
+            await expect(panel, 'a sent line closes the composer (#201)').toBeHidden();
+            await live.keyboard.press('y');
+            await expect(panel).toBeVisible();
+
+            // By TEXT, not `.last()`: the transcript carries the dungeon log
+            // and any party/system line too, so "the newest row" is not
+            // necessarily ours the moment anything else has something to say.
+            const entry = live.locator('.chat-log .line', { hasText: 'meet me by the gate' });
+            await expect(entry).toHaveCount(1);
+            measured.logEntry = Number.parseFloat(
+                await entry.evaluate(el => getComputedStyle(el).fontSize),
+            );
 
             return measured;
         } finally {

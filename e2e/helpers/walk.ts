@@ -25,14 +25,38 @@ import type { Page } from '@playwright/test';
  *
  * 1. Closed loop. Press, re-read the real position, aim the next burst at
  *    what is left — never "hold left for 750ms and hope".
- * 2. Bounded, in steps AND in wall time. A leg is 450px of beach; anything
- *    that has not covered it in `LEG_BUDGET_MS` is not going to.
+ * 2. Bounded by PROGRESS, not by seconds and not by presses (changed
+ *    2026-09-22 — read this before adding a deadline back).
  * 3. Fail FAST and fail LOUD: the trail, the clock, and who owns the input,
  *    in the error. "Stopped at (293,245)" alone cost this ticket a day.
  * 4. Confirmed waypoints only. `walkRoute` takes points a collider fixture
  *    has already proved standable (`district-station-reach.spec.ts` /
  *    `src/testing/station-reach.ts`) and asserts each one is REACHED before
  *    starting the next leg, so a failure names the leg that broke.
+ *
+ * ── Rule 2, and why the wall clock had to go ────────────────────────────
+ *
+ * This helper used to give a leg 20 seconds and 40 bursts, on the reasoning
+ * that 20s is five times the worst honest case. It is not, because the worst
+ * honest case is not a property of the walk — it is a property of the host.
+ * A GitHub runner measured `fps: 4, simSecondsPerSecond: 0.19` on 2026-09-22
+ * (the ticket this note belongs to): the simulation is told a fifth of a
+ * second has passed per second that really has, so the walker covers ~30px/s
+ * against the 160px/s it is told to. On that box a 320px leg needs ~11s of
+ * *commanded* walking, and 40 bursts capped at 220ms each could only ever
+ * command 8.8s of it — so `landing-round-trip` reported "out of time walking
+ * to the mouth of the south road" on a route that was never blocked, and
+ * "the walk is slow" and "the walk is broken" were reported as the same
+ * thing. Same lesson, same shape, as `turn-pacing-probe`'s: a stopwatch on a
+ * shared machine measures the machine.
+ *
+ * What replaces it is the thing the bound was always trying to be a proxy
+ * for: is the walker getting CLOSER? A leg gives up after `NO_PROGRESS_BURSTS`
+ * bursts that fail to close the gap by even a pixel — which a wall gives you
+ * in about two seconds, faster than the old deadline, and which slow motion
+ * never gives you at all. A burst is also capped by DISTANCE rather than by
+ * time (`MAX_BURST_PX`), so a slow clock buys longer holds instead of more
+ * round trips; `BURST_CEILING` is left as a runaway guard, not a budget.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -44,27 +68,53 @@ export interface Point {
 }
 
 /**
- * How long one leg may take before it is called stuck.
+ * Bursts that may pass without the walker getting any closer before the
+ * route is called blocked.
  *
- * The longest leg any Landing route walks is the beach, ~450px. At the walk
- * speed a software renderer actually manages (measured: 113px/s at 6fps, the
- * floor Phaser's own spike guard puts on the clock) that is 4s, and a leg is
- * a straight line — so 20s is five times the worst honest case and still
- * fails three times faster than one 60s scene wait.
+ * The bound that replaced the wall clock (see the header). Eight because a
+ * burst near a wall is a short one — the loop aims at the remaining distance
+ * and the remaining distance never shrinks — so this fires in a second or
+ * two against a collider, while a walker that is merely in slow motion clears
+ * it on every burst and is never touched by it.
  */
-const LEG_BUDGET_MS = 20_000;
+const NO_PROGRESS_BURSTS = 8;
 
-/** Bursts per leg, the same bound expressed in presses. */
-const MAX_BURSTS = 40;
+/** A burst that closes the gap by less than this has made no progress. */
+const PROGRESS_EPSILON_PX = 1;
 
-/** Bursts that may move under 1px before the route is called blocked. */
-const STALL_BURSTS = 5;
+/**
+ * Runaway guard, NOT a budget. The longest leg any route walks is ~450px and
+ * a burst covers up to `MAX_BURST_PX`, so an honest leg is under ten bursts
+ * on any host; this only exists so a bug in the loop above cannot press keys
+ * forever. It is deliberately far above anything a slow box needs — the
+ * progress bound is what actually ends a broken walk.
+ */
+const BURST_CEILING = 120;
 
 /**
  * The shortest burst worth commanding. Not the shortest STEP — see
  * `INPUT_STEP_PX`.
  */
 const MIN_BURST_MS = 20;
+
+/**
+ * How far one burst may commit to walking blind, and the absolute ceiling on
+ * how long that is allowed to take.
+ *
+ * The cap used to be 220ms flat, which is 35px on a healthy clock and 6px on
+ * a runner at `simSecondsPerSecond: 0.19` — so the closed loop degenerated
+ * into a CDP round trip per six pixels and the leg ran out of presses long
+ * before it ran out of beach. Capping the DISTANCE keeps the loop just as
+ * closed (the position is re-read at least every two tiles) and lets a slow
+ * clock buy a longer hold instead of more round trips. Two tiles rather than
+ * more, because a leg aims at a waypoint and overshooting one costs a
+ * correcting burst: the plinth detour's shortest leg is 60px.
+ *
+ * `MAX_BURST_MS` is the guard on the arithmetic, not on the walk — a
+ * measured rate near zero would otherwise ask for a hold of minutes.
+ */
+const MAX_BURST_PX = 64;
+const MAX_BURST_MS = 2_500;
 
 /**
  * How precisely a real key press can place the walker: about 32px, and NO
@@ -111,13 +161,39 @@ export function playerPos(page: Page): Promise<Point | null> {
     return page.evaluate(() => (window as unknown as TestApiWindow).__pmdTestApi.playerPos());
 }
 
-/** …and the same, for a walk (or an assertion) that needs one to exist. */
-export async function requirePlayerPos(page: Page, label: string): Promise<Point> {
-    const at = await playerPos(page);
-    if (!at) {
-        throw new Error(`no walker to walk to ${label} with — ${await diagnostics(page)}`);
+/**
+ * …and the same, for a walk (or an assertion) that needs one to exist —
+ * WAITING for it rather than reading once and giving up.
+ *
+ * `playerPos()` is null whenever the active scene has no walker on it, and
+ * that is a state every scene passes through rather than an outcome: a
+ * district's `onCreate` reads the map, awaits the leader's sheet off the CDN
+ * and only then builds `this.player`, and Phaser flips `getCurrentScene()` at
+ * the incoming scene's `init` — before any of that. A single read taken
+ * inside that window says "no walker" about a walk that is about to work,
+ * which is how `landing-round-trip` failed with `no walker to walk to the
+ * mouth of the south road` on a runner and passed on every developer box.
+ *
+ * Bounded, and loud on the way out: if there is genuinely no walker coming,
+ * this still names the scene, the clock and who owns the input.
+ */
+export async function requirePlayerPos(
+    page: Page,
+    label: string,
+    timeout = 15_000,
+): Promise<Point> {
+    const deadline = Date.now() + timeout;
+    for (;;) {
+        const at = await playerPos(page);
+        if (at) return at;
+        if (Date.now() > deadline) {
+            throw new Error(
+                `no walker to walk to ${label} with after ${timeout}ms — ` +
+                    `${await diagnostics(page)}`,
+            );
+        }
+        await page.waitForTimeout(100);
     }
-    return at;
 }
 
 /** Who owns the arrow keys — `__pmdTestApi.walkerInput()`. */
@@ -186,8 +262,8 @@ export async function waitForPlayerControl(page: Page, timeout = 60_000): Promis
  * Walk to a point, in closed-loop bursts, and return where it got to.
  *
  * Throws with the trail, the clock and the input owner the moment the walk
- * stalls or runs out of budget — never silently returns short, because "it
- * returned somewhere" is what turns a broken route into a 60s scene wait.
+ * stops getting closer — never silently returns short, because "it returned
+ * somewhere" is what turns a broken route into a 60s scene wait.
  */
 export async function walkTo(
     page: Page,
@@ -196,9 +272,13 @@ export async function walkTo(
     tolerance = ARRIVED_PX,
 ): Promise<Point> {
     const trail: string[] = [];
-    const deadline = Date.now() + LEG_BUDGET_MS;
-    let last = await requirePlayerPos(page, label);
-    let stalled = 0;
+    const start = await requirePlayerPos(page, label);
+    /**
+     * The closest this leg has ever been, and how many bursts have failed to
+     * improve on it. This pair IS the bound — see the header.
+     */
+    let best = Math.hypot(target.x - start.x, target.y - start.y);
+    let idle = 0;
     /** Measured px per commanded ms — starts at the walker's nominal speed. */
     let pxPerMs = WALK_SPEED_PX_PER_S / 1000;
     /**
@@ -215,21 +295,27 @@ export async function walkTo(
         );
     };
 
-    for (let step = 0; step < MAX_BURSTS; step++) {
+    for (let step = 0; step < BURST_CEILING; step++) {
         const at = await requirePlayerPos(page, label);
         trail.push(`(${at.x},${at.y})`);
         const dx = target.x - at.x;
         const dy = target.y - at.y;
+        const away = Math.hypot(dx, dy);
         // Arrived, or as close as one key press can put us — asking for
         // better than the input layer's own granularity is asking the walk to
-        // oscillate until it times out.
-        if (Math.hypot(dx, dy) <= Math.max(tolerance, stepPx)) return at;
-        if (Date.now() > deadline) await give('out of time', at);
+        // oscillate until it gives up.
+        if (away <= Math.max(tolerance, stepPx)) return at;
 
-        // Not moving at all for several bursts means something is in the way.
-        stalled = Math.hypot(at.x - last.x, at.y - last.y) < 1 ? stalled + 1 : 0;
-        if (stalled >= STALL_BURSTS) await give('stalled', at);
-        last = at;
+        // The bound. A burst that closed the gap resets it; one that did not
+        // — a collider, a cutscene holding the keys, a target the input layer
+        // cannot land on — spends it. Slow motion closes the gap by less each
+        // burst but it does close it, so this never fires on a slow host.
+        if (best - away > PROGRESS_EPSILON_PX) {
+            best = away;
+            idle = 0;
+        } else if (++idle >= NO_PROGRESS_BURSTS) {
+            await give(`no closer after ${idle} bursts (best ${Math.round(best)}px)`, at);
+        }
 
         // Per-axis dead zone well under the radial tolerance: at 4px each axis
         // can still be inside its own dead zone while the diagonal is outside
@@ -247,7 +333,15 @@ export async function walkTo(
         // walk oscillates across its own target instead of converging.
         // Dividing by what the last burst actually achieved folds the latency
         // in and the steps shrink as they should.
-        const burst = Math.min(220, Math.max(MIN_BURST_MS, Math.hypot(dx, dy) / pxPerMs));
+        //
+        // …and cap it by DISTANCE (`MAX_BURST_PX`), not by a flat number of
+        // milliseconds: the cap is there to keep the loop closed, and "two
+        // tiles" is that, where "220ms" is two tiles on a healthy clock and
+        // six pixels on a runner in slow motion.
+        const burst = Math.min(
+            MAX_BURST_MS,
+            Math.max(MIN_BURST_MS, Math.min(away, MAX_BURST_PX) / pxPerMs),
+        );
         const from = at;
         try {
             for (const key of keys) await page.keyboard.down(key);
