@@ -996,8 +996,15 @@ export class TestApiService {
             highestUnlockedIndex: () => this.progress.highestUnlockedIndex(),
 
             // ─── setup shortcuts (deterministic e2e arrangement) ───
-            completeQuiz: (nature: string, starter: string) =>
-                this.save.completeQuiz(nature, starter),
+            completeQuiz: (nature: string, starter: string) => {
+                // Remembered, so the first `resetGame` of a worker does not
+                // rebuild a square that is already drawing the right leader.
+                // The BOOT stamps the starter through this hook, and without
+                // the note `lastStarterSpecies` would still be null and the
+                // very first reset would restart the scene for nothing.
+                this.lastStarterSpecies = starter;
+                return this.save.completeQuiz(nature, starter);
+            },
             /** The one-time partner pick (doc 13 §13) without the dialog. */
             recruitPartner: (species: string) => this.save.recruitPartner(species),
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
@@ -1225,9 +1232,9 @@ export class TestApiService {
                 const wanted = opts?.starter?.species ?? null;
                 if (opts?.rebuild ?? wanted !== this.lastStarterSpecies) {
                     this.lastStarterSpecies = wanted;
-                    (
+                    await (
                         this.scenes.getCurrentScene() as unknown as {
-                            rebuildDebugScene?: () => void;
+                            rebuildDebugScene?: () => Promise<void>;
                         }
                     )?.rebuildDebugScene?.();
                 }
