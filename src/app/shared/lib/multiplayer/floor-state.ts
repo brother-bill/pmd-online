@@ -112,6 +112,26 @@ export interface FloorSimState {
      * SESSION. Missing on older snapshots reads as nobody down.
      */
     downed?: string[];
+    /**
+     * Peers parked on the STAIRS, waiting out the party's advance vote —
+     * host-ordered by `peerAtStairs`, cleared by the same event's `false`
+     * form (and by the floor rebuild, which starts a fresh state).
+     *
+     * They are done with this floor: `enterStairsWait` takes their body off
+     * the combat grid so nothing can reach them, and every teammate drops
+     * their mirror. This list is the SHARED half of that — without it the
+     * round still waited for an action they had already stopped being able to
+     * take, so the one teammate left fighting got a turn only when the host's
+     * 60s AFK backstop fired, once per round (owner report 2026-09-22).
+     *
+     * A waiter therefore reserves no tile either (`peerAt` skips them), which
+     * is what lets the SECOND player reach the stairs at all — the tile the
+     * first one is standing on used to be an 'occupied' rejection, so they
+     * could never join the vote they were being waited for.
+     *
+     * Missing on older snapshots reads as nobody waiting.
+     */
+    atStairs?: string[];
     reinforcements: EnemyReinforcement[];
     /** Enemy live sync (host-ordered) — snapshots carry it so late joiners
      *  and migrated hosts resume from replicated positions/HP. Missing on
@@ -161,6 +181,7 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
         items: {},
         defeatedEnemies: [],
         downed: [],
+        atStairs: [],
         reinforcements: [],
         enemies: {},
         enemyParticipants: {},
@@ -177,18 +198,41 @@ export function livePeers(state: FloorSimState): FloorPeerState[] {
     return Object.values(state.peers).filter(p => !isDowned(state, p.peerId));
 }
 
+/** Is this peer parked on the stairs, waiting out the party's vote? */
+export function isAtStairs(state: FloorSimState, peerId: string): boolean {
+    return state.atStairs?.includes(peerId) ?? false;
+}
+
+/**
+ * Peers who are actually PLAYING this floor — standing, and not parked on
+ * the stairs. THE roster for anything that asks "who is on the board":
+ * occupancy, the round gate, the free-roam tick quota.
+ *
+ * The two exclusions are the same fact said twice — a body that cannot act
+ * cannot be waited on, and cannot hold a tile either. Both are shared,
+ * host-ordered state (`peerFainted` / `peerAtStairs`) rather than each
+ * client's own sample of presence, so every client leaves the round open
+ * for exactly the same set of players.
+ */
+export function activePeers(state: FloorSimState): FloorPeerState[] {
+    return livePeers(state).filter(p => !isAtStairs(state, p.peerId));
+}
+
 /**
  * Who is standing on this tile, if anyone. THE occupancy question for the
  * shared board — a downed player reserves nothing, so a teammate can walk
  * straight through where they fell instead of having the step rejected and
- * their sprite snapped back (owner report 2026-09-21).
+ * their sprite snapped back (owner report 2026-09-21). Neither does a
+ * stairs-waiter, whose body is off every client's grid already: the tile
+ * they stand on is the STAIRS, so refusing it is refusing the one square
+ * their teammates have to reach to join the vote.
  */
 export function peerAt(
     state: FloorSimState,
     at: GridPos,
     except?: string,
 ): FloorPeerState | undefined {
-    return livePeers(state).find(
+    return activePeers(state).find(
         p => p.peerId !== except && p.pos.x === at.x && p.pos.y === at.y,
     );
 }
@@ -436,9 +480,16 @@ function eliminated(state: FloorSimState): Set<string> {
  * (party peers with no seat) and eliminated fighters never gate; once the
  * game has a result nobody does, so the arena goes back to free movement.
  *
- * EITHER MODE: a DOWNED peer never gates (owner report 2026-09-21). They
- * cannot commit an action, so a round that waits for one waits forever —
- * that is the soft lock, and it ends the floor for everybody still standing.
+ * EITHER MODE: a peer who has LEFT the fight never gates. That is a DOWNED
+ * peer (owner report 2026-09-21) and a peer parked on the STAIRS (owner
+ * report 2026-09-22). Neither can commit an action, so a round that waits
+ * for one waits forever — that is the soft lock, and it ends the floor for
+ * everybody still standing.
+ *
+ * The stairs case hid behind the `spent > 0` clause below: stepping ONTO the
+ * stairs spends, so the waiter stayed engaged with an allowance they could
+ * never finish, and the teammate still fighting got a turn only when the 60s
+ * AFK backstop fired — once per round, for the rest of the floor.
  */
 export function engagedPeers(state: FloorSimState): Set<string> {
     if (isSparring(state)) {
@@ -448,6 +499,7 @@ export function engagedPeers(state: FloorSimState): Set<string> {
         for (const peerId of Object.keys(state.peers)) {
             if (state.teams?.[peerId] === undefined) continue; // spectator
             if (out.has(peerId) || isDowned(state, peerId)) continue;
+            if (isAtStairs(state, peerId)) continue;
             engaged.add(peerId);
         }
         return engaged;
@@ -456,6 +508,7 @@ export function engagedPeers(state: FloorSimState): Set<string> {
     for (const peer of livePeers(state)) {
         if (peer.spent > 0) engaged.add(peer.peerId);
     }
+    for (const peerId of state.atStairs ?? []) engaged.delete(peerId);
     return engaged;
 }
 
@@ -486,9 +539,12 @@ export function stepSpendsAction(state: FloorSimState, peerId: string): boolean 
  * after the room is cleared" bug was the old everyone-always-gates rule).
  */
 export function roundComplete(state: FloorSimState): boolean {
-    // Downed peers neither gate the round nor count toward the free-roam
-    // tick quota — a corpse never takes the step the world is waiting for.
-    const peers = livePeers(state);
+    // Peers who left the fight — downed, or parked on the stairs — neither
+    // gate the round nor count toward the free-roam tick quota: a corpse
+    // never takes the step the world is waiting for, and neither does
+    // somebody standing on the stairs with their body off the grid. A quota
+    // that still counted them is a world that stops ticking between fights.
+    const peers = activePeers(state);
     if (peers.length === 0) return false;
     const engaged = engagedPeers(state);
     if (engaged.size > 0) {
@@ -502,7 +558,7 @@ export function roundComplete(state: FloorSimState): boolean {
 /** Peer ids the round is actually waiting on (round HUD + timeouts). */
 export function roundLaggards(state: FloorSimState): string[] {
     const engaged = engagedPeers(state);
-    return livePeers(state)
+    return activePeers(state)
         .filter(p => engaged.has(p.peerId) && p.spent < p.allowance)
         .map(p => p.peerId);
 }
@@ -515,6 +571,11 @@ export function tileKey(at: GridPos): string {
 /** The downed list without this peer (revive, departure). */
 function withoutDowned(state: FloorSimState, peerId: string): string[] {
     return (state.downed ?? []).filter(id => id !== peerId);
+}
+
+/** The stairs-waiter list without this peer (stepped off, departure). */
+function withoutStairsWaiter(state: FloorSimState, peerId: string): string[] {
+    return (state.atStairs ?? []).filter(id => id !== peerId);
 }
 
 /** The instance the ledger says owns this tile, if the floor has one. */
@@ -662,10 +723,26 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             };
         }
 
+        case 'peerAtStairs': {
+            // Idempotent in both directions: the intent is re-asserted until
+            // its ordered echo lands (there is no ack channel), so every
+            // repeat past the first has to change nothing.
+            if (isAtStairs(next, body.peerId) === body.waiting) return next;
+            if (!body.waiting) {
+                return { ...next, atStairs: withoutStairsWaiter(next, body.peerId) };
+            }
+            return { ...next, atStairs: [...(next.atStairs ?? []), body.peerId] };
+        }
+
         case 'peerLeftFloor': {
             const peers = { ...next.peers };
             delete peers[body.peerId];
-            return { ...next, peers, downed: withoutDowned(next, body.peerId) };
+            return {
+                ...next,
+                peers,
+                downed: withoutDowned(next, body.peerId),
+                atStairs: withoutStairsWaiter(next, body.peerId),
+            };
         }
 
         case 'enemyDefeated': {
@@ -925,6 +1002,14 @@ export function floorStateHash(state: FloorSimState): number {
     // hashes exactly the bytes it always did, so a party on a mixed build
     // still agrees right up until the first death.
     for (const id of [...(state.downed ?? [])].sort()) {
+        for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+    }
+    // Who is parked on the stairs has to agree for exactly the same two
+    // reasons the line above does — it decides occupancy AND the round gate.
+    // Mixed only when somebody IS waiting, so a floor nobody has reached the
+    // stairs on hashes the bytes it always did (mixed-build parties agree
+    // until the first vote opens).
+    for (const id of [...(state.atStairs ?? [])].sort()) {
         for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
     }
     for (const r of [...state.reinforcements].sort((a, b) =>

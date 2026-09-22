@@ -10,6 +10,7 @@ import {
     floorItemLedger,
     floorStateHash,
     initialFloorState,
+    isAtStairs,
     isDowned,
     isItemClaimed,
     isSparring,
@@ -76,6 +77,12 @@ export interface RoundPeerStatus {
      * field that no change detection can see move.
      */
     downed: boolean;
+    /**
+     * This player is parked on the STAIRS, waiting out the advance vote —
+     * host-ordered like `downed`, and read the same way: they are out of the
+     * round, so nothing waits on them and their chip never says "…".
+     */
+    atStairs: boolean;
     /** Sparring team id (doc 25 §4); absent in co-op and for spectators. */
     team?: string;
 }
@@ -383,8 +390,19 @@ export class FloorSyncService {
     >();
     /** Our own KO awaiting the host's ordered echo — see reassertSelfFaint. */
     private faintReport: { by?: string; sentAt: number } | null = null;
+    /** Our stairs flag awaiting its ordered echo — see reassertStairsWait. */
+    private stairsReport: { waiting: boolean; sentAt: number } | null = null;
 
     private readonly _round = signal(0);
+    /**
+     * When the current round's AFK backstop fires (epoch ms), or 0 while no
+     * round is running. Every client arms the same `ROUND_TIMER_MS` window on
+     * the same ordered `roundAdvanced`, so a non-host can show the countdown
+     * without the host having to publish it — and that countdown is what the
+     * HUD's "waiting for <name>" line spends, so a player who IS stuck can
+     * see how long the wait can still last instead of guessing.
+     */
+    private readonly _roundDeadline = signal(0);
     private readonly _myTurn = signal(true);
     private readonly _roundPeers = signal<RoundPeerStatus[]>([]);
     private readonly _syncing = signal(false);
@@ -395,6 +413,8 @@ export class FloorSyncService {
 
     /** Current world round (doc 10 §3). */
     readonly round = this._round.asReadonly();
+    /** Epoch ms the round's AFK backstop expires at (0 = no round running). */
+    readonly roundDeadline = this._roundDeadline.asReadonly();
     /** Do I still have actions left this round? Gates the local engine. */
     readonly myTurn = this._myTurn.asReadonly();
     /** Per-peer spent/allowance/last-action — the round HUD reads this. */
@@ -636,6 +656,21 @@ export class FloorSyncService {
         return this.state !== null && isDowned(this.state, peerId);
     }
 
+    /**
+     * Has the HOST ordered this player onto the stairs (owner report
+     * 2026-09-22)? The shared answer, like `isDownedShared` and for the same
+     * reason: a waiter is out of the round and off the grid on EVERY client
+     * at the same ordered event, not whenever each client's own 100ms
+     * presence sample happens to carry `atStairs`.
+     *
+     * Also the ack our own wait is waiting for — until this reads true for
+     * us, the scene keeps auto-passing and re-asserting (see
+     * `reassertStairsWait`).
+     */
+    isAtStairsShared(peerId: string): boolean {
+        return this.state !== null && isAtStairs(this.state, peerId);
+    }
+
     /** Are WE the one who is down? */
     isSelfDowned(): boolean {
         return this.isDownedShared(this.session.selfId);
@@ -875,10 +910,12 @@ export class FloorSyncService {
         this.host = null;
         this.pendingClaims.clear();
         this.faintReport = null;
+        this.stairsReport = null;
         this.lastActions.clear();
         this.sweepStrikes.clear();
         this.pendingSpends = [];
         this._round.set(0);
+        this._roundDeadline.set(0);
         this._myTurn.set(true);
         this._roundPeers.set([]);
         this._syncing.set(false);
@@ -1021,6 +1058,47 @@ export class FloorSyncService {
         if (now - report.sentAt < DEFEAT_REASSERT_INTERVAL_MS) return;
         report.sentAt = now;
         this.submitIntent({ kind: 'faint', by: report.by });
+    }
+
+    // ─── stairs wait (doc 10 §3) ───
+
+    /**
+     * We stepped onto the stairs and are waiting for the party — or we are
+     * back in the fight. Our body is already off our own combat grid; this
+     * is the half the FLOOR has to agree on, because until the host orders
+     * it we still count as a live round participant and the teammate who is
+     * mid-fight gets a turn only when the 60s AFK backstop fires.
+     *
+     * Fire-and-forget like every other intent, so it is re-asserted until
+     * the ordered echo lands (`reassertStairsWait`).
+     */
+    reportStairsWait(waiting: boolean): void {
+        if (!this.state) return;
+        this.stairsReport = { waiting, sentAt: Date.now() };
+        this.submitIntent({ kind: 'stairsWait', waiting });
+    }
+
+    /**
+     * Upstream back-stop for the stairs flag, the twin of
+     * `reassertSelfFaint` and for the same reason: the intent channel is
+     * fire-and-forget, so a `stairsWait` is lost outright when the receiver
+     * isn't host yet (join race) or mid-migration. A lost one puts the party
+     * straight back into the bug this flag exists to fix, and nothing else
+     * would ever re-send it — the waiter has stopped taking turns.
+     *
+     * Driven by the scene's presence tick.
+     */
+    reassertStairsWait(): void {
+        const report = this.stairsReport;
+        if (!report || !this.state) return;
+        if (this.isAtStairsShared(this.session.selfId) === report.waiting) {
+            this.stairsReport = null;
+            return;
+        }
+        const now = Date.now();
+        if (now - report.sentAt < DEFEAT_REASSERT_INTERVAL_MS) return;
+        report.sentAt = now;
+        this.submitIntent({ kind: 'stairsWait', waiting: report.waiting });
     }
 
     /** Give up the current game. Never refused. */
@@ -1549,6 +1627,14 @@ export class FloorSyncService {
         if (event.body.kind === 'peerForfeited') {
             this.onPeerForfeited?.(event.body.peerId, event.body.reason);
         }
+        // Our own stairs flag is ordered — stop re-asserting it
+        if (
+            event.body.kind === 'peerAtStairs' &&
+            event.body.peerId === this.session.selfId &&
+            this.stairsReport?.waiting === event.body.waiting
+        ) {
+            this.stairsReport = null;
+        }
         if (event.body.kind === 'matchEnded' && this.state.match !== before.match) {
             this.refreshRoundSignals();
             const body = event.body;
@@ -1734,6 +1820,10 @@ export class FloorSyncService {
      */
     private armRoundTimer(): void {
         if (this.roundTimer) clearTimeout(this.roundTimer);
+        // Armed on every client, not just the host: the callback below is
+        // host-only, but the DEADLINE is what the HUD counts down, and every
+        // client arms it on the same ordered event.
+        this._roundDeadline.set(Date.now() + ROUND_TIMER_MS);
         this.roundTimer = setTimeout(() => {
             if (!this.host || !this.state || this._desync()) return;
             if (this.isCatchingUp()) {
@@ -1892,6 +1982,7 @@ export class FloorSyncService {
                 inDanger: danger.has(p.peerId),
                 engaged: engagedNow.has(p.peerId),
                 downed: this.isDownedShared(p.peerId),
+                atStairs: this.isAtStairsShared(p.peerId),
                 team: this.state?.teams?.[p.peerId],
             })),
         );

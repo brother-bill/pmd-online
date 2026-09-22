@@ -391,6 +391,14 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         }
         case 'forfeit':
             return { kind: 'forfeit' };
+        case 'stairsWait': {
+            // One boolean, and nothing a hostile peer could inflate: the
+            // worst a lie does is take the liar out of the round they were
+            // gating, which is what leaving the fight means anyway.
+            const waiting = flag(raw['waiting']);
+            if (waiting === null) return null;
+            return { kind: 'stairsWait', waiting };
+        }
         // Theft (doc 30 §1.3) carries no payload at all — no item, no
         // amount. There is nothing here a hostile peer could inflate.
         case 'kecleonTheft':
@@ -601,6 +609,12 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const by = optional(raw['by'], v => id(v));
             if (!peerId || bad(by)) return null;
             return { kind: 'peerFainted', peerId, by: by ?? undefined };
+        }
+        case 'peerAtStairs': {
+            const peerId = id(raw['peerId']);
+            const waiting = flag(raw['waiting']);
+            if (!peerId || waiting === null) return null;
+            return { kind: 'peerAtStairs', peerId, waiting };
         }
         case 'peerForfeited': {
             const peerId = id(raw['peerId']);
@@ -898,6 +912,12 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     // Who is down (2026-09-21): a resyncing peer has to learn it from the
     // snapshot, or its first rebuilt round would gate on a corpse again.
     const downed = optional(raw['downed'], v => list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)));
+    // Who is parked on the stairs (2026-09-22) — same reason as `downed`: a
+    // resyncing peer that missed it would gate its next round on somebody who
+    // is done with the floor and will never act again.
+    const atStairs = optional(raw['atStairs'], v =>
+        list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)),
+    );
     const freeMoves = optional(raw['freeMoves'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
     const enemies = optional(raw['enemies'], v => map(v, MAX_ENEMY_IDS, enemyState));
     // EXP participation (2026-09-21): a client that missed the ordered
@@ -913,6 +933,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!items || !defeatedEnemies || !reinforcements) return null;
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
+    if (bad(atStairs)) return null;
     if (bad(enemyParticipants)) return null;
     // `match` is only ever set alongside `teams` (FloorSimState) — a snapshot
     // claiming a match on a co-op floor is not a floor this build can reduce.
@@ -929,6 +950,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         reinforcements,
     };
     if (downed !== undefined) state.downed = downed;
+    if (atStairs !== undefined) state.atStairs = atStairs;
     if (freeMoves !== undefined) state.freeMoves = freeMoves;
     if (enemies !== undefined) state.enemies = enemies;
     if (enemyParticipants !== undefined) state.enemyParticipants = enemyParticipants;
