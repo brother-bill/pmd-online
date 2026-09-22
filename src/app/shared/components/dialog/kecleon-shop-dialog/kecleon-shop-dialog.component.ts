@@ -21,6 +21,9 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
+import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
+import type { PmdHoverDetail } from '../../hover-detail/pmd-hover-detail.directive';
+import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 import {
     SHOP_PRICING,
     TERRAIN_WARE_ID,
@@ -212,6 +215,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
         GridCellWidget,
         PmdIconGridDirective,
         PmdCursorRailComponent,
+        PmdHoverDetailDirective,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
@@ -243,6 +247,14 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 role="tabpanel"
                 [id]="strip.panelId(shelf)"
                 [attr.aria-labelledby]="strip.tabId(shelf)">
+                <!-- Portrait, narrow: the same pane, ABOVE the shelf, because
+                     the footer is a phone's length away down there (owner,
+                     2026-09-22). One instance at a time — it carries
+                     role="note", and a second copy would be a second thing to
+                     read. Storage makes the identical move. -->
+                @if (nearDetail()) {
+                <div class="info info-top" role="note">{{ infoText() }}</div>
+                }
                 <ul
                     class="grid"
                     ngGrid
@@ -251,6 +263,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     colWrap="continuous"
                     #grid="appPmdIconGrid"
                     [appPmdIconGrid]="rows()"
+                    [appPmdHoverDetail]="hoverDetail()"
+                    [hoverDetailDisabled]="panelRow() !== null"
                     [ariaLabel]="listLabel()">
                     @for (gridRow of grid.rows(); track gridRow.index) {
                     <li class="grid-row" ngGridRow [rowIndex]="gridRow.index">
@@ -362,7 +376,9 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                      The info line is what the CURSOR is on, so nobody buys
                      blind — written by focus as well as by hover. -->
                 <div class="foot-row">
+                    @if (!nearDetail()) {
                     <div class="info" role="note">{{ infoText() }}</div>
+                    }
                     <div class="actions">
                         @if (kind !== 'megas' && shopRefresh.canRefresh(refreshCount())) {
                         <button
@@ -695,6 +711,11 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             .foot-row {
                 display: flex;
                 align-items: center;
+                /* Portrait moves the "info" pane out of this row; what is left
+                   belongs at the end, where it always was. With the pane
+                   present its "flex: 1 1 auto" fills the row and this has
+                   nothing to do. */
+                justify-content: flex-end;
                 gap: 8px;
                 margin-top: 4px;
                 padding-top: 4px;
@@ -715,6 +736,17 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
                 color: #80d8ff;
+            }
+
+            /* Same pane, same two reserved lines, one row higher up: between
+               the tabs and the shelf, so the words are beside the icons
+               rather than a phone's-length away. "flex: 0 0 auto" keeps it
+               out of the grid's measurement (doc 29 §6.1). */
+            .info.info-top {
+                flex: 0 0 auto;
+                margin-bottom: 4px;
+                padding-bottom: 4px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.25);
             }
 
             .actions {
@@ -759,6 +791,13 @@ export class KecleonShopDialogComponent {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     protected readonly shopRefresh = inject(ShopRefreshService);
+
+    /**
+     * Tall and narrow: the info pane moves out of the footer and sits above
+     * the shelf instead. Not a second pane — the footer's goes in the same
+     * breath (see the template).
+     */
+    protected readonly nearDetail = inject(PmdPointerMediaService).portraitDetail;
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
     protected readonly title =
@@ -967,6 +1006,25 @@ export class KecleonShopDialogComponent {
         const row = rows[Math.min(this.cursor(), rows.length - 1)];
         if (!row) return this.t('story.shop.grid.hint');
         return `${row.name} — ${this.cellDetail(row)} — ${this.describe(row.key)}`;
+    });
+
+    /**
+     * The same ware, for the hover popout — off the SAME cursor as
+     * `infoText` and the action menu, which is what makes "the popout says
+     * what the pane says" true by construction rather than by review
+     * (`PmdHoverDetailDirective`; the card is `aria-hidden`, so nothing here
+     * is announced a second time).
+     */
+    protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
+        const rows = this.rows();
+        const row = rows[Math.min(this.cursor(), rows.length - 1)];
+        if (!row) return null;
+        return {
+            title: row.name,
+            subtitle: this.cellDetail(row),
+            body: this.describe(row.key),
+            iconUrl: this.hasIcon(row.key) ? this.iconUrl(row.key) : undefined,
+        };
     });
 
     constructor() {

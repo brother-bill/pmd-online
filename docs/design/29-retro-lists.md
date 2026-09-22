@@ -983,6 +983,106 @@ because a grid is a new way to overflow one.
 
 ---
 
+## §6d The hover popout: the pane, beside the cell (2026-09-22)
+
+The owner, after playing §6c:
+
+> "When hovering items in grid menus like the Kangaskhan storage, it should
+> just automatically pop out the panel that appears when clicking on them, so
+> a player can hover through items and see the panel pop up near the cursor.
+> That is easier than looking at the bottom of the screen to read the item
+> info before clicking. Mobile stays the same as best it can — it is very odd
+> on low-width, tall screens because the dialog footer is far away in
+> portrait."
+
+Two complaints, one about distance: a 44px icon and the words describing it
+are at opposite ends of a `size="full"` dialog, which on a 1080p desktop is
+roughly 900 real px apart and on a portrait phone is most of the screen.
+Both are answered by moving the WORDS, never by changing what the words are.
+
+### One directive, not per-dialog code
+
+`shared/components/hover-detail/` — `PmdHoverDetailDirective` on the grid's
+HOST, a `PmdHoverDetail` (title / subtitle / body / icon) derived from the
+same cursor the info pane reads, and `PmdPointerMediaService` for the two
+media facts both halves turn on.
+
+```html
+<ul ngGrid #grid="appPmdIconGrid" [appPmdIconGrid]="cells()"
+    [appPmdHoverDetail]="hoverDetail()"
+    [hoverDetailDisabled]="panelCell() !== null">
+```
+
+The listeners are DELEGATED (`pointerover` and `focusin` bubble; `closest()`
+finds the cell), so an adopter adds an attribute and a computed, not a
+handler per cell. It is a CDK overlay through `createLibOverlay` for the
+reason `PmdRowMenuComponent` documents: `@angular/cdk` 21 renders every
+overlay as `popover="manual"`, so a dialog is in the browser TOP LAYER where
+no z-index reaches it, and the only thing that paints above one is a later
+overlay.
+
+### It is a second RENDERING of the cursor, never a second source
+
+The popout is `aria-hidden` and holds nothing focusable. §6c's table is
+unchanged: the cell's `aria-label`, the info pane and the action panel are
+still the three surfaces that carry the name, and they still follow the
+cursor. That is what lets the popout be driven by FOCUS as well as by hover
+without anything being announced twice — and it is why the controller
+requirement costs nothing, since the d-pad reaches a grid as real keydowns
+and the grid already moves DOM focus.
+
+Which also means "the popout says what the pane says" is true by
+construction: both read `cells()[cursor()]`.
+
+### 1.4.13 Content on Hover or Focus
+
+| obligation | how |
+|---|---|
+| Dismissible | Escape closes the popout — and is consumed ONLY while one is up, so Escape still closes the dialog the rest of the time |
+| Hoverable | positions put the card BESIDE the cell (a card below it sits where a row-sweep is going next), and leaving the grid starts a `BALANCE.hoverDetailDismissGraceMs` grace the card cancels when the pointer arrives |
+| Persistent | nothing times it out; it ends on pointer-leave, focus-leave, scroll, a press, or Escape |
+
+`BALANCE.hoverDetailOpenDelayMs` (150ms) is paid by the FIRST cell only —
+crossing a grid on the way to Close opens nothing, and moving cell to cell
+re-anchors in the same task, so a sweep is one card following the pointer
+rather than N of them flickering.
+
+### Coarse pointers: nothing, and a pane that moved
+
+Gated on `(hover: hover) and (pointer: fine)`. A phone reports hover on a
+TAP, so an ungated popout would open under the finger already activating the
+cell — §3.4's double-fire, one layer up. Touch keeps tap-to-open.
+
+What changes on `(orientation: portrait) and (max-width: 900px)` is WHERE the
+pane is: out of the footer, into the pane above the grid, same content and
+same `role="note"`, and exactly one of them at a time (two would be two
+things to read). `flex: 0 0 auto` keeps it out of the grid's measurement, so
+§6.1 still holds. The width bound is real viewport px — a media query is
+evaluated against the viewport, so it is the one length in this app that
+does NOT take the `--ui-dialog-zoom-inv` correction.
+
+### Where the detail lives, everywhere else
+
+The sweep that produced the adopter list:
+
+| surface | mechanism | done |
+|---|---|---|
+| Kangaskhan storage (`storage-dialog`, bag + vault) | icon grid → footer `.info` pane | ✅ popout + portrait pane |
+| Kecleon counter (`kecleon-shop-dialog`, all shelves) | icon grid → footer `.info` pane | ✅ popout + portrait pane |
+| Home residents (`home-residents-dialog`) | icon grid → footer `.info` pane | ✅ popout + portrait pane |
+| Hub Tab menu Bag/Moves (`hub-menu`) | cursor list → `.menu-info` DIRECTLY under the list | n/a — already adjacent, and it is a Phaser-canvas overlay in DESIGN space that deliberately never moves DOM focus (§3.3) |
+| Dungeon ground menu (`dungeon-ground-menu`) | cursor list → `.menu-info` directly under the list | n/a — same shape, same reason |
+| Market / Post Vault (`trade-post-dialog`) | cursor list, detail is a COLUMN in the row | n/a — nothing is far away |
+| Home editor catalogue + swatches (`home-editor`) | cursor list, the row IS the label | none to show |
+| Wardrobe (`wardrobe-dialog`) | cursor list, the row IS the label ("Hat: Straw Hat") | none to show |
+| Move relearner (`move-relearner-dialog`) | `LibGameMenu`, `option.description` rendered by the menu itself | n/a — the menu keeps its description beside its rows |
+| Guild register (`team-management-dialog`) | `PmdGridWindowDirective` + a row MENU (§7c) | follow-up: its rows carry their own facts, so a popout would need a `PmdHoverDetail` per row rather than per cursor |
+
+So the pattern's home is the icon grid: three surfaces put an item's words in
+a footer, and all three now put them beside the item as well.
+
+---
+
 ## §7a Which pattern a dialog picks
 
 One rule, and it is about the ROW, not about the list:
