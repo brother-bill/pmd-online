@@ -98,7 +98,6 @@ async function expectFramesAdvancing(page: Page, substr: string): Promise<void> 
 
 test.describe('asset gallery (doc 30 §4)', () => {
     test('plays an icon strip in the square, and the frames advance', async ({ page }) => {
-        test.setTimeout(180_000); // quiz + hub staging + a lazy atlas fetch
         await waitForTestApi(page);
         test.skip(!(await reachable(page, 'icon/manifest.json')), 'icon/ manifest unreachable');
 
@@ -144,7 +143,6 @@ test.describe('asset gallery (doc 30 §4)', () => {
     });
 
     test('composes a beam along the stage line, and the frames advance', async ({ page }) => {
-        test.setTimeout(180_000);
         await waitForTestApi(page);
         test.skip(
             !(await reachable(page, 'beam/manifest.json')),

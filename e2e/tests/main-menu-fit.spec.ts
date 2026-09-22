@@ -76,9 +76,8 @@ for (const vp of VIEWPORTS) {
         // One test, not two, and one boot: every assertion here reads the
         // same settled main-menu layout, and booting Phaser twice per
         // viewport to ask two questions about it is what makes eight of
-        // these contend for one `ng serve` (four workers locally).
+        // these contend for one server (four workers locally).
         test(`fit the design box (${vp.label})`, async ({ page }) => {
-            test.setTimeout(150_000);
             await page.setViewportSize({ width: vp.width, height: vp.height });
             await page.goto(APP_URL, { waitUntil: 'load' });
             await page.waitForSelector('app-root', { state: 'attached', timeout: 60_000 });
