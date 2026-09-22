@@ -158,8 +158,16 @@ interface DialogInternals {
 describe('team & guild register — the roster is a grid', () => {
     let dialog: DialogInternals;
     let save: SaveStub;
+    let session: SessionStub;
     const registryFailure = signal<{ key: string; status: number } | null>(null);
     const registrySyncStatus = signal({ pending: 0, retryAt: 0 });
+
+    /** The party session, recorded: Make leader has to announce the switch. */
+    interface SessionStub {
+        isActive(): boolean;
+        updateLocalStatus: ReturnType<typeof vi.fn>;
+        reannounceIdentity: ReturnType<typeof vi.fn>;
+    }
 
     /** The save calls the five row actions make, recorded rather than stubbed blind. */
     interface SaveStub {
@@ -192,6 +200,11 @@ describe('team & guild register — the roster is a grid', () => {
                 Promise.resolve([{ itemId: 'gummi-blue', name: 'Blue Gummi' }]),
             feedGummi: vi.fn(() => Promise.resolve(2)),
         };
+        session = {
+            isActive: () => false,
+            updateLocalStatus: vi.fn(),
+            reannounceIdentity: vi.fn(() => Promise.resolve()),
+        };
         TestBed.configureTestingModule({
             providers: [
                 { provide: DialogRef, useValue: { close: () => undefined } },
@@ -208,10 +221,7 @@ describe('team & guild register — the roster is a grid', () => {
                     },
                 },
                 { provide: PmdAuthService, useValue: { signedIn: () => false } },
-                {
-                    provide: PartySessionService,
-                    useValue: { isActive: () => false, updateLocalStatus: () => undefined },
-                },
+                { provide: PartySessionService, useValue: session },
                 {
                     provide: PortraitLoaderService,
                     useValue: {
@@ -515,6 +525,11 @@ describe('team & guild register — the roster is a grid', () => {
 
         await chooseFromMenu(resting(), 'Make leader');
         expect(save.setLeader).toHaveBeenCalledWith('mon-0012');
+        // …and says so: presence describes the LEADER, and only the identity
+        // re-announce can move its species (a `vf` patch cannot — species is
+        // not in `updateLocalStatus`'s allowlist), so without this a teammate
+        // keeps dressing our ghost as the Pokemon we joined the party with.
+        expect(session.reannounceIdentity).toHaveBeenCalled();
 
         await chooseFromMenu(resting(), 'Join the party');
         expect(save.moveToParty).toHaveBeenCalledWith('mon-0012');
