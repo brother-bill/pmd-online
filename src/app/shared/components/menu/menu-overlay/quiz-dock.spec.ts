@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MenuOverlayComponent } from './menu-overlay.component';
 import { MenuControllerService } from '../../../../core/services/menu/menu-controller.service';
 import type { MenuOption } from '../menu-option.model';
@@ -93,9 +93,20 @@ interface Rendered {
     options: HTMLElement[];
 }
 
-function render(dock: 'top-left' | 'above-description', menu: MenuOption[]): Rendered {
+type Fixture = ComponentFixture<MenuOverlayComponent>;
+
+function mount(dock: 'top-left' | 'above-description'): Fixture {
     const fixture = TestBed.createComponent(MenuOverlayComponent);
     fixture.componentRef.setInput('dock', dock);
+    return fixture;
+}
+
+/**
+ * Push `menu` through the controller into an overlay that is already mounted
+ * — the quiz's own path: `personality-quiz.scene.ts` calls `openMenu` once
+ * per question on the one overlay it stood up, it never builds a new one.
+ */
+function show(fixture: Fixture, menu: MenuOption[]): Rendered {
     TestBed.inject(MenuControllerService).openMenu(menu);
     fixture.detectChanges();
 
@@ -111,6 +122,9 @@ function render(dock: 'top-left' | 'above-description', menu: MenuOption[]): Ren
         options: [...host.querySelectorAll<HTMLElement>('.lib-game-menu-item')],
     };
 }
+
+const render = (dock: 'top-left' | 'above-description', menu: MenuOption[]): Rendered =>
+    show(mount(dock), menu);
 
 describe('the quiz answer dock', () => {
     beforeEach(async () => {
@@ -166,9 +180,18 @@ describe('the quiz answer dock', () => {
         // will not fit is the scroller's problem, never the template's — so
         // the DOM count tracks the menu exactly, including counts the pack
         // does not ship today.
+        //
+        // ONE overlay, every question pushed through it in turn, as the quiz
+        // does. This used to mount a fresh overlay per question — 65 full
+        // component trees (listbox, gamepad and sound wiring, a cursor
+        // image) in one test — which is why it took 6-7s against the 5s
+        // limit on a loaded box while taking 0.4s on a quiet one. It is also
+        // the stricter check: going from a four-answer question to a
+        // two-answer one has to REMOVE rows, which a fresh mount never tested.
+        const fixture = mount('above-description');
         for (const question of QUIZ_QUESTIONS) {
             const menu = asMenu(question);
-            const { options } = render('above-description', menu);
+            const { options } = show(fixture, menu);
             expect(options.map(option => option.textContent?.trim())).toEqual(
                 menu.map(option => option.label),
             );
@@ -179,7 +202,7 @@ describe('the quiz answer dock', () => {
             description: worstQuestion.title,
             action: () => undefined,
         }));
-        expect(render('above-description', six).options).toHaveLength(6);
+        expect(show(fixture, six).options).toHaveLength(6);
     });
 
     it('puts the question in the description box, and announces it', () => {
@@ -195,13 +218,14 @@ describe('the quiz answer dock', () => {
         // The layout is the only thing allowed to cope with a box too small.
         // An inline height/width here would be a per-count hack that the
         // scroll valve and the design-box budget both stop being able to see.
+        const fixture = mount('above-description');
         for (const count of [2, 3, 4, 6]) {
             const menu = Array.from({ length: count }, (_, index) => ({
                 label: `Answer ${index + 1}`,
                 description: worstQuestion.title,
                 action: () => undefined,
             }));
-            const { dock, region, description } = render('above-description', menu);
+            const { dock, region, description } = show(fixture, menu);
             for (const element of [dock, region, description]) {
                 expect(element.getAttribute('style'), `${count} answers`).toBeNull();
             }
