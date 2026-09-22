@@ -1,9 +1,21 @@
+import { vi } from 'vitest';
+
+// The engine bridge case below builds a real TurnEngine, whose EventBus wraps
+// a Phaser emitter the real bundle can't boot under jsdom — so the package
+// comes from the ONE shared factory (`src/testing/phaser.mock.ts`).
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { TestBed } from '@angular/core/testing';
 import { EnemyAI } from './enemy-ai';
+import { TurnEngine } from './turn-engine';
+import { DungeonTurnStore } from './dungeon-turn.store';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { seedGameplayRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
-import { ALLY_TACTICS, DEFAULT_ALLY_TACTIC, allyTacticRules } from './ally-tactics';
+import { ALLY_TACTICS, DEFAULT_ALLY_TACTIC, allyTacticRules, isAllyTactic } from './ally-tactics';
 import type { AllyTactic } from './ally-tactics';
 import type {
     DungeonEntity,
@@ -283,5 +295,96 @@ describe('ally tactics — the default and the table', () => {
         });
         const action = EnemyAI.decide(board.foe, board.context);
         expect(action.type).toBe('move');
+    });
+});
+
+/**
+ * The chain `e2e/tests/ally-tactics.spec.ts` used to walk on a real floor:
+ * the order is written to the STORE, the engine hands the store's answer to
+ * the AI, and the ally's TILE is what changes — rooted while the leader walks
+ * off, following again the moment the order is lifted. The e2e's point was
+ * that the flag already existed and nothing read it, so both halves of the
+ * read are pinned here: the engine's context, and a walk that swaps the order
+ * mid-way.
+ */
+describe('ally tactics — the order reaches the AI, and lifting it lets go', () => {
+    it("the engine's AI context answers with the store's order, per ally", () => {
+        const store = TestBed.configureTestingModule({}).inject(DungeonTurnStore);
+        store.startDungeon();
+        const player = {
+            id: 'player',
+            speciesName: 'Squirtle',
+            pokemonId: '0007',
+            position: { x: 1, y: 1 },
+            direction: 'down' as const,
+            stats: createEntityStats('Squirtle', 5),
+            moves: ['Tackle'],
+            isPlayer: true,
+            isAlly: false,
+            statuses: [],
+        };
+        const engine = new TurnEngine(
+            store,
+            new EntityGrid(),
+            { getTileAt: () => null } as never,
+            player as never,
+            {} as never,
+        );
+        const context = (
+            engine as never as { withClaimedPositions(c: Set<string>): TurnEngineContext }
+        ).withClaimedPositions(new Set());
+
+        // Nothing ordered yet: the default is what the store hands the AI.
+        expect(context.getAllyTactic?.('roster-partner')).toBe('together');
+
+        store.setAllyTactic('roster-partner', 'wait-there');
+        expect(context.getAllyTactic?.('roster-partner')).toBe('wait-there');
+        // …and only that ally is under it.
+        expect(context.getAllyTactic?.('roster-third')).toBe(DEFAULT_ALLY_TACTIC);
+    });
+
+    it("'Wait there' holds while the leader walks four tiles off; 'together' brings it back", () => {
+        // Ally BESIDE the leader, the way a partner spawns. The one foe is
+        // parked past the leash from where the leader ends up, so the release
+        // half reads as following rather than as a chase.
+        const board = makeBoard({
+            tactic: 'wait-there',
+            leaderAt: { x: 6, y: 2 },
+            allyAt: { x: 7, y: 2 },
+            foeAt: { x: FLOOR_MAX_X, y: 3 },
+        });
+        const rooted = { ...board.ally.position };
+        const chebyshev = (a: GridPosition, b: GridPosition) =>
+            Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+        // The leader walks west one tile a turn; the ally decides after each.
+        while (chebyshev(board.leader.position, rooted) < 4) {
+            const from = { ...board.leader.position };
+            board.grid.moveEntity(board.leader, from, { x: from.x - 1, y: from.y });
+            board.run(1);
+        }
+        expect(chebyshev(board.leader.position, rooted)).toBe(4);
+        expect(board.ally.position).toEqual(rooted);
+        expect(chebyshev(board.foe.position, board.leader.position)).toBeGreaterThan(
+            BALANCE.allyLeashRange,
+        );
+
+        // Lift the order. The leader stands still; the partner closes.
+        (board.context as { getAllyTactic?: unknown }).getAllyTactic = () => 'together';
+        for (let turn = 0; turn < 8; turn++) {
+            if (chebyshev(board.ally.position, board.leader.position) <= 1) break;
+            board.run(1);
+        }
+        expect(board.ally.position).not.toEqual(rooted);
+        expect(chebyshev(board.ally.position, board.leader.position)).toBeLessThanOrEqual(1);
+    });
+
+    it('an order that does not exist is refused, never read as the default', () => {
+        // `__pmdTestApi.setAllyTactic` guards the store with exactly this, so
+        // junk is rejected rather than silently becoming "together".
+        expect(isAllyTactic('sit-and-spin')).toBe(false);
+        expect(isAllyTactic(undefined)).toBe(false);
+        expect(isAllyTactic('')).toBe(false);
+        for (const tactic of ALLY_TACTICS) expect(isAllyTactic(tactic)).toBe(true);
     });
 });

@@ -108,6 +108,24 @@ describe('defeat dialog', () => {
         expect(pane().querySelector('ol')?.textContent).toContain('Event 12');
     });
 
+    it('a wind eject puts up this same modal — a defeat with no blow to name', () => {
+        // The floor turn limit ends the run as `setEndReason('defeat')` with no
+        // fatal hit (doc 30 §1.3 — no second ending). Was the last step of
+        // `e2e/tests/floor-turn-limit.spec.ts`; the engine half is
+        // `floor-turn-limit.spec.ts`.
+        const store = TestBed.inject(DungeonTurnStore);
+        store.startDungeon();
+        store.addMessage('story.dungeon.wind.blew-out');
+        store.setEndReason('defeat');
+        store.endDungeon();
+        const fixture = TestBed.createComponent(DungeonResultOverlayComponent);
+        fixture.detectChanges();
+        tick();
+
+        expect(pane().getAttribute('role')).toBe('dialog');
+        expect(pane().querySelector('h2')?.textContent?.trim()).toBe('You were defeated…');
+    });
+
     it('returns only on an explicit Return and closes silently on a revive', () => {
         const returned = vi.fn();
         EventBus.on(AppEvents.RETURN_TO_HUB, returned);

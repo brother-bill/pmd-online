@@ -1,0 +1,114 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed — from the ONE shared factory, which has
+// real emitter semantics. Never re-inline a stub emitter here; see
+// `src/testing/phaser.mock.ts` for why an inert one is dangerous.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { TestBed } from '@angular/core/testing';
+import { TurnEngine } from './turn-engine';
+import { EntityGrid } from './entity-grid';
+import { createEntityStats } from './entity-stats-factory';
+import { DungeonTurnStore } from './dungeon-turn.store';
+import { AppEvents, EventBus } from '../../../events';
+import type { EntityAction } from './entity-types';
+
+/**
+ * Give (doc 06 §3.5): the ground menu's per-item Give submits a `giveItem`
+ * action, and the engine commits the equip on the player's turn — the held
+ * stat bonus goes on and the item leaves the bag for the held slot.
+ *
+ * Driven through the REAL run loop and the REAL run store: the action is
+ * what `waitForAction` answers, exactly as `DungeonActionService` would hand
+ * it over, so the dispatch branch is exercised and not just the helper. The
+ * menu half (Items → Power Band → Give → "(you)" submits this action) is
+ * pinned in `dungeon-ground-menu-bag.spec.ts`.
+ *
+ * This replaced `e2e/tests/dungeon-give.spec.ts`.
+ */
+function fixture(actions: EntityAction[]) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const store = TestBed.inject(DungeonTurnStore);
+    store.startDungeon();
+    store.setBagCap(16);
+
+    const player = {
+        id: 'player',
+        speciesName: 'Charmander',
+        pokemonId: '0004',
+        position: { x: 1, y: 1 },
+        direction: 'down' as const,
+        stats: createEntityStats('Charmander', 10),
+        moves: ['Scratch'],
+        isPlayer: true,
+        isAlly: false,
+        heldItem: null as string | null,
+        statuses: [] as { type: string; turnsLeft: number }[],
+        setConfusionRedirect: vi.fn(),
+        executeAction: () => Promise.resolve(),
+        tickIdleWait: () => false,
+        lockInput: vi.fn(),
+        waitForAction: (): Promise<EntityAction> => {
+            const next = actions.shift();
+            // Out of scripted input: end the floor after this round
+            if (!next) {
+                engine.stop();
+                return Promise.resolve({ type: 'wait' });
+            }
+            return Promise.resolve(next);
+        },
+    };
+    const engine: TurnEngine = new TurnEngine(
+        store,
+        new EntityGrid(),
+        { getTileAt: () => null } as never,
+        player as never,
+        {
+            getStairLocations: () => [],
+            getItemLocations: () => [],
+            getTrapLocations: () => [],
+        } as never,
+    );
+    // Scheduling is promise-driven; the frame yields and pacing delays are
+    // presentation, not behaviour.
+    vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame')
+        .mockResolvedValue();
+    vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs')
+        .mockResolvedValue();
+    return { engine, store, player };
+}
+
+describe('giving a held item in a dungeon (doc 06 §3.5)', () => {
+    it('bag → Give → (you) equips the Power Band and buffs attack', async () => {
+        const given: unknown[] = [];
+        const onGiven = (data: unknown) => void given.push(data);
+        EventBus.on(AppEvents.ITEM_GIVEN, onGiven);
+
+        const { engine, store, player } = fixture([
+            { type: 'giveItem', itemKey: 'power_band', targetId: 'player' },
+        ]);
+        store.addToInventory('power_band', 1);
+        const atkBefore = player.stats.atk;
+
+        try {
+            await engine.run();
+        } finally {
+            EventBus.off(AppEvents.ITEM_GIVEN, onGiven);
+        }
+
+        expect(player.heldItem).toBe('power_band');
+        expect(player.stats.atk).toBe(atkBefore + 10); // Power Band held bonus
+        // Moved from the bag to the held slot, not copied
+        expect(store.inventory().some(i => i.itemKey === 'power_band')).toBe(false);
+        // …and the store snapshot the HUD reads agrees with the entity
+        expect(store.playerEntity()?.heldItem).toBe('power_band');
+        // The scene persists the equip to the roster off this event
+        expect(given).toEqual([
+            { targetId: 'player', itemKey: 'power_band', returnedItemKey: null },
+        ]);
+    });
+});

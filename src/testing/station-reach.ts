@@ -1,7 +1,8 @@
 import { BALANCE } from '../app/shared/config/balance.config';
 import { walkerBodyBox } from '../app/shared/class/walker-body';
 import type { WalkerBodyBox } from '../app/shared/class/walker-body';
-import type { ColliderSpec, Facing, MapPoint } from '../app/core/scenes/district/district-map';
+import { nearestWithin } from '../app/core/scenes/district/district-map';
+import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/core/scenes/district/district-map';
 
 /**
  * Can a player actually WALK to each station on an outdoor map? (doc 08, and
@@ -95,6 +96,21 @@ import type { ColliderSpec, Facing, MapPoint } from '../app/core/scenes/district
  * this spot* — asked of a candidate before it ships, and asserted for the
  * placements that claim a straight walk-up. See `district-lane-reach.spec.ts`,
  * which re-runs the 2026-09-20 map against it.
+ *
+ * ## `walk`, `walkInto` and `promptAt`: the e2e walks, offline
+ *
+ * The browser suite used to prove a route by WALKING it — arrow keys, a
+ * canvas, a leg that can cost minutes on a 4fps runner (`e2e/helpers/walk.ts`).
+ * Most of those walks were never the spec's subject; they were the way to a
+ * dialog. So the route itself is asserted here instead, with the same model
+ * `lane` already uses for its last leg: hold the stick at a waypoint, slide
+ * along whatever you hit, and either get there or say where you stopped.
+ * `walkInto` is the road handoff — one direction held until the body overlaps
+ * an exit rect, which is what `maybeDepart` fires on — and `promptAt` is the
+ * game's own `nearestWithin` asked at a point, so "the prompt names the pond
+ * here" is a claim about the same function the scene calls every frame.
+ * One walking spec stays in the browser (`landing-round-trip`), because
+ * that the walk and the handoff work at RUNTIME is its subject.
  */
 
 /** Walk-up interaction radius — the scenes' own knob. */
@@ -129,6 +145,17 @@ export interface ObstacleFixture {
     entrances?: Entrance[];
 }
 
+/**
+ * An exit's walking `intent` (`DistrictExit.intent`) as the facing
+ * `walkInto` holds — the key `maybeDepart` wants held.
+ */
+export const INTENT_FACING: Record<'up' | 'down' | 'left' | 'right', Facing> = {
+    up: 'N',
+    down: 'S',
+    left: 'W',
+    right: 'E',
+};
+
 /** Unit step per compass facing, in the direction a player ENTERS. */
 const INTO: Record<Facing, MapPoint> = {
     N: { x: 0, y: -1 },
@@ -155,6 +182,19 @@ export interface Lane {
     foot: MapPoint | null;
     /** Where the straight walk gave up, or null when it arrived. */
     stalledAt: MapPoint | null;
+}
+
+/** How a held stick ended: at the target, or stopped with a reason. */
+export interface Walk {
+    arrived: boolean;
+    reason: Exclude<LaneStall, 'no-foot'>;
+    /** Where the walker stands at the end — the next leg starts here. */
+    end: MapPoint;
+}
+
+/** A walk-up target, as the scene hands `nearestWithin` its prompt targets. */
+export interface PromptTarget extends MapPoint {
+    key: string;
 }
 
 export interface Approach {
@@ -218,6 +258,37 @@ export interface MapReach {
      * `mapReach(fixture, gate)` and then `lane(point, gate.into)`.
      */
     lane(point: MapPoint, into: Facing): Lane;
+
+    /**
+     * Hold the stick at `to` from `from` — `lane`'s second move, on its own.
+     *
+     * Arrives when the sprite is within `within` px of `to` (default: one
+     * flood step, i.e. ON the point). Slides along what it runs into, exactly
+     * as `lane` does, and stops with `stuck` or `loop` otherwise. `from` must
+     * be a point this flood reached; a route chains `end` into the next leg.
+     */
+    walk(from: MapPoint, to: MapPoint, within?: number): Walk;
+
+    /**
+     * Hold ONE direction from `from` until the walker's body overlaps `rect`
+     * — the walked-INTO-it road handoff (`maybeDepart`). No sliding: a key
+     * held against a wall does not steer, so `stuck` is where it stopped.
+     */
+    walkInto(from: MapPoint, rect: MapRect, into: Facing): Walk;
+
+    /**
+     * The key the walk-up prompt names with the walker standing at `at` —
+     * the scene's own `nearestWithin` over `targets` at the game's radius.
+     */
+    promptAt(at: MapPoint, targets: readonly PromptTarget[]): string | null;
+
+    /**
+     * Somewhere reachable from the spawn where the walk-up prompt names
+     * `key` — the spot closest to the target — or null if there is none. A
+     * station can be reachable and still never be OFFERED, when another
+     * target is nearer from every spot in its radius.
+     */
+    promptSpot(key: string, targets: readonly PromptTarget[]): MapPoint | null;
 }
 
 /** The flood itself, for a tool that wants the GRID and not the oracle. */
@@ -343,12 +414,77 @@ export function mapReach(
 ): MapReach {
     const grid = reachGrid(fixture, spawn, body);
     const { blocked, cellAt, open, cols, rows } = grid;
-    const { dx: BODY_DX, dy: BODY_DY } = body;
+    const { dx: BODY_DX, dy: BODY_DY, halfWidth, halfHeight } = body;
 
     /** Is this SPRITE position flood-reachable from the spawn? */
     const reached = (point: MapPoint): boolean => {
         const cell = cellAt(point);
         return cell >= 0 && !!open[cell];
+    };
+
+    /**
+     * Hold the stick at `target` from `start` until `arrived` says so.
+     *
+     * Each step is `STEP` px straight at the target; when that is blocked,
+     * try the two axes alone, dominant first, which is how Arcade separates a
+     * body that has run into something. Sliding is deliberately kept: a
+     * player scraping along the front of a building still gets there. What
+     * is NOT a walk is stopping dead (`stuck`) or sliding back over your own
+     * tracks (`loop`), and `end` is that spot in map pixels.
+     */
+    const holdStick = (
+        start: MapPoint,
+        target: MapPoint,
+        arrived: (at: MapPoint) => boolean,
+    ): Walk => {
+        let x = start.x + BODY_DX;
+        let y = start.y + BODY_DY;
+        const targetX = target.x + BODY_DX;
+        const targetY = target.y + BODY_DY;
+        const here = (): MapPoint => ({ x: x - BODY_DX, y: y - BODY_DY });
+        // Half-pixel keys: the walk is float, and a slide that retraces its
+        // own line has to hash to the same cell to be caught.
+        const seen = new Set<string>();
+        for (;;) {
+            if (arrived(here())) return { arrived: true, reason: 'arrives', end: here() };
+            const dx = targetX - x;
+            const dy = targetY - y;
+            const away = Math.hypot(dx, dy);
+            // On the point and still not "arrived" — nowhere left to push.
+            if (away === 0) return { arrived: false, reason: 'stuck', end: here() };
+            const key = `${Math.round(x * 2)},${Math.round(y * 2)}`;
+            if (seen.has(key)) return { arrived: false, reason: 'loop', end: here() };
+            seen.add(key);
+
+            // Never step past the point: a leg aiming ON a waypoint would
+            // otherwise overshoot it by up to a step and walk back.
+            const stride = Math.min(STEP, away);
+            const ux = (dx / away) * stride;
+            const uy = (dy / away) * stride;
+            if (!blocked(x + ux, y + uy)) {
+                x += ux;
+                y += uy;
+                continue;
+            }
+            // Arcade separates per axis, so a body that cannot go diagonally
+            // still slides along whichever wall it met.
+            const slides =
+                Math.abs(ux) >= Math.abs(uy)
+                    ? [
+                          [ux, 0],
+                          [0, uy],
+                      ]
+                    : [
+                          [0, uy],
+                          [ux, 0],
+                      ];
+            const slide = slides.find(
+                ([sx, sy]) => (sx !== 0 || sy !== 0) && !blocked(x + sx, y + sy),
+            );
+            if (!slide) return { arrived: false, reason: 'stuck', end: here() };
+            x += slide[0];
+            y += slide[1];
+        }
     };
 
     return {
@@ -380,55 +516,76 @@ export function mapReach(
             }
 
             // Hold the stick at the station from there.
-            let x = foot.x + BODY_DX;
-            let y = foot.y + BODY_DY;
-            const targetX = point.x + BODY_DX;
-            const targetY = point.y + BODY_DY;
-            const here = (): MapPoint => ({ x: x - BODY_DX, y: y - BODY_DY });
-            // Half-pixel keys: the walk is float, and a slide that retraces
-            // its own line has to hash to the same cell to be caught.
-            const seen = new Set<string>();
-            for (;;) {
-                const dx = targetX - x;
-                const dy = targetY - y;
-                const away = Math.hypot(dx, dy);
-                if (away < STATION_RADIUS) {
-                    return { clear: true, reason: 'arrives', foot, stalledAt: null };
-                }
-                const key = `${Math.round(x * 2)},${Math.round(y * 2)}`;
-                if (seen.has(key)) {
-                    return { clear: false, reason: 'loop', foot, stalledAt: here() };
-                }
-                seen.add(key);
+            const walked = holdStick(foot, point, at =>
+                Math.hypot(at.x - point.x, at.y - point.y) < STATION_RADIUS,
+            );
+            return walked.arrived
+                ? { clear: true, reason: 'arrives', foot, stalledAt: null }
+                : { clear: false, reason: walked.reason, foot, stalledAt: walked.end };
+        },
 
-                const ux = (dx / away) * STEP;
-                const uy = (dy / away) * STEP;
-                if (!blocked(x + ux, y + uy)) {
-                    x += ux;
-                    y += uy;
-                    continue;
-                }
-                // Arcade separates per axis, so a body that cannot go
-                // diagonally still slides along whichever wall it met.
-                const slides =
-                    Math.abs(ux) >= Math.abs(uy)
-                        ? [
-                              [ux, 0],
-                              [0, uy],
-                          ]
-                        : [
-                              [0, uy],
-                              [ux, 0],
-                          ];
-                const slide = slides.find(
-                    ([sx, sy]) => (sx !== 0 || sy !== 0) && !blocked(x + sx, y + sy),
+        walk(from: MapPoint, to: MapPoint, within = STEP): Walk {
+            if (!reached(from)) {
+                throw new Error(
+                    `walk starts at (${from.x},${from.y}), which the flood never reached`,
                 );
-                if (!slide) {
-                    return { clear: false, reason: 'stuck', foot, stalledAt: here() };
-                }
-                x += slide[0];
-                y += slide[1];
             }
+            return holdStick(from, to, at => Math.hypot(at.x - to.x, at.y - to.y) < within);
+        },
+
+        walkInto(from: MapPoint, rect: MapRect, into: Facing): Walk {
+            if (!reached(from)) {
+                throw new Error(
+                    `walk starts at (${from.x},${from.y}), which the flood never reached`,
+                );
+            }
+            const step = INTO[into];
+            let x = from.x + BODY_DX;
+            let y = from.y + BODY_DY;
+            const here = (): MapPoint => ({ x: x - BODY_DX, y: y - BODY_DY });
+            for (;;) {
+                // Arcade's overlap test: strict, box against box.
+                if (
+                    x + halfWidth > rect.x &&
+                    x - halfWidth < rect.x + rect.w &&
+                    y + halfHeight > rect.y &&
+                    y - halfHeight < rect.y + rect.h
+                ) {
+                    return { arrived: true, reason: 'arrives', end: here() };
+                }
+                const nx = x + step.x * STEP;
+                const ny = y + step.y * STEP;
+                if (blocked(nx, ny)) return { arrived: false, reason: 'stuck', end: here() };
+                x = nx;
+                y = ny;
+            }
+        },
+
+        promptAt(at: MapPoint, targets: readonly PromptTarget[]): string | null {
+            return nearestWithin(at.x, at.y, STATION_RADIUS, targets)?.key ?? null;
+        },
+
+        promptSpot(key: string, targets: readonly PromptTarget[]): MapPoint | null {
+            const target = targets.find(candidate => candidate.key === key);
+            if (!target) throw new Error(`no prompt target named '${key}'`);
+            let best: MapPoint | null = null;
+            let bestDist = Infinity;
+            for (let gy = 0; gy < rows; gy++) {
+                for (let gx = 0; gx < cols; gx++) {
+                    if (!open[gy * cols + gx]) continue;
+                    const spriteX = gx * STEP + STEP / 2 - BODY_DX;
+                    const spriteY = gy * STEP + STEP / 2 - BODY_DY;
+                    if (nearestWithin(spriteX, spriteY, STATION_RADIUS, targets)?.key !== key) {
+                        continue;
+                    }
+                    const dist = Math.hypot(spriteX - target.x, spriteY - target.y);
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        best = { x: spriteX, y: spriteY };
+                    }
+                }
+            }
+            return best;
         },
 
         approach(point: MapPoint): Approach {

@@ -138,6 +138,6 @@ Notes:
   proves nothing about CORS.
 - `net::ERR_FAILED 200 (OK)` in the console means the object EXISTS (200) but
   CORS blocked the read — it's never a missing-file symptom.
-- The canvas e2e suites (`dungeon-run`, `quiz`, `status`) probe the CDN
+- The canvas e2e suites (`dungeon-run`, `quiz`, the square's shared page) probe the CDN
   through `AssetService` and self-skip when unreachable; if they suddenly all
   skip, run the checklist above.

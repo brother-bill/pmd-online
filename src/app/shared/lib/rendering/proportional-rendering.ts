@@ -1,11 +1,11 @@
 /**
- * Pure helpers behind the proportional-rendering Playwright probe
- * (e2e/tests/proportional-rendering.spec.ts). The probe measures the game
- * at 720p/1080p/1440p/4K and needs to know: does this quantity scale
- * linearly with viewport width, and do two independently-measured boxes
- * agree? Both are plain arithmetic, so they live here (vitest-covered)
- * instead of inline in the Playwright spec, which cannot be executed in
- * this environment (see the spec file's header comment).
+ * Pure helpers behind the UI-scale Playwright probe
+ * (e2e/tests/ui-scale-probe.spec.ts), which reads the published custom
+ * properties and needs to know whether two independently-measured boxes (the
+ * canvas and the HUD design box) agree. Both are plain arithmetic, so they
+ * live here (vitest-covered) instead of inline in the Playwright spec.
+ * `isProportional` is the check the retired multi-viewport probe ran; the
+ * curve it guarded is now asserted directly in ui-scale.config.spec.ts.
  */
 
 export interface Box {
