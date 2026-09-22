@@ -3333,6 +3333,7 @@
                 "speed-halved": "{{name}} slowed down! It can only act every other turn!",
                 "speed-ceiling": "{{name}} can't get any faster!",
                 "speed-floor": "{{name}} can't get any slower!",
+                "too-slow": "{{name}} is moving too slowly to act!",
                 "took-damage-plain": "{{name}} took {{damage}} damage!",
                 "unleashed": "{{name}} unleashed {{move}}!",
                 "destroyed": "{{name}} was destroyed!",
