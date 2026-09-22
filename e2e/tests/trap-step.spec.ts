@@ -139,7 +139,7 @@ test.describe('a trap underfoot (doc 30 §1.2)', () => {
 
         // Main menu → hub → Tiny Woods, same path as confusion.spec
         await page.getByRole('option', { name: /^play$/i }).click();
-        const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
+        const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
         await expect(async () => {
             await page.keyboard.press('Enter');
             await expect(tinyWoods).toBeVisible({ timeout: 1000 });

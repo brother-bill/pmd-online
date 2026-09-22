@@ -16,7 +16,7 @@ async function enterDungeon(page: Page): Promise<void> {
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     await page.getByRole('option', { name: /^play$/i }).click();
-    const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
+    const tinyWoods = page.getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
     await expect(async () => {
         await page.keyboard.press('Enter');
         await expect(tinyWoods).toBeVisible({ timeout: 1000 });
