@@ -1,7 +1,7 @@
 /**
  * Shared plumbing for the title-intro capture (see README.md in this folder):
  * finding Playwright, serving the built app, booting a client to the square,
- * and recording a page to a constant-frame-rate clip.
+ * and rendering a page frame by frame into a constant-frame-rate clip.
  *
  * Nothing in here knows what a beat is — `capture.mjs` owns the beats.
  */
@@ -9,13 +9,21 @@
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 /** `apps/pmd-online` — wherever this checkout is. */
 export const APP_DIR = resolve(HERE, '..', '..');
+/**
+ * `apps/pmd-online` in the TOP-LEVEL checkout. A fleet job runs in a git
+ * worktree under `.claude/worktrees/<job>/`, which is deleted afterwards, so
+ * outputs (and the unpacked ffmpeg) live in the checkout the worktree hangs
+ * off. Outside a worktree this is just `APP_DIR`.
+ */
+export const TOP_APP_DIR = APP_DIR.replace(/\/\.claude\/worktrees\/[^/]+\//, '/');
 
 /**
  * Playwright lives in the superproject's pnpm store, not under this app —
@@ -51,7 +59,7 @@ export async function loadChromium() {
 export function ffmpegBin(name = 'ffmpeg') {
     const env = process.env[name.toUpperCase()];
     if (env) return env;
-    const local = join(APP_DIR, 'local-assets', 'tools', name);
+    const local = join(TOP_APP_DIR, 'local-assets', 'tools', name);
     return existsSync(local) ? local : name;
 }
 
@@ -64,6 +72,24 @@ export function run(cmd, args, { quiet = true } = {}) {
         child.on('close', code =>
             code === 0 ? ok() : fail(new Error(`${cmd} exited ${code}\n${err.slice(-2000)}`)),
         );
+    });
+}
+
+/**
+ * One headless Chromium, sized for this box. The container has an 8 GB
+ * memory cap shared with other jobs, and a 1080p software-GL renderer is
+ * the heaviest thing in it: beats run ONE browser at a time, and
+ * `/dev/shm` (64 MB in a container) is not used for renderer IPC.
+ */
+export function launchBrowser(chromium, { headed = false } = {}) {
+    return chromium.launch({
+        headless: !headed,
+        args: [
+            '--autoplay-policy=no-user-gesture-required',
+            '--mute-audio',
+            '--disable-dev-shm-usage',
+            '--window-size=1920,1080',
+        ],
     });
 }
 
@@ -146,19 +172,24 @@ const ENTRY_BEATS = ['square.pond', 'act1.awakening'];
  * A fresh context booted to the square: quiz spent with `starter`, the team
  * called `name` (which is what floats over a peer's head), entry beats spent.
  */
-export async function openClient(browser, url, { starter, name, width = 1920, height = 1080, log }) {
+export async function openClient(
+    browser,
+    url,
+    { starter, name, width = 1920, height = 1080, log, initScript, beats = [] },
+) {
     const context = await browser.newContext({
         viewport: { width, height },
         deviceScaleFactor: 1,
     });
     await context.addInitScript({ content: VIRTUAL_CLOCK });
+    if (initScript) await context.addInitScript(initScript);
     const page = await context.newPage();
     page.on('pageerror', e => log?.(`!! ${String(e).slice(0, 160)}`));
     await page.goto(`${url}/?title=0`, { waitUntil: 'load' });
     await until(page, () => !!window.__pmdTestApi, { label: 'test api', timeout: 90_000 });
     await page.evaluate(([n, s]) => window.__pmdTestApi.completeQuiz(n, s), ['Docile', starter]);
     if (name) await page.evaluate(n => window.__pmdTestApi.setTeamName(n), name);
-    for (const beat of ENTRY_BEATS) {
+    for (const beat of [...ENTRY_BEATS, ...beats]) {
         await page.evaluate(b => window.__pmdTestApi.markStoryBeat(b), beat);
     }
     await page.getByRole('option', { name: /^play$/i }).click();
@@ -193,109 +224,27 @@ export async function closeDialogs(page) {
 }
 
 /**
- * Hide the Angular HUD for a clean plate (the sky shot, the flip-book).
- * A style tag, not an API: nothing in the game should grow a "hide the HUD"
- * switch for the benefit of a trailer.
+ * Hide the Angular HUD for a clean plate. A style tag, not an API: nothing in
+ * the game should grow a "hide the HUD" switch for the benefit of a trailer.
+ * `overlays` also hides the CDK layer (dialogs, toasts) — only for shots
+ * where no dialog belongs on screen (the sky, the flip-book).
  */
-export async function setHudHidden(page, hidden) {
-    await page.evaluate(h => {
-        let tag = document.getElementById('title-capture-hide-hud');
-        if (!h) return tag?.remove();
-        if (tag) return;
-        tag = document.createElement('style');
-        tag.id = 'title-capture-hide-hud';
-        tag.textContent = '.overlay-wrapper, app-chat-widget, app-toast-host, .cdk-overlay-container { visibility: hidden !important; }';
-        document.head.appendChild(tag);
-    }, hidden);
+export async function setHudHidden(page, hidden, { overlays = false } = {}) {
+    await page.evaluate(
+        ([h, o]) => {
+            document.getElementById('title-capture-hide-hud')?.remove();
+            if (!h) return;
+            const tag = document.createElement('style');
+            tag.id = 'title-capture-hide-hud';
+            const sel = ['.overlay-wrapper', 'app-chat-widget', ...(o ? ['app-toast-host', '.cdk-overlay-container'] : [])];
+            tag.textContent = `${sel.join(', ')} { visibility: hidden !important; }`;
+            document.head.appendChild(tag);
+        },
+        [hidden, overlays],
+    );
 }
 
 // ─── recording ───────────────────────────────────────────────────────────
-
-/**
- * Record `page` while `action` runs, via a CDP screencast.
- *
- * Playwright's `recordVideo` encodes VP8 at a fixed ~1 Mbit/s, which smears
- * pixel art into mud at 1080p; the screencast hands over every composited
- * frame as a JPEG with its own timestamp, and `framesToClip` rebuilds real
- * time from those timestamps. The game's own frame rate is sampled
- * alongside (`frameStats`), because a loaded box records stutter and the
- * caller has to be able to refuse a take.
- */
-export async function record(page, action, { quality = 92 } = {}) {
-    const cdp = await page.context().newCDPSession(page);
-    const frames = [];
-    const fps = [];
-    let recording = true;
-    cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
-        if (recording) frames.push({ ts: metadata.timestamp, data: Buffer.from(data, 'base64') });
-        cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
-    });
-    const sampler = setInterval(() => {
-        page.evaluate(() => window.__pmdTestApi.frameStats()?.fps ?? null)
-            .then(v => v !== null && fps.push(v))
-            .catch(() => {});
-    }, 250);
-    await cdp.send('Page.startScreencast', {
-        format: 'jpeg',
-        quality,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        everyNthFrame: 1,
-    });
-    const started = Date.now();
-    let result;
-    try {
-        result = await action();
-    } finally {
-        recording = false;
-        clearInterval(sampler);
-        await cdp.send('Page.stopScreencast').catch(() => {});
-        await cdp.detach().catch(() => {});
-    }
-    const seconds = (Date.now() - started) / 1000;
-    const sorted = [...fps].sort((a, b) => a - b);
-    return {
-        frames,
-        result,
-        seconds,
-        stats: {
-            seconds,
-            screencastFps: frames.length / Math.max(seconds, 0.001),
-            gameFpsMedian: sorted[Math.floor(sorted.length / 2)] ?? 0,
-            gameFpsP10: sorted[Math.floor(sorted.length / 10)] ?? 0,
-            samples: sorted.length,
-        },
-    };
-}
-
-/**
- * Screencast frames → a constant-frame-rate H.264 intermediate at `fps`.
- * Each JPEG is held until the next one's timestamp (the concat demuxer's
- * `duration`), so a frame the compositor did not re-send because nothing
- * changed is still on screen for the right length of time.
- */
-export async function framesToClip(frames, outFile, { fps = 30, workDir } = {}) {
-    if (frames.length < 2) throw new Error(`only ${frames.length} frame(s) captured for ${outFile}`);
-    const dir = workDir ?? `${outFile}.frames`;
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-    const lines = ['ffconcat version 1.0'];
-    frames.forEach((f, i) => {
-        const name = `f${String(i).padStart(5, '0')}.jpg`;
-        writeFileSync(join(dir, name), f.data);
-        const next = frames[i + 1]?.ts ?? f.ts + 1 / fps;
-        lines.push(`file ${name}`, `duration ${Math.max(0.001, next - f.ts).toFixed(6)}`);
-    });
-    // The concat demuxer drops the last file's duration unless it is repeated.
-    lines.push(`file f${String(frames.length - 1).padStart(5, '0')}.jpg`);
-    writeFileSync(join(dir, 'list.ffconcat'), lines.join('\n'));
-    await run(ffmpegBin(), [
-        '-y', '-f', 'concat', '-safe', '0', '-i', join(dir, 'list.ffconcat'),
-        '-vf', `fps=${fps},scale=1920:1080:flags=neighbor,format=yuv420p`,
-        '-c:v', 'libx264', '-preset', 'medium', '-crf', '12', '-an', outFile,
-    ]);
-    rmSync(dir, { recursive: true, force: true });
-}
 
 /** The page-side clock `startFilm` steps (virtual-clock.js). */
 export const VIRTUAL_CLOCK = readFileSync(join(HERE, 'virtual-clock.js'), 'utf8');
@@ -316,7 +265,10 @@ export const VIRTUAL_CLOCK = readFileSync(join(HERE, 'virtual-clock.js'), 'utf8'
 export async function startFilm(page, { fps = 30, companions = [], quality = 92 } = {}) {
     const all = [page, ...companions];
     const cdp = await page.context().newCDPSession(page);
-    const shots = [];
+    // Frames go straight to disk: a 1080p JPEG is ~300 KB and a beat can
+    // run to a few hundred of them.
+    const frameDir = mkdtempSync(join(tmpdir(), 'title-capture-'));
+    const shots = { length: 0 };
     const gameFps = [];
     const started = Date.now();
     await Promise.all(all.map(p => p.evaluate(() => window.__tcClock.freeze())));
@@ -346,7 +298,8 @@ export async function startFilm(page, { fps = 30, companions = [], quality = 92 
             quality,
             optimizeForSpeed: true,
         });
-        shots.push(Buffer.from(data, 'base64'));
+        writeFileSync(join(frameDir, `f${String(shots.length).padStart(5, '0')}.jpg`), Buffer.from(data, 'base64'));
+        shots.length++;
         if (shots.length % 15 === 0) {
             const v = await page.evaluate(() => window.__pmdTestApi.frameStats()?.fps ?? null);
             if (v !== null) gameFps.push(v);
@@ -405,7 +358,7 @@ export async function startFilm(page, { fps = 30, companions = [], quality = 92 
         async end(outFile) {
             await Promise.all(all.map(p => p.evaluate(() => window.__tcClock.thaw()).catch(() => {})));
             await cdp.detach().catch(() => {});
-            await shotsToClip(shots, outFile, fps);
+            await encodeFrames(frameDir, outFile, fps);
             const sorted = [...gameFps].sort((a, b) => a - b);
             return {
                 frames: shots.length,
@@ -421,18 +374,17 @@ export async function startFilm(page, { fps = 30, companions = [], quality = 92 
     return film;
 }
 
-/** Numbered JPEGs at a fixed rate → an H.264 intermediate. */
-export async function shotsToClip(shots, outFile, fps) {
-    if (shots.length === 0) throw new Error(`no frames for ${outFile}`);
-    const dir = `${outFile}.frames`;
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-    shots.forEach((buf, i) => writeFileSync(join(dir, `f${String(i).padStart(5, '0')}.jpg`), buf));
+/** A directory of numbered JPEGs at a fixed rate → an H.264 intermediate (and the dir is removed). */
+export async function encodeFrames(frameDir, outFile, fps) {
+    if (!existsSync(join(frameDir, 'f00000.jpg'))) throw new Error(`no frames for ${outFile}`);
     mkdirSync(dirname(outFile), { recursive: true });
-    await run(ffmpegBin(), [
-        '-y', '-framerate', String(fps), '-i', join(dir, 'f%05d.jpg'),
-        '-vf', 'scale=1920:1080:flags=neighbor,format=yuv420p',
-        '-c:v', 'libx264', '-preset', 'medium', '-crf', '12', '-r', String(fps), '-an', outFile,
-    ]);
-    rmSync(dir, { recursive: true, force: true });
+    try {
+        await run(ffmpegBin(), [
+            '-y', '-framerate', String(fps), '-i', join(frameDir, 'f%05d.jpg'),
+            '-vf', 'scale=1920:1080:flags=neighbor,format=yuv420p',
+            '-c:v', 'libx264', '-preset', 'medium', '-crf', '12', '-r', String(fps), '-an', outFile,
+        ]);
+    } finally {
+        rmSync(frameDir, { recursive: true, force: true });
+    }
 }
