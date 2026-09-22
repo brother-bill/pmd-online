@@ -37,6 +37,10 @@ export const AppEvents = {
     /** A trap was seen WITHOUT going off (Trap Seer, Trap Avoider, a
      *  floater) — the scene draws it exactly like a triggered one. */
     TRAP_REVEALED: 'trap-revealed',
+    /** A trap is off the floor for good (Trap Buster smashed it) — the scene
+     *  takes its sprite away. A sprung trap does NOT send this: it stays
+     *  armed and fires again for whoever steps on it next. */
+    TRAP_DESTROYED: 'trap-destroyed',
     /** Floor items were destroyed by something that is NOT a pick-up (the
      *  Pokémon trap turning them into enemies) — re-render, and in a party
      *  claim the tiles so they vanish for everyone. */
@@ -239,6 +243,7 @@ export interface EventMap {
     [AppEvents.ITEM_IQ_GAIN]: { entityId: string; itemKey: string };
     [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
     [AppEvents.TRAP_REVEALED]: { x: number; y: number; trapType: string };
+    [AppEvents.TRAP_DESTROYED]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ITEMS_CONSUMED]: {
         tiles: { x: number; y: number; itemKey: string; count: number }[];
     };

@@ -834,6 +834,25 @@ export class TurnEngine implements TurnEngineContext {
                 playerAction = { type: 'wait' };
                 this.store.syncEntities(this.snapshotEntities());
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
+            } else if (!this.actsThisTurn(this.playerAdapter)) {
+                // Half speed (Slow Trap, String Shot): the leader sits this
+                // turn out, the same rule slowed enemies and allies get in
+                // the phases below. Until 2026-09-22 only THEY read
+                // `travelSpeed < 1` — the leader's loop had no branch for it,
+                // so the one trap whose whole effect is "you act half as
+                // often" did nothing at all to the player who sprang it.
+                //
+                // The turn is spent HERE rather than at a prompt whose input
+                // gets thrown away: being slowed costs you the turn, not the
+                // keypress, and that is how sleep and paralysis above already
+                // spend it. The wait still commits (and still mirrors as an
+                // MP round action) so the world moves twice per step you take.
+                playerAction = { type: 'wait' };
+                this.addMessage('dungeon.log.combat.too-slow', {
+                    name: this.playerAdapter.speciesName,
+                });
+                this.store.syncEntities(this.snapshotEntities());
+                await this.delayMs(STATUS_SKIP_DELAY_MS);
             } else if (this.playerAdapter.stats.charging) {
                 // Mid two-turn move: the stored release consumes this turn
                 playerAction = this.chargedRelease(this.playerAdapter)!;
@@ -1094,14 +1113,11 @@ export class TurnEngine implements TurnEngineContext {
                 }
             } else {
             // Filter out half-speed enemies on odd turns (they only act every other turn)
-            const turnNum = this.store.turnNumber();
             const activeEnemies = enemies.filter(e => {
                 // A shopkeeper minds his stall: passive entities take no turn
                 // at all until something makes them hostile (doc 30 §1.3).
                 if (e.isPassive) return false;
-                const speed = e.stats.travelSpeed ?? 1;
-                if (speed < 1 && turnNum % 2 !== 0) return false;
-                return true;
+                return this.actsThisTurn(e);
             });
 
             // Decide all enemy actions with position claiming to prevent overlap
@@ -1154,9 +1170,7 @@ export class TurnEngine implements TurnEngineContext {
                 if (ally.isRemotePeer) continue; // mirrors don't take turns
                 if (ally.stats.hp <= 0) continue;
                 // Slowed allies act every other turn (same rule enemies get)
-                if ((ally.stats.travelSpeed ?? 1) < 1 && this.store.turnNumber() % 2 !== 0) {
-                    continue;
-                }
+                if (!this.actsThisTurn(ally)) continue;
                 await this.processEntity(ally, {
                     deferMoveAnim: anim => movementPromises.push(anim),
                     deferAttack: run => allyAttackThunks.push(run),
@@ -1789,6 +1803,21 @@ export class TurnEngine implements TurnEngineContext {
         this.ppTracker.initEntity(enemy.id, enemy.moves);
         this.store.syncEntities(this.snapshotEntities());
         return true;
+    }
+
+    /**
+     * The OTHER half of the travel-speed scale, and the one place it is
+     * spelled: a half-speed entity (`travelSpeed` 0.5 — Slow Trap, String
+     * Shot) takes its turn every OTHER turn. Above 1 is the sub-rounds
+     * below; at 1 everything acts every turn.
+     *
+     * One predicate for the leader, the allies and the enemies, so "every
+     * other turn" cannot mean two different parities depending on who got
+     * slowed — and so a fix to one of them can never again be a fix to only
+     * one of them.
+     */
+    private actsThisTurn(entity: DungeonEntity): boolean {
+        return (entity.stats.travelSpeed ?? 1) >= 1 || this.store.turnNumber() % 2 === 0;
     }
 
     /**

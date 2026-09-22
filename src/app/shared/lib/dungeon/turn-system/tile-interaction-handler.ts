@@ -233,7 +233,11 @@ export class TileInteractionHandler {
      *    consumed, and it fires for whoever stands on it, every time;
      *  - anything airborne floats over ground traps (and notices them);
      *  - Trap Seer and Trap Avoider reveal instead of trigger;
-     *  - Trap Buster gets its roll to smash the trap before it fires.
+     *  - Trap Buster gets its roll to smash the trap before it fires — and
+     *    smashing is the ONLY thing that takes a trap off the floor.
+     *
+     * Springing a trap does not use it up: a revealed trap is one you can
+     * see and walk around, not one that has stopped working (2026-09-22).
      *
      * Every roll here comes from the seeded gameplay stream, so an enemy
      * tripping a trap replays identically on every peer (doc 10 §2).
@@ -253,23 +257,39 @@ export class TileInteractionHandler {
             return { type: 'trap', trapType: trap.trapType };
         }
 
-        // A trap already seen is inert — you step around it, not on it.
-        if (trap.revealed) return { type: 'none' };
+        // Already seen — but NOT already spent. A trap stays armed until
+        // something disarms it: stepping back onto one springs it again, for
+        // the leader and for everything else on the floor (owner report
+        // 2026-09-22 — "the effect should re-apply every time an entity steps
+        // on a trap"). Until then a `revealed` trap returned `none` here, so
+        // the first spring was the only one: the Slow Trap you had just set
+        // off was safe to stand on, and an ally walking the party's own path
+        // over it was never touched by anything the leader had already
+        // sprung. What a revealed trap buys you is the CHOICE to walk around
+        // it, which is what Trap Seer is for.
+        //
+        // `known` is only about what is worth SAYING: the reveal lines below
+        // are news the first time and log spam every time after.
+        const known = trap.revealed;
 
         if (def?.ground && isAirborne(entity.stats?.types, [entity.stats?.ability])) {
-            this.revealUntriggered(pos);
-            context.addMessage('dungeon.log.trap.floated-over', {
-                name: entity.speciesName,
-                trap: trapDisplayName(trap.trapType),
-            });
+            if (!known) {
+                this.revealUntriggered(pos);
+                context.addMessage('dungeon.log.trap.floated-over', {
+                    name: entity.speciesName,
+                    trap: trapDisplayName(trap.trapType),
+                });
+            }
             return { type: 'none' };
         }
 
-        // Trap Seer / Trap Avoider IQ: sense the hidden trap and step over it —
+        // Trap Seer / Trap Avoider IQ: sense the trap and step over it —
         // reveal it (so it stays visible) without setting it off.
         if (iqTrapSeer(entity) || iqTrapAvoider(entity)) {
-            this.revealUntriggered(pos);
-            context.addMessage('dungeon.log.trap.sensed', { name: entity.speciesName });
+            if (!known) {
+                this.revealUntriggered(pos);
+                context.addMessage('dungeon.log.trap.sensed', { name: entity.speciesName });
+            }
             return { type: 'none' };
         }
 
@@ -278,11 +298,19 @@ export class TileInteractionHandler {
 
         // Trap Buster IQ: a chance to smash the trap before it fires. The
         // roll is gated behind the skill so non-holders draw no RNG.
+        //
+        // Smashing it takes the tile's trap away for real (2026-09-22). It
+        // used to leave it lying there and lean on `revealed` to keep it
+        // inert, which stopped being true the moment a seen trap could fire
+        // again — "Lucario smashed the Slow Trap!" and then the Slow Trap
+        // slowing the next thing that walked over it.
         if (iqTrapBuster(entity) && chance(TRAP_BUSTER_CHANCE)) {
+            this.dungeonState.clearTrap(pos.x, pos.y);
             context.addMessage('dungeon.log.trap.smashed', {
                 name: entity.speciesName,
                 trap: trapDisplayName(trapType),
             });
+            EventBus.emit(AppEvents.TRAP_DESTROYED, { x: pos.x, y: pos.y, trapType });
             return { type: 'none' };
         }
         context.addMessage('dungeon.log.trap.sprung', { trap: trapDisplayName(trapType) });

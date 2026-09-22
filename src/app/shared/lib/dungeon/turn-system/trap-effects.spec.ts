@@ -457,6 +457,94 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
         expect(messages.join(' ')).toMatch(/Slumber Trap/);
     });
 
+    /**
+     * Springing a trap does not use it up (owner report 2026-09-22). A
+     * `revealed` trap used to return `none` here, which made the first step
+     * onto one the only one that ever counted: the Slow Trap you had just
+     * set off was safe to stand on, and the ally following you over the
+     * party's own path walked through everything the leader had sprung.
+     */
+    it('re-stepping on a sprung trap sets it off again', () => {
+        const { handler, context, store } = floor(TrapType.Slow);
+        const walker = entity({ isPlayer: true, speciesName: 'Pikachu' });
+        const effects = new TrapEffectHandler(store as never, new StatusEngine(() => 0.5));
+        walker.stats.travelSpeed = 2; // Agility'd: two levels to lose
+
+        const first = handler.checkTile(walker, { x: 2, y: 2 }, context);
+        expect(first.trapType).toBe(TrapType.Slow);
+        effects.applyTrapEffect(first.trapType!, walker, context);
+        expect(walker.stats.travelSpeed).toBe(1);
+
+        // Step off, step back on: the trap is visible now, not spent
+        const second = handler.checkTile(walker, { x: 2, y: 2 }, context);
+        expect(second.trapType).toBe(TrapType.Slow);
+        effects.applyTrapEffect(second.trapType!, walker, context);
+        expect(walker.stats.travelSpeed).toBe(0.5);
+    });
+
+    it('an ally with no trap IQ skill is caught by one the leader already sprang', () => {
+        const { state, handler, context, store } = floor(TrapType.Slow);
+        const leader = entity({ isPlayer: true, speciesName: 'Pikachu' });
+        const ally = entity({ id: 'ally-1', isAlly: true, speciesName: 'Bulbasaur' });
+        // No Trap Seer, no Trap Avoider, and grounded — nothing to excuse it
+        ally.stats.iq = 0;
+        ally.stats.types = ['Grass'];
+        const effects = new TrapEffectHandler(store as never, new StatusEngine(() => 0.5));
+
+        handler.checkTile(leader, { x: 2, y: 2 }, context);
+        expect(state.getTrapLocations().find(t => t.x === 2 && t.y === 2)?.revealed).toBe(true);
+
+        const result = handler.checkTile(ally, { x: 2, y: 2 }, context);
+        expect(result.trapType).toBe(TrapType.Slow);
+        effects.applyTrapEffect(result.trapType!, ally, context);
+        expect(ally.stats.travelSpeed).toBe(0.5);
+    });
+
+    it('Trap Buster still gets its roll, and smashing takes the trap away', () => {
+        const { state, handler, context, messages } = floor(TrapType.Slow);
+        const buster = entity({ id: 'ally-1', isAlly: true, speciesName: 'Lucario' });
+        buster.stats.iq = 500;
+        buster.stats.iqGroup = 'A'; // Trap Buster (ABFH, 420)
+        const emit = vi.spyOn(EventBus, 'emit');
+        setGameplayRng(() => 0.01); // inside TRAP_BUSTER_CHANCE
+
+        expect(handler.checkTile(buster, { x: 2, y: 2 }, context).type).toBe('none');
+        expect(messages.join(' ')).toMatch(/smashed/i);
+        // Smashed for good: the tile is empty, so the next step over it —
+        // by anyone — finds nothing to spring.
+        expect(state.getTrapLocations().some(t => t.x === 2 && t.y === 2)).toBe(false);
+        expect(emit).toHaveBeenCalledWith(
+            AppEvents.TRAP_DESTROYED,
+            expect.objectContaining({ x: 2, y: 2, trapType: TrapType.Slow }),
+        );
+        const walker = entity({ isPlayer: true });
+        expect(handler.checkTile(walker, { x: 2, y: 2 }, context).type).toBe('none');
+        emit.mockRestore();
+    });
+
+    it('a failed Trap Buster roll leaves the trap to fire as normal', () => {
+        const { handler, context } = floor(TrapType.Slow);
+        const buster = entity({ id: 'ally-2', isAlly: true, speciesName: 'Lucario' });
+        buster.stats.iq = 500;
+        buster.stats.iqGroup = 'A';
+        setGameplayRng(() => 0.99); // outside TRAP_BUSTER_CHANCE
+
+        expect(handler.checkTile(buster, { x: 2, y: 2 }, context).trapType).toBe(TrapType.Slow);
+    });
+
+    it('says the reveal lines once, not on every step over the tile', () => {
+        // The trap fires every time; "sensed"/"floated over" are NEWS, and
+        // news said every turn is log spam.
+        const { handler, context, messages } = floor(TrapType.Trip);
+        const floater = entity({ id: 'enemy-2', speciesName: 'Zubat' });
+        floater.stats.types = ['Poison', 'Flying'];
+
+        handler.checkTile(floater, { x: 2, y: 2 }, context);
+        handler.checkTile(floater, { x: 2, y: 2 }, context);
+
+        expect(messages.filter(line => /floated over/i.test(line))).toHaveLength(1);
+    });
+
     it('a revealed-but-unsprung trap asks the scene to DRAW it', () => {
         const { handler, context } = floor(TrapType.Mud);
         const seer = entity({ id: 'ally-1', isAlly: true });
