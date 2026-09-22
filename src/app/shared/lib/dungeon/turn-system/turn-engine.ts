@@ -66,6 +66,7 @@ import {
     chainForMove,
     levelForXp,
     linkAccuracyScale,
+    linkBoxRequiredAt,
     linksAfterAppend,
     movesLearnedAtLevel,
     normalizeMoveLinks,
@@ -106,7 +107,7 @@ import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.serv
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { BALANCE } from '../../../config/balance.config';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../config/sprite-animation-sets';
-import { SEALED_KEY_ITEM_ID, getItemDef } from '../../../config/item-registry';
+import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
 import { hitsAllySide, WEATHER_SETTING_MOVES } from './move-support';
@@ -1964,13 +1965,39 @@ export class TurnEngine implements TurnEngineContext {
      * the new state to the HUD. Returns the flags actually stored — an
      * illegal link (past the end, or over `BALANCE.maxLinkedMoves`) is
      * refused by `toggleMoveLink` and comes back unchanged.
+     *
+     * ## The Link Box (owner, 2026-09-22)
+     *
+     * A link made in a dungeon costs one Link Box per LINK OPERATION — the
+     * gap is what the player toggles, so a three-move chain is two gaps and
+     * two boxes. The box leaves the bag HERE and only here, for the same
+     * reason the Key does in `offerSealedStairs`: the menu can only grey a row
+     * out from the bag as it was when the page opened, and a Sticky trap or a
+     * full-bag swap can have spent the last one since. Charging on the ASK
+     * would also charge for a link the cap refuses, which is why the pure
+     * toggle runs first and the spend is decided by what it actually changed.
+     *
+     * Breaking a link never costs anything, and a refused spend leaves the
+     * flags exactly as they were.
      */
     toggleMoveLink(index: number): boolean[] {
-        this.playerMoveLinks = toggleMoveLink(
-            this.playerAdapter.moves,
-            this.playerMoveLinks,
-            index,
-        );
+        const before = normalizeMoveLinks(this.playerAdapter.moves, this.playerMoveLinks);
+        const after = toggleMoveLink(this.playerAdapter.moves, before, index);
+        const linking = after[index] === true && before[index] !== true;
+        if (linking && linkBoxRequiredAt('dungeon')) {
+            const item = getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
+            if (this.store.removeFromInventory(LINK_BOX_ITEM_ID, 1) <= 0) {
+                this.addMessage('dungeon.log.move.link-no-box', { item });
+                this.playerMoveLinks = before;
+                return before;
+            }
+            this.addMessage('dungeon.log.move.link-box-spent', {
+                item,
+                first: this.playerAdapter.moves[index],
+                second: this.playerAdapter.moves[index + 1],
+            });
+        }
+        this.playerMoveLinks = after;
         this.store.syncEntities(this.snapshotEntities());
         return this.playerMoveLinks;
     }
