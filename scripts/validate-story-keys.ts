@@ -129,10 +129,22 @@ const warn = (msg: string) => warnings.push(msg);
 
 // ─── collect referenced keys ───
 
+/**
+ * Every file a key can be written in: `.ts` for the inline templates and the
+ * services, and `.html` for the components with an external one.
+ *
+ * `.html` was added when the wiki's comment section (owner, 2026-09-21)
+ * became the first template outside a `.ts` file to name a `story.*` key —
+ * until then every one of them lived in a `template:` literal, so the
+ * extension nobody scanned was also the extension nobody used. A key only a
+ * template names is exactly the key this pass exists for: nothing else would
+ * have noticed it missing from es/ja until it rendered as itself.
+ */
 function walk(dir: string, out: string[] = []): string[] {
     for (const name of readdirSync(dir)) {
         const path = join(dir, name);
         if (statSync(path).isDirectory()) walk(path, out);
+        else if (name.endsWith('.html')) out.push(path);
         else if (name.endsWith('.ts') && !name.endsWith('.spec.ts')) out.push(path);
     }
     return out;
