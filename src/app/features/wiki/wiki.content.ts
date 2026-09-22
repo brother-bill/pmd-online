@@ -1327,7 +1327,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'credits', title: 'Credits & asset sources',
         summary: 'PMD Online is an unofficial fan project built on the work of many artists, researchers, and open-source contributors.',
-        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/iq skill.txt', 'package.json', 'src/styles.scss', 'public/fonts/PKMN-Mystery-Dungeon.ttf'],
+        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/iq skill.txt', 'package.json', 'src/styles.scss', 'public/fonts/PKMN-Mystery-Dungeon.ttf', 'src/app/core/scenes/dungeon/boss-cutscene.ts'],
         topics: [
             { title: 'Pokémon and the original games', paragraphs: [
                 'Pokémon and the original Pokémon Mystery Dungeon characters, designs, art and audio belong to their respective creators and rights holders, including Nintendo, Creatures, GAME FREAK, The Pokémon Company, and Chunsoft / Spike Chunsoft. This fan game is not an official Pokémon release or an endorsement by those companies.',
@@ -1371,6 +1371,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The game font', paragraphs: [
                 'The bundled Pokémon-MD font credits David Fens (2013) in its own font metadata, which also identifies FontStruct and a FontStruct Non-Commercial License. The wiki uses your system font for longer reading.',
             ], links: [{ label: 'David Fens — original FontStruct entry recorded in the font', href: 'https://fontstruct.com/fontstructions/show/877600' }] },
+            { title: 'The Bidoof boss cutscene', paragraphs: [
+                'The guardian confrontation you first meet as the Bidoof boss of Tiny Woods — the accusation, the hero refusing to fight, the sudden change of heart and the life savings pressed on you afterwards — follows the beats of a fan video. Our lines are written for this game and live under the story.guardian.* keys, but the scene they are playing belongs to its author.',
+            ], links: [{ label: 'Bidoof boss cutscene — dialogue inspired by “Pokemon Mystery Dungeon Bosses in a Nutshell” by PMD Gang', href: 'https://www.youtube.com/watch?v=5u6M-d2MBjM' }] },
             { title: 'Tools, libraries and research', bullets: [
                 'Phaser — Richard Davey, Phaser Studio, and contributors; the 2D game engine.',
                 'Tiled — Thorbjørn Lindeijer and contributors; the map editor whose JSON maps the game loads.',
